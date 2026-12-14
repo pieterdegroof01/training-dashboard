@@ -94,7 +94,7 @@ const SELECTION_COLORS = { speed: 'var(--chart-speed)', power: 'var(--accent)', 
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gradient, ftp, durationMin, hoverT, selection, onHover, onSelect, w = 640 }) {
+export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gradient, ftp, durationMin, hoverT, selection, preview, onHover, onSelect, w = 640 }) {
   const svgRef = useRef(null)
   const overlayRef = useRef(null)
   const crosshairRef = useRef(null)
@@ -513,6 +513,15 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
             <text x={x} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="var(--font-body)">{label}</text>
           </g>
         ))}
+
+        {/* Live voorbeeld bij hover over een mean-max-curve */}
+        {preview && (() => {
+          const a = Math.max(tMin, preview.tStart), b = Math.min(tMax, preview.tEnd)
+          return b > a && (
+            <rect x={xS(a)} y={PAD.top} width={Math.max(1, xS(b) - xS(a))} height={stackH}
+              fill="var(--yellow)" opacity="0.22" pointerEvents="none" />
+          )
+        })()}
 
         {/* Piekvenster-markering binnen breder kijkvenster */}
         {selection && (selection.viewStart != null || selection.viewEnd != null) && (

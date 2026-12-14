@@ -76,12 +76,13 @@ function kmMarkers(gpsTrack, distance) {
   return out
 }
 
-export function AdRouteMap({ gpsTrack, hoverT, selection, theme = 'light', height = 220, flush = false,
+export function AdRouteMap({ gpsTrack, hoverT, selection, preview, theme = 'light', height = 220, flush = false,
   hr = null, hrZoneBounds = null, distance = null, power = null, speed = null, kind = 'ride' }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const routeLayerRef = useRef(null)
   const segmentLayerRef = useRef(null)
+  const previewLayerRef = useRef(null)
   const cursorMarkerRef = useRef(null)
   const tileLayerRef = useRef(null)
 
@@ -202,6 +203,22 @@ export function AdRouteMap({ gpsTrack, hoverT, selection, theme = 'light', heigh
     }).addTo(map)
     map.fitBounds(segmentLayerRef.current.getBounds(), { padding: [30, 30] })
   }, [selection, gpsTrack])
+
+  // preview (hover over een mean-max-curve) → segment oplichten zonder te zoomen;
+  // alleen meeschuiven als het segment buiten beeld valt.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (previewLayerRef.current) { map.removeLayer(previewLayerRef.current); previewLayerRef.current = null }
+    if (!preview) return
+    const seg = gpsTrack?.filter(p => p.t >= preview.tStart && p.t <= preview.tEnd)
+    if (!seg || seg.length < 2) return
+    previewLayerRef.current = L.polyline(seg.map(p => [p.lat, p.lng]), {
+      color: colorsRef.current.yellow, weight: 7, opacity: 0.9, interactive: false,
+    }).addTo(map)
+    const b = previewLayerRef.current.getBounds()
+    if (!map.getBounds().contains(b)) map.fitBounds(map.getBounds().extend(b), { padding: [20, 20] })
+  }, [preview, gpsTrack])
 
   if (!gpsTrack?.length) return null
 

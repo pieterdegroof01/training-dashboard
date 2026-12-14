@@ -32,7 +32,9 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
   const [hoverT, setHoverT] = useState(null)
   const [selection, setSelection] = useState(null)
   const handleHover = (t) => setHoverT(t)
-  const handleSelect = (sel) => setSelection(sel)
+  // Live voorbeeld bij hover over een mean-max-curve; een klik maakt het een selectie.
+  const [preview, setPreview] = useState(null)
+  const handleSelect = (sel) => { setSelection(sel); setPreview(null) }
 
   const chartW = isPhone ? 360 : 680
   const distLabel = d.metrics.find((m) => m.l === 'AFSTAND')
@@ -41,7 +43,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
   const mapHero = d.gpsTrackRaw && (
     <div className={isPhone ? s.mapPhone : `pf-card ${s.mapCard}`}>
       <div className={s.mapInner}>
-        <AdRouteMap gpsTrack={d.gpsTrackRaw} hoverT={hoverT} selection={selection} theme={theme}
+        <AdRouteMap gpsTrack={d.gpsTrackRaw} hoverT={hoverT} selection={selection} preview={preview} theme={theme}
           height={isPhone ? 300 : 330} flush kind={d.kind}
           hr={d.hrRaw} hrZoneBounds={d.hrZoneBounds} distance={d.distanceRaw}
           power={d.zonesBasis === 'power' ? d.powerRaw : null} speed={d.speedRaw} />
@@ -63,7 +65,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
       <AdSection title="Verloop" sub={chartSub}>
         <AdPlanTrack planned={d.planned} durationMin={d.durationMin} />
         <AdRunChart speed={d.speedRaw} gap={d.gapRaw} hr={d.hrRaw} durationMin={d.durationMin}
-          hoverT={hoverT} selection={selection} onHover={handleHover} onSelect={handleSelect} w={chartW} />
+          hoverT={hoverT} selection={selection} preview={preview} onHover={handleHover} onSelect={handleSelect} w={chartW} />
       </AdSection>
     )
     : (d.powerRaw || d.hrRaw) && (
@@ -71,7 +73,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
         <AdPlanTrack planned={d.planned} durationMin={d.durationMin} />
         <AdDualChart power={d.powerRaw} hr={d.hrRaw} distance={d.distanceRaw} speed={d.speedRaw}
           cadence={d.cadenceRaw} altitude={d.altitudeRaw} gradient={d.gradientRaw} ftp={d.ftp}
-          durationMin={d.durationMin} hoverT={hoverT} selection={selection}
+          durationMin={d.durationMin} hoverT={hoverT} selection={selection} preview={preview}
           onHover={handleHover} onSelect={handleSelect} w={chartW} />
       </AdSection>
     )
@@ -86,13 +88,13 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
 
   const mmpCard = !isRun && d.mmpCurveFull && (
     <AdSection title="Mean Maximal Power" sub="hoogste gemiddelde per duur">
-      <AdMmpChart mmpCurveFull={d.mmpCurveFull} mmpBestFull={d.mmpBestFull} onSelect={handleSelect} w={chartW} />
+      <AdMmpChart mmpCurveFull={d.mmpCurveFull} mmpBestFull={d.mmpBestFull} onSelect={handleSelect} onPreview={setPreview} w={chartW} />
     </AdSection>
   )
 
   const hrMmCard = !d.mmpCurveFull && d.hrMeanMax && (
     <AdSection title="Hartslagcurve" sub="hoogste gemiddelde per duur">
-      <AdHrMeanMax curve={d.hrMeanMax} lthr={d.lthr} onSelect={handleSelect} w={chartW} />
+      <AdHrMeanMax curve={d.hrMeanMax} lthr={d.lthr} onSelect={handleSelect} onPreview={setPreview} w={chartW} />
     </AdSection>
   )
 

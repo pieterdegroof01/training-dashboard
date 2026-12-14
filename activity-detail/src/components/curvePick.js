@@ -52,8 +52,9 @@ export function selectionFor(point, curve) {
   return { ...sel, viewStart: vStart, viewEnd: vEnd }
 }
 
-// Hover- en klikafhandeling op een SVG met log-x-as.
-export function useCurvePointer({ svgRef, curve, w, x0, cw, logMin, logRange, onSelect }) {
+// Hover- en klikafhandeling op een SVG met log-x-as. Hover geeft het piekvenster
+// live door (onPreview), een klik zet het vast als selectie (onSelect).
+export function useCurvePointer({ svgRef, curve, w, x0, cw, logMin, logRange, onSelect, onPreview }) {
   const [hover, setHover] = useState(null)
   const [picked, setPicked] = useState(null)
 
@@ -70,8 +71,13 @@ export function useCurvePointer({ svgRef, curve, w, x0, cw, logMin, logRange, on
   return {
     hover, picked,
     handlers: {
-      onPointerMove: (e) => setHover(pointAt(e)),
-      onPointerLeave: () => setHover(null),
+      onPointerMove: (e) => {
+        const p = pointAt(e)
+        if (p === hover) return
+        setHover(p)
+        onPreview?.(p ? selectionFor(p, curve) : null)
+      },
+      onPointerLeave: () => { setHover(null); onPreview?.(null) },
       onClick: (e) => {
         const p = pointAt(e)
         if (!p) return

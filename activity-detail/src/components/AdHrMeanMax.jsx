@@ -9,14 +9,14 @@ import { CurveCursor, CurveTag } from './CurveOverlay.jsx'
 
 const MARKS = [60, 300, 1200, 3600]
 
-export function AdHrMeanMax({ curve, lthr, onSelect, w = 620, h = 190 }) {
+export function AdHrMeanMax({ curve, lthr, onSelect, onPreview, w = 620, h = 190 }) {
   const svgRef = useRef(null)
   const ok = curve?.length >= 2
   const pad = { left: 40, right: 20, top: 30, bottom: 28 }
   const cw = w - pad.left - pad.right, ch = h - pad.top - pad.bottom
   const dMin = ok ? curve[0].dur : 1, dMax = ok ? curve[curve.length - 1].dur : 2
   const logMin = Math.log(dMin), logRange = (Math.log(dMax) - logMin) || 1
-  const { hover, picked, handlers } = useCurvePointer({ svgRef, curve, w, x0: pad.left, cw, logMin, logRange, onSelect })
+  const { hover, picked, handlers } = useCurvePointer({ svgRef, curve, w, x0: pad.left, cw, logMin, logRange, onSelect, onPreview })
   if (!ok) return null
 
   const vals = curve.map((p) => p.value)

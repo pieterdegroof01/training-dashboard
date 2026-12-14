@@ -19,7 +19,7 @@ function nearestInCurve(curve, dur) {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function AdMmpChart({ mmpCurveFull, mmpBestFull, onSelect, w = 620, h = 200 }) {
+export function AdMmpChart({ mmpCurveFull, mmpBestFull, onSelect, onPreview, w = 620, h = 200 }) {
   const svgRef = useRef(null)
   const ok = mmpCurveFull?.length >= 2
   const curve = ok ? mmpCurveFull.filter(p => p.watts != null).map(p => ({ ...p, value: Math.round(p.watts) })) : null
@@ -33,7 +33,7 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, onSelect, w = 620, h = 2
   const logMin = Math.log(durMin)
   const logMax = Math.log(durMax)
   const logRange = logMax - logMin || 1
-  const { hover, picked, handlers } = useCurvePointer({ svgRef, curve, w, x0: pad.left, cw, logMin, logRange, onSelect })
+  const { hover, picked, handlers } = useCurvePointer({ svgRef, curve, w, x0: pad.left, cw, logMin, logRange, onSelect, onPreview })
 
   if (!ok || curve.length < 2) return null
 
