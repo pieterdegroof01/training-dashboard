@@ -24,7 +24,7 @@ function tileLayer(theme) {
   })
 }
 
-export function AdRouteMap({ gpsTrack, hoverT, selection, theme = 'light' }) {
+export function AdRouteMap({ gpsTrack, hoverT, selection, theme = 'light', height = 220, flush = false }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const routeLayerRef = useRef(null)
@@ -121,8 +121,8 @@ export function AdRouteMap({ gpsTrack, hoverT, selection, theme = 'light' }) {
   if (!gpsTrack?.length) return null
 
   return (
-    <div className={s.wrap}>
-      <div ref={containerRef} className={s.mapContainer} />
+    <div className={`${s.wrap} ${flush ? s.flush : ''}`}>
+      <div ref={containerRef} className={s.mapContainer} style={{ height }} role="img" aria-label="Routekaart" />
     </div>
   )
 }

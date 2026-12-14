@@ -11,6 +11,19 @@
   height: 220px;
 }
 
+.flush {
+  border: 0;
+  border-radius: 0;
+}
+
+/* Leaflet-zoomknoppen op 44px tapdoel */
+.mapContainer :global(.leaflet-control-zoom a) {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  font-size: 20px;
+}
+
 /* Ensure Leaflet controls stay inside the rounded card */
 .mapContainer :global(.leaflet-control-zoom) {
   border: none;

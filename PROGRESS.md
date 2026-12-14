@@ -160,7 +160,15 @@ Regels voor wie dit bestand bijwerkt:
 - [x] AD1 Eerlijke data op ritdetail: belastingbron (tss_source) en vermogensbron (power_source) zichtbaar, geschat vermogen uit de kerncijfers, lege verdelingen weg, plankaart ook zonder vermogenszones, coachtekst niet meer afgekapt (max_tokens 600, cache v8) en TSB van vóór de rit in de prompt, tekst minimaal 11px (na: U2c) (2026-12-14)
 - [x] AD2 Verdict-first hero (plan vs gereden, compliance- en TSB-chip, coach in één zin) en vier kerncijfers met referentie, overige cijfers in een secundaire rij; AdHeader, AdMetricStrip en AdDerivedRow vervallen (na: AD1) (2026-12-14)
 - [x] AD3 Krachtcontext en TSB vóór de rit deterministisch op de detailpagina: engine.strengthContextForActivity, buildActivityContext in de detail-route, AdContext zonder emoji op de 6/24-uursgrenzen uit de canon (na: AD1) (2026-12-14)
-- [ ] AD4 Nieuwe layout desktop en telefoon: kaart-hero, plan-spoor, rail, inklapbare details (na: AD2, AD3)
+- [x] AD4 Nieuwe layout desktop en telefoon: kaart-hero met hoogteprofiel, plan-spoor boven Verloop, rail met zones/plan/koppeling/context/coach, inklapbare details; ook voor hardlopen (na: AD2, AD3) (2026-12-14)
+- [ ] M1 Overzicht-tab naar components.css en de verdict-first-stijl (na: AD4)
+- [ ] M2 Activiteiten-tab naar components.css (na: AD4)
+- [ ] M3 Week-tab naar components.css (na: AD4)
+- [ ] M4 Planning-tab naar components.css (na: AD4)
+- [ ] M5 Voortgang-tab naar components.css (na: AD4)
+- [ ] M6 Analyse-tab naar components.css (na: AD4)
+- [ ] M7 Voeding-tab naar components.css (na: AD4)
+- [ ] M8 Instellingen-tab naar components.css (na: AD4)
 
 ## Frontend-breed: tokens, toegankelijkheid, documentshell
 
@@ -215,6 +223,7 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-14 | AD4/M1-M8 | Pieter wil alle pagina's in de stijl van de herontworpen detailpagina; M1-M8 zijn als losse items toegevoegd en ontgrendelen niets, dus de Nu-afleiding blijft ongewijzigd. Op de telefoon overlapt het blad de kaart niet, omdat de OSM-attributie zichtbaar moet blijven; de tempo-as van AdRunChart toont bij een breed tempobereik gestapelde labels (bestond al) | apart oppakken onder U7 of een nieuw item
 - 2026-12-14 | AD3 | AdContext hanteerde 48 uur na een beendag als grens en had een hardgecodeerde zin met demowaarden (koppeling 3,4%, IF 0,89); de canon (Concurrent training) noemt 6 uur ondergrens en 24 uur voorkeur | grenzen naar 6/24, zin verwijderd; TSB vóór de rit via buildDailyETLSeries + computeLoadMetrics in plaats van een volledige computeFullState per paginabezoek
 - 2026-12-14 | AD1 | coachtekst ritdetail brak midden in een zin af: max_tokens 250 en een 7-daagse cache hielden afgekapte teksten vast; daarnaast gebruikte de prompt de huidige TSB in plaats van die van de ritdag, en TSS werd zonder bron getoond terwijl ritten zonder vermogensmeter op hrTSS of fallback draaien | max_tokens 600, cachesleutel activity_v8_, TSB uit enduranceMetrics.history van de dag vóór de rit, tss_source en power_source in de meta; compliance-drempels 8/5 op completionScore zijn een PeakForm-conventie in labels.js
 - 2026-12-14 | U2c/U11 | herontwerp activity-detail (verdict-first) vraagt één stijlbron voor alle pagina's; landing.css herhaalde --bg-alt, --accent-border, --z1..5 en --fill-opacity met identieke waarden | die tokens naar tokens.css, uit landing.css en theme.css verwijderd; components.css als gedeelde laag, migratie per tab volgt als aparte items

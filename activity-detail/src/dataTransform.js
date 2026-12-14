@@ -462,7 +462,8 @@ export function transformApiResponse(api) {
         : b.type === 'cooldown' ? 'Cooldown'
         : b.wattMin && b.wattMax ? `${b.wattMin}–${b.wattMax} W`
         : `Blok ${b.zone || ''}`.trim()
-      return { t: label, d: dur, z: zi, rep: reps }
+      const rec = b.herstelBlok?.duration || 0
+      return { t: label, d: dur, z: zi, rep: reps, rec, kind: b.type || 'work' }
     })
     planned = {
       title: plannedSession.title || 'Geplande sessie',

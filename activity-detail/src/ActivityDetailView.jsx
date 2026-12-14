@@ -17,206 +17,84 @@ import { AdAnalysis } from './components/AdAnalysis.jsx'
 import { AdWbal } from './components/AdWbal.jsx'
 import { AdContext } from './components/AdContext.jsx'
 import { AdRunImpact } from './components/AdRunImpact.jsx'
+import { AdPlanTrack } from './components/AdPlanTrack.jsx'
+import { AdElevationStrip } from './components/AdElevationStrip.jsx'
 import s from './ActivityDetailView.module.css'
 
 export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme = 'light' }) {
   const d = activity
   const vi = d.derived.find((x) => x.l === 'VI')?.v
+  const isRun = d.kind === 'run'
+  const isPhone = layout !== 'desktop'
 
-  // Shared interactive state
+  // Gedeelde interactiestatus: grafiek, kaart en hoogteprofiel volgen dezelfde positie
   const [hoverT, setHoverT] = useState(null)
   const [selection, setSelection] = useState(null)
-
   const handleHover = (t) => setHoverT(t)
   const handleSelect = (sel) => setSelection(sel)
 
-  // ── Hardloop-layout ─────────────────────────────────────────────────────────
+  const chartW = isPhone ? 360 : 680
+  const distLabel = d.metrics.find((m) => m.l === 'AFSTAND')
 
-  if (d.kind === 'run') {
-    const runRouteCard = d.gpsTrackRaw && (
-      <AdSection title="Looproute">
-        <AdRouteMap gpsTrack={d.gpsTrackRaw} hoverT={hoverT} selection={selection} theme={theme} />
-      </AdSection>
-    )
-
-    const runChartCard = (d.speedRaw || d.hrRaw) && (
-      <AdSection title="Tempo en hartslag" sub={selection ? undefined : 'over de hele activiteit'}>
-        <AdRunChart
-          speed={d.speedRaw}
-          gap={d.gapRaw}
-          hr={d.hrRaw}
-          distance={d.distanceRaw}
-          cadence={d.cadenceRaw}
-          durationMin={d.durationMin}
-          hoverT={hoverT}
-          selection={selection}
-          onHover={handleHover}
-          onSelect={handleSelect}
-          w={layout === 'desktop' ? 620 : 520}
-        />
-      </AdSection>
-    )
-
-    const runZoneCard = d.zones && (
-      <AdSection title="Hartslagzones" sub={d.zonesBasis || 'op basis van hartslag'}>
-        <AdZoneBar zones={d.zones} />
-      </AdSection>
-    )
-
-    const runDecouplingCard = d.decoupling && (
-      <AdSection title="Aerobe koppeling">
-        <AdDecoupling dc={d.decoupling} kind="run" />
-      </AdSection>
-    )
-
-    const runDistCard = d.dist && (
-      <AdSection title="Verdelingen" sub="tijd per waarde">
-        <AdDistributions dist={d.dist} kind="run" />
-      </AdSection>
-    )
-
-    const runCadenceCard = d.cadence && (
-      <AdSection title="Hartslag en cadans">
-        <AdCadenceCard activity={d} unit="spm" />
-      </AdSection>
-    )
-
-    const runImpactCard = (
-      <AdSection title="Belasting en interferentie">
-        <AdRunImpact impact={d.impact} />
-      </AdSection>
-    )
-
-    const runAiCard = <AdAiCard text={d.ai} loading={d.aiLoading} />
-
-    if (layout === 'desktop') {
-      return (
-        <div className={s.desktop}>
-          <AdHero activity={d} onBack={onBack} layout="desktop" />
-          <div className={s.metricRow}>
-            <AdKeyMetrics activity={d} layout="desktop" />
-          </div>
-          <div className={s.grid}>
-            <div className={s.left}>
-              {runRouteCard}
-              {runChartCard}
-              {runDistCard}
-            </div>
-            <div className={s.right}>
-              {runZoneCard}
-              {runDecouplingCard}
-              {runCadenceCard}
-              {runImpactCard}
-              {runAiCard}
-            </div>
-          </div>
-        </div>
-      )
-    }
-
-    return (
-      <div className={s.phone}>
-        <AdHero activity={d} onBack={onBack} layout="phone" />
-        <div className={s.phoneFeed}>
-          <AdKeyMetrics activity={d} layout="phone" />
-          {runRouteCard}
-          {runChartCard}
-          {runZoneCard}
-          {runDecouplingCard}
-          {runCadenceCard}
-          {runDistCard}
-          {runImpactCard}
-          {runAiCard}
-        </div>
+  // ── Kaart-hero ──────────────────────────────────────────────────────────────
+  const mapHero = d.gpsTrackRaw && (
+    <div className={isPhone ? s.mapPhone : `pf-card ${s.mapCard}`}>
+      <div className={s.mapInner}>
+        <AdRouteMap gpsTrack={d.gpsTrackRaw} hoverT={hoverT} selection={selection} theme={theme}
+          height={isPhone ? 300 : 330} flush />
+        {distLabel && !isPhone && <span className={s.mapLabel}>{distLabel.v} km</span>}
+        {isPhone && onBack && (
+          <button type="button" className={s.mapBack} onClick={onBack} aria-label="Terug naar activiteiten">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+          </button>
+        )}
       </div>
+      {!isPhone && <AdElevationStrip altitude={d.altitudeRaw} hoverT={hoverT} />}
+    </div>
+  )
+
+  // ── Verloop ────────────────────────────────────────────────────────────────
+  const chartSub = selection ? undefined : 'over de hele activiteit'
+  const chartCard = isRun
+    ? (d.speedRaw || d.hrRaw) && (
+      <AdSection title="Verloop" sub={chartSub}>
+        <AdPlanTrack planned={d.planned} durationMin={d.durationMin} />
+        <AdRunChart speed={d.speedRaw} gap={d.gapRaw} hr={d.hrRaw} durationMin={d.durationMin}
+          hoverT={hoverT} selection={selection} onHover={handleHover} onSelect={handleSelect} w={chartW} />
+      </AdSection>
     )
-  }
+    : (d.powerRaw || d.hrRaw) && (
+      <AdSection title="Verloop" sub={chartSub}>
+        <AdPlanTrack planned={d.planned} durationMin={d.durationMin} />
+        <AdDualChart power={d.powerRaw} hr={d.hrRaw} distance={d.distanceRaw} speed={d.speedRaw}
+          cadence={d.cadenceRaw} altitude={d.altitudeRaw} gradient={d.gradientRaw} ftp={d.ftp}
+          durationMin={d.durationMin} hoverT={hoverT} selection={selection}
+          onHover={handleHover} onSelect={handleSelect} w={chartW} />
+      </AdSection>
+    )
 
-  // ── Gedeelde kaarten ────────────────────────────────────────────────────────
-
-  const routeCard = d.gpsTrackRaw && (
-    <AdSection title="Ritprofiel" sub={d.metrics[0] ? `${d.metrics[0].v} ${d.metrics[0].u}` : ''}>
-      <AdRouteMap
-        gpsTrack={d.gpsTrackRaw}
-        hoverT={hoverT}
-        selection={selection}
-        theme={theme}
-      />
-    </AdSection>
-  )
-
-  const chartCard = (d.powerRaw || d.hrRaw) && (
-    <AdSection title="Verloop" sub={selection ? undefined : 'over de hele activiteit'}>
-      <AdDualChart
-        power={d.powerRaw}
-        hr={d.hrRaw}
-        distance={d.distanceRaw}
-        speed={d.speedRaw}
-        cadence={d.cadenceRaw}
-        altitude={d.altitudeRaw}
-        gradient={d.gradientRaw}
-        ftp={d.ftp}
-        durationMin={d.durationMin}
-        hoverT={hoverT}
-        selection={selection}
-        onHover={handleHover}
-        onSelect={handleSelect}
-        w={layout === 'desktop' ? 620 : 520}
-      />
-    </AdSection>
-  )
-
-  const mmpCard = d.mmpCurveFull && (
+  const mmpCard = !isRun && d.mmpCurveFull && (
     <AdSection title="Mean Maximal Power" sub="klik op de curve om een piekvenster te selecteren">
-      <AdMmpChart
-        mmpCurveFull={d.mmpCurveFull}
-        mmpBestFull={d.mmpBestFull}
-        power={d.powerRaw}
-        onSelect={handleSelect}
-        w={layout === 'desktop' ? 620 : 520}
-      />
+      <AdMmpChart mmpCurveFull={d.mmpCurveFull} mmpBestFull={d.mmpBestFull} power={d.powerRaw} onSelect={handleSelect} w={chartW} />
     </AdSection>
   )
 
-  const distCard = d.dist && (
-    <AdSection title="Distributies" sub="tijd per waarde">
-      <AdDistributions dist={d.dist} />
-    </AdSection>
-  )
-
-  const analyseCard = d.scatter && d.quadrant && d.drift && (
-    <AdSection title="Analyse">
-      <AdAnalysis
-        scatter={d.scatter}
-        quadrant={d.quadrant}
-        drift={d.drift}
-        cadence={d.cadence?.avg}
-        ftp={d.ftp}
-        layout={layout}
-      />
-    </AdSection>
-  )
-
-  const wbalCard = d.wbal && d.series && (
+  const wbalCard = !isRun && d.wbal && d.series && (
     <AdSection title="W'bal" sub="Skiba 2014/2015 model">
-      <AdWbal
-        wbalData={d.wbal}
-        powerSeries={d.series.primary.values}
-        xLabels={d.series.xLabels}
-        w={layout === 'desktop' ? 620 : 520}
-      />
+      <AdWbal wbalData={d.wbal} powerSeries={d.series.primary.values} xLabels={d.series.xLabels} w={chartW} />
     </AdSection>
   )
 
+  // ── Rail ───────────────────────────────────────────────────────────────────
   const zoneCard = d.zones && (
-    <AdSection title="Zoneverdeling" sub="op basis van vermogen">
+    <AdSection title={isRun ? 'Hartslagzones' : 'Zoneverdeling'} sub={isRun ? (d.zonesBasis || 'op basis van hartslag') : 'op basis van vermogen'}>
       <AdZoneBar zones={d.zones} />
     </AdSection>
   )
 
   const decouplingCard = d.decoupling && (
     <AdSection title="Aerobe koppeling">
-      <AdDecoupling dc={d.decoupling} vi={vi} />
+      <AdDecoupling dc={d.decoupling} vi={isRun ? undefined : vi} kind={isRun ? 'run' : undefined} />
     </AdSection>
   )
 
@@ -226,78 +104,106 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
     </AdSection>
   )
 
-  const blocksCard = d.planned?.blocks?.length > 0 && d.zones && (
-    <AdSection title="Geplande sessie">
-      <AdPlannedBlocks planned={d.planned} zones={d.zones} />
-    </AdSection>
-  )
-
-  const cadenceCard = d.cadence && (
-    <AdSection title="Hartslag & cadans">
-      <AdCadenceCard activity={d} />
-    </AdSection>
-  )
-
   const contextCard = d.context && (
-    <AdSection title="Context & interferentie" sub="cross-modaal">
+    <AdSection title="Context" sub="kracht en vorm">
       <AdContext context={d.context} kind={d.kind} />
+    </AdSection>
+  )
+
+  const runImpactCard = isRun && d.impact && (
+    <AdSection title="Excentrische belasting">
+      <AdRunImpact impact={d.impact} />
     </AdSection>
   )
 
   const aiCard = <AdAiCard text={d.ai} loading={d.aiLoading} />
 
-  // ── Desktop-layout ─────────────────────────────────────────────────────────
-  if (layout === 'desktop') {
+  // ── Inklapbare details ─────────────────────────────────────────────────────
+  const blocks = d.planned?.blocks?.length > 0 && d.zones && (
+    <div className={s.detailBlock}>
+      <h3 className={s.detailTitle}>Geplande sessie</h3>
+      <AdPlannedBlocks planned={d.planned} zones={d.zones} />
+    </div>
+  )
+  const cadence = d.cadence && (
+    <div className={s.detailBlock}>
+      <h3 className={s.detailTitle}>{isRun ? 'Hartslag en cadans' : 'Hartslag & cadans'}</h3>
+      <AdCadenceCard activity={d} unit={isRun ? 'spm' : undefined} />
+    </div>
+  )
+  const dist = d.dist && (
+    <div className={s.detailBlock}>
+      <h3 className={s.detailTitle}>Verdelingen <span className={s.detailSub}>tijd per waarde</span></h3>
+      <AdDistributions dist={d.dist} kind={isRun ? 'run' : undefined} />
+    </div>
+  )
+  const analyse = !isRun && d.scatter && d.quadrant && d.drift && (
+    <div className={s.detailBlock}>
+      <h3 className={s.detailTitle}>Analyse</h3>
+      <AdAnalysis scatter={d.scatter} quadrant={d.quadrant} drift={d.drift} cadence={d.cadence?.avg} ftp={d.ftp} layout={layout} />
+    </div>
+  )
+  const hasDetails = blocks || cadence || dist || analyse
+  const detailsCard = hasDetails && (
+    <details className={`pf-card ${s.details}`}>
+      <summary className={s.summary}>
+        <span>Verdelingen, cadans en analyse</span>
+        <svg className={s.chev} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </summary>
+      <div className={s.detailBody}>
+        {blocks}{cadence}{dist}{analyse}
+      </div>
+    </details>
+  )
+
+  // ── Telefoon ───────────────────────────────────────────────────────────────
+  if (isPhone) {
     return (
-      <div className={s.desktop}>
-        <AdHero activity={d} onBack={onBack} layout="desktop" />
-        <div className={s.metricRow}>
-          <AdKeyMetrics activity={d} layout="desktop" />
+      <div className={s.phone}>
+        {mapHero}
+        <div className={`${s.sheet} ${mapHero ? s.sheetOverMap : ''}`}>
+          <AdHero activity={d} onBack={mapHero ? undefined : onBack} layout="phone" />
+          <AdKeyMetrics activity={d} layout="phone" />
         </div>
-        <div className={s.grid}>
-          {/* Linkerkolom: brede kant */}
-          <div className={s.left}>
-            {routeCard}
-            {chartCard}
-            {mmpCard}
-            {wbalCard}
-            {distCard}
-            {analyseCard}
-          </div>
-          {/* Rechterkolom: smalle kant */}
-          <div className={s.right}>
-            {zoneCard}
-            {decouplingCard}
-            {planCard}
-            {blocksCard}
-            {cadenceCard}
-            {contextCard}
-            {aiCard}
-          </div>
+        <div className={s.phoneFeed}>
+          {chartCard}
+          {zoneCard}
+          {planCard}
+          {decouplingCard}
+          {contextCard}
+          {runImpactCard}
+          {mmpCard}
+          {wbalCard}
+          {detailsCard}
+          {aiCard}
         </div>
       </div>
     )
   }
 
-  // ── Telefoon-layout (volgorde per spec) ────────────────────────────────────
+  // ── Desktop ────────────────────────────────────────────────────────────────
   return (
-    <div className={s.phone}>
-      <AdHero activity={d} onBack={onBack} layout="phone" />
-      <div className={s.phoneFeed}>
-        <AdKeyMetrics activity={d} layout="phone" />
-        {routeCard}
-        {chartCard}
-        {zoneCard}
-        {decouplingCard}
-        {mmpCard}
-        {cadenceCard}
-        {planCard}
-        {blocksCard}
-        {distCard}
-        {analyseCard}
-        {wbalCard}
-        {contextCard}
-        {aiCard}
+    <div className={s.desktop}>
+      <div className={s.heroRow}>
+        <div className={s.heroText}><AdHero activity={d} onBack={onBack} layout="desktop" /></div>
+        {mapHero && <div className={s.heroMap}>{mapHero}</div>}
+      </div>
+      <AdKeyMetrics activity={d} layout="desktop" />
+      <div className={s.body}>
+        <div className={s.main}>
+          {chartCard}
+          {mmpCard}
+          {wbalCard}
+          {detailsCard}
+        </div>
+        <aside className={s.rail} aria-label="Samenvatting">
+          {zoneCard}
+          {planCard}
+          {decouplingCard}
+          {contextCard}
+          {runImpactCard}
+          {aiCard}
+        </aside>
       </div>
     </div>
   )

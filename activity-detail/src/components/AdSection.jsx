@@ -1,14 +1,13 @@
-import { Card } from './Card.jsx'
 import s from './AdSection.module.css'
 
-export function AdSection({ title, sub, children, style = {} }) {
+export function AdSection({ title, sub, children, style = {}, id }) {
   return (
-    <Card radius={18} padding={16} style={style}>
+    <section id={id} className="pf-card" style={style} aria-label={title}>
       <div className={s.heading}>
-        <span className={s.title}>{title}</span>
+        <h2 className={s.title}>{title}</h2>
         {sub && <span className={s.sub}>{sub}</span>}
       </div>
       {children}
-    </Card>
+    </section>
   )
 }

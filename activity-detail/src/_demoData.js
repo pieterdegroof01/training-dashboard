@@ -6,6 +6,7 @@ const power = Array.from({ length: N }, (_, i) => ({ t: i * 5, w: 150 + Math.rou
 const hr = Array.from({ length: N }, (_, i) => ({ t: i * 5, hr: 120 + Math.round((i / N) * 35 + Math.sin(i / 20) * 5) }))
 const cad = Array.from({ length: N }, (_, i) => ({ t: i * 5, c: 85 + Math.round(Math.sin(i / 15) * 12) }))
 const vel = Array.from({ length: N }, (_, i) => ({ t: i * 5, v: 28 + Math.round(Math.sin(i / 25) * 10) }))
+const alt = Array.from({ length: N }, (_, i) => ({ t: i * 5, alt: Math.round(14 + 9 * Math.sin(i / 140) + 5 * Math.sin(i / 37)) }))
 const gps = Array.from({ length: N }, (_, i) => {
   const a = (i / N) * Math.PI * 2
   return { t: i * 5, lat: 51.84 + Math.sin(a) * 0.04 + Math.sin(a * 3) * 0.01, lng: 5.86 + Math.cos(a) * 0.06 }
@@ -21,7 +22,7 @@ export const demoApi = {
     tss_source: 'power', power_source: 'measured',
   },
   zoneBreakdown: { z1Min: 24.3, z2Min: 14.5, z3Min: 31.8, z4Min: 15.5, z5Min: 9.1, estimated: false },
-  powerTimeline: power, hrTimeline: hr, cadenceTimeline: cad, velocityTimeline: vel, gpsTrack: gps,
+  powerTimeline: power, hrTimeline: hr, cadenceTimeline: cad, velocityTimeline: vel, gpsTrack: gps, altitudeTimeline: alt,
   hrSummary: { avgHR: 152, maxHR: 178 },
   avgCadence: 87,
   aerobicDecoupling: { ef1: 1.45, ef2: 1.36, decoupling: 0.069, status: 'drift' },
