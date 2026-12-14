@@ -11,6 +11,7 @@ export function AdPlanCompare({ activity }) {
   const actTotal   = actual ? tot(actual) : Math.round(durationMin || 0)
   const sharedMax  = Math.max(planTotal, actTotal) || 1
 
+  const planMin    = planned.durationMin || planTotal
   const loadMetric = metrics.find((m) => m.accent)
   const loadLabel  = loadMetric?.l || 'TSS'
   const loadActual = loadMetric?.v || '–'
@@ -68,8 +69,8 @@ export function AdPlanCompare({ activity }) {
       <div className={s.totals}>
         <MiniStat label="Doel-TSS"     value={planned.tss ?? '–'} />
         <MiniStat label={loadLabel}    value={loadActual} />
-        <MiniStat label="Plan-tijd"    value={`${planTotal}m`} />
-        <MiniStat label="Rit-tijd"     value={`${actTotal}m`} good={actTotal >= planTotal * 0.9} />
+        <MiniStat label="Plan-tijd"    value={`${planMin}m`} />
+        <MiniStat label="Rit-tijd"     value={`${actTotal}m`} good={actTotal >= planMin * 0.9} />
       </div>
     </div>
   )

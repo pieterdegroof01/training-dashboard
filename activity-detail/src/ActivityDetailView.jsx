@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { AdHeader } from './components/AdHeader.jsx'
-import { AdMetricStrip } from './components/AdMetricStrip.jsx'
-import { AdDerivedRow } from './components/AdDerivedRow.jsx'
+import { AdHero } from './components/AdHero.jsx'
+import { AdKeyMetrics } from './components/AdKeyMetrics.jsx'
 import { AdSection } from './components/AdSection.jsx'
 import { AdRouteMap } from './components/AdRouteMap.jsx'
 import { AdDualChart } from './components/AdDualChart.jsx'
@@ -18,7 +17,6 @@ import { AdAnalysis } from './components/AdAnalysis.jsx'
 import { AdWbal } from './components/AdWbal.jsx'
 import { AdContext } from './components/AdContext.jsx'
 import { AdRunImpact } from './components/AdRunImpact.jsx'
-import { Card } from './components/Card.jsx'
 import s from './ActivityDetailView.module.css'
 
 export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme = 'light' }) {
@@ -94,12 +92,9 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
     if (layout === 'desktop') {
       return (
         <div className={s.desktop}>
-          <AdHeader activity={d} onBack={onBack} layout="desktop" />
+          <AdHero activity={d} onBack={onBack} layout="desktop" />
           <div className={s.metricRow}>
-            <AdMetricStrip metrics={d.metrics} cols={Math.min(d.metrics.length, 8)} />
-          </div>
-          <div className={s.derivedRow}>
-            <AdDerivedRow derived={d.derived} />
+            <AdKeyMetrics activity={d} layout="desktop" />
           </div>
           <div className={s.grid}>
             <div className={s.left}>
@@ -121,12 +116,9 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
 
     return (
       <div className={s.phone}>
-        <AdHeader activity={d} onBack={onBack} layout="phone" />
+        <AdHero activity={d} onBack={onBack} layout="phone" />
         <div className={s.phoneFeed}>
-          <Card radius={18} padding={14}>
-            <AdMetricStrip metrics={d.metrics} cols={3} />
-          </Card>
-          <AdDerivedRow derived={d.derived} />
+          <AdKeyMetrics activity={d} layout="phone" />
           {runRouteCard}
           {runChartCard}
           {runZoneCard}
@@ -248,7 +240,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
 
   const contextCard = d.context && (
     <AdSection title="Context & interferentie" sub="cross-modaal">
-      <AdContext context={d.context} />
+      <AdContext context={d.context} kind={d.kind} />
     </AdSection>
   )
 
@@ -258,12 +250,9 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
   if (layout === 'desktop') {
     return (
       <div className={s.desktop}>
-        <AdHeader activity={d} onBack={onBack} layout="desktop" />
+        <AdHero activity={d} onBack={onBack} layout="desktop" />
         <div className={s.metricRow}>
-          <AdMetricStrip metrics={d.metrics} cols={Math.min(d.metrics.length, 8)} />
-        </div>
-        <div className={s.derivedRow}>
-          <AdDerivedRow derived={d.derived} />
+          <AdKeyMetrics activity={d} layout="desktop" />
         </div>
         <div className={s.grid}>
           {/* Linkerkolom: brede kant */}
@@ -293,12 +282,9 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
   // ── Telefoon-layout (volgorde per spec) ────────────────────────────────────
   return (
     <div className={s.phone}>
-      <AdHeader activity={d} onBack={onBack} layout="phone" />
+      <AdHero activity={d} onBack={onBack} layout="phone" />
       <div className={s.phoneFeed}>
-        <Card radius={18} padding={14}>
-          <AdMetricStrip metrics={d.metrics} cols={3} />
-        </Card>
-        <AdDerivedRow derived={d.derived} />
+        <AdKeyMetrics activity={d} layout="phone" />
         {routeCard}
         {chartCard}
         {zoneCard}

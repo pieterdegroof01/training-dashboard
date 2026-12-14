@@ -158,7 +158,7 @@ Regels voor wie dit bestand bijwerkt:
 - [ ] H11-10 Interval-overlay ritdetail (na: -)
 - [ ] U7 Toetsenbordpad en aria-label op AdMmpChart, AdDualChart en AdRunChart; het AdDualChart-interactiecontract (hoverT, selection, onHover, onSelect) blijft verbatim (UI-audit) (na: -)
 - [x] AD1 Eerlijke data op ritdetail: belastingbron (tss_source) en vermogensbron (power_source) zichtbaar, geschat vermogen uit de kerncijfers, lege verdelingen weg, plankaart ook zonder vermogenszones, coachtekst niet meer afgekapt (max_tokens 600, cache v8) en TSB van vóór de rit in de prompt, tekst minimaal 11px (na: U2c) (2026-12-14)
-- [ ] AD2 Verdict-first hero en vier kerncijfers met referentie (na: AD1)
+- [x] AD2 Verdict-first hero (plan vs gereden, compliance- en TSB-chip, coach in één zin) en vier kerncijfers met referentie, overige cijfers in een secundaire rij; AdHeader, AdMetricStrip en AdDerivedRow vervallen (na: AD1) (2026-12-14)
 - [x] AD3 Krachtcontext en TSB vóór de rit deterministisch op de detailpagina: engine.strengthContextForActivity, buildActivityContext in de detail-route, AdContext zonder emoji op de 6/24-uursgrenzen uit de canon (na: AD1) (2026-12-14)
 - [ ] AD4 Nieuwe layout desktop en telefoon: kaart-hero, plan-spoor, rail, inklapbare details (na: AD2, AD3)
 

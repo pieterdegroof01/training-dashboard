@@ -89,6 +89,10 @@ export default function App() {
 
   const activityWithAi = activity ? { ...activity, ai: aiText, aiLoading } : null
 
+  useEffect(() => {
+    if (activity?.name) document.title = `${activity.name} · PeakForm`
+  }, [activity?.name])
+
   return (
     <div data-theme={theme} className={s.root}>
       <div className={`${s.page} ${layout === 'phone' ? s.phoneWrap : ''}`}>
