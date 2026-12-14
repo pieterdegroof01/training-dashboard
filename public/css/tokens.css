@@ -23,6 +23,21 @@
   --yellow: #8a6315;
   --purple: #6b4fa0;
   --nav-bg: rgba(253, 251, 245, 0.92);
+  --bg-alt: #e8e2d3;
+  --accent-border: rgba(1, 34, 150, 0.26);
+  --z1: #4a5375;
+  --z2: #175a3b;
+  --z3: #8a6315;
+  --z4: #0838c2;
+  --z5: #8a2615;
+  --fill-opacity: 0.10;
+  --ink-card: #06112e;
+  --ink-card-text: #f6f2e6;
+  --ink-card-accent: #9cb1ff;
+  --ok-soft: rgba(23, 90, 59, 0.10);
+  --warn-soft: rgba(138, 99, 21, 0.10);
+  --warn-ink: #6e4f10;
+  --bad-soft: rgba(138, 38, 21, 0.09);
   --nav-border: #d8d1bf;
 }
 
@@ -51,5 +66,49 @@
   --yellow: #f4c95d;
   --purple: #c4b5fd;
   --nav-bg: rgba(13, 21, 48, 0.92);
+  --bg-alt: #070d24;
+  --accent-border: rgba(91, 128, 255, 0.30);
+  --z1: #7d86ab;
+  --z2: #7adba0;
+  --z3: #f4c95d;
+  --z4: #5b80ff;
+  --z5: #ff8a8a;
+  --fill-opacity: 0.16;
+  --ink-card: #16204a;
+  --ink-card-text: #f6f2e6;
+  --ink-card-accent: #9cb1ff;
+  --ok-soft: rgba(122, 219, 160, 0.14);
+  --warn-soft: rgba(244, 201, 93, 0.14);
+  --warn-ink: #f4c95d;
+  --bad-soft: rgba(255, 138, 138, 0.14);
   --nav-border: #1f2a52;
+}
+
+/* ═══ TOKENS — THEMA-ONAFHANKELIJK: type, vorm, ruimte ═══ */
+:root {
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-tight: 'Inter Tight', 'Inter', system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+  /* Typeschaal; --fs-label is de ondergrens voor alle tekst */
+  --fs-label: 11px;
+  --fs-small: 13px;
+  --fs-body: 15px;
+  --fs-h2: 20px;
+  --fs-kpi: 40px;
+  --fs-kpi-phone: 28px;
+  --fs-h1: 56px;
+  --fs-h1-phone: 36px;
+
+  --radius-card: 18px;
+  --radius-cell: 14px;
+  --radius-chip: 8px;
+  --radius-pill: 999px;
+
+  --gap: 20px;
+  --gap-tight: 12px;
+  --gap-desktop: 14px;
+  --gap-phone: 12px;
+  --pad-card: 20px 22px;
 }

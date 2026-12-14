@@ -16,8 +16,8 @@ secties zijn statusinventaris.
 3. C7 Reviewcadans (na: C2b, klaar). Ontgrendelt C9, dat aanlooptijd nodig heeft
    omdat het op voldoende session_outcomes wacht.
 
-Eerstvolgende in de afleiding, alle drie met één ontgrendeling en zonder klok: D1,
-R10 en U2b, in die volgorde op cluster-ID.
+Eerstvolgende in de afleiding, met één ontgrendeling en zonder klok: D1 en R10,
+in die volgorde op cluster-ID.
 
 ## Legenda
 
@@ -161,8 +161,9 @@ Regels voor wie dit bestand bijwerkt:
 ## Frontend-breed: tokens, toegankelijkheid, documentshell
 
 - [x] U2 Tokensplitsing --subtle/--text-subtle, --z1 dark, --red op login (style.css, theme.css, login.html) (2026-08-10)
-- [~] U2b Tokenextractie naar public/css/tokens.css; style.css en landing.css laden hem als eigen link, activity-detail/src/theme.css blijft nog een aparte kopie (na: U2) (2026-08-11)
-- [ ] U2c Vierde tokenkopie opruimen: activity-detail/src/theme.css naar tokens.css laten wijzen, vergt een Vite-oplossing omdat de subapp gebundeld wordt (na: U2b)
+- [x] U2b Tokenextractie naar public/css/tokens.css; style.css en landing.css laden hem als eigen link (na: U2) (2026-12-14)
+- [x] U2c Vierde tokenkopie opruimen: activity-detail importeert public/css/tokens.css via Vite (fs.allow), theme.css zonder tokens (na: U2b) (2026-12-14)
+- [x] U11 Gedeelde componentklassen public/css/components.css (.pf-card, .pf-eyebrow, .pf-h2, .pf-kpi, .pf-chip, .pf-pill-btn) voor hoofd-app en subapp (na: U2c) (2026-12-14)
 - [ ] U3 Grafiekseries uit tokens in plaats van vaste hex in _chartTheme en _baseChartOpts; geldt voor alle Chart.js-grafieken, niet alleen Trends. Legendatekst onder "Trainingsmodel per week" noemt groen en oranje terwijl MODEL_META vier blauwtinten en één beige bevat; polarized #012296 en pyramidal #2633bd zijn visueel niet te onderscheiden (omvat: legendatekst modelstrip) (na: U2)
 - [ ] U4 Formulierbesturing in index.html: labelkoppeling for/id op 72 velden, verwijderknoppen op 24px met aria-label en bevestiging op removeSlot en removePattern (omvat: U6) (na: -)
 - [ ] U5 Globale :focus-visible en prefers-reduced-motion in style.css, theme.css en login.html (na: -)
@@ -210,6 +211,7 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-14 | U2c/U11 | herontwerp activity-detail (verdict-first) vraagt één stijlbron voor alle pagina's; landing.css herhaalde --bg-alt, --accent-border, --z1..5 en --fill-opacity met identieke waarden | die tokens naar tokens.css, uit landing.css en theme.css verwijderd; components.css als gedeelde laag, migratie per tab volgt als aparte items
 - 2026-10-01 | BR1 | splash eenmaal per sessie (sessionStorage pf-splash), staat tot max(animatie, eerste syncAll) met plafond 6 s; op /welkom geen fullscreen intro maar een eenmalige animatie van de headerlockup | geen herhaalde wachttijd in de app, geen vertraging van eerste content en CTA op de landing
 - 2026-10-01 | BR1/U5 | globale CSS-regels voor prefers-reduced-motion raken Web Animations niet; pf-mark.js controleert matchMedia zelf | U5 hoeft pf-mark niet mee te nemen
 - 2026-08-19 | V1-staging | de vaststelling dat staging een eigen DATABASE_URL heeft is
