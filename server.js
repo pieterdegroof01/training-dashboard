@@ -41,6 +41,19 @@ const SIGNUP_HTML = _fss.readFileSync(path.join(__dirname, 'views', 'aanmelden.h
   .replace(/\/js\/landing\.js(\?[^"]*)?/g,   `/js/landing.js?v=${_landingJsHash}`);
 
 const SCHEMA_VERSION = 1;
+
+// ── Anthropic-model (centraal) ───────────────────────────────────────────────
+// Eén plek voor het model: bij een volgende deprecation alleen ANTHROPIC_MODEL
+// (env) of deze default aanpassen. claude-sonnet-4-5 is per 2026-11-30 uitgefaseerd.
+const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
+// Sonnet 5.5 denkt standaard adaptief; dat denken telt mee in max_tokens en zou de
+// korte coachteksten (200-500 tokens) afkappen. between_tools zet denken uit (gedrag
+// gelijk aan sonnet-4-5) en wordt alleen door claude-sonnet-5-5 geaccepteerd.
+const ANTHROPIC_THINKING = ANTHROPIC_MODEL === 'claude-sonnet-5-5' ? { thinking: { type: 'between_tools' } } : {};
+function anthropicText(data) {
+  return (data?.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+}
+
 const BYPASS_IPS = process.env.AUTH_BYPASS_IPS
   ? process.env.AUTH_BYPASS_IPS.split(',').map(ip => ip.trim()).filter(Boolean)
   : [];
@@ -976,12 +989,12 @@ Retourneer JSON array. Per sessie exact dit formaat:
 
   try {
     const aiResp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: 'claude-sonnet-4-5', max_tokens: 1000,
+      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 1000,
       system: 'Je bent een evidence-based trainingssysteem. Retourneer uitsluitend valide JSON zonder markdown.',
       messages: [{ role: 'user', content: userPrompt }]
     }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });
 
-    let rawText = aiResp.data.content?.[0]?.text || '[]';
+    let rawText = anthropicText(aiResp.data) || '[]';
     rawText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
 
     let sessions;
@@ -2191,12 +2204,12 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
     }
 
     const aiResp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: 'claude-sonnet-4-5', max_tokens: 250,
+      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 250,
       system: systemPrompt,
       messages: [{ role: 'user', content: lines.join('\n') }]
     }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });
 
-    const responseText = aiResp.data.content?.[0]?.text || '';
+    const responseText = anthropicText(aiResp.data);
 
     const freshUser = await getDefaultUser();
     const updatedInsights = { ...(freshUser.ai_insights || {}) };
@@ -2541,12 +2554,12 @@ app.post('/api/hevy/workout/:hevyId/analyse', async (req, res) => {
     ].filter(Boolean);
 
     const aiResp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: 'claude-sonnet-4-5', max_tokens: 250,
+      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 250,
       system: 'Je bent een persoonlijke krachttrainingscoach. Schrijf exact 3 zinnen, niet meer. Zin 1: wat valt op aan de sessie (volume, tonnage, RPE, top e1RM, gestimuuleerde spiergroepen). Zin 2: wat zegt dit over de trainingstoestand en voortgang. Zin 3: één concrete aanbeveling voor de komende 48 uur. Gebruik uitsluitend platte tekst: geen markdown, geen sterretjes, geen nummers, geen vet, geen bullets.',
       messages: [{ role: 'user', content: lines.join('\n') }]
     }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });
 
-    const responseText = aiResp.data.content?.[0]?.text || '';
+    const responseText = anthropicText(aiResp.data);
     const freshUser = await getDefaultUser();
     const updatedInsights = { ...(freshUser.ai_insights || {}) };
     updatedInsights[cacheKey] = { text: responseText, ts: Date.now() };
@@ -2593,13 +2606,13 @@ app.post('/api/nutrition/parse-screenshot', upload.single('screenshot'), async (
     if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
     const base64 = req.file.buffer.toString('base64');
     const resp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: 'claude-sonnet-4-5', max_tokens: 200,
+      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 200,
       messages: [{ role: 'user', content: [
         { type: 'image', source: { type: 'base64', media_type: req.file.mimetype, data: base64 } },
         { type: 'text', text: 'Screenshot van voedingsapp. Extraheer totale dagwaarden. Antwoord ALLEEN met JSON: {"kcal": 2100, "protein": 165, "carbs": 220, "fat": 65}' }
       ]}]
     }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } });
-    const text = resp.data.content[0].text.trim().replace(/```json|```/g, '').trim();
+    const text = anthropicText(resp.data).trim().replace(/```json|```/g, '').trim();
     res.json(JSON.parse(text));
   } catch (err) { res.status(500).json({ error: 'Verwerking mislukt: ' + err.message }); }
 });
@@ -2998,11 +3011,11 @@ Sessievolgorde, koolhydraatperiodisering, deload-timing. Concrete waarschuwingen
 Nederlands. Mechanistisch en concreet. Citeer waar passend. Minimaal ~1200 woorden.`;
 
     const resp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: 'claude-sonnet-4-5', max_tokens: 3500,
+      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 3500,
       messages: [{ role: 'user', content: prompt }]
     }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } });
 
-    res.json({ analysis: resp.data.content.map(b => b.text || '').join(''), state });
+    res.json({ analysis: anthropicText(resp.data), state });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -3255,13 +3268,13 @@ app.post('/api/literature/upload', upload.single('file'), async (req, res) => {
       if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key vereist voor PDF-verwerking' });
       const base64 = req.file.buffer.toString('base64');
       const resp = await axios.post('https://api.anthropic.com/v1/messages', {
-        model: 'claude-sonnet-4-5', max_tokens: 800,
+        model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 800,
         messages: [{ role: 'user', content: [
           { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } },
           { type: 'text', text: 'Extraheer de kernbevindingen van dit wetenschappelijk artikel relevant voor sporttraining, krachttraining, duurtraining, concurrent training, voeding of periodisering. Geef een gestructureerde samenvatting van maximaal 400 woorden: studieopzet, belangrijkste bevindingen, praktische implicaties. Schrijf in het Nederlands.' }
         ]}]
       }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } });
-      content = resp.data.content.map(b => b.text || '').join('');
+      content = anthropicText(resp.data);
     } else {
       content = req.file.buffer.toString('utf8').substring(0, 4000);
     }
@@ -3613,7 +3626,7 @@ Tijdlijn: ${data.goals?.timeline||'–'} | Doel: ${data.goals?.primary||'–'}`;
 
     // Call Claude
     const resp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: 'claude-sonnet-4-5',
+      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING,
       max_tokens: maxTokens,
       system: systemPrompt,
       messages: [{ role: 'user', content: context }]
@@ -3625,7 +3638,7 @@ Tijdlijn: ${data.goals?.timeline||'–'} | Doel: ${data.goals?.primary||'–'}`;
       }
     });
 
-    const text = resp.data.content?.[0]?.text || 'Geen inzicht gegenereerd.';
+    const text = anthropicText(resp.data) || 'Geen inzicht gegenereerd.';
 
     let payload = { text };
     if (page === 'vandaag') {
