@@ -42,7 +42,9 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
     <div className={isPhone ? s.mapPhone : `pf-card ${s.mapCard}`}>
       <div className={s.mapInner}>
         <AdRouteMap gpsTrack={d.gpsTrackRaw} hoverT={hoverT} selection={selection} theme={theme}
-          height={isPhone ? 300 : 330} flush />
+          height={isPhone ? 300 : 330} flush kind={d.kind}
+          hr={d.hrRaw} hrZoneBounds={d.hrZoneBounds} distance={d.distanceRaw}
+          power={d.zonesBasis === 'power' ? d.powerRaw : null} speed={d.speedRaw} />
         {distLabel && !isPhone && <span className={s.mapLabel}>{distLabel.v} km</span>}
         {isPhone && onBack && (
           <button type="button" className={s.mapBack} onClick={onBack} aria-label="Terug naar activiteiten">
