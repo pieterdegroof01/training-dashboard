@@ -163,7 +163,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] AD4 Nieuwe layout desktop en telefoon: kaart-hero met hoogteprofiel, plan-spoor boven Verloop, rail met zones/plan/koppeling/context/coach, inklapbare details; ook voor hardlopen (na: AD2, AD3) (2026-12-14)
 - [x] AD5 Rekenlaag ritdetail ronde 2: Friel-hartslagzones op LTHR (fiets en loop), werkblokdetectie op vermogen of hartslag, afstandssplits, EF/belasting/duur/hartslag t.o.v. eigen 30 dagen, week tot nu, vorige/volgende; detail-API en coachkop (cache v9) (na: AD4) (2026-12-14)
 - [x] AD6 Intervaltabel met tabbladen Intervallen en Splits op de detailpagina; drempel zakt naar 95% van de plan-ondergrens bij tempo- en sweetspotplannen (na: AD5) (2026-12-14)
-- [ ] AD7 Trendreferenties in de kerncijfers, % LTHR, fietshartslagzones in de rail, belastingsbalk tegen plan en 30-daagse mediaan (na: AD5)
+- [x] AD7 Trendreferenties in de kerncijfers, % LTHR, fietshartslagzones in de rail, belastingsbalk tegen plan en 30-daagse mediaan; zonelegenda als rustige regels met bpm-bereik (na: AD5) (2026-12-14)
 - [ ] AD8 Route gekleurd per hartslagzone, km-markers, cursorlabel en zoomknoppen rechts (na: AD5)
 - [ ] AD9 Minder kaders, coachkop in de hero, week tot nu, vorige/volgende rit, rustiger telefoonlegenda (na: AD5)
 - [ ] M1 Overzicht-tab naar components.css en de verdict-first-stijl (na: AD4)

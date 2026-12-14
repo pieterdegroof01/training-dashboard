@@ -95,9 +95,24 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
   )
 
   // ── Rail ───────────────────────────────────────────────────────────────────
-  const zoneCard = d.zones && (
-    <AdSection title={isRun ? 'Hartslagzones' : 'Zoneverdeling'} sub={isRun ? (d.zonesBasis || 'op basis van hartslag') : 'op basis van vermogen'}>
-      <AdZoneBar zones={d.zones} />
+  // Zones: vermogen voorop; hartslag op LTHR (Friel) eronder of als enige verdeling.
+  const zoneSub = isRun
+    ? (d.zonesBasis === 'lthr' || /lthr/i.test(d.zonesBasis || '') ? '% LTHR' : '% HRmax')
+    : d.zonesBasis === 'power' ? 'op vermogen' : '% LTHR'
+  const showHrSecond = !isRun && d.zonesBasis === 'power' && d.hrZones
+  const lthrHint = !d.lthr && (
+    <p className={s.hint}>Stel je LTHR in onder Instellingen, Fysiologie, voor hartslagzones op je drempel in plaats van op HRmax.</p>
+  )
+  const zoneCard = (d.zones || lthrHint) && (
+    <AdSection title={d.zones ? (isRun || d.zonesBasis === 'lthr' ? 'Hartslagzones' : 'Zoneverdeling') : 'Hartslagzones'} sub={d.zones ? zoneSub : undefined}>
+      {d.zones && <AdZoneBar zones={d.zones} bounds={d.zonesBasis !== 'power' ? d.hrZoneBounds : null} />}
+      {showHrSecond && (
+        <div className={s.zoneSecond}>
+          <div className="pf-eyebrow">Hartslag · % LTHR {d.lthr}</div>
+          <AdZoneBar zones={d.hrZones} bounds={d.hrZoneBounds} compact />
+        </div>
+      )}
+      {(isRun || !d.zones || d.zonesBasis !== 'power') && lthrHint}
     </AdSection>
   )
 

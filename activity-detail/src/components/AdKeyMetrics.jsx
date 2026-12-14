@@ -24,8 +24,27 @@ function Kpi({ label, value, unit, sub, flag, children }) {
   )
 }
 
+const nl = (v) => String(v).replace('.', ',')
+const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${nl(Math.abs(v))}`
+
+// Belastingsbalk: waarde tegen plan en de mediaan van de eigen 30 dagen.
+// Schaal tot 115% van het grootste van de drie, zodat de markers niet tegen de rand staan.
+function LoadBar({ value, plan, median }) {
+  const v = Number(value)
+  const max = Math.max(v, plan || 0, median || 0) * 1.15 || 1
+  const pct = (x) => `${Math.min(100, (x / max) * 100)}%`
+  const label = [`belasting ${v}`, plan != null && `plan ${plan}`, median != null && `mediaan 30 dagen ${median}`].filter(Boolean).join(', ')
+  return (
+    <div className={s.loadBar} role="img" aria-label={label}>
+      <div className={s.loadFill} style={{ width: pct(v) }} />
+      {plan != null && <span className={s.markPlan} style={{ left: pct(plan) }} title={`Plan ${plan}`} />}
+      {median != null && <span className={s.markMed} style={{ left: pct(median) }} title={`Mediaan 30 dagen ${median}`} />}
+    </div>
+  )
+}
+
 export function AdKeyMetrics({ activity, layout = 'desktop' }) {
-  const { metrics = [], secondary = [], derived = [], decoupling, maxHr, sessionType, planned, kind } = activity
+  const { metrics = [], secondary = [], derived = [], decoupling, maxHr, sessionType, planned, kind, trend, hrPctLthr } = activity
   const by = (l) => metrics.find((m) => m.l === l)
   const load = metrics.find((m) => m.accent)
   const time = by('TIJD')
@@ -37,15 +56,37 @@ export function AdKeyMetrics({ activity, layout = 'desktop' }) {
 
   const cards = []
   if (load) {
-    cards.push(<Kpi key="load" label={load.l} value={load.v} flag={load.flag}
-      sub={planned?.tss != null ? `Plan: ${planned.tss}` : (load.flag ? 'geen vermogensmeter' : null)} />)
+    const med = trend?.load?.median ?? null
+    const subParts = [
+      planned?.tss != null && `plan ${planned.tss}`,
+      med != null && `30 dagen ${med}`,
+    ].filter(Boolean)
+    cards.push(
+      <Kpi key="load" label={load.l} value={load.v} flag={load.flag}
+        sub={subParts.length ? null : (load.flag ? 'geen vermogensmeter' : null)}>
+        {subParts.length > 0 && (
+          <>
+            <LoadBar value={load.v} plan={planned?.tss ?? null} median={med} />
+            <span className={s.legend}>
+              {planned?.tss != null && <span><i className={s.keyPlan} aria-hidden="true" />plan {planned.tss}</span>}
+              {med != null && <span><i className={s.keyMed} aria-hidden="true" />mediaan 30 d. {med}</span>}
+            </span>
+          </>
+        )}
+      </Kpi>
+    )
   }
   if (time) {
     const parts = [dist && `${dist.v} km`, kind === 'run' ? (pace && `${pace.v} /km`) : (speed && `gem. ${speed.v} km/u`)].filter(Boolean)
     cards.push(<Kpi key="time" label="Duur" value={time.v} sub={parts.join(' · ') || null} />)
   }
   if (hr) {
-    cards.push(<Kpi key="hr" label="Hartslag" value={hr.v} unit="bpm" sub={maxHr ? `max ${maxHr}` : null} />)
+    const hrSub = [
+      hrPctLthr?.avg != null && `${hrPctLthr.avg}% LTHR`,
+      maxHr && `max ${maxHr}`,
+      trend?.avgHR && `30 d. ${trend.avgHR.median}`,
+    ].filter(Boolean).join(' · ')
+    cards.push(<Kpi key="hr" label="Hartslag" value={hr.v} unit="bpm" sub={hrSub || null} />)
   }
   if (decoupling) {
     cards.push(
@@ -63,7 +104,10 @@ export function AdKeyMetrics({ activity, layout = 'desktop' }) {
   const used = new Set(['TIJD', 'AFSTAND', 'SNELHEID', 'TEMPO', 'GEM. HR', load?.l])
   const rest = [
     ...metrics.filter((m) => !m.accent && !used.has(m.l)),
-    ...derived.filter((x) => x.l !== 'KOPPELING' && !(ifD && !decoupling && x === ifD)).map((x) => ({ l: x.l, v: x.v, u: '' })),
+    ...derived.filter((x) => x.l !== 'KOPPELING' && !(ifD && !decoupling && x === ifD)).map((x) => (
+      x.l === 'EF' && trend?.ef
+        ? { l: 'EF', v: x.v, u: '', trend: `${signed(trend.ef.deltaPct)}% vs 30 d.`, trendTone: trend.ef.deltaPct >= 0 ? 'ok' : 'warn' }
+        : { l: x.l, v: x.v, u: '' })),
     ...secondary,
   ]
 
@@ -80,6 +124,7 @@ export function AdKeyMetrics({ activity, layout = 'desktop' }) {
               <dd className={s.secValue}>
                 {m.v}{m.u && <span className={s.secUnit}>{m.u}</span>}
                 {m.flag && <span className="pf-chip pf-chip--sm pf-chip--warn">{m.flag}</span>}
+                {m.trend && <span className={`pf-chip pf-chip--sm pf-chip--${m.trendTone}`}>{m.trend}</span>}
               </dd>
             </div>
           ))}

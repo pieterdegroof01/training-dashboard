@@ -64,3 +64,46 @@
   font-weight: 500;
   color: var(--muted);
 }
+
+/* Belastingsbalk: plan = doorgetrokken streep, 30-daagse mediaan = gestippeld */
+.loadBar {
+  position: relative;
+  height: 8px;
+  margin: 10px 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-alt);
+}
+
+.loadFill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.markPlan, .markMed {
+  position: absolute;
+  top: -4px;
+  width: 0;
+  height: 16px;
+  transform: translateX(-1px);
+}
+
+.markPlan { border-left: 2px solid var(--text); }
+.markMed  { border-left: 2px dashed var(--muted); }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+
+.keyPlan, .keyMed {
+  display: inline-block;
+  width: 0;
+  height: 11px;
+}
+
+.keyPlan { border-left: 2px solid var(--text); }
+.keyMed  { border-left: 2px dashed var(--muted); }
