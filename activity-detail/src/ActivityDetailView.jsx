@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { AdHero } from './components/AdHero.jsx'
 import { AdKeyMetrics } from './components/AdKeyMetrics.jsx'
 import { AdSection } from './components/AdSection.jsx'
@@ -35,6 +35,23 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
   // Live voorbeeld bij hover over een mean-max-curve; een klik maakt het een selectie.
   const [preview, setPreview] = useState(null)
   const handleSelect = (sel) => { setSelection(sel); setPreview(null) }
+
+  // Mini-kaart in de rail zodra de hero-kaart boven uit beeld is, zodat het oplichten
+  // vanuit Verloop en de curves zichtbaar blijft. Alleen als de rail naast de grafieken staat.
+  const heroMapRef = useRef(null)
+  const mainRef = useRef(null)
+  const railRef = useRef(null)
+  const [miniMap, setMiniMap] = useState(false)
+  useEffect(() => {
+    const el = heroMapRef.current
+    if (isPhone || !el || typeof IntersectionObserver === 'undefined') { setMiniMap(false); return }
+    const io = new IntersectionObserver(([e]) => {
+      const beside = mainRef.current && railRef.current && mainRef.current.offsetTop === railRef.current.offsetTop
+      setMiniMap(!e.isIntersecting && e.boundingClientRect.top < 0 && !!beside)
+    })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [isPhone, !!d.gpsTrackRaw])
 
   const chartW = isPhone ? 360 : 680
   const distLabel = d.metrics.find((m) => m.l === 'AFSTAND')
@@ -218,11 +235,11 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
     <div className={s.desktop}>
       <div className={s.heroRow}>
         <div className={s.heroText}><AdHero activity={d} onBack={onBack} layout="desktop" /></div>
-        {mapHero && <div className={s.heroMap}>{mapHero}</div>}
+        {mapHero && <div ref={heroMapRef} className={s.heroMap}>{mapHero}</div>}
       </div>
       <AdKeyMetrics activity={d} layout="desktop" />
       <div className={s.body}>
-        <div className={s.main}>
+        <div ref={mainRef} className={s.main}>
           {chartCard}
           {intervalsCard}
           {mmpCard}
@@ -230,7 +247,15 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
           {wbalCard}
           {detailsCard}
         </div>
-        <aside className={s.rail} aria-label="Samenvatting">
+        <aside ref={railRef} className={s.rail} aria-label="Samenvatting">
+          {miniMap && (
+            <div className={`pf-card ${s.miniMap}`}>
+              <AdRouteMap gpsTrack={d.gpsTrackRaw} hoverT={hoverT} selection={selection} preview={preview} theme={theme}
+                height={240} flush compact kind={d.kind}
+                hr={d.hrRaw} hrZoneBounds={d.hrZoneBounds} distance={d.distanceRaw}
+                power={d.zonesBasis === 'power' ? d.powerRaw : null} speed={d.speedRaw} />
+            </div>
+          )}
           {(zoneCard || planCard || decouplingCard || contextCard || runImpactCard) && (
             <div className={`pf-card ${s.railCard}`}>
               {zoneCard}

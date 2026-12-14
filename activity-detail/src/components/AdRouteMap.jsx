@@ -76,7 +76,7 @@ function kmMarkers(gpsTrack, distance) {
   return out
 }
 
-export function AdRouteMap({ gpsTrack, hoverT, selection, preview, theme = 'light', height = 220, flush = false,
+export function AdRouteMap({ gpsTrack, hoverT, selection, preview, theme = 'light', height = 220, flush = false, compact = false,
   hr = null, hrZoneBounds = null, distance = null, power = null, speed = null, kind = 'ride' }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
@@ -99,7 +99,7 @@ export function AdRouteMap({ gpsTrack, hoverT, selection, preview, theme = 'ligh
     colorsRef.current = { accent, yellow }
 
     const map = L.map(container, { zoomControl: false })
-    L.control.zoom({ position: 'topright' }).addTo(map)
+    if (!compact) L.control.zoom({ position: 'topright' }).addTo(map)
     mapRef.current = map
 
     tileLayerRef.current = tileLayer(theme).addTo(map)
@@ -227,7 +227,7 @@ export function AdRouteMap({ gpsTrack, hoverT, selection, preview, theme = 'ligh
     <div className={`${s.wrap} ${flush ? s.flush : ''}`}>
       <div ref={containerRef} className={s.mapContainer} style={{ height }} role="img"
         aria-label={zoned ? 'Routekaart, spoor gekleurd per hartslagzone' : 'Routekaart'} />
-      {zoned && (
+      {zoned && !compact && (
         <div className={s.zoneKey} aria-hidden="true">
           <span className={s.zoneKeyLabel}>Hartslagzone</span>
           {[1, 2, 3, 4, 5].map(z => <span key={z} className={s.zoneKeyDot} style={{ background: `var(--z${z})` }}>{z}</span>)}

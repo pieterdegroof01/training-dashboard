@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ActivityDetailView } from './ActivityDetailView.jsx'
 import { transformApiResponse } from './dataTransform.js'
+import { AdLoadingSkeleton } from './components/AdLoadingSkeleton.jsx'
 import s from './App.module.css'
 
 function extractActivityId() {
@@ -109,11 +110,7 @@ export default function App() {
             {error}
           </div>
         )}
-        {!activity && !error && (
-          <div style={{ padding: '40px', color: 'var(--muted)', fontFamily: 'var(--font-body)' }}>
-            Activiteit laden…
-          </div>
-        )}
+        {!activity && !error && <AdLoadingSkeleton layout={layout} />}
         {activityWithAi && (
           <ActivityDetailView
             activity={activityWithAi}
