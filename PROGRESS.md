@@ -165,7 +165,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] AD6 Intervaltabel met tabbladen Intervallen en Splits op de detailpagina; drempel zakt naar 95% van de plan-ondergrens bij tempo- en sweetspotplannen (na: AD5) (2026-12-14)
 - [x] AD7 Trendreferenties in de kerncijfers, % LTHR, fietshartslagzones in de rail, belastingsbalk tegen plan en 30-daagse mediaan; zonelegenda als rustige regels met bpm-bereik (na: AD5) (2026-12-14)
 - [x] AD8 Route gekleurd per hartslagzone, km-markers, cursorlabel en zoomknoppen rechts; kleuring op 30s-gemiddelde hartslag tegen engine.hrZoneBounds, zonder LTHR blijft het spoor accentkleur (na: AD5) (2026-12-14)
-- [ ] AD9 Minder kaders, coachkop in de hero, week tot nu, vorige/volgende rit, rustiger telefoonlegenda (na: AD5)
+- [x] AD9 Minder kaders, coachkop in de hero, week tot nu, vorige/volgende rit, rustiger telefoonlegenda; kerncijfers en rail elk als één kaart met scheidingslijnen, coachkop zonder kader (na: AD5) (2026-12-14)
 - [x] AD10 Grafieken Verloop, MMP, W'bal en Verdelingen in de stijl van de header: grafiekkleuren als tokens (--chart-*), body-font in plaats van mono op assen en lanes, verloopvulling, rustige legenda-schakelaars, histogrammen met modale klasse uitgelicht (na: AD4) (2026-12-14)
 - [ ] M1 Overzicht-tab naar components.css en de verdict-first-stijl (na: AD4)
 - [ ] M2 Activiteiten-tab naar components.css (na: AD4)

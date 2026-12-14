@@ -14,11 +14,13 @@ function fmtTsb(v) {
 }
 
 export function AdHero({ activity, layout = 'desktop', onBack }) {
-  const { name, when, where, source, sessionType, planned, context, ai, aiLoading } = activity
+  const { name, when, where, source, sessionType, planned, context, ai, aiVerdict, aiLoading, prevId, nextId, kind } = activity
   const isPhone = layout === 'phone'
   const compliance = planned?.compliance
   const struck = compliance?.tone === 'bad'
-  const verdict = firstSentence(ai)
+  // Coachkop (max. 10 woorden) uit de analyse-API; oude cache zonder kop: eerste zin.
+  const verdict = aiVerdict || firstSentence(ai)
+  const noun = kind === 'run' ? 'loop' : 'rit'
   const tsbPre = context?.tsbPre
 
   const toCoach = () => {
@@ -27,11 +29,18 @@ export function AdHero({ activity, layout = 'desktop', onBack }) {
 
   return (
     <div className={`${s.hero} ${isPhone ? s.phone : ''}`}>
-      {!isPhone && onBack && (
-        <button type="button" className="pf-pill-btn" onClick={onBack}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
-          Activiteiten
-        </button>
+      {(onBack || prevId || nextId) && (
+        <nav className={s.nav} aria-label="Navigatie">
+          {!isPhone && onBack && (
+            <button type="button" className="pf-pill-btn" onClick={onBack}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+              Activiteiten
+            </button>
+          )}
+          <span className={s.navSpacer} />
+          {prevId && <a className={s.navLink} href={`/activity/${prevId}`}>Vorige {noun}</a>}
+          {nextId && <a className={s.navLink} href={`/activity/${nextId}`}>Volgende {noun}</a>}
+        </nav>
       )}
 
       <div className="pf-eyebrow">{[when, where, source && `via ${source}`].filter(Boolean).join(' · ')}</div>
@@ -67,7 +76,7 @@ export function AdHero({ activity, layout = 'desktop', onBack }) {
       )}
 
       {(verdict || aiLoading) && (
-        <div className={`pf-card ${s.coach}`}>
+        <div className={s.coach}>
           <div className="pf-eyebrow" style={{ color: 'var(--accent)' }}>Coach</div>
           {aiLoading && !verdict ? (
             <div className={s.skeleton} aria-label="Coach-analyse wordt gegenereerd">
@@ -76,7 +85,7 @@ export function AdHero({ activity, layout = 'desktop', onBack }) {
           ) : (
             <p className={s.verdict}>{verdict}</p>
           )}
-          {verdict && ai && ai.trim() !== verdict && (
+          {verdict && ai && ai.trim() !== verdict.trim() && (
             <button type="button" className={s.more} onClick={toCoach}>Volledige analyse lezen</button>
           )}
         </div>

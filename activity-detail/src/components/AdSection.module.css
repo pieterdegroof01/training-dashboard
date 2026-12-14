@@ -20,3 +20,6 @@
   font-size: 13px;
   color: var(--muted);
 }
+
+/* Binnen een gedeelde kaart: geen eigen kader, scheiding via de ouder */
+.bare { padding: 0; }

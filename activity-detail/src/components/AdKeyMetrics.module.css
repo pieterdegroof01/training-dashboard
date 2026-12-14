@@ -7,13 +7,27 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
+  gap: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+/* Eén kaart, cellen gescheiden door lijnen in plaats van losse kaders */
+.grid :global(.pf-kpi) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 1px 0 0 var(--divider);
+  margin-left: -1px;
 }
 
 .grid.phone {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
 }
+
+.grid.phone :global(.pf-kpi) { box-shadow: inset 1px 0 0 var(--divider), inset 0 -1px 0 var(--divider); }
 
 .grid.phone :global(.pf-kpi) { padding: 14px; }
 .grid.phone :global(.pf-kpi__value) { font-size: var(--fs-kpi-phone); }

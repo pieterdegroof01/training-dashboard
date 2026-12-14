@@ -106,7 +106,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
     <p className={s.hint}>Stel je LTHR in onder Instellingen, Fysiologie, voor hartslagzones op je drempel in plaats van op HRmax.</p>
   )
   const zoneCard = (d.zones || lthrHint) && (
-    <AdSection title={d.zones ? (isRun || d.zonesBasis === 'lthr' ? 'Hartslagzones' : 'Zoneverdeling') : 'Hartslagzones'} sub={d.zones ? zoneSub : undefined}>
+    <AdSection bare={!isPhone} title={d.zones ? (isRun || d.zonesBasis === 'lthr' ? 'Hartslagzones' : 'Zoneverdeling') : 'Hartslagzones'} sub={d.zones ? zoneSub : undefined}>
       {d.zones && <AdZoneBar zones={d.zones} bounds={d.zonesBasis !== 'power' ? d.hrZoneBounds : null} />}
       {showHrSecond && (
         <div className={s.zoneSecond}>
@@ -119,25 +119,25 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
   )
 
   const decouplingCard = d.decoupling && (
-    <AdSection title="Aerobe koppeling">
+    <AdSection bare={!isPhone} title="Aerobe koppeling">
       <AdDecoupling dc={d.decoupling} vi={isRun ? undefined : vi} kind={isRun ? 'run' : undefined} />
     </AdSection>
   )
 
   const planCard = d.planned && (
-    <AdSection title="Gepland vs werkelijk">
+    <AdSection bare={!isPhone} title="Gepland vs werkelijk">
       <AdPlanCompare activity={d} />
     </AdSection>
   )
 
   const contextCard = d.context && (
-    <AdSection title="Context" sub="kracht en vorm">
+    <AdSection bare={!isPhone} title="Context" sub="kracht en vorm">
       <AdContext context={d.context} kind={d.kind} />
     </AdSection>
   )
 
   const runImpactCard = isRun && d.impact && (
-    <AdSection title="Excentrische belasting">
+    <AdSection bare={!isPhone} title="Excentrische belasting">
       <AdRunImpact impact={d.impact} />
     </AdSection>
   )
@@ -225,11 +225,15 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
           {detailsCard}
         </div>
         <aside className={s.rail} aria-label="Samenvatting">
-          {zoneCard}
-          {planCard}
-          {decouplingCard}
-          {contextCard}
-          {runImpactCard}
+          {(zoneCard || planCard || decouplingCard || contextCard || runImpactCard) && (
+            <div className={`pf-card ${s.railCard}`}>
+              {zoneCard}
+              {planCard}
+              {decouplingCard}
+              {contextCard}
+              {runImpactCard}
+            </div>
+          )}
           {aiCard}
         </aside>
       </div>
