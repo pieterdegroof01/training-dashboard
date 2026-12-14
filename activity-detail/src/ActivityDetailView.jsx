@@ -3,6 +3,7 @@ import { AdHero } from './components/AdHero.jsx'
 import { AdKeyMetrics } from './components/AdKeyMetrics.jsx'
 import { AdSection } from './components/AdSection.jsx'
 import { AdRouteMap } from './components/AdRouteMap.jsx'
+import { AdMiniMapDock } from './components/AdMiniMapDock.jsx'
 import { AdDualChart } from './components/AdDualChart.jsx'
 import { AdRunChart } from './components/AdRunChart.jsx'
 import { AdZoneBar } from './components/AdZoneBar.jsx'
@@ -248,13 +249,13 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
           {detailsCard}
         </div>
         <aside ref={railRef} className={s.rail} aria-label="Samenvatting">
-          {miniMap && (
-            <div className={`pf-card ${s.miniMap}`}>
+          {mapHero && (
+            <AdMiniMapDock show={miniMap} fromRef={heroMapRef} className={`pf-card ${s.miniMap}`}>
               <AdRouteMap gpsTrack={d.gpsTrackRaw} hoverT={hoverT} selection={selection} preview={preview} theme={theme}
                 height={240} flush compact kind={d.kind}
                 hr={d.hrRaw} hrZoneBounds={d.hrZoneBounds} distance={d.distanceRaw}
                 power={d.zonesBasis === 'power' ? d.powerRaw : null} speed={d.speedRaw} />
-            </div>
+            </AdMiniMapDock>
           )}
           {(zoneCard || planCard || decouplingCard || contextCard || runImpactCard) && (
             <div className={`pf-card ${s.railCard}`}>

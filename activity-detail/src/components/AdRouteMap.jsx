@@ -24,6 +24,14 @@ function tileLayer(theme) {
   })
 }
 
+// Vloeiend naar nieuwe bounds: Leaflet-vlucht (zoom en pan samen, uitlopend) in plaats van
+// een sprong; bij prefers-reduced-motion direct.
+function glideTo(map, bounds, padding, duration = 0.6) {
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  if (reduce) { map.fitBounds(bounds, { padding, animate: false }); return }
+  map.flyToBounds(bounds, { padding, duration, easeLinearity: 0.2 })
+}
+
 // Waarde van een timeline op tijd t (laatste punt <= t).
 function valueAt(tl, key, t) {
   if (!tl?.length) return null
@@ -191,7 +199,7 @@ export function AdRouteMap({ gpsTrack, hoverT, selection, preview, theme = 'ligh
     if (!map) return
     if (segmentLayerRef.current) { map.removeLayer(segmentLayerRef.current); segmentLayerRef.current = null }
     if (!selection) {
-      if (routeLayerRef.current) map.fitBounds(routeLayerRef.current.getBounds(), { padding: [20, 20] })
+      if (routeLayerRef.current) glideTo(map, routeLayerRef.current.getBounds(), [20, 20])
       return
     }
     const { tStart, tEnd } = selection
@@ -201,7 +209,7 @@ export function AdRouteMap({ gpsTrack, hoverT, selection, preview, theme = 'ligh
     segmentLayerRef.current = L.polyline(seg.map(p => [p.lat, p.lng]), {
       color: yellow, weight: 6, opacity: 0.95,
     }).addTo(map)
-    map.fitBounds(segmentLayerRef.current.getBounds(), { padding: [30, 30] })
+    glideTo(map, segmentLayerRef.current.getBounds(), [30, 30])
   }, [selection, gpsTrack])
 
   // preview (hover over een mean-max-curve) → segment oplichten zonder te zoomen;
@@ -217,7 +225,7 @@ export function AdRouteMap({ gpsTrack, hoverT, selection, preview, theme = 'ligh
       color: colorsRef.current.yellow, weight: 7, opacity: 0.9, interactive: false,
     }).addTo(map)
     const b = previewLayerRef.current.getBounds()
-    if (!map.getBounds().contains(b)) map.fitBounds(map.getBounds().extend(b), { padding: [20, 20] })
+    if (!map.getBounds().contains(b)) glideTo(map, map.getBounds().extend(b), [20, 20], 0.45)
   }, [preview, gpsTrack])
 
   if (!gpsTrack?.length) return null
