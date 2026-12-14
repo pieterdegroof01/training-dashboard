@@ -2199,24 +2199,40 @@ function computeDistanceSplits(tl, splitKm, { ftp = null, lthr = null } = {}) {
   };
 }
 
-// Hoogste gemiddelde over vaste duren uit een reeks op 5s-vensters ([{t, <key>}]).
-// Voor hartslag zonder vermogensmeter: de mean-max-curve op hartslag. Duren langer
-// dan de activiteit vallen weg.
-function computeMeanMaxCurve(timeline, key, durationsS = [60, 300, 600, 1200, 1800, 3600], stepS = 5) {
+// Continue mean-max-curve (hoogste gemiddelde per duur) uit een tijdreeks [{t, <key>}],
+// voor hartslag (5s-vensters) en vermogen (1s, of uitgedund bij lange ritten).
+// De reeks wordt aaneengesloten behandeld, zoals computeMMPFull: elke sample telt
+// voor één stap (mediaan van de t-verschillen), pauzes tellen niet mee. Duren
+// liggen log-verdeeld van één stap tot de hele activiteit; per duur geeft de curve
+// ook het piekvenster (tStart/tEnd, in s) zodat de UI het stuk in grafiek en kaart
+// kan tonen zonder zelf te rekenen.
+function computeMeanMaxCurve(timeline, key, { maxPoints = 160 } = {}) {
   if (!timeline || timeline.length < 2) return null;
+  const n = timeline.length;
   const vals = timeline.map(p => (Number.isFinite(p?.[key]) ? p[key] : 0));
-  const pre = [0];
-  for (const v of vals) pre.push(pre[pre.length - 1] + v);
+  const dts = [];
+  for (let i = 1; i < n; i++) {
+    const dt = timeline[i].t - timeline[i - 1].t;
+    if (dt > 0) dts.push(dt);
+  }
+  if (!dts.length) return null;
+  dts.sort((a, b) => a - b);
+  const stepS = dts[Math.floor(dts.length / 2)];
+  const pre = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) pre[i + 1] = pre[i] + vals[i];
+  const lens = new Set([1, n]);
+  const lnN = Math.log(n);
+  for (let j = 1; j < maxPoints; j++) lens.add(Math.max(1, Math.min(n, Math.round(Math.exp(j * lnN / (maxPoints - 1))))));
   const out = [];
-  for (const d of durationsS) {
-    const n = Math.round(d / stepS);
-    if (n < 1 || n > vals.length) continue;
-    let best = 0;
-    for (let i = 0; i + n <= vals.length; i++) {
-      const avg = (pre[i + n] - pre[i]) / n;
-      if (avg > best) best = avg;
+  for (const len of [...lens].sort((a, b) => a - b)) {
+    let best = -Infinity, bi = 0;
+    for (let i = 0; i + len <= n; i++) {
+      const sum = pre[i + len] - pre[i];
+      if (sum > best) { best = sum; bi = i; }
     }
-    if (best > 0) out.push({ dur: d, value: Math.round(best) });
+    const value = Math.round(best / len);
+    if (!(value > 0)) continue;
+    out.push({ dur: len * stepS, value, tStart: timeline[bi].t, tEnd: timeline[bi + len - 1].t + stepS });
   }
   return out.length >= 2 ? out : null;
 }

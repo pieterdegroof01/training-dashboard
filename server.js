@@ -1636,18 +1636,12 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
   function buildActivityMmpCurves(powerTl, actPs) {
     try {
       if ((actPs !== 'measured' && actPs !== 'unknown') || !powerTl) return { activityMmpCurve: null, bestMmpCurve: null };
-      const rawForMmp = powerTl.map(p => ({ w: p.w }));
-      const mmpFull = engine.computeMMPFull(rawForMmp);
-      if (!mmpFull) return { activityMmpCurve: null, bestMmpCurve: null };
-      const actDur = mmpFull.length;
-      const lnDur = Math.log(actDur);
-      const sampledSet = new Set([0, actDur - 1]);
-      for (let j = 0; j <= 300; j++) {
-        const idx = Math.min(Math.round(Math.exp(j * lnDur / 300)) - 1, actDur - 1);
-        if (idx >= 0) sampledSet.add(idx);
-      }
-      const sampledIndices = [...sampledSet].sort((a, b) => a - b);
-      const actCurve = sampledIndices.map(i => ({ dur: i + 1, watts: mmpFull[i] || null }));
+      // Continue curve met piekvensters uit engine.js; de 90-dagen-best volgt dezelfde duren.
+      const curve = engine.computeMeanMaxCurve(powerTl, 'w');
+      if (!curve) return { activityMmpCurve: null, bestMmpCurve: null };
+      const actCurve = curve.map(p => ({ dur: p.dur, watts: p.value, tStart: p.tStart, tEnd: p.tEnd }));
+      const actDur = curve[curve.length - 1].dur;
+      const sampledIndices = curve.map(p => p.dur - 1);
       const cut90 = new Date(); cut90.setDate(cut90.getDate() - 90);
       const best90 = new Array(actDur).fill(0);
       const bestAttr90 = new Array(actDur).fill(null);

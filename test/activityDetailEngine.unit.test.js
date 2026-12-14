@@ -126,12 +126,26 @@ describe('weekLoadSoFar en adjacentActivities', () => {
 });
 
 describe('computeMeanMaxCurve', () => {
-  test('hoogste gemiddelde per duur, duren langer dan de reeks vallen weg', () => {
+  test('continue curve van één stap tot de hele reeks, met piekvenster per duur', () => {
     const hr = series(240, t => ({ t, hr: t >= 300 && t < 900 ? 170 : 140 })); // 20 min, 10 min op 170
     const res = engine.computeMeanMaxCurve(hr, 'hr');
-    assert.deepStrictEqual(res.map(p => p.dur), [60, 300, 600, 1200]);
-    assert.strictEqual(res[0].value, 170);
-    assert.strictEqual(res[2].value, 170);
-    assert.strictEqual(res[3].value, 155);
+    assert.ok(res.length > 50, 'veel punten, geen vaste duren');
+    assert.strictEqual(res[0].dur, 5);
+    assert.strictEqual(res[res.length - 1].dur, 1200);
+    for (let i = 1; i < res.length; i++) {
+      assert.ok(res[i].dur > res[i - 1].dur, 'duren oplopend');
+      assert.ok(res[i].value <= res[i - 1].value, 'waarden niet stijgend');
+    }
+    const tenMin = res.find(p => p.dur === 600);
+    assert.deepStrictEqual(tenMin, { dur: 600, value: 170, tStart: 300, tEnd: 900 });
+    assert.strictEqual(res[res.length - 1].value, 155);
+  });
+
+  test('pauzes in de reeks tellen niet als duur', () => {
+    const p = [...series(60, t => ({ t, w: 200 })), ...series(60, t => ({ t: t + 3600, w: 300 }))];
+    const res = engine.computeMeanMaxCurve(p, 'w');
+    const last = res[res.length - 1];
+    assert.strictEqual(last.dur, 600);
+    assert.strictEqual(last.value, 250);
   });
 });

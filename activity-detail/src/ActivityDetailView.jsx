@@ -85,14 +85,14 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
   )
 
   const mmpCard = !isRun && d.mmpCurveFull && (
-    <AdSection title="Mean Maximal Power" sub="klik op de curve om een piekvenster te selecteren">
-      <AdMmpChart mmpCurveFull={d.mmpCurveFull} mmpBestFull={d.mmpBestFull} power={d.powerRaw} onSelect={handleSelect} w={chartW} />
+    <AdSection title="Mean Maximal Power" sub="hoogste gemiddelde per duur">
+      <AdMmpChart mmpCurveFull={d.mmpCurveFull} mmpBestFull={d.mmpBestFull} onSelect={handleSelect} w={chartW} />
     </AdSection>
   )
 
   const hrMmCard = !d.mmpCurveFull && d.hrMeanMax && (
     <AdSection title="Hartslagcurve" sub="hoogste gemiddelde per duur">
-      <AdHrMeanMax curve={d.hrMeanMax} hr={d.hrRaw} lthr={d.lthr} onSelect={handleSelect} w={chartW} />
+      <AdHrMeanMax curve={d.hrMeanMax} lthr={d.lthr} onSelect={handleSelect} w={chartW} />
     </AdSection>
   )
 
