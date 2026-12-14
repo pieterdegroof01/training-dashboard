@@ -2,9 +2,6 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import s from './AdRouteMap.module.css'
 
-const CARTO_KEY = (import.meta.env.VITE_CARTO_API_KEY || '').trim()
-if (!CARTO_KEY && import.meta.env.DEV) console.warn('[AdRouteMap] VITE_CARTO_API_KEY ontbreekt: CARTO-tiles tonen een watermerk. Zie activity-detail/.env.example.')
-
 function nearestGpsPoint(gpsTrack, tCurrent) {
   if (!gpsTrack?.length) return null
   let best = gpsTrack[0], bestDiff = Math.abs(gpsTrack[0].t - tCurrent)
@@ -16,14 +13,16 @@ function nearestGpsPoint(gpsTrack, tCurrent) {
   return best
 }
 
-function tileUrl(theme) {
-  const url = theme === 'dark'
-    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
-    : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png'
-  return CARTO_KEY ? url + '?key=' + encodeURIComponent(CARTO_KEY) : url
+// Keyless OSM-standaardtegels, via een CSS-filter gedempt naar de stijl van de app.
+// CARTO (light_all/dark_all) eist sinds najaar 2026 een API-key en toonde zonder
+// geldige key een "API KEY REQUIRED"-watermerk; daarom geen CARTO meer.
+function tileLayer(theme) {
+  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    className: theme === 'dark' ? s.tilesDark : s.tilesLight,
+  })
 }
-
-const TILE_ATTR = '© <a href="https://openstreetmap.org">OpenStreetMap</a> contributors © <a href="https://carto.com">CARTO</a>'
 
 export function AdRouteMap({ gpsTrack, hoverT, selection, theme = 'light' }) {
   const containerRef = useRef(null)
@@ -48,9 +47,7 @@ export function AdRouteMap({ gpsTrack, hoverT, selection, theme = 'light' }) {
     const map = L.map(container, { zoomControl: true })
     mapRef.current = map
 
-    tileLayerRef.current = L.tileLayer(tileUrl(theme), {
-      subdomains: 'abcd', maxZoom: 19, attribution: TILE_ATTR,
-    }).addTo(map)
+    tileLayerRef.current = tileLayer(theme).addTo(map)
 
     const latlngs = gpsTrack.map(p => [p.lat, p.lng])
     routeLayerRef.current = L.polyline(latlngs, { color: accent, weight: 3, opacity: 0.85 }).addTo(map)
@@ -78,9 +75,7 @@ export function AdRouteMap({ gpsTrack, hoverT, selection, theme = 'light' }) {
     colorsRef.current.accent = accent
 
     if (tileLayerRef.current) map.removeLayer(tileLayerRef.current)
-    tileLayerRef.current = L.tileLayer(tileUrl(theme), {
-      subdomains: 'abcd', maxZoom: 19, attribution: TILE_ATTR,
-    }).addTo(map)
+    tileLayerRef.current = tileLayer(theme).addTo(map)
 
     routeLayerRef.current?.setStyle({ color: accent })
   }, [theme])

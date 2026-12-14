@@ -16,3 +16,12 @@
   border: none;
   box-shadow: 0 1px 5px rgba(0, 0, 0, 0.3);
 }
+
+/* Keyless OSM-tegels gedempt naar de rustige kaartstijl van de app */
+.tilesLight {
+  filter: grayscale(1) contrast(0.85) brightness(1.08);
+}
+
+.tilesDark {
+  filter: invert(1) hue-rotate(180deg) grayscale(1) contrast(0.85) brightness(0.85);
+}
