@@ -122,7 +122,7 @@ export function AdRouteMap({ gpsTrack, hoverT, selection, preview, theme = 'ligh
         if (sg.pts.length > 1) L.polyline(sg.pts, { color: zc[sg.z - 1], weight: 4, opacity: 0.95, lineCap: 'round' }).addTo(map)
       }
     }
-    for (const m of kmMarkers(gpsTrack, distance)) {
+    for (const m of compact ? [] : kmMarkers(gpsTrack, distance)) {
       L.marker([m.lat, m.lng], {
         interactive: false, keyboard: false,
         icon: L.divIcon({ className: s.kmIcon, html: `<span>${m.km}</span>`, iconSize: [26, 20], iconAnchor: [13, 10] }),

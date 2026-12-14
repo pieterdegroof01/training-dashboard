@@ -171,7 +171,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] AD12 Verloop standaard met vermogen, hartslag en snelheid aan; hoogte wordt een schakelaar en staat net als helling standaard uit (na: AD10) (2026-12-14)
 - [x] AD13 Continue mean-max-curve (1 s tot hele rit, log-as) voor hartslag en vermogen met hover en klik naar het segment, zoals Strava (na: AD11) (2026-12-14)
 - [x] AD14 Skelet-laadstaat met PeakForm-mark in plaats van de kale laadtekst; mini-kaart plakt in de rail zodra de hero-kaart uit beeld scrollt, zodat hover en selectie uit Verloop en de curves zichtbaar blijven (na: AD13) (2026-12-14)
-- [x] AD15 Rustige kaartovergang: mini-kaart fadet in 200 ms in met 8 px verschuiving (omkeerbaar halverwege, geen schaling); kaartzooms bij selectie en hover kort en subtiel via flyToBounds; prefers-reduced-motion alleen fade (na: AD14) (2026-12-14)
+- [x] AD15 Rustige kaartovergang: mini-kaart fadet in 200 ms in met 8 px verschuiving (omkeerbaar halverwege, geen schaling); kaartzooms bij selectie en hover kort en subtiel via flyToBounds; geen km-labels op de mini-kaart; prefers-reduced-motion alleen fade (na: AD14) (2026-12-14)
 - [ ] M1 Overzicht-tab naar components.css en de verdict-first-stijl (na: AD4)
 - [ ] M2 Activiteiten-tab naar components.css (na: AD4)
 - [ ] M3 Week-tab naar components.css (na: AD4)
