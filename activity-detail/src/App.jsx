@@ -19,6 +19,7 @@ export default function App() {
   const id = extractActivityId()
   const demo    = import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo')
   const demoRun = import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo-run')
+  const demoNoPower = import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo-nopower')
 
   useEffect(() => {
     const handleResize = () => setLayout(window.innerWidth < 768 ? 'phone' : 'desktop')
@@ -27,6 +28,16 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    if (demoNoPower) {
+      import('./_demoData.js')
+        .then(({ demoNoPowerApi }) => {
+          setActivity(transformApiResponse(demoNoPowerApi))
+          setAiText('Een gemiddelde van 171W over 139 minuten zonder intervalblokken laat zien dat dit een lange, gelijkmatige duurrit was in plaats van de geplande sweet spot. Met een TSB van -16,8 vóór de rit duwt deze prikkel je verder in vermoeidheid. Houd de komende 48 uur de benen los met een rustdag of maximaal een uur onder zone 2.')
+          setAiLoading(false)
+        })
+        .catch(e => setError(e.message))
+      return
+    }
     if (demo) {
       import('./_demoData.js')
         .then(({ demoApi }) => {

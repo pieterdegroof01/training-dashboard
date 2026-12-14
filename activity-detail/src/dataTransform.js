@@ -234,7 +234,7 @@ function transformRunResponse(api) {
     ai: null,
     aiLoading: false,
     series: null, mmp: null, scatter: null, drift: null,
-    quadrant: null, wbal: null, planned: null, context: null,
+    quadrant: null, wbal: null, planned: null, context: api.context ?? null,
   }
 }
 
@@ -490,6 +490,7 @@ export function transformApiResponse(api) {
     metrics, secondary, derived, route, series, zones, decoupling,
     loadSource: a.tss_source ?? null,
     powerSource: a.power_source ?? null,
+    context: api.context ?? null,
     mmp, dist, scatter, drift, quadrant, cadence, wbal, planned,
     ai: null,
     // Raw timelines for interactive components

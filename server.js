@@ -2102,6 +2102,40 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
   };
 }
 
+// Context van een activiteit voor de detailpagina: krachtsessie ervoor (engine),
+// TSB aan het eind van de dag vóór de activiteit, en sessievolgorde op dezelfde dag.
+// Dezelfde ETL-reeks als computeFullState, zonder de rest van de state.
+async function buildActivityContext(stravaId, userId, activities, settings) {
+  const act = (activities || []).find(a => String(a.id) === String(stravaId));
+  if (!act?.start_date) return null;
+  const hevyWorkouts = await getHevyWorkouts(userId);
+  const strength = engine.strengthContextForActivity(hevyWorkouts, act.start_date);
+
+  const { enduranceDailyETL } = engine.buildDailyETLSeries(activities, hevyWorkouts, settings);
+  const history = engine.computeLoadMetrics(enduranceDailyETL).history || {};
+  const day = act.start_date.split('T')[0];
+  const dayBefore = new Date(new Date(day + 'T12:00:00Z').getTime() - 864e5).toISOString().split('T')[0];
+  const tsbPre = history[dayBefore]?.tsb ?? null;
+
+  let sessionOrder = null;
+  const sameDay = (hevyWorkouts || []).filter(w => w?.start_time?.split('T')[0] === day);
+  if (sameDay.length) {
+    const actMs = new Date(act.start_date).getTime();
+    const before = sameDay.some(w => new Date(w.start_time).getTime() < actMs);
+    const isRun = act.type === 'Run' || act.type === 'TrailRun';
+    const endurance = isRun ? 'hardlopen' : 'fiets';
+    sessionOrder = before ? `kracht → ${endurance}` : `${endurance} → kracht`;
+  }
+
+  return {
+    hoursSinceStrength: strength?.hoursSinceStrength ?? null,
+    lastStrengthWasLegs: strength?.lastStrengthWasLegs ?? null,
+    lastStrengthTitle: strength?.lastStrengthTitle ?? null,
+    tsbPre,
+    sessionOrder,
+  };
+}
+
 app.get('/api/activity/:stravaId/detail', async (req, res) => {
   try {
     const user = await getDefaultUser();
@@ -2109,6 +2143,12 @@ app.get('/api/activity/:stravaId/detail', async (req, res) => {
     const settings = user.settings || {};
     const result = await getActivityDetail(req.params.stravaId, user.id, activities, user.week_plan || {}, settings, user.cp_model || null);
     if (!result.activity) return res.status(404).json({ error: 'Activiteit niet gevonden in cache' });
+    try {
+      result.context = await buildActivityContext(req.params.stravaId, user.id, activities, settings);
+    } catch (e) {
+      console.warn('Activity context:', e.message);
+      result.context = null;
+    }
     res.json(result);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

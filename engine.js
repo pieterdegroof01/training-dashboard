@@ -2225,6 +2225,36 @@ function runMinutesInWeek(activities, weekStartISO) {
   return minutes;
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// KRACHTCONTEXT VOOR EEN ACTIVITEIT
+// Uren sinds de laatste Hevy-sessie vóór de start van een endurance-activiteit,
+// en of dat een beensessie was (PPL-split: titel bevat "leg"). Puur, geen I/O.
+// Canon: docs/PeakForm_Trainingstheorie.md, sectie "Concurrent training: fietsen
+// en krachttraining combineren" (6 uur ondergrens, 24 uur voorkeur).
+// ═══════════════════════════════════════════════════════════════════════════
+const STRENGTH_CONTEXT_WINDOW_H = 7 * 24;
+
+function strengthContextForActivity(hevyWorkouts, activityStartIso) {
+  if (!Array.isArray(hevyWorkouts) || !hevyWorkouts.length || !activityStartIso) return null;
+  const startMs = new Date(activityStartIso).getTime();
+  if (!isFinite(startMs)) return null;
+  let last = null, lastMs = -Infinity;
+  for (const w of hevyWorkouts) {
+    const ms = new Date(w?.start_time).getTime();
+    if (!isFinite(ms) || ms >= startMs) continue;
+    if (ms > lastMs) { lastMs = ms; last = w; }
+  }
+  if (!last) return null;
+  const hours = Math.round((startMs - lastMs) / 3600000);
+  if (hours > STRENGTH_CONTEXT_WINDOW_H) return null;
+  const title = last.title || '';
+  return {
+    hoursSinceStrength: hours,
+    lastStrengthWasLegs: /leg/i.test(title),
+    lastStrengthTitle: title || null,
+  };
+}
+
 module.exports = {
   computeETLForActivity,
   computeETLForHevyWorkout,
@@ -2248,6 +2278,7 @@ module.exports = {
   classifySession,
   classifySessionFromHR,
   computeHrTSS,
+  strengthContextForActivity,
   suggestLTHR,
   computeSleepMetrics,
   computeAerobicEfficiencyTrend,

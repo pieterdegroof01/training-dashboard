@@ -18,6 +18,7 @@ export const demoApi = {
     id: 18358107056, name: 'Middagrit', date: '2026-06-20', type: 'Ride',
     distance_km: 48.8, duration_min: 89, duration_str: '1u29', elevation_m: 143,
     avg_watts: 202, np: 217, IF: 0.81, tss: 89, suffer_score: 120,
+    tss_source: 'power', power_source: 'measured',
   },
   zoneBreakdown: { z1Min: 24.3, z2Min: 14.5, z3Min: 31.8, z4Min: 15.5, z5Min: 9.1, estimated: false },
   powerTimeline: power, hrTimeline: hr, cadenceTimeline: cad, velocityTimeline: vel, gpsTrack: gps,
@@ -26,7 +27,7 @@ export const demoApi = {
   aerobicDecoupling: { ef1: 1.45, ef2: 1.36, decoupling: 0.069, status: 'drift' },
   vi: 1.07, ef: 1.43, ftp: 268,
   plannedSession: {
-    targetTSS: 95, duration: 90, title: 'Tempo 2×20',
+    targetTSS: 95, duration: 90, title: 'Tempo 2×20', completionScore: 8.4, missed: false,
     blokken: [
       { type: 'warmup', zone: 'Z1', duration: 12, wattMin: 120, wattMax: 160 },
       { type: 'work', zone: 'Z3', duration: 20, wattMin: 210, wattMax: 235, herhalingen: 2, herstelBlok: { zone: 'Z1', duration: 6 } },
@@ -35,4 +36,32 @@ export const demoApi = {
   },
   sessionClassification: { sessionType: 'Tempo', boutCount: 2 },
   activityMmpCurve: mmpAct, bestMmpCurve: mmpBest,
+  context: { hoursSinceStrength: 20, lastStrengthWasLegs: true, lastStrengthTitle: 'Legs', tsbPre: -8.4, sessionOrder: null },
+}
+
+// Rit zonder vermogensmeter (geschat vermogen, hrTSS/fallback), geplande sweet spot
+// die als duurrit werd gereden: de situatie waar de herontworpen pagina eerlijk
+// moet blijven. Alleen in dev via ?demo-nopower.
+export const demoNoPowerApi = {
+  ...demoApi,
+  activity: {
+    id: 18358107057, name: 'Ochtendrit', date: '2026-12-12', type: 'Ride',
+    distance_km: 71.7, duration_min: 139, duration_str: '2u19', elevation_m: 152,
+    avg_watts: 171, np: null, IF: null, tss: 231, suffer_score: 231,
+    tss_source: 'fallback', power_source: 'estimated',
+  },
+  zoneBreakdown: null, powerTimeline: null, cadenceTimeline: null,
+  aerobicDecoupling: null, vi: null, ef: null, avgCadence: null,
+  hrSummary: { avgHR: 147, maxHR: 186 },
+  plannedSession: {
+    targetTSS: 85, duration: 75, title: 'Sweet spot 3×12', completionScore: 3.5, missed: false,
+    blokken: [
+      { type: 'warmup', zone: 'Z1', duration: 12 },
+      { type: 'work', zone: 'Z4', duration: 12, wattMin: 240, wattMax: 255, herhalingen: 3, herstelBlok: { zone: 'Z1', duration: 5 } },
+      { type: 'cooldown', zone: 'Z1', duration: 7 },
+    ],
+  },
+  sessionClassification: { sessionType: 'steady endurance', boutCount: 0 },
+  activityMmpCurve: null, bestMmpCurve: null,
+  context: { hoursSinceStrength: 41, lastStrengthWasLegs: false, lastStrengthTitle: 'Push', tsbPre: -16.8, sessionOrder: null },
 }
