@@ -1,0 +1,60 @@
+.track {
+  display: grid;
+  grid-template-columns: 84px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.lane {
+  position: relative;
+  height: 26px;
+}
+
+.base {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--divider);
+}
+
+.easy,
+.work {
+  position: absolute;
+  bottom: 0;
+  border-radius: 4px;
+}
+
+.easy {
+  height: 8px;
+  background: var(--border);
+}
+
+.work {
+  height: 26px;
+  border: 1.5px dashed var(--accent);
+  background: var(--accent-soft);
+}
+
+.end {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--text);
+  border-radius: 1px;
+}
+
+.meta {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .track { grid-template-columns: 1fr; gap: 6px; }
+}

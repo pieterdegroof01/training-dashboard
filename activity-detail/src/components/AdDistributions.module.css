@@ -1,15 +1,16 @@
 .grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px 28px;
 }
 
 .panelLabel {
-  font-size: 10px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  letter-spacing: 0.8px;
-  font-weight: 700;
-  margin-bottom: 4px;
-  text-transform: uppercase;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 6px;
+  font: 600 var(--fs-small) var(--font-body);
+  color: var(--text);
 }
+
+.panelUnit { font-weight: 400; font-size: var(--fs-label); color: var(--muted); }

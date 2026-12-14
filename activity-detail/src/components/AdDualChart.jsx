@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState } from 'react'
 import s from './AdDualChart.module.css'
+import { computeSelectionStats, buildSelectionLines } from './selectionStats.js'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -79,19 +80,21 @@ function fmtDist(km) {
 // Elke metric krijgt een eigen verticale schaal, gedeelde tijd-as en één crosshair.
 const LANE_DEFS = [
   { key: 'power',    label: 'Vermogen', unit: 'W',    color: 'var(--accent)', vKey: 'w',   h: 92, kind: 'power' },
-  { key: 'hr',       label: 'Hartslag', unit: 'bpm',  color: 'var(--red)',    vKey: 'hr',  h: 66 },
-  { key: 'speed',    label: 'Snelheid', unit: 'km/u', color: 'var(--green)',  vKey: 'v',   h: 62, zeroBase: true },
-  { key: 'cadence',  label: 'Cadans',   unit: 'rpm',  color: 'var(--yellow)', vKey: 'c',   h: 62 },
-  { key: 'gradient', label: 'Helling',  unit: '%',    color: 'var(--purple)', vKey: 'g',   h: 58, decimals: 1 },
-  { key: 'altitude', label: 'Hoogte',   unit: 'm',    color: 'var(--subtle)', vKey: 'alt', h: 52, strongFill: true, noAvgBar: true },
+  { key: 'hr',       label: 'Hartslag', unit: 'bpm',  color: 'var(--chart-hr)',    vKey: 'hr',  h: 66 },
+  { key: 'speed',    label: 'Snelheid', unit: 'km/u', color: 'var(--chart-speed)',  vKey: 'v',   h: 62, zeroBase: true },
+  { key: 'cadence',  label: 'Cadans',   unit: 'rpm',  color: 'var(--chart-cad)', vKey: 'c',   h: 62 },
+  { key: 'gradient', label: 'Helling',  unit: '%',    color: 'var(--chart-grade)', vKey: 'g',   h: 58, decimals: 1 },
+  { key: 'altitude', label: 'Hoogte',   unit: 'm',    color: 'var(--chart-alt)', vKey: 'alt', h: 52, strongFill: true, noAvgBar: true },
 ]
 
 const GAP = 24
 const PAD = { top: 20, right: 42, bottom: 24, left: 44 }
 
+const SELECTION_COLORS = { speed: 'var(--chart-speed)', power: 'var(--accent)', hr: 'var(--chart-hr)', cadence: 'var(--chart-cad)', gradient: 'var(--chart-grade)' }
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gradient, ftp, durationMin, hoverT, selection, onHover, onSelect, w = 640 }) {
+export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gradient, ftp, durationMin, hoverT, selection, preview, onHover, onSelect, w = 640 }) {
   const svgRef = useRef(null)
   const overlayRef = useRef(null)
   const crosshairRef = useRef(null)
@@ -105,9 +108,10 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
   // Toggles voor secundaire lanes; vermogen + hartslag + hoogte zijn standaard zichtbaar.
   const [showPower, setShowPower] = useState(true)
   const [showHr, setShowHr] = useState(true)
-  const [showSpeed, setShowSpeed] = useState(false)
+  const [showSpeed, setShowSpeed] = useState(true)
   const [showCadence, setShowCadence] = useState(false)
   const [showGradient, setShowGradient] = useState(false)
+  const [showAltitude, setShowAltitude] = useState(false)
 
   // Kijkvenster (x-as) kan breder zijn dan het piekvenster voor leesbaarheid bij korte selecties.
   const peakStart = selection ? selection.tStart : 0
@@ -134,7 +138,7 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
   const visibleOf = {
     power: showPower && !!power, hr: showHr && !!hr,
     speed: showSpeed && !!speed, cadence: showCadence && !!cadence,
-    gradient: showGradient && !!gradient, altitude: !!altitude,
+    gradient: showGradient && !!gradient, altitude: showAltitude && !!altitude,
   }
 
   function buildLane(def, top) {
@@ -205,16 +209,41 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
     }
   }
 
-  // ── Gemiddelden over de selectie (alle zichtbare metric-lanes, hoogte uitgezonderd) ──
-  const peakAverages = lanes.filter(L => !L.noAvgBar).map(L => {
-    const inPeak = (dataOf[L.key] || []).filter(p => p.t >= peakStart - 1 && p.t <= peakEnd + 1)
-    const mv = mean(inPeak, L.vKey)
-    if (mv == null) return null
-    const val = L.decimals ? mv.toFixed(L.decimals) : String(Math.round(mv))
-    return { key: L.key, color: L.color, text: `${val} ${L.unit}` }
-  }).filter(Boolean)
+  paramsRef.current = { tMin, tMax, tRange, drawW, pad: PAD, w, power, hr, distance, speed, cadence, gradient, showPower, showHr, showSpeed, showCadence, showGradient, onHover, onSelect, useDistance, axisMin, axisRange, tAt }
 
-  paramsRef.current = { tMin, tMax, tRange, drawW, pad: PAD, w, power, hr, speed, cadence, gradient, showPower, showHr, showSpeed, showCadence, showGradient, onHover, onSelect, useDistance, axisMin, axisRange, tAt }
+  // ── Statistiek over een selectie (gedeelde berekening, zie selectionStats.js) ──
+  // Leest props en toggles uit paramsRef, zodat ook de eenmalig gebonden touch-handlers actuele waarden zien.
+  function selectionLinesFor(tStart, tEnd) {
+    const { distance, speed, hr, power, cadence, gradient, showSpeed, showPower, showHr, showCadence, showGradient } = paramsRef.current
+    const stats = computeSelectionStats({ tStart, tEnd, distance, speed, hr, power, cadence, gradient })
+    return buildSelectionLines(stats, {
+      kind: 'ride',
+      show: { speed: showSpeed, power: showPower, hr: showHr, cadence: showCadence, gradient: showGradient },
+      colors: SELECTION_COLORS,
+    })
+  }
+
+  // Live tooltip tijdens het slepen: zelfde venster als de selectie die bij loslaten ontstaat.
+  function showSelectionTip(x1, x2, clientX, clientY, offsetY) {
+    const tip = tooltipRef.current
+    if (!tip) return
+    const { drawW, pad, axisMin, axisRange, tAt } = paramsRef.current
+    const tStart = tAt(axisMin + Math.max(0, (x1 - pad.left) / drawW) * axisRange)
+    const tEnd = tAt(axisMin + Math.min(1, (x2 - pad.left) / drawW) * axisRange)
+    const marker = c => `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;${c ? `background:${c};` : ''}margin-right:5px"></span>`
+    let html = `<div style="font-weight:700;font-size:11px;color:#aab3d0;margin-bottom:3px">Selectie</div>`
+    for (const line of selectionLinesFor(tStart, tEnd)) {
+      const plain = line.key === 'time' || line.key === 'distance'
+      html += `<div style="white-space:nowrap">${marker(plain ? null : line.color)}${line.label}: <strong>${line.value}</strong></div>`
+    }
+    tip.innerHTML = html
+    tip.style.display = 'block'
+    const tipW = Math.max(160, tip.offsetWidth)
+    let tipX = clientX + 14
+    if (tipX + tipW > window.innerWidth) tipX = clientX - tipW - 14
+    tip.style.left = tipX + 'px'
+    tip.style.top = (clientY - offsetY) + 'px'
+  }
 
   // ── Tooltip (body-level portal) ─────────────────────────────────────────────
   useEffect(() => {
@@ -268,6 +297,8 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
           selRect.setAttribute('width', x2 - x1)
           selRect.style.display = ''
         }
+        if (crosshairRef.current) crosshairRef.current.style.display = 'none'
+        showSelectionTip(Math.min(drag.startX, mouseX), Math.max(drag.startX, mouseX), touch.clientX, touch.clientY, 90)
         return
       }
 
@@ -336,15 +367,15 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
       if (dx > 4) {
         drag.isDragging = true
         if (crosshairRef.current) crosshairRef.current.style.display = 'none'
-        if (tooltipRef.current) tooltipRef.current.style.display = 'none'
+        const x1 = Math.min(drag.startX, mouseX)
+        const x2 = Math.max(drag.startX, mouseX)
         const selRect = selRectRef.current
         if (selRect) {
-          const x1 = Math.min(drag.startX, mouseX)
-          const x2 = Math.max(drag.startX, mouseX)
           selRect.setAttribute('x', x1)
           selRect.setAttribute('width', x2 - x1)
           selRect.style.display = ''
         }
+        showSelectionTip(x1, x2, e.clientX, e.clientY, 60)
       }
       return
     }
@@ -374,12 +405,12 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
     const tip = tooltipRef.current
     if (tip) {
       const dot = c => `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${c};margin-right:5px"></span>`
-      let html = `<div style="font-weight:700;font-size:10px;color:#aab3d0;margin-bottom:3px">${timeStr}</div>`
+      let html = `<div style="font-weight:700;font-size:11px;color:#aab3d0;margin-bottom:3px">${timeStr}</div>`
       if (pVal != null) html += `<div>${dot('var(--accent)')}Vermogen: <strong>${Math.round(pVal)} W</strong></div>`
-      if (hrVal != null) html += `<div>${dot('var(--red)')}Hartslag: <strong>${Math.round(hrVal)} bpm</strong></div>`
-      if (spdVal != null) html += `<div>${dot('var(--green)')}Snelheid: <strong>${spdVal.toFixed(1)} km/u</strong></div>`
-      if (cadVal != null) html += `<div>${dot('var(--yellow)')}Cadans: <strong>${Math.round(cadVal)} rpm</strong></div>`
-      if (gradeVal != null) html += `<div>${dot('var(--purple)')}Helling: <strong>${gradeVal.toFixed(1)}%</strong></div>`
+      if (hrVal != null) html += `<div>${dot('var(--chart-hr)')}Hartslag: <strong>${Math.round(hrVal)} bpm</strong></div>`
+      if (spdVal != null) html += `<div>${dot('var(--chart-speed)')}Snelheid: <strong>${spdVal.toFixed(1)} km/u</strong></div>`
+      if (cadVal != null) html += `<div>${dot('var(--chart-cad)')}Cadans: <strong>${Math.round(cadVal)} rpm</strong></div>`
+      if (gradeVal != null) html += `<div>${dot('var(--chart-grade)')}Helling: <strong>${gradeVal.toFixed(1)}%</strong></div>`
       tip.innerHTML = html
       tip.style.display = 'block'
       const tipW = 160
@@ -404,6 +435,7 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
   function handleMouseUp(e) {
     if (selRectRef.current) selRectRef.current.style.display = 'none'
     const drag = dragRef.current
+    if (drag.isDragging && tooltipRef.current) tooltipRef.current.style.display = 'none'
     if (!drag.isDragging || drag.startX === null) { drag.startX = null; drag.isDragging = false; return }
     const { tMin, tRange, drawW, pad, w, onSelect, axisMin, axisRange, tAt } = paramsRef.current
     const svg = svgRef.current
@@ -438,10 +470,11 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
       <div className={s.legend}>
         {[
           { key: 'power',    label: 'Vermogen', color: 'var(--accent)', data: power,    show: showPower,    set: setShowPower },
-          { key: 'hr',       label: 'Hartslag', color: 'var(--red)',    data: hr,       show: showHr,       set: setShowHr },
-          { key: 'speed',    label: 'Snelheid', color: 'var(--green)',  data: speed,    show: showSpeed,    set: setShowSpeed },
-          { key: 'cadence',  label: 'Cadans',   color: 'var(--yellow)', data: cadence,  show: showCadence,  set: setShowCadence },
-          { key: 'gradient', label: 'Helling',  color: 'var(--purple)', data: gradient, show: showGradient, set: setShowGradient },
+          { key: 'hr',       label: 'Hartslag', color: 'var(--chart-hr)',    data: hr,       show: showHr,       set: setShowHr },
+          { key: 'speed',    label: 'Snelheid', color: 'var(--chart-speed)',  data: speed,    show: showSpeed,    set: setShowSpeed },
+          { key: 'cadence',  label: 'Cadans',   color: 'var(--chart-cad)', data: cadence,  show: showCadence,  set: setShowCadence },
+          { key: 'gradient', label: 'Helling',  color: 'var(--chart-grade)', data: gradient, show: showGradient, set: setShowGradient },
+          { key: 'altitude', label: 'Hoogte',   color: 'var(--chart-alt)',   data: altitude, show: showAltitude, set: setShowAltitude },
         ].filter(m => m.data?.length > 1).map(m => (
           <button
             key={m.key}
@@ -450,24 +483,19 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
             onClick={() => m.set(v => !v)}
             aria-pressed={m.show}
           >
-            <span className={s.toggleLine} style={{ borderTopColor: m.color }} aria-hidden="true" />
+            <span className={s.toggleLine} style={{ background: m.color, color: m.color }} aria-hidden="true" />
             {m.label}
           </button>
         ))}
-        {altitude?.length > 1 && (
-          <span className={s.legendPill}>
-            <span className={s.legendLine} style={{ borderTopStyle: 'solid', borderTopColor: 'var(--subtle)' }} aria-hidden="true" />
-            <span style={{ color: 'var(--subtle)' }}>Hoogte</span>
-          </span>
-        )}
       </div>
 
       {selection && (
         <div className={s.selectionInfo}>
-          <strong>{fmtDur(peakRange)}</strong>
-          {peakAverages.map(a => (
-            <span key={a.key}> · <span style={{ color: a.color }}>{a.text} gem.</span></span>
-          ))}
+          {selectionLinesFor(peakStart, peakEnd).map(line => {
+            if (line.key === 'time') return <strong key={line.key}>{line.value}</strong>
+            if (line.key === 'distance') return <span key={line.key}> · <span className={s.selectionDistance}>{line.value}</span></span>
+            return <span key={line.key}> · <span style={{ color: line.color }}>{line.value} gem.</span></span>
+          })}
           <span className={s.resetHint}> · dubbelklik om te resetten</span>
         </div>
       )}
@@ -481,10 +509,19 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
         {/* Gedeelde tijd-gridlijnen over de volledige stapel */}
         {axisTicks.map(({ key, label, x }) => (
           <g key={key}>
-            <line x1={x} y1={PAD.top} x2={x} y2={stackBottom} stroke="var(--divider)" strokeWidth="0.5" opacity="0.6" />
-            <text x={x} y={H - 6} textAnchor="middle" fontSize="8.5" fill="var(--muted)" fontFamily="var(--font-mono)">{label}</text>
+            <line x1={x} y1={PAD.top} x2={x} y2={stackBottom} stroke="var(--divider)" strokeWidth="1" opacity="0.55" />
+            <text x={x} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="var(--font-body)">{label}</text>
           </g>
         ))}
+
+        {/* Live voorbeeld bij hover over een mean-max-curve */}
+        {preview && (() => {
+          const a = Math.max(tMin, preview.tStart), b = Math.min(tMax, preview.tEnd)
+          return b > a && (
+            <rect x={xS(a)} y={PAD.top} width={Math.max(1, xS(b) - xS(a))} height={stackH}
+              fill="var(--yellow)" opacity="0.22" pointerEvents="none" />
+          )
+        })()}
 
         {/* Piekvenster-markering binnen breder kijkvenster */}
         {selection && (selection.viewStart != null || selection.viewEnd != null) && (
@@ -502,29 +539,35 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
             <circle cx={PAD.left + 3} cy={L.top - 11} r="3" fill={L.color} />
             <text
               x={PAD.left + 12} y={L.top - 8}
-              fontSize="10" fontWeight="700" letterSpacing="0.8"
-              fontFamily="var(--font-mono)" fill="var(--muted)"
+              fontSize="13" fontWeight="600"
+              fontFamily="var(--font-body)" fill="var(--text)"
             >
-              {L.label.toUpperCase()}
-              <tspan fontWeight="500" fill="var(--muted)">{` · gem ${L.gemStr} ${L.unit}`}</tspan>
+              {L.label}
+              <tspan fontWeight="400" fill="var(--muted)">{`  gem. ${L.gemStr} ${L.unit}`}</tspan>
             </text>
 
             {/* As-cijfers: max boven, min onder */}
-            <text x={PAD.left - 5} y={L.top + 8} textAnchor="end" fontSize="8" opacity="0.75" fontFamily="var(--font-mono)" fill="var(--muted)">{Math.round(L.vMax)}</text>
-            <text x={PAD.left - 5} y={L.bottom - 1} textAnchor="end" fontSize="8" opacity="0.75" fontFamily="var(--font-mono)" fill="var(--muted)">{Math.round(L.vMin)}</text>
+            <text x={PAD.left - 5} y={L.top + 8} textAnchor="end" fontSize="11" fontFamily="var(--font-body)" fill="var(--muted)">{Math.round(L.vMax)}</text>
+            <text x={PAD.left - 5} y={L.bottom - 1} textAnchor="end" fontSize="11" fontFamily="var(--font-body)" fill="var(--muted)">{Math.round(L.vMin)}</text>
 
             {/* Basislijn onder de lane */}
-            <line x1={PAD.left} y1={L.bottom} x2={PAD.left + drawW} y2={L.bottom} stroke="var(--border)" strokeWidth="1" />
+            <line x1={PAD.left} y1={L.bottom} x2={PAD.left + drawW} y2={L.bottom} stroke="var(--divider)" strokeWidth="1" />
 
             {/* Vlakvulling + lijn */}
-            <path d={L.fill} fill={L.color} opacity={L.strongFill ? 0.3 : 'var(--fill-opacity)'} />
-            <path d={L.line} fill="none" stroke={L.color} strokeWidth={L.kind === 'power' ? 1.8 : 1.7} strokeLinecap="round" strokeLinejoin="round" />
+            <defs>
+              <linearGradient id={`dc-${L.key}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor={L.color} stopOpacity="0.26" />
+                <stop offset="1" stopColor={L.color} stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
+            <path d={L.fill} fill={`url(#dc-${L.key})`} />
+            <path d={L.line} fill="none" stroke={L.color} strokeWidth={L.key === 'altitude' ? 1.2 : 1.6} strokeLinecap="round" strokeLinejoin="round" />
 
             {/* FTP-referentielijn in de vermogen-lane */}
             {L.ftpY != null && (
               <g>
                 <line x1={PAD.left} y1={L.ftpY} x2={PAD.left + drawW} y2={L.ftpY} stroke="var(--accent)" strokeWidth="1" strokeDasharray="2,3" opacity="0.5" />
-                <text x={PAD.left + drawW} y={L.ftpY - 3} textAnchor="end" fontSize="8" opacity="0.7" fontFamily="var(--font-mono)" fill="var(--accent)">{`FTP ${ftp}W`}</text>
+                <text x={PAD.left + drawW} y={L.ftpY - 3} textAnchor="end" fontSize="11" opacity="0.7" fontFamily="var(--font-body)" fill="var(--accent)">{`FTP ${ftp}W`}</text>
               </g>
             )}
           </g>

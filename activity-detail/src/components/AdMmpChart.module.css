@@ -35,7 +35,7 @@
 
 .note {
   margin-top: 8px;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--muted);
   line-height: 1.5;
   font-style: italic;
@@ -49,5 +49,5 @@
 
 .clickHintSub {
   opacity: 0.6;
-  font-size: 10px;
+  font-size: 11px;
 }

@@ -393,3 +393,27 @@ describe('runMinutesInWeek', () => {
     assert.strictEqual(engine.runMinutesInWeek([], '2026-07-13'), 0);
   });
 });
+
+describe('strengthContextForActivity', () => {
+  const { strengthContextForActivity } = engine;
+  const ride = '2026-12-12T08:00:00Z';
+  test('geen workouts geeft null', () => {
+    assert.strictEqual(strengthContextForActivity([], ride), null);
+    assert.strictEqual(strengthContextForActivity(null, ride), null);
+  });
+  test('workout na de rit telt niet mee', () => {
+    assert.strictEqual(strengthContextForActivity([{ start_time: '2026-12-12T18:00:00Z', title: 'Legs' }], ride), null);
+  });
+  test('Legs 20 uur ervoor', () => {
+    const r = strengthContextForActivity([
+      { start_time: '2026-12-10T08:00:00Z', title: 'Push' },
+      { start_time: '2026-12-11T12:00:00Z', title: 'Legs' },
+    ], ride);
+    assert.strictEqual(r.hoursSinceStrength, 20);
+    assert.strictEqual(r.lastStrengthWasLegs, true);
+    assert.strictEqual(r.lastStrengthTitle, 'Legs');
+  });
+  test('ouder dan 7 dagen geeft null', () => {
+    assert.strictEqual(strengthContextForActivity([{ start_time: '2026-12-01T08:00:00Z', title: 'Pull' }], ride), null);
+  });
+});

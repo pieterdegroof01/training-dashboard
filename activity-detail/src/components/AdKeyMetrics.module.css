@@ -1,0 +1,123 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+/* Eén kaart, cellen gescheiden door lijnen in plaats van losse kaders */
+.grid :global(.pf-kpi) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 1px 0 0 var(--divider);
+  margin-left: -1px;
+}
+
+.grid.phone {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.grid.phone :global(.pf-kpi) { box-shadow: inset 1px 0 0 var(--divider), inset 0 -1px 0 var(--divider); }
+
+.grid.phone :global(.pf-kpi) { padding: 14px; }
+.grid.phone :global(.pf-kpi__value) { font-size: var(--fs-kpi-phone); }
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.value { overflow-wrap: anywhere; }
+
+.typeValue {
+  font-size: 26px;
+  letter-spacing: -0.5px;
+}
+
+.secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin: 0;
+  padding: 4px 4px 0;
+}
+
+.secItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.secValue {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-tight);
+  font-weight: 700;
+  font-size: var(--fs-body);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.secUnit {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Belastingsbalk: plan = doorgetrokken streep, 30-daagse mediaan = gestippeld */
+.loadBar {
+  position: relative;
+  height: 8px;
+  margin: 10px 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-alt);
+}
+
+.loadFill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.markPlan, .markMed {
+  position: absolute;
+  top: -4px;
+  width: 0;
+  height: 16px;
+  transform: translateX(-1px);
+}
+
+.markPlan { border-left: 2px solid var(--text); }
+.markMed  { border-left: 2px dashed var(--muted); }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+
+.keyPlan, .keyMed {
+  display: inline-block;
+  width: 0;
+  height: 11px;
+}
+
+.keyPlan { border-left: 2px solid var(--text); }
+.keyMed  { border-left: 2px dashed var(--muted); }

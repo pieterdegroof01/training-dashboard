@@ -11,6 +11,19 @@
   height: 220px;
 }
 
+.flush {
+  border: 0;
+  border-radius: 0;
+}
+
+/* Leaflet-zoomknoppen op 44px tapdoel */
+.mapContainer :global(.leaflet-control-zoom a) {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  font-size: 20px;
+}
+
 /* Ensure Leaflet controls stay inside the rounded card */
 .mapContainer :global(.leaflet-control-zoom) {
   border: none;
@@ -24,4 +37,62 @@
 
 .tilesDark {
   filter: invert(1) hue-rotate(180deg) grayscale(1) contrast(0.85) brightness(0.85);
+}
+
+/* Afstandsmarkers */
+.kmIcon span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font: 600 11px var(--font-body);
+  box-shadow: 0 1px 3px rgba(6, 17, 46, 0.18);
+}
+
+/* Cursorlabel boven het meebewegende punt */
+.cursorTip {
+  background: rgba(6, 17, 46, 0.92);
+  color: #f6f2e6;
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font: 600 12px var(--font-body);
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.cursorTip::before { border-top-color: rgba(6, 17, 46, 0.92) !important; }
+
+/* Legenda zonekleuren linksonder, boven de attributie */
+.zoneKey {
+  position: absolute;
+  left: 12px;
+  bottom: 26px;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.zoneKeyLabel { font: 500 11px var(--font-body); color: var(--muted); margin-right: 4px; }
+
+.zoneKeyDot {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  color: #fff;
+  font: 700 11px var(--font-body);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }

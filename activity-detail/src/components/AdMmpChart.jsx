@@ -1,17 +1,12 @@
-import { useState, useRef } from 'react'
+import { useRef } from 'react'
 import s from './AdMmpChart.module.css'
+import { fmtDur, useCurvePointer } from './curvePick.js'
+import { CurveCursor, CurveTag } from './CurveOverlay.jsx'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 const STANDARD_DURS = [5, 30, 60, 300, 1200, 3600]
 const DUR_LABEL = { 5: '5s', 30: '30s', 60: '1m', 300: '5m', 1200: '20m', 3600: '1u' }
-
-function fmtDur(sec) {
-  if (sec < 60) return `${Math.round(sec)}s`
-  if (sec < 3600) return `${Math.round(sec / 60)}m`
-  const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60)
-  return m ? `${h}u${String(m).padStart(2, '0')}` : `${h}u`
-}
 
 function nearestInCurve(curve, dur) {
   let best = null, dist = Infinity
@@ -22,42 +17,25 @@ function nearestInCurve(curve, dur) {
   return best
 }
 
-// Find contiguous window of ~durSec with highest average power (O(n) prefix-sum)
-function findPeakWindow(power, durSec) {
-  if (!power?.length || durSec <= 0) return null
-  const n = power.length
-  const avgInterval = n > 1 ? (power[n - 1].t - power[0].t) / (n - 1) : 5
-  const windowPts = Math.max(1, Math.round(durSec / avgInterval))
-  if (windowPts >= n) return { tStart: power[0].t, tEnd: power[n - 1].t }
-
-  const prefix = new Float64Array(n + 1)
-  for (let i = 0; i < n; i++) prefix[i + 1] = prefix[i] + power[i].w
-
-  let bestAvg = -Infinity, bestStart = 0
-  for (let i = 0; i <= n - windowPts; i++) {
-    const a = (prefix[i + windowPts] - prefix[i]) / windowPts
-    if (a > bestAvg) { bestAvg = a; bestStart = i }
-  }
-  return { tStart: power[bestStart].t, tEnd: power[bestStart + windowPts - 1].t }
-}
-
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function AdMmpChart({ mmpCurveFull, mmpBestFull, power, onSelect, w = 620, h = 190 }) {
-  const [clickInfo, setClickInfo] = useState(null)
+export function AdMmpChart({ mmpCurveFull, mmpBestFull, onSelect, onPreview, w = 620, h = 200 }) {
   const svgRef = useRef(null)
+  const ok = mmpCurveFull?.length >= 2
+  const curve = ok ? mmpCurveFull.filter(p => p.watts != null).map(p => ({ ...p, value: Math.round(p.watts) })) : null
 
-  if (!mmpCurveFull?.length) return null
-
-  const pad = { left: 38, right: 14, top: 20, bottom: 26 }
+  const pad = { left: 38, right: 14, top: 30, bottom: 26 }
   const cw = w - pad.left - pad.right
   const ch = h - pad.top - pad.bottom
 
-  const durMin = mmpCurveFull[0].dur
-  const durMax = mmpCurveFull[mmpCurveFull.length - 1].dur
+  const durMin = ok ? mmpCurveFull[0].dur : 1
+  const durMax = ok ? mmpCurveFull[mmpCurveFull.length - 1].dur : 2
   const logMin = Math.log(durMin)
   const logMax = Math.log(durMax)
   const logRange = logMax - logMin || 1
+  const { hover, picked, handlers } = useCurvePointer({ svgRef, curve, w, x0: pad.left, cw, logMin, logRange, onSelect, onPreview })
+
+  if (!ok || curve.length < 2) return null
 
   const allWatts = [
     ...mmpCurveFull.map(p => p.watts),
@@ -67,7 +45,6 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, power, onSelect, w = 620
 
   const xLog = dur => pad.left + ((Math.log(dur) - logMin) / logRange) * cw
   const yV = wv => pad.top + (1 - wv / maxVal) * ch
-  const xToLogDur = x => Math.exp(logMin + ((x - pad.left) / cw) * logRange)
 
   // Curve paths
   const ridePath = mmpCurveFull.map((p, i) => `${i === 0 ? 'M' : 'L'}${xLog(p.dur)},${yV(p.watts)}`).join(' ')
@@ -118,44 +95,7 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, power, onSelect, w = 620
     : { pct: 0, dur: null }
   const gapPct = Math.round(biggestGap.pct * 100)
 
-  // Click handler: derive dur from x, find peak window, call onSelect
-  function handleClick(e) {
-    const svg = svgRef.current
-    if (!svg) return
-    const svgRect = svg.getBoundingClientRect()
-    const scaleX = w / svgRect.width
-    const mouseX = (e.clientX - svgRect.left) * scaleX
-    if (mouseX < pad.left || mouseX > pad.left + cw) return
-
-    const clickedDur = xToLogDur(mouseX)
-    const point = nearestInCurve(mmpCurveFull, clickedDur)
-    if (!point) return
-
-    setClickInfo({ dur: point.dur, watts: point.watts, x: xLog(point.dur), y: yV(point.watts) })
-
-    if (power?.length) {
-      const win = findPeakWindow(power, point.dur)
-      if (win) {
-        // Korte piekvensters (5s/30s/1m) zijn te smal voor een leesbare tijdgrafiek.
-        // Geef een breder kijkvenster mee als context; het exacte piekvenster blijft win.tStart/win.tEnd.
-        const tFirst = power[0].t
-        const tLast = power[power.length - 1].t
-        const peakDur = win.tEnd - win.tStart
-        const minView = 90 // s context-breedte
-        if (peakDur < minView) {
-          const center = (win.tStart + win.tEnd) / 2
-          const half = minView / 2
-          let vStart = center - half
-          let vEnd = center + half
-          if (vStart < tFirst) { vEnd += tFirst - vStart; vStart = tFirst }
-          if (vEnd > tLast) { vStart = Math.max(tFirst, vStart - (vEnd - tLast)); vEnd = tLast }
-          onSelect?.({ ...win, viewStart: vStart, viewEnd: vEnd })
-        } else {
-          onSelect?.(win)
-        }
-      }
-    }
-  }
+  const active = hover || picked
 
   return (
     <div>
@@ -170,8 +110,8 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, power, onSelect, w = 620
         width="100%"
         viewBox={`0 0 ${w} ${h}`}
         className={s.svg}
-        style={{ cursor: 'crosshair' }}
-        onClick={handleClick}
+        style={{ cursor: 'crosshair', touchAction: 'pan-y' }}
+        {...handlers}
       >
         {/* Y-axis grid */}
         {yGridVals.map(v => {
@@ -179,7 +119,7 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, power, onSelect, w = 620
           return (
             <g key={v}>
               <line x1={pad.left} x2={w - pad.right} y1={y} y2={y} stroke="var(--divider)" strokeWidth="1" />
-              <text x={pad.left - 5} y={y + 3.5} textAnchor="end" fontSize="9" fill="var(--muted)" fontFamily="var(--font-mono)">{v}</text>
+              <text x={pad.left - 5} y={y + 3.5} textAnchor="end" fontSize="11" fill="var(--muted)" fontFamily="var(--font-body)">{v}</text>
             </g>
           )
         })}
@@ -205,7 +145,7 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, power, onSelect, w = 620
               <>
                 <circle cx={pt.x} cy={pt.y} r="7" fill="var(--yellow)" opacity="0.18" />
                 <circle cx={pt.x} cy={pt.y} r="4" fill="var(--yellow)" stroke="var(--surface)" strokeWidth="1.5" />
-                <text x={pt.x} y={pt.y - 11} textAnchor="middle" fontSize="8" fontWeight="800" fill="var(--yellow)" fontFamily="var(--font-mono)">PR</text>
+                <text x={pt.x} y={pt.y - 11} textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--yellow)" fontFamily="var(--font-body)">PR</text>
               </>
             ) : (
               <circle cx={pt.x} cy={pt.y} r="3" fill="var(--accent)" opacity="0.7" />
@@ -222,38 +162,27 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, power, onSelect, w = 620
           const by = yV(bp.watts)
           const midY = (pt.y + by) / 2
           return (
-            <text key={`gap-${pt.dur}`} x={pt.x + 8} y={midY + 3} fontSize="8" fill="var(--muted)" fontFamily="var(--font-mono)">
+            <text key={`gap-${pt.dur}`} x={pt.x + 8} y={midY + 3} fontSize="11" fill="var(--muted)" fontFamily="var(--font-body)">
               −{gpct}%
             </text>
           )
         })}
 
-        {/* Click indicator */}
-        {clickInfo && (
-          <g>
-            <line x1={clickInfo.x} y1={pad.top} x2={clickInfo.x} y2={pad.top + ch} stroke="var(--yellow)" strokeWidth="1.5" strokeDasharray="4,3" opacity="0.8" />
-            <circle cx={clickInfo.x} cy={clickInfo.y} r="5" fill="var(--yellow)" stroke="var(--surface)" strokeWidth="1.5" />
-            <text x={clickInfo.x} y={clickInfo.y - 10} textAnchor="middle" fontSize="9" fill="var(--yellow)" fontFamily="var(--font-mono)" fontWeight="700">{Math.round(clickInfo.watts)}W</text>
-          </g>
-        )}
+        {/* Hover en selectie */}
+        {picked && hover && picked !== hover && <CurveCursor p={picked} x={xLog} y={yV} top={pad.top} bottom={pad.top + ch} color="var(--accent)" dim />}
+        {active && <CurveCursor p={active} x={xLog} y={yV} top={pad.top} bottom={pad.top + ch} color="var(--accent)" />}
+        {active && <CurveTag p={active} x={xLog(active.dur)} minX={pad.left} maxX={pad.left + cw} unit="W" />}
 
         {/* X-axis labels */}
         {xTicks.map(({ dur, label, x }) => (
-          <text key={dur} x={x} y={h - 5} textAnchor="middle" fontSize="9" fill="var(--muted)" fontFamily="var(--font-mono)">{label}</text>
+          <text key={dur} x={x} y={h - 5} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="var(--font-body)">{label}</text>
         ))}
       </svg>
 
-      {clickInfo && (
-        <div className={s.clickHint}>
-          Geselecteerd: <strong>{fmtDur(clickInfo.dur)}</strong> — <strong style={{ color: 'var(--accent)' }}>{Math.round(clickInfo.watts)} W</strong>
-          {' '}<span className={s.clickHintSub}>· klik elders op de curve om te wisselen</span>
-        </div>
-      )}
-
       <div className={s.note}>
         {prDurations.length > 0
-          ? `Nieuwe 90-dagen best op ${prDurations.join(', ')} — klik op de curve om het piekvenster te markeren.`
-          : 'Geen nieuwe 90-dagen best in deze rit. Klik op de curve om het overeenkomstige piekvenster te selecteren.'}
+          ? `Nieuwe 90-dagen best op ${prDurations.join(', ')} — beweeg over de curve voor de waarde, klik om dat stuk in Verloop en op de kaart te tonen.`
+          : 'Geen nieuwe 90-dagen best in deze rit. Beweeg over de curve voor de waarde, klik om dat stuk in Verloop en op de kaart te tonen.'}
         {gapPct >= 5 && biggestGap.dur != null &&
           ` Grootste tekort op ${DUR_LABEL[biggestGap.dur] || fmtDur(biggestGap.dur)} (−${gapPct}% t.o.v. best).`}
       </div>

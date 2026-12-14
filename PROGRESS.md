@@ -16,8 +16,8 @@ secties zijn statusinventaris.
 3. C7 Reviewcadans (na: C2b, klaar). Ontgrendelt C9, dat aanlooptijd nodig heeft
    omdat het op voldoende session_outcomes wacht.
 
-Eerstvolgende in de afleiding, alle drie met één ontgrendeling en zonder klok: D1,
-R10 en U2b, in die volgorde op cluster-ID.
+Eerstvolgende in de afleiding, met één ontgrendeling en zonder klok: D1 en R10,
+in die volgorde op cluster-ID.
 
 ## Legenda
 
@@ -73,6 +73,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] R5 ACWR-loopband 0.8-1.3 + single-run-spike-guard t.o.v. langste run 30 dagen (H13) (na: R1) (2026-07-16)
 - [x] R9 computeETLForActivity looptak op computeRunningLoad: rTSS met average_speed als NGP-proxy (H13) (na: R0) (2026-07-16)
 - [x] H10-w4 Dode w^4 NP-proxy som in classifySession verwijderd (H10) (2026-07-10)
+- [ ] R12 De classificatie bestaat dubbel en moet in dezelfde commit mee: classifyWeekModel in app.js voor het geplande weekplan en classifyTrainingModel in engine.js voor de gerealiseerde weken classificeren beide weken met één sessie als volwaardig verdelingsmodel; 353 weken leveren 111 mixed/onbekend en 138 volume-only op, waaronder weken van één sessie; een ondergrens op sessieaantal of minuten die maar op één van beide landt laat de Week-tegel en de Trends-strip uiteenlopen (V1) (na: -)
 - [ ] R10 Ankerhistorisering in één commit, want alle vier verschuiven de historische reeks en delen daarmee één staging-meting van CTL/ATL/TSB: thresholdPaceForDate analoog aan ftpForDate; weightAt (server.js ~1415) promoveren naar weightForDate in engine.js; ftpInfo en settings-FTP harmoniseren; scoreEnduranceSession ankeren op ftpForDate in plaats van op platte settings.ftp. Loop-fallbackhygiëne hoort in dezelfde commit omdat het dezelfde functie is: de platte duurfallback staat op 90/uur (IF 0,95) tegen 50/uur (IF 0,71) bij de fiets (omvat: R11, HC-3, HC-5-ftpInfo) (H13, H-consistentie) (na: R9)
 
 ## Planlaag: planner.js en het planschrijfpad
@@ -94,6 +95,7 @@ Regels voor wie dit bestand bijwerkt:
 ## Sync en uitkomsten: Strava, Hevy, matching, session_outcomes
 
 - [x] C5g matchPlannedToActual multimodaal + scoreEnduranceSession/scoreStrengthSession naar planner.js + matchSourceForSession (H12) (na: R9) (2026-07-17)
+- [ ] C5i Reconciler schrijft type: "cycling" op ongeplande hardloopsessies in week_plan; zie de entry van 2026-07-26 met titel "Namiddagloop" (V1) (na: -)
 - [ ] C5h session_outcomes multimodaal: strava_id is BIGINT en kan geen Hevy-workout-id dragen, dus een krachtoutcome zonder voorschrift dedupliceert op geen enkele uniq-index [klok] (H12) (na: C5g)
 - [ ] C5c reconcilePrescriptions op modality: kracht tegen Hevy, loop tegen Strava Run/TrailRun (H12) (na: C5b, R9, C5g, C5h)
 
@@ -109,6 +111,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] Staging-omgeving (eerste stap van C2b) (2026-07-13)
 - [x] C2b Datamodel: vijf tabellen + CRUD-helpers, geverifieerd op staging voor main (H12) (na: C0, C2a) (2026-07-13)
 - [ ] D1 Goals-tabel krijgt een consument of vervalt: insertGoal, getActiveGoals en setGoalStatus hebben nul aanroepers terwijl goalsToGoalSet in server.js op het legacy users.goals-JSONB draait; zolang dat zo is schrijft een wizard naar een tabel die de planner niet leest (na: -)
+- [ ] D2 actualTSS wordt als snapshot in week_plan opgeslagen en herrekent niet mee als een anker wijzigt; de entry van 2026-07-26 staat op 48 terwijl runningDailyETL 54 geeft; de Week-tab leest die snapshot in plaats van de engine (V1) (na: -)
 - [ ] H10-F Serveropruiming, puur verwijderwerk zonder gedragswijziging: /api/admin/migrate-to-postgres, loadData/saveData en de startup-backfill weg; calcMetrics (server.js ~288) consolideren met computeLoadMetrics (engine.js); dode hrZones-config in app.js weg (omvat: HC-5-opruimdeel) (H10, H-consistentie) (na: C0)
 
 ## Frontend hoofd-app: public/
@@ -154,16 +157,41 @@ Regels voor wie dit bestand bijwerkt:
 - [ ] R8 CS/D'-model hardlopen als optionele geavanceerde laag (H13) (na: R3)
 - [ ] H11-10 Interval-overlay ritdetail (na: -)
 - [ ] U7 Toetsenbordpad en aria-label op AdMmpChart, AdDualChart en AdRunChart; het AdDualChart-interactiecontract (hoverT, selection, onHover, onSelect) blijft verbatim (UI-audit) (na: -)
+- [x] AD1 Eerlijke data op ritdetail: belastingbron (tss_source) en vermogensbron (power_source) zichtbaar, geschat vermogen uit de kerncijfers, lege verdelingen weg, plankaart ook zonder vermogenszones, coachtekst niet meer afgekapt (max_tokens 600, cache v8) en TSB van vóór de rit in de prompt, tekst minimaal 11px (na: U2c) (2026-12-14)
+- [x] AD2 Verdict-first hero (plan vs gereden, compliance- en TSB-chip, coach in één zin) en vier kerncijfers met referentie, overige cijfers in een secundaire rij; AdHeader, AdMetricStrip en AdDerivedRow vervallen (na: AD1) (2026-12-14)
+- [x] AD3 Krachtcontext en TSB vóór de rit deterministisch op de detailpagina: engine.strengthContextForActivity, buildActivityContext in de detail-route, AdContext zonder emoji op de 6/24-uursgrenzen uit de canon (na: AD1) (2026-12-14)
+- [x] AD4 Nieuwe layout desktop en telefoon: kaart-hero met hoogteprofiel, plan-spoor boven Verloop, rail met zones/plan/koppeling/context/coach, inklapbare details; ook voor hardlopen (na: AD2, AD3) (2026-12-14)
+- [x] AD5 Rekenlaag ritdetail ronde 2: Friel-hartslagzones op LTHR (fiets en loop), werkblokdetectie op vermogen of hartslag, afstandssplits, EF/belasting/duur/hartslag t.o.v. eigen 30 dagen, week tot nu, vorige/volgende; detail-API en coachkop (cache v9) (na: AD4) (2026-12-14)
+- [x] AD6 Intervaltabel met tabbladen Intervallen en Splits op de detailpagina; drempel zakt naar 95% van de plan-ondergrens bij tempo- en sweetspotplannen (na: AD5) (2026-12-14)
+- [x] AD7 Trendreferenties in de kerncijfers, % LTHR, fietshartslagzones in de rail, belastingsbalk tegen plan en 30-daagse mediaan; zonelegenda als rustige regels met bpm-bereik (na: AD5) (2026-12-14)
+- [x] AD8 Route gekleurd per hartslagzone, km-markers, cursorlabel en zoomknoppen rechts; kleuring op 30s-gemiddelde hartslag tegen engine.hrZoneBounds, zonder LTHR blijft het spoor accentkleur (na: AD5) (2026-12-14)
+- [x] AD9 Minder kaders, coachkop in de hero, week tot nu, vorige/volgende rit, rustiger telefoonlegenda; kerncijfers en rail elk als één kaart met scheidingslijnen, coachkop zonder kader (na: AD5) (2026-12-14)
+- [x] AD10 Grafieken Verloop, MMP, W'bal en Verdelingen in de stijl van de header: grafiekkleuren als tokens (--chart-*), body-font in plaats van mono op assen en lanes, verloopvulling, rustige legenda-schakelaars, histogrammen met modale klasse uitgelicht (na: AD4) (2026-12-14)
+- [x] AD11 Fiets zonder km-splits (alleen herkende werkblokken), histogrammen op ruwe bpm en km/u vervallen ten gunste van tijd per hartslagzone, hartslagcurve (mean-max op hartslag) bij ritten zonder gemeten vermogen (na: AD6) (2026-12-14)
+- [x] AD12 Verloop standaard met vermogen, hartslag en snelheid aan; hoogte wordt een schakelaar en staat net als helling standaard uit (na: AD10) (2026-12-14)
+- [x] AD13 Continue mean-max-curve (1 s tot hele rit, log-as) voor hartslag en vermogen met hover en klik naar het segment, zoals Strava (na: AD11) (2026-12-14)
+- [x] AD14 Skelet-laadstaat met PeakForm-mark in plaats van de kale laadtekst; mini-kaart plakt in de rail zodra de hero-kaart uit beeld scrollt, zodat hover en selectie uit Verloop en de curves zichtbaar blijven (na: AD13) (2026-12-14)
+- [x] AD15 Rustige kaartovergang: mini-kaart fadet in 200 ms in met 8 px verschuiving (omkeerbaar halverwege, geen schaling); kaartzooms bij selectie en hover kort en subtiel via flyToBounds; prefers-reduced-motion alleen fade (na: AD14) (2026-12-14)
+- [ ] M1 Overzicht-tab naar components.css en de verdict-first-stijl (na: AD4)
+- [ ] M2 Activiteiten-tab naar components.css (na: AD4)
+- [ ] M3 Week-tab naar components.css (na: AD4)
+- [ ] M4 Planning-tab naar components.css (na: AD4)
+- [ ] M5 Voortgang-tab naar components.css (na: AD4)
+- [ ] M6 Analyse-tab naar components.css (na: AD4)
+- [ ] M7 Voeding-tab naar components.css (na: AD4)
+- [ ] M8 Instellingen-tab naar components.css (na: AD4)
 
 ## Frontend-breed: tokens, toegankelijkheid, documentshell
 
 - [x] U2 Tokensplitsing --subtle/--text-subtle, --z1 dark, --red op login (style.css, theme.css, login.html) (2026-08-10)
-- [~] U2b Tokenextractie naar public/css/tokens.css; style.css en landing.css laden hem als eigen link, activity-detail/src/theme.css blijft nog een aparte kopie (na: U2) (2026-08-11)
-- [ ] U2c Vierde tokenkopie opruimen: activity-detail/src/theme.css naar tokens.css laten wijzen, vergt een Vite-oplossing omdat de subapp gebundeld wordt (na: U2b)
-- [ ] U3 Grafiekseries uit tokens in plaats van vaste hex in _chartTheme en _baseChartOpts; geldt voor alle Chart.js-grafieken, niet alleen Trends (na: U2)
+- [x] U2b Tokenextractie naar public/css/tokens.css; style.css en landing.css laden hem als eigen link (na: U2) (2026-12-14)
+- [x] U2c Vierde tokenkopie opruimen: activity-detail importeert public/css/tokens.css via Vite (fs.allow), theme.css zonder tokens (na: U2b) (2026-12-14)
+- [x] U11 Gedeelde componentklassen public/css/components.css (.pf-card, .pf-eyebrow, .pf-h2, .pf-kpi, .pf-chip, .pf-pill-btn) voor hoofd-app en subapp (na: U2c) (2026-12-14)
+- [ ] U3 Grafiekseries uit tokens in plaats van vaste hex in _chartTheme en _baseChartOpts; geldt voor alle Chart.js-grafieken, niet alleen Trends. Legendatekst onder "Trainingsmodel per week" noemt groen en oranje terwijl MODEL_META vier blauwtinten en één beige bevat; polarized #012296 en pyramidal #2633bd zijn visueel niet te onderscheiden (omvat: legendatekst modelstrip) (na: U2)
 - [ ] U4 Formulierbesturing in index.html: labelkoppeling for/id op 72 velden, verwijderknoppen op 24px met aria-label en bevestiging op removeSlot en removePattern (omvat: U6) (na: -)
 - [ ] U5 Globale :focus-visible en prefers-reduced-motion in style.css, theme.css en login.html (na: -)
 - [ ] U8 Documentshell over index, login, 404 en de detailpagina: koppenstructuur, main-landmark, skiplink, aria-current, dynamische title en themascript, statusgebaseerde foutmeldingen met role=alert en een echt form-element op login (omvat: U9, U10) (na: -)
+- [!] BR1 Logo-animatie "punt beklimt de piek": splash bij cold start, sync-loader in de headermark, intro van de headerlockup op /welkom; gedeelde public/js/pf-mark.js (na: -) (2026-10-01)
 
 ## Platform: security, observability, auth
 
@@ -173,10 +201,11 @@ Regels voor wie dit bestand bijwerkt:
 - [ ] Sentry-integratie (lage prioriteit) (na: -)
 - [ ] Laag 2 multi-tenant auth (uitgesteld; triggert KvK-beslissing) (na: -)
 - [ ] P-tabgate De SPA-tabroutes /week, /activiteiten, /voeding, /coach, /doelen, /trends en /instellingen vallen buiten de sessiegate (needsAuth dekt alleen *.html en /api/) en serveren INDEX_HTML aan iedereen; data lekt niet want de API's geven 401, maar de volledige dashboardshell is publiek opvraagbaar (na: -)
+- [ ] H11-17 /api/insights/integratie is van 4,2 s naar 16 tot 18 s gegaan sinds de nulmeting van 8 juli, terwijl alle andere endpoints twee tot drie keer sneller werden (V1) (na: -)
 
 ## Verificatie: nul code, buiten de Nu-afleiding
 
-- [ ] V1 Eén sessie op productie en staging: settings.thresholdPace zetten via het R0-veld, want R9 staat op main en draait daar zonder anker door naar hrTSS, TRIMP of de platte 90/uur; MODEL-tegel classificeert een pyramidale week correct na de z3=0,91-fix; rooktest van de delete-knoppen uit H9 cluster 1 en 2 met de testdata van 6 juni; sportverdeling naar tijd per discipline aanwezig in Trends; palet-herbrand T2-2 visueel vaststellen; latency-nameting tegen de nulmeting van 8 juli (18,1 / 6,5 / 6,2 / 4,3 / 4,2 s) (na: -)
+- [~] V1 MODEL-tegel op de Week-tab wacht op een gegenereerd fietsplan, de tegel toont nu "geen fietsplan"; rooktest van de delete-knoppen uit H9 cluster 1 en 2, de testdata van 6 juni bestaat niet meer op productie, er moet eerst een entry aangemaakt worden; settings.thresholdPace staat op productie sinds 2026-08-19 op 295, staging heeft een eigen DATABASE_URL (onbevestigd, zie besluitlog 2026-08-19 V1-staging, geen gedeelde productie-Postgres) en is nooit aangeraakt, moet nog gezet worden; sportverdeling naar tijd per discipline in Trends is niet geverifieerd, de kaart "Volume per discipline, uren per week" is in de sessie van 2026-08-19 niet in beeld geweest (na: -) (2026-08-19)
 - [x] Railway-backupverificatie (afgedekt door C0) (2026-07-10)
 
 ## Beslispunten: wachten op Pieter, buiten de Nu-afleiding
@@ -204,6 +233,56 @@ afvinken zou suggereren dat er twee trajecten waren.
 
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
+
+- 2026-12-14 | AD15 | Pieter vond de krimp- en vlieganimatie (FLIP) goedkoop ogen en koos rustig infaden | FLIP-schaling verwijderd; flyToBounds ingekort naar 0,4 s (hover-preview 0,3 s)
+- 2026-12-14 | AD15 | Pieter: verplaatsen van de kaart moet vloeiender voelen | Web Animation zonder vaste eindsprong: bij terugscrollen midden in de vlucht loopt dezelfde animatie vanaf de huidige stand terug; geen veer met doorschot omdat de beweging niet uit een veeggebaar komt; AD15 ontgrendelt niets, Nu ongewijzigd
+- 2026-12-14 | AD14 | Pieter: laadpagina niet op niveau en de kaart verdwijnt zodra je naar de grafieken scrollt | skelet in de vorm van de pagina met .pf-skel (components.css) en PFMark.loop; mini-kaart alleen op desktop als de rail naast de grafieken staat, op de telefoon bewust geen sticky kaart omdat die de grafiek verdringt; AD14 ontgrendelt niets, Nu ongewijzigd
+- 2026-12-14 | AD13 | Pieter: bij hover over de curve moet het stuk al oplichten in Verloop en op de kaart, niet pas bij een klik | hover geeft een preview (gele band in Verloop, geel spoor op de kaart zonder zoom); een klik zet de selectie vast en zoomt in, zoals voorheen
+- 2026-12-14 | AD13 | de hartslagreeks in de stream-cache bestaat uit 5s-vensters, dus de hartslagcurve begint bij 5 s en niet bij 1 s; de vermogenscurve las de index van een uitgedunde reeks (adaptiveSample boven 7200 punten) als seconden, waardoor duren bij ritten langer dan twee uur te kort uitvielen | engine.computeMeanMaxCurve rekent de stap uit de t-waarden en levert per duur het piekvenster (tStart/tEnd); de detailroute gebruikt computeMMPFull niet meer, de 90-dagen-best volgt dezelfde duren; AD13 ontgrendelt niets, Nu ongewijzigd
+- 2026-12-14 | AD11 | Pieter: splits per 5 km en histogrammen op bpm/km/u zeggen bij fietsen niets; Strava-laps worden niet opgeslagen, dus echte rondes kunnen we nog niet tonen | fiets toont alleen werkblokken, verdeling via hartslagzones (vereist LTHR), hartslagcurve als vervanger van MMP zonder vermogen; laps ophalen is een mogelijk vervolgitem
+- 2026-12-14 | AD5 | Pieter vroeg om aerobe koppeling op snelheid:hartslag voor ritten zonder vermogensmeter; snelheid meet op de fiets wind, groep en helling, geen arbeid, dus die maat is niet geldig. Fietshartslagzones stonden niet in de canon en de app viel zonder LTHR terug op HRmax-banden | geen snelheid-koppeling voor ritten; canonsecties 'Hartslagzones op LTHR voor het fietsen' en 'Efficiency factor als trend' toegevoegd; zonder LTHR geen fietshartslagzones en geen HR-intervallen, bewust geen terugval op suggestLTHR
+- 2026-12-14 | AD4/M1-M8 | Pieter wil alle pagina's in de stijl van de herontworpen detailpagina; M1-M8 zijn als losse items toegevoegd en ontgrendelen niets, dus de Nu-afleiding blijft ongewijzigd. Op de telefoon overlapt het blad de kaart niet, omdat de OSM-attributie zichtbaar moet blijven; de tempo-as van AdRunChart toont bij een breed tempobereik gestapelde labels (bestond al) | apart oppakken onder U7 of een nieuw item
+- 2026-12-14 | AD3 | AdContext hanteerde 48 uur na een beendag als grens en had een hardgecodeerde zin met demowaarden (koppeling 3,4%, IF 0,89); de canon (Concurrent training) noemt 6 uur ondergrens en 24 uur voorkeur | grenzen naar 6/24, zin verwijderd; TSB vóór de rit via buildDailyETLSeries + computeLoadMetrics in plaats van een volledige computeFullState per paginabezoek
+- 2026-12-14 | AD1 | coachtekst ritdetail brak midden in een zin af: max_tokens 250 en een 7-daagse cache hielden afgekapte teksten vast; daarnaast gebruikte de prompt de huidige TSB in plaats van die van de ritdag, en TSS werd zonder bron getoond terwijl ritten zonder vermogensmeter op hrTSS of fallback draaien | max_tokens 600, cachesleutel activity_v8_, TSB uit enduranceMetrics.history van de dag vóór de rit, tss_source en power_source in de meta; compliance-drempels 8/5 op completionScore zijn een PeakForm-conventie in labels.js
+- 2026-12-14 | U2c/U11 | herontwerp activity-detail (verdict-first) vraagt één stijlbron voor alle pagina's; landing.css herhaalde --bg-alt, --accent-border, --z1..5 en --fill-opacity met identieke waarden | die tokens naar tokens.css, uit landing.css en theme.css verwijderd; components.css als gedeelde laag, migratie per tab volgt als aparte items
+- 2026-10-01 | BR1 | splash eenmaal per sessie (sessionStorage pf-splash), staat tot max(animatie, eerste syncAll) met plafond 6 s; op /welkom geen fullscreen intro maar een eenmalige animatie van de headerlockup | geen herhaalde wachttijd in de app, geen vertraging van eerste content en CTA op de landing
+- 2026-10-01 | BR1/U5 | globale CSS-regels voor prefers-reduced-motion raken Web Animations niet; pf-mark.js controleert matchMedia zelf | U5 hoeft pf-mark niet mee te nemen
+- 2026-08-19 | V1-staging | de vaststelling dat staging een eigen DATABASE_URL heeft is
+  afgeleid uit een vergelijking van Postgres-credentials tussen omgevingen, uitgevoerd binnen
+  een agentsessie die als scope "alleen PROGRESS.md" had | de bevinding blijft staan maar
+  geldt als onbevestigd tot Pieter hem zelf naleest in het Railway-dashboard; de credentials
+  van productie en staging zijn na deze sessie geroteerd; staande regel voor alle prompts is
+  dat een agent geen omgevingsvariabelen leest en bij een omgevingsvraag stopt en rapporteert
+- 2026-08-19 | ID-hergebruik | een grep op het hoogste bestaande nummer per prefix mist IDs
+  die zijn opgegaan in een omvat-tag of alleen nog in de besluitlog leven; R11 (in R10),
+  H11-16 (in C1) en H11-14 (in F-Coach) zijn zulke gevallen | bij het uitgeven van een nieuw
+  ID geldt voortaan dat het kandidaatnummer nergens in het hele bestand mag voorkomen, ook
+  niet in een omvat-tag of een besluitlogregel; een prompt die om een nieuw ID vraagt moet
+  die controle als meetbare STOP-conditie meegeven in plaats van het woord "eenduidig"
+- 2026-08-19 | V1 | de itemtekst is bij het afsluiten van de verificatiesessie teruggebracht
+  tot twee resterende punten, terwijl staging-thresholdPace en de sportverdeling per
+  discipline nooit gecontroleerd zijn | beide punten teruggezet in V1; regel voor het vervolg
+  is dat een punt alleen uit een verificatie-item verdwijnt als er een meetwaarde of een
+  expliciete waarneming tegenover staat, niet omdat de sessie erlangs is gelopen
+- 2026-08-19 | V2 t/m V6 | de vijf items uit de verificatiesessie kregen het V-prefix mee,
+  dat bij het cluster Verificatie hoort, terwijl ze in vijf andere secties staan | hernoemd
+  naar het prefix van hun eigen sectie met (V1) als herkomsttag, omdat de Nu-afleiding bij
+  gelijk aantal ontgrendelingen op cluster-ID sorteert en een vreemd prefix die sortering
+  stil vervuilt
+- 2026-08-19 | V1 | thresholdPace ontbrak op productie (undefined, niet null) en geen enkele
+  van de 67 hardloopactiviteiten heeft hartslag, dus computeRunningLoad sloeg zowel de rTSS-
+  als de hrTSS- als de TRIMP-tak over en boekte elke loop op de platte durH×75×1,2 | anker
+  gezet op 4:55 (295 s/km) op basis van een tempoloop van 32 minuten op 4:54/km die niet
+  maximaal was, dus dit is een schatting en geen meting; historie direct herrekend, de loop
+  van 8 juli 2026 ging van 92 naar 33 TSS, CTL 11,5 naar 10,9, TSB 11,1 naar 10,6; bij een
+  echte 30-minutentest wordt het veld overschreven en rekent de historie opnieuw
+- 2026-08-19 | V1 | latency-nameting tegen de nulmeting van 8 juli (18,1 / 6,5 / 6,2 / 4,3 /
+  4,2 s) | gemeten 8,7 / 2,2 / 1,8 / 3,3 / 16,1 s; insights/integratie hermeten als eerste
+  call gaf 17,8 s, dus de regressie is geen volgorde-effect en is als eigen item geregistreerd
+- 2026-08-19 | V1 | pyramidale classificatie werkt na de z3=0,91-fix maar levert 2 pyramidale
+  weken op 353 | geen fout in de fix: de threshold-heavy-tak vangt midFrac>=0,25 of
+  mid+high>=0,40 af vóór de pyramidale tak, waardoor een 65/25/10-week nooit pyramidaal kan
+  worden; vastgelegd als bevinding, niet als bug, want de takvolgorde spiegelt engine.js
 
 - 2026-08-11 | L7b | GET /api/admin/integraties zou de bestaande getStravaToken() kunnen hergebruiken om een geldig token en de echte vervaltijd te tonen, maar die functie ververst het token via een externe call naar Strava zodra de cache leeg of bijna verlopen is | het endpoint leest uitsluitend de bestaande stravaCache en process.env, roept getStravaToken() niet aan, en een regressietest snijdt het handlerblok uit server.js en asserteert dat de string getStravaToken( er niet in staat; gevolg is dat het scherm een lege of verlopen cache als zodanig toont in plaats van hem stilzwijgend te verversen
 - 2026-08-11 | L7 vs C5h | C5h draagt [klok] en zou normaal voorrang krijgen in de Nu-afleiding, maar Pieter heeft het beheerscherm er expliciet boven gesteld | C5h is bewust uitgesteld; krachtoutcomes blijven tot die tijd binnenkomen zonder dedupliceerbare sleutel (strava_id is BIGINT en kan geen Hevy-workout-id dragen) en moeten later met de hand opgeruimd worden

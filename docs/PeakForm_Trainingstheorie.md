@@ -46,6 +46,22 @@ Zone 4 (Drempel, 91-105% FTP) is de zone waar je FTP mee verbetert. Drempelinter
 
 Zone 5 (VO2max, 106-120% FTP) traint je maximale zuurstofopname. Kortere intervallen van 3-8 minuten op deze intensiteit verhogen je aerobe capaciteitslimiet. Het effect hiervan lekt naar beneden door in de gehele vermogenscurve: een hogere VO2max geeft ook meer ruimte voor verbetering van FTP en sweetspot-vermogen.
 
+## Hartslagzones op LTHR voor het fietsen
+
+Zonder gemeten vermogen is hartslag het enige interne intensiteitssignaal van een rit. PeakForm verankert de fietshartslagzones dan op de lactaatdrempel-hartslag (LTHR) en niet op HRmax, omdat HRmax per persoon sterk varieert en geen vaste relatie heeft met de drempel; twee renners met dezelfde HRmax kunnen hun drempel tien slagen uit elkaar hebben. LTHR meet je op de fiets met een solo tijdrit van 30 minuten, waarbij het gemiddelde over de laatste 20 minuten je LTHR is. Fiets-LTHR ligt doorgaans enkele slagen lager dan hardloop-LTHR, dus de twee zijn niet uitwisselbaar.
+
+De zonegrenzen volgen Friel voor het fietsen: zone 1 onder 81% LTHR, zone 2 van 81 tot 89%, zone 3 van 90 tot 93%, zone 4 van 94 tot 99% en zone 5 vanaf 100% LTHR (Friel splitst zone 5 verder in 5a, 5b en 5c, die PeakForm samenvoegt omdat hartslag boven de drempel te traag reageert om die banden betrouwbaar te scheiden). Voor hardlopen gebruikt PeakForm Friels loopgrenzen (85, 90, 95 en 100% LTHR), zie "Hardlopen: het intensiteitsanker".
+
+Twee beperkingen bepalen hoe de app hartslagzones gebruikt. Hartslag loopt één tot twee minuten achter op de belasting, dus bij intervallen korter dan een paar minuten valt het werk gedeeltelijk in een lagere zone en de herstelperiode gedeeltelijk in een hogere; de verdeling is dan een onderschatting van de werkelijke polarisatie. En zonder ingestelde LTHR toont PeakForm geen fietshartslagzones: een geschatte LTHR uit gemiddelde ritthartslagen is te onnauwkeurig om zonegrenzen op te baseren.
+
+Op de fiets toont PeakForm geen splits per vaste afstand: een stuk van 5 km zegt vooral iets over wind, helling en groep, niet over de inspanning. Alleen herkende werkblokken komen in de tabel; bij hardlopen blijven kilometersplits zinvol. Intervaldetectie volgt dezelfde logica. Met gemeten vermogen telt een blok als werk boven 88% FTP op een voortschrijdend gemiddelde van 30 seconden, gelijk aan de sessieclassificatie; staat er een geplande sessie met lagere wattgrenzen (tempo of sweetspot), dan zakt de drempel naar 95% van de laagste geplande werkondergrens, zodat de blokken die je moest rijden ook in de tabel staan. Zonder vermogen telt een blok als werk boven 90% LTHR, de ondergrens van fietszone 3, en alleen als het minstens twee minuten duurt, omdat kortere blokken door de hartslagvertraging niet te onderscheiden zijn van ruis.
+
+## Efficiency factor als trend
+
+De efficiency factor (EF) is genormaliseerd vermogen gedeeld door gemiddelde hartslag. Eén EF-waarde zegt weinig, omdat hij afhangt van intensiteit, temperatuur, hydratatie en vermoeidheid. Als trend binnen dezelfde atleet is hij wel bruikbaar: een stijgende EF bij vergelijkbare ritten wijst op een betere aerobe basis (Friel 2012). PeakForm vergelijkt de EF van een rit daarom met de mediaan van de eigen ritten van minstens 30 minuten met gemeten vermogen in de 30 dagen ervoor, en toont geen vergelijking bij minder dan drie zulke ritten.
+
+Zonder vermogensmeter berekent PeakForm geen EF en geen aerobe koppeling voor het fietsen. Snelheid is op de fiets geen maat voor de geleverde arbeid: wind, stuk rijden in een groep, hellingen en wegdek veranderen de snelheid bij gelijk vermogen met tientallen procenten. Een snelheid-tot-hartslagverhouding zou daardoor vooral het weer en de groep meten. Bij hardlopen ligt dat anders, omdat de luchtweerstand klein is en de helling met NGP gecorrigeerd wordt; daar is de tempo-tot-hartslagkoppeling wel een geldige maat (zie "Hardloopbelasting: rTSS, NGP en decoupling").
+
 ---
 
 ## Trainingsintensiteitsverdeling

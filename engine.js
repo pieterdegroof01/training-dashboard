@@ -2021,6 +2021,328 @@ function computeRunHrZones(hrTimeline, settings) {
   };
 }
 
+// ────────────────────────────────────────────────────────────────────────────
+// HARTSLAGZONES OP LTHR (fiets én loop) — Friel
+// ────────────────────────────────────────────────────────────────────────────
+// Canon: docs/PeakForm_Trainingstheorie.md, sectie "Hartslagzones op LTHR voor het fietsen".
+// Bovengrenzen van zone 1..4 als fractie van LTHR; zone 5 is alles daarboven.
+// Fiets: Friel 5a/5b/5c samengevoegd tot zone 5.
+const HR_ZONE_LTHR_BOUNDS = {
+  ride: [0.81, 0.90, 0.94, 1.00],
+  run:  [0.85, 0.90, 0.95, 1.00],
+};
+
+// Bovengrenzen in bpm (afgerond), of null zonder LTHR.
+function hrZoneBounds(lthr, sport = 'ride') {
+  if (!(lthr > 0)) return null;
+  const b = HR_ZONE_LTHR_BOUNDS[sport === 'run' ? 'run' : 'ride'];
+  return b.map(f => Math.round(lthr * f));
+}
+
+// Zone 1..5 voor één hartslag, of null zonder LTHR/hartslag.
+function hrZoneOf(hr, lthr, sport = 'ride') {
+  if (!(hr > 0) || !(lthr > 0)) return null;
+  const b = HR_ZONE_LTHR_BOUNDS[sport === 'run' ? 'run' : 'ride'];
+  const pct = hr / lthr;
+  for (let i = 0; i < b.length; i++) if (pct < b[i]) return i + 1;
+  return 5;
+}
+
+// Fietshartslagzones. hrTimeline: [{t, hr}] op 5s-vensters. Zonder LTHR: null,
+// bewust geen terugval op HRmax of suggestLTHR (zie canon).
+function computeRideHrZones(hrTimeline, lthr) {
+  if (!(lthr > 0) || !hrTimeline || !hrTimeline.length) return null;
+  const sec = [0, 0, 0, 0, 0];
+  for (const pt of hrTimeline) {
+    const z = hrZoneOf(pt?.hr, lthr, 'ride');
+    if (z) sec[z - 1] += 5;
+  }
+  if (!sec.some(v => v > 0)) return null;
+  const r = v => Math.round(v / 60 * 10) / 10;
+  return { z1Min: r(sec[0]), z2Min: r(sec[1]), z3Min: r(sec[2]), z4Min: r(sec[3]), z5Min: r(sec[4]), basis: 'lthr' };
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// INTERVALLEN EN SPLITS
+// ────────────────────────────────────────────────────────────────────────────
+// Tijdgewogen gemiddelde en maximum van key over [start, end). Werkt op zowel
+// vaste 5s-vensters als adaptief gesamplede reeksen: elk punt weegt tot het volgende.
+function _rangeStats(timeline, key, start, end) {
+  if (!timeline || !timeline.length) return null;
+  let sum = 0, w = 0, max = null;
+  for (let i = 0; i < timeline.length; i++) {
+    const p = timeline[i];
+    if (p.t < start) continue;
+    if (p.t >= end) break;
+    const v = p[key];
+    if (v == null || !Number.isFinite(v)) continue;
+    const next = i + 1 < timeline.length ? Math.min(timeline[i + 1].t, end) : end;
+    const dt = Math.max(1, next - p.t);
+    sum += v * dt; w += dt;
+    if (max == null || v > max) max = v;
+  }
+  return w > 0 ? { avg: sum / w, max } : null;
+}
+
+function _valueAt(timeline, key, t) {
+  if (!timeline || !timeline.length) return null;
+  let best = null;
+  for (const p of timeline) { if (p.t > t) break; best = p; }
+  return best ? best[key] : timeline[0][key];
+}
+
+function _boutsAbove(series, threshold, { win, minBout, gapMerge }) {
+  const smoothed = series.map((p, i) => {
+    let sum = 0, cnt = 0, j = i;
+    while (j >= 0 && p.t - series[j].t < win) { sum += series[j].v; cnt++; j--; }
+    return { t: p.t, v: cnt ? sum / cnt : p.v };
+  });
+  const runs = [];
+  let inWork = false, startT = 0;
+  for (const p of smoothed) {
+    const above = p.v >= threshold;
+    if (above && !inWork) { inWork = true; startT = p.t; }
+    if (!above && inWork) { inWork = false; runs.push({ start: startT, end: p.t }); }
+  }
+  if (inWork) runs.push({ start: startT, end: smoothed[smoothed.length - 1].t });
+  const merged = [];
+  for (const r of runs) {
+    const last = merged[merged.length - 1];
+    if (last && r.start - last.end <= gapMerge) last.end = r.end;
+    else merged.push({ ...r });
+  }
+  return merged.filter(b => b.end - b.start >= minBout);
+}
+
+function _segmentStats(seg, tl, { ftp, lthr }) {
+  const r0 = v => (v == null ? null : Math.round(v));
+  const r1 = v => (v == null ? null : Math.round(v * 10) / 10);
+  const pw = _rangeStats(tl.powerTimeline, 'w', seg.start, seg.end);
+  const hr = _rangeStats(tl.hrTimeline, 'hr', seg.start, seg.end);
+  const sp = _rangeStats(tl.velocityTimeline, 'v', seg.start, seg.end);
+  const cd = _rangeStats(tl.cadenceTimeline, 'c', seg.start, seg.end);
+  const d0 = _valueAt(tl.distanceTimeline, 'd', seg.start);
+  const d1 = _valueAt(tl.distanceTimeline, 'd', seg.end);
+  const a0 = _valueAt(tl.altitudeTimeline, 'alt', seg.start);
+  const a1 = _valueAt(tl.altitudeTimeline, 'alt', seg.end);
+  const durS = Math.round(seg.end - seg.start);
+  const distKm = d0 != null && d1 != null ? Math.round((d1 - d0) * 100) / 100 : null;
+  return {
+    start: Math.round(seg.start), end: Math.round(seg.end), durS,
+    avgW: pw ? r0(pw.avg) : null, maxW: pw ? r0(pw.max) : null,
+    pctFtp: pw && ftp ? Math.round(pw.avg / ftp * 100) : null,
+    avgHR: hr ? r0(hr.avg) : null, maxHR: hr ? r0(hr.max) : null,
+    pctLthr: hr && lthr ? Math.round(hr.avg / lthr * 100) : null,
+    avgKmh: sp ? r1(sp.avg) : (distKm && durS ? r1(distKm / durS * 3600) : null),
+    avgCad: cd ? r0(cd.avg) : null,
+    distKm,
+    elevDelta: a0 != null && a1 != null ? Math.round(a1 - a0) : null,
+  };
+}
+
+// Werkblokken uit de timelines.
+// Canon: docs/PeakForm_Trainingstheorie.md, sectie "Hartslagzones op LTHR voor het fietsen".
+// Met gemeten vermogen en FTP: >= 88% FTP op 30s-gemiddelde, min. 20s, gaten <= 10s
+// samengevoegd (zelfde drempels als classifySession). Zonder vermogen en met LTHR:
+// >= 90% LTHR op 30s-gemiddelde, min. 120s, gaten <= 30s (hartslagvertraging).
+// Retour { basis, thresholdLabel, bouts[] } of null als er niets te detecteren valt.
+// planFloorW: laagste wattMin van de geplande werkblokken. Ligt 95% daarvan onder
+// 88% FTP (tempo, sweetspot), dan wordt dat de drempel, zodat geplande tempoblokken
+// niet buiten de tabel vallen.
+function detectWorkIntervals(tl, { ftp = null, lthr = null, powerMeasured = false, planFloorW = null } = {}) {
+  let series = null, threshold, opts, basis, thresholdLabel;
+  if (powerMeasured && ftp > 0 && tl?.powerTimeline?.length >= 12) {
+    series = tl.powerTimeline.map(p => ({ t: p.t, v: p.w }));
+    threshold = ftp * 0.88;
+    thresholdLabel = `vanaf ${Math.round(threshold)} W (88% FTP)`;
+    if (planFloorW > 0 && planFloorW * 0.95 < threshold) {
+      threshold = planFloorW * 0.95;
+      thresholdLabel = `vanaf ${Math.round(threshold)} W (95% van de plan-ondergrens)`;
+    }
+    opts = { win: 30, minBout: 20, gapMerge: 10 };
+    basis = 'power';
+  } else if (lthr > 0 && tl?.hrTimeline?.length >= 12) {
+    series = tl.hrTimeline.map(p => ({ t: p.t, v: p.hr }));
+    threshold = lthr * 0.90;
+    opts = { win: 30, minBout: 120, gapMerge: 30 };
+    basis = 'hr';
+    thresholdLabel = `vanaf ${Math.round(threshold)} bpm (90% LTHR)`;
+  }
+  if (!series) return null;
+  const bouts = _boutsAbove(series, threshold, opts)
+    .map((b, i) => ({ n: i + 1, ..._segmentStats(b, tl, { ftp, lthr }) }));
+  return { basis, thresholdLabel, bouts };
+}
+
+// Splits per vaste afstand uit distanceTimeline ([{t, d}], d in km).
+// Een laatste deelstuk korter dan 30% van de splitlengte wordt niet getoond.
+function computeDistanceSplits(tl, splitKm, { ftp = null, lthr = null } = {}) {
+  const dt = tl?.distanceTimeline;
+  if (!dt || dt.length < 2 || !(splitKm > 0)) return null;
+  const total = dt[dt.length - 1].d;
+  if (!(total >= splitKm)) return null;
+  const splits = [];
+  let target = splitKm, segStart = dt[0].t;
+  for (const p of dt) {
+    if (p.d >= target) {
+      splits.push({ start: segStart, end: p.t });
+      segStart = p.t;
+      target += splitKm;
+    }
+  }
+  const lastEnd = dt[dt.length - 1].t;
+  const restKm = total - (target - splitKm);
+  if (restKm >= splitKm * 0.3 && lastEnd > segStart) splits.push({ start: segStart, end: lastEnd });
+  return {
+    splitKm,
+    splits: splits.map((s, i) => ({ n: i + 1, ..._segmentStats(s, tl, { ftp, lthr }) })),
+  };
+}
+
+// Continue mean-max-curve (hoogste gemiddelde per duur) uit een tijdreeks [{t, <key>}],
+// voor hartslag (5s-vensters) en vermogen (1s, of uitgedund bij lange ritten).
+// De reeks wordt aaneengesloten behandeld, zoals computeMMPFull: elke sample telt
+// voor één stap (mediaan van de t-verschillen), pauzes tellen niet mee. Duren
+// liggen log-verdeeld van één stap tot de hele activiteit; per duur geeft de curve
+// ook het piekvenster (tStart/tEnd, in s) zodat de UI het stuk in grafiek en kaart
+// kan tonen zonder zelf te rekenen.
+function computeMeanMaxCurve(timeline, key, { maxPoints = 160 } = {}) {
+  if (!timeline || timeline.length < 2) return null;
+  const n = timeline.length;
+  const vals = timeline.map(p => (Number.isFinite(p?.[key]) ? p[key] : 0));
+  const dts = [];
+  for (let i = 1; i < n; i++) {
+    const dt = timeline[i].t - timeline[i - 1].t;
+    if (dt > 0) dts.push(dt);
+  }
+  if (!dts.length) return null;
+  dts.sort((a, b) => a - b);
+  const stepS = dts[Math.floor(dts.length / 2)];
+  const pre = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) pre[i + 1] = pre[i] + vals[i];
+  const lens = new Set([1, n]);
+  const lnN = Math.log(n);
+  for (let j = 1; j < maxPoints; j++) lens.add(Math.max(1, Math.min(n, Math.round(Math.exp(j * lnN / (maxPoints - 1))))));
+  const out = [];
+  for (const len of [...lens].sort((a, b) => a - b)) {
+    let best = -Infinity, bi = 0;
+    for (let i = 0; i + len <= n; i++) {
+      const sum = pre[i + len] - pre[i];
+      if (sum > best) { best = sum; bi = i; }
+    }
+    const value = Math.round(best / len);
+    if (!(value > 0)) continue;
+    out.push({ dur: len * stepS, value, tStart: timeline[bi].t, tEnd: timeline[bi + len - 1].t + stepS });
+  }
+  return out.length >= 2 ? out : null;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// TREND T.O.V. DE EIGEN 30 DAGEN
+// ────────────────────────────────────────────────────────────────────────────
+// Canon: docs/PeakForm_Trainingstheorie.md, sectie "Efficiency factor als trend".
+function _median(arr) {
+  if (!arr.length) return null;
+  const s = [...arr].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+const _isRideType = t => t === 'Ride' || t === 'VirtualRide';
+const _isRunType  = t => t === 'Run' || t === 'TrailRun';
+
+function _rideEF(a) {
+  if (a.powerSource !== 'measured') return null;
+  if ((a.moving_time || 0) < 1800) return null;
+  const np = a.weighted_average_watts || a.average_watts;
+  if (!np || !a.average_heartrate) return null;
+  return np / a.average_heartrate;
+}
+// Loop-EF uit samenvattingen: gemiddelde snelheid (m/min) per slag, zonder
+// hellingcorrectie. Alleen voor de trendvergelijking, aan beide kanten dezelfde formule.
+function _runEF(a) {
+  if ((a.moving_time || 0) < 1200) return null;
+  if (!a.average_speed || !a.average_heartrate) return null;
+  return a.average_speed * 60 / a.average_heartrate;
+}
+
+function activityTrendContext(activity, activities, settings, { windowDays = 30, minN = 3 } = {}) {
+  if (!activity?.start_date) return null;
+  const isRide = _isRideType(activity.type), isRun = _isRunType(activity.type);
+  if (!isRide && !isRun) return null;
+  const sameKind = a => (isRide ? _isRideType(a.type) : _isRunType(a.type));
+  const t0 = new Date(activity.start_date).getTime();
+  const from = t0 - windowDays * 864e5;
+  const prior = (activities || []).filter(a => {
+    if (!a?.start_date || String(a.id) === String(activity.id) || !sameKind(a)) return false;
+    const t = new Date(a.start_date).getTime();
+    return t < t0 && t >= from;
+  });
+  const r2 = v => (v == null ? null : Math.round(v * 100) / 100);
+
+  const efFn = isRide ? _rideEF : _runEF;
+  const efVal = efFn(activity);
+  const efPrior = prior.map(efFn).filter(v => v != null);
+  const efMed = efPrior.length >= minN ? _median(efPrior) : null;
+  const ef = efVal != null && efMed != null
+    ? { value: r2(efVal), median: r2(efMed), n: efPrior.length, deltaPct: Math.round((efVal / efMed - 1) * 1000) / 10,
+        basis: isRide ? 'np_hr' : 'speed_hr' }
+    : null;
+
+  const loadVal = computeETLForActivity(activity, settings).etl;
+  const loadPrior = prior.map(a => computeETLForActivity(a, settings).etl).filter(v => v > 0);
+  const loadMed = loadPrior.length >= minN ? _median(loadPrior) : null;
+  const load = loadMed != null
+    ? { value: loadVal, median: Math.round(loadMed), n: loadPrior.length, deltaPct: Math.round((loadVal / loadMed - 1) * 1000) / 10 }
+    : null;
+
+  const durPrior = prior.map(a => a.moving_time || 0).filter(v => v > 0);
+  const durMed = durPrior.length >= minN ? _median(durPrior) : null;
+  const duration = durMed != null ? { valueS: activity.moving_time || 0, medianS: Math.round(durMed), n: durPrior.length } : null;
+
+  const hrPrior = prior.map(a => a.average_heartrate).filter(v => v > 0);
+  const hrMed = hrPrior.length >= minN ? _median(hrPrior) : null;
+  const avgHR = hrMed != null && activity.average_heartrate
+    ? { value: Math.round(activity.average_heartrate), median: Math.round(hrMed), n: hrPrior.length }
+    : null;
+
+  return { windowDays, ef, load, duration, avgHR };
+}
+
+// Duurbelasting van maandag t/m de dag van de activiteit (inclusief).
+// enduranceDailyETL: { 'YYYY-MM-DD': etl } uit buildDailyETLSeries.
+function weekLoadSoFar(enduranceDailyETL, activityDateIso, activities) {
+  if (!activityDateIso) return null;
+  const day = activityDateIso.split('T')[0];
+  const d = new Date(day + 'T12:00:00Z');
+  const dow = (d.getUTCDay() + 6) % 7; // maandag = 0
+  const monday = new Date(d.getTime() - dow * 864e5).toISOString().split('T')[0];
+  let etl = 0;
+  for (const [k, v] of Object.entries(enduranceDailyETL || {})) {
+    if (k >= monday && k <= day) etl += v || 0;
+  }
+  const sessions = (activities || []).filter(a => {
+    const k = a?.start_date?.split('T')[0];
+    return k && k >= monday && k <= day && (_isRideType(a.type) || _isRunType(a.type));
+  }).length;
+  return { from: monday, to: day, etl: Math.round(etl), sessions };
+}
+
+// Vorige en volgende activiteit van dezelfde soort (fiets of loop), op starttijd.
+function adjacentActivities(activity, activities) {
+  if (!activity?.start_date) return { prevId: null, nextId: null };
+  const isRide = _isRideType(activity.type);
+  const isRun = _isRunType(activity.type);
+  const list = (activities || [])
+    .filter(a => a?.start_date && (isRide ? _isRideType(a.type) : isRun ? _isRunType(a.type) : a.type === activity.type))
+    .sort((a, b) => new Date(a.start_date) - new Date(b.start_date));
+  const i = list.findIndex(a => String(a.id) === String(activity.id));
+  if (i < 0) return { prevId: null, nextId: null };
+  return {
+    prevId: i > 0 ? String(list[i - 1].id) : null,
+    nextId: i < list.length - 1 ? String(list[i + 1].id) : null,
+  };
+}
+
 // HARDLOOP-PACEZONES — verankerd op drempelsnelheid
 // ────────────────────────────────────────────────────────────────────────────
 // Twee tabellen met verschillende rollen; nooit door elkaar gebruiken.
@@ -2225,6 +2547,36 @@ function runMinutesInWeek(activities, weekStartISO) {
   return minutes;
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// KRACHTCONTEXT VOOR EEN ACTIVITEIT
+// Uren sinds de laatste Hevy-sessie vóór de start van een endurance-activiteit,
+// en of dat een beensessie was (PPL-split: titel bevat "leg"). Puur, geen I/O.
+// Canon: docs/PeakForm_Trainingstheorie.md, sectie "Concurrent training: fietsen
+// en krachttraining combineren" (6 uur ondergrens, 24 uur voorkeur).
+// ═══════════════════════════════════════════════════════════════════════════
+const STRENGTH_CONTEXT_WINDOW_H = 7 * 24;
+
+function strengthContextForActivity(hevyWorkouts, activityStartIso) {
+  if (!Array.isArray(hevyWorkouts) || !hevyWorkouts.length || !activityStartIso) return null;
+  const startMs = new Date(activityStartIso).getTime();
+  if (!isFinite(startMs)) return null;
+  let last = null, lastMs = -Infinity;
+  for (const w of hevyWorkouts) {
+    const ms = new Date(w?.start_time).getTime();
+    if (!isFinite(ms) || ms >= startMs) continue;
+    if (ms > lastMs) { lastMs = ms; last = w; }
+  }
+  if (!last) return null;
+  const hours = Math.round((startMs - lastMs) / 3600000);
+  if (hours > STRENGTH_CONTEXT_WINDOW_H) return null;
+  const title = last.title || '';
+  return {
+    hoursSinceStrength: hours,
+    lastStrengthWasLegs: /leg/i.test(title),
+    lastStrengthTitle: title || null,
+  };
+}
+
 module.exports = {
   computeETLForActivity,
   computeETLForHevyWorkout,
@@ -2248,6 +2600,10 @@ module.exports = {
   classifySession,
   classifySessionFromHR,
   computeHrTSS,
+  strengthContextForActivity,
+  HR_ZONE_LTHR_BOUNDS, hrZoneBounds, hrZoneOf, computeRideHrZones,
+  detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve,
+  activityTrendContext, weekLoadSoFar, adjacentActivities,
   suggestLTHR,
   computeSleepMetrics,
   computeAerobicEfficiencyTrend,

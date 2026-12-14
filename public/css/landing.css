@@ -5,29 +5,13 @@
    tokens.css, dat als eigen <link> vóór dit stylesheet laadt. Alleen tokens
    die uitsluitend deze pagina gebruikt staan hieronder nog lokaal. */
 :root, [data-theme="light"] {
-  --bg-alt: #e8e2d3;
-  --accent-border: rgba(1, 34, 150, 0.26);
 
-  --z1: #4a5375;
-  --z2: #175a3b;
-  --z3: #8a6315;
-  --z4: #0838c2;
-  --z5: #8a2615;
 
-  --fill-opacity: 0.10;
 }
 
 [data-theme="dark"] {
-  --bg-alt: #070d24;
-  --accent-border: rgba(91, 128, 255, 0.30);
 
-  --z1: #7d86ab;
-  --z2: #7adba0;
-  --z3: #f4c95d;
-  --z4: #5b80ff;
-  --z5: #ff8a8a;
 
-  --fill-opacity: 0.16;
 }
 
 /* ── Overige tokens uit design-reference/tokens/, alleen wat deze pagina
@@ -1149,3 +1133,8 @@ body.mobile-menu-open { overflow: hidden; }
   margin-top: 8px;
 }
 .signup-back:hover { color: var(--text); }
+
+/* ── Logo-intro headerlockup (BR1) ── */
+html.pf-intro .site-header .wordmark { opacity: 0; animation: pfIntroFailsafe 0s linear 3s forwards; }
+@keyframes pfIntroFailsafe { to { opacity: 1; } }
+.wordmark-text .pf-wm-peak, .wordmark-text em { display: inline-block; }

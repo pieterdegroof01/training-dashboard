@@ -55,7 +55,7 @@ function Scatter({ points, color, quad, w = 280, h = 200, ariaLabel }) {
                 x={positions[i][0]}
                 y={positions[i][1]}
                 textAnchor={i % 2 ? 'end' : 'start'}
-                fontSize="8.5"
+                fontSize="11"
                 fontWeight="700"
                 fill="var(--subtle)"
                 fontFamily="var(--font-mono)"
@@ -73,13 +73,13 @@ function Scatter({ points, color, quad, w = 280, h = 200, ariaLabel }) {
       ))}
 
       {/* Y-as labels */}
-      <text x={pad.l - 5} y={pad.t + 5}      textAnchor="end" fontSize="9" fill="var(--muted)" fontFamily="var(--font-mono)">{Math.round(ymax)}</text>
-      <text x={pad.l - 5} y={pad.t + ch}     textAnchor="end" fontSize="9" fill="var(--muted)" fontFamily="var(--font-mono)">{Math.round(ymin)}</text>
+      <text x={pad.l - 5} y={pad.t + 5}      textAnchor="end" fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">{Math.round(ymax)}</text>
+      <text x={pad.l - 5} y={pad.t + ch}     textAnchor="end" fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">{Math.round(ymin)}</text>
 
       {/* X-as labels: min, mid, max met eenheid */}
-      <text x={pad.l}           y={h - 4} textAnchor="start" fontSize="9" fill="var(--muted)" fontFamily="var(--font-mono)">{Math.round(xmin)}</text>
-      <text x={pad.l + cw / 2} y={h - 4} textAnchor="middle" fontSize="9" fill="var(--muted)" fontFamily="var(--font-mono)">{xMid}</text>
-      <text x={pad.l + cw}     y={h - 4} textAnchor="end"   fontSize="9" fill="var(--muted)" fontFamily="var(--font-mono)">{Math.round(xmax)} {xUnit}</text>
+      <text x={pad.l}           y={h - 4} textAnchor="start" fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">{Math.round(xmin)}</text>
+      <text x={pad.l + cw / 2} y={h - 4} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">{xMid}</text>
+      <text x={pad.l + cw}     y={h - 4} textAnchor="end"   fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">{Math.round(xmax)} {xUnit}</text>
     </svg>
   )
 }
@@ -116,8 +116,8 @@ function Drift({ series, w = 280, h = 130 }) {
         <line x1={pad.l} y1={pad.t} x2={pad.l} y2={pad.t + ch} stroke="var(--divider)" strokeWidth="1" />
 
         {/* Y-as labels: max boven, min onder */}
-        <text x={pad.l - 4} y={pad.t + 4}  textAnchor="end" fontSize="8.5" fill="var(--muted)" fontFamily="var(--font-mono)">{max.toFixed(2)}</text>
-        <text x={pad.l - 4} y={pad.t + ch} textAnchor="end" fontSize="8.5" fill="var(--muted)" fontFamily="var(--font-mono)">{min.toFixed(2)}</text>
+        <text x={pad.l - 4} y={pad.t + 4}  textAnchor="end" fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">{max.toFixed(2)}</text>
+        <text x={pad.l - 4} y={pad.t + ch} textAnchor="end" fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">{min.toFixed(2)}</text>
 
         {/* Halveer-lijn */}
         <line
@@ -144,10 +144,10 @@ function Drift({ series, w = 280, h = 130 }) {
         />
 
         {/* Labels onder: 1e/2e helft */}
-        <text x={pad.l + 2} y={h - 5} fontSize="9" fill="var(--muted)" fontFamily="var(--font-mono)">
+        <text x={pad.l + 2} y={h - 5} fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">
           1e helft EF {a1.toFixed(2)}
         </text>
-        <text x={w - pad.r} y={h - 5} textAnchor="end" fontSize="9" fill="var(--muted)" fontFamily="var(--font-mono)">
+        <text x={w - pad.r} y={h - 5} textAnchor="end" fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">
           2e helft EF {a2.toFixed(2)}
         </text>
       </svg>

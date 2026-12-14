@@ -102,3 +102,63 @@ describe('cascade-volgorde: tokens.css laadt vóór de andere stylesheet', () =>
     });
   }
 });
+
+describe('U2c: activity-detail gebruikt tokens.css als enige bron', () => {
+  const THEME_CSS = read('activity-detail', 'src', 'theme.css');
+  const MAIN_JSX = read('activity-detail', 'src', 'main.jsx');
+
+  test('tokens.css bevat de tokens die de subapp nodig heeft', () => {
+    const names = tokenNames(TOKENS_CSS);
+    for (const name of ['--z1', '--z2', '--z3', '--z4', '--z5', '--font-serif', '--font-mono', '--fs-label', '--radius-card', '--accent-border', '--fill-opacity']) {
+      assert.ok(names.includes(name), `${name} ontbreekt in tokens.css`);
+    }
+  });
+
+  test('theme.css definieert geen custom properties meer', () => {
+    assert.strictEqual(tokenNames(THEME_CSS).length, 0, `nog gevonden: ${tokenNames(THEME_CSS).join(', ')}`);
+  });
+
+  test('main.jsx importeert tokens.css en components.css', () => {
+    assert.match(MAIN_JSX, /public\/css\/tokens\.css/);
+    assert.match(MAIN_JSX, /public\/css\/components\.css/);
+  });
+
+  test('elke var(--x) in de subapp is gedefinieerd in tokens.css', () => {
+    const defined = new Set(tokenNames(TOKENS_CSS));
+    const srcDir = path.join(ROOT, 'activity-detail', 'src');
+    const files = [];
+    (function walk(dir) {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (/\.(css|jsx|js)$/.test(e.name)) files.push(p);
+      }
+    })(srcDir);
+    for (const f of files) {
+      const src = fs.readFileSync(f, 'utf8');
+      for (const m of src.matchAll(/var\((--[a-z0-9-]+)[,)]/g)) {
+        assert.ok(defined.has(m[1]), `${path.relative(ROOT, f)}: var(${m[1]}) staat niet in tokens.css`);
+      }
+    }
+  });
+});
+
+describe('public/css/components.css', () => {
+  const COMPONENTS_CSS = read('public', 'css', 'components.css');
+  test('definieert de gedeelde basisklassen', () => {
+    for (const cls of ['.pf-card', '.pf-eyebrow', '.pf-chip', '.pf-kpi', '.pf-h2']) {
+      assert.ok(COMPONENTS_CSS.includes(cls + ' ') || COMPONENTS_CSS.includes(cls + '{') || COMPONENTS_CSS.includes(cls + ','), `${cls} ontbreekt`);
+    }
+  });
+  test('gebruikt geen tokens die niet in tokens.css staan', () => {
+    const defined = new Set(tokenNames(TOKENS_CSS));
+    for (const m of COMPONENTS_CSS.matchAll(/var\((--[a-z0-9-]+)[,)]/g)) {
+      assert.ok(defined.has(m[1]), `components.css: var(${m[1]}) ontbreekt in tokens.css`);
+    }
+  });
+  test('public/index.html laadt components.css na tokens.css en vóór style.css', () => {
+    const html = read('public', 'index.html');
+    const t = html.search(/\/css\/tokens\.css/), c = html.search(/\/css\/components\.css/), s = html.search(/\/css\/style\.css/);
+    assert.ok(t !== -1 && c !== -1 && s !== -1 && t < c && c < s);
+  });
+});

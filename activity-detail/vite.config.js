@@ -7,5 +7,7 @@ export default defineConfig({
   server: {
     port: parseInt(process.env.PORT || '5173'),
     strictPort: false,
+    // tokens.css en components.css staan in ../public/css (één bron voor app en subapp)
+    fs: { allow: ['..'] },
   },
 })

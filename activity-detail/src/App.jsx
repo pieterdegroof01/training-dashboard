@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ActivityDetailView } from './ActivityDetailView.jsx'
 import { transformApiResponse } from './dataTransform.js'
+import { AdLoadingSkeleton } from './components/AdLoadingSkeleton.jsx'
 import s from './App.module.css'
 
 function extractActivityId() {
@@ -15,10 +16,12 @@ export default function App() {
   const [error, setError]   = useState(null)
   const [aiText, setAiText] = useState(null)
   const [aiLoading, setAiLoading] = useState(true)
+  const [aiVerdict, setAiVerdict] = useState(null)
 
   const id = extractActivityId()
   const demo    = import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo')
   const demoRun = import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo-run')
+  const demoNoPower = import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo-nopower')
 
   useEffect(() => {
     const handleResize = () => setLayout(window.innerWidth < 768 ? 'phone' : 'desktop')
@@ -27,10 +30,23 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    if (demoNoPower) {
+      import('./_demoData.js')
+        .then(async ({ demoNoPowerApi }) => {
+          const { demoExtras } = await import('./_demoExtras.js')
+          setActivity(transformApiResponse({ ...demoNoPowerApi, ...demoExtras.nopower }))
+          setAiVerdict('Lange duurrit in plaats van de geplande sweet spot')
+          setAiText('Een gemiddelde van 171W over 139 minuten zonder intervalblokken laat zien dat dit een lange, gelijkmatige duurrit was in plaats van de geplande sweet spot. Met een TSB van -16,8 vóór de rit duwt deze prikkel je verder in vermoeidheid. Houd de komende 48 uur de benen los met een rustdag of maximaal een uur onder zone 2.')
+          setAiLoading(false)
+        })
+        .catch(e => setError(e.message))
+      return
+    }
     if (demo) {
       import('./_demoData.js')
-        .then(({ demoApi }) => {
-          setActivity(transformApiResponse(demoApi))
+        .then(async ({ demoApi }) => {
+          const { demoExtras } = await import('./_demoExtras.js')
+          setActivity(transformApiResponse({ ...demoApi, ...demoExtras.ride }))
           setAiText('Demo-modus: dit is synthetische data om de render te controleren. De coach-analyse komt in productie van de Anthropic-API.')
           setAiLoading(false)
         })
@@ -39,8 +55,9 @@ export default function App() {
     }
     if (demoRun) {
       import('./_demoRunData.js')
-        .then(({ demoRunApi }) => {
-          setActivity(transformApiResponse(demoRunApi))
+        .then(async ({ demoRunApi }) => {
+          const { demoExtras } = await import('./_demoExtras.js')
+          setActivity(transformApiResponse({ ...demoRunApi, ...demoExtras.run }))
           setAiText(null)
           setAiLoading(false)
         })
@@ -71,12 +88,19 @@ export default function App() {
       body: JSON.stringify({ computed: {} }),
     })
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data?.text) setAiText(data.text) })
+      .then(data => {
+        if (data?.text) setAiText(data.text)
+        if (data?.verdict) setAiVerdict(data.verdict)
+      })
       .catch(() => {})
       .finally(() => setAiLoading(false))
   }, [id, activity?.id])
 
-  const activityWithAi = activity ? { ...activity, ai: aiText, aiLoading } : null
+  const activityWithAi = activity ? { ...activity, ai: aiText, aiVerdict, aiLoading } : null
+
+  useEffect(() => {
+    if (activity?.name) document.title = `${activity.name} · PeakForm`
+  }, [activity?.name])
 
   return (
     <div data-theme={theme} className={s.root}>
@@ -86,11 +110,7 @@ export default function App() {
             {error}
           </div>
         )}
-        {!activity && !error && (
-          <div style={{ padding: '40px', color: 'var(--muted)', fontFamily: 'var(--font-body)' }}>
-            Activiteit laden…
-          </div>
-        )}
+        {!activity && !error && <AdLoadingSkeleton layout={layout} />}
         {activityWithAi && (
           <ActivityDetailView
             activity={activityWithAi}
