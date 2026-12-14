@@ -12,7 +12,6 @@ import { AdPlannedBlocks } from './components/AdPlannedBlocks.jsx'
 import { AdCadenceCard } from './components/AdCadenceCard.jsx'
 import { AdAiCard } from './components/AdAiCard.jsx'
 import { AdMmpChart } from './components/AdMmpChart.jsx'
-import { AdDistributions } from './components/AdDistributions.jsx'
 import { AdAnalysis } from './components/AdAnalysis.jsx'
 import { AdWbal } from './components/AdWbal.jsx'
 import { AdContext } from './components/AdContext.jsx'
@@ -20,6 +19,7 @@ import { AdRunImpact } from './components/AdRunImpact.jsx'
 import { AdPlanTrack } from './components/AdPlanTrack.jsx'
 import { AdElevationStrip } from './components/AdElevationStrip.jsx'
 import { AdIntervals } from './components/AdIntervals.jsx'
+import { AdHrMeanMax } from './components/AdHrMeanMax.jsx'
 import s from './ActivityDetailView.module.css'
 
 export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme = 'light' }) {
@@ -90,6 +90,12 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
     </AdSection>
   )
 
+  const hrMmCard = !d.mmpCurveFull && d.hrMeanMax && (
+    <AdSection title="Hartslagcurve" sub="hoogste gemiddelde per duur">
+      <AdHrMeanMax curve={d.hrMeanMax} hr={d.hrRaw} lthr={d.lthr} onSelect={handleSelect} w={chartW} />
+    </AdSection>
+  )
+
   const wbalCard = !isRun && d.wbal && d.series && (
     <AdSection title="W'bal" sub="Skiba 2014/2015 model">
       <AdWbal wbalData={d.wbal} powerSeries={d.series.primary.values} xLabels={d.series.xLabels} w={chartW} />
@@ -157,27 +163,23 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
       <AdCadenceCard activity={d} unit={isRun ? 'spm' : undefined} />
     </div>
   )
-  const dist = d.dist && (
-    <div className={s.detailBlock}>
-      <h3 className={s.detailTitle}>Verdelingen <span className={s.detailSub}>tijd per waarde</span></h3>
-      <AdDistributions dist={d.dist} kind={isRun ? 'run' : undefined} />
-    </div>
-  )
   const analyse = !isRun && d.scatter && d.quadrant && d.drift && (
     <div className={s.detailBlock}>
       <h3 className={s.detailTitle}>Analyse</h3>
       <AdAnalysis scatter={d.scatter} quadrant={d.quadrant} drift={d.drift} cadence={d.cadence?.avg} ftp={d.ftp} layout={layout} />
     </div>
   )
-  const hasDetails = blocks || cadence || dist || analyse
+  // Histogrammen op ruwe bpm en km/u zijn vervallen: de tijd per zone staat in de
+  // rail, en snelheidsverdeling zegt op de fiets niets.
+  const hasDetails = blocks || cadence || analyse
   const detailsCard = hasDetails && (
     <details className={`pf-card ${s.details}`}>
       <summary className={s.summary}>
-        <span>Verdelingen, cadans en analyse</span>
+        <span>{[blocks && 'Plan', cadence && 'cadans', analyse && 'analyse'].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())}</span>
         <svg className={s.chev} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </summary>
       <div className={s.detailBody}>
-        {blocks}{cadence}{dist}{analyse}
+        {blocks}{cadence}{analyse}
       </div>
     </details>
   )
@@ -200,6 +202,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
           {contextCard}
           {runImpactCard}
           {mmpCard}
+          {hrMmCard}
           {wbalCard}
           {detailsCard}
           {aiCard}
@@ -221,6 +224,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
           {chartCard}
           {intervalsCard}
           {mmpCard}
+          {hrMmCard}
           {wbalCard}
           {detailsCard}
         </div>

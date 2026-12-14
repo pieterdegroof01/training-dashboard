@@ -167,6 +167,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] AD8 Route gekleurd per hartslagzone, km-markers, cursorlabel en zoomknoppen rechts; kleuring op 30s-gemiddelde hartslag tegen engine.hrZoneBounds, zonder LTHR blijft het spoor accentkleur (na: AD5) (2026-12-14)
 - [x] AD9 Minder kaders, coachkop in de hero, week tot nu, vorige/volgende rit, rustiger telefoonlegenda; kerncijfers en rail elk als één kaart met scheidingslijnen, coachkop zonder kader (na: AD5) (2026-12-14)
 - [x] AD10 Grafieken Verloop, MMP, W'bal en Verdelingen in de stijl van de header: grafiekkleuren als tokens (--chart-*), body-font in plaats van mono op assen en lanes, verloopvulling, rustige legenda-schakelaars, histogrammen met modale klasse uitgelicht (na: AD4) (2026-12-14)
+- [x] AD11 Fiets zonder km-splits (alleen herkende werkblokken), histogrammen op ruwe bpm en km/u vervallen ten gunste van tijd per hartslagzone, hartslagcurve (mean-max op hartslag) bij ritten zonder gemeten vermogen (na: AD6) (2026-12-14)
 - [ ] M1 Overzicht-tab naar components.css en de verdict-first-stijl (na: AD4)
 - [ ] M2 Activiteiten-tab naar components.css (na: AD4)
 - [ ] M3 Week-tab naar components.css (na: AD4)
@@ -229,6 +230,7 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-14 | AD11 | Pieter: splits per 5 km en histogrammen op bpm/km/u zeggen bij fietsen niets; Strava-laps worden niet opgeslagen, dus echte rondes kunnen we nog niet tonen | fiets toont alleen werkblokken, verdeling via hartslagzones (vereist LTHR), hartslagcurve als vervanger van MMP zonder vermogen; laps ophalen is een mogelijk vervolgitem
 - 2026-12-14 | AD5 | Pieter vroeg om aerobe koppeling op snelheid:hartslag voor ritten zonder vermogensmeter; snelheid meet op de fiets wind, groep en helling, geen arbeid, dus die maat is niet geldig. Fietshartslagzones stonden niet in de canon en de app viel zonder LTHR terug op HRmax-banden | geen snelheid-koppeling voor ritten; canonsecties 'Hartslagzones op LTHR voor het fietsen' en 'Efficiency factor als trend' toegevoegd; zonder LTHR geen fietshartslagzones en geen HR-intervallen, bewust geen terugval op suggestLTHR
 - 2026-12-14 | AD4/M1-M8 | Pieter wil alle pagina's in de stijl van de herontworpen detailpagina; M1-M8 zijn als losse items toegevoegd en ontgrendelen niets, dus de Nu-afleiding blijft ongewijzigd. Op de telefoon overlapt het blad de kaart niet, omdat de OSM-attributie zichtbaar moet blijven; de tempo-as van AdRunChart toont bij een breed tempobereik gestapelde labels (bestond al) | apart oppakken onder U7 of een nieuw item
 - 2026-12-14 | AD3 | AdContext hanteerde 48 uur na een beendag als grens en had een hardgecodeerde zin met demowaarden (koppeling 3,4%, IF 0,89); de canon (Concurrent training) noemt 6 uur ondergrens en 24 uur voorkeur | grenzen naar 6/24, zin verwijderd; TSB vóór de rit via buildDailyETLSeries + computeLoadMetrics in plaats van een volledige computeFullState per paginabezoek

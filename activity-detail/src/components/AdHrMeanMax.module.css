@@ -1,0 +1,4 @@
+.wrap { display: flex; flex-direction: column; gap: 8px; }
+.svg { display: block; overflow: visible; }
+.pt { cursor: pointer; }
+.note { margin: 0; font-size: var(--fs-label); color: var(--muted); line-height: 1.5; }

@@ -121,6 +121,7 @@ function pickExtras(api) {
     hrZones: hrZonesFrom(api.rideHrZones),
     intervals: api.intervals?.bouts?.length ? api.intervals : null,
     splits: api.splits?.splits?.length ? api.splits : null,
+    hrMeanMax: api.hrMeanMax?.length >= 2 ? api.hrMeanMax : null,
     trend: api.trend ?? null,
     weekSoFar: api.context?.weekSoFar ?? null,
     prevId: api.prevId ?? null,

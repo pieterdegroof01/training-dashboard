@@ -124,3 +124,14 @@ describe('weekLoadSoFar en adjacentActivities', () => {
     assert.deepStrictEqual(engine.adjacentActivities(acts[1], acts), { prevId: null, nextId: null });
   });
 });
+
+describe('computeMeanMaxCurve', () => {
+  test('hoogste gemiddelde per duur, duren langer dan de reeks vallen weg', () => {
+    const hr = series(240, t => ({ t, hr: t >= 300 && t < 900 ? 170 : 140 })); // 20 min, 10 min op 170
+    const res = engine.computeMeanMaxCurve(hr, 'hr');
+    assert.deepStrictEqual(res.map(p => p.dur), [60, 300, 600, 1200]);
+    assert.strictEqual(res[0].value, 170);
+    assert.strictEqual(res[2].value, 170);
+    assert.strictEqual(res[3].value, 155);
+  });
+});

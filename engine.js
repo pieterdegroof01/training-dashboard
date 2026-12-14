@@ -2199,6 +2199,28 @@ function computeDistanceSplits(tl, splitKm, { ftp = null, lthr = null } = {}) {
   };
 }
 
+// Hoogste gemiddelde over vaste duren uit een reeks op 5s-vensters ([{t, <key>}]).
+// Voor hartslag zonder vermogensmeter: de mean-max-curve op hartslag. Duren langer
+// dan de activiteit vallen weg.
+function computeMeanMaxCurve(timeline, key, durationsS = [60, 300, 600, 1200, 1800, 3600], stepS = 5) {
+  if (!timeline || timeline.length < 2) return null;
+  const vals = timeline.map(p => (Number.isFinite(p?.[key]) ? p[key] : 0));
+  const pre = [0];
+  for (const v of vals) pre.push(pre[pre.length - 1] + v);
+  const out = [];
+  for (const d of durationsS) {
+    const n = Math.round(d / stepS);
+    if (n < 1 || n > vals.length) continue;
+    let best = 0;
+    for (let i = 0; i + n <= vals.length; i++) {
+      const avg = (pre[i + n] - pre[i]) / n;
+      if (avg > best) best = avg;
+    }
+    if (best > 0) out.push({ dur: d, value: Math.round(best) });
+  }
+  return out.length >= 2 ? out : null;
+}
+
 // ────────────────────────────────────────────────────────────────────────────
 // TREND T.O.V. DE EIGEN 30 DAGEN
 // ────────────────────────────────────────────────────────────────────────────
@@ -2564,7 +2586,7 @@ module.exports = {
   computeHrTSS,
   strengthContextForActivity,
   HR_ZONE_LTHR_BOUNDS, hrZoneBounds, hrZoneOf, computeRideHrZones,
-  detectWorkIntervals, computeDistanceSplits,
+  detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve,
   activityTrendContext, weekLoadSoFar, adjacentActivities,
   suggestLTHR,
   computeSleepMetrics,

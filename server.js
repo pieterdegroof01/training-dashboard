@@ -2165,7 +2165,10 @@ function buildActivityExtras(result, stravaId, activities, settings) {
     hrZoneBounds: engine.hrZoneBounds(lthr, sport),
     rideHrZones: isRun ? null : engine.computeRideHrZones(result.hrTimeline, lthr),
     intervals: engine.detectWorkIntervals(tl, { ftp, lthr, powerMeasured, planFloorW }),
-    splits: engine.computeDistanceSplits(tl, isRun ? 1 : 5, { ftp: powerMeasured ? ftp : null, lthr }),
+    // Km-splits alleen voor hardlopen; op de fiets zeggen vaste afstanden niets
+    // (wind, helling, groep). Daar telt alleen de werkblokdetectie.
+    splits: isRun ? engine.computeDistanceSplits(tl, 1, { lthr }) : null,
+    hrMeanMax: powerMeasured ? null : engine.computeMeanMaxCurve(result.hrTimeline, 'hr'),
     trend: engine.activityTrendContext(act, activities, settings),
     ...engine.adjacentActivities(act, activities),
   };
