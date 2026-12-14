@@ -1,6 +1,8 @@
 // Mapt de /api/activity/:id/detail respons naar exact de datavorm die de
 // componenten verwachten (zie src/data.js voor het contract).
 
+import { loadLabel, powerFlag, complianceFromScore } from './labels.js'
+
 const CONV = {
   if:  'IF-zones zijn coaching-conventies (Coggan/TrainingPeaks), niet peer-reviewed gevalideerd. NP, IF en TSS zijn eigendomsalgoritmes van TrainingPeaks.',
   vi:  'VI-banden zijn coaching-conventies (TrainingPeaks), niet peer-reviewed gevalideerd.',
@@ -179,17 +181,17 @@ function transformRunResponse(api) {
       ? bucketize(velocityTimeline.map(p => p.v),
           [8, 10, 12, 14, 16, 18, 20],
           ['<8', '8–10', '10–12', '12–14', '14–16', '16–18', '18–20', '>20'])
-      : [],
+      : null,
     hr: hrTimeline?.length
       ? bucketize(hrTimeline.map(p => p.hr),
           [120, 130, 140, 150, 160, 170, 180],
           ['<120', '120–130', '130–140', '140–150', '150–160', '160–170', '170–180', '>180'])
-      : [],
+      : null,
     cad: runCadence?.timelineSpm?.length
       ? bucketize(runCadence.timelineSpm.map(p => p.c),
           [150, 160, 170, 180, 190],
           ['<150', '150–160', '160–170', '170–180', '180–190', '>190'])
-      : [],
+      : null,
   } : null
 
   const impact = {
@@ -260,12 +262,21 @@ export function transformApiResponse(api) {
     ? Math.round((a.distance_km / durationMin) * 60 * 10) / 10
     : null
 
+  const load = loadLabel(a.tss_source)
+  // Zonder bronveld (oude cache) behandelen we vermogen als gemeten, zoals voorheen.
+  const wattsMeasured = a.power_source == null || a.power_source === 'measured'
+  const pFlag = a.power_source ? powerFlag(a.power_source) : null
+  const secondary = []
+  if (!wattsMeasured && a.avg_watts != null) {
+    secondary.push({ l: 'GEM. W', v: String(a.avg_watts), u: 'W', flag: pFlag })
+  }
+
   const metrics = [
     a.distance_km != null && { l: 'AFSTAND', v: a.distance_km.toFixed(1), u: 'km' },
     { l: 'TIJD', v: a.duration_str, u: '' },
-    a.tss != null && { l: 'TSS', v: String(a.tss), u: '', accent: true },
-    a.np != null && { l: 'NP', v: String(a.np), u: 'W' },
-    a.avg_watts != null && { l: 'GEM. W', v: String(a.avg_watts), u: 'W' },
+    a.tss != null && { l: load.l, v: String(a.tss), u: '', accent: true, flag: load.flag },
+    a.np != null && wattsMeasured && { l: 'NP', v: String(a.np), u: 'W' },
+    a.avg_watts != null && wattsMeasured && { l: 'GEM. W', v: String(a.avg_watts), u: 'W' },
     hrSummary?.avgHR && { l: 'GEM. HR', v: String(hrSummary.avgHR), u: 'bpm' },
     a.elevation_m != null && { l: 'STIJGING', v: String(a.elevation_m), u: 'm' },
     avgSpeed && { l: 'SNELHEID', v: avgSpeed.toFixed(1), u: 'km/u' },
@@ -368,22 +379,22 @@ export function transformApiResponse(api) {
         ? bucketize(powerTimeline.map((p) => p.w),
             [80, 120, 160, 200, 240, 280, 320],
             ['<80', '80–120', '120–160', '160–200', '200–240', '240–280', '280–320', '>320'])
-        : [],
+        : null,
       hr: hrTimeline?.length
         ? bucketize(hrTimeline.map((p) => p.hr),
             [120, 130, 140, 150, 160, 170, 180],
             ['<120', '120–130', '130–140', '140–150', '150–160', '160–170', '170–180', '>180'])
-        : [],
+        : null,
       cad: cadenceTimeline?.length
         ? bucketize(cadenceTimeline.map((p) => p.c).filter((c) => c > 0),
             [60, 70, 80, 90, 100, 110],
             ['<60', '60–70', '70–80', '80–90', '90–100', '100–110', '>110'])
-        : [],
+        : null,
       speed: velocityTimeline?.length
         ? bucketize(velocityTimeline.map((p) => p.v),
             [10, 15, 20, 25, 30, 35, 40],
             ['<10', '10–15', '15–20', '20–25', '25–30', '30–35', '35–40', '>40'])
-        : [],
+        : null,
     }
   }
 
@@ -456,6 +467,10 @@ export function transformApiResponse(api) {
     planned = {
       title: plannedSession.title || 'Geplande sessie',
       tss: plannedSession.targetTSS ?? null,
+      completionScore: plannedSession.completionScore ?? null,
+      missed: !!plannedSession.missed,
+      compliance: complianceFromScore(plannedSession.completionScore),
+      durationMin: plannedSession.duration ?? null,
       zoneMin: zoneMin.map((m) => Math.round(m)),
       blocks,
     }
@@ -472,7 +487,9 @@ export function transformApiResponse(api) {
     ftp: FTP,
     maxHr: hrSummary?.maxHR ?? null,
     durationMin,
-    metrics, derived, route, series, zones, decoupling,
+    metrics, secondary, derived, route, series, zones, decoupling,
+    loadSource: a.tss_source ?? null,
+    powerSource: a.power_source ?? null,
     mmp, dist, scatter, drift, quadrant, cadence, wbal, planned,
     ai: null,
     // Raw timelines for interactive components

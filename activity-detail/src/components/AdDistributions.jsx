@@ -40,7 +40,7 @@ function Histogram({ bins, colorKey, w = 320, h = 100 }) {
                 x={x + bw * 0.34}
                 y={h + 14}
                 textAnchor="middle"
-                fontSize="7.5"
+                fontSize="11"
                 fill="var(--muted)"
                 fontFamily="var(--font-mono)"
               >
@@ -66,9 +66,12 @@ export function AdDistributions({ dist, kind = 'ride' }) {
     { label: 'Snelheid (km/u)',key: 'speed', colorKey: 'green' },
   ]
 
+  const visible = panels.filter(({ key }) => Array.isArray(dist?.[key]) && dist[key].length > 0)
+  if (!visible.length) return null
+
   return (
     <div className={s.grid}>
-      {panels.map(({ label, key, colorKey }) => (
+      {visible.map(({ label, key, colorKey }) => (
         <div key={key}>
           <div className={s.panelLabel}>{label}</div>
           <Histogram bins={dist[key]} colorKey={colorKey} />

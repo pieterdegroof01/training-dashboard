@@ -1601,6 +1601,7 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
   const isRun    = activity?.type === 'Run' || activity?.type === 'TrailRun';
 
   function buildMeta(act) {
+    const load = engine.computeETLForActivity(act, settings, FTP);
     const duration_min = Math.round((act.moving_time || 0) / 60);
     const _h = Math.floor(duration_min / 60);
     const _m = duration_min % 60;
@@ -1613,7 +1614,9 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
       avg_watts:    act.average_watts          ? Math.round(act.average_watts)          : null,
       np:           act.weighted_average_watts ? Math.round(act.weighted_average_watts) : null,
       IF:           act.weighted_average_watts ? +((act.weighted_average_watts / FTP).toFixed(2)) : null,
-      tss:          Math.round(engine.computeETLForActivity(act, settings, FTP).etl),
+      tss:          Math.round(load.etl),
+      tss_source:   load.tssSource || null,
+      power_source: act.powerSource ?? null,
       suffer_score: act.suffer_score || null
     };
   }
@@ -1627,7 +1630,7 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
         (s.completionScore !== undefined && !s.missed)
       )
     );
-    return s ? { targetTSS: s.targetTSS, duration: s.duration, blokken: s.blokken, title: s.title } : null;
+    return s ? { targetTSS: s.targetTSS, duration: s.duration, blokken: s.blokken, title: s.title, completionScore: s.completionScore ?? null, missed: !!s.missed } : null;
   }
 
   function buildActivityMmpCurves(powerTl, actPs) {
@@ -2119,7 +2122,7 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
     const settings  = user.settings || {};
 
     // 7-day cache
-    const cacheKey = 'activity_v7_' + stravaId;
+    const cacheKey = 'activity_v8_' + stravaId;
     const cached   = user.ai_insights?.[cacheKey];
     if (cached?.ts && (Date.now() - cached.ts) < 7 * 24 * 60 * 60 * 1000) {
       return res.json({ text: cached.text });
@@ -2146,6 +2149,13 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
 
     const a  = detail.activity;
     const zb = detail.zoneBreakdown;
+    // TSB op de dag vóór de rit (uit de engine-historie); de huidige TSB zegt niets
+    // over de toestand waarin deze rit gereden werd.
+    const _dayBefore = a.date ? new Date(new Date(a.date + 'T12:00:00Z').getTime() - 864e5).toISOString().split('T')[0] : null;
+    const tsbPre = _dayBefore ? state.enduranceMetrics?.history?.[_dayBefore]?.tsb : undefined;
+    const tsbLine = tsbPre != null
+      ? `TSB op de dag vóór deze activiteit: ${Math.round(tsbPre * 10) / 10}`
+      : `Huidige TSB: ${state.enduranceMetrics?.tsb ?? '–'}`;
     const ps = detail.plannedSession;
     const isRunActivity = (a.type === 'Run' || a.type === 'TrailRun');
 
@@ -2171,7 +2181,7 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
         runZones ? `Hartslagzones: Z1 ${runZones.z1Min}min | Z2 ${runZones.z2Min}min | Z3 ${runZones.z3Min}min | Z4 ${runZones.z4Min}min | Z5 ${runZones.z5Min}min (basis: ${runZones.basis})` : null,
         runDec ? `Aerobe koppeling: EF1=${runDec.ef1}, EF2=${runDec.ef2}, drift=${(runDec.decoupling * 100).toFixed(1)}%, status: ${runDec.status}` : null,
         eccentric ? `Eccentrische belasting: ${eccentric.descentM}m daling, flag: ${eccentric.eccentricFlag} — ${eccentric.reason}` : null,
-        `Huidige TSB: ${state.enduranceMetrics?.tsb ?? '–'}`,
+        tsbLine,
         `Fase: ${state.trainingPlan?.phase || 'onbekend'}`
       ].filter(l => l !== null);
 
@@ -2183,8 +2193,10 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
       lines = [
         `Activiteit: ${a.name}, ${a.date}, ${a.duration_min} min, ${a.distance_km || '–'} km, ${a.elevation_m} hm`,
         a.avg_watts
-          ? `Vermogen: gem. ${a.avg_watts}W, NP ${a.np || '–'}W, IF ${a.IF || '–'}, TSS ${a.tss}`
+          ? `Vermogen: gem. ${a.avg_watts}W, NP ${a.np || '–'}W, IF ${a.IF || '–'}`
           : 'Geen vermogensdata beschikbaar',
+        `Vermogensbron: ${a.power_source || 'geen'}`,
+        `Belasting: ${a.tss} (bron: ${a.tss_source || 'onbekend'})`,
         a.suffer_score ? `Suffer score: ${a.suffer_score}` : null,
         zb && !zb.estimated
           ? `Zone-verdeling: Z1 ${zb.z1Min}min | Z2 ${zb.z2Min}min | Z3 ${zb.z3Min}min | Z4 ${zb.z4Min}min | Z5 ${zb.z5Min}min — Low ${Math.round(zb.lowPct*100)}% Mid ${Math.round(zb.midPct*100)}% High ${Math.round(zb.highPct*100)}%`
@@ -2196,15 +2208,15 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
         computed.maxRolling30 ? `Max 30s gem. vermogen: ${computed.maxRolling30}W`    : null,
         computed.maxPower     ? `Max momentaan vermogen: ${computed.maxPower}W`        : null,
         computed.maxHR        ? `Max hartslag: ${computed.maxHR} bpm`                 : null,
-        `Huidige TSB: ${state.enduranceMetrics?.tsb ?? '–'}`,
+        tsbLine,
         `Fase: ${state.trainingPlan?.phase || 'onbekend'}`
       ].filter(l => l !== null);
 
-      systemPrompt = 'Je bent een persoonlijke wielrencoach. Schrijf exact 3 zinnen, niet meer. Het sessionType veld vertelt je wat voor rit dit was op basis van vermogensanalyse — gebruik dit als vertrekpunt, niet VI. Zin 1: wat valt op aan de cijfers (watt, TSS, zones, IF) en wat voor type rit was dit. Zin 2: wat verklaart dit in context van de belastingsstatus. Zin 3: één concrete aanbeveling voor de komende 48 uur. Gebruik uitsluitend platte tekst: geen markdown, geen sterretjes, geen nummers, geen vet, geen bullets.';
+      systemPrompt = 'Je bent een persoonlijke wielrencoach. Schrijf exact 3 zinnen, niet meer. Het sessionType veld vertelt je wat voor rit dit was op basis van vermogensanalyse — gebruik dit als vertrekpunt, niet VI. Zin 1: wat valt op aan de cijfers (watt, TSS, zones, IF) en wat voor type rit was dit. Zin 2: wat verklaart dit in context van de belastingsstatus. Zin 3: één concrete aanbeveling voor de komende 48 uur. Is de vermogensbron estimated of geen, dan is het vermogen een Strava-schatting of afwezig: interpreteer het niet als gemeten vermogen. Is de belastingbron hr of fallback, noem de belasting dan een schatting. Gebruik uitsluitend platte tekst: geen markdown, geen sterretjes, geen nummers, geen vet, geen bullets.';
     }
 
     const aiResp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 250,
+      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 600,
       system: systemPrompt,
       messages: [{ role: 'user', content: lines.join('\n') }]
     }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });

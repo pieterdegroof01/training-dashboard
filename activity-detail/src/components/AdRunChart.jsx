@@ -222,7 +222,7 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
     const tStart = tAt(axisMin + Math.max(0, (x1 - pad.left) / drawW) * axisRange)
     const tEnd = tAt(axisMin + Math.min(1, (x2 - pad.left) / drawW) * axisRange)
     const marker = c => `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;${c ? `background:${c};` : ''}margin-right:5px"></span>`
-    let html = `<div style="font-weight:700;font-size:10px;color:#aab3d0;margin-bottom:3px">Selectie</div>`
+    let html = `<div style="font-weight:700;font-size:11px;color:#aab3d0;margin-bottom:3px">Selectie</div>`
     for (const line of selectionLinesFor(tStart, tEnd)) {
       const plain = line.key === 'time' || line.key === 'distance'
       html += `<div style="white-space:nowrap">${marker(plain ? null : line.color)}${line.label}: <strong>${line.value}</strong></div>`
@@ -397,7 +397,7 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
     const tip = tooltipRef.current
     if (tip) {
       const dot = c => `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${c};margin-right:5px"></span>`
-      let html = `<div style="font-weight:700;font-size:10px;color:#aab3d0;margin-bottom:3px">${timeStr}</div>`
+      let html = `<div style="font-weight:700;font-size:11px;color:#aab3d0;margin-bottom:3px">${timeStr}</div>`
       if (spdVal != null) html += `<div>${dot('var(--accent)')}Tempo: <strong>${spdVal > 0 ? `${secToPace(3600 / spdVal)} /km` : '–'}</strong></div>`
       if (gapVal != null) html += `<div>${dot('var(--accent2)')}GAP: <strong>${secToPace(gapVal)} /km</strong></div>`
       if (hrVal != null) html += `<div>${dot('var(--red)')}Hartslag: <strong>${Math.round(hrVal)} bpm</strong></div>`
@@ -499,7 +499,7 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
         {axisTicks.map(({ key, label, x }) => (
           <g key={key}>
             <line x1={x} y1={PAD.top} x2={x} y2={stackBottom} stroke="var(--divider)" strokeWidth="0.5" opacity="0.6" />
-            <text x={x} y={H - 6} textAnchor="middle" fontSize="8.5" fill="var(--muted)" fontFamily="var(--font-mono)">{label}</text>
+            <text x={x} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">{label}</text>
           </g>
         ))}
 
@@ -519,7 +519,7 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
             <circle cx={PAD.left + 3} cy={L.top - 11} r="3" fill={L.color} />
             <text
               x={PAD.left + 12} y={L.top - 8}
-              fontSize="10" fontWeight="700" letterSpacing="0.8"
+              fontSize="11" fontWeight="700" letterSpacing="0.8"
               fontFamily="var(--font-mono)" fill="var(--muted)"
             >
               {L.label.toUpperCase()}
@@ -528,11 +528,11 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
 
             {/* As-cijfers: tempo-labels in de tempo-lane, anders max boven en min onder */}
             {L.kind === 'tempo' ? L.ticks.map(tk => (
-              <text key={tk.pace} x={PAD.left - 5} y={tk.y + 3} textAnchor="end" fontSize="8" opacity="0.75" fontFamily="var(--font-mono)" fill="var(--muted)">{tk.label}</text>
+              <text key={tk.pace} x={PAD.left - 5} y={tk.y + 3} textAnchor="end" fontSize="11" opacity="0.75" fontFamily="var(--font-mono)" fill="var(--muted)">{tk.label}</text>
             )) : (
               <>
-                <text x={PAD.left - 5} y={L.top + 8} textAnchor="end" fontSize="8" opacity="0.75" fontFamily="var(--font-mono)" fill="var(--muted)">{Math.round(L.vMax)}</text>
-                <text x={PAD.left - 5} y={L.bottom - 1} textAnchor="end" fontSize="8" opacity="0.75" fontFamily="var(--font-mono)" fill="var(--muted)">{Math.round(L.vMin)}</text>
+                <text x={PAD.left - 5} y={L.top + 8} textAnchor="end" fontSize="11" opacity="0.75" fontFamily="var(--font-mono)" fill="var(--muted)">{Math.round(L.vMax)}</text>
+                <text x={PAD.left - 5} y={L.bottom - 1} textAnchor="end" fontSize="11" opacity="0.75" fontFamily="var(--font-mono)" fill="var(--muted)">{Math.round(L.vMin)}</text>
               </>
             )}
 

@@ -154,7 +154,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
   )
 
   const chartCard = (d.powerRaw || d.hrRaw) && (
-    <AdSection title="Vermogen & hartslag" sub={selection ? undefined : 'over de hele activiteit'}>
+    <AdSection title="Verloop" sub={selection ? undefined : 'over de hele activiteit'}>
       <AdDualChart
         power={d.powerRaw}
         hr={d.hrRaw}
@@ -228,7 +228,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
     </AdSection>
   )
 
-  const planCard = d.planned && d.zones && (
+  const planCard = d.planned && (
     <AdSection title="Gepland vs werkelijk">
       <AdPlanCompare activity={d} />
     </AdSection>

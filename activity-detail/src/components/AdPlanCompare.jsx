@@ -1,26 +1,43 @@
 import s from './AdPlanCompare.module.css'
 
 export function AdPlanCompare({ activity }) {
-  const { planned, zones, metrics } = activity
+  const { planned, zones, metrics, sessionType, durationMin } = activity
   if (!planned) return null
 
-  const actual = zones.map((z) => z.min)
   const tot = (arr) => arr.reduce((a, b) => a + b, 0) || 1
+  const actual = zones ? zones.map((z) => z.min) : null
 
   const planTotal  = tot(planned.zoneMin)
-  const actTotal   = tot(actual)
+  const actTotal   = actual ? tot(actual) : Math.round(durationMin || 0)
   const sharedMax  = Math.max(planTotal, actTotal) || 1
 
-  const tssActual = metrics.find((m) => m.l === 'TSS')?.v || '–'
+  const loadMetric = metrics.find((m) => m.accent)
+  const loadLabel  = loadMetric?.l || 'TSS'
+  const loadActual = loadMetric?.v || '–'
 
-  const rows = [
+  const rows = actual ? [
     { label: 'Gepland',   vals: planned.zoneMin, total: planTotal },
     { label: 'Werkelijk', vals: actual,           total: actTotal  },
-  ]
+  ] : []
 
   return (
     <div>
-      <div className={s.planTitle}>{planned.title}</div>
+      <div className={s.planHead}>
+        <div className={s.planTitle}>{planned.title}</div>
+        {planned.compliance && (
+          <span className={`pf-chip pf-chip--sm pf-chip--${planned.compliance.tone}`}>
+            {planned.compliance.label}
+          </span>
+        )}
+      </div>
+
+      {!actual && (
+        <div className={s.textRows}>
+          <div className={s.textRow}><span className={s.barLabel}>Gepland</span><span>{planned.title}{planned.durationMin ? ` · ${planned.durationMin} min` : ''}</span></div>
+          <div className={s.textRow}><span className={s.barLabel}>Gereden</span><span>{sessionType}{durationMin ? ` · ${Math.round(durationMin)} min` : ''}</span></div>
+          <p className={s.note}>Zonder vermogensmeter is geen zonevergelijking op vermogen mogelijk.</p>
+        </div>
+      )}
 
       {rows.map(({ label, vals, total }) => (
         <div key={label} className={s.barRow} aria-label={`${label} zoneverdeling`}>
@@ -50,7 +67,7 @@ export function AdPlanCompare({ activity }) {
 
       <div className={s.totals}>
         <MiniStat label="Doel-TSS"     value={planned.tss ?? '–'} />
-        <MiniStat label="TSS"          value={tssActual} good />
+        <MiniStat label={loadLabel}    value={loadActual} />
         <MiniStat label="Plan-tijd"    value={`${planTotal}m`} />
         <MiniStat label="Rit-tijd"     value={`${actTotal}m`} good={actTotal >= planTotal * 0.9} />
       </div>

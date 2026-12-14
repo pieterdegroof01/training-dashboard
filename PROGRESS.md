@@ -157,6 +157,10 @@ Regels voor wie dit bestand bijwerkt:
 - [ ] R8 CS/D'-model hardlopen als optionele geavanceerde laag (H13) (na: R3)
 - [ ] H11-10 Interval-overlay ritdetail (na: -)
 - [ ] U7 Toetsenbordpad en aria-label op AdMmpChart, AdDualChart en AdRunChart; het AdDualChart-interactiecontract (hoverT, selection, onHover, onSelect) blijft verbatim (UI-audit) (na: -)
+- [x] AD1 Eerlijke data op ritdetail: belastingbron (tss_source) en vermogensbron (power_source) zichtbaar, geschat vermogen uit de kerncijfers, lege verdelingen weg, plankaart ook zonder vermogenszones, coachtekst niet meer afgekapt (max_tokens 600, cache v8) en TSB van vóór de rit in de prompt, tekst minimaal 11px (na: U2c) (2026-12-14)
+- [ ] AD2 Verdict-first hero en vier kerncijfers met referentie (na: AD1)
+- [ ] AD3 Krachtcontext en TSB vóór de rit deterministisch op de detailpagina (na: AD1)
+- [ ] AD4 Nieuwe layout desktop en telefoon: kaart-hero, plan-spoor, rail, inklapbare details (na: AD2, AD3)
 
 ## Frontend-breed: tokens, toegankelijkheid, documentshell
 
@@ -211,6 +215,7 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-14 | AD1 | coachtekst ritdetail brak midden in een zin af: max_tokens 250 en een 7-daagse cache hielden afgekapte teksten vast; daarnaast gebruikte de prompt de huidige TSB in plaats van die van de ritdag, en TSS werd zonder bron getoond terwijl ritten zonder vermogensmeter op hrTSS of fallback draaien | max_tokens 600, cachesleutel activity_v8_, TSB uit enduranceMetrics.history van de dag vóór de rit, tss_source en power_source in de meta; compliance-drempels 8/5 op completionScore zijn een PeakForm-conventie in labels.js
 - 2026-12-14 | U2c/U11 | herontwerp activity-detail (verdict-first) vraagt één stijlbron voor alle pagina's; landing.css herhaalde --bg-alt, --accent-border, --z1..5 en --fill-opacity met identieke waarden | die tokens naar tokens.css, uit landing.css en theme.css verwijderd; components.css als gedeelde laag, migratie per tab volgt als aparte items
 - 2026-10-01 | BR1 | splash eenmaal per sessie (sessionStorage pf-splash), staat tot max(animatie, eerste syncAll) met plafond 6 s; op /welkom geen fullscreen intro maar een eenmalige animatie van de headerlockup | geen herhaalde wachttijd in de app, geen vertraging van eerste content en CTA op de landing
 - 2026-10-01 | BR1/U5 | globale CSS-regels voor prefers-reduced-motion raken Web Animations niet; pf-mark.js controleert matchMedia zelf | U5 hoeft pf-mark niet mee te nemen

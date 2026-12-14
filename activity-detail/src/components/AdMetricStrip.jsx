@@ -14,10 +14,10 @@ export function AdMetricStrip({ metrics, cols = 8 }) {
           className={s.cell}
           role="listitem"
         >
-          <div className={s.label}>{m.l}</div>
+          <div className={s.label}>{m.l}{m.flag && <span className="pf-chip pf-chip--sm pf-chip--warn" style={{ marginLeft: 6 }}>{m.flag}</span>}</div>
           <div
             className={s.value}
-            style={{ color: m.accent ? 'var(--accent)' : 'var(--text)' }}
+            style={{ color: m.accent && !m.flag ? 'var(--accent)' : 'var(--text)' }}
           >
             {m.v}
             {m.u && <span className={s.unit}>{m.u}</span>}

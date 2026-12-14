@@ -59,7 +59,7 @@
 
 .sessionPill {
   display: inline-block;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   font-family: var(--font-mono);
   letter-spacing: 0.8px;
@@ -90,7 +90,7 @@
   color: var(--accent);
   font-weight: 700;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-pill);
   padding: 1px 8px;
