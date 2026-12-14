@@ -39,8 +39,8 @@ function fmtDist(km) {
 // De tempo-lane draagt twee reeksen (tempo en GAP) op één snelheidsschaal en staat daarom los van deze lijst.
 const TEMPO_LANE = { key: 'tempo', label: 'Tempo', color: 'var(--accent)', h: 92 }
 const LANE_DEFS = [
-  { key: 'hr',      label: 'Hartslag', unit: 'bpm', color: 'var(--red)',    vKey: 'hr', h: 66 },
-  { key: 'cadence', label: 'Cadans',   unit: 'spm', color: 'var(--yellow)', vKey: 'c',  h: 62, positiveOnly: true },
+  { key: 'hr',      label: 'Hartslag', unit: 'bpm', color: 'var(--chart-hr)',    vKey: 'hr', h: 66 },
+  { key: 'cadence', label: 'Cadans',   unit: 'spm', color: 'var(--chart-cad)', vKey: 'c',  h: 62, positiveOnly: true },
 ]
 
 // Kandidaat-labels voor de tempo-as in s/km, van snel naar langzaam.
@@ -51,7 +51,7 @@ const PACE_TICK_MAX = 4
 const GAP = 24
 const PAD = { top: 20, right: 42, bottom: 24, left: 44 }
 
-const SELECTION_COLORS = { tempo: 'var(--accent)', gap: 'var(--accent2)', hr: 'var(--red)', cadence: 'var(--yellow)' }
+const SELECTION_COLORS = { tempo: 'var(--accent)', gap: 'var(--accent2)', hr: 'var(--chart-hr)', cadence: 'var(--chart-cad)' }
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -400,8 +400,8 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
       let html = `<div style="font-weight:700;font-size:11px;color:#aab3d0;margin-bottom:3px">${timeStr}</div>`
       if (spdVal != null) html += `<div>${dot('var(--accent)')}Tempo: <strong>${spdVal > 0 ? `${secToPace(3600 / spdVal)} /km` : '–'}</strong></div>`
       if (gapVal != null) html += `<div>${dot('var(--accent2)')}GAP: <strong>${secToPace(gapVal)} /km</strong></div>`
-      if (hrVal != null) html += `<div>${dot('var(--red)')}Hartslag: <strong>${Math.round(hrVal)} bpm</strong></div>`
-      if (cadVal != null) html += `<div>${dot('var(--yellow)')}Cadans: <strong>${Math.round(cadVal)} spm</strong></div>`
+      if (hrVal != null) html += `<div>${dot('var(--chart-hr)')}Hartslag: <strong>${Math.round(hrVal)} bpm</strong></div>`
+      if (cadVal != null) html += `<div>${dot('var(--chart-cad)')}Cadans: <strong>${Math.round(cadVal)} spm</strong></div>`
       tip.innerHTML = html
       tip.style.display = 'block'
       const tipW = 160
@@ -462,8 +462,8 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
         {[
           { key: 'tempo',   label: 'Tempo',    color: 'var(--accent)',  data: speed,   show: showTempo,   set: setShowTempo },
           { key: 'gap',     label: 'GAP',      color: 'var(--accent2)', data: gap,     show: showGap,     set: setShowGap },
-          { key: 'hr',      label: 'Hartslag', color: 'var(--red)',     data: hr,      show: showHr,      set: setShowHr },
-          { key: 'cadence', label: 'Cadans',   color: 'var(--yellow)',  data: cadence, show: showCadence, set: setShowCadence },
+          { key: 'hr',      label: 'Hartslag', color: 'var(--chart-hr)',     data: hr,      show: showHr,      set: setShowHr },
+          { key: 'cadence', label: 'Cadans',   color: 'var(--chart-cad)',  data: cadence, show: showCadence, set: setShowCadence },
         ].filter(m => m.data?.length > 1).map(m => (
           <button
             key={m.key}
@@ -472,7 +472,7 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
             onClick={() => m.set(v => !v)}
             aria-pressed={m.show}
           >
-            <span className={s.toggleLine} style={{ borderTopColor: m.color }} aria-hidden="true" />
+            <span className={s.toggleLine} style={{ background: m.color, color: m.color }} aria-hidden="true" />
             {m.label}
           </button>
         ))}
@@ -498,8 +498,8 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
         {/* Gedeelde gridlijnen over de volledige stapel */}
         {axisTicks.map(({ key, label, x }) => (
           <g key={key}>
-            <line x1={x} y1={PAD.top} x2={x} y2={stackBottom} stroke="var(--divider)" strokeWidth="0.5" opacity="0.6" />
-            <text x={x} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">{label}</text>
+            <line x1={x} y1={PAD.top} x2={x} y2={stackBottom} stroke="var(--divider)" strokeWidth="1" opacity="0.55" />
+            <text x={x} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="var(--font-body)">{label}</text>
           </g>
         ))}
 
@@ -519,28 +519,34 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
             <circle cx={PAD.left + 3} cy={L.top - 11} r="3" fill={L.color} />
             <text
               x={PAD.left + 12} y={L.top - 8}
-              fontSize="11" fontWeight="700" letterSpacing="0.8"
-              fontFamily="var(--font-mono)" fill="var(--muted)"
+              fontSize="13" fontWeight="600"
+              fontFamily="var(--font-body)" fill="var(--text)"
             >
-              {L.label.toUpperCase()}
+              {L.label}
               <tspan fontWeight="500" fill="var(--muted)">{` · gem ${L.gemStr}`}</tspan>
             </text>
 
             {/* As-cijfers: tempo-labels in de tempo-lane, anders max boven en min onder */}
             {L.kind === 'tempo' ? L.ticks.map(tk => (
-              <text key={tk.pace} x={PAD.left - 5} y={tk.y + 3} textAnchor="end" fontSize="11" opacity="0.75" fontFamily="var(--font-mono)" fill="var(--muted)">{tk.label}</text>
+              <text key={tk.pace} x={PAD.left - 5} y={tk.y + 3} textAnchor="end" fontSize="11" fontFamily="var(--font-body)" fill="var(--muted)">{tk.label}</text>
             )) : (
               <>
-                <text x={PAD.left - 5} y={L.top + 8} textAnchor="end" fontSize="11" opacity="0.75" fontFamily="var(--font-mono)" fill="var(--muted)">{Math.round(L.vMax)}</text>
-                <text x={PAD.left - 5} y={L.bottom - 1} textAnchor="end" fontSize="11" opacity="0.75" fontFamily="var(--font-mono)" fill="var(--muted)">{Math.round(L.vMin)}</text>
+                <text x={PAD.left - 5} y={L.top + 8} textAnchor="end" fontSize="11" fontFamily="var(--font-body)" fill="var(--muted)">{Math.round(L.vMax)}</text>
+                <text x={PAD.left - 5} y={L.bottom - 1} textAnchor="end" fontSize="11" fontFamily="var(--font-body)" fill="var(--muted)">{Math.round(L.vMin)}</text>
               </>
             )}
 
             {/* Basislijn onder de lane */}
-            <line x1={PAD.left} y1={L.bottom} x2={PAD.left + drawW} y2={L.bottom} stroke="var(--border)" strokeWidth="1" />
+            <line x1={PAD.left} y1={L.bottom} x2={PAD.left + drawW} y2={L.bottom} stroke="var(--divider)" strokeWidth="1" />
 
             {/* Vlakvulling + lijn */}
-            {L.fill && <path d={L.fill} fill={L.color} opacity="var(--fill-opacity)" />}
+            {L.fill && (<><defs>
+              <linearGradient id={`rc-${L.key}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor={L.color} stopOpacity="0.26" />
+                <stop offset="1" stopColor={L.color} stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
+            <path d={L.fill} fill={`url(#rc-${L.key})`} /></>)}
             {L.gapLine && <path d={L.gapLine} fill="none" stroke="var(--accent2)" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" opacity="0.75" />}
             {L.line && <path d={L.line} fill="none" stroke={L.color} strokeWidth={L.kind === 'tempo' ? 1.8 : 1.7} strokeLinecap="round" strokeLinejoin="round" />}
           </g>

@@ -80,17 +80,17 @@ function fmtDist(km) {
 // Elke metric krijgt een eigen verticale schaal, gedeelde tijd-as en één crosshair.
 const LANE_DEFS = [
   { key: 'power',    label: 'Vermogen', unit: 'W',    color: 'var(--accent)', vKey: 'w',   h: 92, kind: 'power' },
-  { key: 'hr',       label: 'Hartslag', unit: 'bpm',  color: 'var(--red)',    vKey: 'hr',  h: 66 },
-  { key: 'speed',    label: 'Snelheid', unit: 'km/u', color: 'var(--green)',  vKey: 'v',   h: 62, zeroBase: true },
-  { key: 'cadence',  label: 'Cadans',   unit: 'rpm',  color: 'var(--yellow)', vKey: 'c',   h: 62 },
-  { key: 'gradient', label: 'Helling',  unit: '%',    color: 'var(--purple)', vKey: 'g',   h: 58, decimals: 1 },
-  { key: 'altitude', label: 'Hoogte',   unit: 'm',    color: 'var(--subtle)', vKey: 'alt', h: 52, strongFill: true, noAvgBar: true },
+  { key: 'hr',       label: 'Hartslag', unit: 'bpm',  color: 'var(--chart-hr)',    vKey: 'hr',  h: 66 },
+  { key: 'speed',    label: 'Snelheid', unit: 'km/u', color: 'var(--chart-speed)',  vKey: 'v',   h: 62, zeroBase: true },
+  { key: 'cadence',  label: 'Cadans',   unit: 'rpm',  color: 'var(--chart-cad)', vKey: 'c',   h: 62 },
+  { key: 'gradient', label: 'Helling',  unit: '%',    color: 'var(--chart-grade)', vKey: 'g',   h: 58, decimals: 1 },
+  { key: 'altitude', label: 'Hoogte',   unit: 'm',    color: 'var(--chart-alt)', vKey: 'alt', h: 52, strongFill: true, noAvgBar: true },
 ]
 
 const GAP = 24
 const PAD = { top: 20, right: 42, bottom: 24, left: 44 }
 
-const SELECTION_COLORS = { speed: 'var(--green)', power: 'var(--accent)', hr: 'var(--red)', cadence: 'var(--yellow)', gradient: 'var(--purple)' }
+const SELECTION_COLORS = { speed: 'var(--chart-speed)', power: 'var(--accent)', hr: 'var(--chart-hr)', cadence: 'var(--chart-cad)', gradient: 'var(--chart-grade)' }
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -406,10 +406,10 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
       const dot = c => `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${c};margin-right:5px"></span>`
       let html = `<div style="font-weight:700;font-size:11px;color:#aab3d0;margin-bottom:3px">${timeStr}</div>`
       if (pVal != null) html += `<div>${dot('var(--accent)')}Vermogen: <strong>${Math.round(pVal)} W</strong></div>`
-      if (hrVal != null) html += `<div>${dot('var(--red)')}Hartslag: <strong>${Math.round(hrVal)} bpm</strong></div>`
-      if (spdVal != null) html += `<div>${dot('var(--green)')}Snelheid: <strong>${spdVal.toFixed(1)} km/u</strong></div>`
-      if (cadVal != null) html += `<div>${dot('var(--yellow)')}Cadans: <strong>${Math.round(cadVal)} rpm</strong></div>`
-      if (gradeVal != null) html += `<div>${dot('var(--purple)')}Helling: <strong>${gradeVal.toFixed(1)}%</strong></div>`
+      if (hrVal != null) html += `<div>${dot('var(--chart-hr)')}Hartslag: <strong>${Math.round(hrVal)} bpm</strong></div>`
+      if (spdVal != null) html += `<div>${dot('var(--chart-speed)')}Snelheid: <strong>${spdVal.toFixed(1)} km/u</strong></div>`
+      if (cadVal != null) html += `<div>${dot('var(--chart-cad)')}Cadans: <strong>${Math.round(cadVal)} rpm</strong></div>`
+      if (gradeVal != null) html += `<div>${dot('var(--chart-grade)')}Helling: <strong>${gradeVal.toFixed(1)}%</strong></div>`
       tip.innerHTML = html
       tip.style.display = 'block'
       const tipW = 160
@@ -469,10 +469,10 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
       <div className={s.legend}>
         {[
           { key: 'power',    label: 'Vermogen', color: 'var(--accent)', data: power,    show: showPower,    set: setShowPower },
-          { key: 'hr',       label: 'Hartslag', color: 'var(--red)',    data: hr,       show: showHr,       set: setShowHr },
-          { key: 'speed',    label: 'Snelheid', color: 'var(--green)',  data: speed,    show: showSpeed,    set: setShowSpeed },
-          { key: 'cadence',  label: 'Cadans',   color: 'var(--yellow)', data: cadence,  show: showCadence,  set: setShowCadence },
-          { key: 'gradient', label: 'Helling',  color: 'var(--purple)', data: gradient, show: showGradient, set: setShowGradient },
+          { key: 'hr',       label: 'Hartslag', color: 'var(--chart-hr)',    data: hr,       show: showHr,       set: setShowHr },
+          { key: 'speed',    label: 'Snelheid', color: 'var(--chart-speed)',  data: speed,    show: showSpeed,    set: setShowSpeed },
+          { key: 'cadence',  label: 'Cadans',   color: 'var(--chart-cad)', data: cadence,  show: showCadence,  set: setShowCadence },
+          { key: 'gradient', label: 'Helling',  color: 'var(--chart-grade)', data: gradient, show: showGradient, set: setShowGradient },
         ].filter(m => m.data?.length > 1).map(m => (
           <button
             key={m.key}
@@ -481,14 +481,14 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
             onClick={() => m.set(v => !v)}
             aria-pressed={m.show}
           >
-            <span className={s.toggleLine} style={{ borderTopColor: m.color }} aria-hidden="true" />
+            <span className={s.toggleLine} style={{ background: m.color, color: m.color }} aria-hidden="true" />
             {m.label}
           </button>
         ))}
         {altitude?.length > 1 && (
           <span className={s.legendPill}>
-            <span className={s.legendLine} style={{ borderTopStyle: 'solid', borderTopColor: 'var(--subtle)' }} aria-hidden="true" />
-            <span style={{ color: 'var(--subtle)' }}>Hoogte</span>
+            <span className={s.legendLine} aria-hidden="true" />
+            <span>Hoogte</span>
           </span>
         )}
       </div>
@@ -513,8 +513,8 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
         {/* Gedeelde tijd-gridlijnen over de volledige stapel */}
         {axisTicks.map(({ key, label, x }) => (
           <g key={key}>
-            <line x1={x} y1={PAD.top} x2={x} y2={stackBottom} stroke="var(--divider)" strokeWidth="0.5" opacity="0.6" />
-            <text x={x} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">{label}</text>
+            <line x1={x} y1={PAD.top} x2={x} y2={stackBottom} stroke="var(--divider)" strokeWidth="1" opacity="0.55" />
+            <text x={x} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="var(--font-body)">{label}</text>
           </g>
         ))}
 
@@ -534,29 +534,35 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
             <circle cx={PAD.left + 3} cy={L.top - 11} r="3" fill={L.color} />
             <text
               x={PAD.left + 12} y={L.top - 8}
-              fontSize="11" fontWeight="700" letterSpacing="0.8"
-              fontFamily="var(--font-mono)" fill="var(--muted)"
+              fontSize="13" fontWeight="600"
+              fontFamily="var(--font-body)" fill="var(--text)"
             >
-              {L.label.toUpperCase()}
-              <tspan fontWeight="500" fill="var(--muted)">{` · gem ${L.gemStr} ${L.unit}`}</tspan>
+              {L.label}
+              <tspan fontWeight="400" fill="var(--muted)">{`  gem. ${L.gemStr} ${L.unit}`}</tspan>
             </text>
 
             {/* As-cijfers: max boven, min onder */}
-            <text x={PAD.left - 5} y={L.top + 8} textAnchor="end" fontSize="11" opacity="0.75" fontFamily="var(--font-mono)" fill="var(--muted)">{Math.round(L.vMax)}</text>
-            <text x={PAD.left - 5} y={L.bottom - 1} textAnchor="end" fontSize="11" opacity="0.75" fontFamily="var(--font-mono)" fill="var(--muted)">{Math.round(L.vMin)}</text>
+            <text x={PAD.left - 5} y={L.top + 8} textAnchor="end" fontSize="11" fontFamily="var(--font-body)" fill="var(--muted)">{Math.round(L.vMax)}</text>
+            <text x={PAD.left - 5} y={L.bottom - 1} textAnchor="end" fontSize="11" fontFamily="var(--font-body)" fill="var(--muted)">{Math.round(L.vMin)}</text>
 
             {/* Basislijn onder de lane */}
-            <line x1={PAD.left} y1={L.bottom} x2={PAD.left + drawW} y2={L.bottom} stroke="var(--border)" strokeWidth="1" />
+            <line x1={PAD.left} y1={L.bottom} x2={PAD.left + drawW} y2={L.bottom} stroke="var(--divider)" strokeWidth="1" />
 
             {/* Vlakvulling + lijn */}
-            <path d={L.fill} fill={L.color} opacity={L.strongFill ? 0.3 : 'var(--fill-opacity)'} />
-            <path d={L.line} fill="none" stroke={L.color} strokeWidth={L.kind === 'power' ? 1.8 : 1.7} strokeLinecap="round" strokeLinejoin="round" />
+            <defs>
+              <linearGradient id={`dc-${L.key}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor={L.color} stopOpacity="0.26" />
+                <stop offset="1" stopColor={L.color} stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
+            <path d={L.fill} fill={`url(#dc-${L.key})`} />
+            <path d={L.line} fill="none" stroke={L.color} strokeWidth={L.key === 'altitude' ? 1.2 : 1.6} strokeLinecap="round" strokeLinejoin="round" />
 
             {/* FTP-referentielijn in de vermogen-lane */}
             {L.ftpY != null && (
               <g>
                 <line x1={PAD.left} y1={L.ftpY} x2={PAD.left + drawW} y2={L.ftpY} stroke="var(--accent)" strokeWidth="1" strokeDasharray="2,3" opacity="0.5" />
-                <text x={PAD.left + drawW} y={L.ftpY - 3} textAnchor="end" fontSize="11" opacity="0.7" fontFamily="var(--font-mono)" fill="var(--accent)">{`FTP ${ftp}W`}</text>
+                <text x={PAD.left + drawW} y={L.ftpY - 3} textAnchor="end" fontSize="11" opacity="0.7" fontFamily="var(--font-body)" fill="var(--accent)">{`FTP ${ftp}W`}</text>
               </g>
             )}
           </g>

@@ -79,7 +79,7 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
               <line
                 x1={pad.l} x2={w - pad.r}
                 y1={y} y2={y}
-                stroke={isExhaustion ? 'var(--red)' : 'var(--divider)'}
+                stroke={isExhaustion ? 'var(--chart-hr)' : 'var(--divider)'}
                 strokeWidth={isExhaustion ? 1.5 : 1}
                 strokeDasharray={isExhaustion ? '4 3' : undefined}
               />
@@ -88,8 +88,8 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
                 y={y + 3.5}
                 textAnchor="end"
                 fontSize="11"
-                fill={isExhaustion ? 'var(--red)' : 'var(--muted)'}
-                fontFamily="var(--font-mono)"
+                fill={isExhaustion ? 'var(--chart-hr)' : 'var(--muted)'}
+                fontFamily="var(--font-body)"
               >
                 {formatKj(v)}
               </text>
@@ -99,8 +99,8 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
                   y={y - 4}
                   textAnchor="end"
                   fontSize="11"
-                  fill="var(--red)"
-                  fontFamily="var(--font-mono)"
+                  fill="var(--chart-hr)"
+                  fontFamily="var(--font-body)"
                 >
                   uitputting
                 </text>
@@ -135,7 +135,7 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
             textAnchor={i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle'}
             fontSize="11"
             fill="var(--muted)"
-            fontFamily="var(--font-mono)"
+            fontFamily="var(--font-body)"
           >
             {l}
           </text>

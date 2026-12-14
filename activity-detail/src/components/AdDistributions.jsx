@@ -1,10 +1,12 @@
 import s from './AdDistributions.module.css'
 
+// Zelfde kleuren als de lanes in Verloop; de modale klasse krijgt de volle kleur,
+// de rest dezelfde kleur getint, zodat de vorm leest en niet de vlakken.
 const COLOR_MAP = {
   accent: 'var(--accent)',
-  red:    'var(--red)',
-  blue:   'var(--accent2)',
-  green:  'var(--green)',
+  red:    'var(--chart-hr)',
+  blue:   'var(--chart-cad)',
+  green:  'var(--chart-speed)',
 }
 
 function Histogram({ bins, colorKey, w = 320, h = 100 }) {
@@ -15,13 +17,14 @@ function Histogram({ bins, colorKey, w = 320, h = 100 }) {
   return (
     <svg
       width="100%"
-      viewBox={`0 0 ${w} ${h + 22}`}
+      viewBox={`0 -16 ${w} ${h + 38}`}
       style={{ display: 'block' }}
       role="img"
       aria-label={bins.map((b) => `${b.l}: ${b.c}%`).join(', ')}
     >
       {bins.map((b, i) => {
-        const bh = (b.c / max) * h
+        const bh = Math.max((b.c / max) * h, b.c > 0 ? 2 : 0)
+        const isMode = b.c === max
         const x = 4 + i * bw + bw * 0.16
         const showLabel = bins.length <= 6 || i % 2 === 0
         return (
@@ -29,20 +32,24 @@ function Histogram({ bins, colorKey, w = 320, h = 100 }) {
             <rect
               x={x}
               y={h - bh}
-              width={bw * 0.68}
+              width={bw * 0.56}
               height={bh}
               fill={color}
-              rx={3}
-              style={{ opacity: 0.9 }}
+              rx={4}
+              opacity={isMode ? 0.9 : 0.32}
             />
+            {isMode && (
+              <text x={x + bw * 0.28} y={h - bh - 6} textAnchor="middle" fontSize="11" fontWeight="600"
+                fill="var(--text)" fontFamily="var(--font-body)">{b.c}%</text>
+            )}
             {showLabel && (
               <text
-                x={x + bw * 0.34}
+                x={x + bw * 0.28}
                 y={h + 14}
                 textAnchor="middle"
                 fontSize="11"
                 fill="var(--muted)"
-                fontFamily="var(--font-mono)"
+                fontFamily="var(--font-body)"
               >
                 {b.l}
               </text>
@@ -73,7 +80,7 @@ export function AdDistributions({ dist, kind = 'ride' }) {
     <div className={s.grid}>
       {visible.map(({ label, key, colorKey }) => (
         <div key={key}>
-          <div className={s.panelLabel}>{label}</div>
+          <div className={s.panelLabel}>{label.replace(/ \(.*/, '')}<span className={s.panelUnit}>{(label.match(/\((.*)\)/) || [])[1]}</span></div>
           <Histogram bins={dist[key]} colorKey={colorKey} />
         </div>
       ))}

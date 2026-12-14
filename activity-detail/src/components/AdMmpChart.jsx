@@ -179,7 +179,7 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, power, onSelect, w = 620
           return (
             <g key={v}>
               <line x1={pad.left} x2={w - pad.right} y1={y} y2={y} stroke="var(--divider)" strokeWidth="1" />
-              <text x={pad.left - 5} y={y + 3.5} textAnchor="end" fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">{v}</text>
+              <text x={pad.left - 5} y={y + 3.5} textAnchor="end" fontSize="11" fill="var(--muted)" fontFamily="var(--font-body)">{v}</text>
             </g>
           )
         })}
@@ -205,7 +205,7 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, power, onSelect, w = 620
               <>
                 <circle cx={pt.x} cy={pt.y} r="7" fill="var(--yellow)" opacity="0.18" />
                 <circle cx={pt.x} cy={pt.y} r="4" fill="var(--yellow)" stroke="var(--surface)" strokeWidth="1.5" />
-                <text x={pt.x} y={pt.y - 11} textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--yellow)" fontFamily="var(--font-mono)">PR</text>
+                <text x={pt.x} y={pt.y - 11} textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--yellow)" fontFamily="var(--font-body)">PR</text>
               </>
             ) : (
               <circle cx={pt.x} cy={pt.y} r="3" fill="var(--accent)" opacity="0.7" />
@@ -222,7 +222,7 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, power, onSelect, w = 620
           const by = yV(bp.watts)
           const midY = (pt.y + by) / 2
           return (
-            <text key={`gap-${pt.dur}`} x={pt.x + 8} y={midY + 3} fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">
+            <text key={`gap-${pt.dur}`} x={pt.x + 8} y={midY + 3} fontSize="11" fill="var(--muted)" fontFamily="var(--font-body)">
               −{gpct}%
             </text>
           )
@@ -233,13 +233,13 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, power, onSelect, w = 620
           <g>
             <line x1={clickInfo.x} y1={pad.top} x2={clickInfo.x} y2={pad.top + ch} stroke="var(--yellow)" strokeWidth="1.5" strokeDasharray="4,3" opacity="0.8" />
             <circle cx={clickInfo.x} cy={clickInfo.y} r="5" fill="var(--yellow)" stroke="var(--surface)" strokeWidth="1.5" />
-            <text x={clickInfo.x} y={clickInfo.y - 10} textAnchor="middle" fontSize="11" fill="var(--yellow)" fontFamily="var(--font-mono)" fontWeight="700">{Math.round(clickInfo.watts)}W</text>
+            <text x={clickInfo.x} y={clickInfo.y - 10} textAnchor="middle" fontSize="11" fill="var(--yellow)" fontFamily="var(--font-body)" fontWeight="700">{Math.round(clickInfo.watts)}W</text>
           </g>
         )}
 
         {/* X-axis labels */}
         {xTicks.map(({ dur, label, x }) => (
-          <text key={dur} x={x} y={h - 5} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="var(--font-mono)">{label}</text>
+          <text key={dur} x={x} y={h - 5} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="var(--font-body)">{label}</text>
         ))}
       </svg>
 
