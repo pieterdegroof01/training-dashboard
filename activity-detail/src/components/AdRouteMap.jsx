@@ -13,13 +13,16 @@ function nearestGpsPoint(gpsTrack, tCurrent) {
   return best
 }
 
-function tileUrl(theme) {
-  return theme === 'dark'
-    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
-    : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png'
+// Keyless OSM-standaardtegels, via een CSS-filter gedempt naar de stijl van de app.
+// CARTO (light_all/dark_all) eist sinds najaar 2026 een API-key en toonde zonder
+// geldige key een "API KEY REQUIRED"-watermerk; daarom geen CARTO meer.
+function tileLayer(theme) {
+  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    className: theme === 'dark' ? s.tilesDark : s.tilesLight,
+  })
 }
-
-const TILE_ATTR = '© <a href="https://openstreetmap.org">OpenStreetMap</a> contributors © <a href="https://carto.com">CARTO</a>'
 
 export function AdRouteMap({ gpsTrack, hoverT, selection, theme = 'light' }) {
   const containerRef = useRef(null)
@@ -44,9 +47,7 @@ export function AdRouteMap({ gpsTrack, hoverT, selection, theme = 'light' }) {
     const map = L.map(container, { zoomControl: true })
     mapRef.current = map
 
-    tileLayerRef.current = L.tileLayer(tileUrl(theme), {
-      subdomains: 'abcd', maxZoom: 19, attribution: TILE_ATTR,
-    }).addTo(map)
+    tileLayerRef.current = tileLayer(theme).addTo(map)
 
     const latlngs = gpsTrack.map(p => [p.lat, p.lng])
     routeLayerRef.current = L.polyline(latlngs, { color: accent, weight: 3, opacity: 0.85 }).addTo(map)
@@ -74,9 +75,7 @@ export function AdRouteMap({ gpsTrack, hoverT, selection, theme = 'light' }) {
     colorsRef.current.accent = accent
 
     if (tileLayerRef.current) map.removeLayer(tileLayerRef.current)
-    tileLayerRef.current = L.tileLayer(tileUrl(theme), {
-      subdomains: 'abcd', maxZoom: 19, attribution: TILE_ATTR,
-    }).addTo(map)
+    tileLayerRef.current = tileLayer(theme).addTo(map)
 
     routeLayerRef.current?.setStyle({ color: accent })
   }, [theme])
