@@ -1,0 +1,119 @@
+'use strict';
+const { test, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const engine = require('../engine');
+
+const series = (n, fn, step = 5) => Array.from({ length: n }, (_, i) => fn(i * step, i));
+
+describe('hartslagzones op LTHR (Friel)', () => {
+  test('fietsgrenzen 81/90/94/100% LTHR', () => {
+    assert.deepStrictEqual(engine.hrZoneBounds(170, 'ride'), [138, 153, 160, 170]);
+    assert.deepStrictEqual(engine.hrZoneBounds(170, 'run'), [145, 153, 162, 170]);
+    assert.strictEqual(engine.hrZoneBounds(null), null);
+  });
+  test('hrZoneOf randen', () => {
+    assert.strictEqual(engine.hrZoneOf(137, 170), 1);
+    assert.strictEqual(engine.hrZoneOf(138, 170), 2);
+    assert.strictEqual(engine.hrZoneOf(159, 170), 3);
+    assert.strictEqual(engine.hrZoneOf(160, 170), 4);
+    assert.strictEqual(engine.hrZoneOf(170, 170), 5);
+    assert.strictEqual(engine.hrZoneOf(150, null), null);
+  });
+  test('computeRideHrZones telt 5s per punt en eist LTHR', () => {
+    const hr = series(120, t => ({ t, hr: 150 })); // 10 min op 88% LTHR = zone 2
+    const z = engine.computeRideHrZones(hr, 170);
+    assert.strictEqual(z.z2Min, 10);
+    assert.strictEqual(z.basis, 'lthr');
+    assert.strictEqual(engine.computeRideHrZones(hr, null), null);
+  });
+});
+
+describe('detectWorkIntervals', () => {
+  test('vermogen: drie blokken van 5 min op 95% FTP', () => {
+    const ftp = 250;
+    const pw = series(720, t => {
+      const m = Math.floor(t / 300) % 2; // 5 min aan, 5 min uit, 60 min totaal
+      return { t, w: (m === 1 && t < 1800) ? 238 : 140 };
+    });
+    const res = engine.detectWorkIntervals({ powerTimeline: pw.map(p => ({ t: p.t, w: p.w })) }, { ftp, powerMeasured: true });
+    assert.strictEqual(res.basis, 'power');
+    assert.strictEqual(res.bouts.length, 3);
+    for (const b of res.bouts) {
+      assert.ok(b.durS >= 270 && b.durS <= 300, `duur ${b.durS}`);
+      assert.ok(b.avgW >= 225, `avgW ${b.avgW}`);
+    }
+  });
+  test('hartslag zonder vermogen: korte pieken < 2 min tellen niet', () => {
+    const lthr = 170;
+    const hr = series(720, t => ({ t, hr: (t >= 600 && t < 1200) ? 160 : (t >= 2000 && t < 2060) ? 165 : 130 }));
+    const res = engine.detectWorkIntervals({ hrTimeline: hr }, { lthr, powerMeasured: false });
+    assert.strictEqual(res.basis, 'hr');
+    assert.strictEqual(res.bouts.length, 1);
+    assert.strictEqual(res.bouts[0].pctLthr, 94);
+  });
+  test('geen FTP-vermogen en geen LTHR: null', () => {
+    assert.strictEqual(engine.detectWorkIntervals({ hrTimeline: series(100, t => ({ t, hr: 150 })) }, {}), null);
+  });
+  test('geschat vermogen telt niet als vermogen', () => {
+    const res = engine.detectWorkIntervals({ powerTimeline: series(100, t => ({ t, w: 300 })) }, { ftp: 250, powerMeasured: false });
+    assert.strictEqual(res, null);
+  });
+});
+
+describe('computeDistanceSplits', () => {
+  test('5 km-splits met korte rest weggelaten', () => {
+    // 30 km/u = 1 km per 120 s; 12 km in 1440 s
+    const dt = series(289, t => ({ t, d: Math.round(t / 120 * 100) / 100 }));
+    const res = engine.computeDistanceSplits({ distanceTimeline: dt }, 5);
+    assert.strictEqual(res.splits.length, 3); // rest 2 km >= 30% van 5 km
+    assert.strictEqual(res.splits[0].durS, 600);
+    assert.strictEqual(res.splits[0].avgKmh, 30);
+  });
+  test('rest korter dan 30% van de splitlengte vervalt', () => {
+    const dt = series(133, t => ({ t, d: Math.round(t / 120 * 100) / 100 })); // 5,5 km
+    assert.strictEqual(engine.computeDistanceSplits({ distanceTimeline: dt }, 5).splits.length, 1);
+  });
+});
+
+describe('activityTrendContext', () => {
+  const day = d => `2026-12-${String(d).padStart(2, '0')}T08:00:00Z`;
+  const ride = (id, d, np, hr) => ({ id, type: 'Ride', start_date: day(d), moving_time: 3600, powerSource: 'measured',
+    average_watts: np - 10, weighted_average_watts: np, average_heartrate: hr });
+  test('EF tegen mediaan van eerdere gemeten ritten, minimaal 3', () => {
+    const acts = [ride(1, 2, 200, 140), ride(2, 4, 210, 140), ride(3, 6, 220, 140), ride(9, 10, 231, 140)];
+    const res = engine.activityTrendContext(acts[3], acts, { ftp: 250 });
+    assert.strictEqual(res.ef.n, 3);
+    assert.strictEqual(res.ef.median, 1.5);
+    assert.strictEqual(res.ef.deltaPct, 10);
+    assert.strictEqual(res.load.n, 3);
+  });
+  test('te weinig vergelijkbare ritten: geen EF-trend', () => {
+    const acts = [ride(1, 2, 200, 140), ride(9, 10, 231, 140)];
+    assert.strictEqual(engine.activityTrendContext(acts[1], acts, { ftp: 250 }).ef, null);
+  });
+  test('geschat vermogen telt niet mee voor EF', () => {
+    const acts = [1, 2, 3].map(i => ({ ...ride(i, i * 2, 200, 140), powerSource: 'estimated' }));
+    const cur = ride(9, 10, 231, 140);
+    assert.strictEqual(engine.activityTrendContext(cur, [...acts, cur], { ftp: 250 }).ef, null);
+  });
+});
+
+describe('weekLoadSoFar en adjacentActivities', () => {
+  test('week loopt van maandag tot en met de activiteitsdag', () => {
+    // 2026-12-14 is een maandag
+    const etl = { '2026-12-13': 99, '2026-12-14': 40, '2026-12-16': 60, '2026-12-17': 70 };
+    const res = engine.weekLoadSoFar(etl, '2026-12-16T07:00:00Z', []);
+    assert.strictEqual(res.from, '2026-12-14');
+    assert.strictEqual(res.etl, 100);
+  });
+  test('vorige en volgende van dezelfde soort', () => {
+    const acts = [
+      { id: 1, type: 'Ride', start_date: '2026-12-01T08:00:00Z' },
+      { id: 2, type: 'Run', start_date: '2026-12-02T08:00:00Z' },
+      { id: 3, type: 'VirtualRide', start_date: '2026-12-03T08:00:00Z' },
+      { id: 4, type: 'Ride', start_date: '2026-12-04T08:00:00Z' },
+    ];
+    assert.deepStrictEqual(engine.adjacentActivities(acts[2], acts), { prevId: '1', nextId: '4' });
+    assert.deepStrictEqual(engine.adjacentActivities(acts[1], acts), { prevId: null, nextId: null });
+  });
+});

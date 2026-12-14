@@ -2133,6 +2133,37 @@ async function buildActivityContext(stravaId, userId, activities, settings) {
     lastStrengthTitle: strength?.lastStrengthTitle ?? null,
     tsbPre,
     sessionOrder,
+    weekSoFar: engine.weekLoadSoFar(enduranceDailyETL, act.start_date, activities),
+  };
+}
+
+// Afgeleide analyses voor de detailpagina die niet in de stream-cache staan:
+// LTHR-hartslagzones, intervallen, splits, trend t.o.v. 30 dagen en buren.
+// Alles deterministisch uit engine.js; de cache (schemaV 3) blijft ongewijzigd.
+function buildActivityExtras(result, stravaId, activities, settings) {
+  const act = (activities || []).find(a => String(a.id) === String(stravaId));
+  if (!act) return {};
+  const isRun = act.type === 'Run' || act.type === 'TrailRun';
+  const sport = isRun ? 'run' : 'ride';
+  const lthr = settings?.lthr || null;
+  const ftp = result.ftp || settings?.ftp || null;
+  const tl = {
+    powerTimeline: result.powerTimeline, hrTimeline: result.hrTimeline,
+    velocityTimeline: result.velocityTimeline, cadenceTimeline: result.cadenceTimeline,
+    distanceTimeline: result.distanceTimeline, altitudeTimeline: result.altitudeTimeline,
+  };
+  const powerMeasured = !isRun && act.powerSource === 'measured' && !!result.powerTimeline;
+  const avgHR = result.hrSummary?.avgHR || act.average_heartrate || null;
+  const maxHR = result.hrSummary?.maxHR || act.max_heartrate || null;
+  return {
+    lthr,
+    hrPctLthr: lthr && avgHR ? { avg: Math.round(avgHR / lthr * 100), max: maxHR ? Math.round(maxHR / lthr * 100) : null } : null,
+    hrZoneBounds: engine.hrZoneBounds(lthr, sport),
+    rideHrZones: isRun ? null : engine.computeRideHrZones(result.hrTimeline, lthr),
+    intervals: engine.detectWorkIntervals(tl, { ftp, lthr, powerMeasured }),
+    splits: engine.computeDistanceSplits(tl, isRun ? 1 : 5, { ftp: powerMeasured ? ftp : null, lthr }),
+    trend: engine.activityTrendContext(act, activities, settings),
+    ...engine.adjacentActivities(act, activities),
   };
 }
 
@@ -2149,9 +2180,23 @@ app.get('/api/activity/:stravaId/detail', async (req, res) => {
       console.warn('Activity context:', e.message);
       result.context = null;
     }
+    try {
+      Object.assign(result, buildActivityExtras(result, req.params.stravaId, activities, settings));
+    } catch (e) {
+      console.warn('Activity extras:', e.message);
+    }
     res.json(result);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
+
+// Splitst "Kop: ..." van de coachtekst. Zonder kopregel: verdict null, tekst ongewijzigd.
+function splitCoachVerdict(raw) {
+  const txt = String(raw || '').trim();
+  const m = txt.match(/^\s*\**\s*kop\s*:\s*(.+?)\s*\**\s*(?:\n|$)([\s\S]*)$/i);
+  if (!m) return { verdict: null, text: txt };
+  const verdict = m[1].replace(/[.\s]+$/, '').split(/\s+/).slice(0, 12).join(' ');
+  return { verdict: verdict || null, text: m[2].trim() || txt };
+}
 
 app.post('/api/activity/:stravaId/analyse', async (req, res) => {
   try {
@@ -2162,10 +2207,10 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
     const settings  = user.settings || {};
 
     // 7-day cache
-    const cacheKey = 'activity_v8_' + stravaId;
+    const cacheKey = 'activity_v9_' + stravaId;
     const cached   = user.ai_insights?.[cacheKey];
     if (cached?.ts && (Date.now() - cached.ts) < 7 * 24 * 60 * 60 * 1000) {
-      return res.json({ text: cached.text });
+      return res.json({ text: cached.text, verdict: cached.verdict || null });
     }
 
     const [activities, hevyWkts, weight, nutrition] = await Promise.all([
@@ -2189,6 +2234,18 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
 
     const a  = detail.activity;
     const zb = detail.zoneBreakdown;
+    const extras = buildActivityExtras(detail, stravaId, activities, settings);
+    const fmtDur = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    const extraLines = [
+      extras.lthr ? `LTHR: ${extras.lthr} bpm${extras.hrPctLthr ? `, gem. hartslag ${extras.hrPctLthr.avg}% LTHR` : ''}` : 'LTHR: niet ingesteld',
+      extras.rideHrZones ? `Hartslagzones (Friel, %LTHR): Z1 ${extras.rideHrZones.z1Min}min | Z2 ${extras.rideHrZones.z2Min}min | Z3 ${extras.rideHrZones.z3Min}min | Z4 ${extras.rideHrZones.z4Min}min | Z5 ${extras.rideHrZones.z5Min}min` : null,
+      extras.intervals?.bouts?.length
+        ? `Werkblokken (${extras.intervals.thresholdLabel}): ` + extras.intervals.bouts.slice(0, 8).map(b =>
+            `${fmtDur(b.durS)}${b.avgW != null ? ` ${b.avgW}W` : ''}${b.avgHR != null ? ` ${b.avgHR}bpm` : ''}`).join('; ')
+        : null,
+      extras.trend?.ef ? `EF ${extras.trend.ef.value} vs mediaan 30 dagen ${extras.trend.ef.median} (${extras.trend.ef.deltaPct > 0 ? '+' : ''}${extras.trend.ef.deltaPct}%, n=${extras.trend.ef.n})` : null,
+      extras.trend?.load ? `Belasting vs mediaan 30 dagen: ${extras.trend.load.value} vs ${extras.trend.load.median} (n=${extras.trend.load.n})` : null,
+    ].filter(Boolean);
     // TSB op de dag vóór de rit (uit de engine-historie); de huidige TSB zegt niets
     // over de toestand waarin deze rit gereden werd.
     const _dayBefore = a.date ? new Date(new Date(a.date + 'T12:00:00Z').getTime() - 864e5).toISOString().split('T')[0] : null;
@@ -2221,6 +2278,7 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
         runZones ? `Hartslagzones: Z1 ${runZones.z1Min}min | Z2 ${runZones.z2Min}min | Z3 ${runZones.z3Min}min | Z4 ${runZones.z4Min}min | Z5 ${runZones.z5Min}min (basis: ${runZones.basis})` : null,
         runDec ? `Aerobe koppeling: EF1=${runDec.ef1}, EF2=${runDec.ef2}, drift=${(runDec.decoupling * 100).toFixed(1)}%, status: ${runDec.status}` : null,
         eccentric ? `Eccentrische belasting: ${eccentric.descentM}m daling, flag: ${eccentric.eccentricFlag} — ${eccentric.reason}` : null,
+        ...extraLines,
         tsbLine,
         `Fase: ${state.trainingPlan?.phase || 'onbekend'}`
       ].filter(l => l !== null);
@@ -2248,6 +2306,7 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
         computed.maxRolling30 ? `Max 30s gem. vermogen: ${computed.maxRolling30}W`    : null,
         computed.maxPower     ? `Max momentaan vermogen: ${computed.maxPower}W`        : null,
         computed.maxHR        ? `Max hartslag: ${computed.maxHR} bpm`                 : null,
+        ...extraLines,
         tsbLine,
         `Fase: ${state.trainingPlan?.phase || 'onbekend'}`
       ].filter(l => l !== null);
@@ -2255,20 +2314,23 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
       systemPrompt = 'Je bent een persoonlijke wielrencoach. Schrijf exact 3 zinnen, niet meer. Het sessionType veld vertelt je wat voor rit dit was op basis van vermogensanalyse — gebruik dit als vertrekpunt, niet VI. Zin 1: wat valt op aan de cijfers (watt, TSS, zones, IF) en wat voor type rit was dit. Zin 2: wat verklaart dit in context van de belastingsstatus. Zin 3: één concrete aanbeveling voor de komende 48 uur. Is de vermogensbron estimated of geen, dan is het vermogen een Strava-schatting of afwezig: interpreteer het niet als gemeten vermogen. Is de belastingbron hr of fallback, noem de belasting dan een schatting. Gebruik uitsluitend platte tekst: geen markdown, geen sterretjes, geen nummers, geen vet, geen bullets.';
     }
 
+    // Kop voor de hero: één regel vooraf, los van de drie zinnen.
+    systemPrompt += ' Begin met één regel "Kop: " gevolgd door een oordeel van maximaal 10 woorden zonder punt aan het eind, daarna een witregel en dan de 3 zinnen. Noem in de kop geen getallen die niet in de gegevens staan.';
+
     const aiResp = await axios.post('https://api.anthropic.com/v1/messages', {
       model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 600,
       system: systemPrompt,
       messages: [{ role: 'user', content: lines.join('\n') }]
     }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });
 
-    const responseText = anthropicText(aiResp.data);
+    const { verdict, text: responseText } = splitCoachVerdict(anthropicText(aiResp.data));
 
     const freshUser = await getDefaultUser();
     const updatedInsights = { ...(freshUser.ai_insights || {}) };
-    updatedInsights[cacheKey] = { text: responseText, ts: Date.now() };
+    updatedInsights[cacheKey] = { text: responseText, verdict, ts: Date.now() };
     await saveUserFields(freshUser.id, { ai_insights: updatedInsights });
 
-    res.json({ text: responseText });
+    res.json({ text: responseText, verdict });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
