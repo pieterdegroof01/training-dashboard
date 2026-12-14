@@ -250,7 +250,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
         </div>
         <aside ref={railRef} className={s.rail} aria-label="Samenvatting">
           {mapHero && (
-            <AdMiniMapDock show={miniMap} fromRef={heroMapRef} className={`pf-card ${s.miniMap}`}>
+            <AdMiniMapDock show={miniMap} className={`pf-card ${s.miniMap}`}>
               <AdRouteMap gpsTrack={d.gpsTrackRaw} hoverT={hoverT} selection={selection} preview={preview} theme={theme}
                 height={240} flush compact kind={d.kind}
                 hr={d.hrRaw} hrZoneBounds={d.hrZoneBounds} distance={d.distanceRaw}

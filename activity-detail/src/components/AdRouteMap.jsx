@@ -24,12 +24,11 @@ function tileLayer(theme) {
   })
 }
 
-// Vloeiend naar nieuwe bounds: Leaflet-vlucht (zoom en pan samen, uitlopend) in plaats van
-// een sprong; bij prefers-reduced-motion direct.
-function glideTo(map, bounds, padding, duration = 0.6) {
+// Kort en subtiel naar nieuwe bounds (Leaflet-vlucht) in plaats van een sprong; bij prefers-reduced-motion direct.
+function glideTo(map, bounds, padding, duration = 0.4) {
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   if (reduce) { map.fitBounds(bounds, { padding, animate: false }); return }
-  map.flyToBounds(bounds, { padding, duration, easeLinearity: 0.2 })
+  map.flyToBounds(bounds, { padding, duration, easeLinearity: 0.5 })
 }
 
 // Waarde van een timeline op tijd t (laatste punt <= t).
@@ -225,7 +224,7 @@ export function AdRouteMap({ gpsTrack, hoverT, selection, preview, theme = 'ligh
       color: colorsRef.current.yellow, weight: 7, opacity: 0.9, interactive: false,
     }).addTo(map)
     const b = previewLayerRef.current.getBounds()
-    if (!map.getBounds().contains(b)) glideTo(map, map.getBounds().extend(b), [20, 20], 0.45)
+    if (!map.getBounds().contains(b)) glideTo(map, map.getBounds().extend(b), [20, 20], 0.3)
   }, [preview, gpsTrack])
 
   if (!gpsTrack?.length) return null
