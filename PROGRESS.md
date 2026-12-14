@@ -168,6 +168,8 @@ Regels voor wie dit bestand bijwerkt:
 - [x] AD9 Minder kaders, coachkop in de hero, week tot nu, vorige/volgende rit, rustiger telefoonlegenda; kerncijfers en rail elk als één kaart met scheidingslijnen, coachkop zonder kader (na: AD5) (2026-12-14)
 - [x] AD10 Grafieken Verloop, MMP, W'bal en Verdelingen in de stijl van de header: grafiekkleuren als tokens (--chart-*), body-font in plaats van mono op assen en lanes, verloopvulling, rustige legenda-schakelaars, histogrammen met modale klasse uitgelicht (na: AD4) (2026-12-14)
 - [x] AD11 Fiets zonder km-splits (alleen herkende werkblokken), histogrammen op ruwe bpm en km/u vervallen ten gunste van tijd per hartslagzone, hartslagcurve (mean-max op hartslag) bij ritten zonder gemeten vermogen (na: AD6) (2026-12-14)
+- [x] AD12 Verloop standaard met vermogen, hartslag en snelheid aan; hoogte wordt een schakelaar en staat net als helling standaard uit (na: AD10) (2026-12-14)
+- [ ] AD13 Continue mean-max-curve (1 s tot hele rit, log-as) voor hartslag en vermogen met hover en klik naar het segment, zoals Strava (na: AD11)
 - [ ] M1 Overzicht-tab naar components.css en de verdict-first-stijl (na: AD4)
 - [ ] M2 Activiteiten-tab naar components.css (na: AD4)
 - [ ] M3 Week-tab naar components.css (na: AD4)

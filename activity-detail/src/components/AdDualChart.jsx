@@ -108,9 +108,10 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
   // Toggles voor secundaire lanes; vermogen + hartslag + hoogte zijn standaard zichtbaar.
   const [showPower, setShowPower] = useState(true)
   const [showHr, setShowHr] = useState(true)
-  const [showSpeed, setShowSpeed] = useState(false)
+  const [showSpeed, setShowSpeed] = useState(true)
   const [showCadence, setShowCadence] = useState(false)
   const [showGradient, setShowGradient] = useState(false)
+  const [showAltitude, setShowAltitude] = useState(false)
 
   // Kijkvenster (x-as) kan breder zijn dan het piekvenster voor leesbaarheid bij korte selecties.
   const peakStart = selection ? selection.tStart : 0
@@ -137,7 +138,7 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
   const visibleOf = {
     power: showPower && !!power, hr: showHr && !!hr,
     speed: showSpeed && !!speed, cadence: showCadence && !!cadence,
-    gradient: showGradient && !!gradient, altitude: !!altitude,
+    gradient: showGradient && !!gradient, altitude: showAltitude && !!altitude,
   }
 
   function buildLane(def, top) {
@@ -473,6 +474,7 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
           { key: 'speed',    label: 'Snelheid', color: 'var(--chart-speed)',  data: speed,    show: showSpeed,    set: setShowSpeed },
           { key: 'cadence',  label: 'Cadans',   color: 'var(--chart-cad)', data: cadence,  show: showCadence,  set: setShowCadence },
           { key: 'gradient', label: 'Helling',  color: 'var(--chart-grade)', data: gradient, show: showGradient, set: setShowGradient },
+          { key: 'altitude', label: 'Hoogte',   color: 'var(--chart-alt)',   data: altitude, show: showAltitude, set: setShowAltitude },
         ].filter(m => m.data?.length > 1).map(m => (
           <button
             key={m.key}
@@ -485,12 +487,6 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
             {m.label}
           </button>
         ))}
-        {altitude?.length > 1 && (
-          <span className={s.legendPill}>
-            <span className={s.legendLine} aria-hidden="true" />
-            <span>Hoogte</span>
-          </span>
-        )}
       </div>
 
       {selection && (
