@@ -54,6 +54,13 @@ describe('detectWorkIntervals', () => {
   test('geen FTP-vermogen en geen LTHR: null', () => {
     assert.strictEqual(engine.detectWorkIntervals({ hrTimeline: series(100, t => ({ t, hr: 150 })) }, {}), null);
   });
+  test('plan-ondergrens verlaagt de drempel voor tempoblokken', () => {
+    const pw = series(720, t => ({ t, w: (t >= 600 && t < 1800) ? 215 : 140 }));
+    assert.strictEqual(engine.detectWorkIntervals({ powerTimeline: pw }, { ftp: 268, powerMeasured: true }).bouts.length, 0);
+    const res = engine.detectWorkIntervals({ powerTimeline: pw }, { ftp: 268, powerMeasured: true, planFloorW: 210 });
+    assert.strictEqual(res.bouts.length, 1);
+    assert.match(res.thresholdLabel, /plan-ondergrens/);
+  });
   test('geschat vermogen telt niet als vermogen', () => {
     const res = engine.detectWorkIntervals({ powerTimeline: series(100, t => ({ t, w: 300 })) }, { ftp: 250, powerMeasured: false });
     assert.strictEqual(res, null);

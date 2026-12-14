@@ -54,7 +54,7 @@ De zonegrenzen volgen Friel voor het fietsen: zone 1 onder 81% LTHR, zone 2 van 
 
 Twee beperkingen bepalen hoe de app hartslagzones gebruikt. Hartslag loopt één tot twee minuten achter op de belasting, dus bij intervallen korter dan een paar minuten valt het werk gedeeltelijk in een lagere zone en de herstelperiode gedeeltelijk in een hogere; de verdeling is dan een onderschatting van de werkelijke polarisatie. En zonder ingestelde LTHR toont PeakForm geen fietshartslagzones: een geschatte LTHR uit gemiddelde ritthartslagen is te onnauwkeurig om zonegrenzen op te baseren.
 
-Intervaldetectie volgt dezelfde logica. Met gemeten vermogen telt een blok als werk boven 88% FTP op een voortschrijdend gemiddelde van 30 seconden, gelijk aan de sessieclassificatie. Zonder vermogen telt een blok als werk boven 90% LTHR, de ondergrens van fietszone 3, en alleen als het minstens twee minuten duurt, omdat kortere blokken door de hartslagvertraging niet te onderscheiden zijn van ruis.
+Intervaldetectie volgt dezelfde logica. Met gemeten vermogen telt een blok als werk boven 88% FTP op een voortschrijdend gemiddelde van 30 seconden, gelijk aan de sessieclassificatie; staat er een geplande sessie met lagere wattgrenzen (tempo of sweetspot), dan zakt de drempel naar 95% van de laagste geplande werkondergrens, zodat de blokken die je moest rijden ook in de tabel staan. Zonder vermogen telt een blok als werk boven 90% LTHR, de ondergrens van fietszone 3, en alleen als het minstens twee minuten duurt, omdat kortere blokken door de hartslagvertraging niet te onderscheiden zijn van ruis.
 
 ## Efficiency factor als trend
 

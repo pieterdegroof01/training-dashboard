@@ -162,7 +162,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] AD3 Krachtcontext en TSB vóór de rit deterministisch op de detailpagina: engine.strengthContextForActivity, buildActivityContext in de detail-route, AdContext zonder emoji op de 6/24-uursgrenzen uit de canon (na: AD1) (2026-12-14)
 - [x] AD4 Nieuwe layout desktop en telefoon: kaart-hero met hoogteprofiel, plan-spoor boven Verloop, rail met zones/plan/koppeling/context/coach, inklapbare details; ook voor hardlopen (na: AD2, AD3) (2026-12-14)
 - [x] AD5 Rekenlaag ritdetail ronde 2: Friel-hartslagzones op LTHR (fiets en loop), werkblokdetectie op vermogen of hartslag, afstandssplits, EF/belasting/duur/hartslag t.o.v. eigen 30 dagen, week tot nu, vorige/volgende; detail-API en coachkop (cache v9) (na: AD4) (2026-12-14)
-- [ ] AD6 Intervaltabel met tabbladen Intervallen en Splits op de detailpagina (na: AD5)
+- [x] AD6 Intervaltabel met tabbladen Intervallen en Splits op de detailpagina; drempel zakt naar 95% van de plan-ondergrens bij tempo- en sweetspotplannen (na: AD5) (2026-12-14)
 - [ ] AD7 Trendreferenties in de kerncijfers, % LTHR, fietshartslagzones in de rail, belastingsbalk tegen plan en 30-daagse mediaan (na: AD5)
 - [ ] AD8 Route gekleurd per hartslagzone, km-markers, cursorlabel en zoomknoppen rechts (na: AD5)
 - [ ] AD9 Minder kaders, coachkop in de hero, week tot nu, vorige/volgende rit, rustiger telefoonlegenda (na: AD5)

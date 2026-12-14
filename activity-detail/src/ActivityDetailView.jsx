@@ -19,6 +19,7 @@ import { AdContext } from './components/AdContext.jsx'
 import { AdRunImpact } from './components/AdRunImpact.jsx'
 import { AdPlanTrack } from './components/AdPlanTrack.jsx'
 import { AdElevationStrip } from './components/AdElevationStrip.jsx'
+import { AdIntervals } from './components/AdIntervals.jsx'
 import s from './ActivityDetailView.module.css'
 
 export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme = 'light' }) {
@@ -72,6 +73,14 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
           onHover={handleHover} onSelect={handleSelect} w={chartW} />
       </AdSection>
     )
+
+  const intervalsCard = (d.intervals || d.splits) && (
+    <AdSection title={d.intervals ? 'Intervallen' : 'Splits'}
+      sub={d.intervals ? (d.intervals.basis === 'power' ? 'op vermogen' : 'op hartslag') : undefined}>
+      <AdIntervals intervals={d.intervals} splits={d.splits} kind={d.kind}
+        selection={selection} onSelect={handleSelect} />
+    </AdSection>
+  )
 
   const mmpCard = !isRun && d.mmpCurveFull && (
     <AdSection title="Mean Maximal Power" sub="klik op de curve om een piekvenster te selecteren">
@@ -167,6 +176,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
         </div>
         <div className={s.phoneFeed}>
           {chartCard}
+          {intervalsCard}
           {zoneCard}
           {planCard}
           {decouplingCard}
@@ -192,6 +202,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
       <div className={s.body}>
         <div className={s.main}>
           {chartCard}
+          {intervalsCard}
           {mmpCard}
           {wbalCard}
           {detailsCard}

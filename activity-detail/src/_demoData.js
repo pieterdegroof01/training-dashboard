@@ -2,10 +2,14 @@
 // Wordt alleen dynamisch geladen in dev via ?demo=1 — niet in productie-bundle.
 
 const N = 1400
-const power = Array.from({ length: N }, (_, i) => ({ t: i * 5, w: 150 + Math.round(Math.sin(i / 30) * 80 + (i % 60 < 40 ? 90 : 0)) }))
-const hr = Array.from({ length: N }, (_, i) => ({ t: i * 5, hr: 120 + Math.round((i / N) * 35 + Math.sin(i / 20) * 5) }))
+// Tempo 2×20: warm-up 12 min, 20 min ~225 W, 6 min herstel, 20 min ~225 W, daarna duur
+const pAt = (t) => t < 720 ? 150 : t < 1920 ? 226 : t < 2280 ? 140 : t < 3480 ? 224 : 168
+const power = Array.from({ length: N }, (_, i) => ({ t: i * 5, w: pAt(i * 5) + Math.round(Math.sin(i / 3) * 18 + Math.sin(i / 17) * 10) }))
+const hr = Array.from({ length: N }, (_, i) => ({ t: i * 5, hr: Math.round(95 + 0.27 * pAt(i * 5) + (i / N) * 8 + Math.sin(i / 20) * 3) }))
 const cad = Array.from({ length: N }, (_, i) => ({ t: i * 5, c: 85 + Math.round(Math.sin(i / 15) * 12) }))
 const vel = Array.from({ length: N }, (_, i) => ({ t: i * 5, v: 28 + Math.round(Math.sin(i / 25) * 10) }))
+let cumKm = 0
+const dist = vel.map((p, i) => { if (i > 0) cumKm += p.v / 3600 * 5; return { t: p.t, d: Math.round(cumKm * 100) / 100 } })
 const alt = Array.from({ length: N }, (_, i) => ({ t: i * 5, alt: Math.round(14 + 9 * Math.sin(i / 140) + 5 * Math.sin(i / 37)) }))
 const gps = Array.from({ length: N }, (_, i) => {
   const a = (i / N) * Math.PI * 2
@@ -22,7 +26,7 @@ export const demoApi = {
     tss_source: 'power', power_source: 'measured',
   },
   zoneBreakdown: { z1Min: 24.3, z2Min: 14.5, z3Min: 31.8, z4Min: 15.5, z5Min: 9.1, estimated: false },
-  powerTimeline: power, hrTimeline: hr, cadenceTimeline: cad, velocityTimeline: vel, gpsTrack: gps, altitudeTimeline: alt,
+  powerTimeline: power, hrTimeline: hr, cadenceTimeline: cad, velocityTimeline: vel, gpsTrack: gps, altitudeTimeline: alt, distanceTimeline: dist,
   hrSummary: { avgHR: 152, maxHR: 178 },
   avgCadence: 87,
   aerobicDecoupling: { ef1: 1.45, ef2: 1.36, decoupling: 0.069, status: 'drift' },
@@ -37,7 +41,7 @@ export const demoApi = {
   },
   sessionClassification: { sessionType: 'Tempo', boutCount: 2 },
   activityMmpCurve: mmpAct, bestMmpCurve: mmpBest,
-  context: { hoursSinceStrength: 20, lastStrengthWasLegs: true, lastStrengthTitle: 'Legs', tsbPre: -8.4, sessionOrder: null },
+  context: { hoursSinceStrength: 20, lastStrengthWasLegs: true, lastStrengthTitle: 'Legs', tsbPre: -8.4, sessionOrder: null, weekSoFar: { from: '2026-06-15', to: '2026-06-20', etl: 312, sessions: 4 } },
 }
 
 // Rit zonder vermogensmeter (geschat vermogen, hrTSS/fallback), geplande sweet spot
@@ -64,5 +68,5 @@ export const demoNoPowerApi = {
   },
   sessionClassification: { sessionType: 'steady endurance', boutCount: 0 },
   activityMmpCurve: null, bestMmpCurve: null,
-  context: { hoursSinceStrength: 41, lastStrengthWasLegs: false, lastStrengthTitle: 'Push', tsbPre: -16.8, sessionOrder: null },
+  context: { hoursSinceStrength: 41, lastStrengthWasLegs: false, lastStrengthTitle: 'Push', tsbPre: -16.8, sessionOrder: null, weekSoFar: { from: '2026-12-08', to: '2026-12-12', etl: 405, sessions: 3 } },
 }

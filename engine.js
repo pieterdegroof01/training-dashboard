@@ -2146,20 +2146,27 @@ function _segmentStats(seg, tl, { ftp, lthr }) {
 // samengevoegd (zelfde drempels als classifySession). Zonder vermogen en met LTHR:
 // >= 90% LTHR op 30s-gemiddelde, min. 120s, gaten <= 30s (hartslagvertraging).
 // Retour { basis, thresholdLabel, bouts[] } of null als er niets te detecteren valt.
-function detectWorkIntervals(tl, { ftp = null, lthr = null, powerMeasured = false } = {}) {
+// planFloorW: laagste wattMin van de geplande werkblokken. Ligt 95% daarvan onder
+// 88% FTP (tempo, sweetspot), dan wordt dat de drempel, zodat geplande tempoblokken
+// niet buiten de tabel vallen.
+function detectWorkIntervals(tl, { ftp = null, lthr = null, powerMeasured = false, planFloorW = null } = {}) {
   let series = null, threshold, opts, basis, thresholdLabel;
   if (powerMeasured && ftp > 0 && tl?.powerTimeline?.length >= 12) {
     series = tl.powerTimeline.map(p => ({ t: p.t, v: p.w }));
     threshold = ftp * 0.88;
+    thresholdLabel = `vanaf ${Math.round(threshold)} W (88% FTP)`;
+    if (planFloorW > 0 && planFloorW * 0.95 < threshold) {
+      threshold = planFloorW * 0.95;
+      thresholdLabel = `vanaf ${Math.round(threshold)} W (95% van de plan-ondergrens)`;
+    }
     opts = { win: 30, minBout: 20, gapMerge: 10 };
     basis = 'power';
-    thresholdLabel = `>= ${Math.round(threshold)} W (88% FTP)`;
   } else if (lthr > 0 && tl?.hrTimeline?.length >= 12) {
     series = tl.hrTimeline.map(p => ({ t: p.t, v: p.hr }));
     threshold = lthr * 0.90;
     opts = { win: 30, minBout: 120, gapMerge: 30 };
     basis = 'hr';
-    thresholdLabel = `>= ${Math.round(threshold)} bpm (90% LTHR)`;
+    thresholdLabel = `vanaf ${Math.round(threshold)} bpm (90% LTHR)`;
   }
   if (!series) return null;
   const bouts = _boutsAbove(series, threshold, opts)

@@ -2153,6 +2153,10 @@ function buildActivityExtras(result, stravaId, activities, settings) {
     distanceTimeline: result.distanceTimeline, altitudeTimeline: result.altitudeTimeline,
   };
   const powerMeasured = !isRun && act.powerSource === 'measured' && !!result.powerTimeline;
+  const workMins = (result.plannedSession?.blokken || [])
+    .filter(b => b && b.type !== 'warmup' && b.type !== 'cooldown' && b.wattMin > 0)
+    .map(b => b.wattMin);
+  const planFloorW = workMins.length ? Math.min(...workMins) : null;
   const avgHR = result.hrSummary?.avgHR || act.average_heartrate || null;
   const maxHR = result.hrSummary?.maxHR || act.max_heartrate || null;
   return {
@@ -2160,7 +2164,7 @@ function buildActivityExtras(result, stravaId, activities, settings) {
     hrPctLthr: lthr && avgHR ? { avg: Math.round(avgHR / lthr * 100), max: maxHR ? Math.round(maxHR / lthr * 100) : null } : null,
     hrZoneBounds: engine.hrZoneBounds(lthr, sport),
     rideHrZones: isRun ? null : engine.computeRideHrZones(result.hrTimeline, lthr),
-    intervals: engine.detectWorkIntervals(tl, { ftp, lthr, powerMeasured }),
+    intervals: engine.detectWorkIntervals(tl, { ftp, lthr, powerMeasured, planFloorW }),
     splits: engine.computeDistanceSplits(tl, isRun ? 1 : 5, { ftp: powerMeasured ? ftp : null, lthr }),
     trend: engine.activityTrendContext(act, activities, settings),
     ...engine.adjacentActivities(act, activities),

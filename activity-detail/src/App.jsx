@@ -15,6 +15,7 @@ export default function App() {
   const [error, setError]   = useState(null)
   const [aiText, setAiText] = useState(null)
   const [aiLoading, setAiLoading] = useState(true)
+  const [aiVerdict, setAiVerdict] = useState(null)
 
   const id = extractActivityId()
   const demo    = import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo')
@@ -30,8 +31,10 @@ export default function App() {
   useEffect(() => {
     if (demoNoPower) {
       import('./_demoData.js')
-        .then(({ demoNoPowerApi }) => {
-          setActivity(transformApiResponse(demoNoPowerApi))
+        .then(async ({ demoNoPowerApi }) => {
+          const { demoExtras } = await import('./_demoExtras.js')
+          setActivity(transformApiResponse({ ...demoNoPowerApi, ...demoExtras.nopower }))
+          setAiVerdict('Lange duurrit in plaats van de geplande sweet spot')
           setAiText('Een gemiddelde van 171W over 139 minuten zonder intervalblokken laat zien dat dit een lange, gelijkmatige duurrit was in plaats van de geplande sweet spot. Met een TSB van -16,8 vóór de rit duwt deze prikkel je verder in vermoeidheid. Houd de komende 48 uur de benen los met een rustdag of maximaal een uur onder zone 2.')
           setAiLoading(false)
         })
@@ -40,8 +43,9 @@ export default function App() {
     }
     if (demo) {
       import('./_demoData.js')
-        .then(({ demoApi }) => {
-          setActivity(transformApiResponse(demoApi))
+        .then(async ({ demoApi }) => {
+          const { demoExtras } = await import('./_demoExtras.js')
+          setActivity(transformApiResponse({ ...demoApi, ...demoExtras.ride }))
           setAiText('Demo-modus: dit is synthetische data om de render te controleren. De coach-analyse komt in productie van de Anthropic-API.')
           setAiLoading(false)
         })
@@ -50,8 +54,9 @@ export default function App() {
     }
     if (demoRun) {
       import('./_demoRunData.js')
-        .then(({ demoRunApi }) => {
-          setActivity(transformApiResponse(demoRunApi))
+        .then(async ({ demoRunApi }) => {
+          const { demoExtras } = await import('./_demoExtras.js')
+          setActivity(transformApiResponse({ ...demoRunApi, ...demoExtras.run }))
           setAiText(null)
           setAiLoading(false)
         })
@@ -82,12 +87,15 @@ export default function App() {
       body: JSON.stringify({ computed: {} }),
     })
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data?.text) setAiText(data.text) })
+      .then(data => {
+        if (data?.text) setAiText(data.text)
+        if (data?.verdict) setAiVerdict(data.verdict)
+      })
       .catch(() => {})
       .finally(() => setAiLoading(false))
   }, [id, activity?.id])
 
-  const activityWithAi = activity ? { ...activity, ai: aiText, aiLoading } : null
+  const activityWithAi = activity ? { ...activity, ai: aiText, aiVerdict, aiLoading } : null
 
   useEffect(() => {
     if (activity?.name) document.title = `${activity.name} · PeakForm`

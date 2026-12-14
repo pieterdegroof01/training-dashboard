@@ -102,6 +102,32 @@ function paceFromKmh(v) {
   return 3600 / v
 }
 
+// ── Ronde 2: afgeleide analyses uit de engine (LTHR, intervallen, trend) ─────
+// De UI rekent hier niets uit; alles komt kant-en-klaar uit de detail-API.
+const HR_ZONE_NAMES = ['Herstel', 'Duur', 'Tempo', 'Sub-drempel', 'Drempel+']
+
+function hrZonesFrom(z) {
+  if (!z) return null
+  return [z.z1Min, z.z2Min, z.z3Min, z.z4Min, z.z5Min].map((m, i) => ({
+    z: `Z${i + 1}`, name: HR_ZONE_NAMES[i], min: Math.round(m || 0), cssVar: `--z${i + 1}`,
+  }))
+}
+
+function pickExtras(api) {
+  return {
+    lthr: api.lthr ?? null,
+    hrPctLthr: api.hrPctLthr ?? null,
+    hrZoneBounds: api.hrZoneBounds ?? null,
+    hrZones: hrZonesFrom(api.rideHrZones),
+    intervals: api.intervals?.bouts?.length ? api.intervals : null,
+    splits: api.splits?.splits?.length ? api.splits : null,
+    trend: api.trend ?? null,
+    weekSoFar: api.context?.weekSoFar ?? null,
+    prevId: api.prevId ?? null,
+    nextId: api.nextId ?? null,
+  }
+}
+
 // ── Run transform ─────────────────────────────────────────────────────────────
 
 function transformRunResponse(api) {
@@ -235,6 +261,7 @@ function transformRunResponse(api) {
     aiLoading: false,
     series: null, mmp: null, scatter: null, drift: null,
     quadrant: null, wbal: null, planned: null, context: api.context ?? null,
+    ...pickExtras(api),
   }
 }
 
@@ -477,7 +504,13 @@ export function transformApiResponse(api) {
     }
   }
 
+  const extras = pickExtras(api)
+  // Zonder vermogenszones tonen we de fietshartslagzones op LTHR als hoofdverdeling.
+  const zonesFinal = zones || extras.hrZones
+  const zonesBasis = zones ? 'power' : (extras.hrZones ? 'lthr' : null)
+
   return {
+    ...extras,
     id: a.id,
     name: a.name,
     kind: a.type === 'Run' ? 'run' : 'ride',
@@ -488,7 +521,7 @@ export function transformApiResponse(api) {
     ftp: FTP,
     maxHr: hrSummary?.maxHR ?? null,
     durationMin,
-    metrics, secondary, derived, route, series, zones, decoupling,
+    metrics, secondary, derived, route, series, zones: zonesFinal, zonesBasis, decoupling,
     loadSource: a.tss_source ?? null,
     powerSource: a.power_source ?? null,
     context: api.context ?? null,
