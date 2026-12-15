@@ -2064,32 +2064,193 @@ async function confirmNutr() {
 
 function cancelNutr() { S.parsedNutr=null; document.getElementById('parsedPreview').classList.add('hidden'); }
 
-// ── Analysis ──────────────────────────────────────────────────────────────────
-async function runAnalysis() {
-  const btn = document.getElementById('btnAnalyse');
-  btn.textContent='Analyse genereren...'; btn.disabled=true;
-  document.getElementById('analysisResult').classList.add('hidden');
-  document.getElementById('analyseEmpty').classList.remove('hidden');
+// ── Coach-tab (M6) ────────────────────────────────────────────────────────────
+// Cijfers komen uit GET /api/coach (engine); de AI schrijft alleen het
+// weekrapport. Het rapport is bewaard en wordt pas opnieuw gemaakt als de
+// vingerafdruk van de engine verandert, of als je een notitie meegeeft.
+const CO_MODEL = { polarized: 'Gepolariseerd', pyramidal: 'Piramidaal', 'threshold-heavy': 'Drempelzwaar', 'volume-only': 'Alleen volume', gemengd: 'Gemengd', 'mixed/onbekend': 'Gemengd' };
+const CO_ACWR = { laag: 'laag', normaal: 'normaal', verhoogd: 'verhoogd', spike: 'spike' };
+const CO_OR = { mild: 'mild', moderate: 'matig', severe: 'ernstig' };
+let _coData = null;
+let _coChartObs = null;
+let _coGenerating = false;
+
+const _coNum = (v, dec = 0) => (v == null || !Number.isFinite(Number(v))) ? '–'
+  : Number(v).toFixed(dec).replace('.', ',').replace('-', '−');
+
+async function renderCoachTab() {
   try {
-    const r = await api('/api/analyse', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({
-        hevyWorkouts: S.hevyWorkouts,
-        goals: S.data.goals, patterns: S.data.patterns,
-        nutrition: S.data.nutrition, weight: S.data.weight,
-        weekPlan: S.data.weekPlan,
-        todayNote: document.getElementById('analyseNote').value || document.getElementById('qNote').value,
-        athlete: S.athlete,
-        settings: S.data.settings,
-      })
-    });
-    document.getElementById('analysisText').innerHTML = renderMarkdown(r.analysis);
-    document.getElementById('analysisResult').classList.remove('hidden');
-    document.getElementById('analyseEmpty').classList.add('hidden');
-  } catch(e) {
-    document.getElementById('analyseEmpty').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+    _coData = await api('/api/coach');
+  } catch (e) {
+    document.getElementById('coSub').textContent = 'Coachgegevens konden niet geladen worden.';
+    console.error('[coach]', e);
+    return;
   }
-  btn.textContent='⚡ Genereer analyse'; btn.disabled=false;
+  const d = _coData;
+  const dow = new Date(d.today + 'T12:00:00Z').getUTCDay();
+  const dayNames = ['zo','ma','di','wo','do','vr','za'];
+  document.getElementById('coDate').textContent = 'Coach · ' + dayNames[dow] + ' ' + _plDate(d.today, true);
+
+  // Chips alleen bij een waarschuwing
+  const chips = [];
+  const or = d.overreaching || {};
+  if (or.level && or.level !== 'none') {
+    const why = (or.flags || []).map(f => f.replace(/\s*\([^)]*\)\s*$/, '').replace(/-(\d)/g, '−$1')).join(' · ');
+    chips.push('<span class="pf-chip pf-chip--warn"><span class="co-dot" aria-hidden="true"></span>Overreaching ' + _plEsc(CO_OR[or.level] || or.level) + (why ? ': ' + _plEsc(why) : '') + '</span>');
+  }
+  if (d.acwrStatus === 'spike') chips.push('<span class="pf-chip pf-chip--bad">ACWR boven de spikegrens</span>');
+  document.getElementById('coChips').innerHTML = chips.join('');
+
+  // Tegels: tegelijk de legenda van de grafiek
+  const sw = col => '<i class="co-sw" style="background:var(' + col + ')"></i>';
+  const tile = (lbl, val, unit, sub) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
+    (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + sub + '</span></div>';
+  const opt = d.optimalTSB || { min: -10, max: 5 };
+  const dist = d.distribution;
+  document.getElementById('coKpis').innerHTML = [
+    tile(sw('--text') + 'Belasting deze week', d.load?.current?.tss ?? '–', 'TSS', 't/m ' + dayNames[dow] + ' · grijs zijn de vorige weken'),
+    tile(sw('--accent') + 'Vorm (TSB)', _coNum(d.tsb), '', '<i class="co-sw co-sw--band"></i>' + (d.optimalIsDefault ? 'standaardband ' : 'jouw optimum ') + _coNum(opt.min) + ' tot ' + (opt.max > 0 ? '+' : '') + _coNum(opt.max)),
+    tile('ACWR', _coNum(d.acwr, 2), '', (d.acwrStatus ? CO_ACWR[d.acwrStatus] + ' · ' : '') + 'optimaal 0,8–' + _coNum(d.acwrBand?.warn ?? 1.3, 1)),
+    tile('Verdeling, ' + (dist ? dist.weeks : 8) + ' weken', dist ? (CO_MODEL[dist.model] || dist.model) : '–', '',
+      dist ? 'laag ' + dist.lowPct + ' · midden ' + dist.midPct + ' · hoog ' + dist.highPct + ' %' : 'nog te weinig duurtraining'),
+  ].join('');
+
+  // Rail: aanpassingen van de engine
+  const dn = iso => ['Zo','Ma','Di','Wo','Do','Vr','Za'][new Date(iso + 'T12:00:00Z').getUTCDay()];
+  const adj = d.adjustments || [];
+  document.getElementById('coAdj').innerHTML = adj.length
+    ? adj.map(a => '<div class="co-adj"><span class="co-adj-d">' + dn(a.date) + '</span><div><s>' +
+        _plEsc([a.type === 'gym' ? 'Kracht' : a.type === 'cycling' ? 'Fiets' : a.type, a.split, a.title].filter(Boolean).join(' · ')) + '</s><br>' +
+        _plEsc(a.suggestion) + (a.reason ? '<small>' + _plEsc(a.reason) + '</small>' : '') + '</div></div>').join('')
+    : '<p class="pl-note" style="margin:0">Geen aanpassingen: je weekplan past bij je huidige staat.</p>';
+
+  const src = d.sources || {};
+  document.getElementById('coSources').innerHTML =
+    '<div class="pl-row"><span>Activiteiten</span><b>' + src.activities90 + ' in 90 dagen</b></div>' +
+    '<div class="pl-row"><span>Kracht</span><b>' + (src.hevyRecent ? 'Hevy, ' + src.hevyRecent + ' recente sessies' : 'geen Hevy-data') + '</b></div>' +
+    '<div class="pl-row"><span>Voeding</span><b>' + src.nutritionDays + ' van 7 dagen gelogd</b></div>';
+
+  const svg = document.getElementById('coChart');
+  drawCoachChart(svg);
+  if (!_coChartObs) { _coChartObs = new ResizeObserver(() => drawCoachChart(svg)); _coChartObs.observe(svg); }
+
+  renderCoachReport(d.report, d.reportTs, d.reportReason, !d.fresh);
+  if (!d.fresh && d.hasApiKey) generateCoachReport('');
+  if (!d.hasApiKey && !d.report) {
+    document.getElementById('coReport').innerHTML = '<p class="pl-empty">Geen Anthropic-sleutel ingesteld. De berekende cijfers hierboven werken wel.</p>';
+    document.getElementById('btnAnalyse').disabled = true;
+  }
+}
+
+function _coRich(text) {
+  return _plEsc(text).replace(/\[\[(.+?)\]\]/g, '<span class="co-fact">$1</span>');
+}
+
+function renderCoachReport(report, ts, reason, stale) {
+  const box = document.getElementById('coReport');
+  const meta = document.getElementById('coReportMeta');
+  if (!report) {
+    document.getElementById('coTitle').textContent = 'Coach';
+    box.innerHTML = _coGenerating || stale ? '<div class="co-gen"><span class="pf-skel" style="height:18px;width:70%"></span><span class="pf-skel" style="height:18px;width:90%"></span><span class="pf-skel" style="height:18px;width:60%"></span><span class="pl-note">De coach schrijft je weekrapport…</span></div>' : '';
+    meta.textContent = '';
+    return;
+  }
+  document.getElementById('coTitle').textContent = report.prioriteit;
+  const when = ts ? new Date(ts) : null;
+  const dayNames = ['zo','ma','di','wo','do','vr','za'];
+  meta.textContent = stale ? 'wordt bijgewerkt…'
+    : 'weekrapport bijgewerkt ' + (when ? dayNames[when.getDay()] + ' ' + when.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '') + (reason ? ', ' + reason : '');
+  box.innerHTML = report.secties.map((s, i) =>
+    '<details class="co-sec"' + (i === 0 ? ' open' : '') + '><summary><span class="co-num">' + (i + 1) + '</span><span class="co-sec-t"><b>' + _plEsc(s.titel) +
+    '</b><span>' + _coRich(s.samenvatting) + '</span></span></summary><div class="co-sec-b">' +
+    (s.tekst ? s.tekst.split(/\n\s*\n/).map(p => '<p>' + _coRich(p.trim()) + '</p>').join('') : '') +
+    (s.actie ? '<div class="co-act"><b>Actie</b><span>' + _coRich(s.actie) + '</span></div>' : '') +
+    '</div></details>').join('');
+  box.classList.toggle('is-stale', !!stale);
+}
+
+async function generateCoachReport(note) {
+  if (_coGenerating) return;
+  _coGenerating = true;
+  const btn = document.getElementById('btnAnalyse');
+  btn.disabled = true; btn.textContent = 'Coach schrijft…';
+  if (!_coData?.report) renderCoachReport(null, null, null, true);
+  else document.getElementById('coReportMeta').textContent = 'wordt bijgewerkt…';
+  try {
+    const r = await api('/api/coach/report', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ note, athlete: S.athlete ? { firstname: S.athlete.firstname, lastname: S.athlete.lastname } : null })
+    });
+    if (_coData) Object.assign(_coData, { report: r.report, reportTs: r.reportTs, reportReason: r.reportReason, fresh: true });
+    _coGenerating = false;
+    renderCoachReport(r.report, r.reportTs, r.reportReason, false);
+    if (note) document.getElementById('analyseNote').value = '';
+  } catch (e) {
+    _coGenerating = false;
+    if (_coData?.report) renderCoachReport(_coData.report, _coData.reportTs, _coData.reportReason, false);
+    else document.getElementById('coReport').innerHTML = '';
+    document.getElementById('coReportMeta').innerHTML = '<span role="alert" style="color:var(--red)">' + _plEsc(e.message) + '</span>';
+  } finally {
+    _coGenerating = false;
+    btn.disabled = false; btn.textContent = 'Meenemen in rapport';
+  }
+}
+
+function runAnalysis() {
+  const note = document.getElementById('analyseNote').value.trim();
+  if (!note) { document.getElementById('analyseNote').focus(); return; }
+  generateCoachReport(note);
+}
+
+function drawCoachChart(svg) {
+  const d = _coData;
+  if (!svg || !d || !svg.clientWidth) return;
+  const W = svg.clientWidth, narrow = W < 520;
+  const left = 34, right = 2, top = 14, barH = narrow ? 120 : 150, gap = 34, laneH = narrow ? 60 : 80, bot = 8;
+  const past = d.load?.past || [], cur = d.load?.current || { tss: 0 };
+  const n = past.length + 1, slot = (W - left - right) / n, bw = Math.max(6, slot * (narrow ? 0.62 : 0.5));
+  const raw = Math.max(...past.map(p => p.tss), cur.tss, 1);
+  const step = raw > 800 ? 500 : raw > 300 ? 250 : 100;
+  const max = Math.ceil(raw / step) * step;
+  const y = v => top + barH - (v / max) * barH;
+  const x = i => left + i * slot + (slot - bw) / 2;
+  const bar = (x0, v, r) => { const yt = y(v), yb = top + barH; r = Math.min(r, bw / 2, yb - yt);
+    return 'M' + x0 + ',' + yb + 'V' + (yt + r) + 'Q' + x0 + ',' + yt + ' ' + (x0 + r) + ',' + yt + 'H' + (x0 + bw - r) + 'Q' + (x0 + bw) + ',' + yt + ' ' + (x0 + bw) + ',' + (yt + r) + 'V' + yb + 'Z'; };
+  let s = '';
+  for (let g = step; g <= max; g += step) {
+    s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + y(g) + '" y2="' + y(g) + '" style="stroke:var(--divider)" stroke-dasharray="2 4"/>' +
+         '<text x="' + (left - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + '</text>';
+  }
+  s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + (top + barH) + '" y2="' + (top + barH) + '" style="stroke:var(--divider)"/>';
+  past.forEach((p, i) => {
+    if (p.tss > 0) s += '<path d="' + bar(x(i), p.tss, 4) + '" style="fill:var(--chart-alt)" opacity="0.55"><title>Week van ' + _plDate(p.week_start, true) + ': ' + p.tss + ' TSS</title></path>';
+    if (!narrow || i % 2 === 0) s += '<text x="' + (x(i) + bw / 2) + '" y="' + (top + barH + 14) + '" text-anchor="middle">' + _plDate(p.week_start) + '</text>';
+  });
+  const ti = past.length;
+  if (cur.tss > 0) s += '<path d="' + bar(x(ti), Math.min(cur.tss, max), 3) + '" style="fill:var(--text)"><title>Deze week tot nu: ' + cur.tss + ' TSS</title></path>';
+  s += '<text x="' + (x(ti) + bw / 2) + '" y="' + (top + barH + 14) + '" text-anchor="middle" style="fill:var(--text);font-weight:700">nu</text>';
+
+  // Vorm per dag met het optimum als band
+  const ser = (d.tsbSeries || []);
+  const vals = ser.map(p => p.tsb).filter(v => v != null);
+  const opt = d.optimalTSB || { min: -10, max: 5 };
+  const lo = Math.floor(Math.min(-20, opt.min - 5, ...vals) / 10) * 10, hi = Math.ceil(Math.max(10, opt.max + 5, ...vals) / 10) * 10;
+  const lt = top + barH + gap, ly = v => lt + laneH - ((v - lo) / (hi - lo)) * laneH;
+  const lx = i => left + (ser.length > 1 ? i / (ser.length - 1) : 0) * (W - left - right);
+  s += '<rect x="' + left + '" y="' + ly(opt.max) + '" width="' + (W - left - right) + '" height="' + (ly(opt.min) - ly(opt.max)) + '" rx="8" style="fill:var(--ok-soft)"><title>' +
+    (d.optimalIsDefault ? 'Standaardband ' : 'Jouw optimum ') + opt.min + ' tot ' + opt.max + '</title></rect>';
+  s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + ly(0) + '" y2="' + ly(0) + '" style="stroke:var(--divider)" stroke-dasharray="2 4"/>' +
+       '<text x="' + (left - 8) + '" y="' + (ly(0) + 4) + '" text-anchor="end">0</text>' +
+       '<text x="' + (left - 8) + '" y="' + (ly(lo) + 4) + '" text-anchor="end">' + _coNum(lo) + '</text>';
+  let path = '', pen = false;
+  ser.forEach((p, i) => { if (p.tsb == null) { pen = false; return; } path += (pen ? 'L' : 'M') + lx(i).toFixed(1) + ',' + ly(p.tsb).toFixed(1); pen = true; });
+  if (path) s += '<path d="' + path + '" fill="none" style="stroke:var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+  const lastI = ser.map(p => p.tsb != null).lastIndexOf(true);
+  if (lastI >= 0) s += '<circle cx="' + lx(lastI) + '" cy="' + ly(ser[lastI].tsb) + '" r="4" style="fill:var(--accent)"><title>Vorm vandaag: ' + _coNum(ser[lastI].tsb) + '</title></circle>';
+  const H = lt + laneH + bot;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.setAttribute('height', H);
+  svg.innerHTML = s;
 }
 
 // ── Tabs ──────────────────────────────────────────────────────────────────────
@@ -2135,6 +2296,7 @@ function showTab(name, btn) {
   if (name === 'instellingen') renderInstellingenTab();
   if (name === 'week') renderWeekGrid();
   if (name === 'planning') renderPlanningTab();
+  if (name === 'analyse') renderCoachTab();
   if (name === 'nutrition') renderMealTimes();
   if (name !== 'analyse') {
     _coachReturnContext = null;
@@ -2144,11 +2306,12 @@ function showTab(name, btn) {
     if (existing) existing.remove();
     if (_coachReturnContext) {
       const backBtn = document.createElement('button');
-      backBtn.className = 'ap-back-btn';
-      backBtn.style.cssText = 'margin-bottom:12px;display:block';
-      backBtn.textContent = '← Terug naar ' + _coachReturnContext.label;
+      backBtn.type = 'button';
+      backBtn.className = 'pf-btn-soft ap-back-btn co-back';
+      backBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Terug naar ' + _plEsc(_coachReturnContext.label);
       backBtn.onclick = () => { const ctx = _coachReturnContext; _coachReturnContext = null; ctx.action(); };
-      tabEl.insertBefore(backBtn, tabEl.firstChild);
+      const root = document.getElementById('coRoot') || tabEl;
+      root.insertBefore(backBtn, root.firstChild);
     }
   }
   // Auto-load trends charts when Trends tab is opened
@@ -2220,7 +2383,7 @@ async function loadInsight(page, force = false) {
       coachBtn.className = 'ap-coach-link';
       coachBtn.textContent = 'Verdiep in Coach →';
       coachBtn.onclick = () => {
-        _coachReturnContext = { label: 'Vandaag', action: () => showTab('vandaag', document.querySelector('.nav-item[onclick*="vandaag"]')) };
+        _coachReturnContext = { label: 'Vandaag', action: () => showTab('overview') };
         showTab('analyse', document.querySelector('.nav-item[onclick*="analyse"]'));
       };
       textEl.parentElement.appendChild(coachBtn);
@@ -5575,9 +5738,11 @@ function renderInstellingenTab() {
   const ftpZin = ftpInfo
     ? 'Je FTP komt uit je beste 20 minuten van de afgelopen 60 dagen, dus je ingevulde terugval doet niet mee.'
     : 'Er is geen rit met vermogensmeter in de afgelopen 60 dagen, dus de engine rekent met je ingevulde terugval.';
+  const ftpSug = ftpSuggestion(ftpInfo, cfg);
+  const sugZin = ftpSug ? ' Er staat een suggestie klaar om je FTP-terugval gelijk te zetten.' : '';
   const lthrZin = lthr ? '' : ' Zonder LTHR toont PeakForm geen hartslagzones en valt hrTSS weg.';
   const paceZin = pace ? '' : ' Zonder drempeltempo rekent hardlopen met hrTSS in plaats van rTSS.';
-  document.getElementById('stWhy').innerHTML = `<div class="pf-label">Wat nu telt</div><p>${ftpZin}${lthrZin}${paceZin}</p><small>Berekend door engine.js, niet door de AI</small>`;
+  document.getElementById('stWhy').innerHTML = `<div class="pf-label">Wat nu telt</div><p>${ftpZin}${sugZin}${lthrZin}${paceZin}</p><small>Berekend door engine.js, niet door de AI</small>`;
 
   // Kerncijfers
   const ftpVal = ftpInfo?.ftp ?? (cfg.ftp || 280);
@@ -5602,6 +5767,13 @@ function renderInstellingenTab() {
     hrRow('Hartslag fiets', th.hrZoneBounds?.ride, hrMaxFoot) +
     hrRow('Hartslag hardlopen', th.hrZoneBounds?.run, pace ? '<span>Load via rTSS en IF op gradiënt-gecorrigeerd tempo</span>' : '<span>Zonder drempeltempo valt de loopload terug op hrTSS</span>');
 
+  // Drempelsuggesties: alleen FTP, verschil tussen engine-FTP en terugval
+  document.getElementById('stSuggest').innerHTML = ftpSug
+    ? `<div class="st-sug"><div><b>FTP-terugval</b><small>terugval gelijkzetten aan de berekende FTP</small></div><div class="st-sug-v">+${ftpSug.diff}<small> W boven terugval</small></div><div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnFtpSugTake" onclick="takeFtpSuggestion()">Overnemen</button><button type="button" class="pf-btn-text" onclick="dismissFtpSuggestion()">Negeren</button></div></div><div id="stSuggestMsg" class="hidden"></div>`
+    : `<p class="pl-note">${!ftpInfo ? 'Geen suggestie: er is geen rit met vermogensmeter in de afgelopen 60 dagen.'
+        : ftpInfo.ftp > (Number.isFinite(cfg.ftp) ? cfg.ftp : 280) ? 'Suggestie genegeerd. Hij komt terug zodra je berekende FTP verder stijgt.'
+        : 'Geen suggestie: je berekende FTP ligt niet boven je terugval.'}</p>`;
+
   // Alertdrempels
   const al = cfg.alerts || {};
   const nl = (v, dec) => (dec != null ? Number(v).toFixed(dec) : String(v)).replace('.', ',').replace('-', '−');
@@ -5617,6 +5789,46 @@ function renderInstellingenTab() {
   document.getElementById('stHrMaxHint').textContent = 'Terugval voor zoneclassificatie als vermogen en LTHR ontbreken.' + (th.hrMax && th.hrMaxIsDefault ? ' Leeg: engine-standaard ' + th.hrMax + '.' : '');
   if (th.hrMax) document.getElementById('sHrMax').placeholder = th.hrMax;
   document.getElementById('stZoneHint').textContent = 'Engine-standaard ' + PF_POWER_ZONE_DEFAULTS.join(' · ') + '.';
+}
+
+// FTP-suggestie (zoals TrainingPeaks): alleen als de rolling FTP uit engine.js
+// boven de ingestelde terugval ligt. Een lagere rolling FTP is geen bewijs van
+// vormverlies (hij daalt al als je 60 dagen niet hard rijdt), dus geen voorstel
+// omlaag. Negeren onthoudt de genegeerde waarde in settings; pas een hogere
+// rolling FTP brengt de suggestie terug. Niets wordt automatisch overschreven.
+function ftpSuggestion(ftpInfo, cfg) {
+  const ftp = ftpInfo?.ftp;
+  if (!Number.isFinite(ftp)) return null;
+  const fallback = Number.isFinite(cfg?.ftp) ? cfg.ftp : 280; // zelfde terugval als formulier en kerncijfer
+  if (ftp <= fallback) return null;
+  if (Number.isFinite(cfg?.ftpSuggestionDismissed) && ftp <= cfg.ftpSuggestionDismissed) return null;
+  return { ftp, diff: ftp - fallback };
+}
+
+async function _saveFtpSuggestion(patch) {
+  const settings = { ...(S.data.settings || {}), ...patch };
+  try {
+    await saveDataPartial({ settings });
+    window._admSettings = settings;
+    const inp = document.getElementById('sFtp');
+    if (inp) inp.value = settings.ftp || 280;
+    renderInstellingenTab();
+  } catch (e) {
+    const msg = document.getElementById('stSuggestMsg');
+    if (msg) { msg.className = 'alert alert-error'; msg.textContent = 'Opslaan mislukt: ' + e.message; }
+  }
+}
+function takeFtpSuggestion() {
+  const sug = ftpSuggestion(S.fullState?.ftpInfo, S.data?.settings);
+  if (!sug) return;
+  const btn = document.getElementById('btnFtpSugTake');
+  if (btn) btn.disabled = true;
+  return _saveFtpSuggestion({ ftp: sug.ftp });
+}
+function dismissFtpSuggestion() {
+  const sug = ftpSuggestion(S.fullState?.ftpInfo, S.data?.settings);
+  if (!sug) return;
+  return _saveFtpSuggestion({ ftpSuggestionDismissed: sug.ftp });
 }
 
 let _stSheetOpener = null;

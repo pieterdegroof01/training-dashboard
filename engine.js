@@ -1031,6 +1031,82 @@ function macroTargets(targetKcal, weightKg) {
   return { ...base, proteinG, carbsG, carbsGPerKg: Math.round(carbsG / w * 10) / 10, feasible: true };
 }
 
+// ── Voedingsregels (M7 stap 2) ──────────────────────────────────────────────
+// Een regel is een productkopie (waarden per 100 g of per portie) maal een
+// hoeveelheid. Dit is de enige plek waar die vermenigvuldiging gebeurt.
+function foodEntryFactor(entry) {
+  const p = entry?.product || {};
+  const q = _num(entry?.quantity);
+  if (q == null || q <= 0) return 0;
+  if (entry.unit === 'g') return p.basis === '100g' ? q / 100 : 0;
+  if (entry.unit === 'portie') {
+    if (p.basis === 'portie') return q;
+    if (p.basis === '100g' && _num(p.portionG) > 0) return q * _num(p.portionG) / 100;
+  }
+  return 0;
+}
+
+function _roundMacros(t) {
+  return {
+    kcal: Math.round(t.kcal),
+    protein: Math.round(t.protein * 10) / 10,
+    carbs: Math.round(t.carbs * 10) / 10,
+    fat: Math.round(t.fat * 10) / 10,
+  };
+}
+
+function _rawEntryNutrients(entry) {
+  const f = foodEntryFactor(entry);
+  const p = entry?.product || {};
+  return {
+    kcal: (_num(p.kcal) || 0) * f,
+    protein: (_num(p.protein) || 0) * f,
+    carbs: (_num(p.carbs) || 0) * f,
+    fat: (_num(p.fat) || 0) * f,
+  };
+}
+
+function foodEntryNutrients(entry) {
+  return _roundMacros(_rawEntryNutrients(entry));
+}
+
+// Totalen van één dag: gegeten en gepland apart, ook per maaltijdmoment.
+// Onafgerond optellen, pas aan het eind afronden.
+function foodLogDayTotals(entries) {
+  const zero = () => ({ kcal: 0, protein: 0, carbs: 0, fat: 0 });
+  const add = (a, b) => { a.kcal += b.kcal; a.protein += b.protein; a.carbs += b.carbs; a.fat += b.fat; };
+  const totals = { gegeten: zero(), gepland: zero() };
+  const byMeal = {};
+  for (const e of entries || []) {
+    if (e.status !== 'gegeten' && e.status !== 'gepland') continue;
+    const n = _rawEntryNutrients(e);
+    add(totals[e.status], n);
+    if (!byMeal[e.meal]) byMeal[e.meal] = { gegeten: zero(), gepland: zero() };
+    add(byMeal[e.meal][e.status], n);
+  }
+  const roundPair = o => ({ gegeten: _roundMacros(o.gegeten), gepland: _roundMacros(o.gepland) });
+  const meals = {};
+  for (const [k, v] of Object.entries(byMeal)) meals[k] = roundPair(v);
+  return { ...roundPair(totals), byMeal: meals };
+}
+
+// Dagtotalen voor de rest van de engine: voor elke dag met minstens één
+// gegeten regel is het dagtotaal de som van die regels; dagen zonder gegeten
+// regels houden het historische dagtotaal uit de tabel nutrition. Geplande
+// regels tellen nooit als inname.
+function nutritionWithFoodLog(history, entries) {
+  const byDate = {};
+  for (const e of entries || []) {
+    if (e.status !== 'gegeten') continue;
+    (byDate[e.date] = byDate[e.date] || []).push(e);
+  }
+  const out = { ...(history || {}) };
+  for (const [date, list] of Object.entries(byDate)) {
+    out[date] = { ...foodLogDayTotals(list).gegeten, source: 'voedingsregels', entryCount: list.length };
+  }
+  return out;
+}
+
 function nutritionSummary(nutrition, weight, nowMs = Date.now(), targetKcal = null) {
   const { windowStart, windowEnd, entries } = nutritionWindow(nutrition, nowMs);
   const wEntries = Object.entries(weight || {})
@@ -3014,6 +3090,7 @@ module.exports = {
   readinessScore,
   nutritionSummary,
   macroTargets,
+  foodEntryNutrients, foodLogDayTotals, nutritionWithFoodLog,
   buildPersonalResponseModel,
   adaptiveWeekAdjustments,
   LEGS_CYCLING_CEILING, NO_CYCLING_CEILING, isLegsSession, cyclingCeilingForDays,
