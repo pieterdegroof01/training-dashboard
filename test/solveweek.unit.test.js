@@ -21,7 +21,7 @@ function baseState(overrides) {
 }
 
 describe('solveWeek — C5a', () => {
-  test('a. legszoneplafond: 2 binnen 48u, 5 erna; sessie geen sweetspot/threshold binnen het venster', () => {
+  test('a. legszoneplafond uit engine: Z2 dag erna, Z3 tweede dag, Z5 derde dag; geen sweetspot/threshold op Z2-dag', () => {
     const meso = mesoRow({
       phase: 'build', dominant_type: 'ftp', dominant_modality: 'cycling',
       strength_sessions: 1, running_minutes_cap: 0, endurance_tss_target: 400,
@@ -30,13 +30,15 @@ describe('solveWeek — C5a', () => {
       slot({ date: '2026-07-13', modalities: ['strength'], minutes: 60, hour: '18:00' }),
       slot({ date: '2026-07-14', modalities: ['cycling'],  minutes: 90, hour: '18:00' }),
       slot({ date: '2026-07-15', modalities: ['cycling'],  minutes: 90, hour: '18:00' }),
+      slot({ date: '2026-07-16', modalities: ['cycling'],  minutes: 90, hour: '18:00' }),
     ];
     const state = baseState({ thresholdPace: null });
 
     const result = solveWeek(meso, slots, state, {}, planParams(), NOW_MS);
 
     assert.strictEqual(result.diagnostics.zoneCeilings['2026-07-14'], 2);
-    assert.strictEqual(result.diagnostics.zoneCeilings['2026-07-15'], 5);
+    assert.strictEqual(result.diagnostics.zoneCeilings['2026-07-15'], 3);
+    assert.strictEqual(result.diagnostics.zoneCeilings['2026-07-16'], 5);
 
     const tuePresc = result.prescriptions.find(p => p.prescribed_date === '2026-07-14' && p.modality === 'cycling');
     assert.ok(tuePresc, 'dinsdag heeft een fietsprescriptie');

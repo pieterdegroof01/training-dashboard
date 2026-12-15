@@ -960,12 +960,10 @@ async function adjustCurrentWeek(data, state) {
   if (tssSurplus)  activeSignals.push(`tssSurplus: "Weekload +${Math.round(tssDeviation * 100)}% boven target: surplus zonder herstel geeft geen extra adaptatie"`);
   if (tidRisk)     activeSignals.push(`tidRisk: "High-zone ${Math.round(weekHighPct * 100)}% vs gepland ${Math.round(plannedHighPct * 100)}%: herstelcapaciteit aangetast"`);
 
+  const ceilings = engine.cyclingCeilingsForPlan(data.weekPlan, remainingDays);
   const remainingDaysInfo = remainingDays.map(date => {
     const avail    = weekAvailability[date] || {};
-    const dayIndex = new Date(date + 'T12:00:00').getDay();
-    const dayName  = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][dayIndex];
-    const maxZone  = tp?.cyclingRestrictions?.[dayName]?.maxZone ?? 5;
-    return { date, maxDuration: avail.maxDuration || 90, maxZone };
+    return { date, maxDuration: avail.maxDuration || 90, maxZone: ceilings[date].maxZone };
   });
 
   const userPrompt = `Fase: ${tp?.phase || 'onbekend'}, Mesocycle week: ${tp?.mesocycleWeek || '?'}, weeklyTSSTarget: ${weeklyTSSTarget}, FTP: ${ftp}W
@@ -3273,6 +3271,7 @@ app.get('/api/data', async (req, res) => {
       patterns:         user.patterns         || [],
       settings:         user.settings         || {},
       weekPlan:         user.week_plan         || {},
+      cyclingCeilings:  engine.cyclingCeilingsForPlan(user.week_plan || {}),
       aiInsights:       user.ai_insights       || {},
       weekAvailability: user.week_availability || {},
       calibration:      user.calibration       || { factor: 1.0, count: 0, reliable: false },
@@ -3327,7 +3326,10 @@ app.post('/api/data', async (req, res) => {
     }
 
     const out = { ok: true };
-    if (fields.week_plan) out.weekPlan = fields.week_plan;
+    if (fields.week_plan) {
+      out.weekPlan = fields.week_plan;
+      out.cyclingCeilings = engine.cyclingCeilingsForPlan(fields.week_plan);
+    }
     res.json(out);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
