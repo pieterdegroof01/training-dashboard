@@ -2,12 +2,19 @@
 // Eenrichtingsafhankelijkheid: planner.js mag engine.js importeren, nooit andersom.
 // engine.js mag planner.js nooit importeren.
 const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRunSpike,
-        runZoneFromActivity, computeRunningLoad, activityZoneClassification } = require('./engine');
+        runZoneFromActivity, computeRunningLoad, activityZoneClassification,
+        ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
+        deriveLevel, clampProfileParams, selectPeriodizationProfile, deriveMode,
+        phaseForWeeksToEvent, weekDistribution,
+        isLegsSession, cyclingCeilingForDate, cyclingCeilingForDays, NO_CYCLING_CEILING } = require('./engine');
+// Sinds C5j zijn fase, blokweek, herstelweek, taper, weekdoel en verdeling
+// engine-uitvoer (computeTrainingPlan/computeMacrocycle). De planner verdeelt
+// die cijfers alleen nog over sessies.
 // planner.js — Deterministische planningsmodule. Geen I/O, geen netwerkverzoeken.
 
 // ─── Zone-constanten ──────────────────────────────────────────────────────────
 
-const ZONE_IF = { Z1: 0.50, Z2: 0.65, Z3: 0.83, Z4: 0.98, Z5: 1.12, SS: 0.90 };
+// ZONE_IF staat sinds C5j in engine.js (de urencap van het weekdoel rekent ermee).
 
 function zoneWatts(ftp) {
   return {
@@ -38,110 +45,6 @@ function runPaceZones(thresholdPace) {
     Z5: [pace(b.z5), pace(b.z4)],
     Z6: [null,       pace(b.z5)],
   };
-}
-
-// ─── Doel-profielen ───────────────────────────────────────────────────────────
-
-const GOAL_PROFILES = {
-  event:       { rampMultiplier: 1.0,  distShift: { low:  0,     mid:  0,     high:  0     }, hit: 'phase'     },
-  base:        { rampMultiplier: 1.0,  distShift: { low: +0.05,  mid:  0,     high: -0.05  }, hit: 'low'       },
-  ftp:         { rampMultiplier: 0.9,  distShift: { low: -0.10,  mid: +0.15,  high: -0.05  }, hit: 'threshold' },
-  vo2max:      { rampMultiplier: 0.85, distShift: { low: -0.05,  mid: -0.05,  high: +0.10  }, hit: 'vo2max'    },
-  fatloss:     { rampMultiplier: 0.8,  distShift: { low: +0.08,  mid: -0.05,  high: -0.03  }, hit: 'low', deficitVolumeFactor: 0.85, protectIntensity: true },
-  maintenance: { rampMultiplier: 0.0,  distShift: { low:  0,     mid:  0,     high:  0     }, hit: 'hold', minSessions: 2, maxSessions: 3 },
-};
-
-const DIST_BASE = {
-  polarized:  { low: 0.80, mid: 0.05, high: 0.15 },
-  pyramidal:  { low: 0.75, mid: 0.20, high: 0.05 },
-  sweetspot:  { low: 0.55, mid: 0.35, high: 0.10 },
-};
-
-// ─── Periodisering per atleetsituatie (R7, canon sectie 217) ─────────────────
-
-const LEVEL_CTL_BOUNDS = {
-  cycling: { novice: 40, intermediate: 70, advanced: 100 },
-  running: { novice: 20, intermediate: 40, advanced: 60 },
-};
-// cycling: bestaande niveaudrempels, ongewijzigd overgenomen.
-// running: afgeleide synthese, GEEN gepubliceerde tabel. Geijkt op
-// rTSS-equivalenten: rCTL 40 ≈ 280 rTSS/week ≈ 4-5u lopen rond drempel-IF.
-// Zelfde status als RUN_ZONE_IF (zie R1-besluitlog).
-
-const LEVEL_MIN_HISTORY_DAYS = 84;
-// 2× ctlTimeConstantDays (42). Onder deze historielengte is CTL nog niet
-// verzadigd en is 'novice' de veilige aanname, ongeacht de gemeten waarde.
-// Canon sectie 217: voor een beginner is de verdeling ondergeschikt aan
-// consistentie en geleidelijke volumeopbouw.
-
-function deriveLevel({ ctl, historyDays = null }, discipline = 'cycling') {
-  if (historyDays !== null && historyDays < LEVEL_MIN_HISTORY_DAYS) return 'novice';
-  const b = LEVEL_CTL_BOUNDS[discipline] || LEVEL_CTL_BOUNDS.cycling;
-  return ctl < b.novice ? 'novice' : ctl <= b.intermediate ? 'intermediate' : ctl <= b.advanced ? 'advanced' : 'elite';
-}
-
-// Puur, muteert params niet. Analoog aan clampInterferenceParams (R4-precedent):
-// de leerlaag mag deze knoppen verschuiven, maar niet onder de canon-bodem.
-function clampProfileParams(params) {
-  const timeBudgetHighMinHours = Math.max(10, params.timeBudgetHighMinHours);
-  const timeBudgetModerateMinHours = Math.min(
-    Math.max(4, params.timeBudgetModerateMinHours),
-    timeBudgetHighMinHours - 1e-9
-  );
-  return { ...params, timeBudgetHighMinHours, timeBudgetModerateMinHours };
-}
-
-// situation: { weeklyHours, level, discipline = 'cycling', phase = 'build',
-//              role = 'primary' }. Retourneert { distributionModel, timeBudget,
-// rationale }. rationale is een korte Nederlandse string; geen AI, geen schatting.
-function selectPeriodizationProfile(situation, params) {
-  const { weeklyHours, level, discipline = 'cycling', phase = 'build', role = 'primary' } = situation;
-  const p = clampProfileParams(params);
-  const timeBudget = weeklyHours >= p.timeBudgetHighMinHours ? 'high'
-    : weeklyHours >= p.timeBudgetModerateMinHours ? 'moderate' : 'low';
-  // Bosquet-taper verlaagt volume, niet intensiteit: de taper erft het profiel
-  // van de piekfase i.p.v. terug te vallen naar een lager model.
-  const effPhase = (phase === 'taper' || phase === 'race_week') ? 'peak' : phase;
-
-  let distributionModel, rationale;
-
-  if (level === 'novice') {
-    distributionModel = 'pyramidal';
-    rationale = 'Beginner: verdeling ondergeschikt aan consistentie en geleidelijke volumeopbouw.';
-  } else if (discipline === 'running' && role === 'secondary') {
-    distributionModel = 'pyramidal';
-    rationale = 'Lopen als tweede sport: laag loopvolume, hoog aandeel lage band, beperkt EIMD en interferentie.';
-  } else if (discipline === 'cycling') {
-    if (timeBudget === 'low') {
-      distributionModel = 'sweetspot';
-      rationale = '4-6u levert te weinig absolute uren in de lage band; licht drempelgericht is efficiënter.';
-    } else if (timeBudget === 'moderate') {
-      distributionModel = 'pyramidal';
-      rationale = 'Gematigd tijdsbudget: pyramidale verdeling.';
-    } else {
-      distributionModel = effPhase === 'base' ? 'pyramidal' : 'polarized';
-      rationale = effPhase === 'base'
-        ? 'Hoog tijdsbudget, basisfase: pyramidaal bouwen.'
-        : 'Hoog tijdsbudget, build/piek: polariseren.';
-    }
-  } else {
-    if (timeBudget === 'low') {
-      distributionModel = 'polarized';
-      rationale = 'Recreatieve lopers op laag volume winnen meer met polarized dan drempeltraining (Muñoz & Seiler).';
-    } else if (timeBudget === 'moderate') {
-      distributionModel = effPhase === 'peak' ? 'polarized' : 'pyramidal';
-      rationale = effPhase === 'peak'
-        ? 'Richting wedstrijd: polariseren (Kenneally).'
-        : 'Overwegend pyramidaal, polariseert richting wedstrijd (Kenneally).';
-    } else {
-      distributionModel = effPhase === 'base' ? 'pyramidal' : 'polarized';
-      rationale = effPhase === 'base'
-        ? 'Hoog tijdsbudget, basisfase: pyramidaal bouwen.'
-        : 'Hoog tijdsbudget, build/piek: polariseren.';
-    }
-  }
-
-  return { distributionModel, timeBudget, rationale };
 }
 
 // ─── Hulpfuncties ─────────────────────────────────────────────────────────────
@@ -196,18 +99,6 @@ function computePlanWindow(prescriptionDates, nowMs) {
 
 function daysBetween(a, b) {
   return daysBetweenUTC(a, b);
-}
-
-function deriveMode(goals, currentWeight, nowMs = Date.now()) {
-  if (goals.eventDate && dateToUTCms(goals.eventDate) > nowMs) return 'event';
-  if (goals.weightTarget) {
-    const m = String(goals.weightTarget).match(/[\d.]+/);
-    if (m) {
-      const target = parseFloat(m[0]);
-      if (!isNaN(target) && currentWeight - target > 1) return 'fatloss';
-    }
-  }
-  return 'base';
 }
 
 // ─── Blok-TSS en duur ────────────────────────────────────────────────────────
@@ -925,22 +816,14 @@ function goalModality(type) {
   return 'cycling'; // event, composition, ftp, vo2max, base, maintenance zijn fiets-doelen
 }
 
-function profileForType(type) {
-  return GOAL_PROFILES[type === 'composition' ? 'fatloss' : type] || null;
-}
-
-// Fase van een event-doel t.o.v. weekStartISO, dezelfde drempels als buildPlan
-// stap 5 (regels 307-308), hier alleen gebruikt voor de kracht/uithouding-
-// sequencing in resolveGoalPriority — beïnvloedt buildPlan niet.
+// Fase van een event-doel t.o.v. weekStartISO, voor de kracht/uithouding-
+// sequencing in resolveGoalPriority. Fasegrenzen uit de engine
+// (phaseForWeeksToEvent), waarbij weken tot het event 1 is voor de eventweek.
 function phaseForGoal(goal, weekStartISO) {
   if (goal && goal.type === 'event' && goal.target_date &&
-      dateToUTCms(goal.target_date) > dateToUTCms(weekStartISO)) {
-    const weeksToEvent = Math.ceil(daysBetweenUTC(weekStartISO, goal.target_date) / 7);
-    if (weeksToEvent <= 1) return 'race_week';
-    if (weeksToEvent <= 2) return 'taper';
-    if (weeksToEvent <= 4) return 'peak';
-    if (weeksToEvent <= 8) return 'build';
-    return 'base';
+      dateToUTCms(goal.target_date) >= dateToUTCms(weekStartISO)) {
+    const weeksToEvent = Math.floor(daysBetweenUTC(weekStartISO, goal.target_date) / 7) + 1;
+    return phaseForWeeksToEvent(weeksToEvent);
   }
   return 'build'; // geen (toekomstige) event-datum: doorlopend blokmodel
 }
@@ -998,132 +881,33 @@ function resolveGoalPriority(goalSet, weekStartISO, nowMs) {
   return { dominant, sessionBudget };
 }
 
-function addWeeksISO(dateISO, n) {
-  return new Date(dateToUTCms(dateISO) + n * 7 * 86400000).toISOString().split('T')[0];
-}
-
-// Faseduren voor een event-doel, gebucket op weeksToEvent (sectie 5: 8/12/16+
-// weken-tabellen). Afrondingsregel: start op de ondergrens van elke fase,
-// verdeel de resterende weken achtereenvolgens over base → build → peak tot
-// de bovengrens; taper blijft vast op 1 week (6-10 dagen ≈ 1 week bij het
-// 8-wekenbucket; ondergrens van 1-2 weken bij de andere buckets). Zo sluit de
-// som van fase-weken altijd exact op weeksToEvent.
-function buildPhasePlan(weeksToEvent) {
-  const bucket = weeksToEvent <= 9  ? { base: [2, 3], build: [3, 3], peak: [1, 2] }
-    : weeksToEvent <= 13            ? { base: [4, 5], build: [4, 5], peak: [2, 2] }
-    :                                  { base: [6, 8], build: [4, 6], peak: [2, 3] };
-  const taper = 1;
-
-  let base = bucket.base[0], build = bucket.build[0], peak = bucket.peak[0];
-  let remainder = weeksToEvent - (base + build + peak + taper);
-  for (const key of ['base', 'build', 'peak']) {
-    const max = bucket[key][1];
-    while (remainder > 0 && (key === 'base' ? base : key === 'build' ? build : peak) < max) {
-      if (key === 'base') base++; else if (key === 'build') build++; else peak++;
-      remainder--;
-    }
-  }
-  if (remainder > 0) base += remainder; // veiligheidsklep buiten de gedocumenteerde bereiken
-
-  return [
-    { phase: 'base',  weeks: base },
-    { phase: 'build', weeks: build },
-    { phase: 'peak',  weeks: peak },
-    { phase: 'taper', weeks: taper },
-  ];
-}
-
 const RUNNING_SESSION_MIN = 45; // aanname: onderhoudsduur per hardloopsessie; sectie 5 geeft geen minuten
 
-function buildMacrocycle(goalSet, startDateISO, baseline, params, nowMs) {
+// Puur. Neemt de weekrijen van de engine (trainingPlan.macrocycle) over en
+// voegt alleen toe wat de planner zelf beslist: de sessieverdeling over
+// modaliteiten. Fase, blokweek, herstelweek, taper, weekdoel en verdeling
+// komen ongewijzigd uit de engine; hier wordt niets daarvan herrekend.
+function buildMacrocycle(goalSet, trainingPlan, nowMs) {
   const active = (goalSet || []).filter(g => g.status === 'active');
-  const eventGoal = active.find(g => g.type === 'event' && g.target_date &&
-    dateToUTCms(g.target_date) > dateToUTCms(getMondayOf(startDateISO)));
-
-  const weekStart0 = getMondayOf(startDateISO);
-  const masters = !!(params && params.masters) || !!(baseline.settings && baseline.settings.age >= 50);
-  const cadence = masters ? 3 : 4; // 2+1 masters, anders 3+1
-
-  let phasePlan;
-  if (eventGoal) {
-    const weeksToEvent = Math.max(1, Math.ceil(daysBetweenUTC(weekStart0, eventGoal.target_date) / 7));
-    phasePlan = buildPhasePlan(weeksToEvent);
-  } else {
-    // Doorlopend blokmodel zonder target_date: 12 weken (midden van het
-    // gespecificeerde 8-12 wekenbereik), geen taper, altijd fase 'build'.
-    phasePlan = [{ phase: 'build', weeks: 12 }];
-  }
-
-  const weekPhases = [];
-  for (const seg of phasePlan) {
-    for (let i = 0; i < seg.weeks; i++) weekPhases.push(seg.phase);
-  }
-
-  let ctlProjected = baseline.ctl;
-  let lastLoadTSS = ctlProjected * 7;
-  const rows = [];
-
-  for (let i = 0; i < weekPhases.length; i++) {
-    const weekStart = addWeeksISO(weekStart0, i);
-    const phase = weekPhases[i];
-    const weekIndex = (i % cadence) + 1;
-    const isDeload = weekIndex === cadence;
-
-    const priority = resolveGoalPriority(active, weekStart, nowMs);
+  return ((trainingPlan && trainingPlan.macrocycle) || []).map(row => {
+    const priority = resolveGoalPriority(active, row.week_start, nowMs);
     const dominantType = priority.dominant ? priority.dominant.type : 'base';
     const dominantModality = priority.dominant ? goalModality(priority.dominant.type) : 'cycling';
-
-    const level = deriveLevel({ ctl: ctlProjected }, 'cycling');
-    const weekProfile = selectPeriodizationProfile(
-      { weeklyHours: baseline.weeklyHours, level, discipline: 'cycling', phase }, params);
-
-    let enduranceTarget;
-    if (phase === 'taper') {
-      // STEP-TAPER, NIET PROGRESSIEF. Bewuste afwijking van de
-      // handoff-formulering "progressief", conform PeakForm_Trainingstheorie.md
-      // regel 95 (Bosquet): het volume gaat in de eerste taperweek in één stap
-      // naar ~50% (binnen de 41-60% reductieband) van de laatste build/peak-
-      // week en blijft op dat niveau tot de eventdag. Intensiteit
-      // (distribution_model, zoneverdeling) verandert niet in de taper: de
-      // taper erft het profiel van de piekfase via selectPeriodizationProfile.
-      enduranceTarget = Math.round(lastLoadTSS * 0.5);
-    } else if (isDeload) {
-      enduranceTarget = Math.round(ctlProjected * 7 * 0.55);
-    } else {
-      let rampCap = params.rampCapCtlPerWeek;
-      if (level === 'novice' || masters) rampCap = Math.min(rampCap, 4);
-      const profile = profileForType(dominantType);
-      const rampMultiplier = profile ? profile.rampMultiplier : 1;
-      const rampEff = Math.min(rampCap, rampCap * rampMultiplier);
-      const rampThisWeek = phase === 'peak' ? rampEff * 0.6 : rampEff;
-      ctlProjected += rampThisWeek;
-      enduranceTarget = Math.round(ctlProjected * 7);
-      lastLoadTSS = enduranceTarget;
-    }
-
     let strengthSessions = priority.sessionBudget.strength;
     let runningMinutesCap = priority.sessionBudget.running * RUNNING_SESSION_MIN;
-    if (phase === 'taper') {
+    if (row.phase === 'taper' || row.phase === 'race_week') {
       // Frequentie hooguit 20% omlaag in de taper; intensiteit blijft ongemoeid.
       strengthSessions = Math.max(1, Math.round(strengthSessions * 0.8));
       runningMinutesCap = Math.round(runningMinutesCap * 0.8);
     }
-
-    rows.push({
-      week_start: weekStart,
-      phase,
-      week_index: weekIndex,
-      is_deload: isDeload,
-      endurance_tss_target: enduranceTarget,
+    return {
+      ...row,
       strength_sessions: strengthSessions,
       running_minutes_cap: runningMinutesCap,
-      distribution_model: weekProfile.distributionModel,
       dominant_modality: dominantModality,
       dominant_type: dominantType,
-    });
-  }
-
-  return rows;
+    };
+  });
 }
 
 // ─── C5a Multimodale weeksolver ───────────────────────────────────────────────
@@ -1134,13 +918,8 @@ function buildMacrocycle(goalSet, startDateISO, baseline, params, nowMs) {
 // uur dragen.
 const DEFAULT_SLOT_HOUR = 18;
 
-// Canon docs/PeakForm_Trainingstheorie.md, sectie "Concurrent training:
-// fietsen en krachttraining combineren": sweetspot kan pas vanaf 48 uur na
-// de beensessie.
-const LEGS_QUALITY_BLOCK_HOURS = 48;
-
-// Zelfde sectie: de beendag en de dag erna zijn alleen geschikt voor Z1/Z2.
-const LEGS_BLOCKED_MAX_ZONE = 2;
+// Het fietsplafond rond beendagen komt sinds C5l uit engine.js
+// (cyclingCeilingForDate); de planner rekent het niet zelf.
 
 // Temporele voorkeur binnen de week, geen selectievolgorde.
 const STRENGTH_SPLIT_ORDER = ['push', 'pull', 'legs'];
@@ -1316,18 +1095,6 @@ function plannedRunDistanceM(blokken, thresholdPace) {
   }, 0);
 }
 
-// requiredSeparationHours sluit fiets-legs bewust uit, want Wilson 2012 vindt
-// bij fietsen geen krachtdecrementen; dit is de aparte, wél fiets-gerichte
-// 48-uursregel uit canon "Concurrent training: fietsen en krachttraining
-// combineren". Legs-events ná het slot leggen geen plafond op.
-function legsZoneCeiling(slotMs, legsEvents) {
-  const blocked = (legsEvents || []).some(ev => {
-    const delta = slotMs - ev.startMs;
-    return delta >= 0 && delta < LEGS_QUALITY_BLOCK_HOURS * 3600000;
-  });
-  return blocked ? LEGS_BLOCKED_MAX_ZONE : 5;
-}
-
 // Rønnestad en Mujika bouwen hun protocol op zwaar beenwerk, dus bij één of
 // twee krachtsessies per week is legs de sessie die je niet mag laten
 // vallen; STRENGTH_SPLIT_ORDER is de temporele voorkeur, geen prioritering
@@ -1425,8 +1192,8 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       const modality = sessionModality(s);
       occupiedByDate[date].add(modality);
 
-      if (modality === 'strength' && s.split === 'legs') {
-        legsEvents.push({ startMs: slotStartMs(date, s.timeOfDay) });
+      if (isLegsSession(s)) {
+        legsEvents.push({ date, startMs: slotStartMs(date, s.timeOfDay) });
         if (inWindow(date)) existingLegsInWindow++;
       }
       if (modality === 'strength' && inWindow(date)) existingStrengthInWindow++;
@@ -1471,11 +1238,12 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       // Legs stuurt de zoneplafonds, dus een legs-slot dat twee HIT-eligible
       // fietsslots doodt is objectief slechter dan een dat er nul doodt.
       let bestDamage = Infinity;
+      const dayNum = iso => Math.round(Date.parse(iso + 'T00:00:00Z') / 86400000);
       for (const cand of available) {
         const candMs = slotStartMs(cand.slot_date, cand.time_of_day);
         const damage = cyclingSlotsForHitDamage.reduce((sum, c) => {
-          const delta = slotStartMs(c.slot_date, c.time_of_day) - candMs;
-          return (delta >= 0 && delta < LEGS_QUALITY_BLOCK_HOURS * 3600000) ? sum + (c.minutes || 0) : sum;
+          const ceiling = cyclingCeilingForDays(dayNum(c.slot_date) - dayNum(cand.slot_date));
+          return ceiling.maxZone < NO_CYCLING_CEILING.maxZone ? sum + (c.minutes || 0) : sum;
         }, 0);
         if (!chosen || damage < bestDamage ||
             (damage === bestDamage && candMs < slotStartMs(chosen.slot_date, chosen.time_of_day))) {
@@ -1503,7 +1271,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     placedStrengthMs.push(slotStartMs(chosen.slot_date, chosen.time_of_day));
     const session = buildStrengthSession(chosen.slot_date, split, STRENGTH_SESSION_MIN, chosen.time_of_day);
     addSession(chosen.slot_date, session, 'strength');
-    if (split === 'legs') legsEvents.push({ startMs: slotStartMs(chosen.slot_date, chosen.time_of_day) });
+    if (split === 'legs') legsEvents.push({ date: chosen.slot_date, startMs: slotStartMs(chosen.slot_date, chosen.time_of_day) });
 
     prescriptions.push({
       prescribed_date: chosen.slot_date,
@@ -1512,7 +1280,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       target_tss: null,
       target_if: null,
       blocks: [],
-      mesocycle: { phase: mesocycle.phase, mesocycleWeek: mesocycle.week_index, isRecoveryWeek: mesocycle.is_deload, weeksToEvent: null },
+      mesocycle: { phase: mesocycle.phase, mesocycleWeek: mesocycle.week_index, isRecoveryWeek: mesocycle.is_deload, weeksToEvent: mesocycle.weeks_to_event ?? null },
       distribution_model: mesocycle.distribution_model,
       rationale: `Kracht ${split}`,
       modality: 'strength',
@@ -1525,8 +1293,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       && !usedStrengthDates.has(s.slot_date)
       && !(occupiedByDate[s.slot_date] || new Set()).has('cycling'))
     .map(s => {
-      const slotMs = slotStartMs(s.slot_date, s.time_of_day);
-      const maxZone = legsZoneCeiling(slotMs, legsEvents);
+      const maxZone = cyclingCeilingForDate(s.slot_date, legsEvents.map(ev => ev.date)).maxZone;
       diagnostics.zoneCeilings[s.slot_date] = maxZone;
       return Object.assign({}, s, { maxZone });
     });
@@ -1632,7 +1399,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
           target_tss: session.targetTSS,
           target_if: session.duration > 0 ? +Math.sqrt(session.targetTSS / (session.duration / 60 * 100)).toFixed(3) : 0,
           blocks: session.blokken,
-          mesocycle: { phase: mesocycle.phase, mesocycleWeek: mesocycle.week_index, isRecoveryWeek: mesocycle.is_deload, weeksToEvent: null },
+          mesocycle: { phase: mesocycle.phase, mesocycleWeek: mesocycle.week_index, isRecoveryWeek: mesocycle.is_deload, weeksToEvent: mesocycle.weeks_to_event ?? null },
           distribution_model: mesocycle.distribution_model,
           rationale: p.isLong ? 'lange duurloop' : 'herstelloop',
           modality: 'running',
@@ -1652,24 +1419,12 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
 
   // Stap 7: distributie. Analoog aan buildPlan stap 7 en 8a-10; buildPlan
   // blijft ongewijzigd en blijft de solver die productie draait tot C5b.
+  // De streefverdeling is engine-uitvoer (C5j). Een rij zonder distribution
+  // (handgebouwde testrij) krijgt hem uit dezelfde engine-functie.
   const isDeload = !!mesocycle.is_deload;
   const dominantType = mesocycle.dominant_type || 'base';
-  const profile = GOAL_PROFILES[dominantType] || GOAL_PROFILES.base;
-
-  let distribution;
-  if (isDeload) {
-    distribution = { low: 1, mid: 0, high: 0 };
-  } else {
-    const base = DIST_BASE[mesocycle.distribution_model] || DIST_BASE.pyramidal;
-    const shift = profile.distShift;
-    const raw = {
-      low:  Math.max(0, Math.min(1, base.low  + shift.low)),
-      mid:  Math.max(0, Math.min(1, base.mid  + shift.mid)),
-      high: Math.max(0, Math.min(1, base.high + shift.high)),
-    };
-    const sum = raw.low + raw.mid + raw.high || 1;
-    distribution = { low: raw.low / sum, mid: raw.mid / sum, high: raw.high / sum };
-  }
+  const distribution = mesocycle.distribution ||
+    weekDistribution(mesocycle.distribution_model, mesocycle.phase, dominantType, isDeload);
 
   // GOAL_PROFILES kent geen 'strength'/'running'/'composition'-sleutel; als
   // dominant_type daarop uitkomt is er geen HIT-regel gedefinieerd en valt
@@ -1768,7 +1523,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       target_tss: session.targetTSS,
       target_if: targetIf,
       blocks: session.blokken,
-      mesocycle: { phase: mesocycle.phase, mesocycleWeek: mesocycle.week_index, isRecoveryWeek: mesocycle.is_deload, weeksToEvent: null },
+      mesocycle: { phase: mesocycle.phase, mesocycleWeek: mesocycle.week_index, isRecoveryWeek: mesocycle.is_deload, weeksToEvent: mesocycle.weeks_to_event ?? null },
       distribution_model: mesocycle.distribution_model,
       rationale: cyclingRationale(sType, mesocycle),
       modality: 'cycling',
@@ -1839,8 +1594,8 @@ module.exports = {
   LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   solveWeek, buildStrengthSession, slotStartMs, sessionModality,
   stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession,
-  plannedRunDistanceM, legsZoneCeiling, selectStrengthSplits, summarizeWeek,
-  DEFAULT_SLOT_HOUR, LEGS_QUALITY_BLOCK_HOURS, LEGS_BLOCKED_MAX_ZONE,
+  plannedRunDistanceM, selectStrengthSplits, summarizeWeek,
+  DEFAULT_SLOT_HOUR,
   STRENGTH_SPLIT_ORDER, STRENGTH_SESSION_MIN, RUN_WEEK_GROWTH_CAP,
 };
 

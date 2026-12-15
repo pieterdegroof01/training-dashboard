@@ -3,7 +3,8 @@
 // de planner consumeert. Vandaag: populatie-priors uit de spec. Zodra de leerlaag (Laag 4)
 // athlete_model_params vult, mengt deze module geleerde waarden eroverheen met shrinkage
 // richting de prior op basis van sample_size. Geen knop wordt in de planner gehardcodeerd.
-const { getLearnedParams } = require('./db');
+// db wordt pas in getAthleteParams geladen: engine.js leest POPULATION_PRIORS
+// als defaults voor de periodisering (C5j) en blijft zo vrij van I/O.
 
 // Atleet-variabele scalars die de leerlaag personaliseert. Universele constanten
 // (zoneverdelingen, taperpercentages) horen NIET hier maar in de planner zelf.
@@ -37,7 +38,7 @@ const SHRINKAGE_K = 10;
 async function getAthleteParams(userId) {
   const priors = { ...POPULATION_PRIORS };
   let learned = null;
-  try { learned = await getLearnedParams(userId); } catch (e) { learned = null; }
+  try { learned = await require('./db').getLearnedParams(userId); } catch (e) { learned = null; }
   if (!learned || !learned.params || learned.sample_size <= 0) {
     return { ...priors, paramSource: 'population_prior' };
   }

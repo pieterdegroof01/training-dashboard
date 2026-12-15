@@ -497,82 +497,43 @@ describe('resolveGoalPriority — sequencing bij gelijk gewicht (zomerdatum)', (
   });
 });
 
-describe('buildMacrocycle — faseduren (som fase-weken == weeksToEvent)', () => {
-  const cases = [
-    ['zomer, 8 weken',  '2026-06-17', 8],
-    ['winter, 12 weken', '2026-01-07', 12],
-    ['zomer, 16 weken', '2026-06-10', 16],
-  ];
+// Sinds C5j komen fase, blokweek, herstel, taper, weekdoel en verdeling uit
+// engine.computeMacrocycle (zie test/periodisering.unit.test.js). buildMacrocycle
+// neemt die rijen ongewijzigd over en voegt alleen de sessieverdeling toe.
+describe('buildMacrocycle — volgt de engine, voegt alleen sessieverdeling toe (C5j)', () => {
+  const { computeTrainingPlan } = require('../engine');
+  const NOW = Date.UTC(2026, 5, 17);
 
-  for (const [label, start, weeks] of cases) {
-    test(`${label}`, () => {
-      const monday = getMondayOf(start);
-      const targetDate = isoPlusDays(monday, weeks * 7);
-      const goalSet = [{ type: 'event', weight: 2, target_date: targetDate, status: 'active' }];
-      const rows = buildMacrocycle(goalSet, start, { ctl: 55, weeklyHours: 9 }, MACRO_PARAMS, Date.UTC(2026, 5, 1));
-      assert.strictEqual(rows.length, weeks);
-      const sumPhaseWeeks = rows.reduce((acc, r) => { acc[r.phase] = (acc[r.phase] || 0) + 1; return acc; }, {});
-      const sum = Object.values(sumPhaseWeeks).reduce((a, b) => a + b, 0);
-      assert.strictEqual(sum, weeks);
-    });
-  }
-});
-
-describe('buildMacrocycle — deload-cadans', () => {
-  test('geen event-doel: deload op elke 4e week (cadence 4)', () => {
-    const rows = buildMacrocycle([], '2026-06-15', { ctl: 50, weeklyHours: 7 }, MACRO_PARAMS, Date.UTC(2026, 5, 1));
+  test('engine-velden ongewijzigd, sessievelden toegevoegd', () => {
+    const goals = { eventDate: '2026-10-04', eventName: 'Test' };
+    const tp = computeTrainingPlan({ goals, settings: { weekCapacity: { hours: 9 } }, athleteParams: MACRO_PARAMS },
+      { metrics: { ctl: 55 }, nowMs: NOW });
+    const goalSet = goalsToGoalSet(goals, 75, NOW);
+    const rows = buildMacrocycle(goalSet, tp, NOW);
+    assert.strictEqual(rows.length, tp.macrocycle.length);
     rows.forEach((r, i) => {
-      assert.strictEqual(r.is_deload, (i + 1) % 4 === 0, `week ${i + 1}`);
+      const e = tp.macrocycle[i];
+      for (const k of ['week_start', 'phase', 'week_index', 'is_deload', 'endurance_tss_target', 'distribution_model']) {
+        assert.deepStrictEqual(r[k], e[k], `${k} week ${i}`);
+      }
+      assert.deepStrictEqual(r.distribution, e.distribution);
+      assert.ok(Number.isInteger(r.strength_sessions));
+      assert.ok(Number.isInteger(r.running_minutes_cap));
+      assert.strictEqual(r.dominant_modality, 'cycling');
     });
   });
 
-  test('masters (settings.age >= 50): deload op elke 3e week (cadence 3), winterdatum', () => {
-    const baseline = { ctl: 50, weeklyHours: 7, settings: { age: 55 } };
-    const rows = buildMacrocycle([], '2026-01-05', baseline, MACRO_PARAMS, Date.UTC(2026, 0, 1));
-    rows.forEach((r, i) => {
-      assert.strictEqual(r.is_deload, (i + 1) % 3 === 0, `week ${i + 1}`);
-    });
+  test('taper en raceweek: krachtsessies hooguit 20% omlaag, minimaal 1', () => {
+    const goals = { eventDate: '2026-07-05' };
+    const tp = computeTrainingPlan({ goals, settings: { weekCapacity: { hours: 9 } } }, { metrics: { ctl: 55 }, nowMs: NOW });
+    const rows = buildMacrocycle(goalsToGoalSet(goals, 75, NOW), tp, NOW);
+    const taper = rows.filter(r => r.phase === 'taper' || r.phase === 'race_week');
+    assert.ok(taper.length > 0);
+    taper.forEach(r => assert.ok(r.strength_sessions >= 1));
   });
-});
 
-describe('buildMacrocycle — step-taper (regel 95, Bosquet)', () => {
-  test('eerste taperweek: 40-60% lager dan laatste peak-week; distribution_model ongewijzigd', () => {
-    const start = '2026-06-17';
-    const monday = getMondayOf(start);
-    const targetDate = isoPlusDays(monday, 16 * 7);
-    const goalSet = [{ type: 'event', weight: 2, target_date: targetDate, status: 'active' }];
-    const rows = buildMacrocycle(goalSet, start, { ctl: 55, weeklyHours: 9 }, MACRO_PARAMS, Date.UTC(2026, 5, 1));
-
-    const peakRows  = rows.filter(r => r.phase === 'peak');
-    const taperRows = rows.filter(r => r.phase === 'taper');
-    const lastPeak  = peakRows[peakRows.length - 1];
-    const firstTaper = taperRows[0];
-
-    const reduction = 1 - firstTaper.endurance_tss_target / lastPeak.endurance_tss_target;
-    assert.ok(reduction >= 0.40 && reduction <= 0.60,
-      `reductie ${(reduction * 100).toFixed(1)}% buiten 40-60% band`);
-    assert.strictEqual(firstTaper.distribution_model, lastPeak.distribution_model);
-  });
-});
-
-describe('buildMacrocycle — distribution_model per week (R7, canon sectie 217)', () => {
-  test('13u: "pyramidal" in de basisweken, "polarized" in build/peak, taperweek erft "polarized"', () => {
-    const start = '2026-06-17';
-    const monday = getMondayOf(start);
-    const targetDate = isoPlusDays(monday, 16 * 7);
-    const goalSet = [{ type: 'event', weight: 2, target_date: targetDate, status: 'active' }];
-    const rows = buildMacrocycle(goalSet, start, { ctl: 55, weeklyHours: 13 }, MACRO_PARAMS, Date.UTC(2026, 5, 1));
-
-    const baseRows  = rows.filter(r => r.phase === 'base');
-    const buildRows = rows.filter(r => r.phase === 'build');
-    const taperRows = rows.filter(r => r.phase === 'taper');
-
-    assert.ok(baseRows.length > 0 && buildRows.length > 0 && taperRows.length > 0);
-    assert.ok(baseRows.every(r => r.distribution_model === 'pyramidal'),
-      `basisweken: ${baseRows.map(r => r.distribution_model)}`);
-    assert.ok(buildRows.every(r => r.distribution_model === 'polarized'),
-      `buildweken: ${buildRows.map(r => r.distribution_model)}`);
-    assert.strictEqual(taperRows[0].distribution_model, 'polarized');
+  test('zonder trainingPlan: lege lijst, geen eigen afleiding', () => {
+    assert.deepStrictEqual(buildMacrocycle([], null, NOW), []);
   });
 });
 

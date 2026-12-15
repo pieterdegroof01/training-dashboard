@@ -1,0 +1,180 @@
+'use strict';
+// C5j: engine.js is de enige bron voor fase, blokweek, herstelweek, taper,
+// weekdoel en verdeling. Canon: docs/PeakForm_Trainingstheorie.md, secties
+// "Periodisering: fasen, mesocycli en de 3:1 structuur" en "Tapering: de kunst
+// van het aftapereren".
+const { test, describe } = require('node:test');
+const assert = require('node:assert');
+const { computeMacrocycle, computeTrainingPlan, phaseForWeeksToEvent, weekDistribution } = require('../engine');
+
+const at = iso => Date.parse(iso + 'T10:00:00Z');
+const PARAMS = { rampCapCtlPerWeek: 6, loadWeeksBeforeRecovery: 3, timeBudgetHighMinHours: 12, timeBudgetModerateMinHours: 6 };
+
+describe('computeMacrocycle — fase en blokweek verankerd op de eventdatum', () => {
+  const EVENT = '2027-04-18'; // zondag
+
+  test('regressie: niet elke week base/blokweek 1 (de oude rij-0-bug)', () => {
+    const phaseAt = iso => computeMacrocycle({ eventDate: EVENT, nowMs: at(iso), ctl: 55, weeklyHours: 9, params: PARAMS }).rows[0];
+    assert.strictEqual(phaseAt('2026-12-15').phase, 'base');
+    assert.strictEqual(phaseAt('2027-03-01').phase, 'build');
+    assert.strictEqual(phaseAt('2027-03-30').phase, 'peak');
+    assert.strictEqual(phaseAt('2027-04-08').phase, 'taper');
+    assert.strictEqual(phaseAt('2027-04-14').phase, 'race_week');
+    const idx = ['2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05'].map(d => phaseAt(d).week_index);
+    assert.strictEqual(new Set(idx).size, 4, `blokweken ${idx}`);
+  });
+
+  test('dezelfde week krijgt dezelfde fase en blokweek, ongeacht wanneer je rekent', () => {
+    const early = computeMacrocycle({ eventDate: EVENT, nowMs: at('2026-12-15'), ctl: 55, weeklyHours: 9, params: PARAMS }).rows;
+    const late  = computeMacrocycle({ eventDate: EVENT, nowMs: at('2027-02-10'), ctl: 70, weeklyHours: 9, params: PARAMS }).rows;
+    for (const r of late) {
+      const e = early.find(x => x.week_start === r.week_start);
+      assert.ok(e, r.week_start);
+      assert.strictEqual(r.phase, e.phase, r.week_start);
+      assert.strictEqual(r.week_index, e.week_index, r.week_start);
+      assert.strictEqual(r.is_deload, e.is_deload, r.week_start);
+    }
+  });
+
+  test('rijen lopen t/m de eventweek; blokweek telt in de tijd 1, 2, 3, herstel', () => {
+    const { rows, cadence } = computeMacrocycle({ eventDate: EVENT, nowMs: at('2026-12-15'), ctl: 55, weeklyHours: 9, params: PARAMS });
+    assert.strictEqual(cadence, 4);
+    const last = rows[rows.length - 1];
+    assert.ok(last.week_start <= EVENT && EVENT <= '2027-04-18');
+    assert.strictEqual(last.phase, 'race_week');
+    assert.strictEqual(last.weeks_to_event, 1);
+    const load = rows.filter(r => r.week_index != null);
+    for (let i = 1; i < load.length; i++) {
+      const prev = load[i - 1].week_index, cur = load[i].week_index;
+      assert.strictEqual(cur, prev === cadence ? 1 : prev + 1, `${load[i].week_start}: ${prev} -> ${cur}`);
+    }
+    load.forEach(r => assert.strictEqual(r.is_deload, r.week_index === 4));
+  });
+
+  test('geen herstelweek direct voor de taper; taper en raceweek hebben geen blokweek', () => {
+    const { rows } = computeMacrocycle({ eventDate: EVENT, nowMs: at('2026-12-15'), ctl: 55, weeklyHours: 9, params: PARAMS });
+    const firstTaper = rows.findIndex(r => r.phase === 'taper');
+    assert.strictEqual(rows[firstTaper - 1].is_deload, false);
+    assert.strictEqual(rows[firstTaper - 1].week_index, 3);
+    rows.filter(r => r.phase === 'taper' || r.phase === 'race_week').forEach(r => {
+      assert.strictEqual(r.week_index, null);
+      assert.strictEqual(r.is_deload, false);
+    });
+  });
+
+  test('fasegrenzen volgen de canon (base > 8, build 4-8, peak 2-4, taper, raceweek)', () => {
+    assert.strictEqual(phaseForWeeksToEvent(9), 'base');
+    assert.strictEqual(phaseForWeeksToEvent(8), 'build');
+    assert.strictEqual(phaseForWeeksToEvent(5), 'build');
+    assert.strictEqual(phaseForWeeksToEvent(4), 'peak');
+    assert.strictEqual(phaseForWeeksToEvent(3), 'peak');
+    assert.strictEqual(phaseForWeeksToEvent(2), 'taper');
+    assert.strictEqual(phaseForWeeksToEvent(1), 'race_week');
+  });
+
+  test('masters: cadans 3 (2+1)', () => {
+    const { rows, cadence } = computeMacrocycle({ eventDate: EVENT, nowMs: at('2026-12-15'), ctl: 55, weeklyHours: 9, masters: true, params: PARAMS });
+    assert.strictEqual(cadence, 3);
+    rows.filter(r => r.week_index != null).forEach(r => assert.strictEqual(r.is_deload, r.week_index === 3));
+  });
+});
+
+describe('computeMacrocycle — weekdoel', () => {
+  test('step-taper: T-2 op 50% en raceweek op 30% van CTL × 7; 40-60% onder de laatste piekweek', () => {
+    const { rows } = computeMacrocycle({ eventDate: '2026-10-04', nowMs: at('2026-06-17'), ctl: 55, weeklyHours: 20, params: PARAMS });
+    const peak = rows.filter(r => r.phase === 'peak' && !r.is_deload).pop();
+    const taper = rows.find(r => r.phase === 'taper');
+    const race = rows.find(r => r.phase === 'race_week');
+    const red = 1 - taper.endurance_tss_target / peak.endurance_tss_target;
+    assert.ok(red >= 0.40 && red <= 0.60, `reductie ${(red * 100).toFixed(1)}%`);
+    assert.ok(race.endurance_tss_target < taper.endurance_tss_target);
+    assert.strictEqual(taper.distribution_model, peak.distribution_model);
+  });
+
+  test('herstelweek op 60% van CTL × 7 met 100% lage band', () => {
+    const { rows } = computeMacrocycle({ eventDate: '2027-04-18', nowMs: at('2026-12-15'), ctl: 60, weeklyHours: 20, params: PARAMS });
+    const i = rows.findIndex((r, k) => k > 0 && r.is_deload);
+    assert.ok(i > 0);
+    assert.deepStrictEqual(rows[i].distribution, { low: 1, mid: 0, high: 0 });
+    assert.ok(rows[i].endurance_tss_target < rows[i - 1].endurance_tss_target);
+  });
+
+  test('urenbudget is een plafond (C5k): 8 u loopt niet op tot ~950 TSS', () => {
+    const { rows } = computeMacrocycle({ eventDate: '2027-04-18', nowMs: at('2026-12-15'), ctl: 75, weeklyHours: 8, params: PARAMS });
+    const max = Math.max(...rows.map(r => r.endurance_tss_target));
+    assert.ok(max <= 8 * 0.98 ** 2 * 100, `max ${max}`);
+    assert.ok(rows.some(r => r.capped_by_hours));
+    rows.forEach(r => assert.ok(r.endurance_tss_target <= r.tss_aim));
+  });
+
+  test('verre weken lopen niet weg: projectie met het PMC-model', () => {
+    const { rows } = computeMacrocycle({ eventDate: '2027-04-18', nowMs: at('2026-12-15'), ctl: 50, weeklyHours: 40, params: PARAMS });
+    const max = Math.max(...rows.map(r => r.endurance_tss_target));
+    assert.ok(max < (50 + 30) * 7, `max ${max}`);
+  });
+});
+
+describe('computeMacrocycle — doorlopend blok zonder toekomstig event', () => {
+  test('12 weken, fase build, herstel elke 4e week, stabiel per kalenderweek', () => {
+    const a = computeMacrocycle({ nowMs: at('2026-12-15'), ctl: 50, weeklyHours: 7, params: PARAMS });
+    const b = computeMacrocycle({ nowMs: at('2026-12-29'), ctl: 50, weeklyHours: 7, params: PARAMS });
+    assert.strictEqual(a.rows.length, 12);
+    a.rows.forEach(r => assert.strictEqual(r.phase, 'build'));
+    b.rows.forEach(r => {
+      const m = a.rows.find(x => x.week_start === r.week_start);
+      if (m) assert.strictEqual(r.week_index, m.week_index);
+    });
+    a.rows.forEach(r => assert.strictEqual(r.is_deload, r.week_index === 4));
+  });
+
+  test('na een verlopen event begint blokweek 1 in de week na het event', () => {
+    const { rows } = computeMacrocycle({ nowMs: at('2026-07-01'), lastEventDate: '2026-06-28', ctl: 50, weeklyHours: 7, params: PARAMS });
+    assert.strictEqual(rows[0].week_start, '2026-06-29');
+    assert.strictEqual(rows[0].week_index, 1);
+  });
+});
+
+describe('computeMacrocycle — verdeling per atleetsituatie', () => {
+  test('13 u: pyramidaal in base, gepolariseerd in build/peak, taper erft gepolariseerd', () => {
+    const { rows } = computeMacrocycle({ eventDate: '2026-10-04', nowMs: at('2026-06-17'), ctl: 55, weeklyHours: 13, params: PARAMS });
+    rows.filter(r => r.phase === 'base').forEach(r => assert.strictEqual(r.distribution_model, 'pyramidal'));
+    rows.filter(r => r.phase === 'build' || r.phase === 'peak').forEach(r => assert.strictEqual(r.distribution_model, 'polarized'));
+    assert.strictEqual(rows.find(r => r.phase === 'taper').distribution_model, 'polarized');
+  });
+
+  test('pyramidaal volgt de canon-streefverdeling per fase', () => {
+    const d = weekDistribution('pyramidal', 'base', 'event', false);
+    assert.ok(Math.abs(d.low - 0.80) < 1e-9 && Math.abs(d.mid - 0.15) < 1e-9 && Math.abs(d.high - 0.05) < 1e-9);
+    const p = weekDistribution('pyramidal', 'peak', 'event', false);
+    assert.ok(Math.abs(p.high - 0.15) < 1e-9);
+  });
+});
+
+describe('computeTrainingPlan — de huidige week uit dezelfde rijen', () => {
+  test('velden van deze week gelijk aan rij 0, deterministisch op nowMs', () => {
+    const data = { goals: { eventDate: '2027-04-18', eventName: 'Voorjaarsklassieker' }, settings: { weekCapacity: { hours: 9 } }, athleteParams: PARAMS };
+    const tp = computeTrainingPlan(data, { metrics: { ctl: 60 }, nowMs: at('2026-12-15') });
+    const r0 = tp.macrocycle[0];
+    assert.strictEqual(tp.phase, r0.phase);
+    assert.strictEqual(tp.mesocycleWeek, r0.week_index);
+    assert.strictEqual(tp.isRecoveryWeek, r0.is_deload);
+    assert.strictEqual(tp.weeklyTSSTarget, r0.endurance_tss_target);
+    assert.strictEqual(tp.distributionModel, r0.distribution_model);
+    assert.strictEqual(tp.weeksToEvent, 18);
+    assert.strictEqual(tp.budgetSource, 'weekCapacity');
+    assert.deepStrictEqual(tp, computeTrainingPlan(data, { metrics: { ctl: 60 }, nowMs: at('2026-12-15') }));
+  });
+
+  test('verlopen event: doorlopend blok, geen eventnaam', () => {
+    const tp = computeTrainingPlan({ goals: { eventDate: '2026-06-28', eventName: '40 km tt' } }, { metrics: { ctl: 50 }, nowMs: at('2026-12-15') });
+    assert.strictEqual(tp.phase, 'build');
+    assert.strictEqual(tp.eventDate, null);
+    assert.strictEqual(tp.weeksToEvent, null);
+  });
+
+  test('urenbudget uit beschikbaarheid als weekcapaciteit ontbreekt', () => {
+    const tp = computeTrainingPlan({ goals: {}, planWeeklyHours: 5 }, { metrics: { ctl: 50 }, nowMs: at('2026-12-15') });
+    assert.strictEqual(tp.budgetSource, 'availability');
+    assert.strictEqual(tp.distributionModel, 'sweetspot');
+  });
+});
