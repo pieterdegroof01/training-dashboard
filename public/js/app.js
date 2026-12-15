@@ -470,7 +470,7 @@ function renderGoalRings(s) {
 }
 
 function _phaseLabel(p) {
-  return { base:'Basis', build:'Opbouw', peak:'Piek', taper_week1:'Taper', taper:'Taper', race_week:'Raceweek' }[p] || (p || '–');
+  return { base:'Basis', build:'Opbouw', peak:'Piek', taper:'Taper', race_week:'Raceweek' }[p] || (p || '–');
 }
 
 let _overviewLoadDays = 56;
@@ -765,10 +765,11 @@ function renderHistSummary(h) {
 }
 
 // ── Planning-tab (M4) ─────────────────────────────────────────────────────────
-// Alles komt uit GET /api/plan/overview: de macrocyclus van de planner
-// (buildMacrocycle) en de gereden weekbelasting van de engine. Hier wordt
-// niets berekend behalve opmaak.
-const PL_PHASE = { base: ['Basis', '--chart-speed'], build: ['Opbouw', '--accent2'], peak: ['Piek', '--chart-hr'], taper: ['Taper', '--chart-cad'] };
+// Alles komt uit GET /api/plan/overview: de weekrijen van de engine
+// (fase, blokweek, herstel, taper, weekdoel, verdeling) met de sessieverdeling
+// van de planner, plus de gereden weekbelasting. Hier wordt niets berekend
+// behalve opmaak.
+const PL_PHASE = { base: ['Basis', '--chart-speed'], build: ['Opbouw', '--accent2'], peak: ['Piek', '--chart-hr'], taper: ['Taper', '--chart-cad'], race_week: ['Raceweek', '--chart-cad'] };
 const PL_DIST = { pyramidal: 'Piramidaal', polarized: 'Gepolariseerd', sweetspot: 'Sweet spot', threshold: 'Drempel' };
 const PL_MODE = { event: 'Event', base: 'Aerobe basis', ftp: 'FTP / drempel', vo2max: 'VO2max', fatloss: 'Vetverlies', composition: 'Vetverlies', maintenance: 'Onderhoud' };
 const PL_MON = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
@@ -780,9 +781,6 @@ function _plEsc(v) { return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'
 function _plDate(iso, withYear) {
   const [y, m, d] = iso.split('-').map(Number);
   return d + ' ' + PL_MON[m - 1] + (withYear ? ' ' + y : '');
-}
-function _plWeeksUntil(today, iso) {
-  return Math.max(0, Math.ceil((Date.parse(iso + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / (7 * 86400000)));
 }
 
 function togglePlEdit(id, btn) {
@@ -840,14 +838,16 @@ async function renderPlanningTab() {
 
   // Kerncijfers
   const last = (d.load.past || []).slice(-1)[0];
-  const weeksToEvent = ev ? _plWeeksUntil(d.today, ev.date) : null;
+  const weeksToEvent = ev ? d.weeksToEvent : null;
   const tile = (lbl, val, unit, sub) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
     (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + sub + '</span></div>';
   document.getElementById('plKpis').innerHTML = [
     ev ? tile('Tot event', weeksToEvent, 'wk', 'inclusief deze week')
        : tile('Blok', rows.length, 'wk', 'doorlopend, zonder event'),
     tile('Doel deze week', now ? now.endurance_tss_target : '–', 'TSS', d.load.current.tss + ' gereden t/m ' + dayNames[dow] + (last ? ' · vorige week ' + last.tss : '')),
-    tile('Fase', now ? PL_PHASE[now.phase][0] : '–', '', now ? 'blokweek ' + now.week_index + ' van ' + d.cadence : '–'),
+    tile('Fase', now ? PL_PHASE[now.phase][0] : '–', '', !now ? '–'
+      : now.week_index ? 'blokweek ' + now.week_index + ' van ' + d.cadence + (now.is_deload ? ' · herstel' : '')
+      : now.phase === 'race_week' ? 'volume 30% van normaal' : 'volume 50% van normaal'),
     tile('Verdeling', now ? (PL_DIST[now.distribution_model] || now.distribution_model) : '–', '',
       'gekozen op je urenbudget uit je ' + (d.budgetSource === 'weekCapacity' ? 'weekcapaciteit' : 'beschikbaarheid van deze week')),
   ].join('');

@@ -456,6 +456,20 @@ function getISOWeekBounds() {
   };
 }
 
+// C5j: de periodisering in de engine (computeTrainingPlan) rekent met het
+// urenbudget en de leerlaag-knoppen. Eén helper zodat elke computeFullState-
+// aanroep die een trainingPlan nodig heeft hetzelfde weekdoel, dezelfde fase
+// en dezelfde verdeling krijgt als de planner. Urenbudget uit de
+// beschikbaarheid van deze week geldt alleen als settings.weekCapacity.hours
+// ontbreekt; die keuze maakt de engine.
+async function planInputs(user, dbSlots = null) {
+  const { monday, sunday } = getISOWeekBounds();
+  const rawSlots = dbSlots ?? await getAvailabilitySlots(user.id, monday, sunday);
+  const slots = mergeAvailabilityView(rawSlots, user.week_availability || {}, monday, sunday);
+  const athleteParams = await getAthleteParams(user.id);
+  return { athleteParams, planWeeklyHours: slots.reduce((t, sl) => t + sl.minutes, 0) / 60 };
+}
+
 function calcZoneBreakdown(timeArr, wattsArr, ftp) {
   let z1Sec = 0, z2Sec = 0, z3Sec = 0, z4Sec = 0, z5Sec = 0;
   for (let i = 0; i < timeArr.length - 1; i++) {
@@ -1153,6 +1167,7 @@ app.post('/api/strava/sync-all', async (req, res) => {
       aiInsights:       freshUser.ai_insights        || {},
       weekAvailability: freshUser.week_availability  || {},
     };
+    try { Object.assign(data, await planInputs(freshUser)); } catch (e) { console.warn('planInputs (sync):', e.message); }
 
     const wp1 = await matchPlannedToActual(data);
     data.weekPlan = wp1;
@@ -2231,7 +2246,8 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
       weight,
       nutrition,
       user.week_plan || {},
-      settings
+      settings,
+      { goals: user.goals || {}, patterns: user.patterns || [], ...(await planInputs(user).catch(e => { console.warn('planInputs:', e.message); return {}; })) }
     );
 
     const a  = detail.activity;
@@ -3162,6 +3178,7 @@ app.get('/api/state/full', async (req, res) => {
       patterns: user.patterns || [],
       aiInsights: user.ai_insights || {},
       weekAvailability: user.week_availability || {},
+      ...(await planInputs(user).catch(e => { console.warn('planInputs:', e.message); return {}; })),
     };
     const allActivities = activities;
     const settings = data.settings;
@@ -3488,15 +3505,21 @@ function summarizeBlokken(blokken) {
   }).join(', ');
 }
 
-function buildPrescriptionBlock(weekPlan, planSkeleton, todayStr) {
-  const sk = planSkeleton || {};
+// Fase, blokweek, herstelweek, weekdoel en verdeling komen uit de engine
+// (trainingPlan, C5j); plan_skeleton levert alleen wat de planner deze week
+// werkelijk heeft neergezet (gerealiseerde verdeling, geplande TSS).
+function buildPrescriptionBlock(weekPlan, planSkeleton, trainingPlan, todayStr) {
+  const sk = (planSkeleton && planSkeleton.weekStart === getMondayOf(todayStr)) ? planSkeleton : {};
+  const tp = trainingPlan || null;
   const todaySessions = (weekPlan[todayStr] || []).filter(s => s.type === 'cycling' && !s.unplanned);
   const lines = [];
-  if (sk.weeklyTSSTarget) {
-    const rd = sk.realizedDistribution || sk.distribution || {};
+  if (tp && tp.weeklyTSSTarget) {
+    const rd = sk.realizedDistribution || tp.distribution || {};
     const pct = v => (v != null ? Math.round(v * 100) : '–');
-    const rec = sk.isRecoveryWeek ? ', HERSTELWEEK' : '';
-    lines.push(`Week: doelmodus ${sk.mode || '–'}, fase ${sk.phase || '–'}, mesocycle week ${sk.mesocycleWeek || '–'}${rec}, weekdoel ${sk.weeklyTSSTarget} TSS, verdeling ${sk.distributionModel || '–'} (laag ${pct(rd.low)}% / mid ${pct(rd.mid)}% / hoog ${pct(rd.high)}%).`);
+    const rec = tp.isRecoveryWeek ? ', HERSTELWEEK' : '';
+    const blok = tp.mesocycleWeek ? `, blokweek ${tp.mesocycleWeek} van ${tp.cadence}` : '';
+    const gepland = sk.plannedTSS ? ` (gepland ${sk.plannedTSS})` : '';
+    lines.push(`Week: doelmodus ${tp.goalType || '–'}, fase ${tp.phase || '–'}${blok}${rec}, weekdoel ${tp.weeklyTSSTarget} TSS${gepland}, verdeling ${tp.distributionModel || '–'} (laag ${pct(rd.low)}% / mid ${pct(rd.mid)}% / hoog ${pct(rd.high)}%).`);
   }
   if (todaySessions.length) {
     todaySessions.forEach(s => {
@@ -3508,8 +3531,8 @@ function buildPrescriptionBlock(weekPlan, planSkeleton, todayStr) {
   } else {
     lines.push(`Vandaag (${todayStr}): geen fietssessie gepland (rustdag).`);
   }
-  const active = !!(sk.weeklyTSSTarget || todaySessions.length);
-  const seed = `${sk.weeklyTSSTarget || ''}|${sk.phase || ''}|${todaySessions.map(s => `${s.title || s.titel}:${s.targetTSS || s.tss}`).join(',')}`;
+  const active = !!((tp && tp.weeklyTSSTarget) || todaySessions.length);
+  const seed = `${tp?.weeklyTSSTarget || ''}|${tp?.phase || ''}|${tp?.mesocycleWeek || ''}|${todaySessions.map(s => `${s.title || s.titel}:${s.targetTSS || s.tss}`).join(',')}`;
   return { active, text: 'PLAN (deterministisch berekend, leidend):\n' + lines.join('\n'), seed };
 }
 
@@ -3534,6 +3557,7 @@ app.post('/api/insights/:page', async (req, res) => {
       calibration:      user.calibration       || { factor: 1.0, count: 0, reliable: false },
       literature:       user.literature        || [],
       planSkeleton:     user.plan_skeleton     || {},
+      ...(await planInputs(user).catch(e => { console.warn('planInputs:', e.message); return {}; })),
       nutrition,
       weight,
       hevyWorkouts:     hevyWkts,
@@ -3547,7 +3571,7 @@ app.post('/api/insights/:page', async (req, res) => {
     const todayStr   = new Date().toISOString().split('T')[0];
 
     let fullState = null;
-    try { fullState = engine.computeFullState(acts, hevyWkts, weight, nutrition, weekPlan, settings); }
+    try { fullState = engine.computeFullState(acts, hevyWkts, weight, nutrition, weekPlan, settings, data); }
     catch(e) { console.warn('computeFullState in insights:', e.message); }
 
     const recentActs  = [...acts].sort((a,b) => new Date(b.start_date)-new Date(a.start_date)).slice(0, 21);
@@ -3717,7 +3741,7 @@ Tijdlijn: ${data.goals?.timeline||'–'} | Doel: ${data.goals?.primary||'–'}`;
     // ── Gedeelde plan-context: injecteer het deterministische plan als vaste input ──
     const PLAN_INJECT_PAGES = new Set(['vandaag', 'integratie', 'activiteiten', 'voeding', 'week', 'weekplanning', 'trends', 'voorspelling']);
     if (PLAN_INJECT_PAGES.has(page)) {
-      const planInfo = buildPrescriptionBlock(weekPlan, data.planSkeleton, todayStr);
+      const planInfo = buildPrescriptionBlock(weekPlan, data.planSkeleton, fullState?.trainingPlan, todayStr);
       if (planInfo.active) {
         context      = planInfo.text + '\n\n' + context;
         systemPrompt = PLAN_PREAMBLE + '\n' + systemPrompt + (PLAN_PAGE_TASKS[page] ? '\n' + PLAN_PAGE_TASKS[page] : '');
@@ -3806,18 +3830,15 @@ app.get('/api/plan/overview', async (req, res) => {
     ]);
     const settings = user.settings || {};
     const goals    = user.goals    || {};
-    const engineData = { sleep, goals, patterns: user.patterns || [], weekAvailability: user.week_availability || {} };
+    const inputs   = await planInputs(user, dbSlots);
+    const engineData = { sleep, goals, settings, patterns: user.patterns || [], weekAvailability: user.week_availability || {},
+                         athleteParams: inputs.athleteParams, planWeeklyHours: inputs.planWeeklyHours };
     const state = engine.computeFullState(activities, hevyWorkouts, weight, nutrition,
-                                          user.week_plan || {}, settings, engineData);
-
-    const slots = mergeAvailabilityView(dbSlots, user.week_availability || {}, monday, sunday);
-    const capHours = Number(settings.weekCapacity?.hours) > 0 ? Number(settings.weekCapacity.hours) : null;
-    const weeklyHours = capHours ?? slots.reduce((s, sl) => s + sl.minutes, 0) / 60;
-
-    const params  = await getAthleteParams(user.id);
-    const ctl     = state.enduranceMetrics?.ctl ?? 0;
+                                          user.week_plan || {}, settings, engineData, nowMs);
+    const tp = state.trainingPlan;
+    const ctl = state.enduranceMetrics?.ctl ?? 0;
     const goalSet = goalsToGoalSet(goals, state.currentWeight, nowMs);
-    const macrocycle = buildMacrocycle(goalSet, todayISO, { ctl, weeklyHours, settings }, params, nowMs);
+    const macrocycle = buildMacrocycle(goalSet, tp, nowMs);
 
     res.json({
       today: todayISO,
@@ -3827,9 +3848,10 @@ app.get('/api/plan/overview', async (req, res) => {
       weightTarget: goals.weightTarget || null,
       currentWeight: state.currentWeight ?? null,
       ctl: Math.round(ctl),
-      weeklyHours: Math.round(weeklyHours * 10) / 10,
-      budgetSource: capHours ? 'weekCapacity' : 'availability',
-      cadence: (params && params.masters) || settings.age >= 50 ? 3 : 4,
+      weeklyHours: tp.weeklyHours != null ? Math.round(tp.weeklyHours * 10) / 10 : null,
+      budgetSource: tp.budgetSource,
+      cadence: tp.cadence,
+      weeksToEvent: tp.weeksToEvent,
       macrocycle,
       load: weeklyLoadTotals(state.enduranceDailyETL, monday, todayISO, 8),
     });
@@ -3873,23 +3895,21 @@ app.get('/api/plan/overview', async (req, res) => {
     const slots = mergeAvailabilityView(dbSlots, user.week_availability || {}, monday, sunday);
     if (!slots.length) return { sessions: [], message: 'Geen beschikbare slots ingesteld.' };
 
-    const engineData = { sleep, goals, patterns, weekAvailability: user.week_availability || {} };
+    const inputs = await planInputs(user, dbSlots);
+    const engineData = { sleep, goals, settings, patterns, weekAvailability: user.week_availability || {},
+                         athleteParams: inputs.athleteParams, planWeeklyHours: inputs.planWeeklyHours };
     const state = engine.computeFullState(allActivities, hevyWorkouts, weight, nutrition,
-                                          user.week_plan || {}, settings, engineData);
+                                          user.week_plan || {}, settings, engineData, nowMs);
 
     const ftp    = state.ftpInfo?.ftp || settings.ftp || 280;
-    const params = await getAthleteParams(user.id);
+    const params = inputs.athleteParams;
 
-    // Macrocyclus: blijft in het geheugen, deterministisch herrekend per
-    // generate (C5b-besluitlog: macrocycle_id heeft geen stabiele semantiek).
+    // Weekrij: fase, blokweek, herstel, taper, weekdoel en verdeling uit de
+    // engine (C5j); buildMacrocycle voegt alleen de sessieverdeling toe.
     const goalSet = goalsToGoalSet(goals, state.currentWeight, nowMs);
-    const weeklyHours = Number(settings.weekCapacity?.hours) > 0
-      ? Number(settings.weekCapacity.hours)
-      : slots.reduce((s, sl) => s + sl.minutes, 0) / 60;
-    const baseline = { ctl: state.enduranceMetrics?.ctl ?? 0, weeklyHours, settings };
-    const mesoRows = buildMacrocycle(goalSet, todayISO, baseline, params, nowMs);
-    const meso = mesoRows.find(r => r.week_start === monday) || mesoRows[0];
-    if (!meso) return { sessions: [], message: 'Geen macrocyclus kon worden opgebouwd.' };
+    const mesoRows = buildMacrocycle(goalSet, state.trainingPlan, nowMs);
+    const meso = mesoRows[0];
+    if (!meso || meso.week_start !== monday) return { sessions: [], message: 'Geen macrocyclus kon worden opgebouwd.' };
 
     // Solverstate: eerste consumenten van longestRunDistance, computeRunAcwr
     // en runMinutesInWeek — die functies bestaan sinds R5 en hadden tot nu
@@ -3922,13 +3942,11 @@ app.get('/api/plan/overview', async (req, res) => {
     });
 
     const summary = summarizeWeek(plan.prescriptions);
+    // Alleen wat de planner deze week werkelijk neerzette; fase, blokweek,
+    // weekdoel en verdeling leest iedereen uit engine trainingPlan (C5j).
     const skeleton = {
-      mode: meso.dominant_type,
-      phase: meso.phase,
-      mesocycleWeek: meso.week_index,
-      isRecoveryWeek: meso.is_deload,
-      weeklyTSSTarget: summary.weeklyTSSTarget,
-      distributionModel: meso.distribution_model,
+      weekStart: monday,
+      plannedTSS: summary.weeklyTSSTarget,
       realizedDistribution: summary.realizedDistribution,
       tidMinutes: summary.tidMinutes,
       diagnostics: plan.diagnostics,
@@ -4054,6 +4072,7 @@ app.post('/webhook/strava', (req, res) => {
             aiInsights:       freshUser.ai_insights        || {},
             weekAvailability: freshUser.week_availability  || {},
           };
+          try { Object.assign(data, await planInputs(freshUser)); } catch (e) { console.warn('planInputs (webhook):', e.message); }
 
           const wp1 = await matchPlannedToActual(data);
           data.weekPlan = wp1;
