@@ -545,3 +545,16 @@ describe('nutritionReadiness', () => {
     assert.equal(readinessScore(em, null, recent, 90, null, {}).breakdown.nutrition, nutritionReadiness(recent, 90).score);
   });
 });
+
+describe('detectPlateau: relatieve krachtdrempel (M5)', () => {
+  const { detectPlateau } = require('../engine');
+  const lift = (exercise, vals) => ({ exercise, months: vals.map((e1rm, i) => ({ month: '2026-0' + (i + 1), e1rm })) });
+  test('2 kg op een lichte isolatieoefening is progressie, geen plateau', () => {
+    const r = detectPlateau({ liftTrends: [lift('Lateral Raise', [20, 21, 22])] }, true);
+    assert.strictEqual(r.filter(p => p.domain === 'strength').length, 0);
+  });
+  test('2,5 kg op een zware squat is binnen de meetruis, dus plateau', () => {
+    const r = detectPlateau({ liftTrends: [lift('Squat', [120, 121, 122.5])] }, true);
+    assert.strictEqual(r.filter(p => p.domain === 'strength').length, 1);
+  });
+});
