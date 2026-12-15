@@ -329,50 +329,82 @@
 
   <!-- VOEDING -->
   <div id="tab-nutrition" class="section hidden">
-    <div class="card">
-      <div class="card-label">Yazio screenshot importeren</div>
-      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileIn').click()">
-        <div style="font-size:26px;margin-bottom:6px">📸</div>
-        <div style="color:var(--muted);font-size:13px">Klik of sleep screenshot hierheen<br><span style="color:var(--accent)">Selecteer afbeelding</span></div>
-      </div>
-      <input type="file" id="fileIn" accept="image/*" style="display:none" onchange="handleFile(this.files[0])">
-      <div id="parseMsg" class="hidden"></div>
-      <div id="parsedPreview" class="hidden">
-        <div class="parsed-grid" id="parsedVals"></div>
-        <div style="display:flex;gap:8px;margin-top:10px">
-          <button class="btn btn-primary btn-sm" onclick="confirmNutr()">Opslaan voor vandaag</button>
-          <button class="btn btn-secondary btn-sm" onclick="cancelNutr()">Annuleren</button>
+   <div class="pl nu">
+    <div class="pl-grid">
+     <div class="pl-main">
+        <div class="card">
+          <div class="card-label">Yazio screenshot importeren</div>
+          <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileIn').click()">
+            <div style="font-size:26px;margin-bottom:6px">📸</div>
+            <div style="color:var(--muted);font-size:13px">Klik of sleep screenshot hierheen<br><span style="color:var(--accent)">Selecteer afbeelding</span></div>
+          </div>
+          <input type="file" id="fileIn" accept="image/*" style="display:none" onchange="handleFile(this.files[0])">
+          <div id="parseMsg" class="hidden"></div>
+          <div id="parsedPreview" class="hidden">
+            <div class="parsed-grid" id="parsedVals"></div>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button class="btn btn-primary btn-sm" onclick="confirmNutr()">Opslaan voor vandaag</button>
+              <button class="btn btn-secondary btn-sm" onclick="cancelNutr()">Annuleren</button>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-label">Handmatig invoeren</div>
-      <div class="form-grid">
-        <div class="fg"><label>Calorieën (kcal)</label><input type="number" id="mKcal" placeholder="bijv. 2400"></div>
-        <div class="fg"><label>Eiwit (g)</label><input type="number" id="mProt" placeholder="bijv. 180"></div>
-        <div class="fg"><label>Koolhydraten (g)</label><input type="number" id="mCarb" placeholder="bijv. 250"></div>
-        <div class="fg"><label>Vet (g)</label><input type="number" id="mFat" placeholder="bijv. 70"></div>
-        <div class="fg"><label>Tijdstip (optioneel)</label><input type="time" id="mTime"></div>
-      </div>
-      <button class="btn btn-primary mt-3" onclick="saveManualNutr()" id="btnManualNutr">Opslaan voor vandaag</button>
-    </div>
-
-    <!-- AI: VOEDINGSADVIES -->
-    <div class="insight-card">
-      <div class="insight-header">
-        <div class="insight-label">🥗 Voedingsadvies</div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span class="insight-meta" id="insight-meta-voeding"></span>
-          <button class="btn btn-ghost btn-sm" onclick="loadInsight('voeding',true)" style="font-size:11px;padding:3px 9px">↻</button>
+        <div class="card">
+          <div class="card-label">Handmatig invoeren</div>
+          <div class="form-grid">
+            <div class="fg"><label>Calorieën (kcal)</label><input type="number" id="mKcal" placeholder="bijv. 2400"></div>
+            <div class="fg"><label>Eiwit (g)</label><input type="number" id="mProt" placeholder="bijv. 180"></div>
+            <div class="fg"><label>Koolhydraten (g)</label><input type="number" id="mCarb" placeholder="bijv. 250"></div>
+            <div class="fg"><label>Vet (g)</label><input type="number" id="mFat" placeholder="bijv. 70"></div>
+            <div class="fg"><label>Tijdstip (optioneel)</label><input type="time" id="mTime"></div>
+          </div>
+          <button class="btn btn-primary mt-3" onclick="saveManualNutr()" id="btnManualNutr">Opslaan voor vandaag</button>
         </div>
-      </div>
-      <div class="insight-text" id="insight-text-voeding"><div class="insight-loading">AI-inzicht laden...</div></div>
-    </div>
 
-    <div class="card">
-      <div class="card-label">Afgelopen 14 dagen</div>
-      <div id="nutrHistory"><div style="color:var(--muted);font-size:13px">Laden...</div></div>
+        <!-- AI: VOEDINGSADVIES -->
+        <div class="insight-card">
+          <div class="insight-header">
+            <div class="insight-label">🥗 Voedingsadvies</div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="insight-meta" id="insight-meta-voeding"></span>
+              <button class="btn btn-ghost btn-sm" onclick="loadInsight('voeding',true)" style="font-size:11px;padding:3px 9px">↻</button>
+            </div>
+          </div>
+          <div class="insight-text" id="insight-text-voeding"><div class="insight-loading">AI-inzicht laden...</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-label">Afgelopen 14 dagen</div>
+          <div id="nutrHistory"><div style="color:var(--muted);font-size:13px">Laden...</div></div>
+        </div>
+     </div>
+
+      <aside class="pl-rail">
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Maaltijdtijden</h2><span>weekdag · weekend</span></div>
+          <div id="nuMealTimes"></div>
+          <p class="pl-note">Voor het voedingsadvies van de coach.</p>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft" id="btnEditMeals" aria-expanded="false" aria-controls="nuMealEdit" onclick="toggleMealEdit()">Wijzigen</button></div>
+          <div class="pl-edit hidden" id="nuMealEdit">
+            <h3 class="st-h3">Weekdag</h3>
+            <div class="form-grid">
+              <div class="fg"><label for="mtWdBreakfast">Ontbijt</label><input type="time" id="mtWdBreakfast" value="07:30"></div>
+              <div class="fg"><label for="mtWdSnack">Tussendoor</label><input type="time" id="mtWdSnack" value="10:00"></div>
+              <div class="fg"><label for="mtWdLunch">Lunch</label><input type="time" id="mtWdLunch" value="12:30"></div>
+              <div class="fg"><label for="mtWdDinner">Diner</label><input type="time" id="mtWdDinner" value="18:30"></div>
+            </div>
+            <h3 class="st-h3" style="margin-top:12px">Weekend</h3>
+            <div class="form-grid">
+              <div class="fg"><label for="mtWeBreakfast">Ontbijt</label><input type="time" id="mtWeBreakfast" value="09:00"></div>
+              <div class="fg"><label for="mtWeSnack">Tussendoor</label><input type="time" id="mtWeSnack" value="11:00"></div>
+              <div class="fg"><label for="mtWeLunch">Lunch</label><input type="time" id="mtWeLunch" value="13:00"></div>
+              <div class="fg"><label for="mtWeDinner">Diner</label><input type="time" id="mtWeDinner" value="19:00"></div>
+            </div>
+            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveSettingsMeals()" id="btnSaveMeals">Opslaan</button><button type="button" class="pf-btn-text" onclick="toggleMealEdit(false)">Annuleren</button></div>
+          </div>
+        </section>
+      </aside>
     </div>
+   </div>
   </div>
 
   <!-- WEEKPLANNING -->
@@ -788,6 +820,11 @@
         </section>
 
         <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Drempelsuggesties</h2><span>niets wordt overschreven</span></div>
+          <div id="stSuggest"></div>
+        </section>
+
+        <section class="pf-tile">
           <div class="pl-tile-h"><h2 class="pf-tile__title">Alertdrempels</h2><span>waarschuwing · kritiek</span></div>
           <div id="stAlerts"></div>
           <p class="pl-note">Boven deze grenzen geeft de engine een overbelastingssignaal op Vandaag en Week.</p>
@@ -821,29 +858,6 @@
         </section>
       </aside>
     </div>
-
-    <section class="pf-tile">
-      <details class="pl-ctx">
-        <summary><span class="pf-tile__title">Maaltijdtijden <span class="st-sum-sub">voor het voedingsadvies van de coach</span></span></summary>
-        <div style="margin-top:8px">
-        <div style="font-size:13px;color:var(--muted);font-weight:500;margin:4px 0 6px">Weekdag</div>
-      <div class="form-grid" style="margin-bottom:10px">
-        <div class="fg"><label>Ontbijt</label><input type="time" id="mtWdBreakfast" value="07:30"></div>
-        <div class="fg"><label>Tussendoor</label><input type="time" id="mtWdSnack" value="10:00"></div>
-        <div class="fg"><label>Lunch</label><input type="time" id="mtWdLunch" value="12:30"></div>
-        <div class="fg"><label>Diner</label><input type="time" id="mtWdDinner" value="18:30"></div>
-      </div>
-      <div style="font-size:13px;color:var(--muted);font-weight:500;margin:4px 0 6px">Weekend</div>
-      <div class="form-grid">
-        <div class="fg"><label>Ontbijt</label><input type="time" id="mtWeBreakfast" value="09:00"></div>
-        <div class="fg"><label>Tussendoor</label><input type="time" id="mtWeSnack" value="11:00"></div>
-        <div class="fg"><label>Lunch</label><input type="time" id="mtWeLunch" value="13:00"></div>
-        <div class="fg"><label>Diner</label><input type="time" id="mtWeDinner" value="19:00"></div>
-      </div>
-        </div>
-        <button class="btn btn-primary mt-3 btn-sm" onclick="saveSettingsMeals()" id="btnSaveMeals">Opslaan</button>
-      </details>
-    </section>
 
     <section class="pf-tile">
       <details class="pl-ctx">
@@ -902,46 +916,6 @@
       </details>
     </section>
 
-    <section class="pf-tile">
-      <details class="pl-ctx">
-        <summary><span class="pf-tile__title">Literatuur <span class="st-sum-sub" id="litCount"></span></span></summary>
-        <p class="pl-note" style="margin-bottom:12px">Studies, richtlijnen of samenvattingen die de AI als context bij elke analyse leest. Een PDF wordt automatisch samengevat.</p>
-        <div class="st-lit">
-          <div>
-            <h3 class="st-h3">PDF of tekstbestand uploaden</h3>
-            <div style="display:flex;flex-direction:column;gap:10px">
-        <div class="fg">
-          <label>Titel / referentie</label>
-          <input type="text" id="litUploadTitle" placeholder="Bijv. Wilson et al. 2012 — Concurrent training meta-analyse">
-        </div>
-        <div class="upload-zone" id="litUploadZone" onclick="document.getElementById('litFileIn').click()" style="padding:16px">
-          <div style="color:var(--muted);font-size:13px">Klik of sleep PDF of .txt hierheen<br><span style="color:var(--accent)">PDF wordt automatisch samengevat via AI</span></div>
-        </div>
-        <input type="file" id="litFileIn" accept=".pdf,.txt" style="display:none" onchange="handleLitUpload(this.files[0])">
-        <div id="litUploadMsg" class="hidden"></div>
-      </div>
-          </div>
-          <div>
-            <h3 class="st-h3">Tekst direct invoeren</h3>
-            <div style="display:flex;flex-direction:column;gap:10px">
-        <div class="fg">
-          <label>Titel / referentie</label>
-          <input type="text" id="litPasteTitle" placeholder="Bijv. Murach & Bagley 2016 — Interference effect">
-        </div>
-        <div class="fg">
-          <label>Inhoud (samenvatting, abstract, aantekeningen)</label>
-          <textarea id="litPasteContent" rows="6" placeholder="Plak hier de samenvatting, het abstract, of jouw eigen aantekeningen bij de studie..."></textarea>
-        </div>
-        <button class="btn btn-primary btn-sm" style="align-self:flex-start" onclick="saveLitPaste()" id="btnLitPaste">Toevoegen</button>
-        <div id="litPasteMsg" class="hidden"></div>
-      </div>
-          </div>
-        </div>
-        <h3 class="st-h3" style="margin-top:16px">Opgeslagen literatuur</h3>
-        <div id="litList"><div style="color:var(--muted);font-size:13px;padding:12px 0">Geen literatuur toegevoegd.</div></div>
-      </details>
-    </section>
-
     <div class="st-scrim" id="stScrim" onclick="closeStSheet()"></div>
     <aside class="st-sheet" id="stSheet" role="dialog" aria-modal="true" aria-labelledby="stSheetTitle">
       <div class="pl-tile-h"><h2 class="pf-tile__title" id="stSheetTitle">Wijzigen</h2><button type="button" class="pf-btn-text" onclick="closeStSheet()">Sluiten</button></div>
@@ -986,23 +960,78 @@
    </div>
   </div>
 
-  <!-- ANALYSE -->
+  <!-- COACH (M6): weekprioriteit, berekende cijfers, bewaard weekrapport -->
   <div id="tab-analyse" class="section hidden">
-    <div class="card">
-      <div class="card-label">Notitie voor de analyse</div>
-      <textarea id="analyseNote" placeholder="Afwijking of aanvulling? Bijv. 'Sla legs over', 'Ga morgen 4u fietsen', 'Rechterknie doet pijn'" style="margin-bottom:12px"></textarea>
-      <button class="btn btn-primary btn-full" onclick="runAnalysis()" id="btnAnalyse">⚡ Genereer analyse</button>
-      <div class="alert alert-info mt-2" style="font-size:11px">Vereist Anthropic API key en volledige history sync voor beste resultaat.</div>
-    </div>
-    <div id="analysisResult" class="hidden">
-      <div class="card">
-        <div class="card-label">Analyse</div>
-        <div class="analysis-text" id="analysisText"></div>
+   <div class="pl co" id="coRoot">
+
+    <div class="pl-head">
+      <div>
+        <div class="pl-date" id="coDate">Coach</div>
+        <h1 class="pl-title" id="coTitle">Coach</h1>
+        <div class="pl-sub" id="coSub">Weekprioriteit van de coach</div>
+        <div class="pl-chips" id="coChips"></div>
       </div>
     </div>
-    <div class="card" id="analyseEmpty">
-      <div class="empty"><div class="empty-icon">🤖</div><div class="empty-text">Klik op "Genereer analyse" voor diepgaand gepersonaliseerd advies op basis van je volledige trainingsgeschiedenis, voeding, gewicht, doelen en weekplanning.</div></div>
+
+    <div class="pl-kpis" id="coKpis">
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
     </div>
+
+    <div class="pl-grid">
+      <div class="pl-main">
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Belasting en vorm</h2><span>duurbelasting per week, vorm per dag</span></div>
+          <svg class="pl-chart" id="coChart" role="img" aria-label="Staafgrafiek met de duurbelasting per week over 8 weken en deze week, met daaronder de vorm (TSB) per dag en je optimum"></svg>
+          <p class="pl-note">De tegels hierboven zijn de legenda. Alles in deze grafiek is berekend door de engine.</p>
+        </section>
+
+        <section class="pf-tile" aria-labelledby="coReportH">
+          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="coReportH">Coach</h2><span id="coReportMeta"></span></div>
+          <div id="coReport"><span class="pf-skel" style="height:56px"></span></div>
+          <div class="co-note">
+            <label for="analyseNote" class="pf-label">Notitie voor de coach</label>
+            <textarea id="analyseNote" rows="2" placeholder="Bijvoorbeeld: rechterknie doet pijn, of: donderdag kan ik maar een uur"></textarea>
+            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="runAnalysis()" id="btnAnalyse">Meenemen in rapport</button></div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="pl-rail">
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Engine past je week aan</h2><span>uit je weekplan</span></div>
+          <div id="coAdj"></div>
+        </section>
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Wat de coach leest</h2></div>
+          <div id="coSources"></div>
+        </section>
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Literatuur</h2><span id="litCount"></span></div>
+          <div id="litList"><p class="pl-note">Geen literatuur toegevoegd.</p></div>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft" id="btnLitAdd" aria-expanded="false" aria-controls="litAdd" onclick="toggleLitAdd()">Bron toevoegen</button></div>
+          <div class="pl-edit hidden" id="litAdd">
+            <p class="pl-note" style="margin:0 0 12px">Studies, richtlijnen of samenvattingen die de AI als context bij elke analyse leest. Een PDF wordt automatisch samengevat.</p>
+            <h3 class="st-h3">PDF of tekstbestand</h3>
+            <div class="fg"><label for="litUploadTitle">Titel / referentie</label><input type="text" id="litUploadTitle" placeholder="Bijv. Wilson et al. 2012, concurrent training"></div>
+            <div class="upload-zone st-upload" id="litUploadZone" onclick="document.getElementById('litFileIn').click()">
+              <span>Sleep een PDF of .txt hierheen of <b>kies een bestand</b></span>
+              <small>Een PDF wordt automatisch samengevat via AI.</small>
+            </div>
+            <input type="file" id="litFileIn" accept=".pdf,.txt" style="display:none" onchange="handleLitUpload(this.files[0])">
+            <div id="litUploadMsg" class="hidden"></div>
+            <h3 class="st-h3" style="margin-top:16px">Tekst direct invoeren</h3>
+            <div class="fg"><label for="litPasteTitle">Titel / referentie</label><input type="text" id="litPasteTitle" placeholder="Bijv. Murach &amp; Bagley 2016, interference effect"></div>
+            <div class="fg" style="margin-top:10px"><label for="litPasteContent">Inhoud</label><textarea id="litPasteContent" rows="6" placeholder="Samenvatting, abstract of je eigen aantekeningen bij de studie"></textarea></div>
+            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveLitPaste()" id="btnLitPaste">Toevoegen</button><button type="button" class="pf-btn-text" onclick="toggleLitAdd(false)">Sluiten</button></div>
+            <div id="litPasteMsg" class="hidden"></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+   </div>
   </div>
 </div><!-- .content -->
 </div><!-- .main-content -->
