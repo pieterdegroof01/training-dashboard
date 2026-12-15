@@ -98,7 +98,8 @@ describe('fixedSessionConflicts', () => {
     const z3 = normalizeFixedSessions([...base, { day: 'thursday', modality: 'cycling', zone: 'Z3', duration: 90 }]);
     const c = fixedSessionConflicts(z3);
     const rideId = z3.find(f => f.modality === 'cycling').id;
-    assert.deepEqual(c[rideId], { maxZone: 2, reason: 'day_after_legs' });
+    assert.equal(c[rideId].maxZone, 2);
+    assert.equal(c[rideId].reason, 'legs_z2', 'vaste legs zonder Hevy-historie gelden als zware beensessie (C5m)');
     assert.deepEqual(fixedSessionConflicts([...base, { day: 'thursday', modality: 'cycling', zone: 'Z2', duration: 90 }]), {});
     assert.deepEqual(fixedSessionConflicts([...base, { day: 'friday', modality: 'cycling', zone: 'Z3', duration: 90 }]), {});
   });

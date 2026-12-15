@@ -1128,7 +1128,8 @@ function _renderDayCardSession(s, date, si) {
       const cap = ceiling.maxZone;
       const blok = s.blokken || [];
       const sesMaxZone = blok.length ? Math.max(...blok.map(b => _zoneIdx(b.zone) + 1)) : 0;
-      const lbl = { legs_day:'legs vandaag', day_after_legs:'dag na legs', two_days_after_legs:'2d na legs' }[prox];
+      // Label (klasse en wanneer het plafond opheft) komt uit de engine (C5m).
+      const lbl = ceiling.label || 'na beensessie';
       if (sesMaxZone > cap) {
         interf = `<span class="pf-day-interf pf-day-interf-warn" title="Concurrent-interferentie: ${lbl} vraagt max Z${cap}, maar deze sessie gaat naar Z${sesMaxZone} (Wilson 2012)">${_warnSvg()} Z${sesMaxZone} botst · ${lbl}</span>`;
       } else {
@@ -5626,7 +5627,7 @@ De intensiteitsverdeling die de planner voor deze week voorschrijft, geclassific
   strength_trend: `<strong>Krachttrend</strong>
 Vergelijkt het krachtvolume van deze week met je 4-weeks gemiddelde (stijgend boven 1.15, dalend onder 0.85). Een dalende kracht-load verlaagt de interferentie met je fietsadaptatie, wat in een fietsgericht blok gunstig kan zijn; structureel dalen betekent verlies van krachtstimulus.`,
   interference: `<strong>Concurrent-interferentie</strong>
-Gelijktijdige kracht- en duurtraining onderdrukt aerobe adaptatie via gedeelde herstel- en signaalroutes (Wilson 2012). Daarom capt de planner je fietsintensiteit op Z2 op een beendag en de dag erna, en op Z3 twee dagen na de beensessie; daarna geen beperking. Push- en pulldagen leggen geen cap op. Het is een risicosignaal, geen harde blokkade.`,
+Gelijktijdige kracht- en duurtraining onderdrukt aerobe adaptatie via gedeelde herstel- en signaalroutes (Wilson 2012). Hoe lang je fietsintensiteit na een krachtsessie gecapt wordt, hangt af van wat je in Hevy echt deed: werksets op beenspieren, gewogen naar oefening (squat, RDL en lunge zwaarst, kuiten lichtst) en naar RPE (falen zwaarst); warming-ups tellen niet. Een matige sessie geeft 24 uur Z2 en tot 48 uur Z3, een zware 48 uur Z2 en tot 72 uur Z3, een zeer zware 48 uur Z2 en tot 96 uur Z3, steeds gerekend vanaf de starttijd. Een lichte sessie of een push- of pulldag legt geen cap op. Het is een risicosignaal, geen harde blokkade.`,
   activity_tss: `<strong>TSS — Training Stress Score</strong>
 TSS voor één rit is IF in het kwadraat maal de duur in uren maal 100, waarbij IF de verhouding NP tot FTP is. Honderd TSS staat ongeveer gelijk aan een uur op FTP-intensiteit. Met vermogensmeter is dit nauwkeurig; zonder power wordt hrTSS geschat uit hartslag ten opzichte van je drempelhartslag, wat ruwer is.`,
   vi: `<strong>VI — Variability Index</strong>

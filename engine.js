@@ -1622,63 +1622,278 @@ function computeMacrocycle(input) {
   return { cadence, eventDate: hasEvent ? eventDate : null, rows };
 }
 
-// ─── Fietsplafond rond beendagen (C5l) ───────────────────────────────────────
+// ─── Fietsplafond rond beendagen (C5l, C5m) ──────────────────────────────────
 // Enige bron voor het fietszoneplafond na een beensessie; planner.js,
 // server.js en app.js (via /api/data) lezen dit, niemand rekent het na.
-// Canon docs/PeakForm_Trainingstheorie.md, sectie "Concurrent training:
-// fietsen en krachttraining combineren": de dag van een beentraining en de
-// dag erna zijn alleen geschikt voor Z2 herstelritten; sweetspot (Z3) kan
-// vanaf 48 uur, dus vanaf de tweede kalenderdag. Daarna geen beperking.
-// Index = kalenderdagen sinds de meest recente beensessie op of vóór de dag.
-const LEGS_CYCLING_CEILING = Object.freeze([
-  Object.freeze({ maxZone: 2, reason: 'legs_day' }),
-  Object.freeze({ maxZone: 2, reason: 'day_after_legs' }),
-  Object.freeze({ maxZone: 3, reason: 'two_days_after_legs' }),
+// Canon docs/PeakForm_Trainingstheorie.md, secties "Concurrent training:
+// fietsen en krachttraining combineren" en "Beenbelasting uit krachttraining
+// en het fietsplafond".
+//
+// C5m: een sessie telt niet meer op naam of split, maar op een
+// beenbelastingsscore uit de echte Hevy-oefeningen: werksets op beenspieren
+// x spiergewicht x oefeningsklasse x RPE-factor. De score kiest een klasse en
+// de klasse bepaalt in uren vanaf de start van de krachtsessie hoe lang alleen
+// Z2 en daarna maximaal Z3 mag. Factoren en grenzen zijn expliciete
+// schattingen (canon): de literatuur levert richting en hersteltijden.
+//
+// Tijden rekenen in "lokale wandklok-ms": de lokale datum en het lokale uur
+// als UTC gecodeerd, dezelfde conventie als planner.slotStartMs.
+
+const LEGS_TIMEZONE = 'Europe/Amsterdam';
+const HOUR_MS = 3600000;
+
+// Ondergrens score per klasse; z2Hours: tot dan alleen Z2; freeHours: tot dan max Z3.
+const LEG_LOAD_CLASSES = Object.freeze([
+  Object.freeze({ key: 'light',      label: 'lichte beensessie',     minScore: 0,  z2Hours: 0,  freeHours: 0 }),
+  Object.freeze({ key: 'moderate',   label: 'matige beensessie',     minScore: 4,  z2Hours: 24, freeHours: 48 }),
+  Object.freeze({ key: 'heavy',      label: 'zware beensessie',      minScore: 10, z2Hours: 48, freeHours: 72 }),
+  Object.freeze({ key: 'very_heavy', label: 'zeer zware beensessie', minScore: 18, z2Hours: 48, freeHours: 96 }),
 ]);
+// Canon "Concurrent training": zes uur ondergrens tussen een beensessie en
+// duurwerk, ook als de rit ervóór valt.
+const LEGS_PRE_SEPARATION_HOURS = 6;
+// Representatieve score voor een geplande sessie zonder eigen historie.
+const PLANNED_LEGS_DEFAULT_SCORE = Object.freeze({ legs: 14, full: 7 });
+const PLANNED_ESTIMATE_LOOKBACK_DAYS = 42;
+const PLANNED_ESTIMATE_SAMPLES = 3;
+// Uitgevoerde workouts die nog een plafond kunnen geven (zeer zwaar = 96 u).
+const EXECUTED_LOOKBACK_DAYS = 5;
+
 const NO_CYCLING_CEILING = Object.freeze({ maxZone: 5, reason: 'no_restriction' });
 
-// Een beensessie is een krachtsessie (geen fiets, loop of overig) met split
-// legs, of een handmatige krachtsessie waarvan titel/omschrijving beenwerk noemt.
-function isLegsSession(s) {
+// Spiergewicht per Hevy-spiergroep als primaire spier; secundair telt de helft.
+const LEG_MUSCLE_WEIGHT = Object.freeze({
+  quadriceps: 1.0, hamstrings: 1.0, glutes: 1.0,
+  adductors: 0.5, abductors: 0.5, calves: 0.5,
+});
+
+// Oefeningsklasse op templatetitel. Volgorde telt: specifieke machines (B)
+// vóór de brede squatregel (A), Nordic (A) vóór curls (C).
+const LEG_EXERCISE_CLASSES = Object.freeze([
+  Object.freeze({ key: 'D', factor: 0.4, re: /calf/i }),
+  Object.freeze({ key: 'B', factor: 1.0, re: /leg press|hack squat|belt squat|pendulum|hip thrust|glute bridge|step[ -]?up/i }),
+  Object.freeze({ key: 'A', factor: 1.5, re: /squat|deadlift|\brdl\b|romanian|stiff[ -]?leg|good ?morning|lunge|split squat|bulgarian|nordic/i }),
+  Object.freeze({ key: 'C', factor: 0.6, re: /leg extension|leg curl|hamstring curl|lying curl|seated curl|adduct|abduct/i }),
+]);
+const LEG_EXERCISE_DEFAULT = Object.freeze({ key: 'B', factor: 1.0 });
+
+function legMuscleWeight(template) {
+  if (!template) return 0;
+  const p = LEG_MUSCLE_WEIGHT[template.primary] || 0;
+  const secs = Array.isArray(template.secondary) ? template.secondary : [];
+  const s = secs.reduce((m, g) => Math.max(m, (LEG_MUSCLE_WEIGHT[g] || 0) * SECONDARY_WEIGHT), 0);
+  return Math.max(p * PRIMARY_WEIGHT, s);
+}
+
+function legExerciseClass(title) {
+  const t = String(title || '');
+  return LEG_EXERCISE_CLASSES.find(c => c.re.test(t)) || LEG_EXERCISE_DEFAULT;
+}
+
+// Lineair tussen de ankers RPE 6 → 0,5, 7 → 0,8, 8 → 1,0, 9 → 1,2, 10 → 1,4.
+function legRpeFactor(rpe) {
+  const r = Math.max(6, Math.min(10, Number(rpe)));
+  if (r <= 7) return 0.5 + (r - 6) * 0.3;
+  return 0.8 + (r - 7) * 0.2;
+}
+
+function legLoadClass(score) {
+  let cls = LEG_LOAD_CLASSES[0];
+  for (const c of LEG_LOAD_CLASSES) if (score >= c.minScore) cls = c;
+  return cls;
+}
+
+// Beenbelasting van één uitgevoerde Hevy-workout. Warming-ups (settype warmup)
+// tellen nooit. Staat er op minstens de helft van de beensets een RPE, dan is
+// een set zonder RPE een niet-gemarkeerde warming-up en telt hij niet; anders
+// geldt RPE 8 en meldt lowRpeCoverage dat. Settype failure telt als RPE 10.
+function computeLegLoad(workout, templatesById = {}) {
+  const legSets = [];
+  for (const ex of (workout?.exercises || [])) {
+    const tpl = templatesById[ex.exercise_template_id];
+    const cls = legExerciseClass(tpl?.title || ex.title);
+    // Template nog niet gesynct: terugval op de oefeningstitel (alleen een
+    // expliciete beenklasse telt; kuiten als kuitspier, rest als primair).
+    const weight = tpl ? legMuscleWeight(tpl)
+      : (LEG_EXERCISE_CLASSES.includes(cls) ? (cls.key === 'D' ? LEG_MUSCLE_WEIGHT.calves : PRIMARY_WEIGHT) : 0);
+    if (!weight) continue;
+    for (const s of (ex.sets || [])) {
+      if (!WORKING_SET_TYPES.has(s.type)) continue;
+      legSets.push({ weight, factor: cls.factor, rpe: s.rpe ?? null, failure: s.type === 'failure' });
+    }
+  }
+  const withRpe = legSets.filter(s => s.rpe != null || s.failure).length;
+  const rpeCoverage = legSets.length ? withRpe / legSets.length : 0;
+  const lowRpeCoverage = legSets.length > 0 && rpeCoverage < 0.5;
+
+  let score = 0, countedSets = 0, hardLegSets = 0;
+  for (const s of legSets) {
+    let f;
+    if (s.failure) f = legRpeFactor(10);
+    else if (s.rpe != null) f = legRpeFactor(s.rpe);
+    else if (lowRpeCoverage) f = legRpeFactor(8);
+    else continue;
+    score += s.weight * s.factor * f;
+    countedSets++;
+    if (s.failure || s.rpe == null || s.rpe >= 7) hardLegSets++;
+  }
+  score = Math.round(score * 10) / 10;
+  return { score, loadClass: legLoadClass(score).key, countedSets, hardLegSets,
+           rpeCoverage: Math.round(rpeCoverage * 100) / 100, lowRpeCoverage };
+}
+
+// UTC-ISO-tijdstip → lokale wandklok-ms (lokale datum + uur als UTC).
+function _localWallMs(isoUtc, timeZone = LEGS_TIMEZONE) {
+  const d = new Date(isoUtc);
+  if (isNaN(d)) return null;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(d).map(p => [p.type, p.value]));
+  return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
+}
+
+function _wallMsForDate(dateISO, timeOfDay) {
+  const [y, m, d] = String(dateISO).slice(0, 10).split('-').map(Number);
+  let h = DEFAULT_RIDE_HOUR, min = 0;
+  const match = typeof timeOfDay === 'string' && timeOfDay.match(/^(\d{1,2}):(\d{2})$/);
+  if (match && +match[1] <= 23 && +match[2] <= 59) { h = +match[1]; min = +match[2]; }
+  return Date.UTC(y, m - 1, d, h, min);
+}
+// Gelijk aan planner.DEFAULT_SLOT_HOUR: zonder tijd geldt 18:00.
+const DEFAULT_RIDE_HOUR = 18;
+
+function _wallIso(ms) { return new Date(ms).toISOString().slice(0, 16); }
+
+function _isStrengthLike(s) {
   if (!s) return false;
   const t = s.type;
-  if (t === 'cycling' || t === 'running' || t === 'Run' || t === 'TrailRun' || t === 'other') return false;
+  return !(t === 'cycling' || t === 'running' || t === 'Run' || t === 'TrailRun' || t === 'other');
+}
+
+// Splitlabel van een geplande sessie of een Hevy-workouttitel.
+function _splitKey(text) {
+  const t = String(text || '').toLowerCase();
+  if (/\blegs?\b|\bbenen\b|\bbeen|lower|onderlichaam/.test(t)) return 'legs';
+  if (/full|volledig|total/.test(t)) return 'full';
+  if (/push|pull|upper|bovenlichaam|chest|back|arms?\b/.test(t)) return 'upper';
+  return null;
+}
+
+// Terugval voor handmatige sessies zonder split: titel of omschrijving noemt beenwerk.
+function isLegsSession(s) {
+  if (!_isStrengthLike(s)) return false;
   if (/legs/i.test(s.split || '')) return true;
   return /\bbeen|\bleg\b|squat|deadlift|lower/i.test(s.title || s.description || '');
 }
 
-function _isoDayNumber(iso) {
-  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
-  return Math.round(Date.UTC(y, m - 1, d) / 86400000);
+// Uitgevoerde Hevy-workouts als beenbelastingsgebeurtenissen.
+function legLoadHistory(hevyWorkouts, templatesById = {}, timeZone = LEGS_TIMEZONE) {
+  const out = [];
+  for (const w of (hevyWorkouts || [])) {
+    const startMs = _localWallMs(w.start_time, timeZone);
+    if (startMs == null) continue;
+    const load = computeLegLoad(w, templatesById);
+    out.push({ startMs, date: _wallIso(startMs).slice(0, 10), source: 'hevy',
+               routineId: w.routine_id || null, split: _splitKey(w.title), title: w.title || '', ...load });
+  }
+  return out.sort((a, b) => a.startMs - b.startMs);
 }
 
-function cyclingCeilingForDays(daysSinceLegs) {
-  if (!Number.isInteger(daysSinceLegs) || daysSinceLegs < 0) return NO_CYCLING_CEILING;
-  return LEGS_CYCLING_CEILING[daysSinceLegs] || NO_CYCLING_CEILING;
+// Score voor een geplande krachtsessie: mediaan van de laatste drie uitgevoerde
+// workouts met dezelfde Hevy-routine, anders dezelfde split, uit de laatste
+// zes weken vóór de sessie. Zonder historie: legs zwaar, full body matig, rest licht.
+function estimatePlannedLegLoad(session, history, atMs) {
+  const split = _splitKey(session?.split) || _splitKey(session?.title) || (isLegsSession(session) ? 'legs' : null);
+  const from = Number.isFinite(atMs) ? atMs - PLANNED_ESTIMATE_LOOKBACK_DAYS * 86400000 : -Infinity;
+  const pool = (history || []).filter(h => h.startMs < atMs && h.startMs >= from);
+  let matches = session?.hevyRoutineId ? pool.filter(h => h.routineId === session.hevyRoutineId) : [];
+  if (!matches.length && split) matches = pool.filter(h => h.split === split);
+  if (matches.length) {
+    const scores = matches.slice(-PLANNED_ESTIMATE_SAMPLES).map(h => h.score).sort((a, b) => a - b);
+    const mid = Math.floor(scores.length / 2);
+    const score = scores.length % 2 ? scores[mid] : Math.round((scores[mid - 1] + scores[mid]) * 5) / 10;
+    return { score, loadClass: legLoadClass(score).key, source: 'plan_estimate', samples: scores.length };
+  }
+  const score = PLANNED_LEGS_DEFAULT_SCORE[split] || 0;
+  return { score, loadClass: legLoadClass(score).key, source: 'plan_default', samples: 0 };
 }
 
-// Strengste plafond over alle beendata op of vóór dateISO.
-function cyclingCeilingForDate(dateISO, legsDates) {
-  const day = _isoDayNumber(dateISO);
+// Alle beenbelastingsgebeurtenissen die een plafond kunnen geven: uitgevoerde
+// Hevy-workouts van de laatste dagen plus geplande krachtsessies. Een geplande
+// krachtsessie op een datum waarop al een Hevy-workout staat, is uitgevoerd en
+// wordt door die workout vervangen. Lichte sessies vallen weg.
+function legLoadEvents({ weekPlan = {}, hevyWorkouts = [], templatesById = {}, nowMs = Date.now(), timeZone = LEGS_TIMEZONE } = {}) {
+  const history = legLoadHistory(hevyWorkouts, templatesById, timeZone);
+  const nowWall = _localWallMs(new Date(nowMs).toISOString(), timeZone);
+  const executedFrom = nowWall - EXECUTED_LOOKBACK_DAYS * 86400000;
+  const events = history.filter(h => h.startMs >= executedFrom && h.startMs <= nowWall);
+  const hevyDates = new Set(history.map(h => h.date));
+  const todayISO = _wallIso(nowWall).slice(0, 10);
+  for (const [date, sessions] of Object.entries(weekPlan || {})) {
+    // Verleden data zonder Hevy-workout: de geplande sessie is niet uitgevoerd.
+    if (!Array.isArray(sessions) || hevyDates.has(date) || date < todayISO) continue;
+    for (const s of sessions) {
+      if (!_isStrengthLike(s) || s.missed) continue;
+      const startMs = _wallMsForDate(date, s.timeOfDay);
+      const est = estimatePlannedLegLoad(s, history, startMs);
+      events.push({ startMs, date, title: s.title || s.split || '', ...est });
+    }
+  }
+  return events.filter(e => e.loadClass !== 'light').sort((a, b) => a.startMs - b.startMs);
+}
+
+// Plafond voor één gebeurtenis op rideMs (wandklok-ms).
+function cyclingCeilingFromEvent(event, rideMs) {
+  const cls = LEG_LOAD_CLASSES.find(c => c.key === event?.loadClass);
+  if (!cls || cls.key === 'light') return NO_CYCLING_CEILING;
+  const h = (rideMs - event.startMs) / HOUR_MS;
+  const base = { loadClass: cls.key, score: event.score, source: event.source,
+                 legsAt: _wallIso(event.startMs),
+                 z3From: _wallIso(event.startMs + cls.z2Hours * HOUR_MS),
+                 freeFrom: _wallIso(event.startMs + cls.freeHours * HOUR_MS) };
+  if (h < 0) {
+    if (-h < LEGS_PRE_SEPARATION_HOURS) return { maxZone: 2, reason: 'legs_within_6h_before', ...base,
+      label: `${cls.label} binnen 6 uur na deze rit` };
+    return NO_CYCLING_CEILING;
+  }
+  if (h < cls.z2Hours) return { maxZone: 2, reason: 'legs_z2', ...base, label: `${cls.label}, Z3 vanaf ${_shortWall(base.z3From)}` };
+  if (h < cls.freeHours) return { maxZone: 3, reason: 'legs_z3', ...base, label: `${cls.label}, vrij vanaf ${_shortWall(base.freeFrom)}` };
+  return NO_CYCLING_CEILING;
+}
+
+const _NL_DAYS = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+function _shortWall(iso) {
+  const d = new Date(iso + ':00Z');
+  return `${_NL_DAYS[d.getUTCDay()]} ${iso.slice(11, 16)}`;
+}
+
+// Strengste plafond over alle gebeurtenissen op rideMs; bij gelijke zone de
+// gebeurtenis waarvan het plafond het langst duurt.
+function cyclingCeilingAt(rideMs, events) {
   let best = NO_CYCLING_CEILING;
-  for (const ld of legsDates || []) {
-    const c = cyclingCeilingForDays(day - _isoDayNumber(ld));
-    if (c.maxZone < best.maxZone) best = c;
+  for (const ev of events || []) {
+    const c = cyclingCeilingFromEvent(ev, rideMs);
+    if (c.maxZone < best.maxZone || (c.maxZone === best.maxZone && c.freeFrom && (!best.freeFrom || c.freeFrom > best.freeFrom))) best = c;
   }
   return best;
 }
 
-function legsDatesFromPlan(weekPlan) {
-  return Object.entries(weekPlan || {})
-    .filter(([, sessions]) => Array.isArray(sessions) && sessions.some(isLegsSession))
-    .map(([date]) => date);
+// Plafond op een datum. rideTimeOfDay 'HH:MM' als de rit een tijd heeft,
+// anders 18:00 (planner-conventie); z3From/freeFrom zeggen wanneer het opheft.
+function cyclingCeilingForDate(dateISO, events, rideTimeOfDay = null) {
+  return cyclingCeilingAt(_wallMsForDate(dateISO, rideTimeOfDay), events);
 }
 
-// Plafond per datum uit de echte weekplanning. dates default: alle data in het plan.
-function cyclingCeilingsForPlan(weekPlan, dates = null) {
-  const legsDates = legsDatesFromPlan(weekPlan);
+// Plafond per datum. Per datum geldt de tijd van de geplande fietssessie op
+// die dag, als die er is. dates default: alle data in het plan.
+function cyclingCeilingsForPlan(weekPlan, { hevyWorkouts = [], templatesById = {}, nowMs = Date.now(), dates = null, timeZone = LEGS_TIMEZONE } = {}) {
+  const events = legLoadEvents({ weekPlan, hevyWorkouts, templatesById, nowMs, timeZone });
   const out = {};
-  for (const date of dates || Object.keys(weekPlan || {})) out[date] = cyclingCeilingForDate(date, legsDates);
+  for (const date of dates || Object.keys(weekPlan || {})) {
+    const ride = (weekPlan?.[date] || []).find(s => s && s.type === 'cycling' && s.timeOfDay);
+    out[date] = cyclingCeilingForDate(date, events, ride ? ride.timeOfDay : null);
+  }
   return out;
 }
 
@@ -3375,8 +3590,9 @@ module.exports = {
   foodEntryNutrients, foodLogDayTotals, nutritionWithFoodLog,
   buildPersonalResponseModel,
   adaptiveWeekAdjustments,
-  LEGS_CYCLING_CEILING, NO_CYCLING_CEILING, isLegsSession, cyclingCeilingForDays,
-  cyclingCeilingForDate, legsDatesFromPlan, cyclingCeilingsForPlan,
+  LEG_LOAD_CLASSES, NO_CYCLING_CEILING, isLegsSession, computeLegLoad, legLoadClass,
+  legExerciseClass, legRpeFactor, legLoadHistory, estimatePlannedLegLoad, legLoadEvents,
+  cyclingCeilingFromEvent, cyclingCeilingAt, cyclingCeilingForDate, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
   ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   deriveLevel, clampProfileParams, selectPeriodizationProfile, deriveMode,

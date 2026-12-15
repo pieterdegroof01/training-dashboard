@@ -477,7 +477,22 @@ async function planInputs(user, dbSlots = null) {
   const rawSlots = dbSlots ?? await getAvailabilitySlots(user.id, monday, sunday);
   const slots = mergeAvailabilityView(rawSlots, user.week_availability || {}, monday, sunday);
   const athleteParams = await getAthleteParams(user.id);
-  return { athleteParams, planWeeklyHours: slots.reduce((t, sl) => t + sl.minutes, 0) / 60 };
+  const templatesById = await getExerciseTemplates(user.id);
+  return { athleteParams, templatesById, planWeeklyHours: slots.reduce((t, sl) => t + sl.minutes, 0) / 60 };
+}
+
+// C5m: fietsplafond en vaste-sessieconflicten uit beenbelasting (Hevy-oefeningen,
+// RPE, starttijd). Eén plek die de invoer ophaalt; de engine rekent.
+async function legCeilingOutputs(userId, weekPlan, fixedSessions, hevyWorkouts = null) {
+  const [workouts, templatesById] = await Promise.all([
+    hevyWorkouts ? Promise.resolve(hevyWorkouts) : getHevyWorkouts(userId),
+    getExerciseTemplates(userId),
+  ]);
+  const nowMs = Date.now();
+  return {
+    cyclingCeilings: engine.cyclingCeilingsForPlan(weekPlan || {}, { hevyWorkouts: workouts, templatesById, nowMs }),
+    fixedConflicts:  fixedSessionConflicts(fixedSessions, engine.legLoadHistory(workouts, templatesById), nowMs),
+  };
 }
 
 function calcZoneBreakdown(timeArr, wattsArr, ftp) {
@@ -970,7 +985,8 @@ async function adjustCurrentWeek(data, state) {
   if (tssSurplus)  activeSignals.push(`tssSurplus: "Weekload +${Math.round(tssDeviation * 100)}% boven target: surplus zonder herstel geeft geen extra adaptatie"`);
   if (tidRisk)     activeSignals.push(`tidRisk: "High-zone ${Math.round(weekHighPct * 100)}% vs gepland ${Math.round(plannedHighPct * 100)}%: herstelcapaciteit aangetast"`);
 
-  const ceilings = engine.cyclingCeilingsForPlan(data.weekPlan, remainingDays);
+  const ceilings = engine.cyclingCeilingsForPlan(data.weekPlan, {
+    hevyWorkouts: data.hevyWorkouts || [], templatesById: data.templatesById || {}, dates: remainingDays });
   const remainingDaysInfo = remainingDays.map(date => {
     const avail    = weekAvailability[date] || {};
     return { date, maxDuration: avail.maxDuration || 90, maxZone: ceilings[date].maxZone };
@@ -3347,13 +3363,14 @@ app.get('/api/data', async (req, res) => {
       getSleep(userId),
       getHevyWorkouts(userId),
     ]);
+    const legs = await legCeilingOutputs(userId, user.week_plan || {}, user.patterns, hevyWorkouts);
     res.json({
       goals:            user.goals            || {},
       patterns:         normalizeFixedSessions(user.patterns),
-      fixedConflicts:   fixedSessionConflicts(user.patterns),
+      fixedConflicts:   legs.fixedConflicts,
       settings:         user.settings         || {},
       weekPlan:         user.week_plan         || {},
-      cyclingCeilings:  engine.cyclingCeilingsForPlan(user.week_plan || {}),
+      cyclingCeilings:  legs.cyclingCeilings,
       aiInsights:       user.ai_insights       || {},
       weekAvailability: user.week_availability || {},
       calibration:      user.calibration       || { factor: 1.0, count: 0, reliable: false },
@@ -3421,7 +3438,7 @@ app.post('/api/data', async (req, res) => {
     const out = { ok: true };
     if (fields.week_plan) {
       out.weekPlan = fields.week_plan;
-      out.cyclingCeilings = engine.cyclingCeilingsForPlan(fields.week_plan);
+      out.cyclingCeilings = (await legCeilingOutputs(user.id, fields.week_plan, user.patterns)).cyclingCeilings;
     }
     res.json(out);
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -3488,11 +3505,12 @@ app.put('/api/fixed-sessions', async (req, res) => {
     const monday = getMondayOf(todayISO);
     const weekPlan = applyFixedSessions(user.week_plan || {}, normalized, monday, todayISO);
     await saveUserFields(user.id, { patterns: normalized, week_plan: weekPlan });
+    const legs = await legCeilingOutputs(user.id, weekPlan, normalized);
     res.json({
       patterns: normalized,
-      fixedConflicts: fixedSessionConflicts(normalized),
+      fixedConflicts: legs.fixedConflicts,
       weekPlan,
-      cyclingCeilings: engine.cyclingCeilingsForPlan(weekPlan),
+      cyclingCeilings: legs.cyclingCeilings,
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -4126,6 +4144,9 @@ app.get('/api/plan/overview', async (req, res) => {
       runBaseline: engine.longestRunDistance(allActivities, todayISO),
       runAcwr: engine.computeRunAcwr(state.runningDailyETL, todayISO),
       lastWeekRunMinutes: engine.runMinutesInWeek(allActivities, vorigeMaandag),
+      // C5m: beenbelasting uit Hevy voor het fietsplafond.
+      hevyWorkouts,
+      templatesById: inputs.templatesById,
     };
 
     // M4b: vaste sessies eerst in het weekplan, zodat solveWeek ze als
