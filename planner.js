@@ -1579,6 +1579,210 @@ function summarizeWeek(prescriptions) {
   return { weeklyTSSTarget, tidMinutes, realizedDistribution };
 }
 
+// ─── M4b: vaste sessies ──────────────────────────────────────────────────────
+// Een vaste sessie is een wekelijks terugkerende afspraak (clubrit, vaste
+// krachtdag) die de atleet zelf vastlegt via keuzes, zonder vrije tekst:
+// { id, day, modality, split?, zone?, duration, timeOfDay? }. Ze wonen in
+// users.patterns. De weekgenerator zet ze als source 'fixed' in het weekplan
+// en geeft ze daarna als bestaande sessies aan solveWeek, die er net als bij
+// handmatige sessies omheen plant (bezetting, kracht- en legsbudget,
+// TSS-aftrek, fietsplafond via engine.cyclingCeilingForDate).
+const FIXED_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+const FIXED_MODALITIES = ['cycling', 'running', 'strength'];
+const FIXED_SPLITS = ['push', 'pull', 'legs', 'full'];
+const FIXED_ZONES = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
+const FIXED_DURATION_MIN = 10;
+const FIXED_DURATION_MAX = 360;
+const NL_DAY_TO_EN = { maandag: 'monday', dinsdag: 'tuesday', woensdag: 'wednesday', donderdag: 'thursday', vrijdag: 'friday', zaterdag: 'saturday', zondag: 'sunday' };
+const FIXED_ZONE_LABELS = { Z1: 'herstel', Z2: 'duur', Z3: 'tempo', Z4: 'drempel', Z5: 'VO2max' };
+const FIXED_SPLIT_TITLES = { push: 'Kracht push', pull: 'Kracht pull', legs: 'Kracht benen', full: 'Kracht full body' };
+
+function _fixedDay(day) {
+  const d = String(day || '').trim().toLowerCase();
+  if (FIXED_DAYS.includes(d)) return d;
+  return NL_DAY_TO_EN[d] || null;
+}
+
+function _fixedTime(t) {
+  if (typeof t !== 'string') return null;
+  const m = t.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return `${m[1].padStart(2, '0')}:${m[2]}`;
+}
+
+function _fixedDuration(v, fallback) {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n) || n <= 0) return fallback;
+  return Math.min(FIXED_DURATION_MAX, Math.max(FIXED_DURATION_MIN, n));
+}
+
+// Eén invoer naar de vaste-sessievorm, of null als hij niet planbaar is.
+// Leest drie vormen: de nieuwe (modality), de PPL-vinkjes uit Instellingen
+// ({ day: 'monday', type: 'gym', split: 'push' }) en het oude
+// patronenformulier ({ day: 'Donderdag', type: 'Wielrennen (buiten)', duration }).
+// Uit het oude formulier wordt alleen het gekozen type gelezen, nooit de vrije
+// omschrijving; duursessies krijgen dan Z2 en reviewZone, zodat de tab vraagt
+// om de intensiteit te controleren. Zwemmen en Overig plant de solver niet en
+// vallen weg.
+function normalizeFixedSession(p) {
+  if (!p || typeof p !== 'object') return null;
+  const day = _fixedDay(p.day);
+  if (!day) return null;
+
+  let modality = null, split = null, zone = null, reviewZone = false;
+  if (p.modality !== undefined) {
+    modality = FIXED_MODALITIES.includes(p.modality) ? p.modality : null;
+    if (modality === 'strength') split = FIXED_SPLITS.includes(String(p.split || '').toLowerCase()) ? String(p.split).toLowerCase() : null;
+    else zone = FIXED_ZONES.includes(p.zone) ? p.zone : null;
+    reviewZone = !!p.reviewZone && modality !== 'strength';
+  } else if (p.type === 'gym' && p.split) {
+    modality = 'strength';
+    const sp = String(p.split).toLowerCase();
+    split = sp === 'full body' ? 'full' : (FIXED_SPLITS.includes(sp) ? sp : null);
+  } else if (typeof p.type === 'string') {
+    const t = p.type.toLowerCase();
+    const km = t.match(/kracht.*\((push|pull|legs)\)/);
+    if (km) { modality = 'strength'; split = km[1]; }
+    else if (/wielren|fiets/.test(t)) { modality = 'cycling'; zone = 'Z2'; reviewZone = true; }
+    else if (/hardlo/.test(t)) { modality = 'running'; zone = 'Z2'; reviewZone = true; }
+  }
+  if (!modality) return null;
+  if (modality === 'strength' && !split) return null;
+  if (modality !== 'strength' && !zone) return null;
+
+  const out = {
+    id: typeof p.id === 'string' && p.id ? p.id : null,
+    day,
+    modality,
+    duration: _fixedDuration(p.duration, modality === 'strength' ? STRENGTH_SESSION_MIN : 60),
+  };
+  if (split) out.split = split;
+  if (zone) out.zone = zone;
+  const tod = _fixedTime(p.timeOfDay);
+  if (tod) out.timeOfDay = tod;
+  if (reviewZone) out.reviewZone = true;
+  return out;
+}
+
+// Lijst normaliseren: onplanbare invoer valt weg, dubbelingen (zelfde dag,
+// sport, split/zone en tijd, zoals een PPL-vinkje plus hetzelfde oude patroon)
+// worden er één, ids worden deterministisch aangevuld. Gesorteerd op dag en tijd.
+function normalizeFixedSessions(list) {
+  const seen = new Set();
+  const usedIds = new Set();
+  const out = [];
+  for (const raw of Array.isArray(list) ? list : []) {
+    const f = normalizeFixedSession(raw);
+    if (!f) continue;
+    const key = [f.day, f.modality, f.split || f.zone, f.timeOfDay || ''].join(':');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (!f.id || usedIds.has(f.id)) {
+      let id = `fx-${key.replace(/:/g, '-')}`.replace(/-+$/, '');
+      let n = 2;
+      while (usedIds.has(id)) id = `fx-${key.replace(/:/g, '-')}-${n++}`;
+      f.id = id;
+    }
+    usedIds.add(f.id);
+    out.push(f);
+  }
+  const dayIdx = d => FIXED_DAYS.indexOf(d);
+  return out.sort((a, b) => dayIdx(a.day) - dayIdx(b.day) || (a.timeOfDay || '').localeCompare(b.timeOfDay || ''));
+}
+
+function _isoWeekdayName(dateISO) {
+  const dow = new Date(dateToUTCms(dateISO)).getUTCDay(); // 0 = zondag
+  return FIXED_DAYS[(dow + 6) % 7];
+}
+
+function fixedSessionTitle(f) {
+  if (f.modality === 'strength') return FIXED_SPLIT_TITLES[f.split] || `Kracht ${f.split}`;
+  const sport = f.modality === 'running' ? 'Hardlopen' : 'Fietsen';
+  return `${sport} ${FIXED_ZONE_LABELS[f.zone] || ''} ${f.zone}`.replace(/\s+/g, ' ').trim();
+}
+
+// Weekplan-sessie voor één datum. Duursessies krijgen één werkblok op de
+// gekozen gemiddelde zone, zodat targetTSS uit dezelfde IF-tabellen komt als
+// elke andere geplande sessie (ZONE_IF fiets, RUN_ZONE_IF lopen). Kracht houdt
+// targetTSS null: Foster-sRPE en Coggan-TSS worden nooit gesommeerd.
+function buildFixedSession(date, f) {
+  const s = {
+    date,
+    type: f.modality,
+    source: 'fixed',
+    fixedId: f.id,
+    title: fixedSessionTitle(f),
+    duration: f.duration,
+    targetTSS: null,
+  };
+  if (f.timeOfDay) s.timeOfDay = f.timeOfDay;
+  if (f.modality === 'strength') {
+    s.split = f.split;
+  } else {
+    s.blokken = [{ type: 'work', zone: f.zone, duration: f.duration }];
+    s.targetTSS = Math.round(f.modality === 'running'
+      ? calcRunSessionTSS(s.blokken)
+      : calcSessionTSS(s.blokken));
+  }
+  return s;
+}
+
+// Puur. Zet de vaste sessies in de week van monday, alleen op data vanaf
+// vandaag. Eerdere vaste instanties op die data die nog niet uitgevoerd of
+// gemist zijn, worden eerst weggehaald, zodat een gewijzigde of verwijderde
+// vaste sessie direct doorwerkt en opnieuw genereren nooit verdubbelt.
+// Uitgevoerde instanties blijven staan en blokkeren een nieuwe met dezelfde id.
+function applyFixedSessions(weekPlan, fixedSessions, monday, todayISO) {
+  const fixed = normalizeFixedSessions(fixedSessions);
+  const out = { ...(weekPlan || {}) };
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(dateToUTCms(monday) + i * 86400000).toISOString().split('T')[0];
+    if (date < todayISO) continue;
+    const kept = (out[date] || []).filter(s => !(s && s.source === 'fixed' &&
+      s.completionScore === undefined && !s.missed));
+    const weekday = _isoWeekdayName(date);
+    for (const f of fixed) {
+      if (f.day !== weekday) continue;
+      if (kept.some(s => s && s.source === 'fixed' && s.fixedId === f.id)) continue;
+      kept.push(buildFixedSession(date, f));
+    }
+    if (kept.length) out[date] = kept; else delete out[date];
+  }
+  return out;
+}
+
+// Puur. Per vaste fietssessie: botst de gekozen zone met het fietsplafond dat
+// de vaste beensessies opleggen? Plafond uit engine.cyclingCeilingForDate op
+// een referentieweek, inclusief beendagen van de week ervoor (zondag-legs
+// raakt maandag). Hardlopen kent geen plafond in de canon en telt niet mee.
+function fixedSessionConflicts(fixedSessions) {
+  const fixed = normalizeFixedSessions(fixedSessions);
+  const REF_MONDAY = '2024-01-08';
+  const dateFor = (day, weekOffset) => new Date(dateToUTCms(REF_MONDAY) +
+    (FIXED_DAYS.indexOf(day) + 7 * weekOffset) * 86400000).toISOString().split('T')[0];
+  const legsDates = [];
+  for (const f of fixed) {
+    if (f.modality === 'strength' && f.split === 'legs') legsDates.push(dateFor(f.day, -1), dateFor(f.day, 0));
+  }
+  const out = {};
+  for (const f of fixed) {
+    if (f.modality !== 'cycling') continue;
+    const ceiling = cyclingCeilingForDate(dateFor(f.day, 0), legsDates);
+    const zoneNum = Number(String(f.zone).slice(1));
+    if (zoneNum > ceiling.maxZone) out[f.id] = { maxZone: ceiling.maxZone, reason: ceiling.reason };
+  }
+  return out;
+}
+
+// Leesbare regel per vaste sessie voor de AI-prompts (die lazen de oude
+// patronen als JSON). Alleen gestructureerde velden, geen vrije tekst.
+function describeFixedSessions(fixedSessions) {
+  const nl = { monday: 'ma', tuesday: 'di', wednesday: 'wo', thursday: 'do', friday: 'vr', saturday: 'za', sunday: 'zo' };
+  return normalizeFixedSessions(fixedSessions)
+    .map(f => `${nl[f.day]}${f.timeOfDay ? ' ' + f.timeOfDay : ''}: ${fixedSessionTitle(f).toLowerCase()} ${f.duration} min`)
+    .join('; ');
+}
+
 module.exports = {
   buildPlan, zoneWatts, blockTSS, deriveMode,
   calcSessionTSS, calcSessionDuration, calcBlockTSS, calcBlockDuration,
@@ -1597,6 +1801,9 @@ module.exports = {
   plannedRunDistanceM, selectStrengthSplits, summarizeWeek,
   DEFAULT_SLOT_HOUR,
   STRENGTH_SPLIT_ORDER, STRENGTH_SESSION_MIN, RUN_WEEK_GROWTH_CAP,
+  normalizeFixedSession, normalizeFixedSessions, buildFixedSession, applyFixedSessions,
+  fixedSessionConflicts, describeFixedSessions, fixedSessionTitle,
+  FIXED_DAYS, FIXED_MODALITIES, FIXED_SPLITS, FIXED_ZONES,
 };
 
 // ─── Zelftest ────────────────────────────────────────────────────────────────

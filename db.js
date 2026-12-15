@@ -41,6 +41,8 @@ async function initSchema() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS literature JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_skeleton JSONB NOT NULL DEFAULT '{}'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS cp_model JSONB NOT NULL DEFAULT '{}'::jsonb;
+    -- M4b: kopie van de patronen van vóór de migratie naar vaste sessies.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS patterns_legacy JSONB;
 
     CREATE TABLE IF NOT EXISTS activities (
       user_id                 BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -60,6 +62,8 @@ async function initSchema() {
       streams                 JSONB,
       PRIMARY KEY (user_id, strava_id)
     );
+
+    ALTER TABLE activities ADD COLUMN IF NOT EXISTS threshold_peaks JSONB;
 
     CREATE INDEX IF NOT EXISTS idx_activities_user_date ON activities (user_id, start_date);
     CREATE INDEX IF NOT EXISTS idx_activities_user_type ON activities (user_id, type);
@@ -321,6 +325,22 @@ async function initSchema() {
       computed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS idx_proj_user_run ON projections (user_id, plan_run_id);
+
+    -- Coachgesprek (M6b). Een bericht van de atleet of de coach, optioneel met
+    -- een activiteit als onderwerp. proposal is het door de server gevalideerde
+    -- schemavoorstel (coachChat.validateProposal) met status open, toegepast of
+    -- afgewezen; toepassen zelf is M6c.
+    CREATE TABLE IF NOT EXISTS coach_messages (
+      id             BIGSERIAL PRIMARY KEY,
+      user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role           TEXT NOT NULL CHECK (role IN ('user','assistant')),
+      content        TEXT NOT NULL,
+      activity_id    BIGINT,
+      activity_label TEXT,
+      proposal       JSONB,
+      created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_coach_messages_user ON coach_messages (user_id, created_at);
   `);
 }
 
@@ -350,6 +370,31 @@ async function saveUserFields(userId, fields) {
   _defaultUser = null;
 }
 
+// M4b: zet users.patterns (PPL-vinkjes en het oude patronenformulier) om naar
+// vaste sessies. normalize is planner.normalizeFixedSessions (pure functie, hier
+// meegegeven zodat db.js planner niet importeert). Idempotent: alleen rijen
+// waarvan de genormaliseerde vorm verschilt worden geschreven, en de originele
+// lijst gaat eenmalig naar patterns_legacy zodat niets onomkeerbaar verdwijnt.
+async function migrateFixedSessions(normalize) {
+  const { rows } = await query('SELECT id, patterns, patterns_legacy FROM users');
+  let migrated = 0;
+  for (const r of rows) {
+    const before = Array.isArray(r.patterns) ? r.patterns : [];
+    const after = normalize(before);
+    // JSONB slaat sleutels in eigen volgorde op: vergelijk sleutelvolgorde-onafhankelijk.
+    const canon = list => JSON.stringify(list.map(o => (o && typeof o === 'object')
+      ? Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]])) : o));
+    if (canon(before) === canon(after)) continue;
+    await query(
+      'UPDATE users SET patterns = $1, patterns_legacy = COALESCE(patterns_legacy, $2) WHERE id = $3',
+      [JSON.stringify(after), JSON.stringify(before), r.id]
+    );
+    migrated++;
+  }
+  if (migrated) _defaultUser = null;
+  return migrated;
+}
+
 async function getActivities(userId) {
   const { rows } = await query(
     'SELECT * FROM activities WHERE user_id = $1 ORDER BY start_date ASC',
@@ -360,6 +405,7 @@ async function getActivities(userId) {
     if (row.tss !== null) base.tss = row.tss;
     if (row.tss_source !== null) base.tss_source = row.tss_source;
     if (row.mmp !== null) base.mmp = row.mmp;
+    if (row.threshold_peaks != null) base.thresholdPeaks = row.threshold_peaks;
     if (row.streams !== null) base.streams = row.streams;
     return base;
   });
@@ -383,7 +429,7 @@ async function getActivitiesLite(userId) {
   const { rows } = await query(
     `SELECT user_id, strava_id, start_date, type, moving_time,
             average_watts, weighted_average_watts, suffer_score,
-            device_watts, power_source, tss, tss_source, raw, mmp
+            device_watts, power_source, tss, tss_source, raw, mmp, threshold_peaks
        FROM activities WHERE user_id = $1 ORDER BY start_date ASC`,
     [userId]
   );
@@ -392,6 +438,7 @@ async function getActivitiesLite(userId) {
     if (row.tss !== null) base.tss = row.tss;
     if (row.tss_source !== null) base.tss_source = row.tss_source;
     if (row.mmp !== null) base.mmp = row.mmp;
+    if (row.threshold_peaks != null) base.thresholdPeaks = row.threshold_peaks;
     return base;
   });
 }
@@ -942,6 +989,13 @@ async function upsertActivityMMP(userId, stravaId, mmpEntry) {
   );
 }
 
+async function upsertActivityThresholdPeaks(userId, stravaId, peaks) {
+  await query(
+    'UPDATE activities SET threshold_peaks = $3 WHERE user_id = $1 AND strava_id = $2',
+    [userId, stravaId, JSON.stringify(peaks)]
+  );
+}
+
 async function setPrescriptionStatus(id, status) {
   await query(
     'UPDATE training_prescriptions SET status = $2 WHERE id = $1',
@@ -1202,6 +1256,57 @@ async function addToWaitlist({ email, sport, note, source, ipHash }) {
   return { created: rows.length > 0 };
 }
 
+// ── Coachgesprek (M6b) ──────────────────────────────────────────────────────
+function mapCoachMessage(r) {
+  return {
+    id: Number(r.id), role: r.role, content: r.content,
+    activity_id: r.activity_id === null ? null : Number(r.activity_id),
+    activity_label: r.activity_label || null,
+    proposal: r.proposal || null,
+    created_at: r.created_at,
+  };
+}
+const COACH_MSG_COLS = 'id, role, content, activity_id, activity_label, proposal, created_at';
+
+// De laatste `limit` berichten, oudste eerst; met since alleen vanaf dat tijdstip.
+async function getCoachMessages(userId, { since = null, limit = 60 } = {}) {
+  const params = [userId, Math.min(200, Math.max(1, limit))];
+  let where = 'user_id = $1';
+  if (since) { params.push(since); where += ' AND created_at >= $3'; }
+  const { rows } = await query(
+    `SELECT * FROM (SELECT ${COACH_MSG_COLS} FROM coach_messages WHERE ${where}
+       ORDER BY created_at DESC, id DESC LIMIT $2) t ORDER BY created_at ASC, id ASC`,
+    params
+  );
+  return rows.map(mapCoachMessage);
+}
+
+async function insertCoachMessage(userId, m) {
+  const { rows } = await query(
+    `INSERT INTO coach_messages (user_id, role, content, activity_id, activity_label, proposal)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${COACH_MSG_COLS}`,
+    [userId, m.role, m.content, m.activity_id ?? null, m.activity_label ?? null, m.proposal ? JSON.stringify(m.proposal) : null]
+  );
+  return mapCoachMessage(rows[0]);
+}
+
+async function getCoachMessage(userId, id) {
+  const { rows } = await query(`SELECT ${COACH_MSG_COLS} FROM coach_messages WHERE user_id = $1 AND id = $2`, [userId, id]);
+  return rows[0] ? mapCoachMessage(rows[0]) : null;
+}
+
+// Zet de status van een open voorstel; geeft null als het bericht geen open voorstel had.
+async function setCoachProposalStatus(userId, id, status) {
+  const { rows } = await query(
+    `UPDATE coach_messages
+        SET proposal = jsonb_set(proposal, '{status}', to_jsonb($3::text))
+      WHERE user_id = $1 AND id = $2 AND proposal IS NOT NULL AND proposal->>'status' = 'open'
+      RETURNING ${COACH_MSG_COLS}`,
+    [userId, id, status]
+  );
+  return rows[0] ? mapCoachMessage(rows[0]) : null;
+}
+
 async function countWaitlist() {
   const { rows } = await query('SELECT COUNT(*) FROM waitlist', []);
   return parseInt(rows[0].count, 10);
@@ -1275,9 +1380,10 @@ async function integrationStats(userId) {
 }
 
 module.exports = {
+  migrateFixedSessions,
   pool, query, initSchema,
   getUser, saveUserFields,
-  getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP,
+  getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks,
   getWeights, upsertWeight, deleteWeight,
   getDefaultUser, getSleep, getNutrition, getHevyWorkouts, getWeightMap,
   upsertNutrition, deleteNutrition, upsertSleep, upsertHevyWorkout,
@@ -1293,5 +1399,6 @@ module.exports = {
   upsertMesocycle, getMesocycles, getMesocycleForWeek,
   insertReview, getReviews,
   replaceProjections, getProjections,
+  getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
 };

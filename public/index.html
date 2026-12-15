@@ -71,7 +71,7 @@
     <button class="nav-item" data-tab="nutrition" onclick="showTab('nutrition')"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span>Voeding</span></button>
     <button class="nav-item" data-tab="analyse" onclick="showTab('analyse')"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><span>Coach</span></button>
     <button class="nav-item" data-tab="planning" onclick="showTab('planning')"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span>Doelen</span></button>
-    <button class="nav-item" data-tab="voortgang" onclick="showTab('voortgang')"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg><span>Trends</span></button>
+    <button class="nav-item" data-tab="voortgang" onclick="showTab('voortgang')"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg><span>Voortgang</span></button>
   </div>
   <div class="sidebar-bottom">
     <button class="nav-sm" data-tab="instellingen" onclick="showTab('instellingen')"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Instellingen</span></button>
@@ -132,7 +132,7 @@
       <div class="stat"><div class="stat-lbl">CTL<button class="pf-info-btn" data-tip="ctl" aria-label="Uitleg CTL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div><div class="stat-val c-blue" id="sCTL">–</div><div class="stat-sub">fitness 42d</div></div>
       <div class="stat"><div class="stat-lbl">ATL<button class="pf-info-btn" data-tip="atl" aria-label="Uitleg ATL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div><div class="stat-val c-red" id="sATL">–</div><div class="stat-sub">fatigue 7d</div></div>
       <div class="stat"><div class="stat-lbl">ACWR<button class="pf-info-btn" data-tip="acwr" aria-label="Uitleg ACWR"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div><div class="stat-val" id="sACWR">–</div><div class="stat-sub" id="sACWRSub">acute:chronic</div></div>
-      <div class="stat"><div class="stat-lbl">Monotony<button class="pf-info-btn" data-tip="mono" aria-label="Uitleg Monotony"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div><div class="stat-val c-purple" id="sMono">–</div><div class="stat-sub" id="sMonoSub">eentonigheid</div></div>
+      <div class="stat"><div class="stat-lbl">Gewicht</div><div class="stat-val c-green" id="sWeight">–</div><div class="stat-sub" id="sWeightSub">doel: 90-92kg</div></div>
     </div>
 
     <!-- Geplande sessie + belasting -->
@@ -190,12 +190,7 @@
       </div>
     </div>
 
-    <div class="stats-grid">
-      <div class="stat"><div class="stat-lbl">Trainingsmodel<button class="pf-info-btn" data-tip="training_model" aria-label="Uitleg Trainingsmodel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div><div class="stat-val" id="sModel" style="font-size:14px;line-height:1.3">–</div><div class="stat-sub" id="sModelSub">deze week</div></div>
-      <div class="stat"><div class="stat-lbl">Rolling FTP<button class="pf-info-btn" data-tip="rolling_ftp" aria-label="Uitleg Rolling FTP"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div><div class="stat-val c-orange" id="sFTP">–</div><div class="stat-sub">60d window</div><div class="stat-sub" id="sFTPNote" style="font-size:10px;margin-top:2px;line-height:1.3"></div></div>
-      <div class="stat"><div class="stat-lbl">Gewicht</div><div class="stat-val c-green" id="sWeight">–</div><div class="stat-sub" id="sWeightSub">doel: 90-92kg</div></div>
-    </div>
-
+    
     <div class="card" id="sleepInputCard">
       <div class="card-label">Slaap afgelopen nacht<button class="pf-info-btn" data-tip="sleep_debt" aria-label="Uitleg slaapschuld"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div>
       <div style="display:flex;align-items:center;gap:16px;margin-top:10px;flex-wrap:wrap">
@@ -492,189 +487,166 @@
 
   </div>
 
-  <!-- VOORTGANG -->
+  <!-- VOORTGANG (M5: moderne opzet, eerst het antwoord op "word ik fitter?") -->
   <div id="tab-voortgang" class="section hidden">
-    <div class="card">
-      <div class="card-header">
-        <div class="card-label" style="margin:0">Grafieken</div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <select id="chartPeriod" onchange="loadCharts()" style="width:auto;padding:5px 10px;font-size:12px">
-            <option value="90">3 maanden</option>
-            <option value="180">6 maanden</option>
-            <option value="365" selected>1 jaar</option>
-            <option value="9999">Alles</option>
-          </select>
-          <button class="btn btn-ghost btn-sm" onclick="loadCharts()">↻ Laden</button>
-        </div>
+   <div class="pl vg">
+
+    <div class="pl-head">
+      <div>
+        <div class="pl-date" id="vgDate">Voortgang</div>
+        <h1 class="pl-title" id="vgTitle">Voortgang</h1>
+        <div class="pl-sub" id="vgSub">Gegevens laden…</div>
+        <div class="pl-chips" id="vgChips"></div>
       </div>
-      <div id="chartsMsg" class="alert alert-info" style="font-size:12px">Klik op "Laden" om grafieken te genereren.</div>
+      <!-- Prognosekaart (CTL volgens plan) komt in stap 3 zodra de engine projectCTL levert -->
+      <div class="pf-tile pl-why hidden" id="vgWhy"></div>
     </div>
 
-    <div id="chartsContainer" class="hidden" style="display:flex;flex-direction:column;gap:12px">
-
-      <div id="trendNav" class="pf-trend-nav">
-        <button class="pf-trend-pill active" data-seg="vermogen" onclick="switchTrendSeg('vermogen')">Vermogen</button>
-        <button class="pf-trend-pill" data-seg="belasting" onclick="switchTrendSeg('belasting')">Belasting</button>
-        <button class="pf-trend-pill" data-seg="kracht" onclick="switchTrendSeg('kracht')">Kracht</button>
-        <button class="pf-trend-pill" data-seg="herstel" onclick="switchTrendSeg('herstel')">Herstel</button>
-        <button class="pf-trend-pill" data-seg="lichaam" onclick="switchTrendSeg('lichaam')">Lichaam</button>
-      </div>
-
-      <div class="pf-trendseg" data-seg="vermogen">
-
-      <div class="card">
-        <div class="card-label">Gemiddeld vermogen per maand (W) — onbetrouwbare periode uitgesloten<button class="pf-info-btn" data-tip="monthly_avg_power" aria-label="Uitleg gem. maandvermogen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div>
-        <canvas id="chartPower" height="80"></canvas>
-      </div>
-
-        <div class="pf-trendseg-2col">
-      <div class="card">
-        <div class="card-label">FTP-verloop over tijd (W)</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">Rolling FTP (60-daags venster, top-20min × 0,95) wekelijks gesampled over de volledige geschiedenis.</div>
-        <div id="ftpTrendContainer"></div>
-      </div>
-      <div class="card">
-        <div class="card-label">Kritiek vermogen &amp; W'-evolutie</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">CP (linkeras, W) en W' (rechteras, kJ) per maand, elk uit een 90-daags venster · Gaten = onvoldoende meetpunten voor een fit.</div>
-        <div id="cpTrendContainer"></div>
-      </div>
-        </div>
-
-      <div class="card">
-        <div class="card-label">Vermogensduurcurve (MMP)</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">Beste gemiddeld vermogen per tijdvenster · Oranje = laatste 30 dagen · Grijs = 31–90 dagen geleden</div>
-        <button class="btn btn-sm" id="btnMmpBatch" onclick="runMmpBatch()">MMP berekenen (volledige history)</button>
-        <div id="mmpBatchStatus" style="font-size:11px;color:var(--muted);margin-top:6px"></div>
-        <div id="mmpCurveContainer" style="margin-top:14px"></div>
-      </div>
-
-        <div class="pf-trendseg-2col">
-      <div class="card" id="powerProfileCard">
-        <div class="card-label">Vermogensprofiel — Coggan-categorieën</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">Alleen ritten met vermogensmeter · Beste all-time per duur · Niveau 0–8 (Cat 5 → Wereldklasse)</div>
-        <div id="powerProfileContainer"></div>
-      </div>
-      <div class="card">
-        <div class="card-label">All-time persoonlijke records — beste gemeten vermogen per duur</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">Hoogste ooit gemeten gemiddeld vermogen per tijdvenster over de volledige historie. Alleen vermogensmeter-ritten. W/kg met gewicht-op-datum. Klik een record om naar de rit te gaan.</div>
-        <div id="allTimePrContainer"></div>
-      </div>
-        </div>
-
-      <div class="card">
-        <div class="card-label">Aerobe efficiëntie<button class="pf-info-btn" data-tip="aerobic_efficiency" aria-label="Uitleg aerobe efficiëntie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">Vermogensmeter-ritten: W/bpm · Geschatte-vermogen-ritten: km·h⁻¹/bpm · Stijging = betere aerobe basis.</div>
-        <div id="aeroEff"></div>
-      </div>
-
-      </div>
-
-      <div class="pf-trendseg" data-seg="belasting" style="display:none">
-
-      <div class="card">
-        <div class="card-label">Trainingsbelasting — ATL / CTL / TSB (120 dagen)</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:8px">ATL = acuut (7d gem.) · CTL = chronisch (42d gem.) · TSB = form (CTL−ATL)</div>
-        <canvas id="chartLoad" height="90"></canvas>
-      </div>
-
-      <div class="card">
-        <div class="card-label">Trainingsmodel per week — Seiler-classificatie</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">Gedetecteerd verdelingsmodel per week: polarized (blauw), pyramidal (groen), threshold-heavy (oranje), volume-only (lichtblauw), gemengd (grijs). Zelfde deterministische classificatie als de Week-tab, dus de trend is correct zolang de Week-MODEL-tegel dat op productie is.</div>
-        <canvas id="chartZoneModel" height="80"></canvas>
-      </div>
-
-      <div class="card">
-        <div class="card-label">Zone-verdeling per week — % tijd</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">Aandeel trainingstijd per intensiteitszone per week over de laatste 26 weken. Laag = Z1 tot Z2, Midden = Z3 inclusief sweetspot tot 0,91 FTP, Hoog = Z4 en hoger. Alleen fiets- en hardloopsessies.</div>
-        <canvas id="chartZoneMix" height="80"></canvas>
-      </div>
-
-        <div class="pf-trendseg-2col">
-      <div class="card">
-        <div class="card-label">Wekelijks trainingsvolume (uren)</div>
-        <canvas id="chartVolume" height="80"></canvas>
-      </div>
-      <div class="card">
-        <div class="card-label">Volume per discipline — uren per week</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;line-height:1.6">Gestapelde uren per week: fiets, hardlopen, kracht en overig. Krachtvolume telt alleen Strava-gelogde krachtsessies, dus Hevy-only-sessies zonder gekoppelde activiteit ontbreken hier.</div>
-        <canvas id="chartDiscipline" height="80"></canvas>
-      </div>
-        </div>
-
-      </div>
-
-      <div class="pf-trendseg" data-seg="kracht" style="display:none">
-
-      <div class="card">
-        <div class="card-label">Krachtvolume per spiergroep — wekelijkse tonnage (26 weken)</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">Gestapelde tonnage (kg × reps) per spiergroep · onderlichaam, push, pull, core en overige oefeningen · totaal per week in de tooltip.</div>
-        <div id="strengthMuscleContainer"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-label">e1RM-progressie per oefening</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">Geschatte 1RM (Epley: kg × (1 + reps/30), beste set per sessie) voor de hoofdliften · klik een oefening om die lijn te tonen of te verbergen · alleen oefeningen met minimaal 3 sessies in 26 weken.</div>
-        <div id="strengthE1rmContainer"></div>
-      </div>
-
-      </div>
-
-      <div class="pf-trendseg" data-seg="herstel" style="display:none">
-
-      <div class="card">
-        <div class="card-label">Slaap over tijd (uren)</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:8px;line-height:1.6">Slaapduur per nacht met 7-daags voortschrijdend gemiddelde. Aanbevolen bandbreedte 7 tot 9 uur voor herstel bij concurrent training.</div>
-        <canvas id="chartSleep" height="80"></canvas>
-      </div>
-
-      <div class="card">
-        <div class="card-label">Plan versus uitkomst — wekelijkse compliance</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">Voltooide, gemiste en ongeplande sessies per week, plus de gemiddelde TSS-afwijking van voorgeschreven sessies. Voedt de personalisatie van de plannerparameters zodra genoeg sessies zijn vastgelegd.</div>
-        <div id="complianceContainer"></div>
-      </div>
-
-      </div>
-
-      <div class="pf-trendseg" data-seg="lichaam" style="display:none">
-
-      <div class="card">
-        <div class="card-label">Gewicht over tijd (kg)</div>
-        <canvas id="chartWeight" height="80"></canvas>
-      </div>
-
-      <div class="card">
-        <div class="card-label">Voeding — calorieën & eiwit per dag</div>
-        <canvas id="chartNutr" height="80"></canvas>
-      </div>
-
-      </div>
-
+    <div class="pl-kpis" id="vgKpis">
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
     </div>
 
-    <!-- AI: TRENDS -->
-    <div class="insight-card">
-      <div class="insight-header">
-        <div class="insight-label">📈 Trendanalyse</div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span class="insight-meta" id="insight-meta-trends"></span>
-          <button class="btn btn-ghost btn-sm" onclick="loadInsight('trends',true)" style="font-size:11px;padding:3px 9px">↻</button>
-        </div>
-      </div>
-      <div class="insight-text" id="insight-text-trends"><div class="insight-loading">AI-inzicht laden...</div></div>
+    <div class="vg-segs" role="group" aria-label="Segment" id="vgSegs">
+      <button type="button" class="vg-seg" data-seg="fiets" aria-pressed="true" onclick="switchTrendSeg('fiets')">Fiets</button>
+      <button type="button" class="vg-seg" data-seg="kracht" aria-pressed="false" onclick="switchTrendSeg('kracht')">Kracht</button>
+      <button type="button" class="vg-seg" data-seg="belasting" aria-pressed="false" onclick="switchTrendSeg('belasting')">Belasting</button>
+      <button type="button" class="vg-seg" data-seg="lichaam" aria-pressed="false" onclick="switchTrendSeg('lichaam')">Lichaam</button>
     </div>
 
-    <!-- AI: PROGNOSE -->
-    <div class="insight-card">
-      <div class="insight-header">
-        <div class="insight-label">🔮 12-weken prognose</div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span class="insight-meta" id="insight-meta-voorspelling"></span>
-          <button class="btn btn-ghost btn-sm" onclick="loadInsight('voorspelling',true)" style="font-size:11px;padding:3px 9px">↻ Herbereken</button>
+    <!-- Fiets -->
+    <div class="pl-grid vg-pane" data-seg="fiets">
+      <div class="pl-main">
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">FTP-verloop</h2><span>FTP per week, met CP. Klik op een punt voor de rit die de FTP bepaalde.</span></div><div class="vg-segs vg-segs--sm" data-period="ftp"></div></div>
+          <svg class="pl-chart" data-vg="ftp" role="img" aria-label="Lijngrafiek met je FTP per week en je critical power"></svg>
+        </section>
+        <div class="vg-two">
+          <section class="pf-tile">
+            <div class="pl-tile-h"><h2 class="pf-tile__title">Vermogenscurve</h2><span>beste W per duur</span></div>
+            <svg class="pl-chart" data-vg="mmp" role="img" aria-label="Vermogenscurve van de laatste 30 dagen tegen 31 tot 90 dagen geleden"></svg>
+            <div class="pl-legend"><span><i style="background:var(--accent)"></i>Laatste 30 d</span><span><i style="background:var(--subtle)"></i>31 tot 90 d</span></div>
+            <div class="vg-mmp-empty hidden" id="vgMmpEmpty">
+              <p class="pl-note" id="vgMmpEmptyText"></p>
+              <div class="pl-acts"><button type="button" class="pf-btn-text" id="btnMmpBatch" onclick="runMmpBatch()">MMP berekenen</button></div>
+              <p class="pl-note" id="mmpBatchStatus"></p>
+            </div>
+          </section>
+          <section class="pf-tile">
+            <div class="pl-tile-h"><h2 class="pf-tile__title">Aerobe efficiëntie</h2><span>alleen met vermogensmeter</span></div>
+            <div class="vg-trend" id="vgEfTrend"></div>
+            <svg class="pl-chart" data-vg="ef" role="img" aria-label="Aerobe efficiëntie in watt per hartslag per rit, met 28-daags gemiddelde"></svg>
+          </section>
         </div>
       </div>
-      <div class="insight-text" id="insight-text-voorspelling"><div class="insight-loading">AI-inzicht laden...</div></div>
+      <aside class="pl-rail">
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Vermogensprofiel</h2><span>all-time, met W/kg</span></div>
+          <div id="vgProfile"><span class="pf-skel" style="height:120px"></span></div>
+        </section>
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Gewicht</h2><span>basis voor W/kg</span></div>
+          <div class="vg-trend" id="vgWtTrend"></div>
+          <svg class="pl-chart" data-vg="wtspark" role="img" aria-label="Gewicht over de laatste 90 dagen"></svg>
+          <p class="pl-note">Volledige grafiek onder Lichaam. Loggen via Vandaag.</p>
+        </section>
+        <section class="pf-tile vg-coach">
+          <div class="pf-label">Trendanalyse</div>
+          <div class="vg-coach-body"><div id="insight-text-trends"><div class="insight-loading">AI-inzicht laden...</div></div></div>
+          <small>Tekst door de AI, cijfers door de engine<span class="vg-coach-meta" id="insight-meta-trends"></span></small>
+          <div class="vg-coach-acts">
+            <button type="button" class="pf-btn-text" onclick="vgOpenCoach()">Volledige analyse</button>
+            <button type="button" class="pf-btn-text" onclick="loadInsight('trends',true)">Vernieuwen</button>
+          </div>
+        </section>
+      </aside>
     </div>
 
+    <!-- Kracht -->
+    <div class="pl-grid vg-pane hidden" data-seg="kracht">
+      <div class="pl-main">
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">e1RM per hoofdlift</h2><span>geschatte 1RM (Epley), beste set per sessie, laatste 26 weken</span></div></div>
+          <svg class="pl-chart" data-vg="e1rm" role="img" aria-label="Lijngrafiek met de geschatte 1RM per hoofdlift"></svg>
+          <p class="pl-note" id="vgE1rmNote"></p>
+        </section>
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Tonnage per spiergroep</h2><span>kg × herhalingen per week</span></div>
+          <svg class="pl-chart" data-vg="tonnage" role="img" aria-label="Gestapelde staven met de wekelijkse tonnage per spiergroep"></svg>
+          <div class="pl-legend" id="vgTonLegend"></div>
+        </section>
+      </div>
+      <aside class="pl-rail">
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Hoofdliften</h2><span>klik om te tonen of te verbergen</span></div>
+          <div id="vgLifts"><span class="pf-skel" style="height:120px"></span></div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- Belasting -->
+    <div class="pl-grid vg-pane hidden" data-seg="belasting">
+      <div class="pl-main">
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Fitheid, vermoeidheid en vorm</h2><span>CTL en ATL per dag, alleen duurtraining</span></div><div class="vg-segs vg-segs--sm" data-period="pmc"></div></div>
+          <svg class="pl-chart" data-vg="pmc" role="img" aria-label="Lijngrafiek met je fitheid (CTL) en vermoeidheid (ATL)"></svg>
+          <div class="pl-legend"><span><i style="background:var(--chart-hr)"></i>Vermoeidheid (ATL)</span></div>
+        </section>
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Volume per discipline</h2><span>uren, verdeeld over fiets, loop, kracht en overig</span></div>
+            <div class="vg-segs vg-segs--sm" role="group" aria-label="Weergave" id="vgVolView">
+              <button type="button" class="vg-seg" data-view="week" aria-pressed="false" onclick="vgSetVolView('week')">Week</button>
+              <button type="button" class="vg-seg" data-view="maand" aria-pressed="true" onclick="vgSetVolView('maand')">Maand</button>
+            </div>
+          </div>
+          <div id="vgVolMonth" class="vg-tbl-wrap"></div>
+          <svg class="pl-chart hidden" data-vg="volweek" role="img" aria-label="Gestapelde staven met uren per week per discipline"></svg>
+          <div class="pl-legend"><span><i style="background:var(--accent2)"></i>Fiets</span><span><i style="background:var(--chart-hr)"></i>Loop</span><span><i style="background:var(--chart-cad)"></i>Kracht</span><span><i style="background:var(--chart-alt)"></i>Overig</span></div>
+        </section>
+      </div>
+      <aside class="pl-rail">
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Deze week</h2><span>afgelopen 7 dagen</span></div>
+          <div id="vgWeekLoad"></div>
+        </section>
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Trainingsmodel</h2><span>per week, Seiler</span></div>
+          <div class="vg-wkm" id="vgModels"></div>
+          <div id="vgModelMix"></div>
+          <p class="pl-note">Pol = gepolariseerd, Pyr = piramidaal, Thr = drempelzwaar, Vol = alleen volume, Gem = gemengd. Dezelfde indeling als op Week.</p>
+        </section>
+      </aside>
+    </div>
+
+    <!-- Lichaam -->
+    <div class="pl-grid vg-pane hidden" data-seg="lichaam">
+      <div class="pl-main">
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Gewicht</h2><span>per weging</span></div><div class="vg-segs vg-segs--sm" data-period="wt"></div></div>
+          <svg class="pl-chart" data-vg="wt" role="img" aria-label="Lijngrafiek met je gewicht over tijd"></svg>
+        </section>
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Slaap</h2><span>uren per nacht, met 7-daags gemiddelde, laatste 90 dagen</span></div>
+          <svg class="pl-chart" data-vg="sleep" role="img" aria-label="Staven met slaapuren per nacht en een lijn met het 7-daags gemiddelde"></svg>
+          <p class="pl-note">De band markeert 7 tot 9 uur, de aanbevolen slaapduur bij concurrent training.</p>
+        </section>
+      </div>
+      <aside class="pl-rail">
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Gewicht nu</h2><span>laatste weging</span></div>
+          <div id="vgBody"></div>
+        </section>
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Slaap gemiddeld</h2><span>gelogde nachten</span></div>
+          <div id="vgSleepSum"></div>
+          <p class="pl-note">Loggen via Vandaag.</p>
+        </section>
+      </aside>
+    </div>
+
+   </div>
   </div>
 
   <!-- PLANNING / DOELEN (M4: verdict-first, moderne opzet) -->
@@ -767,23 +739,33 @@
         </section>
 
         <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Vaste patronen<button class="pf-info-btn" data-tip="weekly_patterns" aria-label="Uitleg wekelijkse patronen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></h2><span>nu alleen voor de coach</span></div>
-          <div id="patternsList"></div>
-          <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="togglePatternForm()">Patroon toevoegen</button></div>
-          <div id="patternForm" class="pl-edit hidden">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Vaste sessies<button class="pf-info-btn" data-tip="weekly_patterns" aria-label="Uitleg vaste sessies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></h2><span>planner plant eromheen</span></div>
+          <div id="fixedList"></div>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft" id="btnFixedAdd" onclick="openFixedForm()">Vaste sessie toevoegen</button></div>
+          <div id="fixedForm" class="pl-edit hidden">
             <div class="form-grid">
-              <div class="fg"><label for="npDay">Dag</label>
-                <select id="npDay"><option>Maandag</option><option>Dinsdag</option><option>Woensdag</option><option>Donderdag</option><option>Vrijdag</option><option>Zaterdag</option><option>Zondag</option></select>
+              <div class="fg"><label for="fxDay">Dag</label>
+                <select id="fxDay"><option value="monday">Maandag</option><option value="tuesday">Dinsdag</option><option value="wednesday">Woensdag</option><option value="thursday">Donderdag</option><option value="friday">Vrijdag</option><option value="saturday">Zaterdag</option><option value="sunday">Zondag</option></select>
               </div>
-              <div class="fg"><label for="npType">Type</label>
-                <select id="npType"><option>Wielrennen (buiten)</option><option>Wielrennen (trainer)</option><option>Hardlopen</option><option>Krachttraining (Push)</option><option>Krachttraining (Pull)</option><option>Krachttraining (Legs)</option><option>Zwemmen</option><option>Overig</option></select>
+              <div class="fg"><label for="fxModality">Sport</label>
+                <select id="fxModality" onchange="syncFixedForm()"><option value="cycling">Fietsen</option><option value="running">Hardlopen</option><option value="strength">Kracht</option></select>
               </div>
-              <div class="fg full"><label for="npDesc">Beschrijving</label><input type="text" id="npDesc" placeholder="Bijv. maximale blokken, PPL Pull dag"></div>
-              <div class="fg"><label for="npDur">Duur (min)</label><input type="number" id="npDur" value="60"></div>
+              <div class="fg" id="fxSplitWrap"><label for="fxSplit">Split</label>
+                <select id="fxSplit"><option value="push">Push</option><option value="pull">Pull</option><option value="legs">Legs</option><option value="full">Full body</option></select>
+              </div>
+              <div class="fg" id="fxZoneWrap"><label for="fxZone">Gemiddelde intensiteit</label>
+                <select id="fxZone"><option value="Z1">Z1 herstel</option><option value="Z2" selected>Z2 duur</option><option value="Z3">Z3 tempo</option><option value="Z4">Z4 drempel</option><option value="Z5">Z5 VO2max</option></select>
+              </div>
+              <div class="fg"><label for="fxDur">Duur (min)</label><input type="number" id="fxDur" min="10" max="360" step="5" value="60"></div>
+              <div class="fg"><label for="fxTime">Tijd (optioneel)</label>
+                <select id="fxTime"><option value="">Geen vaste tijd</option></select>
+              </div>
             </div>
-            <div style="display:flex;gap:8px;margin-top:10px">
-              <button class="btn btn-primary btn-sm" onclick="addPattern()">Toevoegen</button>
-              <button class="btn btn-secondary btn-sm" onclick="togglePatternForm()">Annuleren</button>
+            <div id="fxMsg" class="pl-note" role="status"></div>
+            <div class="pl-acts">
+              <button type="button" class="btn btn-primary btn-sm" id="btnFixedSave" onclick="saveFixedForm()">Opslaan</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="closeFixedForm()">Annuleren</button>
+              <button type="button" class="pf-btn-text hidden" id="btnFixedDel" onclick="removeFixedSession()">Verwijderen</button>
             </div>
           </div>
         </section>
@@ -874,69 +856,13 @@
       </aside>
     </div>
 
-    <section class="pf-tile">
-      <details class="pl-ctx">
-        <summary><span class="pf-tile__title">PPL-patroon <span class="st-sum-sub">krachtdagen voor de concurrent-trainingsregels</span></span></summary>
-        <div style="margin-top:8px">
-        <div style="overflow-x:auto">
-        <table style="width:100%;border-collapse:collapse;font-size:12px">
-          <thead>
-            <tr>
-              <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600;min-width:50px">Split</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Ma</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Di</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Wo</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Do</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Vr</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Za</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Zo</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td style="padding:6px 8px;font-weight:600">Push</td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-monday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-tuesday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-wednesday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-thursday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-friday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-saturday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-sunday"></td>
-            </tr>
-            <tr>
-              <td style="padding:6px 8px;font-weight:600">Pull</td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-monday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-tuesday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-wednesday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-thursday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-friday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-saturday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-sunday"></td>
-            </tr>
-            <tr>
-              <td style="padding:6px 8px;font-weight:600">Legs</td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-monday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-tuesday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-wednesday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-thursday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-friday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-saturday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-sunday"></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-        </div>
-        <button class="btn btn-primary mt-3 btn-sm" onclick="savePplPattern()" id="btnSavePpl">Opslaan</button>
-      </details>
-    </section>
-
     <div class="st-scrim" id="stScrim" onclick="closeStSheet()"></div>
     <aside class="st-sheet" id="stSheet" role="dialog" aria-modal="true" aria-labelledby="stSheetTitle">
       <div class="pl-tile-h"><h2 class="pf-tile__title" id="stSheetTitle">Wijzigen</h2><button type="button" class="pf-btn-text" onclick="closeStSheet()">Sluiten</button></div>
 
       <div class="st-sec" data-sec="drempels">
-        <div class="fg"><label for="setting-lthr">LTHR (bpm)</label><input type="number" id="setting-lthr" min="100" max="220" step="1" placeholder="bijv. 172"><small>Gemiddelde hartslag over de laatste 20 min van een maximale inspanning van 30 min. Nodig voor hartslagzones en hrTSS.</small></div>
+        <div class="fg"><label for="setting-lthr">LTHR fiets (bpm)</label><input type="number" id="setting-lthr" min="100" max="220" step="1" placeholder="bijv. 168"><small>Gemiddelde hartslag over de laatste 20 min van een solo tijdrit van 30 min op de fiets. Nodig voor fietshartslagzones en hrTSS.</small></div>
+        <div class="fg"><label for="setting-lthr-run">LTHR hardlopen (bpm)</label><input type="number" id="setting-lthr-run" min="100" max="220" step="1" placeholder="bijv. 174"><small>Zelfde test, lopend. Ligt meestal enkele slagen hoger dan op de fiets; de twee zijn niet uitwisselbaar.</small></div>
         <div class="fg"><label for="sThresholdPace">Drempeltempo (mm:ss per km)</label><input type="text" id="sThresholdPace" placeholder="bijv. 4:45"><small>Leeg laten wist de waarde. Bereik 2:30 tot 10:00 per km.</small></div>
         <div class="fg"><label for="sFtp">FTP-terugval (W)</label><input type="number" id="sFtp" placeholder="280"><small id="stFtpHint">Alleen gebruikt zonder rit met vermogensmeter in de afgelopen 60 dagen.</small></div>
         <div class="fg"><label for="sHrMax">Max hartslag (bpm)</label><input type="number" id="sHrMax" placeholder=""><small id="stHrMaxHint">Terugval voor zoneclassificatie als vermogen en LTHR ontbreken.</small></div>
@@ -1006,10 +932,16 @@
         <section class="pf-tile" aria-labelledby="coReportH">
           <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="coReportH">Coach</h2><span id="coReportMeta"></span></div>
           <div id="coReport"><span class="pf-skel" style="height:56px"></span></div>
-          <div class="co-note">
-            <label for="analyseNote" class="pf-label">Notitie voor de coach</label>
-            <textarea id="analyseNote" rows="2" placeholder="Bijvoorbeeld: rechterknie doet pijn, of: donderdag kan ik maar een uur"></textarea>
-            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="runAnalysis()" id="btnAnalyse">Meenemen in rapport</button></div>
+          <!-- Gesprek (M6b): vraag of notitie, coach antwoordt en kan een schemawijziging voorstellen -->
+          <div class="co-chat" id="coChat" aria-labelledby="coChatH">
+            <div class="pl-tile-h co-chat-h"><h3 id="coChatH">Gesprek</h3><span>bewaard per week</span></div>
+            <div class="co-ctx hidden" id="coCtx"></div>
+            <div class="co-log" id="coLog" role="log" aria-live="polite" aria-label="Gesprek met de coach"></div>
+            <div class="co-starters" id="coStarters"></div>
+            <form class="co-composer" id="coComposer" onsubmit="sendCoachMessage(event)">
+              <textarea id="coInput" rows="1" aria-label="Vraag of notitie voor de coach" placeholder="Vraag iets of vertel hoe het gaat"></textarea>
+              <button type="submit" class="pf-btn-soft pf-btn-soft--primary" id="coSend">Stuur</button>
+            </form>
           </div>
         </section>
       </div>
@@ -1124,7 +1056,7 @@
   <button class="bn-item" data-tab="activiteiten" onclick="showTab('activiteiten')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg><span class="bn-lbl">Activiteiten</span></button>
   <button class="bn-item" data-tab="nutrition" onclick="showTab('nutrition')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span class="bn-lbl">Voeding</span></button>
   <button class="bn-item" data-tab="analyse" onclick="showTab('analyse')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><span class="bn-lbl">Coach</span></button>
-  <button class="bn-item" data-tab="voortgang" onclick="showTab('voortgang')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg><span class="bn-lbl">Trends</span></button>
+  <button class="bn-item" data-tab="voortgang" onclick="showTab('voortgang')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg><span class="bn-lbl">Voortgang</span></button>
 </nav>
 </body>
 </html>
