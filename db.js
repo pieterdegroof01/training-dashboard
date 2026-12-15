@@ -321,6 +321,22 @@ async function initSchema() {
       computed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS idx_proj_user_run ON projections (user_id, plan_run_id);
+
+    -- Coachgesprek (M6b). Een bericht van de atleet of de coach, optioneel met
+    -- een activiteit als onderwerp. proposal is het door de server gevalideerde
+    -- schemavoorstel (coachChat.validateProposal) met status open, toegepast of
+    -- afgewezen; toepassen zelf is M6c.
+    CREATE TABLE IF NOT EXISTS coach_messages (
+      id             BIGSERIAL PRIMARY KEY,
+      user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role           TEXT NOT NULL CHECK (role IN ('user','assistant')),
+      content        TEXT NOT NULL,
+      activity_id    BIGINT,
+      activity_label TEXT,
+      proposal       JSONB,
+      created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_coach_messages_user ON coach_messages (user_id, created_at);
   `);
 }
 
@@ -1180,6 +1196,57 @@ async function addToWaitlist({ email, sport, note, source, ipHash }) {
   return { created: rows.length > 0 };
 }
 
+// ── Coachgesprek (M6b) ──────────────────────────────────────────────────────
+function mapCoachMessage(r) {
+  return {
+    id: Number(r.id), role: r.role, content: r.content,
+    activity_id: r.activity_id === null ? null : Number(r.activity_id),
+    activity_label: r.activity_label || null,
+    proposal: r.proposal || null,
+    created_at: r.created_at,
+  };
+}
+const COACH_MSG_COLS = 'id, role, content, activity_id, activity_label, proposal, created_at';
+
+// De laatste `limit` berichten, oudste eerst; met since alleen vanaf dat tijdstip.
+async function getCoachMessages(userId, { since = null, limit = 60 } = {}) {
+  const params = [userId, Math.min(200, Math.max(1, limit))];
+  let where = 'user_id = $1';
+  if (since) { params.push(since); where += ' AND created_at >= $3'; }
+  const { rows } = await query(
+    `SELECT * FROM (SELECT ${COACH_MSG_COLS} FROM coach_messages WHERE ${where}
+       ORDER BY created_at DESC, id DESC LIMIT $2) t ORDER BY created_at ASC, id ASC`,
+    params
+  );
+  return rows.map(mapCoachMessage);
+}
+
+async function insertCoachMessage(userId, m) {
+  const { rows } = await query(
+    `INSERT INTO coach_messages (user_id, role, content, activity_id, activity_label, proposal)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${COACH_MSG_COLS}`,
+    [userId, m.role, m.content, m.activity_id ?? null, m.activity_label ?? null, m.proposal ? JSON.stringify(m.proposal) : null]
+  );
+  return mapCoachMessage(rows[0]);
+}
+
+async function getCoachMessage(userId, id) {
+  const { rows } = await query(`SELECT ${COACH_MSG_COLS} FROM coach_messages WHERE user_id = $1 AND id = $2`, [userId, id]);
+  return rows[0] ? mapCoachMessage(rows[0]) : null;
+}
+
+// Zet de status van een open voorstel; geeft null als het bericht geen open voorstel had.
+async function setCoachProposalStatus(userId, id, status) {
+  const { rows } = await query(
+    `UPDATE coach_messages
+        SET proposal = jsonb_set(proposal, '{status}', to_jsonb($3::text))
+      WHERE user_id = $1 AND id = $2 AND proposal IS NOT NULL AND proposal->>'status' = 'open'
+      RETURNING ${COACH_MSG_COLS}`,
+    [userId, id, status]
+  );
+  return rows[0] ? mapCoachMessage(rows[0]) : null;
+}
+
 async function countWaitlist() {
   const { rows } = await query('SELECT COUNT(*) FROM waitlist', []);
   return parseInt(rows[0].count, 10);
@@ -1271,5 +1338,6 @@ module.exports = {
   upsertMesocycle, getMesocycles, getMesocycleForWeek,
   insertReview, getReviews,
   replaceProjections, getProjections,
+  getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
 };

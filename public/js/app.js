@@ -1753,7 +1753,8 @@ async function saveQuick() {
     document.getElementById('sWeight').textContent = `${w}kg`;
   }
   if (Object.keys(updates).length) await saveDataPartial(updates);
-  if (note) document.getElementById('analyseNote').value = note;
+  const coIn = document.getElementById('coInput');
+  if (note && coIn) coIn.value = note;
   const b = document.getElementById('btnQSave');
   b.textContent='✓ Opgeslagen'; b.className='btn btn-success';
   setTimeout(()=>{b.textContent='Opslaan';b.className='btn btn-primary';},2000);
@@ -2065,8 +2066,8 @@ async function renderCoachTab() {
   if (!d.fresh && d.hasApiKey) generateCoachReport('');
   if (!d.hasApiKey && !d.report) {
     document.getElementById('coReport').innerHTML = '<p class="pl-empty">Geen Anthropic-sleutel ingesteld. De berekende cijfers hierboven werken wel.</p>';
-    document.getElementById('btnAnalyse').disabled = true;
   }
+  loadCoachChat();
 }
 
 function _coRich(text) {
@@ -2099,8 +2100,6 @@ function renderCoachReport(report, ts, reason, stale) {
 async function generateCoachReport(note) {
   if (_coGenerating) return;
   _coGenerating = true;
-  const btn = document.getElementById('btnAnalyse');
-  btn.disabled = true; btn.textContent = 'Coach schrijft…';
   if (!_coData?.report) renderCoachReport(null, null, null, true);
   else document.getElementById('coReportMeta').textContent = 'wordt bijgewerkt…';
   try {
@@ -2111,7 +2110,6 @@ async function generateCoachReport(note) {
     if (_coData) Object.assign(_coData, { report: r.report, reportTs: r.reportTs, reportReason: r.reportReason, fresh: true });
     _coGenerating = false;
     renderCoachReport(r.report, r.reportTs, r.reportReason, false);
-    if (note) document.getElementById('analyseNote').value = '';
   } catch (e) {
     _coGenerating = false;
     if (_coData?.report) renderCoachReport(_coData.report, _coData.reportTs, _coData.reportReason, false);
@@ -2119,14 +2117,171 @@ async function generateCoachReport(note) {
     document.getElementById('coReportMeta').innerHTML = '<span role="alert" style="color:var(--red)">' + _plEsc(e.message) + '</span>';
   } finally {
     _coGenerating = false;
-    btn.disabled = false; btn.textContent = 'Meenemen in rapport';
   }
 }
 
-function runAnalysis() {
-  const note = document.getElementById('analyseNote').value.trim();
-  if (!note) { document.getElementById('analyseNote').focus(); return; }
-  generateCoachReport(note);
+// ── Coachgesprek (M6b) ──────────────────────────────────────────────────────
+// Berichten staan in coach_messages (GET/POST /api/coach/chat). Een activiteit
+// als onderwerp komt binnen via /coach?activiteit=ID ("Verdiep in Coach").
+// Een voorstel van de coach is al door de server gevalideerd tegen het
+// weekplan; de kaart toont alleen wat de server teruggeeft, nooit eigen cijfers.
+let _coTopicId = null;
+let _coChat = { messages: [], topic: null, starters: [], sending: false, hasApiKey: true };
+const CO_DAY = ['Zo','Ma','Di','Wo','Do','Vr','Za'];
+
+async function loadCoachChat() {
+  try {
+    const q = _coTopicId ? '?activity=' + encodeURIComponent(_coTopicId) : '';
+    const r = await api('/api/coach/chat' + q);
+    _coChat = { ..._coChat, messages: r.messages || [], topic: r.topic || null, starters: r.starters || [], hasApiKey: r.hasApiKey };
+    if (_coTopicId && !r.topic) _coTopicId = null;
+  } catch (e) {
+    console.error('[coach chat]', e);
+  }
+  renderCoachChat();
+  const input = document.getElementById('coInput');
+  if (input && !input.dataset.bound) {
+    input.dataset.bound = '1';
+    input.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); sendCoachMessage(); }
+    });
+    input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 160) + 'px'; });
+  }
+}
+
+function clearCoachTopic() {
+  _coTopicId = null;
+  _coChat.topic = null;
+  if (location.search) history.replaceState(null, '', location.pathname);
+  renderCoachChat();
+  loadCoachChat();
+}
+
+function _coParas(text) {
+  return String(text || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
+    .map(p => '<p>' + _coRich(p).replace(/\n/g, '<br>') + '</p>').join('');
+}
+
+function _coProposalHtml(m) {
+  const p = m.proposal;
+  const n = p.wijzigingen.length;
+  const rows = p.wijzigingen.map(w => {
+    const d = CO_DAY[new Date(w.datum + 'T12:00:00Z').getUTCDay()];
+    const line = w.van
+      ? '<s>' + _plEsc(w.van) + '</s><br>' + _plEsc(w.naar)
+      : _plEsc(w.naar);
+    return '<div class="co-adj"><span class="co-adj-d">' + d + '</span><div>' + line + (w.reden ? '<small>' + _plEsc(w.reden) + '</small>' : '') + '</div></div>';
+  }).join('');
+  let foot;
+  if (p.status === 'open') {
+    foot = '<div class="co-prop-acts">' +
+      '<button type="button" class="pf-btn-soft pf-btn-soft--primary" disabled aria-describedby="coPropNote' + m.id + '">Toepassen</button>' +
+      '<button type="button" class="pf-btn-soft" onclick="decideCoachProposal(' + m.id + ',\'afwijzen\')">Niet doen</button></div>' +
+      '<small id="coPropNote' + m.id + '">Toepassen vanuit het gesprek komt in de volgende stap; dan rekent de planner je week opnieuw door. Tot die tijd pas je dit aan in Week.</small>';
+  } else {
+    foot = '<span class="pf-chip pf-chip--sm' + (p.status === 'toegepast' ? ' pf-chip--ok' : '') + '">' + (p.status === 'toegepast' ? 'Toegepast' : 'Niet gedaan') + '</span>';
+  }
+  return '<div class="co-prop' + (p.status !== 'open' ? ' is-closed' : '') + '">' +
+    '<div class="co-prop-h"><b>Voorstel voor je schema</b><span class="pf-chip pf-chip--sm pf-chip--info">' + n + (n === 1 ? ' wijziging' : ' wijzigingen') + '</span></div>' +
+    '<p class="co-prop-s">' + _plEsc(p.samenvatting) + '</p>' + rows + foot + '</div>';
+}
+
+function renderCoachChat() {
+  const log = document.getElementById('coLog');
+  if (!log) return;
+  const c = _coChat;
+
+  const ctx = document.getElementById('coCtx');
+  if (c.topic) {
+    ctx.classList.remove('hidden');
+    ctx.innerHTML = '<span class="pl-note">Over</span><span class="co-ctx-chip">' + _plEsc(c.topic.label) +
+      '<button type="button" onclick="clearCoachTopic()" aria-label="Onderwerp verwijderen">' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button></span>';
+  } else {
+    ctx.classList.add('hidden');
+    ctx.innerHTML = '';
+  }
+
+  let html = '';
+  if (!c.messages.length) {
+    const hello = c.topic
+      ? 'Wat wil je weten over je ' + c.topic.noun + '? Ik heb de cijfers van de engine en je week erbij.'
+      : 'Vraag me alles over je training, of vertel hoe je je voelt. Als je schema anders moet, stel ik een wijziging voor en beslis jij.';
+    html += '<div class="co-msg co"><p>' + _plEsc(hello) + '</p></div>';
+  }
+  let lastTopic = null;
+  for (const m of c.messages) {
+    if (m.role === 'user') {
+      if (m.activity_label && m.activity_label !== lastTopic) html += '<div class="co-topic">Over ' + _plEsc(m.activity_label) + '</div>';
+      lastTopic = m.activity_label || lastTopic;
+      html += '<div class="co-msg me">' + _plEsc(m.content).replace(/\n/g, '<br>') + '</div>';
+    } else {
+      html += '<div class="co-msg co">' + _coParas(m.content) + '</div>';
+      if (m.proposal) html += _coProposalHtml(m);
+    }
+  }
+  if (c.sending) html += '<div class="co-msg co co-typing" aria-label="De coach typt"><i></i><i></i><i></i></div>';
+  if (c.error) html += '<p class="co-err" role="alert">' + _plEsc(c.error) + '</p>';
+  log.innerHTML = html;
+  log.scrollTop = log.scrollHeight;
+
+  const topicAsked = c.topic && c.messages.some(m => m.role === 'user' && m.activity_id === c.topic.id);
+  const showStarters = !c.sending && c.hasApiKey && (!c.messages.length || (c.topic && !topicAsked));
+  document.getElementById('coStarters').innerHTML = showStarters
+    ? c.starters.map((q, i) => '<button type="button" class="co-starter" data-i="' + i + '">' + _plEsc(q) + '</button>').join('')
+    : '';
+  document.querySelectorAll('#coStarters .co-starter').forEach(b => {
+    b.onclick = () => sendCoachMessage(null, c.starters[Number(b.dataset.i)]);
+  });
+
+  const input = document.getElementById('coInput'), send = document.getElementById('coSend');
+  input.disabled = !c.hasApiKey;
+  send.disabled = c.sending || !c.hasApiKey;
+  if (!c.hasApiKey) input.placeholder = 'Geen Anthropic-sleutel ingesteld';
+}
+
+async function sendCoachMessage(ev, preset) {
+  if (ev) ev.preventDefault();
+  if (_coChat.sending) return;
+  const input = document.getElementById('coInput');
+  const text = (preset || input.value).trim();
+  if (!text) { input.focus(); return; }
+  const optimistic = { id: 'tmp', role: 'user', content: text, activity_id: _coChat.topic?.id ?? null, activity_label: _coChat.topic?.label ?? null };
+  _coChat.messages = [..._coChat.messages, optimistic];
+  _coChat.sending = true; _coChat.error = null;
+  if (!preset) { input.value = ''; input.style.height = 'auto'; }
+  renderCoachChat();
+  try {
+    const r = await api('/api/coach/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: text, activityId: _coChat.topic?.id ?? null,
+        athlete: S.athlete ? { firstname: S.athlete.firstname } : null,
+      }),
+    });
+    _coChat.messages = _coChat.messages.filter(m => m !== optimistic).concat(r.messages || []);
+  } catch (e) {
+    _coChat.messages = _coChat.messages.filter(m => m !== optimistic);
+    _coChat.error = e.message;
+    if (!preset) input.value = text;
+  } finally {
+    _coChat.sending = false;
+    renderCoachChat();
+    input.focus();
+  }
+}
+
+async function decideCoachProposal(id, besluit) {
+  try {
+    const r = await api('/api/coach/proposal/' + id, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ besluit }),
+    });
+    if (r.message) _coChat.messages = _coChat.messages.map(m => m.id === id ? r.message : m);
+    _coChat.error = null;
+  } catch (e) {
+    _coChat.error = e.message;
+  }
+  renderCoachChat();
 }
 
 function drawCoachChart(svg) {
@@ -2227,6 +2382,7 @@ function showTab(name, btn) {
   if (name === 'nutrition') renderMealTimes();
   if (name !== 'analyse') {
     _coachReturnContext = null;
+    _coTopicId = null;
   } else {
     const tabEl = document.getElementById('tab-analyse');
     const existing = tabEl.querySelector('.ap-back-btn');
@@ -5594,6 +5750,7 @@ async function loadActivityAnalysis(stravaId) {
       coachBtn.textContent = 'Verdiep in Coach →';
       coachBtn.onclick = () => {
         const actId = stravaId;
+        _coTopicId = Number(actId);
         _coachReturnContext = { label: 'Activiteit', action: () => navigateToActivity(actId) };
         renderActivityBack();
         setTimeout(() => showTab('analyse', document.querySelector('.nav-item[onclick*="analyse"]')), 50);
@@ -5953,6 +6110,12 @@ if (_activityPageMatch) {
   loadUserData(); // load S.fullState (e1RMTrends) en S.hevyWorkouts
   renderWorkoutPage(_workoutPageMatch[1]);
 } else {
+  // "Verdiep in Coach" op de activiteitpagina opent /coach?activiteit=ID.
+  const _coParam = new URLSearchParams(location.search).get('activiteit');
+  if (/^\d+$/.test(_coParam || '')) {
+    _coTopicId = Number(_coParam);
+    _coachReturnContext = { label: 'activiteit', action: () => { location.href = '/activity/' + _coParam; } };
+  }
   pfRunSplash(syncAll());
   showTabFromUrl(tabFromPath(location.pathname) || 'overview');
 }

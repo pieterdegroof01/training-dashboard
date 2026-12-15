@@ -991,10 +991,16 @@
         <section class="pf-tile" aria-labelledby="coReportH">
           <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="coReportH">Coach</h2><span id="coReportMeta"></span></div>
           <div id="coReport"><span class="pf-skel" style="height:56px"></span></div>
-          <div class="co-note">
-            <label for="analyseNote" class="pf-label">Notitie voor de coach</label>
-            <textarea id="analyseNote" rows="2" placeholder="Bijvoorbeeld: rechterknie doet pijn, of: donderdag kan ik maar een uur"></textarea>
-            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="runAnalysis()" id="btnAnalyse">Meenemen in rapport</button></div>
+          <!-- Gesprek (M6b): vraag of notitie, coach antwoordt en kan een schemawijziging voorstellen -->
+          <div class="co-chat" id="coChat" aria-labelledby="coChatH">
+            <div class="pl-tile-h co-chat-h"><h3 id="coChatH">Gesprek</h3><span>bewaard per week</span></div>
+            <div class="co-ctx hidden" id="coCtx"></div>
+            <div class="co-log" id="coLog" role="log" aria-live="polite" aria-label="Gesprek met de coach"></div>
+            <div class="co-starters" id="coStarters"></div>
+            <form class="co-composer" id="coComposer" onsubmit="sendCoachMessage(event)">
+              <textarea id="coInput" rows="1" aria-label="Vraag of notitie voor de coach" placeholder="Vraag iets of vertel hoe het gaat"></textarea>
+              <button type="submit" class="pf-btn-soft pf-btn-soft--primary" id="coSend">Stuur</button>
+            </form>
           </div>
         </section>
       </div>
