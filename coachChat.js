@@ -26,7 +26,8 @@ const PROPOSAL_TOOL = {
     'Stel een wijziging van het trainingsschema voor. Gebruik dit alleen als de atleet om een aanpassing vraagt ' +
     'of als zijn staat er duidelijk om vraagt en hij daarmee instemt. De atleet ziet een kaart met Toepassen en ' +
     'Niet doen; er verandert niets zonder zijn klik. Verwijs naar sessies met datum en het index-nummer uit het ' +
-    'weekplan. Geef nooit TSS, watt of zones op: die rekent de planner zelf door.',
+    'weekplan. Sessies met (vast) of (gedaan) kun je niet wijzigen. Geef nooit TSS, watt of zones op: die rekent ' +
+    'de planner zelf door.',
   input_schema: {
     type: 'object',
     properties: {
@@ -71,6 +72,11 @@ function snapshot(s) {
   };
 }
 
+// Vaste sessies (M4b) en uitgevoerde sessies kan een voorstel niet wijzigen;
+// Toepassen (coachApply.checkProposal) weigert ze ook.
+const isLocked = s => !!s && (s.source === 'fixed' || s.completionScore !== undefined || !!s.matchedActivityId || !!s.missed || !!s.unplanned);
+const lockLabel = s => (s?.source === 'fixed' ? ' (vast)' : isLocked(s) ? ' (gedaan)' : '');
+
 // Het weekplan zoals de AI het ziet: per datum genummerde sessies, alleen in de horizon.
 function planForPrompt(weekPlan, todayISO) {
   const end = addDaysISO(todayISO, HORIZON_DAYS);
@@ -78,7 +84,7 @@ function planForPrompt(weekPlan, todayISO) {
     .filter(([d]) => DATE_RE.test(d) && d >= todayISO && d <= end)
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([d, ss]) => `${d} (${dayLabel(d)}): ` + ((ss || []).length
-      ? ss.map((s, i) => `[${i}] ${sessionLabel(s)}${s.targetTSS ? ' · plan-TSS ' + s.targetTSS : ''}`).join(' | ')
+      ? ss.map((s, i) => `[${i}] ${sessionLabel(s)}${s.targetTSS ? ' · plan-TSS ' + s.targetTSS : ''}${lockLabel(s)}`).join(' | ')
       : 'rust'))
     .join('\n');
 }
@@ -117,6 +123,7 @@ function validateProposal(input, { weekPlan, todayISO }) {
     const key = w.datum + '#' + idx;
     if (used.has(key)) return reject('sessie staat al in dit voorstel');
     const s = day[idx];
+    if (isLocked(s)) return reject(s.source === 'fixed' ? 'vaste sessie; die wijzigt de atleet onder Planning' : 'sessie is al uitgevoerd of afgesloten');
     const base = { id: 'w' + (changes.length + 1), actie, datum: w.datum, sessie: idx, momentopname: snapshot(s), van: sessionLabel(s), reden };
 
     if (actie === 'verplaatsen') {
@@ -195,10 +202,11 @@ function historyToMessages(rows, maxTurns = 20) {
     let text = String(r.content || '').trim();
     if (role === 'assistant' && r.proposal) {
       const p = r.proposal;
-      const st = { open: 'nog niet beslist', toegepast: 'toegepast', afgewezen: 'afgewezen door de atleet' }[p.status] || p.status;
+      const st = { open: 'nog niet beslist', toegepast: 'toegepast', afgewezen: 'afgewezen door de atleet', teruggedraaid: 'toegepast en daarna ongedaan gemaakt' }[p.status] || p.status;
       text += (text ? '\n' : '') + '[Voorstel (' + st + '): ' + p.samenvatting + ' — ' +
         p.wijzigingen.map(w => w.actie + ' ' + w.datum + (w.van ? ' ' + w.van : '') + ' → ' + w.naar).join('; ') + ']';
     }
+    if (role === 'user' && r.quote?.text) text = quoteForPrompt(r.quote) + '\n' + text;
     if (role === 'user' && r.activity_label) text = '[Over: ' + r.activity_label + ']\n' + text;
     if (!text) continue;
     if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n\n' + text;
@@ -206,6 +214,21 @@ function historyToMessages(rows, maxTurns = 20) {
   }
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   return msgs;
+}
+
+// "Reageer op coach": geselecteerde paginatekst als { text, source }, of null.
+const QUOTE_MAX = 1500;
+function normalizeQuote(q) {
+  if (!q || typeof q !== 'object') return null;
+  const text = String(q.text || '').replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim().slice(0, QUOTE_MAX);
+  if (text.length < 3) return null;
+  const source = String(q.source || '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'PeakForm';
+  return { text, source };
+}
+
+// Het citaat als losse context in het bericht naar het model.
+function quoteForPrompt(q) {
+  return '[Citaat uit ' + q.source + ' waarop de atleet reageert]\n"' + q.text + '"';
 }
 
 // Antwoord van het model: tekst plus hoogstens één tool-aanroep.
@@ -218,6 +241,6 @@ function parseChatResponse(data) {
 
 module.exports = {
   ACTIONS, INTENSITIES, HORIZON_DAYS, PROPOSAL_TOOL,
-  sessionLabel, planForPrompt, validateProposal, buildStarters, activityTopic,
-  historyToMessages, parseChatResponse,
+  sessionLabel, snapshot, planForPrompt, validateProposal, buildStarters, activityTopic,
+  historyToMessages, parseChatResponse, normalizeQuote, quoteForPrompt,
 };
