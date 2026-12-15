@@ -515,7 +515,7 @@ function computeStrengthTrends(hevyWorkouts, opts = {}) {
   const weeks = opts.weeks || 26;
   const minSessions = opts.minSessions || 3;
   if (!hevyWorkouts || !hevyWorkouts.length) {
-    return { muscleSeries: [], e1rmSeries: [], weeks, minSessions };
+    return { muscleSeries: [], e1rmSeries: [], exerciseGroups: {}, weeks, minSessions };
   }
 
   const groupKws = {
@@ -550,6 +550,7 @@ function computeStrengthTrends(hevyWorkouts, opts = {}) {
   const muscleSeries = weekKeys.map(week => ({ week, lower_body: 0, push: 0, pull: 0, core: 0, other: 0 }));
 
   const e1rmByExercise = {}; // title -> Map(date -> bestE1rm)
+  const exerciseGroups = {}; // title -> spiergroep, zelfde indeling als muscleSeries
   const windowStartMs = firstMonday;
 
   for (const w of hevyWorkouts) {
@@ -564,6 +565,7 @@ function computeStrengthTrends(hevyWorkouts, opts = {}) {
       for (const [g, kws] of Object.entries(groupKws)) {
         if (kws.some(k => name.includes(k))) { grp = g; break; }
       }
+      if (ex.title) exerciseGroups[ex.title] = grp;
       const inWindow = new Date(wDate + 'T00:00:00Z').getTime() >= windowStartMs;
       let bestE1rm = 0;
       for (const s of (ex.sets || [])) {
@@ -611,7 +613,7 @@ function computeStrengthTrends(hevyWorkouts, opts = {}) {
     })
     .sort((a, b) => (b.sessions.length - a.sessions.length) || a.exercise.localeCompare(b.exercise));
 
-  return { muscleSeries, e1rmSeries, weeks, minSessions, repCeiling };
+  return { muscleSeries, e1rmSeries, exerciseGroups, weeks, minSessions, repCeiling };
 }
 
 // ────────────────────────────────────────────────────────────────────────────

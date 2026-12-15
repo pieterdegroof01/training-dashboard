@@ -3945,11 +3945,17 @@ async function vgRenderHead() {
 
   // Chips alleen bij een waarschuwing.
   const chips = [];
-  (fs.plateaus || []).forEach(p => {
-    const lbl = p.domain === 'strength' ? 'Plateau: e1RM ' + p.exercise
-      : p.domain === 'cycling' ? 'Plateau: top-NP op de fiets' : 'Plateau: toptempo hardlopen';
+  // Duurplateaus elk een chip; krachtplateaus samen in één chip die naar Kracht
+  // leidt, waar de lijst per spiergroep staat.
+  (fs.plateaus || []).filter(p => p.domain !== 'strength').forEach(p => {
+    const lbl = p.domain === 'cycling' ? 'Plateau: top-NP op de fiets' : 'Plateau: toptempo hardlopen';
     chips.push('<span class="pf-chip pf-chip--warn" title="' + _plEsc(p.detail) + '">' + _plEsc(lbl) + '</span>');
   });
+  const strPl = (fs.plateaus || []).filter(p => p.domain === 'strength');
+  if (strPl.length) {
+    chips.push('<button type="button" class="pf-chip pf-chip--warn vg-chip-btn" onclick="switchTrendSeg(\'kracht\')">' +
+      (strPl.length === 1 ? 'Plateau: e1RM ' + _plEsc(strPl[0].exercise) : strPl.length + ' oefeningen op plateau') + '</button>');
+  }
   const ov = fs.overreaching;
   if (ov && ov.level && ov.level !== 'none') {
     chips.push('<span class="pf-chip pf-chip--warn" title="' + _plEsc((ov.flags || []).join(' · ')) + '">Overbelasting: ' +
@@ -4243,7 +4249,24 @@ async function _vgKracht() {
   document.getElementById('vgE1rmNote').textContent = near.length
     ? 'Nog te weinig sessies (minimaal ' + (d.minSessions || 3) + ') voor ' + near.map(l => l.exercise + ' (' + l.sessions.length + ')').join(', ') + '.' : '';
   _vgLiftList(lifts);
+  _vgPlateaus(d.exerciseGroups || {});
   ['e1rm', 'tonnage'].forEach(_vgDraw);
+}
+
+// Krachtplateaus uit de engine (detectPlateau), gegroepeerd op dezelfde
+// spiergroepen als de tonnagegrafiek (computeStrengthTrends.exerciseGroups).
+function _vgPlateaus(groups) {
+  const pl = (S.fullState?.plateaus || []).filter(p => p.domain === 'strength');
+  document.getElementById('vgPlateauTile').classList.toggle('hidden', !pl.length);
+  if (!pl.length) return;
+  document.getElementById('vgPlateauSub').textContent = pl.length + (pl.length === 1 ? ' oefening' : ' oefeningen') + ', e1RM gelijk over 3 maanden';
+  document.getElementById('vgPlateaus').innerHTML = VG_MUSCLE.map(([k, l, c]) => {
+    const rows = pl.filter(p => (groups[p.exercise] || 'other') === k);
+    if (!rows.length) return '';
+    return '<div class="vg-plg"><div class="vg-plg-h"><i style="background:var(' + c + ')"></i>' + l + '<span>' + rows.length + '</span></div>' +
+      rows.map(p => { const kg = (p.detail || '').match(/rond ([\d.,]+)\s*kg/);
+        return '<div class="pl-row"><span>' + _plEsc(p.exercise) + '</span><b>' + (kg ? 'rond ' + _vgNl(kg[1]) + ' kg' : '') + '</b></div>'; }).join('') + '</div>';
+  }).join('');
 }
 
 function _vgLiftList(lifts) {

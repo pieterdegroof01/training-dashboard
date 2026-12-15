@@ -1007,6 +1007,13 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
   .vg-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .vg-dot { transition: none; } }
+.vg-chip-btn { border: 0; font-family: var(--font-body); cursor: pointer; }
+.vg-chip-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vg-plg + .vg-plg { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--divider); }
+.vg-plg-h { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; font: 600 var(--fs-small) var(--font-body); color: var(--text); }
+.vg-plg-h i { width: 8px; height: 8px; border-radius: 50%; }
+.vg-plg-h span { margin-left: auto; font-weight: 400; color: var(--subtle); }
+.vg-plg .pl-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* ═══ Verhuisde blokken: maaltijdtijden in de Voeding-rail, literatuur in de
    Coach-rail. Paginaopbouw via de .pl-klassen; de rest van beide tabs volgt bij
    M6/M7. */
