@@ -558,19 +558,29 @@ function vdRenderReady(s) {
     '<div class="vd-bars">' + parts.map(p => '<span>' + (p.g ? PFTip.term(p.g, p.n) : p.n) + '</span><span class="vd-t"><i style="width:' + (p.v / p.m * 100) + '%' + (flag(p) ? ';background:var(--warn-ink)' : '') + '"></i></span><span class="vd-v">' + p.v + '/' + p.m + '</span>').join('') + '</div>';
 }
 
+// Werksets per spiergroep deze week (engine.weeklyMuscleRegionVolume): op de
+// Hevy-spier van het oefeningstemplate, primair 1, secundair 0,5. Uitklapbaar
+// naar de oefeningen.
 function vdRenderStrength(s) {
   const tileEl = document.getElementById('vdStrengthTile');
-  const sm = s.strengthMetrics;
-  if (!sm) { tileEl.hidden = true; return; }
+  const sr = s.strengthRegions;
+  if (!sr && !s.strengthMetrics) { tileEl.hidden = true; return; }
   tileEl.hidden = false;
-  const d = sm.daysSinceLastSession;
-  document.getElementById('vdStrengthSub').textContent = d == null ? '' : 'laatste sessie ' + (d === 0 ? 'vandaag' : d === 1 ? 'gisteren' : d + ' d geleden');
-  const groups = [['lower_body', 'Benen'], ['push', 'Push'], ['pull', 'Pull'], ['core', 'Core']];
-  const vals = groups.map(([k]) => sm.muscleGroups?.[k]?.weeklyLoad || 0);
-  const max = Math.max(...vals, 1);
-  document.getElementById('vdStrength').innerHTML = '<div class="vd-bars vd-bars--str">' + groups.map(([, n], i) =>
-    '<span>' + n + '</span><span class="vd-t"><i style="width:' + (vals[i] / max * 100) + '%;background:var(--muted)"></i></span><span class="vd-v">' + (vals[i] ? vdNl(vals[i]) : '–') + '</span>').join('') +
-    '</div><p class="pl-note">Volume deze week in kg × reps per spiergroep.</p>';
+  const d = s.strengthMetrics?.daysSinceLastSession;
+  document.getElementById('vdStrengthSub').textContent = d == null || d >= 999 ? '' : 'laatste sessie ' + (d === 0 ? 'vandaag' : d === 1 ? 'gisteren' : d + ' d geleden');
+  const el = document.getElementById('vdStrength');
+  if (!sr || !sr.sessions) { el.innerHTML = '<div class="pl-empty">Nog geen krachtsessie deze week.</div>'; return; }
+  const fmt = v => vdNl(v, v % 1 ? 1 : 0);
+  const max = Math.max(...sr.regions.map(r => r.sets), 1);
+  el.innerHTML = sr.regions.map(r => {
+    const row = '<span class="vd-reg-l">' + r.label + '</span><span class="vd-t"><i style="width:' + (r.sets / max * 100) + '%"></i></span><span class="vd-v">' + (r.sets ? fmt(r.sets) : '–') + '</span>';
+    if (!r.exercises.length) return '<div class="vd-reg vd-reg--empty">' + row + '</div>';
+    return '<details class="vd-reg"><summary>' + row + '</summary><ul>' + r.exercises.map(e =>
+      '<li><span>' + _plEsc(e.title) + (e.role === 'secondary' ? ' <small>secundair</small>' : '') + '</span><b>' + e.workingSets + (e.workingSets === 1 ? ' set' : ' sets') +
+      (e.role === 'secondary' ? ' <small>telt ' + fmt(e.contribution) + '</small>' : '') + '</b></li>').join('') + '</ul></details>';
+  }).join('') +
+    '<p class="pl-note">Werksets deze week op de spiergroep van de oefening in Hevy; primair telt 1, secundair 0,5. Warming-ups tellen niet.' +
+    (sr.unmapped.length ? ' Nog zonder spiergroep: ' + _plEsc(sr.unmapped.join(', ')) + '.' : '') + '</p>';
 }
 
 function vdRenderGoal(s) {
@@ -593,7 +603,7 @@ function vdRenderRecent() {
   el.innerHTML = items.length ? items.map(it => {
     if (it.kind === 'gym') {
       const w = it.w, dur = _hevyDurMin(w), n = (w.exercises || []).length;
-      return '<a class="pl-fix vd-recent" href="/workout/' + encodeURIComponent(w.id || '') + '"><span class="pl-fix-d">' + PF_SPORT_ICONS.gym + '</span><div><b>' + _plEsc(w.name || 'Workout') + '</b><small>' +
+      return '<a class="pl-fix vd-recent" href="/workout/' + encodeURIComponent(w.id || '') + '"><span class="pl-fix-d">' + PF_SPORT_ICONS.gym + '</span><div><b>' + _plEsc(_acGymName(w)) + '</b><small>' +
         vdDayLbl((w.start_time || '').slice(0, 10)) + ' · Hevy</small></div><span class="vd-r">' + (dur ? dur + ' min' : '–') + (n ? '<small>' + n + ' oef.</small>' : '') + '</span></a>';
     }
     const a = it.a, km = a.distance > 0 ? vdNl(a.distance / 1000, 1) + ' km' : fmtT(a.moving_time);

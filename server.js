@@ -3530,12 +3530,13 @@ app.get('/api/state/full', async (req, res) => {
   try {
     const user = await getDefaultUser();
     const userId = user.id;
-    const [activities, hevyWorkouts, weight, nutrition, sleep] = await Promise.all([
+    const [activities, hevyWorkouts, weight, nutrition, sleep, templatesById] = await Promise.all([
       getActivitiesLite(userId),
       getHevyWorkouts(userId),
       getWeightMap(userId),
       getNutrition(userId),
       getSleep(userId),
+      getExerciseTemplates(userId).catch(e => { console.warn('templates voor state/full:', e.message); return {}; }),
     ]);
     const data = {
       activityCache: { lastSync: null, activities },
@@ -3594,7 +3595,9 @@ app.get('/api/state/full', async (req, res) => {
         hrMax: settings.hrMax || engine.DEFAULT_HR_MAX,
         hrMaxIsDefault: !settings.hrMax,
       },
-      sleepData: sleepData14
+      sleepData: sleepData14,
+      // Vandaag-tab: werksets per spiergroep deze week, op de Hevy-spier van het template
+      strengthRegions: engine.weeklyMuscleRegionVolume(hevyWorkouts, templatesById),
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

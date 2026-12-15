@@ -1144,7 +1144,6 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .vd-ring b { display: block; font: 600 17px/1.3 var(--font-tight); color: var(--text); }
 .vd-ring small { font-size: var(--fs-small); color: var(--muted); }
 .vd-bars { display: grid; grid-template-columns: 76px minmax(0, 1fr) 40px; gap: 8px 10px; align-items: center; font-size: var(--fs-small); }
-.vd-bars--str { grid-template-columns: 52px minmax(0, 1fr) 64px; }
 .vd-bars > span:first-child, .vd-bars > span:nth-child(3n+1) { color: var(--muted); }
 .vd-t { height: 6px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
 .vd-t i { display: block; height: 6px; border-radius: 3px; background: var(--accent); }
@@ -1174,3 +1173,17 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 @container (min-width: 900px) {
   .vd-wk2 { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
 }
+
+.vd-reg summary, .vd-reg--empty { display: grid; grid-template-columns: 84px minmax(0, 1fr) 40px; gap: 10px; align-items: center; min-height: 32px; font-size: var(--fs-small); list-style: none; }
+.vd-reg summary { cursor: pointer; border-radius: 8px; }
+.vd-reg summary::-webkit-details-marker { display: none; }
+.vd-reg summary:hover .vd-reg-l, .vd-reg[open] .vd-reg-l { color: var(--text); }
+.vd-reg summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vd-reg-l { color: var(--muted); }
+.vd-reg summary .vd-reg-l::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-left: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); }
+.vd-reg[open] summary .vd-reg-l::after { transform: rotate(-135deg); }
+.vd-reg--empty { opacity: .55; }
+.vd-reg ul { margin: 2px 0 8px; padding: 0 0 0 10px; list-style: none; border-left: 2px solid var(--divider); }
+.vd-reg li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0 3px 8px; font-size: var(--fs-small); color: var(--muted); }
+.vd-reg li b { font-weight: 600; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vd-reg li small { font-size: 11px; color: var(--subtle); font-weight: 400; }
