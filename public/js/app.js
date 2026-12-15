@@ -2,7 +2,7 @@
 let S = {
   athlete: null, recentActs: [], hevyWorkouts: [],
   data: { goals:{}, patterns:[], nutrition:{}, weight:{}, weekPlan:{}, settings:{} },
-  parsedNutr: null, currentWeekOffset: 0,
+  currentWeekOffset: 0,
   pendingSession: null, histSummary: null,
   insightLoaded: {},
   availabilitySlots: {},
@@ -89,7 +89,7 @@ async function loadHevy() {
 async function loadUserData() {
   try {
     S.data = await api('/api/data');
-    renderNutrHistory(); renderFixedSessions(); renderWeekGrid(); renderStats();
+    renderFixedSessions(); renderWeekGrid(); renderStats();
     // Fill forms
     const g = S.data.goals||{};
     document.getElementById('gPrimary').value = g.primary||'';
@@ -138,10 +138,12 @@ async function loadUserData() {
     setMt('mtWdSnack',     mt.weekdaySnack);
     setMt('mtWdLunch',     mt.weekdayLunch);
     setMt('mtWdDinner',    mt.weekdayDinner);
+    setMt('mtWdBedtime',   mt.weekdayBedtime);
     setMt('mtWeBreakfast', mt.weekendBreakfast);
     setMt('mtWeSnack',     mt.weekendSnack);
     setMt('mtWeLunch',     mt.weekendLunch);
     setMt('mtWeDinner',    mt.weekendDinner);
+    setMt('mtWeBedtime',   mt.weekendBedtime);
     renderMealTimes();
   } catch(e) { console.error('[loadUserData]', e); }
 }
@@ -218,9 +220,12 @@ async function loadFullState() {
     const red = cs.getPropertyValue('--red').trim() || '#8a2615';
     const ringColor = r.total >= 80 ? green : r.total >= 65 ? accent : r.total >= 50 ? yellow : red;
     ring.setAttribute('stroke', ringColor);
+    // Jouw waarde in de readiness-uitleg: score en oordeel komen uit engine.js
+    const rdTerm = document.querySelector('[data-term="readiness"]');
+    if (rdTerm) { rdTerm.dataset.termValue = r.total; if (r.interpretation) rdTerm.dataset.termNote = r.interpretation; }
     document.getElementById('readinessBreakdown').innerHTML =
-      `<button class="pf-info-btn" data-tip="readiness_breakdown" aria-label="Uitleg subscores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>TSB ${r.breakdown.tsb||0}/28 · ACWR ${r.breakdown.acwr||0}/16 · Monotony ${r.breakdown.monotony||0}/12<br>` +
-      `Load slope ${r.breakdown.loadSlope||0}/8 · Voeding ${r.breakdown.nutrition||0}/8 · Kracht ${r.breakdown.strengthFatigue||0}/8 · Slaap ${r.breakdown.sleep||0}/20`;
+      `${PFTip.term('tsb', 'TSB')} ${r.breakdown.tsb||0}/28 · ${PFTip.term('acwr', 'ACWR')} ${r.breakdown.acwr||0}/16 · ${PFTip.term('mono', 'Monotony')} ${r.breakdown.monotony||0}/12<br>` +
+      `${PFTip.term('load_slope', 'Load slope')} ${r.breakdown.loadSlope||0}/8 · Voeding ${r.breakdown.nutrition||0}/8 · Kracht ${r.breakdown.strengthFatigue||0}/8 · Slaap ${r.breakdown.sleep||0}/20`;
 
     // Update all metrics
     updateMetrics(s.enduranceMetrics || s.metrics);
@@ -629,23 +634,6 @@ function renderHevyProgression() {
   }).join('');
 }
 
-function renderNutrHistory() {
-  const days = Array.from({length:14},(_,i)=>{const d=new Date();d.setDate(d.getDate()-i);return d.toISOString().split('T')[0];});
-  const cards = days.map(k => {
-    const n=S.data.nutrition?.[k], w=S.data.weight?.[k];
-    const d=new Date(k+'T12:00:00');
-    const wd=d.toLocaleDateString('nl-NL',{weekday:'short'});
-    const ds=d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'});
-    const inner = n?.kcal
-      ? `<div class="nutr-day-kcal">${n.kcal} kcal</div><div class="nutr-day-macros">${n.protein||'–'}g eiwit<br>${n.carbs||'–'}kh · ${n.fat||'–'}vet</div>`
-      : `<div class="nutr-day-empty">–</div>`;
-    const hasData = !!(n || w);
-    const delBtn  = hasData ? `<button class="nutr-day-delete btn-danger" onclick="handleDayDelete('${k}',${!!n},${!!w})" title="Verwijderen">×</button>` : '';
-    return `<div class="nutr-day-card">${delBtn}<div class="nutr-day-date">${wd}<br>${ds}</div>${inner}${w?`<div class="nutr-day-weight">${w} kg</div>`:''}</div>`;
-  });
-  document.getElementById('nutrHistory').innerHTML = `<div class="nutr-history-scroll"><div class="nutr-history-grid">${cards.join('')}</div></div>`;
-}
-
 function openConfirm({ title, message, actions }) {
   return new Promise(resolve => {
     function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -684,6 +672,7 @@ async function handleDayDelete(date, hasNutr, hasWeight) {
     if (choice === 'nutr'   || choice === 'both') await api(`/api/nutrition/${date}`, { method: 'DELETE' });
     if (choice === 'weight' || choice === 'both') await api(`/api/weight/${date}`,    { method: 'DELETE' });
     await loadUserData();
+    if (currentTab === 'nutrition') renderNutritionTab();
   } catch (err) { console.error('Delete mislukt:', err); }
 }
 
@@ -1128,7 +1117,8 @@ function _renderDayCardSession(s, date, si) {
       const cap = ceiling.maxZone;
       const blok = s.blokken || [];
       const sesMaxZone = blok.length ? Math.max(...blok.map(b => _zoneIdx(b.zone) + 1)) : 0;
-      const lbl = { legs_day:'legs vandaag', day_after_legs:'dag na legs', two_days_after_legs:'2d na legs' }[prox];
+      // Label (klasse en wanneer het plafond opheft) komt uit de engine (C5m).
+      const lbl = ceiling.label || 'na beensessie';
       if (sesMaxZone > cap) {
         interf = `<span class="pf-day-interf pf-day-interf-warn" title="Concurrent-interferentie: ${lbl} vraagt max Z${cap}, maar deze sessie gaat naar Z${sesMaxZone} (Wilson 2012)">${_warnSvg()} Z${sesMaxZone} botst · ${lbl}</span>`;
       } else {
@@ -1816,16 +1806,6 @@ async function saveQuick() {
   setTimeout(()=>{b.textContent='Opslaan';b.className='btn btn-primary';},2000);
 }
 
-async function saveManualNutr() {
-  const nutr = { kcal:document.getElementById('mKcal').value, protein:document.getElementById('mProt').value, carbs:document.getElementById('mCarb').value, fat:document.getElementById('mFat').value };
-  await api('/api/nutrition', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: today(), nutr }) });
-  S.data.nutrition = { ...(S.data.nutrition || {}), [today()]: nutr };
-  const b = document.getElementById('btnManualNutr');
-  b.textContent='✓ Opgeslagen'; b.className='btn btn-success mt-3';
-  setTimeout(()=>{b.textContent='Opslaan voor vandaag';b.className='btn btn-primary mt-3';},2000);
-  renderNutrHistory();
-}
-
 async function saveGoals() {
   const goals = { mode:document.getElementById('gMode').value, primary:document.getElementById('gPrimary').value, weightTarget:document.getElementById('gWeight').value, timeline:document.getElementById('gTimeline').value, notes:document.getElementById('gNotes').value, eventName:document.getElementById('event-name-input').value, eventDate:document.getElementById('event-date-input').value };
   const wl = parseFloat(document.getElementById('sWeightLoss')?.value);
@@ -1992,47 +1972,496 @@ function renderStrengthOverview(state) {
     </div>${rows}`;
 }
 
-// ── Yazio upload ──────────────────────────────────────────────────────────────
-const uz = document.getElementById('uploadZone');
-uz.addEventListener('dragover', e=>{e.preventDefault();uz.classList.add('over');});
-uz.addEventListener('dragleave', ()=>uz.classList.remove('over'));
-uz.addEventListener('drop', e=>{e.preventDefault();uz.classList.remove('over');handleFile(e.dataTransfer.files[0]);});
+// ── Voeding-tab (M7) ──────────────────────────────────────────────────────────
+// Elke voedingswaarde komt uit product maal hoeveelheid (engine.foodEntryNutrients
+// via GET /api/food-log); de frontend rekent geen kcal of macro's uit. Het
+// 7-dagenoordeel, de macrodoelen en het voedingsdeel van readiness komen uit
+// GET /api/nutrition/overview (engine). Diner plant en logt Pieter in het
+// kookboek: die regels zijn hier alleen-lezen.
+const NU_KOOKBOEK_URL = 'https://kookboek-robin-en-pieter.up.railway.app';
+const NU_PF_MEALS = ['breakfast', 'snack', 'lunch', 'bedtime'];
+const NU_DAY = ['zo','ma','di','wo','do','vr','za'];
+const NU_COL = { kcal: '--chart-speed', protein: '--z4', carbs: '--chart-cad', fat: '--chart-hr' };
+const _nu = { date: null, day: null, overview: null, recent: [], range: 14, sel: null, chartObs: null, sheet: null, searchSeq: 0, stateTimer: null };
 
-async function handleFile(file) {
-  if(!file) return;
-  const msg = document.getElementById('parseMsg');
-  msg.className='alert alert-info mt-2'; msg.textContent='📸 Verwerken...';
-  document.getElementById('parsedPreview').classList.add('hidden');
-  const fd = new FormData(); fd.append('screenshot',file);
-  try {
-    const nutr = await fetch('/api/nutrition/parse-screenshot',{method:'POST',body:fd}).then(r=>r.json());
-    if(nutr.error) throw new Error(nutr.error);
-    S.parsedNutr = nutr;
-    msg.className='alert alert-success mt-2'; msg.textContent='✓ Macros herkend — controleer en sla op';
-    document.getElementById('parsedVals').innerHTML = [
-      {num:nutr.kcal,lbl:'kcal',c:'var(--accent)'},{num:nutr.protein,lbl:'eiwit (g)',c:'var(--text)'},
-      {num:nutr.carbs,lbl:'kh (g)',c:'var(--text)'},{num:nutr.fat,lbl:'vet (g)',c:'var(--text)'}
-    ].map(v=>`<div class="parsed-val"><div class="parsed-num" style="color:${v.c}">${v.num}</div><div class="parsed-lbl">${v.lbl}</div></div>`).join('');
-    document.getElementById('parsedPreview').classList.remove('hidden');
-  } catch(e) { msg.className='alert alert-error mt-2'; msg.textContent='✗ Mislukt: '+e.message; }
+const nuNl = (v, dec = 0) => (v == null || !Number.isFinite(Number(v))) ? '–'
+  : Number(v).toLocaleString('nl-NL', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const nuDt = iso => { const d = new Date(iso + 'T12:00:00Z'); return { wd: NU_DAY[d.getUTCDay()], d: d.getUTCDate(), m: PL_MON[d.getUTCMonth()] }; };
+const nuDateOf = () => _nu.date || today();
+const nuIsToday = () => nuDateOf() === today();
+const nuMealLabel = key => (_nu.day?.meals || []).find(m => m.key === key)?.label || key;
+
+function nuQtyLabel(e) {
+  const p = e.product || {}, q = e.quantity;
+  if (e.unit === 'g') return nuNl(q, q % 1 ? 1 : 0) + ' g';
+  const lbl = p.portionLabel ? (q === 1 ? p.portionLabel : nuNl(q, q % 1 ? 1 : 0) + ' × ' + p.portionLabel)
+    : nuNl(q, q % 1 ? 1 : 0) + (q === 1 ? ' portie' : ' porties');
+  return p.basis === '100g' && p.portionG && !/\d\s*g\b/.test(lbl) ? lbl + ', ' + nuNl(q * p.portionG) + ' g' : lbl;
+}
+function nuBasisLine(p) {
+  const per = p.basis === '100g' ? 'Per 100 g' : 'Per ' + (p.portionLabel || 'portie');
+  return per + ': ' + nuNl(p.kcal) + ' kcal · ' + nuNl(p.protein, 1) + ' g eiwit · ' + nuNl(p.carbs, 1) + ' g koolhydraten · ' + nuNl(p.fat, 1) + ' g vet';
 }
 
-async function confirmNutr() {
-  if(!S.parsedNutr) return;
-  const nutr = S.parsedNutr;
-  await api('/api/nutrition', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: today(), nutr }) });
-  S.data.nutrition = { ...(S.data.nutrition || {}), [today()]: nutr };
-  document.getElementById('parsedPreview').classList.add('hidden');
-  document.getElementById('parseMsg').className='alert alert-success mt-2';
-  document.getElementById('parseMsg').textContent='✓ Opgeslagen voor vandaag';
-  S.parsedNutr=null; renderNutrHistory();
-  document.getElementById('mKcal').value=nutr.kcal||'';
-  document.getElementById('mProt').value=nutr.protein||'';
-  document.getElementById('mCarb').value=nutr.carbs||'';
-  document.getElementById('mFat').value=nutr.fat||'';
+async function renderNutritionTab() {
+  await Promise.allSettled([nuLoadOverview(), nuLoadDay(), nuLoadRecent()]);
+  nuRenderHead();
 }
 
-function cancelNutr() { S.parsedNutr=null; document.getElementById('parsedPreview').classList.add('hidden'); }
+async function nuLoadOverview() {
+  try { _nu.overview = await api('/api/nutrition/overview'); }
+  catch (e) { console.error('[voeding] overview', e); document.getElementById('nuWhy').innerHTML = '<div class="pf-label">Laatste 7 dagen</div><p>Overzicht kon niet geladen worden.</p>'; return; }
+  const ser = _nu.overview.series;
+  if (!_nu.sel || !ser.some(r => r.date === _nu.sel)) _nu.sel = ([...ser].reverse().find(r => r.kcal) || ser[ser.length - 1]).date;
+  nuRenderWhy(); nuRenderScore(); nuRenderSel();
+  const svg = document.getElementById('nuChart');
+  nuDrawChart(svg);
+  if (!_nu.chartObs) {
+    _nu.chartObs = new ResizeObserver(() => nuDrawChart(svg)); _nu.chartObs.observe(svg);
+    svg.addEventListener('click', e => { const t = e.target.closest('[data-d]'); if (!t) return; _nu.sel = t.dataset.d; nuDrawChart(svg); nuRenderSel(); });
+    document.querySelectorAll('.nu-seg [data-r]').forEach(b => b.addEventListener('click', () => {
+      _nu.range = +b.dataset.r;
+      document.querySelectorAll('.nu-seg [data-r]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      nuDrawChart(svg);
+    }));
+  }
+  if (_nu.day) nuRenderKpis();
+}
+
+async function nuLoadDay() {
+  const date = nuDateOf();
+  try { _nu.day = await api('/api/food-log?date=' + date); }
+  catch (e) { console.error('[voeding] dag', e); document.getElementById('nuMeals').innerHTML = '<p class="pl-empty">De dag kon niet geladen worden: ' + _plEsc(e.message) + '</p>'; return; }
+  if (date !== nuDateOf()) return;
+  nuRenderMeals(); nuRenderKpis(); nuRenderHead();
+}
+
+async function nuLoadRecent() {
+  try { _nu.recent = (await api('/api/food-log/recent?limit=8')).products || []; } catch { _nu.recent = []; }
+  const el = document.getElementById('nuRecent');
+  el.innerHTML = _nu.recent.length ? _nu.recent.map((r, i) =>
+    '<div class="nu-fix nu-rc"><div><b>' + _plEsc(r.product.name) + '</b><small>' + _plEsc(nuQtyLabel({ product: r.product, quantity: r.lastQuantity, unit: r.lastUnit })) +
+    (r.product.brand ? ' · ' + _plEsc(r.product.brand) : '') + '</small></div><button type="button" class="pf-btn-text" aria-label="' + _plEsc(r.product.name) + ' toevoegen" onclick="nuOpenAdd(null, this, ' + i + ')">Toevoegen</button></div>').join('')
+    : '<p class="pl-note" style="margin:0">Producten die je logt, verschijnen hier voor één tik.</p>';
+}
+
+function nuSetDate(date) {
+  _nu.date = date && date !== today() ? date : null;
+  document.getElementById('nuBackToday').classList.toggle('hidden', !_nu.date);
+  document.getElementById('nuMeals').innerHTML = '<span class="pf-skel" style="height:180px"></span>';
+  nuLoadDay();
+  if (_nu.date) document.getElementById('nuDayCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function nuRenderHead() {
+  const date = nuDateOf(), t = nuDt(date), d = _nu.day;
+  const now = new Date();
+  document.getElementById('nuDate').textContent = 'Voeding · ' + t.wd + ' ' + t.d + ' ' + t.m +
+    (nuIsToday() ? ' · ' + now.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '');
+  document.getElementById('nuDayTitle').textContent = nuIsToday() ? 'Vandaag' : t.wd.charAt(0).toUpperCase() + t.wd.slice(1) + ' ' + t.d + ' ' + t.m;
+  if (!d) return;
+  const by = key => d.entries.filter(e => e.meal === key);
+  const eaten = d.meals.filter(m => by(m.key).some(e => e.status === 'gegeten'));
+  const planned = d.meals.filter(m => by(m.key).some(e => e.status === 'gepland'));
+  const dinnerPlanned = by('dinner').some(e => e.status === 'gepland');
+  let title;
+  if (!nuIsToday()) {
+    title = d.entries.length ? 'Zo at je op ' + t.wd + ' ' + t.d + ' ' + t.m : 'Niets gelogd op ' + t.wd + ' ' + t.d + ' ' + t.m;
+  } else if (!d.entries.length) {
+    title = 'Nog niets gelogd vandaag';
+  } else if (!eaten.length) {
+    title = 'Nog niets gegeten' + (dinnerPlanned ? ', diner staat klaar' : '');
+  } else {
+    const keys = d.meals.map(m => m.key);
+    const last = Math.max(...eaten.map(m => keys.indexOf(m.key)));
+    const open = d.meals.slice(last + 1).find(m => m.key !== 'dinner' && !by(m.key).length);
+    title = open ? open.label + ' nog open' + (dinnerPlanned ? ', diner staat klaar' : '') : 'Alles gelogd' + (dinnerPlanned ? ', diner staat klaar' : '');
+  }
+  document.getElementById('nuTitle').textContent = title;
+  const list = ms => ms.map((m, i) => (i ? (i === ms.length - 1 ? ' en ' : ', ') : '') + (i ? m.label.toLowerCase() : m.label)).join('');
+  const kb = planned.some(m => by(m.key).some(e => e.status === 'gepland' && e.source === 'kookboek'));
+  const parts = [];
+  if (eaten.length) parts.push(list(eaten) + ' <b>gegeten</b>');
+  if (planned.length) parts.push((parts.length ? list(planned).toLowerCase() : list(planned)) + ' <b>gepland</b>' + (kb ? ' uit je kookboek' : ''));
+  document.getElementById('nuSub').innerHTML = parts.length ? parts.join(', ') : 'Zoek een product of kies er een uit Recent.';
+}
+
+function nuRenderWhy() {
+  const o = _nu.overview; if (!o) return;
+  const s = o.summary, t = s.macroTargets;
+  let p;
+  if (!s.daysLogged) p = 'Geen gelogde dagen in de laatste 7 dagen.';
+  else if (t && t.proteinG != null && s.avgKcal != null) {
+    const dk = t.kcal - s.avgKcal;
+    p = dk > 0 ? 'Per dag ' + nuNl(dk) + ' kcal onder je doel' : dk < 0 ? 'Per dag ' + nuNl(-dk) + ' kcal boven je doel' : 'Precies op je kcal-doel';
+    const short = [], over = [];
+    [['eiwit', s.avgProtein, t.proteinG], ['koolhydraten', s.avgCarbs, t.carbsG], ['vet', s.avgFat, t.fatG]].forEach(([n, a, g]) => {
+      if (a == null || g == null) return;
+      if (g - a >= 5) short.push(nuNl(g - a) + ' g ' + n); else if (a - g >= 5) over.push(nuNl(a - g) + ' g ' + n);
+    });
+    const j = arr => arr.length > 1 ? arr.slice(0, -1).join(', ') + ' en ' + arr[arr.length - 1] : arr[0];
+    const bits = [];
+    if (short.length) bits.push(j(short) + ' te weinig');
+    if (over.length) bits.push(j(over) + ' te veel');
+    p += bits.length ? ': ' + bits.join(', ') + '.' : ', macro\'s binnen 5 g van hun doel.';
+  } else {
+    p = 'Gemiddeld ' + nuNl(s.avgKcal) + ' kcal en ' + nuNl(s.avgProtein) + ' g eiwit per dag' +
+      (s.proteinPerKg != null ? ' (' + nuNl(s.proteinPerKg, 1) + ' g/kg)' : '') + '. ' +
+      (!t ? 'Stel een kcal-doel in bij Doelen voor een oordeel.' : 'Zonder weging is er geen eiwitdoel.');
+  }
+  document.getElementById('nuWhy').innerHTML = '<div class="pf-label">Laatste 7 dagen</div><p>' + _plEsc(p) + '</p><small>' + s.daysLogged +
+    ' van 7 dagen gelogd · berekend door de engine, niet door de AI</small>';
+  const chips = [];
+  if (t && t.feasible === false) chips.push('<span class="pf-chip pf-chip--warn">Eiwit en vet passen niet in je kcal-doel</span>');
+  document.getElementById('nuChips').innerHTML = chips.join('');
+}
+
+function nuRenderKpis() {
+  const d = _nu.day; if (!d) return;
+  const t = _nu.overview?.summary?.macroTargets || null;
+  const E = d.totals.gegeten, P = d.totals.gepland;
+  const tile = (lbl, k, unit, target) => {
+    const e = E[k] || 0, p = P[k] || 0;
+    const max = Math.max(target ? target * 1.15 : 0, (e + p) * 1.05, 1);
+    const pct = v => Math.min(100, v / max * 100).toFixed(1);
+    const col = 'var(' + NU_COL[k] + ')';
+    const meter = '<div class="nu-meter"><b style="width:' + pct(e + p) + '%;background:' + col + ';opacity:.3"></b><b style="width:' + pct(e) + '%;background:' + col + '"></b>' +
+      (target ? '<i style="left:' + pct(target) + '%"></i>' : '') + '</div>' +
+      (target ? '<div class="nu-ticks"><span style="left:' + pct(target) + '%">doel</span></div>' : '<div class="nu-ticks"></div>');
+    const sub = (p ? '+' + nuNl(p) + ' gepland' : 'niets gepland') + ' · ' +
+      (target ? 'nog ' + nuNl(Math.max(0, target - e - p)) + ' ' + unit : 'geen doel ingesteld');
+    return '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + nuNl(e) + '<small>' + unit + '</small></div>' + meter + '<span class="pl-kpi-sub">' + sub + '</span></div>';
+  };
+  document.getElementById('nuKpis').innerHTML =
+    tile('Energie', 'kcal', 'kcal', t?.kcal) + tile('Eiwit', 'protein', 'g', t?.proteinG) +
+    tile('Koolhydraten', 'carbs', 'g', t?.carbsG) + tile('Vet', 'fat', 'g', t?.fatG);
+  document.getElementById('nuKpiNote').textContent = t && t.feasible
+    ? 'Doel ' + nuNl(t.kcal) + ' kcal = ' + t.proteinG + ' g eiwit × 4 + ' + t.carbsG + ' g koolhydraten × 4 + ' + t.fatG + ' g vet × 9. Lichte balk: gepland.'
+    : t ? 'Lichte balk: gepland. Zonder weging geen eiwit- en koolhydraatdoel.' : 'Lichte balk: gepland. Stel een kcal-doel in bij Doelen voor de streep per macro.';
+}
+
+function nuRenderMeals() {
+  const d = _nu.day; if (!d) return;
+  const date = nuDateOf();
+  let pre = '';
+  const hist = (_nu.overview?.series || []).find(r => r.date === date && r.kcal && !r.fromLog);
+  const w = S.data?.weight?.[date];
+  if (!d.entries.length && (hist || w)) {
+    pre = '<div class="nu-hist"><p>' + (hist ? 'Op deze dag staat alleen een dagtotaal uit de oude invoer, zonder producten. Je ziet het in Verloop.' : 'Op deze dag staat alleen een weging.') + '</p>' +
+      '<button type="button" class="pf-btn-text" onclick="handleDayDelete(\'' + date + '\',' + !!hist + ',' + !!w + ')">' + (hist && w ? 'Dagtotaal of weging verwijderen' : hist ? 'Oud dagtotaal verwijderen' : 'Weging verwijderen') + '</button></div>';
+  }
+  document.getElementById('nuMeals').innerHTML = pre + d.meals.map(m => {
+    const items = d.entries.filter(e => e.meal === m.key);
+    const bm = d.totals.byMeal[m.key];
+    const mk = items.length > 1 && bm ? nuNl(bm.gegeten.kcal + bm.gepland.kcal) + ' kcal' : '';
+    const isDinner = m.key === 'dinner';
+    const rows = items.length ? items.map(e => {
+      const ro = !e.editable;
+      return '<div class="nu-item' + (e.status === 'gepland' ? ' is-planned' : '') + (ro ? ' is-ro' : '') + '"' +
+        (ro ? '' : ' tabindex="0" role="button" aria-label="' + _plEsc(e.product.name + ', ' + nuQtyLabel(e)) + ' wijzigen" onclick="nuOpenEdit(' + e.id + ', this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();nuOpenEdit(' + e.id + ', this)}"') + '>' +
+        '<div><b>' + _plEsc(e.product.name) + '</b><small>' + _plEsc(nuQtyLabel(e)) + (e.status === 'gepland' ? ' · gepland' : '') + (ro ? ' · uit je kookboek' : '') + '</small></div>' +
+        '<span class="nu-iv">' + nuNl(e.nutrients.kcal) + '<small>kcal</small></span><span class="nu-iv">' + nuNl(e.nutrients.protein) + '<small>g eiwit</small></span></div>';
+    }).join('') : '<div class="nu-item is-empty"><div>Nog niets<small>' + (isDinner ? 'Diner plan en log je in je kookboek; de koppeling volgt.' : 'Zoek een product of kies er een uit Recent.') + '</small></div></div>';
+    const acts = isDinner
+      ? (items.some(e => e.source === 'kookboek' && e.status === 'gepland') ? '<span class="pf-chip pf-chip--sm pf-chip--info">gepland in kookboek</span>' : '') +
+        '<a class="pf-btn-text nu-link" href="' + NU_KOOKBOEK_URL + '" target="_blank" rel="noopener">Openen in kookboek</a>'
+      : '<button type="button" class="pf-btn-text" onclick="nuOpenAdd(\'' + m.key + '\', this)">Product toevoegen</button>';
+    return '<div class="nu-meal"><div class="nu-meal-h"><b>' + _plEsc(m.label) + '</b><span>' + (m.time || '') + '</span><span class="nu-meal-k">' + mk + '</span></div>' + rows + '<div class="nu-meal-a">' + acts + '</div></div>';
+  }).join('');
+}
+
+function nuRenderSel() {
+  const o = _nu.overview; if (!o) return;
+  const r = o.series.find(x => x.date === _nu.sel); if (!r) return;
+  const t = nuDt(r.date);
+  document.getElementById('nuSel').innerHTML = '<div class="nu-fix nu-selrow' + (r.kcal ? '' : ' nu-gap-row') + '"><span class="nu-d">' + t.wd + '<br>' + t.d + '</span><div>' +
+    (r.kcal ? '<b>' + nuNl(r.kcal) + ' kcal</b> · ' + nuNl(r.protein) + ' g eiwit<small>' + nuNl(r.carbs) + ' g koolhydraten · ' + nuNl(r.fat) + ' g vet' + (r.fromLog ? '' : ' · oude invoer') + '</small>'
+      : 'Niet gelogd<small>' + t.d + ' ' + t.m + '</small>') +
+    '</div><button type="button" class="pf-btn-soft" onclick="nuSetDate(\'' + r.date + '\')">Dag openen</button></div>';
+}
+
+function nuRenderScore() {
+  const o = _nu.overview; if (!o) return;
+  const r = o.readiness, th = o.thresholds, s = o.summary;
+  const row = (lbl, pts, hit) => '<div class="pl-row' + (hit ? ' nu-hit' : '') + '"><span>' + lbl + '</span><b>' + pts + '</b></div>';
+  const neutralDays = r.neutral === 'days';
+  let h = '<div class="nu-sub-h">Eiwit, gemiddeld per kg' + (s.proteinPerKg != null ? ' · jij ' + nuNl(s.proteinPerKg, 1) : '') + '</div>' +
+    th.proteinGPerKg.map(x => row(nuNl(x.min, 1) + ' g/kg of meer', x.points, !neutralDays && r.proteinPoints === x.points)).join('') +
+    '<div class="nu-sub-h">Energie, gemiddeld per dag' + (s.avgKcal != null ? ' · jij ' + nuNl(s.avgKcal) : '') + '</div>' +
+    th.kcal.map(x => row(nuNl(x.min) + ' kcal of meer', x.points, !neutralDays && r.kcalPoints === x.points)).join('');
+  if (neutralDays) h += '<p class="pl-note">Minder dan ' + th.minDays + ' gelogde dagen in het venster: de score blijft neutraal.</p>';
+  else if (r.neutral === 'weight') h += '<p class="pl-note">Geen weging: het eiwitdeel telt neutraal mee.</p>';
+  const formula = neutralDays ? 'neutraal ' + nuNl(r.raw, 1) : nuNl(r.proteinPoints, 1) + ' + ' + nuNl(r.kcalPoints, 1);
+  h += '<div class="nu-sum"><span>' + formula + ', keer ' + nuNl(th.factor, 1) + '</span><b>' + r.score + '</b></div>';
+  document.getElementById('nuScoreBody').innerHTML = h;
+}
+
+function nuDrawChart(svg) {
+  const o = _nu.overview;
+  if (!svg || !o || !svg.clientWidth) return;
+  const W = svg.clientWidth, narrow = W < 520;
+  const laneH = narrow ? 92 : 120, gapL = 34, top = 22, bot = 22, left = narrow ? 40 : 48, right = 4;
+  const H = top + laneH * 2 + gapL + bot;
+  const DATA = o.series.slice(-_nu.range), n = DATA.length, slot = (W - left - right) / n, bw = Math.max(2, slot * (narrow ? 0.62 : 0.5));
+  const x = i => left + i * slot + (slot - bw) / 2;
+  const t = o.summary.macroTargets, w = o.summary.weightUsed, th = o.thresholds;
+  const kLines = [], pLines = [];
+  if (t?.kcal) kLines.push([t.kcal, 'doel']);
+  kLines.push([th.kcal[0].min, nuNl(th.kcal[0].min)]);
+  if (t?.proteinG) pLines.push([t.proteinG, 'doel']);
+  if (w) { const lo = Math.round(th.proteinGPerKg[1].min * w); pLines.push([lo, lo + ' g']); }
+  const mx = (k, lines) => { const v = Math.max(...DATA.map(r => r[k] || 0), ...lines.map(l => l[0]), 1) * 1.12; return v; };
+  const lanes = [
+    { k: 'kcal', max: mx('kcal', kLines), col: NU_COL.kcal, y0: top, lbl: 'Energie', lines: kLines, fmt: v => nuNl(v) + ' kcal' },
+    { k: 'protein', max: mx('protein', pLines), col: NU_COL.protein, y0: top + laneH + gapL, lbl: 'Eiwit', lines: pLines, fmt: v => nuNl(v) + ' g' },
+  ];
+  const winFrom = o.summary.windowStart;
+  let s = '';
+  const si = DATA.findIndex(r => r.date === _nu.sel);
+  if (si >= 0) s += '<rect x="' + (left + si * slot + 1) + '" y="' + (top - 6) + '" width="' + Math.max(1, slot - 2) + '" height="' + (laneH * 2 + gapL + 8) + '" rx="8" style="fill:var(--surface2)"/>';
+  lanes.forEach(L => {
+    const y = v => L.y0 + laneH - (v / L.max) * laneH, yb = L.y0 + laneH;
+    s += '<text x="' + left + '" y="' + (L.y0 - 8) + '" style="fill:var(--text);font-weight:600;font-size:12px">' + L.lbl + '</text>';
+    L.lines.forEach(([v, lbl], j) => {
+      s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + y(v) + '" y2="' + y(v) + '" style="stroke:var(--muted)" stroke-dasharray="3 4" opacity="' + (j ? 0.35 : 0.6) + '"/>' +
+        '<text x="' + (left - 6) + '" y="' + (j ? y(v) + 11 : y(v) - 1) + '" text-anchor="end">' + lbl + '</text>';
+    });
+    s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + yb + '" y2="' + yb + '" style="stroke:var(--divider)"/>';
+    DATA.forEach((r, i) => {
+      const x0 = x(i), v = r[L.k];
+      const hit = '<rect x="' + (left + i * slot) + '" y="' + L.y0 + '" width="' + slot + '" height="' + laneH + '" fill="transparent" style="cursor:pointer" data-d="' + r.date + '"/>';
+      if (!v) {
+        s += slot < 9
+          ? '<circle cx="' + (x0 + bw / 2) + '" cy="' + (yb - 4) + '" r="1.6" style="fill:var(--subtle)"><title>' + r.date + ': niet gelogd</title></circle>'
+          : '<rect x="' + (x0 + 0.75) + '" y="' + (yb - laneH * 0.28) + '" width="' + Math.max(0.5, bw - 1.5) + '" height="' + (laneH * 0.28 - 0.75) + '" rx="4" style="fill:none;stroke:var(--subtle)" stroke-dasharray="2 3"><title>' + r.date + ': niet gelogd</title></rect>';
+        s += hit; return;
+      }
+      const yt = y(v), rr = Math.min(4, bw / 2, yb - yt);
+      s += '<path d="M' + x0 + ',' + yb + 'V' + (yt + rr) + 'Q' + x0 + ',' + yt + ' ' + (x0 + rr) + ',' + yt + 'H' + (x0 + bw - rr) + 'Q' + (x0 + bw) + ',' + yt + ' ' + (x0 + bw) + ',' + (yt + rr) + 'V' + yb + 'Z" style="fill:var(' + L.col + ')" opacity="' + (r.date >= winFrom ? 1 : 0.35) + '"><title>' + r.date + ': ' + L.fmt(v) + '</title></path>' + hit;
+    });
+  });
+  const wi = DATA.findIndex(r => r.date >= winFrom);
+  if (wi >= 0) { const wx = left + wi * slot; s += '<rect x="' + wx + '" y="' + (H - bot + 4) + '" width="' + (W - right - wx) + '" height="3" rx="1.5" style="fill:var(--text)" opacity=".5"/>'; }
+  const step = _nu.range > 14 ? (narrow ? 14 : 7) : (narrow ? 2 : 1);
+  DATA.forEach((r, i) => {
+    const d = nuDt(r.date), isT = i === n - 1;
+    if (((n - 1 - i) % step && !isT) || (_nu.range > 14 && n - 1 - i < 4 && !isT)) return;
+    s += '<text x="' + (left + i * slot + slot / 2) + '" y="' + (H - 2) + '" text-anchor="middle"' + (isT ? ' style="fill:var(--text);font-weight:700"' : '') + '>' +
+      (isT ? 'nu' : (_nu.range > 14 ? d.d + ' ' + d.m : (narrow ? d.d : d.wd + ' ' + d.d))) + '</text>';
+  });
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + (H + 8));
+  svg.setAttribute('height', H + 8);
+  svg.innerHTML = s;
+}
+
+// Na elke wijziging: dag, overzicht en recent opnieuw, en de rest van de site
+// (readiness op Vandaag) iets later via de volledige state.
+async function nuAfterChange() {
+  await Promise.allSettled([nuLoadDay(), nuLoadOverview(), nuLoadRecent()]);
+  clearTimeout(_nu.stateTimer);
+  _nu.stateTimer = setTimeout(() => { loadFullState(); }, 1500);
+}
+
+// ── Paneel: toevoegen en wijzigen ─────────────────────────────────────────────
+function nuDefaultMeal() {
+  const meals = (_nu.day?.meals || []).filter(m => NU_PF_MEALS.includes(m.key) && m.time);
+  if (!nuIsToday() || !meals.length) return 'breakfast';
+  const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+  const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+  return meals.reduce((best, m) => Math.abs(toMin(m.time) - mins) < Math.abs(toMin(best.time) - mins) ? m : best).key;
+}
+
+function nuOpenSheet(title, opener) {
+  _nu.sheetOpener = opener || null;
+  document.getElementById('nuSheetTitle').textContent = title;
+  document.getElementById('nuSheet').classList.add('is-open');
+  document.getElementById('nuScrim').classList.add('is-open');
+}
+function nuCloseSheet() {
+  const sh = document.getElementById('nuSheet');
+  if (!sh || !sh.classList.contains('is-open')) return;
+  sh.classList.remove('is-open');
+  document.getElementById('nuScrim').classList.remove('is-open');
+  _nu.sheet = null;
+  if (_nu.sheetOpener && document.body.contains(_nu.sheetOpener)) _nu.sheetOpener.focus({ preventScroll: true });
+  _nu.sheetOpener = null;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') nuCloseSheet(); });
+
+function nuOpenAdd(meal, opener, recentIdx) {
+  const status = nuDateOf() > today() ? 'gepland' : 'gegeten';
+  _nu.sheet = { mode: 'add', meal: meal || nuDefaultMeal(), status, product: null, quantity: null, unit: null, q: '' };
+  if (recentIdx != null && _nu.recent[recentIdx]) {
+    const r = _nu.recent[recentIdx];
+    Object.assign(_nu.sheet, { product: r.product, quantity: r.lastQuantity, unit: r.lastUnit });
+  }
+  nuOpenSheet('Product toevoegen', opener);
+  _nu.sheet.product ? nuRenderQty() : nuRenderSearch();
+}
+
+function nuSegHtml(name, opts, val) {
+  return '<div class="nu-seg" role="group" aria-label="' + name + '">' + opts.map(([v, l]) =>
+    '<button type="button" data-v="' + v + '" aria-pressed="' + (v === val) + '">' + l + '</button>').join('') + '</div>';
+}
+function nuBindSeg(root, sel, cb) {
+  root.querySelectorAll(sel + ' button').forEach(b => b.addEventListener('click', () => {
+    b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    cb(b.dataset.v);
+  }));
+}
+function nuMealSelect() {
+  return '<div class="fg"><label for="nuMeal">Maaltijd</label><select id="nuMeal">' + NU_PF_MEALS.map(k =>
+    '<option value="' + k + '"' + (k === _nu.sheet.meal ? ' selected' : '') + '>' + _plEsc(nuMealLabel(k)) + '</option>').join('') + '</select></div>';
+}
+function nuDayLabel() { const t = nuDt(nuDateOf()); return nuIsToday() ? 'vandaag' : t.wd + ' ' + t.d + ' ' + t.m; }
+
+function nuRenderSearch() {
+  const sh = _nu.sheet, body = document.getElementById('nuSheetBody');
+  body.innerHTML = '<div class="nu-sheet-sec">' +
+    '<div class="fg"><label for="nuQ">Zoek in je producten</label><input type="search" id="nuQ" autocomplete="off" placeholder="bijv. kwark" value="' + _plEsc(sh.q) + '"></div>' +
+    '<div id="nuResults" aria-live="polite"></div>' +
+    '<div class="nu-new"><p class="pl-note">Niet gevonden? Neem de waarden één keer over van het etiket. Daarna kies je het product hier en geef je alleen de hoeveelheid op.</p>' +
+    '<button type="button" class="pf-btn-soft" onclick="nuRenderNew()">Nieuw product van het etiket</button></div>' +
+    '<p class="pl-note">Zoeken in de productcatalogus en scannen volgen met de koppeling.</p></div>';
+  const q = document.getElementById('nuQ');
+  q.addEventListener('input', () => { sh.q = q.value; clearTimeout(sh.t); sh.t = setTimeout(nuSearch, 200); });
+  q.focus({ preventScroll: true });
+  nuSearch();
+}
+
+async function nuSearch() {
+  const sh = _nu.sheet; if (!sh) return;
+  const el = document.getElementById('nuResults'); if (!el) return;
+  const q = sh.q.trim(), seq = ++_nu.searchSeq;
+  let list;
+  if (q.length < 2) list = _nu.recent.map(r => ({ product: r.product, lastQuantity: r.lastQuantity, lastUnit: r.lastUnit }));
+  else {
+    try { list = (await api('/api/food-log/products?q=' + encodeURIComponent(q))).products || []; }
+    catch (e) { if (seq === _nu.searchSeq) el.innerHTML = '<p class="pl-note" role="alert">' + _plEsc(e.message) + '</p>'; return; }
+  }
+  if (seq !== _nu.searchSeq) return;
+  sh.results = list;
+  el.innerHTML = (q.length < 2 ? '<div class="nu-sub-h">Recent</div>' : '') + (list.length ? list.map((r, i) =>
+    '<button type="button" class="nu-res" onclick="nuPick(' + i + ')"><b>' + _plEsc(r.product.name) + '</b><small>' +
+    (r.product.brand ? _plEsc(r.product.brand) + ' · ' : '') + _plEsc(nuBasisLine(r.product)) + '</small></button>').join('')
+    : '<p class="pl-note">' + (q.length < 2 ? 'Nog geen producten gelogd.' : 'Geen product gevonden voor "' + _plEsc(q) + '".') + '</p>');
+}
+
+function nuPick(i) {
+  const r = _nu.sheet.results?.[i]; if (!r) return;
+  Object.assign(_nu.sheet, { product: r.product, quantity: r.lastQuantity || null, unit: r.lastUnit || null });
+  nuRenderQty();
+}
+
+function nuRenderNew() {
+  const body = document.getElementById('nuSheetBody');
+  document.getElementById('nuSheetTitle').textContent = 'Nieuw product';
+  _nu.sheet.newBasis = _nu.sheet.newBasis || '100g';
+  const num = (id, lbl) => '<div class="fg"><label for="' + id + '">' + lbl + '</label><input type="number" inputmode="decimal" min="0" step="0.1" id="' + id + '"></div>';
+  body.innerHTML = '<form class="nu-sheet-sec" id="nuNewForm" novalidate>' +
+    '<div class="fg"><label for="nuNName">Naam</label><input type="text" id="nuNName" maxlength="200" required></div>' +
+    '<div class="fg"><label for="nuNBrand">Merk (optioneel)</label><input type="text" id="nuNBrand" maxlength="200"></div>' +
+    '<div class="fg"><span class="nu-flabel">Waarden van het etiket</span>' + nuSegHtml('Basis', [['100g', 'Per 100 g'], ['portie', 'Per portie']], _nu.sheet.newBasis) + '</div>' +
+    '<div class="form-grid">' + num('nuNKcal', 'Energie (kcal)') + num('nuNProt', 'Eiwit (g)') + num('nuNCarb', 'Koolhydraten (g)') + num('nuNFat', 'Vet (g)') + '</div>' +
+    '<div class="form-grid"><div class="fg"><label for="nuNPortG">Portie in gram</label><input type="number" inputmode="decimal" min="0" step="1" id="nuNPortG"></div>' +
+    '<div class="fg"><label for="nuNPortL">Portienaam</label><input type="text" id="nuNPortL" maxlength="100" placeholder="bijv. 1 stuk"></div></div>' +
+    '<p class="pl-note" id="nuNHint"></p><p class="pl-note" role="alert" id="nuNErr"></p>' +
+    '<div class="pl-acts"><button type="submit" class="pf-btn-soft pf-btn-soft--primary">Verder</button><button type="button" class="pf-btn-text" onclick="nuRenderSearch();document.getElementById(\'nuSheetTitle\').textContent=\'Product toevoegen\'">Terug</button></div></form>';
+  const hint = () => { document.getElementById('nuNHint').textContent = _nu.sheet.newBasis === '100g'
+    ? 'Portie is optioneel: vul hem in als je dit product per stuk of portie wilt loggen.'
+    : 'Per portie: je logt dit product in porties. Grammen zijn optioneel.'; };
+  hint();
+  nuBindSeg(body, '.nu-seg', v => { _nu.sheet.newBasis = v; hint(); });
+  document.getElementById('nuNName').focus({ preventScroll: true });
+  document.getElementById('nuNewForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = id => document.getElementById(id).value.trim();
+    const n = id => v(id) === '' ? null : Number(v(id).replace(',', '.'));
+    const p = { name: v('nuNName'), brand: v('nuNBrand') || null, basis: _nu.sheet.newBasis,
+      kcal: n('nuNKcal'), protein: n('nuNProt'), carbs: n('nuNCarb'), fat: n('nuNFat'),
+      portionG: n('nuNPortG'), portionLabel: v('nuNPortL') || null };
+    const err = !p.name ? 'Geef het product een naam.'
+      : ['kcal', 'protein', 'carbs', 'fat'].some(k => p[k] == null || !(p[k] >= 0)) ? 'Vul energie, eiwit, koolhydraten en vet in zoals op het etiket.'
+      : p.portionG != null && !(p.portionG > 0) ? 'Portie in gram moet groter dan 0 zijn.' : '';
+    if (err) { document.getElementById('nuNErr').textContent = err; return; }
+    Object.assign(_nu.sheet, { product: p, quantity: null, unit: null });
+    document.getElementById('nuSheetTitle').textContent = 'Product toevoegen';
+    nuRenderQty();
+  });
+}
+
+function nuRenderQty() {
+  const sh = _nu.sheet, p = sh.product, body = document.getElementById('nuSheetBody');
+  const units = p.basis === 'portie' ? [['portie', 'Porties']] : p.portionG ? [['g', 'Gram'], ['portie', 'Porties']] : [['g', 'Gram']];
+  if (!units.some(u => u[0] === sh.unit)) sh.unit = units[0][0];
+  if (!(sh.quantity > 0)) sh.quantity = sh.unit === 'g' ? 100 : 1;
+  body.innerHTML = '<form class="nu-sheet-sec" id="nuQtyForm" novalidate>' +
+    '<div class="nu-prod"><b>' + _plEsc(p.name) + '</b>' + (p.brand ? '<small>' + _plEsc(p.brand) + '</small>' : '') + '<small>' + _plEsc(nuBasisLine(p)) + '</small></div>' +
+    '<div class="nu-qty"><div class="fg"><label for="nuQty">Hoeveelheid</label><input type="number" inputmode="decimal" min="0" step="any" id="nuQty" value="' + sh.quantity + '"></div>' +
+    (units.length > 1 ? nuSegHtml('Eenheid', units, sh.unit) : '<span class="nu-unit">' + (sh.unit === 'g' ? 'gram' : 'porties') + '</span>') + '</div>' +
+    nuMealSelect() +
+    '<div class="fg"><span class="nu-flabel">Status</span>' + nuSegHtml('Status', [['gegeten', 'Gegeten'], ['gepland', 'Gepland']], sh.status) + '</div>' +
+    '<p class="pl-note">Voor ' + nuDayLabel() + '. Kcal en macro\'s volgen uit het product en de hoeveelheid.</p><p class="pl-note" role="alert" id="nuQErr"></p>' +
+    '<div class="pl-acts"><button type="submit" class="pf-btn-soft pf-btn-soft--primary" id="nuQSave">Toevoegen</button><button type="button" class="pf-btn-text" onclick="nuRenderSearch()">Ander product</button></div></form>';
+  const segs = body.querySelectorAll('.nu-seg');
+  if (units.length > 1) nuBindSeg(segs[0].parentElement, '.nu-qty .nu-seg', v => {
+    sh.unit = v; const q = document.getElementById('nuQty'); q.value = v === 'g' ? (p.portionG || 100) : 1;
+  });
+  nuBindSeg(body, '.fg > .nu-seg[aria-label="Status"]', v => { sh.status = v; });
+  const qi = document.getElementById('nuQty'); qi.focus({ preventScroll: true }); qi.select();
+  document.getElementById('nuQtyForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const quantity = Number(String(qi.value).replace(',', '.'));
+    if (!(quantity > 0)) { document.getElementById('nuQErr').textContent = 'Vul een hoeveelheid groter dan 0 in.'; return; }
+    const btn = document.getElementById('nuQSave'); btn.disabled = true; btn.textContent = 'Toevoegen…';
+    const product = { key: p.key, name: p.name, brand: p.brand, basis: p.basis, kcal: p.kcal, protein: p.protein, carbs: p.carbs, fat: p.fat, portionG: p.portionG, portionLabel: p.portionLabel };
+    try {
+      await api('/api/food-log', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: nuDateOf(), meal: document.getElementById('nuMeal').value, status: sh.status, product, quantity, unit: sh.unit }) });
+      nuCloseSheet();
+      nuAfterChange();
+    } catch (err) {
+      document.getElementById('nuQErr').textContent = err.message; btn.disabled = false; btn.textContent = 'Toevoegen';
+    }
+  });
+}
+
+function nuOpenEdit(id, opener) {
+  const e = _nu.day?.entries.find(x => x.id === id);
+  if (!e || !e.editable) return;
+  _nu.sheet = { mode: 'edit', id, status: e.status };
+  nuOpenSheet(e.product.name, opener);
+  const body = document.getElementById('nuSheetBody');
+  body.innerHTML = '<form class="nu-sheet-sec" id="nuEditForm" novalidate>' +
+    '<div class="nu-prod">' + (e.product.brand ? '<small>' + _plEsc(e.product.brand) + '</small>' : '') + '<small>' + _plEsc(nuBasisLine(e.product)) + '</small>' +
+    '<small>' + _plEsc(nuMealLabel(e.meal)) + ' · ' + nuNl(e.nutrients.kcal) + ' kcal · ' + nuNl(e.nutrients.protein) + ' g eiwit · ' + nuNl(e.nutrients.carbs) + ' g koolhydraten · ' + nuNl(e.nutrients.fat) + ' g vet</small></div>' +
+    '<div class="nu-qty"><div class="fg"><label for="nuEQty">Hoeveelheid</label><input type="number" inputmode="decimal" min="0" step="any" id="nuEQty" value="' + e.quantity + '"></div><span class="nu-unit">' + (e.unit === 'g' ? 'gram' : 'porties') + '</span></div>' +
+    '<div class="fg"><span class="nu-flabel">Status</span>' + nuSegHtml('Status', [['gegeten', 'Gegeten'], ['gepland', 'Gepland']], e.status) + '</div>' +
+    '<p class="pl-note">De voedingswaarden komen uit het product en zijn niet aan te passen. Ander product? Verwijder deze regel en voeg het juiste toe.</p><p class="pl-note" role="alert" id="nuEErr"></p>' +
+    '<div class="pl-acts"><button type="submit" class="pf-btn-soft pf-btn-soft--primary" id="nuESave">Opslaan</button><button type="button" class="pf-btn-text nu-del" id="nuEDel">Verwijderen</button></div></form>';
+  nuBindSeg(body, '.nu-seg', v => { _nu.sheet.status = v; });
+  const qi = document.getElementById('nuEQty'); qi.focus({ preventScroll: true });
+  document.getElementById('nuEditForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const quantity = Number(String(qi.value).replace(',', '.'));
+    if (!(quantity > 0)) { document.getElementById('nuEErr').textContent = 'Vul een hoeveelheid groter dan 0 in.'; return; }
+    const patch = {};
+    if (quantity !== e.quantity) patch.quantity = quantity;
+    if (_nu.sheet.status !== e.status) patch.status = _nu.sheet.status;
+    if (!Object.keys(patch).length) { nuCloseSheet(); return; }
+    try {
+      await api('/api/food-log/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+      nuCloseSheet(); nuAfterChange();
+    } catch (err) { document.getElementById('nuEErr').textContent = err.message; }
+  });
+  document.getElementById('nuEDel').addEventListener('click', async () => {
+    try {
+      await api('/api/food-log/' + id, { method: 'DELETE' });
+      _nu.sheetOpener = null;
+      nuCloseSheet(); nuAfterChange();
+    } catch (err) { document.getElementById('nuEErr').textContent = err.message; }
+  });
+}
 
 // ── Coach-tab (M6) ────────────────────────────────────────────────────────────
 // Cijfers komen uit GET /api/coach (engine); de AI schrijft alleen het
@@ -2443,8 +2872,7 @@ function showTab(name, btn) {
   if (name === 'week') renderWeekGrid();
   if (name === 'planning') renderPlanningTab();
   if (name === 'analyse') renderCoachTab();
-  if (name === 'nutrition') renderMealTimes();
-  if (name === 'nutrition') renderNutritionChart();
+  if (name === 'nutrition') renderNutritionTab();
   if (name !== 'analyse') {
     _coachReturnContext = null;
     _coTopicId = null;
@@ -2654,10 +3082,12 @@ async function saveSettingsMeals() {
       weekdaySnack:     document.getElementById('mtWdSnack').value,
       weekdayLunch:     document.getElementById('mtWdLunch').value,
       weekdayDinner:    document.getElementById('mtWdDinner').value,
+      weekdayBedtime:   document.getElementById('mtWdBedtime').value,
       weekendBreakfast: document.getElementById('mtWeBreakfast').value,
       weekendSnack:     document.getElementById('mtWeSnack').value,
       weekendLunch:     document.getElementById('mtWeLunch').value,
       weekendDinner:    document.getElementById('mtWeDinner').value,
+      weekendBedtime:   document.getElementById('mtWeBedtime').value,
     };
     await saveDataPartial({ settings: { mealTimes } });
     btn.textContent = 'Opslaan'; btn.disabled = false;
@@ -2668,23 +3098,18 @@ async function saveSettingsMeals() {
   }
 }
 
-// Maaltijdtijden in de rail van Voeding: rijen uit de formuliervelden, die
-// loadUserData uit settings.mealTimes vult (of de standaardtijden laat staan).
-const MEAL_ROWS = [['Ontbijt', 'Breakfast'], ['Tussendoor', 'Snack'], ['Lunch', 'Lunch'], ['Diner', 'Dinner']];
+// Maaltijdtijden staan bij de maaltijden in de dagkaart van Voeding (uit
+// GET /api/food-log, server getMealTimings). Na opslaan de dag opnieuw laden.
 function renderMealTimes() {
-  const el = document.getElementById('nuMealTimes');
-  if (!el) return;
-  const v = id => document.getElementById(id)?.value || '–';
-  el.innerHTML = MEAL_ROWS.map(([lbl, key]) =>
-    `<div class="pl-row"><span>${lbl}</span><b>${v('mtWd' + key)} · ${v('mtWe' + key)}</b></div>`).join('');
+  if (currentTab === 'nutrition' && _nu.day) nuLoadDay();
 }
 function toggleMealEdit(open) {
   const panel = document.getElementById('nuMealEdit');
   const btn = document.getElementById('btnEditMeals');
   const show = open ?? panel.classList.contains('hidden');
   panel.classList.toggle('hidden', !show);
-  btn.classList.toggle('hidden', show);
   btn.setAttribute('aria-expanded', String(show));
+  btn.textContent = show ? 'Sluiten' : 'Tijden wijzigen';
   if (show) document.getElementById('mtWdBreakfast').focus({ preventScroll: true });
   else btn.focus({ preventScroll: true });
 }
@@ -2694,7 +3119,7 @@ const HELP_TEXTS = {
   overview: { title: 'Vandaag — Help', content: `<strong>Readiness score (0–100)</strong><br>Samengesteld uit TSB, ACWR, monotony, voedingsstatus en krachtstatus.<br><br><strong>ATL</strong> — Acute Training Load: gemiddelde belasting afgelopen 7 dagen.<br><strong>CTL</strong> — Chronic Training Load: gemiddelde belasting afgelopen 42 dagen.<br><strong>TSB</strong> — Training Stress Balance: CTL − ATL. Positief = uitgerust, negatief = vermoeid.<br><strong>ACWR</strong> — Acute:Chronic Workload Ratio. Boven 1.5 = verhoogd blessurerisico.<br><strong>Monotony</strong> — Maat voor trainingsafwisseling. Boven 2.0 = te eentonig.` },
   week: { title: 'Week — Help', content: `<strong>Weekplanning</strong><br>Plan trainingen door op de + knoppen te klikken.<br><br><strong>Sessietypen</strong><br>🏋️ Gym — kracht (Push / Pull / Legs / Full Body)<br>🚴 Wielrennen — duur of intervaltraining<br>🏃 Hardlopen — easy run of intervallen<br>✏️ Overig — zwemmen, yoga, etc.<br><br>Gebruik de pijlen om naar andere weken te navigeren.` },
   activiteiten: { title: 'Activiteiten — Help', content: `<strong>Filter</strong><br>Gebruik de filterknopen om activiteiten te filteren:<br>• <strong>Alles</strong> — Strava-activiteiten én Hevy gym workouts<br>• <strong>Fietsen</strong> — alleen wielrenactiviteiten (buiten + trainer)<br>• <strong>Lopen</strong> — alleen hardloopactiviteiten<br>• <strong>Gym</strong> — alleen Hevy workouts met progressie-analyse<br><br><strong>Progressie-analyse</strong><br>Toont 1RM-trend per oefening via Epley-formule (minimaal 2 sessies nodig).` },
-  nutrition: { title: 'Voeding — Help', content: `<strong>Voeding bijhouden</strong><br>Importeer een Yazio screenshot of voer macros handmatig in.<br><br><strong>Macros</strong><br>• Calorieën (kcal) — totale energie-inname<br>• Eiwit (g) — spieronderhoud en groei<br>• Koolhydraten (g) — primaire energiebron<br>• Vet (g) — hormonen en vetoplosbare vitaminen<br><br><strong>14-dagenkaart</strong><br>Overzicht van de afgelopen 14 dagen inclusief gewicht per dag.<br><br><strong>Maaltijdtijden</strong><br>Rechts in de rail, per weekdag en weekend. De coach gebruikt ze voor het voedingsadvies.` },
+  nutrition: { title: 'Voeding — Help', content: `<strong>Je dag per maaltijd</strong><br>Ontbijt, tussendoor, lunch en voor het slapen log je hier met een product en een hoeveelheid. Kcal en macro's volgen uit het product en zijn niet met de hand aan te passen. Het diner plan en log je in je kookboek; dat komt hier alleen-lezen binnen.<br><br><strong>Kerncijfers</strong><br>Volle balk: gegeten. Lichte balk: gepland. Streep: je doel uit Doelen (eiwit 2,0 g/kg, vet 25 %, koolhydraten de rest).<br><br><strong>Verloop</strong><br>Calorieën en eiwit per dag over 14 tot 60 dagen. Tik op een dag en open hem om de maaltijden te zien of aan te vullen.` },
   analyse: { title: 'Coach — Help', content: `<strong>AI Coach</strong><br>Genereert gepersonaliseerd trainingsadvies op basis van al je data.<br><br><strong>Wat wordt meegenomen</strong><br>• Trainingsgeschiedenis (Strava)<br>• Gym workouts (Hevy)<br>• Voeding en gewicht<br>• Doelen en weekpatronen<br>• Literatuur (wetenschappelijke context)<br><br><strong>Tip</strong><br>Voeg een notitie toe voor specifieke vragen of aanvullingen (blessures, afwijkingen).` },
   planning: { title: 'Doelen — Help', content: `<strong>Doelen instellen</strong><br>Stel je primaire trainingsdoel in. Dit wordt meegenomen in de AI-analyse.<br><br><strong>Velden</strong><br>• Primair doel — wat wil je bereiken?<br>• Doelgewicht — streefgewicht in kg<br>• Tijdlijn — wanneer bereikt?<br>• Extra context — blessures, events, beperkingen<br><br><strong>Vaste sessies</strong><br>Wekelijks terugkerende trainingen; de weekplanner plant eromheen.` },
   voortgang: { title: 'Trends — Help', content: `<strong>Grafieken</strong><br>Visualiseer je trainingsdata over tijd.<br><br><strong>Beschikbare grafieken</strong><br>• <strong>Gewicht</strong> — trend over de geselecteerde periode<br>• <strong>ATL / CTL / TSB</strong> — trainingsbelasting (volgt periodeselectie)<br>• <strong>Wekelijks volume</strong> — uren en sessies per week<br>• <strong>Voeding</strong> — calorieën en eiwit per dag<br>• <strong>Vermogen</strong> — gemiddeld wattage per maand<br><br>Selecteer een periode en klik op Laden.` },
@@ -3727,37 +4152,6 @@ function _vgChartSleep(svg, ss) {
   _vgFinish(svg, f, s);
 }
 
-// ── Voeding: calorieën en eiwit per dag (verhuisd van Trends, M5; herontwerp in M7) ──
-async function renderNutritionChart() {
-  const canvas = document.getElementById('chartNutr');
-  if (!canvas || typeof Chart === 'undefined') return;
-  try {
-    const d = await api('/api/charts/data?days=60');
-    const nData = d.nutritionSeries || [];
-    if (!nData.length) { destroyChart('chartNutr'); return; }
-    const { tickColor } = _chartTheme();
-    const baseOpts = _baseChartOpts();
-    makeChart('chartNutr', {
-      type: 'bar',
-      data: {
-        labels: nData.map(v => v.date),
-        datasets: [
-          { label: 'Calorieën (kcal)', data: nData.map(v => v.kcal), backgroundColor: '#01229644', borderColor: '#012296', borderWidth: 1, yAxisID: 'y' },
-          { label: 'Eiwit (g)', data: nData.map(v => v.protein), type: 'line', borderColor: '#2633bd', borderWidth: 2, pointRadius: 3, tension: 0.3, yAxisID: 'y2' },
-        ]
-      },
-      options: {
-        ...baseOpts,
-        scales: {
-          x: baseOpts.scales.x,
-          y: { ...baseOpts.scales.y, title: { display: true, text: 'kcal', color: tickColor, font: { size: 10 } } },
-          y2: { position: 'right', grid: { drawOnChartArea: false }, ticks: { color: tickColor, font: { size: 10 } }, title: { display: true, text: 'eiwit (g)', color: tickColor, font: { size: 10 } } }
-        }
-      }
-    });
-  } catch (e) { console.warn('[voeding] grafiek', e); }
-}
-
 async function runMmpBatch() {
   const btn = document.getElementById('btnMmpBatch');
   const status = document.getElementById('mmpBatchStatus');
@@ -4436,8 +4830,8 @@ async function renderActivityPage(id) {
   const metricsHtml = [
     a.distance_km  ? `<div class="metric-card"><div class="metric-card-val">${a.distance_km}&nbsp;km</div><div class="metric-card-lbl">Afstand</div></div>` : '',
     `<div class="metric-card"><div class="metric-card-val">${a.duration_str}</div><div class="metric-card-lbl">Tijd</div></div>`,
-    `<div class="metric-card"><div class="metric-card-val">${a.tss}</div><div class="metric-card-lbl">TSS<button class="pf-info-btn" data-tip="activity_tss" aria-label="Uitleg TSS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div></div>`,
-    a.np           ? `<div class="metric-card"><div class="metric-card-val">${a.np}&nbsp;W</div><div class="metric-card-lbl">Norm. Vermogen<button class="pf-info-btn" data-tip="normalized_power" aria-label="Uitleg Norm. Vermogen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div></div>` : '',
+    `<div class="metric-card"><div class="metric-card-val">${a.tss}</div><div class="metric-card-lbl"><button type="button" class="pf-term" data-term="activity_tss" aria-expanded="false">TSS</button></div></div>`,
+    a.np           ? `<div class="metric-card"><div class="metric-card-val">${a.np}&nbsp;W</div><div class="metric-card-lbl"><button type="button" class="pf-term" data-term="normalized_power" aria-expanded="false">Norm. Vermogen</button></div></div>` : '',
     a.avg_watts    ? `<div class="metric-card"><div class="metric-card-val">${a.avg_watts}&nbsp;W</div><div class="metric-card-lbl">Gem. Vermogen</div></div>` : '',
     d.hrSummary?.avgHR ? `<div class="metric-card"><div class="metric-card-val">${d.hrSummary.avgHR}</div><div class="metric-card-lbl">Gem. HR</div></div>` : '',
     a.elevation_m  ? `<div class="metric-card"><div class="metric-card-val">${a.elevation_m}&nbsp;m</div><div class="metric-card-lbl">Stijging</div></div>` : '',
@@ -4445,7 +4839,7 @@ async function renderActivityPage(id) {
   ].join('');
 
   const derived = [];
-  if (d.vi) derived.push([d.vi, 'VI<button class="pf-info-btn" data-tip="vi" aria-label="Uitleg VI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>', d.vi < 1.05 ? 'Stabiel tempo' : d.vi < 1.10 ? 'Licht variabel' : 'Variabel']);
+  if (d.vi) derived.push([d.vi, '<button type="button" class="pf-term" data-term="vi" aria-expanded="false">VI</button>', d.vi < 1.05 ? 'Stabiel tempo' : d.vi < 1.10 ? 'Licht variabel' : 'Variabel']);
   if (d.ef) derived.push([d.ef, 'EF', 'NP/gem.HR']);
   if (d.aerobicDecoupling) {
     const dc = d.aerobicDecoupling;
@@ -4495,7 +4889,7 @@ async function renderActivityPage(id) {
               </div>
             </div>
             <div id="adm-mmp-section" class="ap-section">
-              <h3 class="adm-section-title">Mean Maximal Power<button class="pf-info-btn" data-tip="mmp" aria-label="Uitleg MMP"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></h3>
+              <h3 class="adm-section-title"><button type="button" class="pf-term" data-term="mmp" aria-expanded="false">Mean Maximal Power</button></h3>
               <p class="adm-section-sub">Deze rit vs 90-dagen best</p>
               <div id="admMmpChart" style="margin-top:8px"></div>
             </div>
@@ -4530,7 +4924,7 @@ async function renderActivityPage(id) {
         <div class="activity-analysis-grid">
           <div id="adm-sect-scatter" class="ap-section"><h3 class="adm-section-title">Vermogen–Hartslag scatter</h3><canvas id="adm-scatter-canvas" height="200" style="width:100%;display:block"></canvas></div>
           <div id="adm-sect-drift" class="ap-section"><h3 class="adm-section-title">HR drift</h3><svg id="adm-drift-svg" width="100%" height="120" style="display:block;overflow:visible"></svg></div>
-          <div id="adm-sect-quadrant" class="ap-section"><h3 class="adm-section-title">Vermogenskwadranten (vermogen × cadans)<button class="pf-info-btn" data-tip="power_quadrants" aria-label="Uitleg vermogenskwadranten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></h3><canvas id="adm-quadrant-canvas" height="200" style="width:100%;display:block"></canvas></div>
+          <div id="adm-sect-quadrant" class="ap-section"><h3 class="adm-section-title"><button type="button" class="pf-term" data-term="power_quadrants" aria-expanded="false">Vermogenskwadranten (vermogen × cadans)</button></h3><canvas id="adm-quadrant-canvas" height="200" style="width:100%;display:block"></canvas></div>
           <p id="adm-analyse-nodata" class="adm-no-data" style="display:none;grid-column:1/-1">Geen analysedata beschikbaar.</p>
         </div>
       </details>
@@ -5742,117 +6136,7 @@ function closeStSheet() {
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeStSheet(); });
 
-// ── PMC-metric tooltips ───────────────────────────────────────────────────────
-const PF_TIPS = {
-  tsb: `<strong>TSB — Training Stress Balance</strong>
-CTL minus ATL. Hoe fris je bent ten opzichte van je fitnessniveau. Een negatieve TSB is normaal tijdens trainingsblokken; een positieve TSB geeft aan dat je uitgerust bent.
-<div class="pf-tip-bands">
-  <span>&gt; +10</span><span>uitgerust — race form</span>
-  <span>0 tot −10</span><span>optimale trainingstoestand</span>
-  <span>−10 tot −30</span><span>productief belastingsblok</span>
-  <span>&lt; −30</span><span>risico chronische vermoeidheid</span>
-</div>`,
-  ctl: `<strong>CTL — Chronic Training Load</strong>
-42-dagen gewogen gemiddelde van dagelijkse TSS. Maat voor je opgebouwde aerobe basis. Groeit langzaam; daalt bij detraining met een halfwaardetijd van ~42 dagen.
-<div class="pf-tip-bands">
-  <span>40–80</span><span>recreatief serieus</span>
-  <span>70–100</span><span>gevorderd amateur</span>
-  <span>100–140</span><span>semi-professioneel</span>
-</div>`,
-  atl: `<strong>ATL — Acute Training Load</strong>
-7-dagen gewogen gemiddelde van dagelijkse TSS. Reageert snel op belasting — stijgt binnen dagen bij intensieve blokken. Normaal 15–40 punten boven CTL tijdens opbouw.`,
-  acwr: `<strong>ACWR — Acute:Chronic Workload Ratio</strong>
-ATL gedeeld door CTL. Maat voor hoe snel de belasting stijgt ten opzichte van je gewende niveau.
-<div class="pf-tip-bands">
-  <span>&lt; 0.8</span><span>te weinig prikkel</span>
-  <span>0.8–1.3</span><span>veilige trainingszone</span>
-  <span>1.3–1.5</span><span>verhoogd risico (Gabbett)</span>
-  <span>&gt; 1.5</span><span>gevaarzone blessure</span>
-</div>`,
-  mono: `<strong>Monotony — Foster</strong>
-Gemiddelde dagbelasting gedeeld door standaarddeviatie over 7 dagen. Een hoge monotony betekent weinig afwisseling in trainingsintensiteit. Boven 2.0 remt het trainingsrespons.`,
-  readiness: `<strong>Readiness</strong>
-Een samengestelde score van 0 tot 100 die zeven signalen weegt: TSB (28), ACWR (16), monotony (12), load slope (8), voeding (8), krachtherstel (8) en slaap (20). Het is een relatieve dagscore die richting geeft aan je trainingskeuze, geen absolute gezondheidsmaat.
-<div class="pf-tip-bands">
-  <span>&ge; 80</span><span>uitgerust</span>
-  <span>65–79</span><span>goed</span>
-  <span>50–64</span><span>matig</span>
-  <span>35–49</span><span>vermoeid</span>
-  <span>&lt; 35</span><span>overbelast</span>
-</div>`,
-  readiness_breakdown: `<strong>Subscores readiness</strong>
-De gewogen bijdragen aan de totaalscore; elk onderdeel draagt maximaal het tweede getal bij en een lage deelscore trekt het totaal omlaag. Slaap (20) en TSB (28) wegen het zwaarst. Load slope is geen aparte meting maar een extra rem die meeloopt met ACWR: vol onder ACWR 1.25, halverend daarboven, vrijwel weg boven 1.4.`,
-  load_slope: `<strong>Load slope</strong>
-Een extra rem op een te snelle belastingsopbouw. De subscore staat vol zolang je ACWR onder 1.25 blijft, halveert daarboven en valt vrijwel weg boven 1.4. Werkt samen met de ACWR-component als dubbele waarschuwing wanneer je acute belasting hard oploopt ten opzichte van je chronische basis.`,
-  training_model: `<strong>Trainingsmodel</strong>
-Het patroon dat je de afgelopen weken werkelijk hebt gereden, afgeleid uit de tijd-in-zone van je voltooide sessies. Mogelijke uitkomsten: polarized (veel Z1-Z2 plus wat Z4-Z5, weinig Z3), pyramidaal (aflopend van laag naar hoog), threshold-heavy (veel Z3-Z4) of volume-only. "Gemengd" verschijnt bij geen duidelijk profiel of onvoldoende gesynchroniseerde sessies.`,
-  rolling_ftp: `<strong>Rolling FTP</strong>
-Een doorlopende FTP-schatting uit de mediaan van je drie zwaarste NP-inspanningen van de afgelopen 60 dagen, maal 0.95. Volgt je vorm zonder geprotocolleerde test, maar reageert pas als je daadwerkelijk hard rijdt; voor een harde ijkwaarde doe je een geïsoleerde 20-minutentest. Alle TSS-berekeningen draaien op deze waarde.`,
-  sleep_debt: `<strong>Slaapschuld (14d)</strong>
-Het cumulatieve tekort ten opzichte van je persoonlijke slaapbehoefte over de afgelopen 14 nachten. De behoefte wordt geschat uit het gemiddelde van je drie langste nachten (default 8u tot er genoeg data is); nachten boven je behoefte lossen schuld maar half af. De schuld drukt rechtstreeks op de slaap-subscore van je readiness.
-<div class="pf-tip-bands">
-  <span>&lt; 0.5u</span><span>optimaal</span>
-  <span>0.5–1.5u</span><span>laag</span>
-  <span>1.5–3u</span><span>matig</span>
-  <span>&gt; 3u</span><span>hoog</span>
-</div>`,
-  etl: `<strong>Krachtvolume (4w)</strong>
-Dit getal is je wekelijkse krachtvolume in tonnage (gewicht maal reps, gesommeerd over alle sets), gemiddeld over vier weken. Let op: dit is niet de ETL die je vermoeidheidscurve voedt; die wordt session-RPE-gebaseerd berekend. Tonnage en fietsbelasting (TSS) zijn fysiologisch onvergelijkbaar en lopen daarom als gescheiden kanalen die alleen koppelen bij readiness en interferentieplanning.`,
-  weekly_tss_target: `<strong>Wekelijks TSS-doel</strong>
-Verankerd op je huidige CTL maal zeven, plus een opbouwincrement dat afhangt van je trainingsdoel. In herstelweken wordt het teruggeschaald (ongeveer 55 procent), in taper- en racweken nog verder. Daarom verschilt het doel per week: opbouwweken liggen hoger dan herstelweken.`,
-  week_model: `<strong>Weekmodel</strong>
-De intensiteitsverdeling die de planner voor deze week voorschrijft, geclassificeerd op de geplande zone-mix. Labels: Polarized (veel laag plus wat hoog, weinig Z3), Pyramidaal (aflopend), Threshold (Z3-Z4-nadruk) of Volume. Sweetspot-blokken tellen mee als Z3. De tegel is pas gevuld zodra er een actief fietsplan staat.`,
-  strength_trend: `<strong>Krachttrend</strong>
-Vergelijkt het krachtvolume van deze week met je 4-weeks gemiddelde (stijgend boven 1.15, dalend onder 0.85). Een dalende kracht-load verlaagt de interferentie met je fietsadaptatie, wat in een fietsgericht blok gunstig kan zijn; structureel dalen betekent verlies van krachtstimulus.`,
-  interference: `<strong>Concurrent-interferentie</strong>
-Gelijktijdige kracht- en duurtraining onderdrukt aerobe adaptatie via gedeelde herstel- en signaalroutes (Wilson 2012). Daarom capt de planner je fietsintensiteit op Z2 op een beendag en de dag erna, en op Z3 twee dagen na de beensessie; daarna geen beperking. Push- en pulldagen leggen geen cap op. Het is een risicosignaal, geen harde blokkade.`,
-  activity_tss: `<strong>TSS — Training Stress Score</strong>
-TSS voor één rit is IF in het kwadraat maal de duur in uren maal 100, waarbij IF de verhouding NP tot FTP is. Honderd TSS staat ongeveer gelijk aan een uur op FTP-intensiteit. Met vermogensmeter is dit nauwkeurig; zonder power wordt hrTSS geschat uit hartslag ten opzichte van je drempelhartslag, wat ruwer is.`,
-  vi: `<strong>VI — Variability Index</strong>
-NP gedeeld door je gemiddeld vermogen. 1.0 betekent perfect constante output; boven 1.05 wordt de rit grilliger, boven 1.15 is typisch voor criteriums of intervaltraining. Bij gelijk gemiddeld vermogen kost een hogere VI fysiologisch meer, omdat de pieken zwaarder doorwegen.`,
-  normalized_power: `<strong>Genormaliseerd vermogen</strong>
-Een gewogen gemiddelde dat de hogere metabole kost van wisselende intensiteit modelleert, waardoor het bij variabele ritten boven je gemiddeld vermogen ligt. Bij een vlakke, constante rit liggen NP en gemiddeld vermogen dicht bij elkaar. TSS en IF rekenen met NP, niet met je gemiddeld vermogen.`,
-  mmp: `<strong>Mean Maximal Power</strong>
-Het hoogste gemiddelde vermogen dat je over een bepaalde duur hebt gehaald, berekend per duurvenster van 5 seconden tot een uur. De stippellijn is je beste curve over de afgelopen 90 dagen als benchmark. Zit deze rit erboven, dan heb je een persoonlijk beste van die periode neergezet; eronder is normaal voor een niet-maximale rit.`,
-  power_quadrants: `<strong>Vermogenskwadranten</strong>
-Elk punt is een moment uit de rit, uitgezet als vermogen tegen cadans. De stippellijnen zijn je FTP (verticaal) en je optimale cadans (horizontaal). Rechtsboven hoog vermogen en hoge cadans (neuromusculair), rechtsonder hoog vermogen en lage cadans (krachtuithouding), linksboven laag vermogen en hoge cadans (aerobe capaciteit), linksonder actief herstel.`,
-  aerobic_efficiency: `<strong>Aerobe efficiëntie</strong>
-Hoeveel vermogen of snelheid je levert per hartslagslag; hoger is beter en wijst op cardiale adaptatie. De lijn is een 28-daags voortschrijdend gemiddelde, de trendrichting komt uit een regressie over 56 dagen. De meting beweegt traag en wordt verstoord door hitte, vermoeidheid en cafeïne, dus lees de trend, niet losse punten.`,
-  monthly_avg_power: `<strong>Gem. vermogen per maand</strong>
-"Onbetrouwbare periode uitgesloten" betekent dat maanden met te weinig of sterk afwijkende powerdata uit het gemiddelde worden gefilterd, zodat een paar vreemde ritten het beeld niet vertekenen. Gemiddeld maandvermogen blijft een grove indicator: terrein, parcours en het doel van de ritten beïnvloeden het sterker dan je werkelijke vorm.`,
-  training_mode: `<strong>Trainingsdoel</strong>
-Bepaalt het schema dat de planner genereert. Automatisch laat de planner kiezen op basis van CTL, TSB en een eventueel event; de overige modi (FTP-opbouw, VO2max-piek, vetverbranding, basisuithoudingsvermogen, onderhoud, evenementvoorbereiding) sturen elk de wekelijkse TSS-doelen, de intensiteitsverdeling en de prioriteit van sessietypes anders aan.`,
-  weekly_patterns: `<strong>Vaste wekelijkse patronen</strong>
-Afspraken die elke week terugkomen, zoals een clubrit of een vaste krachtdag. Ze staan meteen in je weekplan en de planner plant de rest eromheen: ze tellen mee voor het weekdoel, het aantal krachtsessies en het fietsplafond na een beensessie. Bij fietsen en lopen kies je de gemiddelde zone van de hele sessie; die bepaalt de geplande TSS. "Botst" betekent dat een vaste rit harder is dan het plafond na je vaste beendag toelaat`,
-};
-
-function initInfoTooltips() {
-  let tip = document.getElementById('pfInfoTip');
-  if (!tip) {
-    tip = document.createElement('div');
-    tip.id = 'pfInfoTip';
-    tip.className = 'pf-info-tip';
-    document.body.appendChild(tip);
-  }
-  if (document._pfTipBound) return;
-  document._pfTipBound = true;
-  document.addEventListener('click', e => {
-    const t = document.getElementById('pfInfoTip');
-    if (!t) return;
-    const btn = e.target.closest('.pf-info-btn');
-    if (!btn) { t.classList.remove('is-open'); return; }
-    e.stopPropagation();
-    const key = btn.dataset.tip;
-    if (!PF_TIPS[key]) return;
-    if (t.classList.contains('is-open') && t._src === btn) { t.classList.remove('is-open'); return; }
-    t.innerHTML = PF_TIPS[key];
-    t._src = btn;
-    const r = btn.getBoundingClientRect();
-    t.style.top = (r.bottom + 8) + 'px';
-    t.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 266)) + 'px';
-    t.classList.add('is-open');
-  });
-}
+// Uitleg-tooltips: public/js/pf-tooltip.js + glossary.js (data-term op het label).
 
 // ── Splash: cold start, eenmaal per sessie (BR1) ──────────────────────────────
 // Blijft staan tot zowel de logo-animatie als de eerste syncAll klaar is, met een
@@ -5902,4 +6186,3 @@ if (_activityPageMatch) {
   pfRunSplash(syncAll());
   showTabFromUrl(tabFromPath(location.pathname) || 'overview');
 }
-initInfoTooltips();

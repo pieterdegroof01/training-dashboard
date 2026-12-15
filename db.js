@@ -770,6 +770,28 @@ async function getRecentFoods(userId, limit = 20) {
   });
 }
 
+// Zoeken in eigen producten (alle eerder gelogde peakform- en kookboekregels),
+// op naam of merk, meest recent gebruikt eerst. De catalogus zelf woont in het
+// kookboek; tot die koppeling er is, zijn dit de producten die PeakForm kent.
+async function searchFoods(userId, q, limit = 20) {
+  const term = '%' + String(q).replace(/[\\%_]/g, m => '\\' + m) + '%';
+  const { rows } = await query(
+    `SELECT * FROM (
+       SELECT DISTINCT ON (product_key) ${FOOD_LOG_COLS}
+       FROM food_log
+       WHERE user_id = $1 AND (product_name ILIKE $2 OR product_brand ILIKE $2)
+       ORDER BY product_key, created_at DESC, id DESC
+     ) t
+     ORDER BY created_at DESC, id DESC
+     LIMIT $3`,
+    [userId, term, limit]
+  );
+  return rows.map(r => {
+    const e = mapFoodLogRow(r);
+    return { product: e.product, lastQuantity: e.quantity, lastUnit: e.unit, lastMeal: e.meal, lastUsedAt: e.createdAt, source: e.source };
+  });
+}
+
 async function upsertSleep(userId, date, obj) {
   const hours   = obj.hours   != null ? parseFloat(obj.hours) || null : null;
   const quality = obj.quality != null ? parseInt(obj.quality) || null : null;
@@ -1378,7 +1400,7 @@ module.exports = {
   getDefaultUser, getSleep, getNutrition, getHevyWorkouts, getWeightMap,
   upsertNutrition, deleteNutrition, upsertSleep, upsertHevyWorkout,
   getNutritionHistory, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry,
-  updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods,
+  updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods,
   getActivityStream, upsertActivityStream,
   insertPrescription, replaceActivePrescriptions, supersedePrescription, getActivePrescriptions,
   upsertSessionOutcome, getLearnedParams, getOutcomeHistory,

@@ -7,7 +7,7 @@ const { buildSession, buildRunSession, buildFixedSession, calcSessionTSS } = req
 
 const today = '2026-12-15'; // dinsdag
 const FTP = 280;
-const ctxBase = { todayISO: today, ftp: FTP, thresholdPace: 270, messageId: 7, slotsByDate: {} };
+const ctxBase = { todayISO: today, nowMs: Date.parse('2026-12-15T08:00:00Z'), ftp: FTP, thresholdPace: 270, messageId: 7, slotsByDate: {} };
 
 function plan() {
   return {

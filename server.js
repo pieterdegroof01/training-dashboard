@@ -14,7 +14,7 @@ const foodLog = require('./foodLog');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, updateCoachProposal, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
+const { initSchema, migrateFixedSessions, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, updateCoachProposal, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo } = require('./planOverview');
@@ -479,7 +479,22 @@ async function planInputs(user, dbSlots = null) {
   const rawSlots = dbSlots ?? await getAvailabilitySlots(user.id, monday, sunday);
   const slots = mergeAvailabilityView(rawSlots, user.week_availability || {}, monday, sunday);
   const athleteParams = await getAthleteParams(user.id);
-  return { athleteParams, planWeeklyHours: slots.reduce((t, sl) => t + sl.minutes, 0) / 60 };
+  const templatesById = await getExerciseTemplates(user.id);
+  return { athleteParams, templatesById, planWeeklyHours: slots.reduce((t, sl) => t + sl.minutes, 0) / 60 };
+}
+
+// C5m: fietsplafond en vaste-sessieconflicten uit beenbelasting (Hevy-oefeningen,
+// RPE, starttijd). Eén plek die de invoer ophaalt; de engine rekent.
+async function legCeilingOutputs(userId, weekPlan, fixedSessions, hevyWorkouts = null) {
+  const [workouts, templatesById] = await Promise.all([
+    hevyWorkouts ? Promise.resolve(hevyWorkouts) : getHevyWorkouts(userId),
+    getExerciseTemplates(userId),
+  ]);
+  const nowMs = Date.now();
+  return {
+    cyclingCeilings: engine.cyclingCeilingsForPlan(weekPlan || {}, { hevyWorkouts: workouts, templatesById, nowMs }),
+    fixedConflicts:  fixedSessionConflicts(fixedSessions, engine.legLoadHistory(workouts, templatesById), nowMs),
+  };
 }
 
 function calcZoneBreakdown(timeArr, wattsArr, ftp) {
@@ -972,7 +987,8 @@ async function adjustCurrentWeek(data, state) {
   if (tssSurplus)  activeSignals.push(`tssSurplus: "Weekload +${Math.round(tssDeviation * 100)}% boven target: surplus zonder herstel geeft geen extra adaptatie"`);
   if (tidRisk)     activeSignals.push(`tidRisk: "High-zone ${Math.round(weekHighPct * 100)}% vs gepland ${Math.round(plannedHighPct * 100)}%: herstelcapaciteit aangetast"`);
 
-  const ceilings = engine.cyclingCeilingsForPlan(data.weekPlan, remainingDays);
+  const ceilings = engine.cyclingCeilingsForPlan(data.weekPlan, {
+    hevyWorkouts: data.hevyWorkouts || [], templatesById: data.templatesById || {}, dates: remainingDays });
   const remainingDaysInfo = remainingDays.map(date => {
     const avail    = weekAvailability[date] || {};
     return { date, maxDuration: avail.maxDuration || 90, maxZone: ceilings[date].maxZone };
@@ -2822,32 +2838,8 @@ app.get('/api/sleep/today', async (req, res) => {
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
-app.post('/api/nutrition', async (req, res) => {
-  try {
-    const { date, nutr } = req.body || {};
-    if (!date || typeof nutr !== 'object' || nutr === null) return res.status(400).json({ error: 'date en nutr (object) vereist' });
-    const user = await getDefaultUser();
-    await upsertNutrition(user.id, date, nutr);
-    res.json({ ok: true });
-  } catch(err) { res.status(500).json({ error: err.message }); }
-});
-
-app.post('/api/nutrition/parse-screenshot', upload.single('screenshot'), async (req, res) => {
-  try {
-    if (!req.file) return res.status(400).json({ error: 'Geen afbeelding ontvangen' });
-    if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
-    const base64 = req.file.buffer.toString('base64');
-    const resp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 200,
-      messages: [{ role: 'user', content: [
-        { type: 'image', source: { type: 'base64', media_type: req.file.mimetype, data: base64 } },
-        { type: 'text', text: 'Screenshot van voedingsapp. Extraheer totale dagwaarden. Antwoord ALLEEN met JSON: {"kcal": 2100, "protein": 165, "carbs": 220, "fat": 65}' }
-      ]}]
-    }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } });
-    const text = anthropicText(resp.data).trim().replace(/```json|```/g, '').trim();
-    res.json(JSON.parse(text));
-  } catch (err) { res.status(500).json({ error: 'Verwerking mislukt: ' + err.message }); }
-});
+// Handmatige dagtotalen (POST /api/nutrition) en de screenshot-parser zijn weg
+// (M7): voedingswaarden komen alleen uit voedingsregels, product maal hoeveelheid.
 
 // ── Gedeelde gewicht CSV-parser (Garmin Connect NL + platte formaten) ─────────
 
@@ -3046,8 +3038,9 @@ app.post('/api/weight/import', upload.single('csvfile'), async (req, res) => {
 async function loadCoachContext() {
   const user = await getDefaultUser();
   const userId = user.id;
-  const [activities, hevyWorkouts, weight, nutrition, sleep] = await Promise.all([
+  const [activities, hevyWorkouts, weight, nutrition, sleep, templatesById] = await Promise.all([
     getActivitiesLite(userId), getHevyWorkouts(userId), getWeightMap(userId), getNutrition(userId), getSleep(userId),
+    getExerciseTemplates(userId),
   ]);
   const settings = user.settings || {};
   const weekPlan = user.week_plan || {};
@@ -3065,7 +3058,7 @@ async function loadCoachContext() {
     lastActivity: lastActivity ? { id: lastActivity.id, type: lastActivity.type, start_date: lastActivity.start_date } : null,
     lastHevyDate, alerts: settings.alerts,
   });
-  return { user, activities, hevyWorkouts, weight, nutrition, settings, weekPlan, state, monday, sunday, today, lastActivity, fp };
+  return { user, activities, hevyWorkouts, templatesById, weight, nutrition, settings, weekPlan, state, monday, sunday, today, lastActivity, fp };
 }
 
 function buildCoachPrompt(ctx, note, athlete) {
@@ -3269,8 +3262,9 @@ function buildCoachChatSystem(ctx, topic, topicFacts, athlete) {
   const dist = coachReport.distributionOverWeeks(state.zoneBreakdown, engine.classifyTrainingModel, 8);
   const adj = coachReport.weekAdjustments(state.adaptivePlan, today, ctx.sunday);
   const end = addDaysISO(today, coachChat.HORIZON_DAYS);
-  const ceilings = engine.cyclingCeilingsForPlan(weekPlan, Object.keys(weekPlan).filter(d => d >= today && d <= end).sort());
-  const ceilingTxt = Object.entries(ceilings).filter(([, c]) => c.maxZone < 5).map(([d, c]) => `${d}: max Z${c.maxZone}`).join(', ');
+  const ceilings = engine.cyclingCeilingsForPlan(weekPlan, { hevyWorkouts: ctx.hevyWorkouts || [], templatesById: ctx.templatesById || {},
+    dates: Object.keys(weekPlan).filter(d => d >= today && d <= end).sort() });
+  const ceilingTxt = Object.entries(ceilings).filter(([, c]) => c.maxZone < 5).map(([d, c]) => `${d}: max Z${c.maxZone} (${c.label})`).join(', ');
   const report = user.ai_insights?.coach_report?.report;
   const opt = state.personalModel?.optimalTSB || { min: -10, max: 5 };
   const dn = new Date(today + 'T12:00:00Z').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -3444,7 +3438,8 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
       for (const [date, slots] of Object.entries(p.toepassing.beschikbaarheid_voor || {})) {
         if (date >= todayISO) await saveAvailabilityDay(user.id, date, slots);
       }
-      return res.json({ message: updated, weekPlan: undo.weekPlan, cyclingCeilings: engine.cyclingCeilingsForPlan(undo.weekPlan) });
+      const legs = await legCeilingOutputs(user.id, undo.weekPlan, fresh.patterns || []);
+      return res.json({ message: updated, weekPlan: undo.weekPlan, cyclingCeilings: legs.cyclingCeilings });
     }
 
     if (p.status !== 'open') return res.status(409).json({ error: 'voorstel is al ' + p.status, message: msg });
@@ -3467,6 +3462,9 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
       thresholdPace: ctx.settings.thresholdPace,
       messageId: id,
       slotsByDate,
+      nowMs: Date.now(),
+      hevyWorkouts: ctx.hevyWorkouts,
+      templatesById: ctx.templatesById,
     });
     if (result.conflicts) {
       return res.status(409).json({
@@ -3488,7 +3486,8 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
       await updateCoachProposal(user.id, id, 'toegepast', p).catch(() => {});
       throw e;
     }
-    res.json({ message: updated, notes: result.notes, weekPlan: result.weekPlan, cyclingCeilings: engine.cyclingCeilingsForPlan(result.weekPlan) });
+    const legs = await legCeilingOutputs(user.id, result.weekPlan, fresh.patterns || [], ctx.hevyWorkouts);
+    res.json({ message: updated, notes: result.notes, weekPlan: result.weekPlan, cyclingCeilings: legs.cyclingCeilings });
   } catch (err) { console.error('coach proposal error:', err.message); res.status(500).json({ error: err.message }); }
 });
 
@@ -3610,13 +3609,14 @@ app.get('/api/data', async (req, res) => {
       getSleep(userId),
       getHevyWorkouts(userId),
     ]);
+    const legs = await legCeilingOutputs(userId, user.week_plan || {}, user.patterns, hevyWorkouts);
     res.json({
       goals:            user.goals            || {},
       patterns:         normalizeFixedSessions(user.patterns),
-      fixedConflicts:   fixedSessionConflicts(user.patterns),
+      fixedConflicts:   legs.fixedConflicts,
       settings:         user.settings         || {},
       weekPlan:         user.week_plan         || {},
-      cyclingCeilings:  engine.cyclingCeilingsForPlan(user.week_plan || {}),
+      cyclingCeilings:  legs.cyclingCeilings,
       aiInsights:       user.ai_insights       || {},
       weekAvailability: user.week_availability || {},
       calibration:      user.calibration       || { factor: 1.0, count: 0, reliable: false },
@@ -3684,7 +3684,7 @@ app.post('/api/data', async (req, res) => {
     const out = { ok: true };
     if (fields.week_plan) {
       out.weekPlan = fields.week_plan;
-      out.cyclingCeilings = engine.cyclingCeilingsForPlan(fields.week_plan);
+      out.cyclingCeilings = (await legCeilingOutputs(user.id, fields.week_plan, user.patterns)).cyclingCeilings;
     }
     res.json(out);
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -3751,11 +3751,12 @@ app.put('/api/fixed-sessions', async (req, res) => {
     const monday = getMondayOf(todayISO);
     const weekPlan = applyFixedSessions(user.week_plan || {}, normalized, monday, todayISO);
     await saveUserFields(user.id, { patterns: normalized, week_plan: weekPlan });
+    const legs = await legCeilingOutputs(user.id, weekPlan, normalized);
     res.json({
       patterns: normalized,
-      fixedConflicts: fixedSessionConflicts(normalized),
+      fixedConflicts: legs.fixedConflicts,
       weekPlan,
-      cyclingCeilings: engine.cyclingCeilingsForPlan(weekPlan),
+      cyclingCeilings: legs.cyclingCeilings,
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -3777,6 +3778,42 @@ app.get('/api/food-log/recent', async (req, res) => {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
     const user = await getDefaultUser();
     res.json({ products: await getRecentFoods(user.id, limit) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Zoeken in eigen producten. Bron wordt later de kookboekcatalogus (K3); de
+// respons heeft dan dezelfde vorm.
+app.get('/api/food-log/products', async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    if (q.length < 2) return res.json({ products: [] });
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
+    const user = await getDefaultUser();
+    res.json({ products: await searchFoods(user.id, q.slice(0, 100), limit) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Voeding-tab: 7-dagenoordeel, voedingsdeel van readiness en het verloop van
+// 60 dagen, alles uit de engine; dagtotalen via getNutrition (regels > historie).
+app.get('/api/nutrition/overview', async (req, res) => {
+  try {
+    const user = await getDefaultUser();
+    const [nutrition, weight] = await Promise.all([getNutrition(user.id), getWeightMap(user.id)]);
+    const nowMs = Date.now();
+    const summary = engine.nutritionSummary(nutrition, weight, nowMs, user.settings?.targetKcalPerDay);
+    const readiness = engine.nutritionReadiness(engine.nutritionWindow(nutrition, nowMs).entries, summary.weightUsed);
+    const today = new Date(nowMs).toISOString().split('T')[0];
+    const num = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? null : Math.round(Number(v));
+    const series = [];
+    for (let i = 59; i >= 0; i--) {
+      const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - i);
+      const date = d.toISOString().split('T')[0];
+      const v = nutrition[date];
+      const kcal = v ? num(v.kcal) : null;
+      series.push(kcal ? { date, kcal, protein: num(v.protein), carbs: num(v.carbs), fat: num(v.fat), fromLog: v.source === 'voedingsregels' }
+                       : { date, kcal: null });
+    }
+    res.json({ today, summary, readiness, thresholds: engine.NUTRITION_READINESS, series });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -4389,6 +4426,9 @@ app.get('/api/plan/overview', async (req, res) => {
       runBaseline: engine.longestRunDistance(allActivities, todayISO),
       runAcwr: engine.computeRunAcwr(state.runningDailyETL, todayISO),
       lastWeekRunMinutes: engine.runMinutesInWeek(allActivities, vorigeMaandag),
+      // C5m: beenbelasting uit Hevy voor het fietsplafond.
+      hevyWorkouts,
+      templatesById: inputs.templatesById,
     };
 
     // M4b: vaste sessies eerst in het weekplan, zodat solveWeek ze als

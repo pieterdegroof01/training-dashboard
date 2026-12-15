@@ -7,13 +7,22 @@ import s from './AdKeyMetrics.module.css'
 // referentie (plan, drempel, trend); compliance en fysiologische respons eerst.
 // De UI rekent hier niets uit: alle waarden komen uit dataTransform.
 
+// Labels met uitleg in de gedeelde woordenlijst (public/js/glossary.js).
+const TERMS = { TSS: 'tss', hrTSS: 'tss', rTSS: 'rtss', IF: 'if', VI: 'vi', EF: 'ef', NP: 'normalized_power', GAP: 'ngp', 'Aerobe koppeling': 'decoupling' }
+function Label({ text }) {
+  const key = TERMS[text]
+  return key
+    ? <button type="button" className="pf-term" data-term={key} aria-expanded="false">{text}</button>
+    : text
+}
+
 const DEC_NOTE = 'De 5%-grens voor aerobe decoupling is een coaching-conventie (TrainingPeaks), niet peer-reviewed gevalideerd.'
 
 function Kpi({ label, value, unit, sub, flag, children }) {
   return (
     <div className="pf-kpi" role="listitem">
       <div className={s.top}>
-        <span className="pf-eyebrow">{label}</span>
+        <span className="pf-eyebrow"><Label text={label} /></span>
         {flag && <span className="pf-chip pf-chip--sm pf-chip--warn">{flag}</span>}
       </div>
       <div className={`pf-kpi__value ${s.value}`}>
@@ -120,7 +129,7 @@ export function AdKeyMetrics({ activity, layout = 'desktop' }) {
         <dl className={s.secondary} aria-label="Overige cijfers">
           {rest.map((m) => (
             <div key={m.l} className={s.secItem}>
-              <dt className="pf-eyebrow">{m.l}</dt>
+              <dt className="pf-eyebrow"><Label text={m.l} /></dt>
               <dd className={s.secValue}>
                 {m.v}{m.u && <span className={s.secUnit}>{m.u}</span>}
                 {m.flag && <span className="pf-chip pf-chip--sm pf-chip--warn">{m.flag}</span>}

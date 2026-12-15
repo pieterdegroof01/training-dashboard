@@ -6,7 +6,8 @@
 //
 // De AI levert alleen de actie en de duur die de atleet vroeg; blokken, TSS,
 // zones en titels komen hier uit de plannerbouwers (planner.buildSession en
-// buildRunSession), het fietsplafond uit engine.cyclingCeilingsForPlan. Vaste
+// buildRunSession), het fietsplafond uit engine.legLoadEvents en
+// cyclingCeilingForDate (C5m: beenbelasting uit Hevy en geplande sessies). Vaste
 // sessies (M4b) en uitgevoerde sessies raakt Toepassen nooit aan.
 
 const engine = require('./engine');
@@ -145,7 +146,8 @@ function availabilitySlots(current, minutes) {
 
 /**
  * Past een voorstel toe op een kopie van het weekplan.
- * ctx: { todayISO, ftp, thresholdPace, messageId, slotsByDate: { date: slots[] } }
+ * ctx: { todayISO, nowMs, ftp, thresholdPace, messageId, slotsByDate: { date: slots[] },
+ *        hevyWorkouts, templatesById }  (die twee voeden het fietsplafond)
  * Retourneert { conflicts } of { weekPlan, slots: { date: slots[] }, notes, before, after }.
  * before/after bevatten alleen de dagen die echt veranderden (voor Ongedaan maken).
  */
@@ -219,19 +221,19 @@ function applyProposal(weekPlan, proposal, ctx) {
     }
   }
 
-  // Fietsplafond (C5l): een verplaatste beensessie of fietssessie mag geen rit
+  // Fietsplafond (C5m): een verplaatste kracht- of fietssessie mag geen rit
   // boven het plafond laten staan. Alleen sessies die dit voorstel raakte en
-  // dagen waar het plafond strenger werd; de rest van de week blijft zoals de
-  // planner hem zette. Vaste sessies blijven staan (Planning waarschuwt al).
-  const before = engine.cyclingCeilingsForPlan(original);
-  const after = engine.cyclingCeilingsForPlan(plan);
+  // ritten waarvan het plafond strenger werd; de rest van de week blijft zoals
+  // de planner hem zette. Vaste sessies blijven staan (Planning waarschuwt al).
+  const evOpts = { hevyWorkouts: ctx.hevyWorkouts || [], templatesById: ctx.templatesById || {}, nowMs: ctx.nowMs };
+  const eventsBefore = engine.legLoadEvents({ weekPlan: original, ...evOpts });
+  const eventsAfter = engine.legLoadEvents({ weekPlan: plan, ...evOpts });
   for (const [date, day] of Object.entries(plan)) {
     if (date < ctx.todayISO || !Array.isArray(day)) continue;
-    const ceil = after[date];
-    if (!ceil) continue;
-    const stricter = ceil.maxZone < (before[date]?.maxZone ?? engine.NO_CYCLING_CEILING.maxZone);
     for (const s of [...day]) {
       if (planner.sessionModality(s) !== 'cycling' || isDone(s) || isFixed(s)) continue;
+      const ceil = engine.cyclingCeilingForDate(date, eventsAfter, s.timeOfDay || null);
+      const stricter = ceil.maxZone < engine.cyclingCeilingForDate(date, eventsBefore, s.timeOfDay || null).maxZone;
       if (!touched.has(s) && !(stricter && isRebuildable(s))) continue;
       const z = sessionZoneNum(s);
       if (z === null || z <= ceil.maxZone) continue;
@@ -241,7 +243,7 @@ function applyProposal(weekPlan, proposal, ctx) {
       if (!neu) continue;
       replace(date, s, neu);
       notes.push(sessionLabel(s) + ' op ' + dayLabel(date) + ' wordt ' + sessionLabel(neu) +
-        ' (fietsplafond Z' + ceil.maxZone + ' rond de beentraining).');
+        ' (fietsplafond Z' + ceil.maxZone + (ceil.label ? ': ' + ceil.label : ' rond de beentraining') + ').');
     }
   }
 
