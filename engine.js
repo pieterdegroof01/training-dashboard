@@ -4451,6 +4451,76 @@ function computeRideAnalysis({ powerTimeline, hrTimeline, cadenceTimeline } = {}
   return res.powerHr || res.efCourse || res.cadenceBands ? res : null;
 }
 
+// ────────────────────────────────────────────────────────────────────────────
+// PATROON ACTIVITEITEN (AI-blok Activiteiten, AI3)
+// ────────────────────────────────────────────────────────────────────────────
+// Vergelijkt de laatste vier volle weken (maandag tot en met zondag, de lopende
+// week telt niet mee) met de vier weken daarvoor: intensiteitsverdeling in tijd
+// en trainingsmodel (weeklyZoneBreakdown, classifyTrainingModel, canon
+// Trainingsintensiteitsverdeling), sessies per sport en naleving van het plan
+// (compliance.js, dezelfde banden als de Week-tab). planDistribution (optioneel,
+// fracties low/mid/high uit trainingPlan.distribution) geeft per band het verschil
+// in procentpunten tussen de recente vier weken en de streefverdeling van de fase.
+const { sessionCompliance: _sessionCompliance } = require('./public/js/compliance.js');
+
+function _patternPeriod(weeks, fromISO, toISO, activities, hevyWorkouts, weekPlan) {
+  const inRange = d => d && d >= fromISO && d <= toISO;
+  const zw = weeks.filter(w => inRange(w.week));
+  const low = zw.reduce((t, w) => t + w.lowMin, 0), mid = zw.reduce((t, w) => t + w.midMin, 0), high = zw.reduce((t, w) => t + w.highMin, 0);
+  const tot = low + mid + high;
+  const pct = v => (tot ? Math.round(v / tot * 100) : null);
+  let rides = 0, runs = 0;
+  for (const a of activities || []) {
+    if (!inRange(a.start_date?.slice(0, 10))) continue;
+    if (a.type === 'Ride' || a.type === 'VirtualRide') rides++;
+    else if (RUN_TYPES.has(a.type)) runs++;
+  }
+  const strength = (hevyWorkouts || []).filter(w => inRange(String(w.start_time || '').slice(0, 10))).length;
+  const plan = { gepland: 0, uitgevoerd: 0, gemist: 0, opPlan: 0, afwijkend: 0, sterkAfwijkend: 0 };
+  for (const [date, list] of Object.entries(weekPlan || {})) {
+    if (!inRange(date)) continue;
+    for (const s of list || []) {
+      if (!s || s.unplanned || s.type === 'rest') continue;
+      plan.gepland++;
+      const tone = _sessionCompliance(s).tone;
+      if (tone === 'plan') continue;
+      if (s.missed) plan.gemist++; else plan.uitgevoerd++;
+      if (tone === 'ok') plan.opPlan++;
+      else if (tone === 'warn') plan.afwijkend++;
+      else if (tone === 'bad' && !s.missed) plan.sterkAfwijkend++;
+    }
+  }
+  plan.nalevingPct = plan.uitgevoerd + plan.gemist ? Math.round(plan.uitgevoerd / (plan.uitgevoerd + plan.gemist) * 100) : null;
+  return {
+    van: fromISO, tot: toISO,
+    verdeling: tot ? { lowPct: pct(low), midPct: pct(mid), highPct: pct(high) } : null,
+    model: tot ? classifyTrainingModel(low / tot, mid / tot, high / tot) : null,
+    sessies: { fietsen: rides, hardlopen: runs, kracht: strength },
+    plan,
+  };
+}
+
+function activityPattern(activities, hevyWorkouts, weekPlan, settings, todayISO, { planDistribution = null } = {}) {
+  const d = new Date(todayISO + 'T12:00:00Z');
+  const thisMon = _addDaysISO(todayISO, -((d.getUTCDay() + 6) % 7));
+  const recentFrom = _addDaysISO(thisMon, -28), recentTo = _addDaysISO(thisMon, -1);
+  const prevFrom = _addDaysISO(thisMon, -56), prevTo = _addDaysISO(thisMon, -29);
+  const weeks = weeklyZoneBreakdown((activities || []).filter(a => (a.start_date || '').slice(0, 10) >= prevFrom), settings || {});
+  const recent = _patternPeriod(weeks, recentFrom, recentTo, activities, hevyWorkouts, weekPlan);
+  const previous = _patternPeriod(weeks, prevFrom, prevTo, activities, hevyWorkouts, weekPlan);
+  let vsPlan = null;
+  if (planDistribution && recent.verdeling) {
+    const pp = (k, f) => (planDistribution[f] != null ? recent.verdeling[k] - Math.round(planDistribution[f] * 100) : null);
+    vsPlan = {
+      streefLowPct: planDistribution.low != null ? Math.round(planDistribution.low * 100) : null,
+      streefMidPct: planDistribution.mid != null ? Math.round(planDistribution.mid * 100) : null,
+      streefHighPct: planDistribution.high != null ? Math.round(planDistribution.high * 100) : null,
+      verschilLowPp: pp('lowPct', 'low'), verschilMidPp: pp('midPct', 'mid'), verschilHighPp: pp('highPct', 'high'),
+    };
+  }
+  return { recent, previous, vsPlan };
+}
+
 module.exports = {
   computeETLForActivity,
   computeETLForHevyWorkout,
@@ -4493,6 +4563,7 @@ module.exports = {
   activityTrendContext, weekLoadSoFar, adjacentActivities,
   similarActivities, activityPlacement, intensityBand, workBoutSummary, INTENSITY_BANDS,
   plannedSessionKind, previousPlannedSessionOfKind, boutExecution, plannedRemainingLoads, todayPlacement,
+  activityPattern,
   THRESHOLD_PEAKS_VERSION, lthrFor, computeThresholdPeaks, suggestThresholds,
   computeSleepMetrics,
   computeAerobicEfficiencyTrend,

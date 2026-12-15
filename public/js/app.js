@@ -3160,6 +3160,7 @@ function showTabFromUrl(name) {
 
 async function loadInsight(page, force = false) {
   if (page === 'vandaag') return loadVandaagCoach(force);
+  if (page === 'activiteiten') return loadActiviteitenCoach(force);
   const textEl = document.getElementById('insight-text-' + page);
   const metaEl = document.getElementById('insight-meta-' + page);
   if (!textEl) return;
@@ -3263,7 +3264,7 @@ function vdCoachFacts(el, text) {
   });
 }
 
-function renderVdCoach(el, r) {
+function renderVdCoach(el, r, returnCtx = null) {
   el.textContent = '';
   if (r.verdict) { const p = document.createElement('p'); p.textContent = r.verdict; el.appendChild(p); }
   if (Array.isArray(r.sections) && r.sections.length) {
@@ -3279,8 +3280,36 @@ function renderVdCoach(el, r) {
   }
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'ap-coach-link'; btn.textContent = 'Verdiep in Coach →';
-  btn.onclick = () => { _coachReturnContext = { label: 'Vandaag', action: () => showTab('overview') }; showTab('analyse'); };
+  btn.onclick = () => { _coachReturnContext = returnCtx ? returnCtx() : { label: 'Vandaag', action: () => showTab('overview') }; showTab('analyse'); };
   el.appendChild(btn);
+}
+
+// Coachkaart Activiteiten (AI3): zelfde opbouw als Vandaag (kop plus
+// vergelijking, plaatsing, advies), getallen tussen [[ ]] uit de engine.
+async function loadActiviteitenCoach(force = false) {
+  const el = document.getElementById('insight-text-activiteiten');
+  const metaEl = document.getElementById('insight-meta-activiteiten');
+  if (!el) return;
+  const back = () => ({ label: 'Activiteiten', action: () => showTab('activiteiten') });
+  const cached = !force && S.data?.aiInsights?.activiteiten;
+  if (cached && cached.sections) { renderVdCoach(el, cached, back); if (metaEl) metaEl.textContent = 'Gecached · vernieuwen...'; }
+  else { el.innerHTML = '<div class="insight-loading">Coachkaart laden...</div>'; if (metaEl) metaEl.textContent = ''; }
+  try {
+    const r = await api('/api/insights/activiteiten', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force }) });
+    if (r.empty || !r.sections) {
+      el.innerHTML = '<p class="vd-empty"></p>';
+      el.firstChild.textContent = r.text || 'Geen coachtekst beschikbaar.';
+      if (metaEl) metaEl.textContent = '';
+      return;
+    }
+    renderVdCoach(el, r, back);
+    if (metaEl) metaEl.textContent = r.cached
+      ? 'Gecached · ' + new Date(r.cachedAt).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
+      : 'Zojuist gegenereerd';
+    S.insightLoaded.activiteiten = true;
+  } catch (e) {
+    if (!(cached && cached.sections)) { el.innerHTML = '<p class="vd-empty"></p>'; el.firstChild.textContent = 'Coachkaart laden mislukt: ' + e.message; }
+  }
 }
 
 async function loadVandaagCoach(force = false) {

@@ -3864,7 +3864,6 @@ const PLAN_PREAMBLE = 'Onder PLAN krijg je het deterministisch berekende trainin
 
 const PLAN_PAGE_TASKS = {
   voeding:      'Richt je advies primair op de voorgeschreven sessie van vandaag uit het PLAN: hoeveel koolhydraten ervoor, of er tijdens de sessie bijgevoed moet worden (bij hoge TSS of lange duur), en herstel (eiwit plus koolhydraten) erna, afgestemd op de duur en intensiteit van die sessie. Houd de bredere macro-analyse kort.',
-  activiteiten: 'Benoem expliciet welke van de recente activiteiten het dichtst bij de voorgeschreven sessie van vandaag uit het PLAN liggen qua duur, intensiteit en zoneverdeling, en wat die historie zegt over hoe de atleet die sessie waarschijnlijk uitvoert.',
 };
 
 function summarizeBlokken(blokken) {
@@ -4043,10 +4042,80 @@ async function vandaagCoachCard(req, res) {
   res.json({ verdict: out.verdict, sections: out.sections, text: out.text, cached: false });
 }
 
+// Activiteiten-coachkaart (AI3): patroonkaart boven het logboek. Alle getallen
+// uit engine.activityPattern (laatste vier volle weken tegenover de vier
+// daarvoor) en trainingPlan; niets uit de tegels of de weekgrafiek.
+const ACTIVITEITEN_SHOWN_TEXT = 'belasting van de laatste zeven dagen in TSS, ACWR, TSB, per sport (fietsen, kracht, lopen) de duur, het aantal sessies, de kilometers en werksets van de laatste zeven dagen, de uren per sport en de duurbelasting per week over twaalf weken, en de beste waarden van negentig dagen';
+const MODEL_WORDS = { polarized: 'gepolariseerd', pyramidal: 'piramidaal', 'threshold-heavy': 'drempelzwaar', 'volume-only': 'alleen volume', gemengd: 'gemengd', 'mixed/onbekend': 'onbekend (te weinig laag)', sweetspot: 'sweetspot' };
+const PHASE_WORDS = { base: 'basis', build: 'opbouw', peak: 'piek', taper: 'taper', race_week: 'wedstrijdweek', transition: 'overgang' };
+
+function buildActiviteitenCoachContext({ acts, hevyWkts, weekPlan, settings, fullState, todayStr }) {
+  const tp = fullState?.trainingPlan || null;
+  const pat = engine.activityPattern(acts, hevyWkts, weekPlan, settings, todayStr, { planDistribution: tp?.distribution || null });
+  const per = p => ({
+    verdelingInTijdProcent: p.verdeling ? { laag: p.verdeling.lowPct, matig: p.verdeling.midPct, hoog: p.verdeling.highPct } : null,
+    trainingsmodel: p.model ? (MODEL_WORDS[p.model] || p.model) : null,
+    sessies: p.sessies,
+    plan: { gepland: p.plan.gepland, uitgevoerd: p.plan.uitgevoerd, gemist: p.plan.gemist, opPlan: p.plan.opPlan, afwijking: p.plan.afwijkend, verNaastPlan: p.plan.sterkAfwijkend, nalevingProcent: p.plan.nalevingPct },
+  });
+  return {
+    laatsteVierVolleWeken: per(pat.recent),
+    vierWekenDaarvoor: per(pat.previous),
+    plan: tp ? {
+      fase: PHASE_WORDS[tp.phase] || tp.phase || null,
+      verdelingsmodel: tp.distributionModel ? (MODEL_WORDS[tp.distributionModel] || tp.distributionModel) : null,
+      herstelweekNu: !!tp.isRecoveryWeek,
+      streefverdelingProcent: pat.vsPlan ? { laag: pat.vsPlan.streefLowPct, matig: pat.vsPlan.streefMidPct, hoog: pat.vsPlan.streefHighPct } : null,
+      verschilRecentTegenStreefProcentpunt: pat.vsPlan ? { laag: pat.vsPlan.verschilLowPp, matig: pat.vsPlan.verschilMidPp, hoog: pat.vsPlan.verschilHighPp } : null,
+    } : { opmerking: 'geen actief trainingsplan' },
+    overbelasting: fullState?.overreaching?.level && fullState.overreaching.level !== 'none' ? fullState.overreaching.level : null,
+  };
+}
+
+async function activiteitenCoachCard(req, res) {
+  const force = req.body?.force === true;
+  const user = await getDefaultUser();
+  const [nutrition, weight, hevyWkts, acts, inputs] = await Promise.all([
+    getNutrition(user.id), getWeightMap(user.id), getHevyWorkouts(user.id), getActivitiesLite(user.id),
+    planInputs(user).catch(e => { console.warn('planInputs:', e.message); return {}; }),
+  ]);
+  if (!acts.length) return res.json({ text: 'Geen activiteitendata beschikbaar voor analyse.', cached: false, empty: true });
+  const weekPlan = user.week_plan || {};
+  const settings = user.settings || {};
+  const fullState = engine.computeFullState(acts, hevyWkts, weight, nutrition, weekPlan, settings,
+    { goals: user.goals || {}, patterns: user.patterns || [], ...inputs });
+  const todayStr = new Date().toISOString().split('T')[0];
+  const context = buildActiviteitenCoachContext({ acts, hevyWkts, weekPlan, settings, fullState, todayStr });
+  const cacheTag = simpleHash(JSON.stringify(context));
+  const hit = user.ai_insights?.activiteiten;
+  if (!force && hit?.sections && hit.tag === cacheTag && hit.ts && Date.now() - hit.ts < 24 * 3600e3) {
+    return res.json({ verdict: hit.verdict || null, sections: hit.sections, text: hit.text, cached: true, cachedAt: hit.ts });
+  }
+  if (!process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY.includes('jouw')) {
+    return res.json({ text: 'ANTHROPIC_API_KEY niet ingesteld in .env.', cached: false, empty: true });
+  }
+  const out = await runUserAiBlock({
+    cacheKey: 'activiteiten', cacheTag, ttlMs: 24 * 3600e3, context, force: true,
+    role: 'Je bent de persoonlijke coach van een time-crunched atleet die fietst, krachttraint en hardloopt. Je schrijft de coachkaart boven het activiteitenlogboek, naast tegels met de cijfers van de laatste zeven dagen en een grafiek met het volume per week. Je duidt het trainingspatroon van de laatste weken; het plan van de planner is leidend en je verzint geen sessies.',
+    shownText: ACTIVITEITEN_SHOWN_TEXT,
+    instructions: {
+      vergelijking: 'hoe de laatste vier volle weken verschillen van de vier weken daarvoor: trainingsmodel en verdeling in tijd over laag, matig en hoog, sessies per sport en naleving van het plan. Een verschil van een paar procentpunt is ruis. Ontbreekt een periode, zeg dat.',
+      plaatsing: 'waar dat patroon wringt of klopt met de fase en de streefverdeling van het plan; noem de grootste afwijking in procentpunt. Is het nu een herstelweek of is er overbelasting, betrek dat erbij.',
+      advies: 'één concreet advies voor de komende week dat volgt uit de vergelijking en de plaatsing, zonder nieuwe sessies of getallen te verzinnen.',
+    },
+  });
+  if (!out) return res.status(502).json({ error: 'Geen bruikbare coachtekst ontvangen' });
+  res.json({ verdict: out.verdict, sections: out.sections, text: out.text, cached: false });
+}
+
 app.post('/api/insights/:page', async (req, res) => {
   if (req.params.page === 'vandaag') {
     try { return await vandaagCoachCard(req, res); }
     catch (err) { console.error('vandaag-coach error:', err.response?.data || err.message); return res.status(500).json({ error: 'Inzicht genereren mislukt: ' + (err.response?.data?.error?.message || err.message) }); }
+  }
+  if (req.params.page === 'activiteiten') {
+    try { return await activiteitenCoachCard(req, res); }
+    catch (err) { console.error('activiteiten-coach error:', err.response?.data || err.message); return res.status(500).json({ error: 'Inzicht genereren mislukt: ' + (err.response?.data?.error?.message || err.message) }); }
   }
   try {
     const { page } = req.params;
@@ -4101,14 +4170,7 @@ app.post('/api/insights/:page', async (req, res) => {
     let maxTokens = 300;
     let emptyMsg = null;
 
-    if (page === 'activiteiten') {
-      if (!recentActs.length) return res.json({ text: 'Geen activiteitendata beschikbaar voor analyse.', cached: false, empty: true });
-      dataForHash = JSON.stringify({ acts: recentActs.slice(0,10).map(a=>a.id) });
-      context = `Laatste 10 activiteiten:\n${recentActs.slice(0,10).map(a=>`${new Date(a.start_date).toLocaleDateString('nl-NL')}: ${a.type}, ${Math.round((a.moving_time||0)/60)}min, ${a.distance?(a.distance/1000).toFixed(1)+'km':'–'}, ${a.average_watts?Math.round(a.average_watts)+'W':'–'}, suffer=${a.suffer_score||'–'}`).join('\n')}
-FTP: ${fullState?.ftpInfo?.ftp||settings.ftp||'–'}W | Doel: ${data.goals?.primary||'–'}`;
-      systemPrompt += ' Analyseer de trainingsdistributie van de laatste 3 weken: intensiteitsverdeling (laag/middel/hoog), herstelpatronen, en concrete aanbevelingen voor de volgende sessie. Antwoord in maximaal 80 woorden. Geen inleiding, geen afsluiting, direct to the point.';
-    }
-    else if (page === 'voeding') {
+    if (page === 'voeding') {
       if (!recentNutr.length) return res.json({ text: 'Log eerst voedingsdata om voedingsadvies te activeren.', cached: false, empty: true });
       dataForHash = JSON.stringify({ nutr: recentNutr.slice(0,7).map(([d])=>d) });
       const nutrLines = recentNutr.slice(0,7).map(([d,v])=>`${d}: ${v.kcal||'–'} kcal, ${v.protein||'–'}g eiwit, ${v.carbs||'–'}g koolhydraten, ${v.fat||'–'}g vet`).join('\n');
@@ -4140,7 +4202,7 @@ Doel: ${data.goals?.primary||'–'}`;
     }
 
     // ── Gedeelde plan-context: injecteer het deterministische plan als vaste input ──
-    const PLAN_INJECT_PAGES = new Set(['activiteiten', 'voeding', 'trends']);
+    const PLAN_INJECT_PAGES = new Set(['voeding', 'trends']);
     if (PLAN_INJECT_PAGES.has(page)) {
       const planInfo = buildPrescriptionBlock(weekPlan, data.planSkeleton, fullState?.trainingPlan, todayStr);
       if (planInfo.active) {

@@ -92,6 +92,8 @@ Herstelweek: 100% Z1-Z2. Geen prikkels, alleen herstel.
 
 Deze percentages zijn uitgedrukt in tijd, niet in sessiefrequentie, en gelden specifiek voor het pyramidale profiel. Polarized- en sweetspot-profielen volgen hun eigen basisverdeling, verschoven door dezelfde doeltype- en faselogica; die banden zijn hier bewust niet uitgeschreven om geen tweede matrix naast de sectie Intensiteitsverdeling en periodisering per atleetsituatie te laten ontstaan.
 
+De coachkaart op Activiteiten toetst het gerealiseerde patroon aan deze streefverdeling. Hij vergelijkt de laatste vier volle weken met de vier weken daarvoor, zodat een lopende week nooit tegen volle weken staat, en drukt de afwijking van de streefverdeling van de huidige fase uit in procentpunten per band. Elke rit of loop telt daarbij met zijn hele duur in de zone die de activiteit als geheel krijgt; dat is grover dan tijd per seconde, maar consistent met de weekverdeling elders in PeakForm. Krachttraining telt in die verdeling niet mee, omdat ze op het Foster-kanaal blijft. Het venster van vier weken en de keuze voor volle weken zijn een keuze van PeakForm, geen waarde uit de literatuur.
+
 ---
 
 ## Periodisering: fasen, mesocycli en de 3:1 structuur
