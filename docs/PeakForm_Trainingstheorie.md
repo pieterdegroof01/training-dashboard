@@ -364,6 +364,8 @@ Slaap is geen bonus. Het is de primaire herstelmodule. Een nacht van 6 uur in pl
 
 De feedbacklus is het slimste onderdeel van het systeem. PeakForm weet niet hoe je je voelt, maar weet wel wat je hebt gedaan versus wat gepland stond, en past de rest van de week daarop aan. Dit maakt het plan adaptief: het reageert op realiteit in plaats van blind een schema te volgen dat vier weken geleden werd gegenereerd.
 
+Het weekrapport op Coach maakt die lus zichtbaar. Het zet de laatste volle week (maandag tot en met zondag) tegen de week daarvoor: belasting als verschil in procent, uren per sport, sessies, naleving van het plan met dezelfde banden als de Week-tab, de intensiteitsverdeling van die week en het gemiddelde gewicht naast het doeltempo. Het leest ook de acties van het rapport van een eerdere week terug, zodat de coach kan zeggen of ze zijn uitgevoerd en wat dat deed. Een lopende week staat nooit tegen een volle week, om dezelfde reden als bij de coachkaart op Activiteiten. Eén week is een kort venster: een verschil van één week is een signaal om te duiden, geen trend. Het vergelijken van precies twee volle weken is een keuze van PeakForm, geen waarde uit de literatuur.
+
 ---
 
 ## Bronnen en literatuur

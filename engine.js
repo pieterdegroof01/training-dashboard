@@ -4615,6 +4615,79 @@ function progressComparison(activities, hevyWorkouts, weightMap, settings, today
   };
 }
 
+// ────────────────────────────────────────────────────────────────────────────
+// TERUGBLIK WEEKRAPPORT (Coach-weekrapport, AI5)
+// ────────────────────────────────────────────────────────────────────────────
+// Zet de laatste volle week (maandag tot en met zondag) tegen de week daarvoor
+// en geeft de stand van de lopende week tot en met vandaag. Hergebruikt
+// _patternPeriod (verdeling, model, sessies per sport, naleving via
+// compliance.js) zodat Activiteiten en het weekrapport dezelfde telling hebben.
+// Belasting gaat alleen als verschil in procent mee, omdat de weektotalen al als
+// staven in de grafiek op Coach staan. Gewicht: gemiddelde van de wegingen per
+// week; het verschil staat naast het doeltempo, het oordeel daarover laat de
+// engine aan de lezer. Canon: "Wat dit betekent voor je dagelijkse training".
+const _WEEKDAY_NL = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
+
+function _reviewWeek(weeks, fromISO, toISO, activities, hevyWorkouts, weekPlan, dailyETL, weightMap) {
+  const base = _patternPeriod(weeks, fromISO, toISO, activities, hevyWorkouts, weekPlan);
+  let rideSec = 0, runSec = 0;
+  for (const a of activities || []) {
+    const d = a.start_date?.slice(0, 10);
+    if (!d || d < fromISO || d > toISO) continue;
+    if (a.type === 'Ride' || a.type === 'VirtualRide') rideSec += a.moving_time || 0;
+    else if (RUN_TYPES.has(a.type)) runSec += a.moving_time || 0;
+  }
+  let load = 0;
+  for (let d = fromISO; d <= toISO; d = _addDaysISO(d, 1)) load += Number(dailyETL?.[d]) || 0;
+  const kg = Object.entries(weightMap || {}).filter(([d, v]) => d >= fromISO && d <= toISO && Number(v) > 0).map(([, v]) => Number(v));
+  return {
+    ...base,
+    fietsUren: Math.round(rideSec / 360) / 10,
+    loopUren: Math.round(runSec / 360) / 10,
+    _belasting: load,
+    _gewicht: kg.length ? kg.reduce((t, v) => t + v, 0) / kg.length : null,
+    wegingen: kg.length,
+  };
+}
+
+function weekReview(activities, hevyWorkouts, weekPlan, weightMap, settings, todayISO, { dailyETL = null, targetLossPerWeek = null } = {}) {
+  const d = new Date(todayISO + 'T12:00:00Z');
+  const thisMon = _addDaysISO(todayISO, -((d.getUTCDay() + 6) % 7));
+  const lastFrom = _addDaysISO(thisMon, -7), lastTo = _addDaysISO(thisMon, -1);
+  const prevFrom = _addDaysISO(thisMon, -14), prevTo = _addDaysISO(thisMon, -8);
+  const weeks = weeklyZoneBreakdown((activities || []).filter(a => (a.start_date || '').slice(0, 10) >= prevFrom), settings || {});
+  const last = _reviewWeek(weeks, lastFrom, lastTo, activities, hevyWorkouts, weekPlan, dailyETL, weightMap);
+  const prev = _reviewWeek(weeks, prevFrom, prevTo, activities, hevyWorkouts, weekPlan, dailyETL, weightMap);
+  const current = _patternPeriod(weeks, thisMon, todayISO, activities, hevyWorkouts, weekPlan);
+
+  const belastingVerschilPct = prev._belasting > 0 ? Math.round((last._belasting - prev._belasting) / prev._belasting * 100) : null;
+  const gewichtVerschilKg = last._gewicht != null && prev._gewicht != null ? Math.round((last._gewicht - prev._gewicht) * 10) / 10 : null;
+  const strip = ({ _belasting, _gewicht, ...rest }) => rest;
+
+  const resterend = [];
+  for (const [date, list] of Object.entries(weekPlan || {}).sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (date <= todayISO || date > _addDaysISO(thisMon, 6)) continue;
+    for (const s of list || []) {
+      if (!s || s.unplanned || s.type === 'rest') continue;
+      resterend.push({ dag: _WEEKDAY_NL[new Date(date + 'T12:00:00Z').getUTCDay()], soort: s.type || null, split: s.split || null, titel: s.title || s.description || null });
+    }
+  }
+
+  return {
+    vorigeWeek: strip(last),
+    weekDaarvoor: strip(prev),
+    verschil: {
+      belastingPct: belastingVerschilPct,
+      fietsUren: Math.round((last.fietsUren - prev.fietsUren) * 10) / 10,
+      loopUren: Math.round((last.loopUren - prev.loopUren) * 10) / 10,
+      krachtSessies: last.sessies.kracht - prev.sessies.kracht,
+      gewichtKg: gewichtVerschilKg,
+    },
+    doeltempoGewichtKgPerWeek: targetLossPerWeek != null ? -Math.abs(Number(targetLossPerWeek)) : null,
+    dezeWeek: { van: thisMon, tot: todayISO, plan: current.plan, sessies: current.sessies, resterend },
+  };
+}
+
 module.exports = {
   computeETLForActivity,
   computeETLForHevyWorkout,
@@ -4657,7 +4730,7 @@ module.exports = {
   activityTrendContext, weekLoadSoFar, adjacentActivities,
   similarActivities, activityPlacement, intensityBand, workBoutSummary, INTENSITY_BANDS,
   plannedSessionKind, previousPlannedSessionOfKind, boutExecution, plannedRemainingLoads, todayPlacement,
-  activityPattern, progressComparison,
+  activityPattern, progressComparison, weekReview,
   THRESHOLD_PEAKS_VERSION, lthrFor, computeThresholdPeaks, suggestThresholds,
   computeSleepMetrics,
   computeAerobicEfficiencyTrend,
