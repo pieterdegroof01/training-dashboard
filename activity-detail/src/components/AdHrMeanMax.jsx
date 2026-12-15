@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import s from './AdHrMeanMax.module.css'
 import { CURVE_TICKS, fmtDur, tickLabel, nearestOnLog, useCurvePointer } from './curvePick.js'
-import { CurveCursor, CurveTag } from './CurveOverlay.jsx'
+import { CurveCursor } from './CurveOverlay.jsx'
 
 // Continue mean-max-curve op hartslag voor activiteiten zonder gemeten vermogen.
 // Punten en piekvensters komen uit engine.computeMeanMaxCurve; hier alleen
@@ -16,7 +16,13 @@ export function AdHrMeanMax({ curve, lthr, onSelect, onPreview, w = 620, h = 190
   const cw = w - pad.left - pad.right, ch = h - pad.top - pad.bottom
   const dMin = ok ? curve[0].dur : 1, dMax = ok ? curve[curve.length - 1].dur : 2
   const logMin = Math.log(dMin), logRange = (Math.log(dMax) - logMin) || 1
-  const { hover, picked, handlers } = useCurvePointer({ svgRef, curve, w, x0: pad.left, cw, logMin, logRange, onSelect, onPreview })
+  const tip = (p) => ({
+    x: pad.left + ((Math.log(p.dur) - logMin) / logRange) * cw,
+    title: fmtDur(p.dur),
+    rows: [{ label: 'Hoogste gemiddelde hartslag', value: `${p.value} bpm`, color: '--chart-hr' }],
+    note: lthr ? `LTHR ${lthr} bpm` : null,
+  })
+  const { hover, picked, handlers } = useCurvePointer({ svgRef, curve, w, x0: pad.left, cw, logMin, logRange, onSelect, onPreview, tip })
   if (!ok) return null
 
   const vals = curve.map((p) => p.value)
@@ -69,7 +75,6 @@ export function AdHrMeanMax({ curve, lthr, onSelect, onPreview, w = 620, h = 190
         ))}
         {picked && hover && picked !== hover && <CurveCursor p={picked} x={x} y={y} top={pad.top} bottom={pad.top + ch} color="var(--chart-hr)" dim />}
         {active && <CurveCursor p={active} x={x} y={y} top={pad.top} bottom={pad.top + ch} color="var(--chart-hr)" />}
-        {active && <CurveTag p={active} x={x(active.dur)} minX={pad.left} maxX={pad.left + cw} unit="bpm" />}
         {ticks.map((d) => (
           <text key={d} x={x(d)} y={h - 8} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="var(--font-body)">{tickLabel(d)}</text>
         ))}

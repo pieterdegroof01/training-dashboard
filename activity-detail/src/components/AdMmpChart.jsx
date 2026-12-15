@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import s from './AdMmpChart.module.css'
 import { fmtDur, useCurvePointer } from './curvePick.js'
-import { CurveCursor, CurveTag } from './CurveOverlay.jsx'
+import { CurveCursor } from './CurveOverlay.jsx'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -33,7 +33,18 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, onSelect, onPreview, w =
   const logMin = Math.log(durMin)
   const logMax = Math.log(durMax)
   const logRange = logMax - logMin || 1
-  const { hover, picked, handlers } = useCurvePointer({ svgRef, curve, w, x0: pad.left, cw, logMin, logRange, onSelect, onPreview })
+  const tip = (p) => {
+    const best = mmpBestFull?.length ? nearestInCurve(mmpBestFull, p.dur) : null
+    return {
+      x: pad.left + ((Math.log(p.dur) - logMin) / logRange) * cw,
+      title: fmtDur(p.dur),
+      rows: [
+        { label: 'Deze rit', value: `${p.value} W`, color: '--accent' },
+        best?.watts != null ? { label: '90-dagen best', value: `${Math.round(best.watts)} W`, color: '--subtle' } : null,
+      ],
+    }
+  }
+  const { hover, picked, handlers } = useCurvePointer({ svgRef, curve, w, x0: pad.left, cw, logMin, logRange, onSelect, onPreview, tip })
 
   if (!ok || curve.length < 2) return null
 
@@ -171,7 +182,6 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, onSelect, onPreview, w =
         {/* Hover en selectie */}
         {picked && hover && picked !== hover && <CurveCursor p={picked} x={xLog} y={yV} top={pad.top} bottom={pad.top + ch} color="var(--accent)" dim />}
         {active && <CurveCursor p={active} x={xLog} y={yV} top={pad.top} bottom={pad.top + ch} color="var(--accent)" />}
-        {active && <CurveTag p={active} x={xLog(active.dur)} minX={pad.left} maxX={pad.left + cw} unit="W" />}
 
         {/* X-axis labels */}
         {xTicks.map(({ dur, label, x }) => (

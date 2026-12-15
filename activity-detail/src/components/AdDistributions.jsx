@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import s from './AdDistributions.module.css'
+import { useChartTip } from './chartTip.js'
 
 // Zelfde kleuren als de lanes in Verloop; de modale klasse krijgt de volle kleur,
 // de rest dezelfde kleur getint, zodat de vorm leest en niet de vlakken.
@@ -9,13 +11,20 @@ const COLOR_MAP = {
   green:  'var(--chart-speed)',
 }
 
-function Histogram({ bins, colorKey, w = 320, h = 100 }) {
+function Histogram({ bins, colorKey, label, unit, w = 320, h = 100 }) {
+  const svgRef = useRef(null)
   const color = COLOR_MAP[colorKey] || colorKey
   const max = Math.max(...bins.map((b) => b.c), 1)
   const bw = (w - 8) / bins.length
+  useChartTip(svgRef, {
+    slot: bw, y0: -12, y1: h + 2,
+    points: bins.map((b, i) => ({ x: 4 + i * bw + bw / 2, title: `${label} ${b.l}${unit ? ' ' + unit : ''}`,
+      rows: [{ label: 'Tijd in deze klasse', value: `${b.c}%`, color }] })),
+  })
 
   return (
     <svg
+      ref={svgRef}
       width="100%"
       viewBox={`0 -16 ${w} ${h + 38}`}
       style={{ display: 'block' }}
@@ -81,7 +90,7 @@ export function AdDistributions({ dist, kind = 'ride' }) {
       {visible.map(({ label, key, colorKey }) => (
         <div key={key}>
           <div className={s.panelLabel}>{label.replace(/ \(.*/, '')}<span className={s.panelUnit}>{(label.match(/\((.*)\)/) || [])[1]}</span></div>
-          <Histogram bins={dist[key]} colorKey={colorKey} />
+          <Histogram bins={dist[key]} colorKey={colorKey} label={label.replace(/ \(.*/, '')} unit={(label.match(/\((.*)\)/) || [])[1]} />
         </div>
       ))}
     </div>

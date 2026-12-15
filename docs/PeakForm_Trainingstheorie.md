@@ -320,6 +320,8 @@ Voor sets van 10 herhalingen of minder gebruikt PeakForm de Epley-formule (1985)
 
 e1RM-trends over tijd zijn de meest directe indicator van krachtprogressie in het systeem. Een stijgende trend over 4-8 weken voor een oefening toont aan dat de training werkt. Stagnatie of daling signaleert dat aanpassing nodig is in volume, intensiteit, of herstel.
 
+Wanneer is een trend vlak? Een gemeten 1RM heeft een mediane test-hertestvariatie (CV) van 4,2%, met een spreiding van 0,5 tot 12,1% over studies (Grgic e.a., 2020, systematische review). Een e1RM uit submaximale sets is minstens zo ruisgevoelig. PeakForm noemt een oefening daarom pas een plateau als de e1RM over drie maanden minder dan 4,2% van de beginwaarde verandert. Een vaste drempel in kilo's werkt niet: 2,5 kg is bij een squat van 120 kg ruis, maar bij een isolatieoefening van 20 kg 12% progressie.
+
 ---
 
 ## W'bal en Critical Power

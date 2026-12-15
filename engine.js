@@ -881,6 +881,12 @@ function performanceTrends(activities, hevyWorkouts, settings) {
 // ────────────────────────────────────────────────────────────────────────────
 // PLATEAU DETECTIE
 // ────────────────────────────────────────────────────────────────────────────
+// Krachtplateau: e1RM-verandering over 3 maanden kleiner dan de meetruis van een
+// 1RM-test (mediane test-hertest-CV 4,2%, Grgic e.a. 2020). Relatief, zodat een
+// stap van 2 kg bij een lichte isolatieoefening telt als progressie en 2,5 kg bij
+// een zware squat niet. Canon: "e1RM en krachtprogressie".
+const STRENGTH_PLATEAU_REL = 0.042;
+
 function detectPlateau(performanceTrend, hasIncreasingLoad) {
   const plateaus = [];
   if (performanceTrend.cyclingMonthly?.length >= 3) {
@@ -898,7 +904,7 @@ function detectPlateau(performanceTrend, hasIncreasingLoad) {
   performanceTrend.liftTrends?.forEach(lift => {
     if (lift.months.length < 3) return;
     const last3 = lift.months.slice(-3);
-    if (Math.abs(last3[last3.length - 1].e1rm - last3[0].e1rm) < 2.5)
+    if (last3[0].e1rm > 0 && Math.abs(last3[last3.length - 1].e1rm - last3[0].e1rm) < STRENGTH_PLATEAU_REL * last3[0].e1rm)
       plateaus.push({ domain: 'strength', exercise: lift.exercise, detail: `e1RM ${lift.exercise} stagneert rond ${last3[0].e1rm}kg.` });
   });
   return plateaus;
@@ -3984,7 +3990,7 @@ module.exports = {
   activityZoneClassification, zoneToCategory,
   weeklyZoneBreakdown, classifyTrainingModel,
   performanceTrends,
-  detectPlateau, detectOverreaching,
+  detectPlateau, detectOverreaching, STRENGTH_PLATEAU_REL,
   readinessScore,
   nutritionReadiness, NUTRITION_READINESS, nutritionWindow,
   nutritionSummary,

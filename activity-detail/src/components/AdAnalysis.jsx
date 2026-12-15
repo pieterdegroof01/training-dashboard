@@ -1,21 +1,11 @@
 import { useRef, useState } from 'react'
 import s from './AdAnalysis.module.css'
+import { showChartTip, hideChartTip } from './chartTip.js'
 
 // Cadans en efficiëntie (fiets). Alle getallen komen uit engine.computeRideAnalysis;
 // hier alleen tekenen. Het koppelingspercentage zelf staat bij de kerncijfers.
 
 const AX = { fontSize: 11, fill: 'var(--muted)', fontFamily: 'var(--font-body)' }
-
-function Tag({ x, minX, maxX, label }) {
-  const tw = label.length * 6.6 + 14
-  const tx = Math.min(Math.max(x - tw / 2, minX), maxX - tw)
-  return (
-    <g pointerEvents="none">
-      <rect x={tx} y={2} width={tw} height={20} rx={6} fill="var(--text)" opacity="0.9" />
-      <text x={tx + tw / 2} y={16} textAnchor="middle" fontSize="11.5" fontWeight="600" fill="var(--surface)" fontFamily="var(--font-body)">{label}</text>
-    </g>
-  )
-}
 
 const fmtMin = (t) => `${Math.round(t / 60)} min`
 const nl2 = (v) => v.toFixed(2).replace('.', ',')
@@ -63,11 +53,17 @@ function EfCourse({ course, dc, w = 320, h = 190 }) {
       if (d < bd) { bd = d; best = p }
     }
     setHi(best)
+    if (best) showChartTip(svgRef.current, x(best.t), e, {
+      x: x(best.t), title: fmtMin(best.t),
+      rows: [{ label: 'Vermogen per hartslag', value: `${nl2(best.ef)} W per slag`, color: '--accent' }],
+      note: dc ? `Gemiddelde 1e helft ${nl2(dc.ef1)}, 2e helft ${nl2(dc.ef2)}` : null,
+    })
+    else hideChartTip(svgRef.current)
   }
 
   return (
     <svg ref={svgRef} width="100%" viewBox={`0 0 ${w} ${h}`} className={s.svg} role="img"
-      onPointerMove={onMove} onPointerLeave={() => setHi(null)} style={{ touchAction: 'pan-y' }}
+      onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={(e) => { if (e.pointerType === 'mouse') { setHi(null); hideChartTip(svgRef.current) } }} style={{ touchAction: 'pan-y' }}
       aria-label={`Vermogen per hartslag over de rit, van ${vals[0]?.toFixed(2)} naar ${vals[vals.length - 1]?.toFixed(2)} watt per slag`}>
       <defs>
         <linearGradient id="ef-fill" x1="0" y1="0" x2="0" y2="1">
@@ -99,7 +95,6 @@ function EfCourse({ course, dc, w = 320, h = 190 }) {
         <g pointerEvents="none">
           <line x1={x(hi.t)} x2={x(hi.t)} y1={pad.t} y2={pad.t + ch} stroke="var(--accent)" strokeWidth="1" strokeDasharray="3,3" />
           <circle cx={x(hi.t)} cy={y(hi.ef)} r="4.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="1.5" />
-          <Tag x={x(hi.t)} minX={pad.l} maxX={pad.l + cw} label={`${fmtMin(hi.t)} · ${nl2(hi.ef)} W per slag`} />
         </g>
       )}
     </svg>

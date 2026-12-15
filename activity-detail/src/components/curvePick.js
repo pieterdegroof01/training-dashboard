@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { showChartTip, hideChartTip } from './chartTip.js'
 
 // Gedeelde interactie voor mean-max-curves (vermogen en hartslag): de curve komt
 // uit engine.computeMeanMaxCurve met per punt het piekvenster (tStart/tEnd).
@@ -54,7 +55,8 @@ export function selectionFor(point, curve) {
 
 // Hover- en klikafhandeling op een SVG met log-x-as. Hover geeft het piekvenster
 // live door (onPreview), een klik zet het vast als selectie (onSelect).
-export function useCurvePointer({ svgRef, curve, w, x0, cw, logMin, logRange, onSelect, onPreview }) {
+// tip(p) levert { x, title, rows } voor de gedeelde grafiek-tooltip.
+export function useCurvePointer({ svgRef, curve, w, x0, cw, logMin, logRange, onSelect, onPreview, tip }) {
   const [hover, setHover] = useState(null)
   const [picked, setPicked] = useState(null)
 
@@ -73,14 +75,16 @@ export function useCurvePointer({ svgRef, curve, w, x0, cw, logMin, logRange, on
     handlers: {
       onPointerMove: (e) => {
         const p = pointAt(e)
+        if (tip) { if (p) { const c = tip(p); showChartTip(svgRef.current, c.x, e, c) } else hideChartTip(svgRef.current) }
         if (p === hover) return
         setHover(p)
         onPreview?.(p ? selectionFor(p, curve) : null)
       },
-      onPointerLeave: () => { setHover(null); onPreview?.(null) },
+      onPointerLeave: (e) => { setHover(null); onPreview?.(null); if (tip && e.pointerType === 'mouse') hideChartTip(svgRef.current) },
       onClick: (e) => {
         const p = pointAt(e)
         if (!p) return
+        if (tip && (e.nativeEvent?.pointerType || e.pointerType) !== 'mouse') { const c = tip(p); showChartTip(svgRef.current, c.x, e, c) }
         setPicked(p)
         const sel = selectionFor(p, curve)
         if (sel) onSelect?.(sel)
