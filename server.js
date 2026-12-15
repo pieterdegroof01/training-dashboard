@@ -11,6 +11,7 @@ const compression = require('compression');
 const crypto = require('crypto');
 const engine = require('./engine');
 const foodLog = require('./foodLog');
+const { activityLoads } = require('./activityFeed');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
@@ -1138,8 +1139,13 @@ app.get('/api/strava/activities', async (req, res) => {
     // Volledige set uit de DB; het tijdvenster (21d/90d/alles) wordt client-side gekozen en
     // symmetrisch over Strava en Hevy toegepast. Streams gaan niet mee: de feed gebruikt ze niet
     // en het houdt de payload klein. De detailpagina laadt streams apart via /api/activity/:id/detail.
+    // Belasting per activiteit (etl + tssSource) voor de feed, dezelfde rekenweg als de PMC.
     const light = await getActivitiesLite(userId);
-    res.json(light);
+    const loads = activityLoads(light, user.settings || {});
+    res.json(light.map(a => {
+      const l = loads.get(a.id);
+      return l ? { ...a, etl: l.etl, tssSource: l.tssSource } : a;
+    }));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
