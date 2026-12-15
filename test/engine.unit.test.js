@@ -248,6 +248,42 @@ describe('nutritionSummary', () => {
     assert.equal(ns.avgCarbs, null);
   });
 
+  test('macroTargets: 2,0 g/kg eiwit, 25% vet, kh rest; 4/4/9 telt op tot het kcal-doel', () => {
+    const t = engine.macroTargets(2600, 95);
+    assert.equal(t.kcal, 2600);
+    assert.equal(t.proteinG, 190);
+    assert.equal(t.fatG, 72);       // 650 kcal / 9
+    assert.equal(t.carbsG, 298);    // (2600 - 760 - 648) / 4
+    assert.equal(t.feasible, true);
+    const sum = t.proteinG * 4 + t.carbsG * 4 + t.fatG * 9;
+    assert.ok(Math.abs(sum - 2600) <= 4, 'som ' + sum);
+  });
+
+  test('macroTargets: zonder kcal-doel null, zonder gewicht geen eiwit/kh (geen 100 kg)', () => {
+    assert.equal(engine.macroTargets(null, 95), null);
+    assert.equal(engine.macroTargets('', 95), null);
+    const t = engine.macroTargets(2400, null);
+    assert.equal(t.kcal, 2400);
+    assert.equal(t.fatG, 67);
+    assert.equal(t.proteinG, null);
+    assert.equal(t.carbsG, null);
+    assert.equal(t.feasible, null);
+  });
+
+  test('macroTargets: eiwit + vet boven kcal-doel geeft kh 0 en feasible false', () => {
+    const t = engine.macroTargets(1000, 120); // 240 g eiwit = 960 kcal + 250 kcal vet
+    assert.equal(t.carbsG, 0);
+    assert.equal(t.feasible, false);
+  });
+
+  test('computeFullState: macroTargets uit settings.targetKcalPerDay en laatste weging', () => {
+    const st = engine.computeFullState([], [], { '2026-12-14': '94' }, {}, {}, { targetKcalPerDay: 2500 }, null, NOW);
+    assert.equal(st.nutritionSummary.macroTargets.proteinG, 188);
+    assert.equal(st.nutritionSummary.macroTargets.kcal, 2500);
+    const st2 = engine.computeFullState([], [], {}, {}, {}, {}, null, NOW);
+    assert.equal(st2.nutritionSummary.macroTargets, null);
+  });
+
   test('computeFullState: currentWeight null zonder gewicht, nutritionSummary aanwezig', () => {
     const st = engine.computeFullState([], [], {}, { '2026-12-14': { kcal: 2100, protein: 170 } }, {}, {}, null, NOW);
     assert.equal(st.currentWeight, null);

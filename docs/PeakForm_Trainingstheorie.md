@@ -242,6 +242,20 @@ De onderhoudsdosis verdient aparte aandacht, want die maakt combineren mogelijk.
 
 ---
 
+## Macrodoelen bij concurrent training
+
+PeakForm stelt per dag vier voedingsdoelen: energie, eiwit, vet en koolhydraten. Het kcal-doel stelt de atleet voorlopig zelf in; PeakForm berekent nog geen verbruik of energiebalans. De drie macrodoelen volgen deterministisch uit dat kcal-doel en de meest recente weging, met 4 kcal per gram eiwit en koolhydraat en 9 kcal per gram vet, zodat ze samen op het kcal-doel uitkomen (op hele grammen afgerond, dus hooguit enkele kcal ernaast).
+
+Eiwit staat op 2,0 g per kg lichaamsgewicht per dag. Voor krachtbehoud en -opbouw is 1,6 g/kg het punt waarboven Morton et al. (2018) geen meetbare extra winst in vetvrije massa meer vonden, met 2,2 g/kg als bovengrens van hun betrouwbaarheidsinterval. Het ISSN-standpunt (Jäger et al., 2017) noemt 1,4 tot 2,0 g/kg voor de meeste sporters. Bij een energietekort, en een afvaltempo is in PeakForm een expliciet doel, ligt de behoefte hoger: Hector en Phillips (2018) adviseren 1,6 tot 2,4 g/kg om vetvrije massa te behouden tijdens gewichtsverlies, en Helms et al. (2014) komen voor krachtsporters in een tekort op 2,3 tot 3,1 g per kg vetvrije massa uit, wat bij een gangbaar vetpercentage in dezelfde orde valt. 2,0 g/kg ligt binnen al deze banden en valt samen met de volle score van het eiwitdeel in de Readiness Score. Zonder weging rekent PeakForm geen eiwitdoel en dus ook geen koolhydraatdoel uit; er wordt geen gewicht aangenomen.
+
+Vet staat op 25% van het kcal-doel. Het gezamenlijke standpunt van de Academy of Nutrition and Dietetics, Dietitians of Canada en het ACSM (Thomas et al., 2016) noemt 20 tot 35% van de energie als passende vetinname voor sporters en raadt af structureel onder 20% te gaan, vanwege vetoplosbare vitamines, essentiële vetzuren en hormonale gevolgen. 25% laat marge boven die ondergrens en houdt zoveel mogelijk energie over voor koolhydraten.
+
+Koolhydraten krijgen de rest. Dat is een bewuste keuze voor duur- en intervaltraining: koolhydraten zijn de brandstof voor intensiteit boven de eerste drempel, en hetzelfde standpunt (Thomas et al., 2016) koppelt de koolhydraatbehoefte aan trainingsvolume, van 3 tot 5 g/kg bij lage belasting tot 6 tot 10 g/kg bij een tot drie uur per dag matig tot intensief. PeakForm toont daarom ook het koolhydraatdoel in g/kg, zodat zichtbaar wordt wanneer een laag kcal-doel de brandstof voor zware dagen onder die banden duwt. Het rekent die banden nog niet als eis door: per-sessie fueling en het afstemmen van koolhydraten op de trainingsdag zijn een latere stap. Zijn eiwit en vet samen al groter dan het kcal-doel, dan wordt het koolhydraatdoel 0 en markeert PeakForm het doel als niet haalbaar in plaats van een negatieve waarde te verzinnen.
+
+Deze doelen zijn de doelen van PeakForm. Een kookboek of voedingsapp kan eigen dagdoelen hebben; welke bron leidend is, wordt bij de koppeling besloten.
+
+---
+
 ## Readiness Score
 
 De readiness score in PeakForm is een samengestelde waarde van 0 tot 100 die probeert te beantwoorden: hoe klaar ben je om vandaag te trainen? Ze combineert zes componenten, elk met een eigen gewicht.
@@ -323,6 +337,16 @@ Wilson, J.M. et al. (2012). Concurrent training: a meta-analysis examining inter
 Schumann, M. et al. (2022). Compatibility of concurrent aerobic and strength training for skeletal muscle size and function. *European Journal of Sport Science.*
 
 Epley, B. (1985). Poundage chart. In: *Boyd Epley Workout.* Body Enterprises.
+
+Morton, R.W. et al. (2018). A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults. *British Journal of Sports Medicine.*
+
+Jäger, R. et al. (2017). International Society of Sports Nutrition position stand: protein and exercise. *Journal of the International Society of Sports Nutrition.*
+
+Hector, A.J. & Phillips, S.M. (2018). Protein recommendations for weight loss in elite athletes: a focus on body composition and performance. *International Journal of Sport Nutrition and Exercise Metabolism.*
+
+Helms, E.R. et al. (2014). A systematic review of dietary protein during caloric restriction in resistance trained lean athletes: a case for higher intakes. *International Journal of Sport Nutrition and Exercise Metabolism.*
+
+Thomas, D.T., Erdman, K.A., Burke, L.M. (2016). Position of the Academy of Nutrition and Dietetics, Dietitians of Canada, and the American College of Sports Medicine: nutrition and athletic performance. *Medicine & Science in Sports & Exercise.*
 
 Brzycki, M. (1993). Strength testing: predicting a one-rep max from reps-to-fatigue. *Journal of Physical Education, Recreation & Dance.*
 
