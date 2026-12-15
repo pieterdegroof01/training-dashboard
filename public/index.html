@@ -115,7 +115,7 @@
         </svg>
         <div class="pf-hero-ring-center">
           <div class="pf-hero-ring-val" id="readinessVal">–</div>
-          <div class="pf-hero-ring-lbl">readiness<button class="pf-info-btn" data-tip="readiness" aria-label="Uitleg readiness"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div>
+          <div class="pf-hero-ring-lbl"><button type="button" class="pf-term" data-term="readiness" aria-expanded="false">readiness</button></div>
         </div>
         <div class="pf-hero-ring-interp" id="readinessInterp">–</div>
       </div>
@@ -128,10 +128,10 @@
     <!-- Load metrics -->
     <div class="pf-section-cap">Duurtraining</div>
     <div class="stats-grid-5">
-      <div class="stat"><div class="stat-lbl">TSB<button class="pf-info-btn" data-tip="tsb" aria-label="Uitleg TSB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div><div class="stat-val" id="sTSB">–</div><div class="stat-sub" id="sTSBSub">form</div></div>
-      <div class="stat"><div class="stat-lbl">CTL<button class="pf-info-btn" data-tip="ctl" aria-label="Uitleg CTL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div><div class="stat-val c-blue" id="sCTL">–</div><div class="stat-sub">fitness 42d</div></div>
-      <div class="stat"><div class="stat-lbl">ATL<button class="pf-info-btn" data-tip="atl" aria-label="Uitleg ATL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div><div class="stat-val c-red" id="sATL">–</div><div class="stat-sub">fatigue 7d</div></div>
-      <div class="stat"><div class="stat-lbl">ACWR<button class="pf-info-btn" data-tip="acwr" aria-label="Uitleg ACWR"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div><div class="stat-val" id="sACWR">–</div><div class="stat-sub" id="sACWRSub">acute:chronic</div></div>
+      <div class="stat"><div class="stat-lbl"><button type="button" class="pf-term" data-term="tsb" aria-expanded="false">TSB</button></div><div class="stat-val" id="sTSB">–</div><div class="stat-sub" id="sTSBSub">form</div></div>
+      <div class="stat"><div class="stat-lbl"><button type="button" class="pf-term" data-term="ctl" aria-expanded="false">CTL</button></div><div class="stat-val c-blue" id="sCTL">–</div><div class="stat-sub">fitness 42d</div></div>
+      <div class="stat"><div class="stat-lbl"><button type="button" class="pf-term" data-term="atl" aria-expanded="false">ATL</button></div><div class="stat-val c-red" id="sATL">–</div><div class="stat-sub">fatigue 7d</div></div>
+      <div class="stat"><div class="stat-lbl"><button type="button" class="pf-term" data-term="acwr" aria-expanded="false">ACWR</button></div><div class="stat-val" id="sACWR">–</div><div class="stat-sub" id="sACWRSub">acute:chronic</div></div>
       <div class="stat"><div class="stat-lbl">Gewicht</div><div class="stat-val c-green" id="sWeight">–</div><div class="stat-sub" id="sWeightSub">doel: 90-92kg</div></div>
     </div>
 
@@ -192,7 +192,7 @@
 
     
     <div class="card" id="sleepInputCard">
-      <div class="card-label">Slaap afgelopen nacht<button class="pf-info-btn" data-tip="sleep_debt" aria-label="Uitleg slaapschuld"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div>
+      <div class="card-label"><button type="button" class="pf-term" data-term="sleep_debt" aria-expanded="false">Slaap afgelopen nacht</button></div>
       <div style="display:flex;align-items:center;gap:16px;margin-top:10px;flex-wrap:wrap">
         <div>
           <label style="font-size:11px;color:var(--muted)">Uren</label>
@@ -445,30 +445,30 @@
 
     <div class="pf-week-tiles">
       <div class="pf-week-tile">
-        <div class="pf-tile-cap">Voortgang<button class="pf-info-btn" data-tip="weekly_tss_target" aria-label="Uitleg TSS-doel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div>
+        <div class="pf-tile-cap"><button type="button" class="pf-term" data-term="weekly_tss_target" aria-expanded="false">Voortgang</button></div>
         <div class="pf-tile-big"><span id="wkDoneTSS">–</span><span class="pf-tile-unit"> / <span id="wkPlanTSS">–</span> TSS-doel</span></div>
         <div class="pf-progress"><div class="pf-progress-fill" id="wkProgressFill"></div></div>
         <div class="pf-tile-sub" id="wkSessSub">–</div>
       </div>
       <div class="pf-week-tile">
-        <div class="pf-tile-cap">TSB → zondag<button class="pf-info-btn" data-tip="tsb" aria-label="Uitleg TSB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div>
+        <div class="pf-tile-cap"><button type="button" class="pf-term" data-term="tsb" aria-expanded="false">TSB → zondag</button></div>
         <div class="pf-tile-big" id="wkTSB">–</div>
         <div class="pf-tile-sub" id="wkTSBSub">verwacht</div>
       </div>
       <div class="pf-week-tile">
-        <div class="pf-tile-cap">Model<button class="pf-info-btn" data-tip="week_model" aria-label="Uitleg weekmodel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div>
+        <div class="pf-tile-cap"><button type="button" class="pf-term" data-term="week_model" aria-expanded="false">Model</button></div>
         <div class="pf-tile-big pf-tile-model" id="wkModel">–</div>
         <div class="pf-tile-sub" id="wkZonePct">–</div>
       </div>
       <div class="pf-week-tile">
-        <div class="pf-tile-cap">Kracht<button class="pf-info-btn" data-tip="strength_trend" aria-label="Uitleg krachttrend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div>
+        <div class="pf-tile-cap"><button type="button" class="pf-term" data-term="strength_trend" aria-expanded="false">Kracht</button></div>
         <div class="pf-tile-big" id="wkStrengthLoad">–</div>
         <div class="pf-strength-split" id="wkStrengthSplit"></div>
         <div class="pf-tile-sub" id="wkStrengthSub">–</div>
       </div>
     </div>
 
-    <div class="pf-section-cap">Deze week<button class="pf-info-btn" data-tip="interference" aria-label="Uitleg interferentie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div>
+    <div class="pf-section-cap"><button type="button" class="pf-term" data-term="interference" aria-expanded="false">Deze week</button></div>
     <div class="pf-week-grid" id="weekGrid"></div>
 
     <div class="pf-two-col">
@@ -717,7 +717,7 @@
           <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditGoals', this)" aria-expanded="false" aria-controls="plEditGoals">Wijzigen</button></div>
           <div class="pl-edit hidden" id="plEditGoals">
             <div class="form-grid">
-              <div class="fg full"><label for="gMode">Trainingsdoel (bepaalt het schema)<button class="pf-info-btn" data-tip="training_mode" aria-label="Uitleg trainingsdoel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></label>
+              <div class="fg full"><label for="gMode"><button type="button" class="pf-term" data-term="training_mode" aria-expanded="false">Trainingsdoel (bepaalt het schema)</button></label>
                 <select id="gMode">
                   <option value="auto">Automatisch (op basis van data)</option>
                   <option value="event">Piek op datum (event)</option>
@@ -739,7 +739,7 @@
         </section>
 
         <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Vaste sessies<button class="pf-info-btn" data-tip="weekly_patterns" aria-label="Uitleg vaste sessies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></h2><span>planner plant eromheen</span></div>
+          <div class="pl-tile-h"><h2 class="pf-tile__title"><button type="button" class="pf-term" data-term="weekly_patterns" aria-expanded="false">Vaste sessies</button></h2><span>planner plant eromheen</span></div>
           <div id="fixedList"></div>
           <div class="pl-acts"><button type="button" class="pf-btn-soft" id="btnFixedAdd" onclick="openFixedForm()">Vaste sessie toevoegen</button></div>
           <div id="fixedForm" class="pl-edit hidden">
@@ -1047,6 +1047,8 @@
 
 <script src="/js/bodymap-data.js"></script>
 <script src="/js/pf-mark.js"></script>
+<script src="/js/glossary.js"></script>
+<script src="/js/pf-tooltip.js"></script>
 <script src="/js/app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 
