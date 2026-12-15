@@ -3182,7 +3182,7 @@ e1RM (Epley): ${sm.e1RMTrends.slice(0, 8).map(e => { const s = e.sessions; retur
 
 DETAIL
 Activiteiten 90 dagen: ${JSON.stringify(recent90)}
-Hevy recent: ${JSON.stringify((hevyWorkouts || []).slice().sort((a, b) => String(b.start_time).localeCompare(String(a.start_time))).slice(0, 5).map(w => ({ datum: w.start_time?.split('T')[0], naam: w.name, oefeningen: (w.exercises || []).map(e => ({ naam: e.title, sets: (e.sets || []).map(s => ({ reps: s.reps, kg: s.weight_kg, rpe: s.rpe })) })) })))}
+Hevy recent: ${JSON.stringify((hevyWorkouts || []).slice().sort((a, b) => String(b.start_time).localeCompare(String(a.start_time))).slice(0, 5).map(w => ({ datum: w.start_time?.split('T')[0], naam: w.title || w.name, oefeningen: (w.exercises || []).map(e => ({ naam: e.title, sets: (e.sets || []).map(s => ({ reps: s.reps, kg: s.weight_kg, rpe: s.rpe })) })) })))}
 Voeding 7 dagen (engine): ${ns.daysLogged ? `${ns.avgKcal} kcal/dag · ${ns.avgProtein} g eiwit (${ns.proteinPerKg ?? '–'} g/kg) · ${ns.daysLogged} dagen gelogd` : 'geen data'}
 Gewichtstrend 4 weken: ${weightTrend4w !== null ? weightTrend4w + ' kg/week' : 'onvoldoende data'} (doel ${targetWtLoss} kg/week)
 Geplande week (met engine-aanpassingen): ${weekPlanFormatted.length ? JSON.stringify(weekPlanFormatted) : 'geen week gepland'}
@@ -4250,7 +4250,7 @@ Doel: ${data.goals?.primary||'–'}`;
         .filter(w => new Date(w.start_time) >= fourWeeksAgo)
         .sort((a,b) => new Date(b.start_time)-new Date(a.start_time))
         .slice(0, 20)
-        .map(w => `${w.start_time?.split('T')[0]||'–'}: ${w.name||'Workout'} ${w.duration_seconds?Math.round(w.duration_seconds/60)+'min':''}`);
+        .map(w => `${w.start_time?.split('T')[0]||'–'}: ${w.title||w.name||'Workout'} ${w.duration_seconds?Math.round(w.duration_seconds/60)+'min':''}`);
       dataForHash = JSON.stringify({ weekPlan: Object.keys(weekPlan).sort().slice(-7), m, todayStr, hevyCount: recentHevy.length });
       context = `Datum: ${todayStr}
 ATL: ${m.atl||'–'} | CTL: ${m.ctl||'–'} | TSB: ${m.tsb||'–'} | Overreaching: ${fullState?.overreaching?.level||'geen'}
