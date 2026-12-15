@@ -547,17 +547,14 @@ function vdRenderReady(s) {
   const parts = VD_PARTS.map(([k, n, m, g]) => ({ k, n, m, g, v: Math.max(0, Math.min(m, b[k] || 0)) }));
   const worst = parts.reduce((a, p) => (p.m - p.v) > (a.m - a.v) ? p : a, parts[0]);
   const flag = p => p === worst && (p.m - p.v) / p.m > 0.25;
-  const size = 104, r = size / 2 - 8, C = 2 * Math.PI * r, gap = 4, use = C - gap * parts.length;
-  let off = 0, ring = '';
-  parts.forEach(p => {
-    const L = p.m / 100 * use;
-    ring += '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" style="stroke:var(--surface2)" stroke-width="10" stroke-dasharray="' + L + ' ' + C + '" stroke-dashoffset="' + (-off) + '"/>' +
-      '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" style="stroke:var(' + (flag(p) ? '--warn-ink' : '--accent') + ')" stroke-width="10" stroke-dasharray="' + (L * p.v / p.m) + ' ' + C + '" stroke-dashoffset="' + (-off) + '"><title>' + p.n + ' ' + p.v + ' van ' + p.m + '</title></circle>';
-    off += L + gap;
-  });
+  // Eén doorlopende boog voor het totaal; de verdeling staat in de staven eronder.
+  const total = parts.reduce((a, p) => a + p.v, 0);
+  const size = 104, r = size / 2 - 8, C = 2 * Math.PI * r;
+  const ring = '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" style="stroke:var(--surface2)" stroke-width="10"/>' +
+    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" style="stroke:var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + (C * Math.min(100, total) / 100) + ' ' + C + '"><title>Readiness ' + total + ' van 100</title></circle>';
   const lost = worst.m - worst.v;
-  el.innerHTML = '<div class="vd-ring"><svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="Readiness in zeven onderdelen" style="transform:rotate(-90deg)">' + ring + '</svg>' +
-    '<div><b>' + (lost > 0 ? _plEsc(worst.n) + ' kost de meeste punten' : 'Alle onderdelen op maximaal') + '</b><small>' + (lost > 0 ? lost + ' van ' + worst.m + ' punten' : '') + '</small></div></div>' +
+  el.innerHTML = '<div class="vd-ring"><svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="Readiness ' + total + ' van 100" style="transform:rotate(-90deg)">' + ring + '</svg>' +
+    '<div><b>' + (lost > 0 ? _plEsc(worst.n) + ' kost de meeste punten' : 'Alle onderdelen op maximaal') + '</b><small>' + (lost > 0 ? 'mist ' + lost + ' van de ' + worst.m + ' punten' : '') + '</small></div></div>' +
     '<div class="vd-bars">' + parts.map(p => '<span>' + (p.g ? PFTip.term(p.g, p.n) : p.n) + '</span><span class="vd-t"><i style="width:' + (p.v / p.m * 100) + '%' + (flag(p) ? ';background:var(--warn-ink)' : '') + '"></i></span><span class="vd-v">' + p.v + '/' + p.m + '</span>').join('') + '</div>';
 }
 
