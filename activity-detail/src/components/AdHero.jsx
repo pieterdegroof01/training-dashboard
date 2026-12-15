@@ -48,7 +48,7 @@ export function AdHero({ activity, layout = 'desktop', onBack, homeHref }) {
         </nav>
       )}
 
-      <div className="pf-eyebrow">{[when, where, source && `via ${source}`].filter(Boolean).join(' · ')}</div>
+      <div className="pf-label">{[when, where, source && `via ${source}`].filter(Boolean).join(' · ')}</div>
       <h1 className={s.title}>{name}</h1>
 
       {planned && (
@@ -82,7 +82,7 @@ export function AdHero({ activity, layout = 'desktop', onBack, homeHref }) {
 
       {(verdict || aiLoading) && (
         <div className={s.coach}>
-          <div className="pf-eyebrow" style={{ color: 'var(--accent)' }}>Coach</div>
+          <div className="pf-label" style={{ color: 'var(--accent)' }}>Coach</div>
           {aiLoading && !verdict ? (
             <div className={s.skeleton} aria-label="Coach-analyse wordt gegenereerd">
               <span /><span />

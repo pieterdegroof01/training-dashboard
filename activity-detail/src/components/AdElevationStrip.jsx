@@ -20,7 +20,7 @@ export function AdElevationStrip({ altitude, hoverT, height = 56 }) {
   return (
     <div style={{ padding: '10px 16px 12px', borderTop: '1px solid var(--divider)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-        <span className="pf-eyebrow">Hoogteprofiel</span>
+        <span className="pf-label">Hoogteprofiel</span>
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{Math.round(lo)} tot {Math.round(hi)} m</span>
       </div>
       <svg width="100%" height={height} viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" role="img" aria-label={`Hoogteprofiel van ${Math.round(lo)} tot ${Math.round(hi)} meter`}>
