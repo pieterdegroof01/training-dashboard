@@ -324,6 +324,16 @@ Wanneer is een trend vlak? Een gemeten 1RM heeft een mediane test-hertestvariati
 
 ---
 
+## Weekvolume per spiergroep en progressie per sessie
+
+Het aantal harde werksets per spiergroep per week is de bruikbaarste maat voor krachtvolume. Schoenfeld, Ogborn en Krieger (2017) vonden in een meta-analyse een dosis-responsrelatie tussen wekelijkse sets en spiergroei, met duidelijk meer groei vanaf ongeveer tien sets per spiergroep per week dan daaronder. Voor kracht is het verband vlakker: Ralston et al. (2017) zagen dat meer sets per week meer krachtwinst geven, maar met een kleinere meerwaarde per extra set. Pelland et al. (2024, preprint op SportRxiv) bevestigen in een meta-regressie het afnemende rendement en tellen sets fractioneel: een set telt volledig voor de primaire spier en half voor een meewerkende spier. PeakForm telt op dezelfde manier (primair 1, secundair 0,5) en hanteert tien werksets per spiergroep per week als richtwaarde. Voor een time-crunched atleet met concurrent training is dat een richtpunt, geen minimum: minder volume houdt kracht grotendeels in stand (Spiering e.a., 2021), meer volume levert steeds minder op en kost hersteltijd die het fietsen nodig heeft.
+
+Progressie per sessie meet PeakForm op de zwaarste werkset per oefening (hoogste e1RM, zie e1RM en krachtprogressie). Een verschil met de vorige keer dezelfde routine kleiner dan 4,2% van de e1RM valt binnen de test-hertestvariatie (Grgic e.a., 2020) en geldt als gelijk, niet als vooruitgang of achteruitgang. Drie sessies op rij exact dezelfde zwaarste set (gewicht en herhalingen) noemt PeakForm stilstand.
+
+Het advies voor de volgende keer volgt dubbele progressie. Plotkin et al. (2022) vonden dat progressie via meer herhalingen bij gelijk gewicht en progressie via meer gewicht vergelijkbare winst in kracht en spiermassa geven. PeakForm adviseert daarom één herhaling meer op de zwaarste set bij hetzelfde gewicht, en vanaf twaalf herhalingen de kleinste gewichtsstap (2,5 kg, onder 20 kg 1 kg), omdat de e1RM boven tien tot twaalf herhalingen minder betrouwbaar wordt. Bij stilstand krijgt die oefening voorrang. De grens van twaalf herhalingen en de stapgrootte zijn een expliciete keuze van PeakForm, geen waarde uit de literatuur.
+
+---
+
 ## W'bal en Critical Power
 
 W'bal (uitgesproken als "W prime balance") is een real-time meting van je anaerobe capaciteitsstatus tijdens een fietsrit. Het model is ontwikkeld door Philip Skiba (2015) en is gebaseerd op het Critical Power model.
@@ -439,3 +449,11 @@ Spiering, B.A., Mujika, I. et al. (2021). Maintaining physical performance: the 
 Fitzgerald, M. & Warden, D. (2014). *80/20 Running.* NAL / 80/20 Endurance.
 
 Pubmed systematische review periodisering bij wielrenners: Lorenz, D.S. & Morrison, S. (2015); Varamenti, E.I. et al. (2023). *Journal of Strength and Conditioning Research.*
+
+Pelland, J.C. et al. (2024). The resistance training dose response: meta-regressions exploring the effects of weekly volume and frequency on muscle hypertrophy and strength gain. *SportRxiv* (preprint).
+
+Plotkin, D. et al. (2022). Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations. *PeerJ*, 10, e14142.
+
+Ralston, G.W. et al. (2017). The effect of weekly set volume on strength gain: a meta-analysis. *Sports Medicine*, 47(12), 2585-2601.
+
+Schoenfeld, B.J., Ogborn, D. & Krieger, J.W. (2017). Dose-response relationship between weekly resistance training volume and increases in muscle mass: a systematic review and meta-analysis. *Journal of Sports Sciences*, 35(11), 1073-1082.

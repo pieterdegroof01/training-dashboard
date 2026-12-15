@@ -3112,6 +3112,150 @@ function workoutMuscleRegionVolume(workout, templatesById = {}) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
+// COACHKAART KRACHTWORKOUT — vorige keer, week, planning, advies
+// ────────────────────────────────────────────────────────────────────────────
+// Canon "Weekvolume per spiergroep en progressie per sessie": richtwaarde 10
+// werksets per spiergroep per week (fractioneel geteld, primair 1, secundair
+// 0,5), e1RM-verschil kleiner dan de test-hertest-CV van 4,2% is meetruis,
+// drie keer dezelfde topset is stilstand, en progressie per sessie loopt via
+// één herhaling meer of, vanaf 12 herhalingen, de kleinste gewichtsstap.
+const MUSCLE_SETS_WEEK_TARGET = 10;
+const E1RM_NOISE_FRACTION = 0.042;
+const STALL_SESSIONS = 3;
+const REP_CEILING_FOR_LOAD_STEP = 12;
+const PLAN_LOOKAHEAD_DAYS = 7;
+
+function _loadStep(weight) { return weight >= 20 ? 2.5 : 1; }
+
+// Beste werkset van een oefening op e1RM (Epley, zelfde als computeWorkoutStrengthSummary).
+function _topSet(ex) {
+  let best = null;
+  for (const s of (ex?.sets || [])) {
+    if (!WORKING_SET_TYPES.has(s.type || s.set_type || 'normal')) continue;
+    const w = s.weight_kg || 0, r = s.reps || 0;
+    if (!(w > 0 && r > 0)) continue;
+    const e1rm = w * (1 + r / 30);
+    if (!best || e1rm > best.e1rm) best = { weight: w, reps: r, rpe: s.rpe ?? null, e1rm };
+  }
+  return best ? { ...best, e1rm: Math.round(best.e1rm * 10) / 10 } : null;
+}
+
+const _exKey = ex => ex?.exercise_template_id || String(ex?.title || '').toLowerCase();
+const _sameRoutine = (a, b) => (a.routine_id && b.routine_id)
+  ? a.routine_id === b.routine_id
+  : String(a.title || '').trim().toLowerCase() === String(b.title || '').trim().toLowerCase();
+
+function workoutCoachContext(workout, allWorkouts = [], templatesById = {}, { weekPlan = {}, nowMs = Date.now() } = {}) {
+  if (!workout) return null;
+  const startMs = Date.parse(workout.start_time);
+  const earlier = (allWorkouts || [])
+    .filter(w => w && Date.parse(w.start_time) < startMs)
+    .sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
+  const sameRoutine = earlier.filter(w => _sameRoutine(w, workout));
+  const prev = sameRoutine[sameRoutine.length - 1] || null;
+
+  // 1. Per oefening tegen de vorige keer dezelfde routine.
+  const exercises = [];
+  for (const ex of (workout.exercises || [])) {
+    const cur = _topSet(ex);
+    if (!cur) continue;
+    const key = _exKey(ex);
+    const prevEx = prev ? (prev.exercises || []).find(e => _exKey(e) === key) : null;
+    const before = prevEx ? _topSet(prevEx) : null;
+    let allTimeBest = 0, history = 0;
+    for (const w of earlier) for (const e of (w.exercises || [])) {
+      if (_exKey(e) !== key) continue;
+      const t = _topSet(e);
+      if (t) { history++; if (t.e1rm > allTimeBest) allTimeBest = t.e1rm; }
+    }
+    // Zelfde topset (gewicht en herhalingen) in opeenvolgende sessies van deze routine, deze meegeteld.
+    let sameTopSet = 1;
+    for (let i = sameRoutine.length - 1; i >= 0; i--) {
+      const e = (sameRoutine[i].exercises || []).find(x => _exKey(x) === key);
+      const t = e ? _topSet(e) : null;
+      if (!t || t.weight !== cur.weight || t.reps !== cur.reps) break;
+      sameTopSet++;
+    }
+    const delta = before ? Math.round((cur.e1rm - before.e1rm) * 10) / 10 : null;
+    exercises.push({
+      name: ex.title, top: cur, previous: before,
+      e1rmDelta: delta,
+      status: !before ? 'nieuw' : delta > 0 ? 'omhoog' : delta < 0 ? 'omlaag' : 'gelijk',
+      withinNoise: before ? Math.abs(cur.e1rm - before.e1rm) < before.e1rm * E1RM_NOISE_FRACTION : null,
+      pr: history > 0 && cur.e1rm > allTimeBest,
+      sameTopSet, stalled: sameTopSet >= STALL_SESSIONS,
+    });
+  }
+
+  // 2. Werksets per spiergroep in de week van deze workout, tot en met deze workout.
+  const day = _amsterdamDate(workout.start_time);
+  let week = null;
+  if (day) {
+    const t = new Date(day + 'T12:00:00Z');
+    const monday = new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 86400000).toISOString().slice(0, 10);
+    const inWeek = [...earlier, workout].filter(w => { const d = _amsterdamDate(w.start_time); return d && d >= monday && d <= day; });
+    const session = _muscleRegionVolume([workout], templatesById);
+    const vol = _muscleRegionVolume(inWeek, templatesById);
+    week = {
+      weekStart: monday, sessions: inWeek.length, target: MUSCLE_SETS_WEEK_TARGET,
+      regions: vol.regions.map((r, i) => ({
+        key: r.key, label: r.label, sets: r.sets, sessionSets: session.regions[i].sets,
+        remaining: Math.max(0, MUSCLE_SETS_WEEK_TARGET - r.sets),
+      })),
+    };
+  }
+
+  // 3. Volgende geplande krachtsessie binnen een week na deze workout.
+  let nextStrength = null;
+  const wallStart = _localWallMs(workout.start_time);
+  if (day && wallStart != null && nowMs - startMs < PLAN_LOOKAHEAD_DAYS * 86400000) {
+    const cands = [];
+    for (const [date, sessions] of Object.entries(weekPlan || {})) {
+      if (!Array.isArray(sessions) || date <= day) continue;
+      for (const s of sessions) {
+        if (!_isStrengthLike(s) || s.missed) continue;
+        const atMs = _wallMsForDate(date, s.timeOfDay);
+        const hoursAfter = Math.round((atMs - wallStart) / HOUR_MS);
+        if (hoursAfter > PLAN_LOOKAHEAD_DAYS * 24) continue;
+        const title = s.title || s.split || 'Krachtsessie';
+        const same = (s.hevyRoutineId && workout.routine_id) ? s.hevyRoutineId === workout.routine_id
+          : String(title).trim().toLowerCase() === String(workout.title || '').trim().toLowerCase();
+        cands.push({ date, title, hoursAfter, sameRoutine: same });
+      }
+    }
+    cands.sort((a, b) => a.hoursAfter - b.hoursAfter);
+    nextStrength = cands[0] || null;
+  }
+
+  // 4. Eén advies voor de volgende keer: stilstand eerst, dan de oefening met de meeste herhalingen.
+  let advice = null;
+  const withLoad = exercises.filter(e => e.top.weight > 0);
+  const pick = withLoad.find(e => e.stalled)
+    || withLoad.filter(e => e.top.reps >= REP_CEILING_FOR_LOAD_STEP).sort((a, b) => b.top.reps - a.top.reps)[0]
+    || withLoad[0];
+  if (pick) {
+    const t = pick.top;
+    if (t.reps >= REP_CEILING_FOR_LOAD_STEP) {
+      const step = _loadStep(t.weight);
+      advice = { exercise: pick.name, kind: 'load', reason: pick.stalled ? 'stilstand' : 'herhalingen',
+        weight: t.weight, reps: t.reps, targetWeight: Math.round((t.weight + step) * 10) / 10, targetReps: null, sameTopSet: pick.sameTopSet };
+    } else {
+      advice = { exercise: pick.name, kind: 'reps', reason: pick.stalled ? 'stilstand' : 'progressie',
+        weight: t.weight, reps: t.reps, targetWeight: t.weight, targetReps: t.reps + 1, sameTopSet: pick.sameTopSet };
+    }
+  }
+
+  // 5. RPE 10 op elke werkset: vraag of dat klopt, oordeel er niet over.
+  const work = (workout.exercises || []).flatMap(ex => (ex.sets || []).filter(s => WORKING_SET_TYPES.has(s.type || s.set_type || 'normal')));
+  const allRpe10 = work.length > 0 && work.every(s => s.rpe != null && s.rpe >= 10);
+
+  return {
+    previous: prev ? { date: _amsterdamDate(prev.start_time), title: prev.title || null } : null,
+    exercises, week, nextStrength, advice, allRpe10,
+  };
+}
+
+// ────────────────────────────────────────────────────────────────────────────
 // HARDLOPEN — grade-adjustment en NGP (Minetti 2002)
 // ────────────────────────────────────────────────────────────────────────────
 
@@ -4044,6 +4188,7 @@ module.exports = {
   powerProfileLevel, POWER_PROFILE_MALE, POWER_PROFILE_CATEGORIES, classifyRiderType,
   ENDURANCE_TYPES, STRENGTH_TYPES,
   computeWorkoutMuscleVolume, PRIMARY_WEIGHT, SECONDARY_WEIGHT, weeklyMuscleRegionVolume, workoutMuscleRegionVolume, MUSCLE_REGIONS,
+  workoutCoachContext, MUSCLE_SETS_WEEK_TARGET,
   computeWorkoutStrengthSummary,
   gradeAdjustFactor, computeNGP,
   computeRunningLoad, computeRunningEF, computeRunningDecoupling,
