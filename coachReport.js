@@ -6,8 +6,12 @@
 // weekrapport nog klopt bij de huidige staat (de vingerafdruk).
 
 const { addDaysISO } = require('./planOverview');
+const aiBlock = require('./aiBlock');
 
-const SECTION_TITLES = ['Samenhang', 'Duurtraining', 'Kracht', 'Voeding en gewicht', 'Sessies deze week', 'Rode vlaggen'];
+// Versie van het rapportformaat; hoger nummer = bewaarde rapporten verlopen.
+const REPORT_VERSION = 2;
+
+const SECTION_TITLES = ['Vorige week', 'Samenhang', 'Duurtraining', 'Kracht', 'Voeding en gewicht', 'Sessies deze week', 'Rode vlaggen'];
 
 // ACWR-status met dezelfde drempels als detectOverreaching (settings.alerts).
 function acwrStatus(acwr, alerts) {
@@ -76,6 +80,7 @@ function coachFingerprint(input) {
     .map(([d, ss]) => d + ':' + (ss || []).map(s => [s.type, s.split, s.duration, s.title].join('/')).join(','))
     .join(';');
   const parts = {
+    v: REPORT_VERSION,
     week: mondayISO,
     readiness: band(state?.readiness?.total, 10),
     tsb: band(em.tsb, 5),
@@ -102,6 +107,7 @@ const ACT_NOUN = { Ride: 'rit', VirtualRide: 'rit', GravelRide: 'rit', MountainB
 function refreshReason(prev, next, lastActivity) {
   if (!prev) return 'eerste rapport van deze week';
   if (prev.week !== next.week) return 'nieuwe week';
+  if (prev.v !== next.v) return 'nieuwe opzet van het rapport';
   if (prev.activity !== next.activity && lastActivity) {
     const noun = ACT_NOUN[lastActivity.type] || 'activiteit';
     return 'na je ' + noun + ' van ' + shortDate(String(lastActivity.start_date).slice(0, 10));
@@ -140,7 +146,46 @@ function parseCoachReport(text) {
   return { prioriteit: prio, secties };
 }
 
+// Controleert elk tekstveld zin voor zin met de gedeelde cijfercontrole van
+// aiBlock: een getal moet tussen [[ ]] staan, in het contextobject voorkomen en
+// niet al in een tegel op Coach staan (shown), anders valt de zin weg. Een
+// samenvatting die helemaal wegvalt, wordt de eerste goede zin van de tekst.
+// De prioriteit mag geen getal bevatten. null als er niets bruikbaars overblijft.
+function verifyCoachReport(report, context, shown = []) {
+  if (!report) return null;
+  const allowed = aiBlock.collectNumbers(context);
+  const shownSet = new Set(shown.map(aiBlock.canonNumber).filter(v => v != null));
+  const dropped = [];
+  const check = t => { const v = aiBlock.verifyText(t, allowed, shownSet); dropped.push(...v.dropped); return v.text; };
+  let prioriteit = String(report.prioriteit || '').trim();
+  if (/\d/.test(prioriteit.replace(/\p{L}\d/gu, '').replace(/\[\[|\]\]/g, ''))) prioriteit = '';
+  prioriteit = aiBlock.stripMarks(prioriteit);
+  const secties = report.secties.map(s => {
+    const tekst = String(s.tekst || '').split(/\n\s*\n/).map(p => check(p)).filter(Boolean).join('\n\n');
+    let samenvatting = check(s.samenvatting);
+    if (!samenvatting && tekst) samenvatting = tekst.split(/(?<=[.!?])\s+/)[0];
+    return { titel: s.titel, samenvatting, tekst, actie: check(s.actie) };
+  }).filter(s => s.samenvatting);
+  if (!prioriteit || !secties.length) return null;
+  return { report: { prioriteit, secties }, dropped };
+}
+
+// Het rapport van een eerdere week waar het nieuwe rapport op terugkijkt: het
+// bewaarde rapport als dat van een eerdere week is, anders het eerder apart
+// bewaarde vorige rapport. Alleen prioriteit en acties gaan mee.
+function previousWeekReport(saved, savedPrev, mondayISO) {
+  const pick = e => (e && e.report && e.parts?.week && e.parts.week < mondayISO ? e : null);
+  const e = pick(saved) || pick(savedPrev);
+  if (!e) return null;
+  return {
+    week: e.parts.week,
+    prioriteit: aiBlock.stripMarks(e.report.prioriteit),
+    acties: (e.report.secties || []).filter(s => s.actie).map(s => ({ onderdeel: s.titel, actie: aiBlock.stripMarks(s.actie) })),
+  };
+}
+
 module.exports = {
+  REPORT_VERSION, verifyCoachReport, previousWeekReport,
   SECTION_TITLES, acwrStatus, distributionOverWeeks, tsbSeries, weekAdjustments,
   coachFingerprint, refreshReason, parseCoachReport, shortDate,
 };

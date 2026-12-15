@@ -4451,6 +4451,243 @@ function computeRideAnalysis({ powerTimeline, hrTimeline, cadenceTimeline } = {}
   return res.powerHr || res.efCourse || res.cadenceBands ? res : null;
 }
 
+// ────────────────────────────────────────────────────────────────────────────
+// PATROON ACTIVITEITEN (AI-blok Activiteiten, AI3)
+// ────────────────────────────────────────────────────────────────────────────
+// Vergelijkt de laatste vier volle weken (maandag tot en met zondag, de lopende
+// week telt niet mee) met de vier weken daarvoor: intensiteitsverdeling in tijd
+// en trainingsmodel (weeklyZoneBreakdown, classifyTrainingModel, canon
+// Trainingsintensiteitsverdeling), sessies per sport en naleving van het plan
+// (compliance.js, dezelfde banden als de Week-tab). planDistribution (optioneel,
+// fracties low/mid/high uit trainingPlan.distribution) geeft per band het verschil
+// in procentpunten tussen de recente vier weken en de streefverdeling van de fase.
+const { sessionCompliance: _sessionCompliance } = require('./public/js/compliance.js');
+
+function _patternPeriod(weeks, fromISO, toISO, activities, hevyWorkouts, weekPlan) {
+  const inRange = d => d && d >= fromISO && d <= toISO;
+  const zw = weeks.filter(w => inRange(w.week));
+  const low = zw.reduce((t, w) => t + w.lowMin, 0), mid = zw.reduce((t, w) => t + w.midMin, 0), high = zw.reduce((t, w) => t + w.highMin, 0);
+  const tot = low + mid + high;
+  const pct = v => (tot ? Math.round(v / tot * 100) : null);
+  let rides = 0, runs = 0;
+  for (const a of activities || []) {
+    if (!inRange(a.start_date?.slice(0, 10))) continue;
+    if (a.type === 'Ride' || a.type === 'VirtualRide') rides++;
+    else if (RUN_TYPES.has(a.type)) runs++;
+  }
+  const strength = (hevyWorkouts || []).filter(w => inRange(String(w.start_time || '').slice(0, 10))).length;
+  const plan = { gepland: 0, uitgevoerd: 0, gemist: 0, opPlan: 0, afwijkend: 0, sterkAfwijkend: 0 };
+  for (const [date, list] of Object.entries(weekPlan || {})) {
+    if (!inRange(date)) continue;
+    for (const s of list || []) {
+      if (!s || s.unplanned || s.type === 'rest') continue;
+      plan.gepland++;
+      const tone = _sessionCompliance(s).tone;
+      if (tone === 'plan') continue;
+      if (s.missed) plan.gemist++; else plan.uitgevoerd++;
+      if (tone === 'ok') plan.opPlan++;
+      else if (tone === 'warn') plan.afwijkend++;
+      else if (tone === 'bad' && !s.missed) plan.sterkAfwijkend++;
+    }
+  }
+  plan.nalevingPct = plan.uitgevoerd + plan.gemist ? Math.round(plan.uitgevoerd / (plan.uitgevoerd + plan.gemist) * 100) : null;
+  return {
+    van: fromISO, tot: toISO,
+    verdeling: tot ? { lowPct: pct(low), midPct: pct(mid), highPct: pct(high) } : null,
+    model: tot ? classifyTrainingModel(low / tot, mid / tot, high / tot) : null,
+    sessies: { fietsen: rides, hardlopen: runs, kracht: strength },
+    plan,
+  };
+}
+
+function activityPattern(activities, hevyWorkouts, weekPlan, settings, todayISO, { planDistribution = null } = {}) {
+  const d = new Date(todayISO + 'T12:00:00Z');
+  const thisMon = _addDaysISO(todayISO, -((d.getUTCDay() + 6) % 7));
+  const recentFrom = _addDaysISO(thisMon, -28), recentTo = _addDaysISO(thisMon, -1);
+  const prevFrom = _addDaysISO(thisMon, -56), prevTo = _addDaysISO(thisMon, -29);
+  const weeks = weeklyZoneBreakdown((activities || []).filter(a => (a.start_date || '').slice(0, 10) >= prevFrom), settings || {});
+  const recent = _patternPeriod(weeks, recentFrom, recentTo, activities, hevyWorkouts, weekPlan);
+  const previous = _patternPeriod(weeks, prevFrom, prevTo, activities, hevyWorkouts, weekPlan);
+  let vsPlan = null;
+  if (planDistribution && recent.verdeling) {
+    const pp = (k, f) => (planDistribution[f] != null ? recent.verdeling[k] - Math.round(planDistribution[f] * 100) : null);
+    vsPlan = {
+      streefLowPct: planDistribution.low != null ? Math.round(planDistribution.low * 100) : null,
+      streefMidPct: planDistribution.mid != null ? Math.round(planDistribution.mid * 100) : null,
+      streefHighPct: planDistribution.high != null ? Math.round(planDistribution.high * 100) : null,
+      verschilLowPp: pp('lowPct', 'low'), verschilMidPp: pp('midPct', 'mid'), verschilHighPp: pp('highPct', 'high'),
+    };
+  }
+  return { recent, previous, vsPlan };
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// VOORTGANG PER KWARTAAL (AI-blok Voortgang, AI4)
+// ────────────────────────────────────────────────────────────────────────────
+// Vergelijkt de laatste 90 dagen (tot en met vandaag) met de 90 dagen daarvoor.
+// Geeft bewust verschillen in procent en geen absolute waarden voor vermogen,
+// EF en e1RM, omdat de absolute waarden al in de kerncijfers, het
+// vermogensprofiel en de grafieken van Voortgang staan. Bronnen:
+// - beste 5 en 20 min: mmpArray (v2, gemeten vermogen), zelfde als mmp-curve;
+// - FTP: rollingFtp op begin en eind van de vorige periode (canon Training
+//   Stress Score en FTP); de verandering van de laatste 90 dagen staat al in de
+//   kop en kerncijfers en gaat alleen als richting mee;
+// - EF: NP/HR van ritten van minstens 45 min met gemeten vermogen, zelfde
+//   selectie als computeAerobicEfficiencyTrend (canon Efficiency factor als
+//   trend), minimaal drie ritten per periode;
+// - e1RM: computeStrengthTrends (Epley, beste set per sessie, compound-liften),
+//   beste waarde per periode, minimaal twee sessies per periode;
+// - gewicht: gemiddelde van de wegingen per periode.
+function _progressPeriod(activities, hevyWorkouts, weightMap, settings, fromISO, toISO) {
+  const inRange = d => d && d >= fromISO && d <= toISO;
+  const weeks = 90 / 7;
+  let best5 = 0, best20 = 0, powerRides = 0, rideSec = 0, runSec = 0;
+  const efs = [];
+  for (const a of activities || []) {
+    const d = a.start_date?.slice(0, 10);
+    if (!inRange(d)) continue;
+    const isRide = a.type === 'Ride' || a.type === 'VirtualRide';
+    if (isRide) rideSec += a.moving_time || 0;
+    else if (RUN_TYPES.has(a.type)) runSec += a.moving_time || 0;
+    if (!isRide || isUnreliablePower(d, settings)) continue;
+    const m = a.mmp;
+    if (m && m.v === 2 && m.powerSource === 'measured' && Array.isArray(m.mmpArray)) {
+      powerRides++;
+      if (m.mmpArray[299] > best5) best5 = m.mmpArray[299];
+      if (m.mmpArray[1199] > best20) best20 = m.mmpArray[1199];
+    }
+    const np = a.weighted_average_watts || a.average_watts;
+    if ((a.moving_time || 0) >= 2700 && a.average_heartrate > 0 && np &&
+        (a.powerSource === 'measured' || a.powerSource === 'unknown')) efs.push(np / a.average_heartrate);
+  }
+  const strength = (hevyWorkouts || []).filter(w => inRange(String(w.start_time || '').slice(0, 10))).length;
+  const kg = Object.entries(weightMap || {}).filter(([d, v]) => inRange(d) && v > 0).map(([, v]) => Number(v));
+  return {
+    van: fromISO, tot: toISO,
+    rittenMetVermogen: powerRides,
+    beste5min: best5 > 0 ? best5 : null,
+    beste20min: best20 > 0 ? best20 : null,
+    ef: efs.length >= 3 ? efs.reduce((t, v) => t + v, 0) / efs.length : null,
+    efRitten: efs.length,
+    fietsUrenPerWeek: Math.round(rideSec / 3600 / weeks * 10) / 10,
+    loopUrenPerWeek: Math.round(runSec / 3600 / weeks * 10) / 10,
+    krachtSessiesPerWeek: Math.round(strength / weeks * 10) / 10,
+    gewichtGemKg: kg.length >= 2 ? Math.round(kg.reduce((t, v) => t + v, 0) / kg.length * 10) / 10 : null,
+  };
+}
+
+function progressComparison(activities, hevyWorkouts, weightMap, settings, todayISO, { strengthTrends = null } = {}) {
+  const recentFrom = _addDaysISO(todayISO, -89), prevTo = _addDaysISO(todayISO, -90), prevFrom = _addDaysISO(todayISO, -179);
+  const recent = _progressPeriod(activities, hevyWorkouts, weightMap, settings, recentFrom, todayISO);
+  const previous = _progressPeriod(activities, hevyWorkouts, weightMap, settings, prevFrom, prevTo);
+  const pct = (a, b) => (a != null && b != null && b > 0 ? Math.round((a - b) / b * 1000) / 10 : null);
+
+  const ftpAt = iso => rollingFtp(activities || [], settings || {}, iso + 'T23:59:59Z')?.ftp ?? null;
+  const fPrevStart = ftpAt(prevFrom), fPrevEnd = ftpAt(prevTo), fNow = ftpAt(todayISO);
+  const dPrev = fPrevStart != null && fPrevEnd != null ? fPrevEnd - fPrevStart : null;
+  const dRecent = fPrevEnd != null && fNow != null ? fNow - fPrevEnd : null;
+  let ftpTempo = null;
+  if (dPrev != null && dRecent != null) ftpTempo = Math.abs(dRecent - dPrev) <= 2 ? 'gelijk' : dRecent > dPrev ? 'sneller' : 'trager';
+
+  const st = strengthTrends || computeStrengthTrends(hevyWorkouts || [], { weeks: 27 });
+  const lifts = [];
+  for (const s of st.e1rmSeries || []) {
+    if (!s.compound) continue;
+    const r = s.sessions.filter(x => x.date >= recentFrom && x.date <= todayISO);
+    const p = s.sessions.filter(x => x.date >= prevFrom && x.date <= prevTo);
+    if (r.length < 2 || p.length < 2) continue;
+    const br = Math.max(...r.map(x => x.e1rm)), bp = Math.max(...p.map(x => x.e1rm));
+    lifts.push({ oefening: s.exercise, sessiesRecent: r.length, verschilPct: pct(br, bp) });
+  }
+  lifts.sort((a, b) => b.sessiesRecent - a.sessiesRecent || a.oefening.localeCompare(b.oefening));
+
+  return {
+    recent, previous,
+    fiets: {
+      beste5minVerschilPct: pct(recent.beste5min, previous.beste5min),
+      beste20minVerschilPct: pct(recent.beste20min, previous.beste20min),
+      efVerschilPct: pct(recent.ef, previous.ef),
+      ftpVeranderingVorigePeriodeW: dPrev,
+      ftpTempo,
+    },
+    kracht: lifts.slice(0, 4),
+    gewichtVerschilKg: recent.gewichtGemKg != null && previous.gewichtGemKg != null ? Math.round((recent.gewichtGemKg - previous.gewichtGemKg) * 10) / 10 : null,
+  };
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// TERUGBLIK WEEKRAPPORT (Coach-weekrapport, AI5)
+// ────────────────────────────────────────────────────────────────────────────
+// Zet de laatste volle week (maandag tot en met zondag) tegen de week daarvoor
+// en geeft de stand van de lopende week tot en met vandaag. Hergebruikt
+// _patternPeriod (verdeling, model, sessies per sport, naleving via
+// compliance.js) zodat Activiteiten en het weekrapport dezelfde telling hebben.
+// Belasting gaat alleen als verschil in procent mee, omdat de weektotalen al als
+// staven in de grafiek op Coach staan. Gewicht: gemiddelde van de wegingen per
+// week; het verschil staat naast het doeltempo, het oordeel daarover laat de
+// engine aan de lezer. Canon: "Wat dit betekent voor je dagelijkse training".
+const _WEEKDAY_NL = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
+
+function _reviewWeek(weeks, fromISO, toISO, activities, hevyWorkouts, weekPlan, dailyETL, weightMap) {
+  const base = _patternPeriod(weeks, fromISO, toISO, activities, hevyWorkouts, weekPlan);
+  let rideSec = 0, runSec = 0;
+  for (const a of activities || []) {
+    const d = a.start_date?.slice(0, 10);
+    if (!d || d < fromISO || d > toISO) continue;
+    if (a.type === 'Ride' || a.type === 'VirtualRide') rideSec += a.moving_time || 0;
+    else if (RUN_TYPES.has(a.type)) runSec += a.moving_time || 0;
+  }
+  let load = 0;
+  for (let d = fromISO; d <= toISO; d = _addDaysISO(d, 1)) load += Number(dailyETL?.[d]) || 0;
+  const kg = Object.entries(weightMap || {}).filter(([d, v]) => d >= fromISO && d <= toISO && Number(v) > 0).map(([, v]) => Number(v));
+  return {
+    ...base,
+    fietsUren: Math.round(rideSec / 360) / 10,
+    loopUren: Math.round(runSec / 360) / 10,
+    _belasting: load,
+    _gewicht: kg.length ? kg.reduce((t, v) => t + v, 0) / kg.length : null,
+    wegingen: kg.length,
+  };
+}
+
+function weekReview(activities, hevyWorkouts, weekPlan, weightMap, settings, todayISO, { dailyETL = null, targetLossPerWeek = null } = {}) {
+  const d = new Date(todayISO + 'T12:00:00Z');
+  const thisMon = _addDaysISO(todayISO, -((d.getUTCDay() + 6) % 7));
+  const lastFrom = _addDaysISO(thisMon, -7), lastTo = _addDaysISO(thisMon, -1);
+  const prevFrom = _addDaysISO(thisMon, -14), prevTo = _addDaysISO(thisMon, -8);
+  const weeks = weeklyZoneBreakdown((activities || []).filter(a => (a.start_date || '').slice(0, 10) >= prevFrom), settings || {});
+  const last = _reviewWeek(weeks, lastFrom, lastTo, activities, hevyWorkouts, weekPlan, dailyETL, weightMap);
+  const prev = _reviewWeek(weeks, prevFrom, prevTo, activities, hevyWorkouts, weekPlan, dailyETL, weightMap);
+  const current = _patternPeriod(weeks, thisMon, todayISO, activities, hevyWorkouts, weekPlan);
+
+  const belastingVerschilPct = prev._belasting > 0 ? Math.round((last._belasting - prev._belasting) / prev._belasting * 100) : null;
+  const gewichtVerschilKg = last._gewicht != null && prev._gewicht != null ? Math.round((last._gewicht - prev._gewicht) * 10) / 10 : null;
+  const strip = ({ _belasting, _gewicht, ...rest }) => rest;
+
+  const resterend = [];
+  for (const [date, list] of Object.entries(weekPlan || {}).sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (date <= todayISO || date > _addDaysISO(thisMon, 6)) continue;
+    for (const s of list || []) {
+      if (!s || s.unplanned || s.type === 'rest') continue;
+      resterend.push({ dag: _WEEKDAY_NL[new Date(date + 'T12:00:00Z').getUTCDay()], soort: s.type || null, split: s.split || null, titel: s.title || s.description || null });
+    }
+  }
+
+  return {
+    vorigeWeek: strip(last),
+    weekDaarvoor: strip(prev),
+    verschil: {
+      belastingPct: belastingVerschilPct,
+      fietsUren: Math.round((last.fietsUren - prev.fietsUren) * 10) / 10,
+      loopUren: Math.round((last.loopUren - prev.loopUren) * 10) / 10,
+      krachtSessies: last.sessies.kracht - prev.sessies.kracht,
+      gewichtKg: gewichtVerschilKg,
+    },
+    doeltempoGewichtKgPerWeek: targetLossPerWeek != null ? -Math.abs(Number(targetLossPerWeek)) : null,
+    dezeWeek: { van: thisMon, tot: todayISO, plan: current.plan, sessies: current.sessies, resterend },
+  };
+}
+
 module.exports = {
   computeETLForActivity,
   computeETLForHevyWorkout,
@@ -4493,6 +4730,7 @@ module.exports = {
   activityTrendContext, weekLoadSoFar, adjacentActivities,
   similarActivities, activityPlacement, intensityBand, workBoutSummary, INTENSITY_BANDS,
   plannedSessionKind, previousPlannedSessionOfKind, boutExecution, plannedRemainingLoads, todayPlacement,
+  activityPattern, progressComparison, weekReview,
   THRESHOLD_PEAKS_VERSION, lthrFor, computeThresholdPeaks, suggestThresholds,
   computeSleepMetrics,
   computeAerobicEfficiencyTrend,

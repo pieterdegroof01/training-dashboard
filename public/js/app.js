@@ -3005,7 +3005,7 @@ async function decideCoachProposal(id, besluit) {
       // Week, Planning en Vandaag lezen S.data en de engine-staat: meteen verversen.
       S.data.weekPlan = r.weekPlan;
       if (r.cyclingCeilings) S.data.cyclingCeilings = r.cyclingCeilings;
-      if (S.data.aiInsights) ['vandaag_ai', 'voeding', 'activiteiten', 'trends'].forEach(k => delete S.data.aiInsights[k]);
+      if (S.data.aiInsights) ['vandaag_ai', 'voeding', 'activiteiten', 'trends', 'voortgang_ai'].forEach(k => delete S.data.aiInsights[k]);
       Promise.allSettled([loadUserData(), loadFullState(), loadAvailabilitySlots()]).then(() => {
         if (typeof renderWeekGrid === 'function') renderWeekGrid();
       });
@@ -3160,6 +3160,8 @@ function showTabFromUrl(name) {
 
 async function loadInsight(page, force = false) {
   if (page === 'vandaag') return loadVandaagCoach(force);
+  if (page === 'activiteiten') return loadActiviteitenCoach(force);
+  if (page === 'trends') return loadVoortgangCoach(force);
   const textEl = document.getElementById('insight-text-' + page);
   const metaEl = document.getElementById('insight-meta-' + page);
   if (!textEl) return;
@@ -3263,7 +3265,7 @@ function vdCoachFacts(el, text) {
   });
 }
 
-function renderVdCoach(el, r) {
+function renderVdCoach(el, r, returnCtx = null) {
   el.textContent = '';
   if (r.verdict) { const p = document.createElement('p'); p.textContent = r.verdict; el.appendChild(p); }
   if (Array.isArray(r.sections) && r.sections.length) {
@@ -3279,8 +3281,44 @@ function renderVdCoach(el, r) {
   }
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'ap-coach-link'; btn.textContent = 'Verdiep in Coach →';
-  btn.onclick = () => { _coachReturnContext = { label: 'Vandaag', action: () => showTab('overview') }; showTab('analyse'); };
+  btn.onclick = () => { _coachReturnContext = returnCtx ? returnCtx() : { label: 'Vandaag', action: () => showTab('overview') }; showTab('analyse'); };
   el.appendChild(btn);
+}
+
+// Coachkaarten op aiBlock (AI3 Activiteiten, AI4 Voortgang): zelfde opbouw als
+// Vandaag (kop plus onderdelen), getallen tussen [[ ]] uit de engine.
+// page = insightpagina en element-id, cacheKey = sleutel in ai_insights.
+async function loadAiBlockCard(page, cacheKey, back, force = false) {
+  const el = document.getElementById('insight-text-' + page);
+  const metaEl = document.getElementById('insight-meta-' + page);
+  if (!el) return;
+  const cached = !force && S.data?.aiInsights?.[cacheKey];
+  if (cached && cached.sections) { renderVdCoach(el, cached, back); if (metaEl) metaEl.textContent = 'Gecached · vernieuwen...'; }
+  else { el.innerHTML = '<div class="insight-loading">Coachkaart laden...</div>'; if (metaEl) metaEl.textContent = ''; }
+  try {
+    const r = await api('/api/insights/' + page, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force }) });
+    if (r.empty || !r.sections) {
+      el.innerHTML = '<p class="vd-empty"></p>';
+      el.firstChild.textContent = r.text || 'Geen coachtekst beschikbaar.';
+      if (metaEl) metaEl.textContent = '';
+      return;
+    }
+    renderVdCoach(el, r, back);
+    if (metaEl) metaEl.textContent = r.cached
+      ? 'Gecached · ' + new Date(r.cachedAt).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
+      : 'Zojuist gegenereerd';
+    S.insightLoaded[page] = true;
+  } catch (e) {
+    if (!(cached && cached.sections)) { el.innerHTML = '<p class="vd-empty"></p>'; el.firstChild.textContent = 'Coachkaart laden mislukt: ' + e.message; }
+  }
+}
+
+function loadActiviteitenCoach(force = false) {
+  return loadAiBlockCard('activiteiten', 'activiteiten', () => ({ label: 'Activiteiten', action: () => showTab('activiteiten') }), force);
+}
+
+function loadVoortgangCoach(force = false) {
+  return loadAiBlockCard('trends', 'voortgang_ai', () => ({ label: 'Voortgang', action: () => showTab('voortgang') }), force);
 }
 
 async function loadVandaagCoach(force = false) {

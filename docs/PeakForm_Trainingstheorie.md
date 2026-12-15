@@ -72,6 +72,8 @@ De efficiency factor (EF) is genormaliseerd vermogen gedeeld door gemiddelde har
 
 Zonder vermogensmeter berekent PeakForm geen EF en geen aerobe koppeling voor het fietsen. Snelheid is op de fiets geen maat voor de geleverde arbeid: wind, stuk rijden in een groep, hellingen en wegdek veranderen de snelheid bij gelijk vermogen met tientallen procenten. Een snelheid-tot-hartslagverhouding zou daardoor vooral het weer en de groep meten. Bij hardlopen ligt dat anders, omdat de luchtweerstand klein is en de helling met NGP gecorrigeerd wordt; daar is de tempo-tot-hartslagkoppeling wel een geldige maat (zie "Hardloopbelasting: rTSS, NGP en decoupling").
 
+De coachkaart op Voortgang vergelijkt het laatste kwartaal met het kwartaal ervoor: de laatste 90 dagen tegenover de 90 dagen daarvoor. Per periode telt de gemiddelde EF van ritten van minstens 45 minuten met gemeten vermogen, met dezelfde ondergrens van drie ritten; daaronder vergelijkt de kaart niet. Daarnaast vergelijkt hij het beste gemeten vermogen over 5 en 20 minuten, het tempo van de FTP-ontwikkeling, de beste e1RM per hoofdlift met de ruisgrens uit "e1RM en krachtprogressie" en het gemiddelde gewicht. Hij geeft verschillen, geen absolute waarden, omdat die al in de kerncijfers en grafieken staan. Het venster van 90 dagen is een keuze van PeakForm, gelijk aan de kop van Voortgang, geen waarde uit de literatuur.
+
 ---
 
 ## Trainingsintensiteitsverdeling
@@ -91,6 +93,8 @@ Taperweken: zie het taperhoofdstuk hieronder.
 Herstelweek: 100% Z1-Z2. Geen prikkels, alleen herstel.
 
 Deze percentages zijn uitgedrukt in tijd, niet in sessiefrequentie, en gelden specifiek voor het pyramidale profiel. Polarized- en sweetspot-profielen volgen hun eigen basisverdeling, verschoven door dezelfde doeltype- en faselogica; die banden zijn hier bewust niet uitgeschreven om geen tweede matrix naast de sectie Intensiteitsverdeling en periodisering per atleetsituatie te laten ontstaan.
+
+De coachkaart op Activiteiten toetst het gerealiseerde patroon aan deze streefverdeling. Hij vergelijkt de laatste vier volle weken met de vier weken daarvoor, zodat een lopende week nooit tegen volle weken staat, en drukt de afwijking van de streefverdeling van de huidige fase uit in procentpunten per band. Elke rit of loop telt daarbij met zijn hele duur in de zone die de activiteit als geheel krijgt; dat is grover dan tijd per seconde, maar consistent met de weekverdeling elders in PeakForm. Krachttraining telt in die verdeling niet mee, omdat ze op het Foster-kanaal blijft. Het venster van vier weken en de keuze voor volle weken zijn een keuze van PeakForm, geen waarde uit de literatuur.
 
 ---
 
@@ -359,6 +363,8 @@ Intensiteit is een eindig goed. Elke harde sessie kost herstelcapaciteit. Sweets
 Slaap is geen bonus. Het is de primaire herstelmodule. Een nacht van 6 uur in plaats van 8 uur verlaagt je readiness significant en compomitteert de trainingsrespons van de sessie die erop volgt. Geen supplement, strategie of extra trainingsvolume compenseert structureel slaaptekort.
 
 De feedbacklus is het slimste onderdeel van het systeem. PeakForm weet niet hoe je je voelt, maar weet wel wat je hebt gedaan versus wat gepland stond, en past de rest van de week daarop aan. Dit maakt het plan adaptief: het reageert op realiteit in plaats van blind een schema te volgen dat vier weken geleden werd gegenereerd.
+
+Het weekrapport op Coach maakt die lus zichtbaar. Het zet de laatste volle week (maandag tot en met zondag) tegen de week daarvoor: belasting als verschil in procent, uren per sport, sessies, naleving van het plan met dezelfde banden als de Week-tab, de intensiteitsverdeling van die week en het gemiddelde gewicht naast het doeltempo. Het leest ook de acties van het rapport van een eerdere week terug, zodat de coach kan zeggen of ze zijn uitgevoerd en wat dat deed. Een lopende week staat nooit tegen een volle week, om dezelfde reden als bij de coachkaart op Activiteiten. Eén week is een kort venster: een verschil van één week is een signaal om te duiden, geen trend. Het vergelijken van precies twee volle weken is een keuze van PeakForm, geen waarde uit de literatuur.
 
 ---
 
