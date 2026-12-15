@@ -3019,7 +3019,7 @@ ${literatureContext}
 ═══════════════════════════════════════════════════════════
 ATLETENPROFIEL
 ═══════════════════════════════════════════════════════════
-${athlete?.firstname || 'Pieter'} ${athlete?.lastname || ''} | 23 jaar | 188cm | huidig: ${state.currentWeight}kg | doel: ${goals?.weightTarget || '90-92'}kg
+${athlete?.firstname || 'Pieter'} ${athlete?.lastname || ''} | 23 jaar | 188cm | huidig: ${state.currentWeight != null ? state.currentWeight + "kg" : "onbekend"} | doel: ${goals?.weightTarget || '90-92'}kg
 Achtergrond: ex-competitief wielrenner (FTP-piek 373W/70kg = 5,33 W/kg). PPL gym ~1 jaar. PR: bench 110kg, RDL 120kg×10, incline DB 40kg×10. Actieve cut.
 Gewichtsverlies doel: ${targetWtLoss} kg/week.
 DOELEN: ${JSON.stringify(goals || {})}
