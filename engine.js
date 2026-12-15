@@ -1546,6 +1546,66 @@ function computeMacrocycle(input) {
   return { cadence, eventDate: hasEvent ? eventDate : null, rows };
 }
 
+// ─── Fietsplafond rond beendagen (C5l) ───────────────────────────────────────
+// Enige bron voor het fietszoneplafond na een beensessie; planner.js,
+// server.js en app.js (via /api/data) lezen dit, niemand rekent het na.
+// Canon docs/PeakForm_Trainingstheorie.md, sectie "Concurrent training:
+// fietsen en krachttraining combineren": de dag van een beentraining en de
+// dag erna zijn alleen geschikt voor Z2 herstelritten; sweetspot (Z3) kan
+// vanaf 48 uur, dus vanaf de tweede kalenderdag. Daarna geen beperking.
+// Index = kalenderdagen sinds de meest recente beensessie op of vóór de dag.
+const LEGS_CYCLING_CEILING = Object.freeze([
+  Object.freeze({ maxZone: 2, reason: 'legs_day' }),
+  Object.freeze({ maxZone: 2, reason: 'day_after_legs' }),
+  Object.freeze({ maxZone: 3, reason: 'two_days_after_legs' }),
+]);
+const NO_CYCLING_CEILING = Object.freeze({ maxZone: 5, reason: 'no_restriction' });
+
+// Een beensessie is een krachtsessie (geen fiets, loop of overig) met split
+// legs, of een handmatige krachtsessie waarvan titel/omschrijving beenwerk noemt.
+function isLegsSession(s) {
+  if (!s) return false;
+  const t = s.type;
+  if (t === 'cycling' || t === 'running' || t === 'Run' || t === 'TrailRun' || t === 'other') return false;
+  if (/legs/i.test(s.split || '')) return true;
+  return /\bbeen|\bleg\b|squat|deadlift|lower/i.test(s.title || s.description || '');
+}
+
+function _isoDayNumber(iso) {
+  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / 86400000);
+}
+
+function cyclingCeilingForDays(daysSinceLegs) {
+  if (!Number.isInteger(daysSinceLegs) || daysSinceLegs < 0) return NO_CYCLING_CEILING;
+  return LEGS_CYCLING_CEILING[daysSinceLegs] || NO_CYCLING_CEILING;
+}
+
+// Strengste plafond over alle beendata op of vóór dateISO.
+function cyclingCeilingForDate(dateISO, legsDates) {
+  const day = _isoDayNumber(dateISO);
+  let best = NO_CYCLING_CEILING;
+  for (const ld of legsDates || []) {
+    const c = cyclingCeilingForDays(day - _isoDayNumber(ld));
+    if (c.maxZone < best.maxZone) best = c;
+  }
+  return best;
+}
+
+function legsDatesFromPlan(weekPlan) {
+  return Object.entries(weekPlan || {})
+    .filter(([, sessions]) => Array.isArray(sessions) && sessions.some(isLegsSession))
+    .map(([date]) => date);
+}
+
+// Plafond per datum uit de echte weekplanning. dates default: alle data in het plan.
+function cyclingCeilingsForPlan(weekPlan, dates = null) {
+  const legsDates = legsDatesFromPlan(weekPlan);
+  const out = {};
+  for (const date of dates || Object.keys(weekPlan || {})) out[date] = cyclingCeilingForDate(date, legsDates);
+  return out;
+}
+
 // Vat de periodisering samen voor computeFullState. data.goals levert event en
 // modus; data.athleteParams (optioneel) de leerlaag-knoppen; data.planWeeklyHours
 // het urenbudget uit de beschikbaarheid, als settings.weekCapacity.hours ontbreekt.
@@ -1582,27 +1642,6 @@ function computeTrainingPlan(data, state) {
     total: now.endurance_tss_target,
   };
 
-  // Concurrent training restrictions per day-of-week (vaste patronen).
-  const dayOrder = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-  const gymPatterns = (data?.patterns || []).filter(p => p.type === 'gym' && p.split);
-  const legsDays = new Set(gymPatterns.filter(p => p.split === 'legs').map(p => p.day));
-  const cyclingRestrictions = {};
-  dayOrder.forEach((day, idx) => {
-    if (legsDays.has(day)) {
-      cyclingRestrictions[day] = { maxZone: 2, reason: 'legs_day' };
-    } else {
-      const prevDay    = dayOrder[(idx + 6) % 7];
-      const twoDaysPrev = dayOrder[(idx + 5) % 7];
-      if (legsDays.has(prevDay)) {
-        cyclingRestrictions[day] = { maxZone: 2, reason: 'day_after_legs' };
-      } else if (legsDays.has(twoDaysPrev)) {
-        cyclingRestrictions[day] = { maxZone: 3, reason: 'two_days_after_legs' };
-      } else {
-        cyclingRestrictions[day] = { maxZone: 5, reason: 'no_restriction' };
-      }
-    }
-  });
-
   return {
     goalType,
     phase: now.phase,
@@ -1613,7 +1652,6 @@ function computeTrainingPlan(data, state) {
     distributionModel: now.distribution_model,
     distribution: pcts,
     tidMinutes,
-    cyclingRestrictions,
     eventDate: macro.eventDate,
     eventName: macro.eventDate ? (goals.eventName || '') : '',
     weeklyHours,
@@ -2978,6 +3016,8 @@ module.exports = {
   macroTargets,
   buildPersonalResponseModel,
   adaptiveWeekAdjustments,
+  LEGS_CYCLING_CEILING, NO_CYCLING_CEILING, isLegsSession, cyclingCeilingForDays,
+  cyclingCeilingForDate, legsDatesFromPlan, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
   ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   deriveLevel, clampProfileParams, selectPeriodizationProfile, deriveMode,

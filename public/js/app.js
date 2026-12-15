@@ -978,24 +978,11 @@ function getWeekDates(offset=0) {
 
 function _shiftISO(iso, delta){ const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + delta); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function _warnSvg(){ return '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'; }
-// Beenproximiteit o.b.v. de werkelijke krachtsessies in het plan (niet data.patterns).
-function _legsProximity(date) {
-  const wp = S.data.weekPlan || {};
-  const hasLegs = d => (wp[d] || []).some(s => s.type !== 'cycling' && (/legs/i.test(s.split || '') || /\bbeen|\bleg\b|squat|deadlift|lower/i.test(s.title || s.description || '')));
-  if (hasLegs(date)) return 'legs_day';
-  if (hasLegs(_shiftISO(date, -1))) return 'day_after_legs';
-  if (hasLegs(_shiftISO(date, -2))) return 'two_days_after_legs';
-  return 'no_restriction';
-}
-
 function renderWeekGrid() {
   const dates = getWeekDates(S.currentWeekOffset);
   const t = today();
   const wp = S.data.weekPlan || {};
-  const fs = S.fullState || {};
-  const restr = (fs.trainingPlan && fs.trainingPlan.cyclingRestrictions) || {};
   const dayNames = ['Ma','Di','Wo','Do','Vr','Za','Zo'];
-  const enNames  = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
   const start = new Date(dates[0] + 'T12:00:00');
   const end   = new Date(dates[6] + 'T12:00:00');
   const fmt   = d => d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'});
@@ -1012,8 +999,7 @@ function renderWeekGrid() {
     const isToday = date === t, isPast = date < t;
     const dayNum  = new Date(date+'T12:00:00').getDate();
     const sessions = wp[date] || [];
-    const restrDay = restr[enNames[i]];
-    const sessHtml = sessions.map((s,si) => _renderDayCardSession(s, date, si, restrDay)).join('');
+    const sessHtml = sessions.map((s,si) => _renderDayCardSession(s, date, si)).join('');
     let availHtml = '';
     if (!isPast) {
       const daySlots = S.availabilitySlots[date] || [];
@@ -1049,7 +1035,7 @@ function renderWeekGrid() {
   _renderWeekZoneMix(dates);
 }
 
-function _renderDayCardSession(s, date, si, restrDay) {
+function _renderDayCardSession(s, date, si) {
   const isCycling = s.type === 'cycling' || s.type === 'Ride' || s.type === 'VirtualRide';
   const isRun = s.type === 'running' || s.type === 'Run';
   const isRest = s.type === 'rest' || /rust|mobilit|recover|herstel/i.test(s.title||s.titel||s.description||'');
@@ -1085,9 +1071,11 @@ function _renderDayCardSession(s, date, si, restrDay) {
 
   let interf = '';
   if (isCycling) {
-    const prox = _legsProximity(date);
+    // Plafond komt uit engine.cyclingCeilingsForPlan (via /api/data), niet hier berekend.
+    const ceiling = (S.data.cyclingCeilings || {})[date];
+    const prox = ceiling ? ceiling.reason : 'no_restriction';
     if (prox !== 'no_restriction') {
-      const cap = prox === 'two_days_after_legs' ? 3 : 2;
+      const cap = ceiling.maxZone;
       const blok = s.blokken || [];
       const sesMaxZone = blok.length ? Math.max(...blok.map(b => _zoneIdx(b.zone) + 1)) : 0;
       const lbl = { legs_day:'legs vandaag', day_after_legs:'dag na legs', two_days_after_legs:'2d na legs' }[prox];
@@ -1697,6 +1685,7 @@ function closeModal(e) {
 async function saveDataPartial(partial) {
   const res = await api('/api/data', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(partial) });
   S.data = { ...S.data, ...partial };
+  if (res && res.cyclingCeilings) S.data.cyclingCeilings = res.cyclingCeilings;
   return res;
 }
 

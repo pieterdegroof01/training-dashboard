@@ -5,7 +5,8 @@ const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRun
         runZoneFromActivity, computeRunningLoad, activityZoneClassification,
         ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
         deriveLevel, clampProfileParams, selectPeriodizationProfile, deriveMode,
-        phaseForWeeksToEvent, weekDistribution } = require('./engine');
+        phaseForWeeksToEvent, weekDistribution,
+        isLegsSession, cyclingCeilingForDate, cyclingCeilingForDays, NO_CYCLING_CEILING } = require('./engine');
 // Sinds C5j zijn fase, blokweek, herstelweek, taper, weekdoel en verdeling
 // engine-uitvoer (computeTrainingPlan/computeMacrocycle). De planner verdeelt
 // die cijfers alleen nog over sessies.
@@ -917,13 +918,8 @@ function buildMacrocycle(goalSet, trainingPlan, nowMs) {
 // uur dragen.
 const DEFAULT_SLOT_HOUR = 18;
 
-// Canon docs/PeakForm_Trainingstheorie.md, sectie "Concurrent training:
-// fietsen en krachttraining combineren": sweetspot kan pas vanaf 48 uur na
-// de beensessie.
-const LEGS_QUALITY_BLOCK_HOURS = 48;
-
-// Zelfde sectie: de beendag en de dag erna zijn alleen geschikt voor Z1/Z2.
-const LEGS_BLOCKED_MAX_ZONE = 2;
+// Het fietsplafond rond beendagen komt sinds C5l uit engine.js
+// (cyclingCeilingForDate); de planner rekent het niet zelf.
 
 // Temporele voorkeur binnen de week, geen selectievolgorde.
 const STRENGTH_SPLIT_ORDER = ['push', 'pull', 'legs'];
@@ -1099,18 +1095,6 @@ function plannedRunDistanceM(blokken, thresholdPace) {
   }, 0);
 }
 
-// requiredSeparationHours sluit fiets-legs bewust uit, want Wilson 2012 vindt
-// bij fietsen geen krachtdecrementen; dit is de aparte, wél fiets-gerichte
-// 48-uursregel uit canon "Concurrent training: fietsen en krachttraining
-// combineren". Legs-events ná het slot leggen geen plafond op.
-function legsZoneCeiling(slotMs, legsEvents) {
-  const blocked = (legsEvents || []).some(ev => {
-    const delta = slotMs - ev.startMs;
-    return delta >= 0 && delta < LEGS_QUALITY_BLOCK_HOURS * 3600000;
-  });
-  return blocked ? LEGS_BLOCKED_MAX_ZONE : 5;
-}
-
 // Rønnestad en Mujika bouwen hun protocol op zwaar beenwerk, dus bij één of
 // twee krachtsessies per week is legs de sessie die je niet mag laten
 // vallen; STRENGTH_SPLIT_ORDER is de temporele voorkeur, geen prioritering
@@ -1208,8 +1192,8 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       const modality = sessionModality(s);
       occupiedByDate[date].add(modality);
 
-      if (modality === 'strength' && s.split === 'legs') {
-        legsEvents.push({ startMs: slotStartMs(date, s.timeOfDay) });
+      if (isLegsSession(s)) {
+        legsEvents.push({ date, startMs: slotStartMs(date, s.timeOfDay) });
         if (inWindow(date)) existingLegsInWindow++;
       }
       if (modality === 'strength' && inWindow(date)) existingStrengthInWindow++;
@@ -1254,11 +1238,12 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       // Legs stuurt de zoneplafonds, dus een legs-slot dat twee HIT-eligible
       // fietsslots doodt is objectief slechter dan een dat er nul doodt.
       let bestDamage = Infinity;
+      const dayNum = iso => Math.round(Date.parse(iso + 'T00:00:00Z') / 86400000);
       for (const cand of available) {
         const candMs = slotStartMs(cand.slot_date, cand.time_of_day);
         const damage = cyclingSlotsForHitDamage.reduce((sum, c) => {
-          const delta = slotStartMs(c.slot_date, c.time_of_day) - candMs;
-          return (delta >= 0 && delta < LEGS_QUALITY_BLOCK_HOURS * 3600000) ? sum + (c.minutes || 0) : sum;
+          const ceiling = cyclingCeilingForDays(dayNum(c.slot_date) - dayNum(cand.slot_date));
+          return ceiling.maxZone < NO_CYCLING_CEILING.maxZone ? sum + (c.minutes || 0) : sum;
         }, 0);
         if (!chosen || damage < bestDamage ||
             (damage === bestDamage && candMs < slotStartMs(chosen.slot_date, chosen.time_of_day))) {
@@ -1286,7 +1271,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     placedStrengthMs.push(slotStartMs(chosen.slot_date, chosen.time_of_day));
     const session = buildStrengthSession(chosen.slot_date, split, STRENGTH_SESSION_MIN, chosen.time_of_day);
     addSession(chosen.slot_date, session, 'strength');
-    if (split === 'legs') legsEvents.push({ startMs: slotStartMs(chosen.slot_date, chosen.time_of_day) });
+    if (split === 'legs') legsEvents.push({ date: chosen.slot_date, startMs: slotStartMs(chosen.slot_date, chosen.time_of_day) });
 
     prescriptions.push({
       prescribed_date: chosen.slot_date,
@@ -1308,8 +1293,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       && !usedStrengthDates.has(s.slot_date)
       && !(occupiedByDate[s.slot_date] || new Set()).has('cycling'))
     .map(s => {
-      const slotMs = slotStartMs(s.slot_date, s.time_of_day);
-      const maxZone = legsZoneCeiling(slotMs, legsEvents);
+      const maxZone = cyclingCeilingForDate(s.slot_date, legsEvents.map(ev => ev.date)).maxZone;
       diagnostics.zoneCeilings[s.slot_date] = maxZone;
       return Object.assign({}, s, { maxZone });
     });
@@ -1610,8 +1594,8 @@ module.exports = {
   LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   solveWeek, buildStrengthSession, slotStartMs, sessionModality,
   stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession,
-  plannedRunDistanceM, legsZoneCeiling, selectStrengthSplits, summarizeWeek,
-  DEFAULT_SLOT_HOUR, LEGS_QUALITY_BLOCK_HOURS, LEGS_BLOCKED_MAX_ZONE,
+  plannedRunDistanceM, selectStrengthSplits, summarizeWeek,
+  DEFAULT_SLOT_HOUR,
   STRENGTH_SPLIT_ORDER, STRENGTH_SESSION_MIN, RUN_WEEK_GROWTH_CAP,
 };
 
