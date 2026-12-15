@@ -2075,22 +2075,303 @@ function computeAerobicEfficiencyTrend(activities, settings) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// LTHR SUGGESTIE — schat lactaatdrempel-hartslag uit measured ritten
+// DREMPELSUGGESTIES — LTHR (fiets en loop) en drempeltempo uit trainingsdata
+// Canon: docs/PeakForm_Trainingstheorie.md, sectie "Drempelsuggesties uit trainingsdata".
 // ────────────────────────────────────────────────────────────────────────────
-function suggestLTHR(activities) {
-  const now = new Date();
-  const cutoff = new Date(now); cutoff.setDate(now.getDate() - 90);
-  const eligible = activities.filter(a => {
-    if (a.type !== 'Ride' && a.type !== 'VirtualRide') return false;
-    if (a.powerSource !== 'measured') return false;
-    if (!a.average_heartrate) return false;
-    if ((a.moving_time || 0) < 1800) return false;
-    const d = new Date(a.start_date);
-    return d >= cutoff;
-  });
-  if (!eligible.length) return null;
-  const hrs = eligible.map(a => a.average_heartrate).sort((a, b) => a - b);
-  return { lthr: Math.round(hrs[Math.floor(hrs.length / 2)]), basedOn: eligible.length };
+const THRESHOLD_PEAKS_VERSION = 1;
+const THR = {
+  windowDays: 60,
+  hrMinValid: 40,
+  hrJumpBpm: 20,          // sprong binnen 2 s: niet fysiologisch (cadanslock, contactverlies)
+  hrRecoverBpm: 10,       // verdacht segment eindigt zodra HR terug is bij de basis
+  hrSuspectMaxSec: 300,   // daarna wordt de hartslag weer geaccepteerd
+  carryForwardSec: 5,     // smart recording: sample geldt maximaal 5 s door
+  minCoverage: 0.95,
+  maxHrGapSec: 30,
+  minActivitySec: 1200,
+  rideNpFrac: 0.90,       // fietsvenster telt bij NP >= 90% FTP
+  runSpeedFrac: 0.95,     // loopvenster telt bij >= 95% drempelsnelheid
+  paceMaxSpeed: 7,        // m/s; sneller = GPS-sprong
+  paceMinSpeed: 0.5,      // m/s; langzamer = pauze
+  paceMaxPauseSec: 60,
+  paceMaxGainPerKm: 15,
+  paceFirstHrFrac: 0.95,  // eerste tempo zonder anker: gem. HR >= 95% loop-LTHR
+  lthrDeadBand: 2,
+  paceDeadBand: 2,
+};
+
+function _thrIsRide(a) { return a?.type === 'Ride' || a?.type === 'VirtualRide'; }
+function _isRoadRun(a) {
+  return a?.type === 'Run' && a?.sport_type !== 'TrailRun' && !a?.trainer;
+}
+
+// LTHR per sport. Fiets en loop zijn niet uitwisselbaar (canon), dus geen terugval.
+function lthrFor(settings, sport) {
+  const v = sport === 'run' ? settings?.lthrRun : settings?.lthr;
+  return v > 0 ? v : null;
+}
+
+// Streams (Strava key_by_type of array) naar per-seconde reeksen op verstreken tijd.
+function _streamData(streams, key) {
+  if (!streams) return null;
+  if (Array.isArray(streams)) return streams.find(s => s?.type === key)?.data || null;
+  const s = streams[key];
+  return Array.isArray(s) ? s : (s?.data || null);
+}
+
+// Opschonen van hartslag: onmogelijke waarden en niet-fysiologische sprongen weg.
+// Geeft per sample true (geldig) of false.
+function _cleanHrMask(time, hr, hrMax) {
+  const n = hr.length;
+  const ok = new Array(n).fill(false);
+  let lastT = null, lastHr = null, suspectBase = null, suspectStart = null;
+  for (let i = 0; i < n; i++) {
+    const h = hr[i], t = time[i];
+    if (!(h >= THR.hrMinValid) || h > hrMax + 5) continue;
+    if (suspectBase != null) {
+      if (Math.abs(h - suspectBase) <= THR.hrRecoverBpm || t - suspectStart > THR.hrSuspectMaxSec) {
+        suspectBase = null;
+      } else continue;
+    }
+    if (lastHr != null && t - lastT <= 2 && h - lastHr > THR.hrJumpBpm) {
+      suspectBase = lastHr; suspectStart = t;
+      continue;
+    }
+    ok[i] = true; lastT = t; lastHr = h;
+  }
+  return ok;
+}
+
+function _prefix(arr) {
+  const p = new Float64Array(arr.length + 1);
+  for (let i = 0; i < arr.length; i++) p[i + 1] = p[i] + arr[i];
+  return p;
+}
+
+// Beste aaneengesloten hartslagvenster van W seconden op een 1s-raster.
+// Eisen: >= 95% geldige seconden, geen gat > 30 s. extras(i0, i1) levert
+// aanvullende venstermaten (NP, snelheid) voor het gekozen venster.
+function _bestHrWindow(hrSec, validSec, W, extras) {
+  const n = hrSec.length;
+  if (n < W) return null;
+  const longGap = new Uint8Array(n);
+  for (let i = 0; i < n;) {
+    if (validSec[i]) { i++; continue; }
+    let j = i; while (j < n && !validSec[j]) j++;
+    if (j - i > THR.maxHrGapSec) for (let k = i; k < j; k++) longGap[k] = 1;
+    i = j;
+  }
+  const pSum = _prefix(hrSec.map((h, i) => validSec[i] ? h : 0));
+  const pCnt = _prefix(Array.from(validSec, v => v ? 1 : 0));
+  const pGap = _prefix(Array.from(longGap));
+  let best = null;
+  for (let s = 0; s + W <= n; s++) {
+    const e = s + W;
+    const cnt = pCnt[e] - pCnt[s];
+    if (cnt < THR.minCoverage * W || pGap[e] - pGap[s] > 0) continue;
+    const avg = (pSum[e] - pSum[s]) / cnt;
+    if (!best || avg > best.avg) best = { avg, s, e };
+  }
+  if (!best) return null;
+  return { bpm: Math.round(best.avg * 10) / 10, startSec: best.s, durSec: W, ...(extras ? extras(best.s, best.e) : {}) };
+}
+
+// Per activiteit de piekvensters die de drempelsuggesties voeden. Puur en
+// deterministisch; draait bij sync op de Strava-streams en wordt opgeslagen.
+// ctx: { type, sport_type, trainer, hrMax }
+function computeThresholdPeaks(streams, ctx = {}) {
+  const time = _streamData(streams, 'time');
+  if (!Array.isArray(time) || time.length < 2) return null;
+  const hrRaw = _streamData(streams, 'heartrate');
+  const watts = _streamData(streams, 'watts');
+  const dist  = _streamData(streams, 'distance');
+  const alt   = _streamData(streams, 'altitude');
+  const grade = _streamData(streams, 'grade_smooth');
+  const latlng = _streamData(streams, 'latlng');
+  const hrMax = ctx.hrMax || DEFAULT_HR_MAX;
+  const t0 = time[0];
+  const n = Math.round(time[time.length - 1] - t0) + 1;
+  if (n < THR.minActivitySec || n > 86400) return null;
+  const isRide = _thrIsRide(ctx);
+  const isRoadRun = _isRoadRun(ctx);
+
+  // Per-seconde raster met carry-forward van maximaal 5 s.
+  const hrSec = new Array(n).fill(0), hrValid = new Uint8Array(n);
+  const wSec = new Float64Array(n);
+  const gaSpeed = new Float64Array(n), rawSpeed = new Float64Array(n), moving = new Uint8Array(n), spdBad = new Uint8Array(n);
+  const altSec = new Float64Array(n), altHas = new Uint8Array(n);
+  const hrOk = hrRaw ? _cleanHrMask(time, hrRaw, hrMax) : null;
+
+  for (let i = 0; i < time.length; i++) {
+    const s = Math.round(time[i] - t0);
+    const next = i + 1 < time.length ? Math.round(time[i + 1] - t0) : s + 1;
+    const span = Math.min(next - s, THR.carryForwardSec);
+    for (let k = s; k < s + span && k < n; k++) {
+      if (hrOk && hrOk[i]) { hrSec[k] = hrRaw[i]; hrValid[k] = 1; }
+      if (watts) wSec[k] = Math.max(0, watts[i] || 0);
+      if (alt && alt[i] != null) { altSec[k] = alt[i]; altHas[k] = 1; }
+    }
+    // Snelheid uit afstandsverschil, verdeeld over het tijdsinterval.
+    if (dist && i + 1 < time.length && next > s) {
+      const dt = next - s;
+      const v = (dist[i + 1] - dist[i]) / dt;
+      const g = grade ? (grade[i] || 0) / 100 : 0;
+      for (let k = s; k < next && k < n; k++) {
+        if (dt > THR.carryForwardSec) continue; // gat in de opname = pauze
+        if (v > THR.paceMaxSpeed) { spdBad[k] = 1; continue; }
+        if (v >= THR.paceMinSpeed) { moving[k] = 1; rawSpeed[k] = v; gaSpeed[k] = v * gradeAdjustFactor(g); }
+      }
+    }
+  }
+
+  // Venstermaten per sport.
+  let npOf = null;
+  if (isRide && watts) {
+    const r30 = new Float64Array(n);
+    let sum = 0;
+    for (let i = 0; i < n; i++) { sum += wSec[i]; if (i >= 30) sum -= wSec[i - 30]; r30[i] = sum / Math.min(i + 1, 30); }
+    const p4 = _prefix(Array.from(r30, v => v ** 4));
+    npOf = (s, e) => Math.round(((p4[e] - p4[s]) / (e - s)) ** 0.25);
+  }
+  const pGa = _prefix(Array.from(gaSpeed)), pMov = _prefix(Array.from(moving));
+  const gaOf = (s, e) => { const m = pMov[e] - pMov[s]; return m > 0 ? Math.round((pGa[e] - pGa[s]) / m * 1000) / 1000 : null; };
+  const extras = (s, e) => {
+    const o = {};
+    if (npOf) o.np = npOf(s, e);
+    if (isRoadRun && dist) o.gaSpeed = gaOf(s, e);
+    return o;
+  };
+
+  const out = { v: THRESHOLD_PEAKS_VERSION, hr20: null, hr60: null, pace45: null };
+  if (hrRaw && (isRide || isRoadRun)) {
+    out.hr20 = _bestHrWindow(hrSec, hrValid, 1200, extras);
+    out.hr60 = _bestHrWindow(hrSec, hrValid, 3600, extras);
+  }
+
+  // Drempeltempo: alleen weg/baan met GPS, piek-45-min hellinggecorrigeerd.
+  if (isRoadRun && dist && Array.isArray(latlng) && latlng.length && n >= 2700) {
+    const W = 2700;
+    const pBad = _prefix(Array.from(spdBad));
+    const gain = new Float64Array(n);
+    let lastAlt = null;
+    for (let i = 0; i < n; i++) {
+      if (!altHas[i]) continue;
+      if (lastAlt != null && altSec[i] > lastAlt) gain[i] = altSec[i] - lastAlt;
+      lastAlt = altSec[i];
+    }
+    const pGain = _prefix(Array.from(gain));
+    const pRaw = _prefix(Array.from(rawSpeed));
+    const pHr = _prefix(hrSec.map((h, i) => hrValid[i] ? h : 0)), pHrC = _prefix(Array.from(hrValid));
+    let best = null;
+    for (let s = 0; s + W <= n; s++) {
+      const e = s + W;
+      const mov = pMov[e] - pMov[s];
+      const bad = pBad[e] - pBad[s];
+      if (bad > (1 - THR.minCoverage) * W) continue;
+      if (W - mov - bad > THR.paceMaxPauseSec) continue;
+      const distKm = (pRaw[e] - pRaw[s]) / 1000;
+      if (!(distKm > 0) || mov === 0) continue;
+      const gainPerKm = (pGain[e] - pGain[s]) / distKm;
+      if (gainPerKm > THR.paceMaxGainPerKm) continue;
+      const sp = (pGa[e] - pGa[s]) / mov;
+      if (!best || sp > best.sp) best = { sp, s, e, gainPerKm };
+    }
+    if (best) {
+      const hc = pHrC[best.e] - pHrC[best.s];
+      out.pace45 = {
+        gaSpeed: Math.round(best.sp * 1000) / 1000,
+        paceSecPerKm: Math.round(1000 / best.sp),
+        startSec: best.s, durSec: W,
+        gainPerKm: Math.round(best.gainPerKm * 10) / 10,
+        avgHr: hc >= THR.minCoverage * W ? Math.round((pHr[best.e] - pHr[best.s]) / hc) : null,
+      };
+    }
+  }
+  return out;
+}
+
+function _dismissedAtLeast(dismissed, value) {
+  return Number.isFinite(dismissed) && value <= dismissed;
+}
+
+// Suggesties voor de tegel Drempelsuggesties. Alleen omhoog (LTHR hoger,
+// drempeltempo sneller), alleen uit inspanningen die de kwaliteitseisen halen.
+// Retourneert { lthrRide, lthrRun, thresholdPace }, elk null of een voorstel.
+function suggestThresholds(activities, settings, nowMs = Date.now()) {
+  const s = settings || {};
+  const end = new Date(nowMs);
+  const start = new Date(nowMs - THR.windowDays * 86400000);
+  const inWindow = a => {
+    const d = a?.start_date ? new Date(a.start_date) : null;
+    return d && d >= start && d <= end;
+  };
+  const acts = (activities || []).filter(a => inWindow(a) && a.thresholdPeaks?.v === THRESHOLD_PEAKS_VERSION);
+  const src = (a, extra) => ({ activityId: a.id, date: a.start_date.split('T')[0], name: a.name || '', ...extra });
+
+  // Fiets-LTHR: alleen gemeten vermogen, venster-NP >= 90% FTP.
+  const ftp = rollingFtp(activities || [], s, end)?.ftp || s.ftp || null;
+  let rideBest = null;
+  if (ftp) {
+    for (const a of acts) {
+      if (!_thrIsRide(a) || a.powerSource !== 'measured') continue;
+      if (isUnreliablePower(a.start_date.split('T')[0], s)) continue;
+      const tp = a.thresholdPeaks;
+      const cands = [];
+      if (tp.hr60?.np >= THR.rideNpFrac * ftp) cands.push({ value: tp.hr60.bpm, basis: 'hr60', np: tp.hr60.np });
+      if (tp.hr20?.np >= THR.rideNpFrac * ftp) cands.push({ value: tp.hr20.bpm * 0.95, basis: 'hr20x095', np: tp.hr20.np });
+      for (const c of cands) if (!rideBest || c.value > rideBest.value) rideBest = { ...c, a };
+    }
+  }
+
+  // Loop-LTHR: wedstrijd, of venster >= 95% drempelsnelheid.
+  const thrSpeed = s.thresholdPace > 0 ? 1000 / s.thresholdPace : null;
+  let runBest = null;
+  for (const a of acts) {
+    if (!_isRoadRun(a)) continue;
+    const isRace = Number(a.workout_type) === 1;
+    const tp = a.thresholdPeaks;
+    const passes = w => w && (isRace || (thrSpeed && w.gaSpeed >= THR.runSpeedFrac * thrSpeed));
+    const cands = [];
+    if (passes(tp.hr60)) cands.push({ value: tp.hr60.bpm, basis: 'hr60' });
+    if (passes(tp.hr20)) cands.push({ value: tp.hr20.bpm * 0.95, basis: 'hr20x095' });
+    for (const c of cands) if (!runBest || c.value > runBest.value) runBest = { ...c, a, isRace };
+  }
+
+  // Drempeltempo: piek-45-min. Zonder bestaand anker alleen uit een wedstrijd
+  // of uit een venster met gem. HR >= 95% loop-LTHR.
+  const lthrRun = lthrFor(s, 'run');
+  let paceBest = null;
+  for (const a of acts) {
+    if (!_isRoadRun(a) || !a.thresholdPeaks.pace45) continue;
+    const p = a.thresholdPeaks.pace45;
+    const isRace = Number(a.workout_type) === 1;
+    if (!s.thresholdPace && !isRace && !(lthrRun && p.avgHr >= THR.paceFirstHrFrac * lthrRun)) continue;
+    if (!paceBest || p.paceSecPerKm < paceBest.value) paceBest = { value: p.paceSecPerKm, a, p, isRace };
+  }
+
+  const lthrOut = (best, current, dismissed) => {
+    if (!best) return null;
+    const value = Math.round(best.value);
+    if (current && value < current + THR.lthrDeadBand) return null;
+    if (_dismissedAtLeast(dismissed, value)) return null;
+    return { value, current: current || null, basis: best.basis, ...src(best.a, best.np ? { np: best.np, ftp } : { race: !!best.isRace }) };
+  };
+
+  let thresholdPace = null;
+  if (paceBest) {
+    const cur = s.thresholdPace > 0 ? s.thresholdPace : null;
+    const v = paceBest.value;
+    const dis = s.thresholdPaceSuggestionDismissed;
+    if ((!cur || v <= cur - THR.paceDeadBand) && !(Number.isFinite(dis) && v >= dis)) {
+      thresholdPace = { value: v, current: cur, basis: 'pace45', gainPerKm: paceBest.p.gainPerKm, race: !!paceBest.isRace, ...src(paceBest.a) };
+    }
+  }
+
+  return {
+    lthrRide: lthrOut(rideBest, lthrFor(s, 'ride'), s.lthrSuggestionDismissed),
+    lthrRun: lthrOut(runBest, lthrRun, s.lthrRunSuggestionDismissed),
+    thresholdPace,
+  };
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -2101,6 +2382,7 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
   const enduranceMetrics = computeLoadMetrics(enduranceDailyETL);
   const strengthMetrics  = computeStrengthMetrics(hevyWorkouts);
   const ftpInfo = rollingFtp(activities, settings);
+  const thresholdSuggestions = suggestThresholds(activities, settings, nowMs);
   const zoneBreakdown = weeklyZoneBreakdown(activities, settings);
   const currentZoneModel = zoneBreakdown[zoneBreakdown.length - 1] || null;
   const perfTrends = performanceTrends(activities, hevyWorkouts, settings);
@@ -2135,7 +2417,7 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
     enduranceMetrics,
     metrics: enduranceMetrics, // backward-compat alias
     strengthMetrics,
-    ftpInfo, zoneBreakdown, currentZoneModel,
+    ftpInfo, thresholdSuggestions, zoneBreakdown, currentZoneModel,
     perfTrends, plateaus, overreaching,
     readiness, personalModel, adaptivePlan,
     currentWeight,
@@ -2401,7 +2683,7 @@ function computeNGP(samples) {
 // HARDLOOP-LOAD — rTSS (bij drempeltempo) of hrTSS/TRIMP-fallback
 // ────────────────────────────────────────────────────────────────────────────
 function computeRunningLoad(durationSec, ngpSpeed, activity, settings) {
-  const lthr  = settings?.lthr  || null;
+  const lthr  = lthrFor(settings, 'run');
   const hrMax = settings?.hrMax || DEFAULT_HR_MAX;
 
   if (settings?.thresholdPace && ngpSpeed > 0) {
@@ -2479,7 +2761,7 @@ function computeRunningDecoupling(samples, hrSamples) {
 function computeRunHrZones(hrTimeline, settings) {
   if (!hrTimeline || !hrTimeline.length) return null;
 
-  const lthr  = settings?.lthr  || null;
+  const lthr  = lthrFor(settings, 'run');
   const hrMax = settings?.hrMax || DEFAULT_HR_MAX;
 
   let z1s = 0, z2s = 0, z3s = 0, z4s = 0, z5s = 0;
@@ -2545,7 +2827,7 @@ function hrZoneOf(hr, lthr, sport = 'ride') {
 }
 
 // Fietshartslagzones. hrTimeline: [{t, hr}] op 5s-vensters. Zonder LTHR: null,
-// bewust geen terugval op HRmax of suggestLTHR (zie canon).
+// bewust geen terugval op HRmax of een geschatte LTHR (zie canon).
 function computeRideHrZones(hrTimeline, lthr) {
   if (!(lthr > 0) || !hrTimeline || !hrTimeline.length) return null;
   const sec = [0, 0, 0, 0, 0];
@@ -3108,7 +3390,7 @@ module.exports = {
   DEFAULT_HR_MAX, HR_ZONE_LTHR_BOUNDS, hrZoneBounds, hrZoneOf, computeRideHrZones,
   detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve,
   activityTrendContext, weekLoadSoFar, adjacentActivities,
-  suggestLTHR,
+  THRESHOLD_PEAKS_VERSION, lthrFor, computeThresholdPeaks, suggestThresholds,
   computeSleepMetrics,
   computeAerobicEfficiencyTrend,
   computeMMP,

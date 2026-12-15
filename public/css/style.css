@@ -805,8 +805,13 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
   .pl-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .pl-grid { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
 }
-.pl .day-lbl { font: 500 var(--fs-label) var(--font-body); letter-spacing: 0; text-transform: none; color: var(--muted); margin: 10px 0 6px; }
-.pl .pattern-item { border: 0; background: var(--surface2); border-radius: var(--radius-cell); }
+.pl-fix { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; font-size: 14px; color: var(--text); }
+.pl-fix + .pl-fix { border-top: 1px solid var(--divider); }
+.pl-fix-d { display: grid; place-items: center; height: 36px; border-radius: 10px; background: var(--surface2); font: 600 13px var(--font-tight); color: var(--muted); }
+.pl-fix b { font-weight: 600; }
+.pl-fix small { display: block; font-size: 12px; color: var(--muted); }
+.pl-fix .pf-chip { margin-top: 4px; }
+.pl-fix .pf-btn-text { min-height: 36px; font-size: 12px; color: var(--muted); }
 .pl-mods { display: flex; justify-content: center; gap: 3px; min-height: 5px; margin-top: 4px; }
 .pl-mods i { width: 5px; height: 5px; border-radius: 50%; }
 
@@ -945,6 +950,75 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
   .st-kpis .pf-tile__value small { font-size: 12px; margin-left: 2px; }
 }
 
+/* ═══ Voortgang-tab (M5): moderne opzet, kop/kerncijfers/grid/rail lenen de
+   .pl-klassen van Planning; hier staat alleen wat Voortgang extra heeft. ═══ */
+.vg-segs { display: flex; gap: 4px; width: max-content; max-width: 100%; padding: 4px; overflow-x: auto; border-radius: var(--radius-pill); background: var(--surface2); scrollbar-width: none; }
+.vg-segs::-webkit-scrollbar { display: none; }
+.vg-seg { min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font: 600 14px var(--font-body); white-space: nowrap; cursor: pointer; }
+.vg-seg:hover { color: var(--text); }
+.vg-seg[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-card); }
+.vg-seg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vg-segs--sm .vg-seg { min-height: 34px; padding: 0 12px; font-size: var(--fs-small); }
+.vg .pl-tile-h > div:first-child { flex: 1 1 260px; }
+.vg .pl-row > b { white-space: nowrap; }
+.vg-coach-meta { display: block; }
+.vg .pl-tile-h > div > span { display: block; margin-top: 2px; font-size: var(--fs-small); color: var(--subtle); }
+.vg-dot-lbl { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; }
+.vg-two { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.vg-trend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 2px 0 6px; }
+.vg-trend:empty { display: none; }
+.vg-trend b { font: 600 28px var(--font-tight); letter-spacing: -0.8px; color: var(--text); font-variant-numeric: tabular-nums; }
+.vg-trend b small { margin-left: 4px; font: 500 15px var(--font-body); letter-spacing: 0; color: var(--muted); }
+.vg-trend span { font-size: var(--fs-small); color: var(--muted); }
+.vg-hit.is-link { cursor: pointer; }
+.vg-dot { opacity: 0; transition: opacity .15s; }
+.vg-hit:hover + .vg-dot { opacity: 1; }
+.vg-prof { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; padding: 7px 0; border: 0; background: none; color: var(--text); font: 400 14px var(--font-body); text-align: left; }
+button.vg-prof { cursor: pointer; border-radius: 10px; }
+button.vg-prof:hover .vg-prof-d { color: var(--accent); }
+.vg-prof-d { font: 600 var(--fs-small) var(--font-tight); color: var(--muted); }
+.vg-prof small { display: block; font-size: 12px; color: var(--muted); }
+.vg-prof > b { font: 600 15px var(--font-tight); text-align: right; font-variant-numeric: tabular-nums; }
+.vg-prof > b small { font: 400 11px var(--font-body); color: var(--subtle); }
+.vg-lvl { position: relative; height: 6px; margin-bottom: 3px; overflow: hidden; border-radius: 3px; background: var(--surface2); }
+.vg-lvl i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--accent); }
+.vg-coach { background: var(--ink-card); color: var(--ink-card-text); }
+.vg-coach .pf-label { color: var(--ink-card-accent); font-weight: 600; }
+.vg-coach .vg-coach-body, .vg-coach #insight-text-trends { margin-top: 8px; font-size: var(--fs-body); line-height: 1.55; color: var(--ink-card-text) !important; }
+.vg-coach #insight-text-trends p { margin: 0 0 6px; }
+.vg-coach .insight-loading { color: var(--ink-card-accent); }
+.vg-coach .ap-coach-link { display: none; }
+.vg-coach small { display: block; margin-top: 10px; font-size: 12px; color: var(--ink-card-accent); opacity: .85; }
+.vg-coach-acts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.vg-coach .pf-btn-text { padding: 0; margin-right: 14px; color: var(--ink-card-accent); }
+.vg-lift { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; color: var(--text); font: 600 14px var(--font-body); text-align: left; cursor: pointer; }
+.vg-lift + .vg-lift { border-top: 1px solid var(--divider); }
+.vg-lift i { width: 10px; height: 10px; border-radius: 50%; }
+.vg-lift small { display: block; font: 400 12px var(--font-body); color: var(--muted); }
+.vg-lift b { font: 600 17px var(--font-tight); font-variant-numeric: tabular-nums; }
+.vg-lift b small { display: inline; margin-left: 3px; font-size: 12px; }
+.vg-lift[aria-pressed="false"] { opacity: .45; }
+.vg-lift:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.vg-grens { font-weight: 400; color: var(--subtle); }
+.vg-wkm { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.vg-wkm div { padding: 8px 4px; border-radius: 12px; background: var(--surface2); text-align: center; font-size: 11px; color: var(--muted); }
+.vg-wkm b { display: block; font: 600 var(--fs-small) var(--font-tight); color: var(--text); }
+.vg-wkm .is-now { background: var(--text); color: var(--bg); }
+.vg-wkm .is-now b { color: var(--bg); }
+.vg-tbl-wrap { overflow-x: auto; }
+.vg-mtab { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.vg-mtab th { padding: 0 0 6px; font: 500 12px var(--font-body); color: var(--subtle); text-align: right; }
+.vg-mtab td { padding: 7px 0; text-align: right; color: var(--text); }
+.vg-mtab th:first-child, .vg-mtab td:first-child { text-align: left; }
+.vg-mtab td:first-child { color: var(--muted); }
+.vg-mtab tr + tr td { border-top: 1px solid var(--divider); }
+.vg-mtab .vg-mtab-bar { padding-left: 16px; text-align: left; }
+.vg-mbar { display: flex; gap: 2px; min-width: 80px; height: 8px; overflow: hidden; border-radius: 4px; }
+.vg-mmp-empty .pl-note:empty { display: none; }
+@container (min-width: 900px) {
+  .vg-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .vg-dot { transition: none; } }
 /* ═══ Verhuisde blokken: maaltijdtijden in de Voeding-rail, literatuur in de
    Coach-rail. Paginaopbouw via de .pl-klassen; de rest van beide tabs volgt bij
    M6/M7. */

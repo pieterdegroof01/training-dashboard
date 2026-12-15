@@ -41,6 +41,8 @@ async function initSchema() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS literature JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_skeleton JSONB NOT NULL DEFAULT '{}'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS cp_model JSONB NOT NULL DEFAULT '{}'::jsonb;
+    -- M4b: kopie van de patronen van vóór de migratie naar vaste sessies.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS patterns_legacy JSONB;
 
     CREATE TABLE IF NOT EXISTS activities (
       user_id                 BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -60,6 +62,8 @@ async function initSchema() {
       streams                 JSONB,
       PRIMARY KEY (user_id, strava_id)
     );
+
+    ALTER TABLE activities ADD COLUMN IF NOT EXISTS threshold_peaks JSONB;
 
     CREATE INDEX IF NOT EXISTS idx_activities_user_date ON activities (user_id, start_date);
     CREATE INDEX IF NOT EXISTS idx_activities_user_type ON activities (user_id, type);
@@ -366,6 +370,31 @@ async function saveUserFields(userId, fields) {
   _defaultUser = null;
 }
 
+// M4b: zet users.patterns (PPL-vinkjes en het oude patronenformulier) om naar
+// vaste sessies. normalize is planner.normalizeFixedSessions (pure functie, hier
+// meegegeven zodat db.js planner niet importeert). Idempotent: alleen rijen
+// waarvan de genormaliseerde vorm verschilt worden geschreven, en de originele
+// lijst gaat eenmalig naar patterns_legacy zodat niets onomkeerbaar verdwijnt.
+async function migrateFixedSessions(normalize) {
+  const { rows } = await query('SELECT id, patterns, patterns_legacy FROM users');
+  let migrated = 0;
+  for (const r of rows) {
+    const before = Array.isArray(r.patterns) ? r.patterns : [];
+    const after = normalize(before);
+    // JSONB slaat sleutels in eigen volgorde op: vergelijk sleutelvolgorde-onafhankelijk.
+    const canon = list => JSON.stringify(list.map(o => (o && typeof o === 'object')
+      ? Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]])) : o));
+    if (canon(before) === canon(after)) continue;
+    await query(
+      'UPDATE users SET patterns = $1, patterns_legacy = COALESCE(patterns_legacy, $2) WHERE id = $3',
+      [JSON.stringify(after), JSON.stringify(before), r.id]
+    );
+    migrated++;
+  }
+  if (migrated) _defaultUser = null;
+  return migrated;
+}
+
 async function getActivities(userId) {
   const { rows } = await query(
     'SELECT * FROM activities WHERE user_id = $1 ORDER BY start_date ASC',
@@ -376,6 +405,7 @@ async function getActivities(userId) {
     if (row.tss !== null) base.tss = row.tss;
     if (row.tss_source !== null) base.tss_source = row.tss_source;
     if (row.mmp !== null) base.mmp = row.mmp;
+    if (row.threshold_peaks != null) base.thresholdPeaks = row.threshold_peaks;
     if (row.streams !== null) base.streams = row.streams;
     return base;
   });
@@ -399,7 +429,7 @@ async function getActivitiesLite(userId) {
   const { rows } = await query(
     `SELECT user_id, strava_id, start_date, type, moving_time,
             average_watts, weighted_average_watts, suffer_score,
-            device_watts, power_source, tss, tss_source, raw, mmp
+            device_watts, power_source, tss, tss_source, raw, mmp, threshold_peaks
        FROM activities WHERE user_id = $1 ORDER BY start_date ASC`,
     [userId]
   );
@@ -408,6 +438,7 @@ async function getActivitiesLite(userId) {
     if (row.tss !== null) base.tss = row.tss;
     if (row.tss_source !== null) base.tss_source = row.tss_source;
     if (row.mmp !== null) base.mmp = row.mmp;
+    if (row.threshold_peaks != null) base.thresholdPeaks = row.threshold_peaks;
     return base;
   });
 }
@@ -936,6 +967,13 @@ async function upsertActivityMMP(userId, stravaId, mmpEntry) {
   );
 }
 
+async function upsertActivityThresholdPeaks(userId, stravaId, peaks) {
+  await query(
+    'UPDATE activities SET threshold_peaks = $3 WHERE user_id = $1 AND strava_id = $2',
+    [userId, stravaId, JSON.stringify(peaks)]
+  );
+}
+
 async function setPrescriptionStatus(id, status) {
   await query(
     'UPDATE training_prescriptions SET status = $2 WHERE id = $1',
@@ -1320,9 +1358,10 @@ async function integrationStats(userId) {
 }
 
 module.exports = {
+  migrateFixedSessions,
   pool, query, initSchema,
   getUser, saveUserFields,
-  getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP,
+  getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks,
   getWeights, upsertWeight, deleteWeight,
   getDefaultUser, getSleep, getNutrition, getHevyWorkouts, getWeightMap,
   upsertNutrition, deleteNutrition, upsertSleep, upsertHevyWorkout,
