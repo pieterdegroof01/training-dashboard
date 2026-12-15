@@ -127,10 +127,13 @@ describe('computeMacrocycle — doorlopend blok zonder toekomstig event', () => 
     a.rows.forEach(r => assert.strictEqual(r.is_deload, r.week_index === 4));
   });
 
-  test('na een verlopen event begint blokweek 1 in de week na het event', () => {
+  test('na een verlopen event: eerst een herstelweek, daarna blokweek 1 (C8)', () => {
     const { rows } = computeMacrocycle({ nowMs: at('2026-07-01'), lastEventDate: '2026-06-28', ctl: 50, weeklyHours: 7, params: PARAMS });
     assert.strictEqual(rows[0].week_start, '2026-06-29');
-    assert.strictEqual(rows[0].week_index, 1);
+    assert.strictEqual(rows[0].is_deload, true);
+    assert.strictEqual(rows[0].post_event_recovery, true);
+    assert.strictEqual(rows[1].week_index, 1);
+    assert.strictEqual(rows[1].is_deload, false);
   });
 });
 

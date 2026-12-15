@@ -1526,6 +1526,89 @@ function weekDistribution(distributionModel, phase, goalType, isDeload) {
   return { low: raw.low / sum, mid: raw.mid / sum, high: raw.high / sum };
 }
 
+// ─── Meerdere doelen: A-, B- en C-prioriteit (C8) ─────────────────────────────
+// Canon docs/PeakForm_Trainingstheorie.md, sectie "Meerdere doelen: A-, B- en
+// C-prioriteit". Alleen een A-doel krijgt de volle taper en is het anker van
+// fase en blokweek; de week erna is altijd een herstelweek. Een B-doel krijgt
+// een mini-taper (twee Z2-dagen ervoor, een Z2-dag erna, weekdoel × 0,80) en
+// laat fase en blokweek ongemoeid. Een C-doel wordt doorgetraind: de dag zelf
+// is de harde sessie van de week, de dag ervoor maximaal Z2.
+const EVENT_PRIORITIES = Object.freeze(['A', 'B', 'C']);
+const B_EVENT_WEEK_FACTOR = 0.80;
+// TrainingPeaks/TrainerRoad: een echte piek lukt 2-3 keer per jaar met minstens
+// 12 weken ertussen. Korter mag, maar de Planning-tab waarschuwt.
+const A_EVENT_MIN_SPACING_WEEKS = 12;
+const MACROCYCLE_MAX_WEEKS = 104;
+
+const EVENT_DAY_RULES = Object.freeze({
+  A: [{ offset: 0, blocked: true, maxZone: 5, reason: 'a_event', label: 'A-doel' }],
+  B: [
+    { offset: -2, maxZone: 2, reason: 'before_b_event', label: 'vóór B-doel' },
+    { offset: -1, maxZone: 2, reason: 'before_b_event', label: 'vóór B-doel' },
+    { offset: 0, blocked: true, maxZone: 5, reason: 'b_event', label: 'B-doel' },
+    { offset: 1, maxZone: 2, reason: 'after_b_event', label: 'na B-doel' },
+  ],
+  C: [
+    { offset: -1, maxZone: 2, reason: 'before_c_event', label: 'vóór C-doel' },
+    { offset: 0, blocked: true, maxZone: 5, reason: 'c_event', label: 'C-doel' },
+  ],
+});
+const NO_EVENT_CONSTRAINT = Object.freeze({ maxZone: 5, reason: 'no_restriction', blocked: false });
+
+// Puur. Valideert en sorteert doelen { id?, name, date, priority, sport }.
+// Ongeldige datum of prioriteit valt weg; sport is fiets tenzij hardlopen.
+function normalizeGoalEvents(list) {
+  return (Array.isArray(list) ? list : [])
+    .map(e => ({
+      id: e && e.id != null ? e.id : null,
+      name: String((e && e.name) || '').trim().slice(0, 80),
+      date: String((e && e.date) || '').slice(0, 10),
+      priority: String((e && e.priority) || '').toUpperCase(),
+      sport: e && e.sport === 'running' ? 'running' : 'cycling',
+    }))
+    .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.date) && !isNaN(_isoToUTCms(e.date)) && EVENT_PRIORITIES.includes(e.priority))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.priority.localeCompare(b.priority));
+}
+
+// Puur. Dagbeperking door doelen op of rond dateISO. blocked: de wedstrijddag
+// zelf, waar de planner niets anders neerzet. Anders het laagste zoneplafond.
+function eventDayConstraintForDate(dateISO, events) {
+  let best = NO_EVENT_CONSTRAINT;
+  for (const e of events || []) {
+    const off = _daysBetweenISO(e.date, dateISO);
+    for (const r of EVENT_DAY_RULES[e.priority] || []) {
+      if (r.offset !== off) continue;
+      const better = (r.blocked && !best.blocked) || (!best.blocked && r.maxZone < best.maxZone);
+      if (better) {
+        best = { maxZone: r.maxZone, reason: r.reason, label: r.label, blocked: !!r.blocked,
+                 event: { date: e.date, name: e.name, priority: e.priority, sport: e.sport } };
+      }
+    }
+  }
+  return best;
+}
+
+// Puur. Strengste van fietsplafond (beendag) en doelbeperking.
+function mergeDayConstraint(ceiling, eventConstraint) {
+  if (!eventConstraint || eventConstraint.reason === 'no_restriction') return ceiling;
+  if (eventConstraint.blocked || eventConstraint.maxZone < ceiling.maxZone) return eventConstraint;
+  return ceiling;
+}
+
+// Puur. Waarschuwingen over de doelenkalender: A-doelen dichter dan 12 weken
+// op elkaar (beide in de toekomst gezien vanaf todayISO).
+function goalEventWarnings(events, todayISO) {
+  const a = (events || []).filter(e => e.priority === 'A' && e.date >= todayISO);
+  const out = [];
+  for (let i = 1; i < a.length; i++) {
+    const weeks = Math.floor(_daysBetweenISO(a[i - 1].date, a[i].date) / 7);
+    if (weeks < A_EVENT_MIN_SPACING_WEEKS) {
+      out.push({ kind: 'a_events_close', first: a[i - 1].date, second: a[i].date, weeks });
+    }
+  }
+  return out;
+}
+
 // Puur. Hoeveel TSS past er maximaal in het urenbudget bij deze verdeling
 // (TSS/u = IF² × 100; laag Z2, mid sweetspot, hoog Z4). Zonder urenbudget
 // geen plafond.
@@ -1537,21 +1620,25 @@ function hoursTSSCap(weeklyHours, distribution) {
 
 // Puur, deterministisch: alle tijd komt uit nowMs.
 // input: { eventDate, nowMs, ctl, historyDays, weeklyHours, masters, goalType,
-//          lastEventDate, params }
-// Geeft { cadence, eventDate, rows } met één rij per week vanaf de maandag van
-// vandaag: tot en met de eventweek, of ROLLING_BLOCK_WEEKS zonder event.
+//          lastEventDate, events, params }
+// events: doelen { name, date, priority A/B/C, sport } (C8). eventDate en
+// lastEventDate zijn de legacy-vorm van één event en tellen als A-doel.
+// Geeft { cadence, eventDate, events, warnings, rows } met één rij per week
+// vanaf de maandag van vandaag: tot en met de week van het laatste toekomstige
+// doel, of ROLLING_BLOCK_WEEKS zonder A-doel.
 //
-// Blokweek: met event wordt teruggeteld vanaf de start van de taper, zodat de
-// laatste belastingsweken vóór de taper volle weken zijn en er geen herstelweek
-// direct aan de taper voorafgaat (drie verlaagde weken op rij zou de taper
-// buiten de 21-dagengrens van Bosquet oprekken). Zonder event telt de teller
-// vooruit vanaf de week na het laatste verlopen event, anders vanaf
-// PLAN_ORIGIN_MONDAY. De teller loopt in de tijd altijd 1, 2, 3, herstel.
+// Blokweek: met een A-doel wordt teruggeteld vanaf de start van de taper, zodat
+// de laatste belastingsweken vóór de taper volle weken zijn en er geen
+// herstelweek direct aan de taper voorafgaat (drie verlaagde weken op rij zou
+// de taper buiten de 21-dagengrens van Bosquet oprekken). De week na een
+// A-doel is altijd herstel. Zonder volgend A-doel telt de teller vooruit vanaf
+// de week na die herstelweek, anders vanaf PLAN_ORIGIN_MONDAY. De teller loopt
+// in de tijd altijd 1, 2, 3, herstel.
 function computeMacrocycle(input) {
   const {
     eventDate = null, nowMs = Date.now(), ctl = 0, historyDays = null,
     weeklyHours = null, masters = false, goalType = 'base', lastEventDate = null,
-    params: paramsIn = {},
+    events: eventsIn = [], params: paramsIn = {},
   } = input || {};
   // Populatie-priors als vangnet; geleerde of meegegeven waarden winnen.
   const params = { ...POPULATION_PRIORS, ...paramsIn };
@@ -1563,29 +1650,57 @@ function computeMacrocycle(input) {
   const rampCapParam = typeof params.rampCapCtlPerWeek === 'number' ? params.rampCapCtlPerWeek : 6;
   const profile = GOAL_PROFILES[goalType === 'composition' ? 'fatloss' : goalType] || GOAL_PROFILES.base;
 
-  const hasEvent = !!eventDate && eventDate >= todayISO;
-  const eventMonday = hasEvent ? _mondayOfISO(eventDate) : null;
-  const nWeeks = hasEvent ? _daysBetweenISO(monday0, eventMonday) / 7 + 1 : ROLLING_BLOCK_WEEKS;
-  const rollingAnchor = lastEventDate && lastEventDate < todayISO
-    ? _addDaysISO(_mondayOfISO(lastEventDate), 7)
-    : PLAN_ORIGIN_MONDAY;
+  // C8: doelen met prioriteit. eventDate/lastEventDate (één event, legacy)
+  // tellen als A-doel, zodat oude aanroepers ongewijzigd werken.
+  const events = normalizeGoalEvents(eventsIn);
+  const aDates = [...new Set([
+    ...events.filter(e => e.priority === 'A').map(e => e.date),
+    ...(eventDate && eventDate >= todayISO ? [eventDate] : []),
+    ...(lastEventDate && lastEventDate < todayISO ? [lastEventDate] : []),
+  ])].sort();
+  const aMondays = aDates.map(_mondayOfISO);
+  const futureA = aDates.filter(d => d >= todayISO);
+  const lastFutureMonday = [...futureA, ...events.filter(e => e.date >= todayISO).map(e => e.date)]
+    .map(_mondayOfISO).sort().pop() || null;
+  const weeksToLast = lastFutureMonday ? _daysBetweenISO(monday0, lastFutureMonday) / 7 + 1 : 0;
+  const nWeeks = Math.min(MACROCYCLE_MAX_WEEKS,
+    Math.max(futureA.length ? 0 : ROLLING_BLOCK_WEEKS, weeksToLast));
 
   let ctlProj = ctl;
   const rows = [];
   for (let i = 0; i < nWeeks; i++) {
     const weekStart = _addDaysISO(monday0, i * 7);
-    let phase, weekIndex, weeksToEvent = null;
-    if (hasEvent) {
-      weeksToEvent = _daysBetweenISO(weekStart, eventMonday) / 7 + 1;
+    const weekEnd = _addDaysISO(weekStart, 6);
+    // Anker: het eerstvolgende A-doel waarvan de week nog niet voorbij is.
+    const nextIdx = aMondays.findIndex(m => m >= weekStart);
+    const prevMonday = (nextIdx === -1 ? aMondays : aMondays.slice(0, nextIdx)).slice(-1)[0] || null;
+    const postEventRecovery = !!prevMonday && _addDaysISO(prevMonday, 7) === weekStart;
+    const prevWeekWasPostEvent = !!prevMonday && _addDaysISO(prevMonday, 14) === weekStart;
+
+    let phase, weekIndex, weeksToEvent = null, anchorDate = null;
+    if (nextIdx !== -1) {
+      anchorDate = aDates[nextIdx];
+      weeksToEvent = _daysBetweenISO(weekStart, aMondays[nextIdx]) / 7 + 1;
       phase = phaseForWeeksToEvent(weeksToEvent);
       const j = weeksToEvent - TAPER_WEEKS; // 1 = laatste week vóór de taper
       weekIndex = j >= 1 ? cadence - (j % cadence) : null;
     } else {
       phase = 'build';
+      // Zonder volgend A-doel: blokweek 1 in de week na de herstelweek die op
+      // het laatste A-doel volgt, anders vanaf PLAN_ORIGIN_MONDAY.
+      const rollingAnchor = prevMonday ? _addDaysISO(prevMonday, 14) : PLAN_ORIGIN_MONDAY;
       const n = Math.floor(_daysBetweenISO(rollingAnchor, weekStart) / 7);
       weekIndex = ((n % cadence) + cadence) % cadence + 1;
     }
-    const isDeload = weekIndex === cadence;
+    const inTaper = phase === 'taper' || phase === 'race_week';
+    let isDeload = weekIndex === cadence;
+    if (postEventRecovery && !inTaper) { isDeload = true; weekIndex = cadence; }
+    // Nooit twee herstelweken op rij: na de verplichte herstelweek volgt een
+    // belastingsweek, ook als de terugtelling vanaf de taper daar herstel zet.
+    else if (isDeload && prevWeekWasPostEvent) { isDeload = false; weekIndex = null; }
+
+    const weekEvents = events.filter(e => e.date >= weekStart && e.date <= weekEnd);
+    const hasB = weekEvents.some(e => e.priority === 'B');
 
     const level = deriveLevel({ ctl: ctlProj, historyDays }, 'cycling');
     const prof = selectPeriodizationProfile(
@@ -1605,7 +1720,19 @@ function computeMacrocycle(input) {
     }
     aim = Math.max(50, Math.round(aim));
     const cap = hoursTSSCap(weeklyHours, distribution);
-    const target = cap != null ? Math.max(50, Math.min(aim, cap)) : aim;
+    let target = cap != null ? Math.max(50, Math.min(aim, cap)) : aim;
+    const cappedByHours = target < aim;
+    // B-mini-taper: alleen in een gewone belastingsweek. In herstel, taper of
+    // raceweek ligt het weekdoel al lager; de lagere van de twee wint.
+    const bReduced = hasB && !inTaper && !isDeload;
+    if (bReduced) target = Math.max(50, Math.round(target * B_EVENT_WEEK_FACTOR));
+
+    const eventDays = {};
+    for (let d = 0; d < 7; d++) {
+      const date = _addDaysISO(weekStart, d);
+      const c = eventDayConstraintForDate(date, events);
+      if (c.reason !== 'no_restriction') eventDays[date] = c;
+    }
 
     rows.push({
       week_start: weekStart,
@@ -1613,9 +1740,14 @@ function computeMacrocycle(input) {
       week_index: weekIndex,
       is_deload: isDeload,
       weeks_to_event: weeksToEvent,
+      anchor_date: anchorDate,
+      post_event_recovery: postEventRecovery && !inTaper,
+      events: weekEvents,
+      event_days: eventDays,
+      b_event_reduced: bReduced,
       endurance_tss_target: target,
       tss_aim: aim,
-      capped_by_hours: target < aim,
+      capped_by_hours: cappedByHours,
       distribution_model: prof.distributionModel,
       distribution,
       time_budget: prof.timeBudget,
@@ -1629,7 +1761,13 @@ function computeMacrocycle(input) {
     ctlProj = ctlProj + (target / 7 - ctlProj) * (1 - Math.exp(-7 / tau));
   }
 
-  return { cadence, eventDate: hasEvent ? eventDate : null, rows };
+  return {
+    cadence,
+    eventDate: futureA[0] || null,
+    events,
+    warnings: goalEventWarnings(events.length ? events : futureA.map(date => ({ date, priority: 'A' })), todayISO),
+    rows,
+  };
 }
 
 // ─── Fietsplafond rond beendagen (C5l, C5m) ──────────────────────────────────
@@ -1897,14 +2035,38 @@ function cyclingCeilingForDate(dateISO, events, rideTimeOfDay = null) {
 
 // Plafond per datum. Per datum geldt de tijd van de geplande fietssessie op
 // die dag, als die er is. dates default: alle data in het plan.
-function cyclingCeilingsForPlan(weekPlan, { hevyWorkouts = [], templatesById = {}, nowMs = Date.now(), dates = null, timeZone = LEGS_TIMEZONE } = {}) {
+// goalEvents (C8, optioneel): doelen; de strengste van beenbelasting en doel
+// wint, en een wedstrijddag komt terug met blocked: true.
+function cyclingCeilingsForPlan(weekPlan, { hevyWorkouts = [], templatesById = {}, nowMs = Date.now(), dates = null, timeZone = LEGS_TIMEZONE, goalEvents = null } = {}) {
   const events = legLoadEvents({ weekPlan, hevyWorkouts, templatesById, nowMs, timeZone });
+  const evs = goalEvents ? normalizeGoalEvents(goalEvents) : [];
   const out = {};
   for (const date of dates || Object.keys(weekPlan || {})) {
     const ride = (weekPlan?.[date] || []).find(s => s && s.type === 'cycling' && s.timeOfDay);
-    out[date] = cyclingCeilingForDate(date, events, ride ? ride.timeOfDay : null);
+    const ceiling = cyclingCeilingForDate(date, events, ride ? ride.timeOfDay : null);
+    out[date] = evs.length ? mergeDayConstraint(ceiling, eventDayConstraintForDate(date, evs)) : ceiling;
   }
   return out;
+}
+
+// C8: doelenlijst voor de periodisering. data.goalEvents (goals-tabel, via
+// server planInputs) wint zodra hij geladen is, ook als hij leeg is; anders
+// telt het legacy-event in users.goals als A-doel.
+function goalEventsFrom(data) {
+  if (Array.isArray(data?.goalEvents)) return normalizeGoalEvents(data.goalEvents);
+  const g = data?.goals || {};
+  return g.eventDate ? normalizeGoalEvents([{ name: g.eventName || '', date: g.eventDate, priority: 'A' }]) : [];
+}
+
+// Puur. users.goals met eventDate/eventName vervangen door het eerstvolgende
+// A-doel (of het laatste verlopen A-doel). Zo blijven deriveMode,
+// goalsToGoalSet en de Planning-tab hetzelfde beslissen als vóór C8.
+function effectiveGoals(goals, events, nowMs = Date.now()) {
+  const todayISO = new Date(nowMs).toISOString().slice(0, 10);
+  const a = normalizeGoalEvents(events).filter(e => e.priority === 'A');
+  const pick = a.find(e => e.date >= todayISO) || a[a.length - 1] || null;
+  return { ...(goals || {}), eventDate: pick ? pick.date : null, eventName: pick ? pick.name : '',
+           eventSport: pick ? pick.sport : null };
 }
 
 // Vat de periodisering samen voor computeFullState. data.goals levert event en
@@ -1918,19 +2080,20 @@ function computeTrainingPlan(data, state) {
   const ctl = metrics.ctl || 0;
   const params = data?.athleteParams || {};
 
+  // C8: doelen uit de goals-tabel (data.goalEvents) als die geladen is; anders
+  // het legacy-event in users.goals als A-doel. effectiveGoals zet eventDate
+  // op het eerstvolgende A-doel, zodat deriveMode hetzelfde blijft beslissen.
+  const events = goalEventsFrom(data);
+  const effGoals = effectiveGoals(goals, events, nowMs);
   const goalType = (goals.mode && goals.mode !== 'auto')
     ? goals.mode
-    : deriveMode(goals, state?.currentWeight, nowMs);
+    : deriveMode(effGoals, state?.currentWeight, nowMs);
   const capHours = Number(settings.weekCapacity?.hours) > 0 ? Number(settings.weekCapacity.hours) : null;
   const availHours = typeof data?.planWeeklyHours === 'number' ? data.planWeeklyHours : null;
   const weeklyHours = capHours ?? availHours;
   const masters = !!params.masters || (settings.age || 0) >= 50;
-  const todayISO = new Date(nowMs).toISOString().slice(0, 10);
-  const futureEvent = goals.eventDate && goals.eventDate >= todayISO ? goals.eventDate : null;
-
   const macro = computeMacrocycle({
-    eventDate: futureEvent,
-    lastEventDate: futureEvent ? null : (goals.eventDate || null),
+    events,
     nowMs, ctl, historyDays: metrics.history?.length ?? null,
     weeklyHours, masters, goalType, params,
   });
@@ -1954,7 +2117,9 @@ function computeTrainingPlan(data, state) {
     distribution: pcts,
     tidMinutes,
     eventDate: macro.eventDate,
-    eventName: macro.eventDate ? (goals.eventName || '') : '',
+    eventName: macro.eventDate ? ((events.find(e => e.priority === 'A' && e.date === macro.eventDate) || {}).name || '') : '',
+    events: macro.events,
+    goalWarnings: macro.warnings,
     weeklyHours,
     budgetSource: capHours ? 'weekCapacity' : (availHours != null ? 'availability' : null),
     cadence: macro.cadence,
@@ -3746,6 +3911,9 @@ module.exports = {
   legExerciseClass, legRpeFactor, legLoadHistory, estimatePlannedLegLoad, legLoadEvents,
   cyclingCeilingFromEvent, cyclingCeilingAt, cyclingCeilingForDate, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
+  EVENT_PRIORITIES, B_EVENT_WEEK_FACTOR, A_EVENT_MIN_SPACING_WEEKS, NO_EVENT_CONSTRAINT,
+  normalizeGoalEvents, eventDayConstraintForDate, mergeDayConstraint, goalEventWarnings,
+  goalEventsFrom, effectiveGoals,
   ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   deriveLevel, clampProfileParams, selectPeriodizationProfile, deriveMode,
   PLAN_ORIGIN_MONDAY, ROLLING_BLOCK_WEEKS,

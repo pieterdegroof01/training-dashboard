@@ -254,6 +254,9 @@ async function initSchema() {
       notes         TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_goals_user_status ON goals (user_id, status);
+    -- C8: doelen met A/B/C-prioriteit (weight 3/2/1), naam en sport.
+    ALTER TABLE goals ADD COLUMN IF NOT EXISTS name TEXT;
+    ALTER TABLE goals ADD COLUMN IF NOT EXISTS sport TEXT;
 
     CREATE TABLE IF NOT EXISTS availability_slots (
       id          BIGSERIAL PRIMARY KEY,
@@ -1081,6 +1084,80 @@ async function setGoalStatus(goalId, status) {
   );
 }
 
+// ── C8: doelen met A/B/C-prioriteit ─────────────────────────────────────────
+// Opslag in de goals-tabel: goal_type 'event', prioriteit als weight (A=3,
+// B=2, C=1), target_date, name en sport. Datum als 'YYYY-MM-DD'-tekst uit SQL,
+// zodat er geen tijdzoneverschuiving via JS-Date in kan sluipen.
+const PRIORITY_WEIGHT = { A: 3, B: 2, C: 1 };
+const WEIGHT_PRIORITY = { 3: 'A', 2: 'B', 1: 'C' };
+
+async function getGoalEvents(userId) {
+  const { rows } = await query(
+    `SELECT id, name, to_char(target_date, 'YYYY-MM-DD') AS date, weight, sport
+       FROM goals
+      WHERE user_id = $1 AND goal_type = 'event' AND status = 'active' AND target_date IS NOT NULL
+      ORDER BY target_date, weight DESC, id`,
+    [userId]
+  );
+  return rows.map(r => ({ id: Number(r.id), name: r.name || '', date: r.date,
+    priority: WEIGHT_PRIORITY[r.weight] || 'B', sport: r.sport === 'running' ? 'running' : 'cycling' }));
+}
+
+async function insertGoalEvent(userId, e) {
+  const { rows } = await query(
+    `INSERT INTO goals (user_id, goal_type, weight, target_date, name, sport, status)
+     VALUES ($1, 'event', $2, $3, $4, $5, 'active') RETURNING id`,
+    [userId, PRIORITY_WEIGHT[e.priority], e.date, e.name || '', e.sport || 'cycling']
+  );
+  return Number(rows[0].id);
+}
+
+async function updateGoalEvent(userId, id, e) {
+  const { rowCount } = await query(
+    `UPDATE goals SET weight = $3, target_date = $4, name = $5, sport = $6
+      WHERE id = $2 AND user_id = $1 AND goal_type = 'event' AND status = 'active'`,
+    [userId, id, PRIORITY_WEIGHT[e.priority], e.date, e.name || '', e.sport || 'cycling']
+  );
+  return rowCount > 0;
+}
+
+async function deleteGoalEvent(userId, id) {
+  const { rowCount } = await query(
+    `DELETE FROM goals WHERE id = $2 AND user_id = $1 AND goal_type = 'event'`,
+    [userId, id]
+  );
+  return rowCount > 0;
+}
+
+// Eenmalig: het legacy-event (users.goals.eventDate/eventName) wordt een
+// A-doel. users.goals.eventsMigrated voorkomt dat een later verwijderd doel bij
+// de volgende start terugkomt; eventDate zelf blijft staan als terugval.
+async function migrateGoalEvents() {
+  const { rows } = await query(
+    `SELECT id, goals FROM users
+      WHERE COALESCE((goals->>'eventsMigrated')::boolean, false) = false`
+  );
+  let migrated = 0;
+  for (const r of rows) {
+    const g = r.goals || {};
+    const date = typeof g.eventDate === 'string' ? g.eventDate.slice(0, 10) : '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      const { rows: existing } = await query(
+        `SELECT 1 FROM goals WHERE user_id = $1 AND goal_type = 'event' LIMIT 1`, [r.id]);
+      if (!existing.length) {
+        await insertGoalEvent(r.id, { priority: 'A', date, name: g.eventName || '', sport: 'cycling' });
+        migrated++;
+      }
+    }
+    await query(
+      `UPDATE users SET goals = COALESCE(goals, '{}'::jsonb) || '{"eventsMigrated": true}'::jsonb WHERE id = $1`,
+      [r.id]
+    );
+  }
+  _defaultUser = null;
+  return migrated;
+}
+
 async function upsertAvailabilitySlot(userId, slot) {
   await query(
     `INSERT INTO availability_slots
@@ -1411,6 +1488,7 @@ module.exports = {
   setPrescriptionStatus,
   upsertExerciseTemplate, getExerciseTemplates,
   insertGoal, getActiveGoals, setGoalStatus,
+  getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, migrateGoalEvents,
   upsertAvailabilitySlot, getAvailabilitySlots, deleteAvailabilitySlot, replaceAvailabilitySlotsForDate,
   upsertMesocycle, getMesocycles, getMesocycleForWeek,
   insertReview, getReviews,
