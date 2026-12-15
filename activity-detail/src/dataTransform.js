@@ -122,6 +122,7 @@ function pickExtras(api) {
     intervals: api.intervals?.bouts?.length ? api.intervals : null,
     splits: api.splits?.splits?.length ? api.splits : null,
     hrMeanMax: api.hrMeanMax?.length >= 2 ? api.hrMeanMax : null,
+    rideAnalysis: api.rideAnalysis ?? null,
     trend: api.trend ?? null,
     weekSoFar: api.context?.weekSoFar ?? null,
     prevId: api.prevId ?? null,
@@ -176,7 +177,7 @@ function transformRunResponse(api) {
     const pct = Math.round(Math.abs(runningDecoupling.decoupling) * 1000) / 10
     derived.push({
       v: `${pct}%`, l: 'KOPPELING',
-      sub: ok ? '✓ Goed (<5%)' : '⚠ Drift (>5%)',
+      sub: ok ? 'Goed (onder 5%)' : 'Drift (boven 5%)',
       good: ok, convention: true, conventionNote: CONV.dec,
     })
   }
@@ -260,8 +261,7 @@ function transformRunResponse(api) {
     impact,
     ai: null,
     aiLoading: false,
-    series: null, mmp: null, scatter: null, drift: null,
-    quadrant: null, wbal: null, planned: null, context: api.context ?? null,
+    series: null, mmp: null, wbal: null, planned: null, context: api.context ?? null,
     ...pickExtras(api),
   }
 }
@@ -332,7 +332,7 @@ export function transformApiResponse(api) {
     const pct = Math.round(Math.abs(aerobicDecoupling.decoupling) * 1000) / 10
     derived.push({
       v: `${pct}%`, l: 'KOPPELING',
-      sub: ok ? '✓ Goed (<5%)' : '⚠ Drift (>5%)',
+      sub: ok ? 'Goed (onder 5%)' : 'Drift (boven 5%)',
       good: ok, convention: true, conventionNote: CONV.dec,
     })
   }
@@ -426,42 +426,6 @@ export function transformApiResponse(api) {
     }
   }
 
-  // ── Scatter (vermogen–HR), drift (EF/segment), quadrant (cadans–vermogen) ──
-  let scatter = null, drift = null, quadrant = null
-  if (powerTimeline?.length && hrTimeline?.length) {
-    const hrMap = new Map(hrTimeline.map((p) => [p.t, p.hr]))
-    const aligned = powerTimeline
-      .map((p) => ({ t: p.t, w: p.w, hr: hrMap.get(p.t) ?? nearestHr(hrTimeline, p.t) }))
-      .filter((p) => p.hr != null && p.w > 0)
-
-    if (aligned.length > 10) {
-      const step = Math.ceil(aligned.length / 300)
-      scatter = aligned.filter((_, i) => i % step === 0).map((p) => ({ x: p.w, y: p.hr }))
-
-      const segs = 16
-      const segLen = Math.floor(aligned.length / segs)
-      if (segLen > 3) {
-        drift = []
-        for (let sgi = 0; sgi < segs; sgi++) {
-          const slice = aligned.slice(sgi * segLen, (sgi + 1) * segLen)
-          let sw = 0, sh = 0
-          for (const p of slice) { sw += p.w; sh += p.hr }
-          drift.push(Math.round((sw / slice.length) / (sh / slice.length) * 1000) / 1000)
-        }
-      }
-    }
-  }
-  if (powerTimeline?.length && cadenceTimeline?.length) {
-    const cadMap = new Map(cadenceTimeline.map((p) => [p.t, p.c]))
-    const aligned = powerTimeline
-      .map((p) => ({ w: p.w, c: cadMap.get(p.t) ?? nearestC(cadenceTimeline, p.t) }))
-      .filter((p) => p.c != null && p.c > 0 && p.w > 0)
-    if (aligned.length > 10) {
-      const step = Math.ceil(aligned.length / 300)
-      quadrant = aligned.filter((_, i) => i % step === 0).map((p) => ({ x: p.c, y: p.w }))
-    }
-  }
-
   // ── Cadans ────────────────────────────────────────────────────────────────
   let cadence = null
   if (avgCadence) {
@@ -526,7 +490,7 @@ export function transformApiResponse(api) {
     loadSource: a.tss_source ?? null,
     powerSource: a.power_source ?? null,
     context: api.context ?? null,
-    mmp, dist, scatter, drift, quadrant, cadence, wbal, planned,
+    mmp, dist, cadence, wbal, planned,
     ai: null,
     // Raw timelines for interactive components
     gpsTrackRaw: gpsTrack ?? null,
@@ -542,22 +506,3 @@ export function transformApiResponse(api) {
   }
 }
 
-function nearestHr(hrTimeline, t) {
-  let best = null, dist = Infinity
-  for (const p of hrTimeline) {
-    const d = Math.abs(p.t - t)
-    if (d < dist) { dist = d; best = p.hr }
-    if (p.t > t + 10) break
-  }
-  return dist <= 10 ? best : null
-}
-
-function nearestC(cadTimeline, t) {
-  let best = null, dist = Infinity
-  for (const p of cadTimeline) {
-    const d = Math.abs(p.t - t)
-    if (d < dist) { dist = d; best = p.c }
-    if (p.t > t + 10) break
-  }
-  return dist <= 10 ? best : null
-}

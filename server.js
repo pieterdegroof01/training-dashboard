@@ -11,14 +11,17 @@ const compression = require('compression');
 const crypto = require('crypto');
 const engine = require('./engine');
 const foodLog = require('./foodLog');
+const { activityLoads } = require('./activityFeed');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, updateCoachProposal, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo } = require('./planOverview');
 const coachReport = require('./coachReport');
+const coachChat = require('./coachChat');
+const coachApply = require('./coachApply');
 
 // ── Cache-busted index HTML ───────────────────────────────────────────────────
 const _fss = require('fs');
@@ -205,7 +208,7 @@ app.post('/api/waitlist', async (req, res) => {
     res.json({ ok: true });
   }
 });
-const TAB_ROUTES = ['week', 'activiteiten', 'voeding', 'coach', 'doelen', 'trends', 'instellingen'];
+const TAB_ROUTES = ['week', 'activiteiten', 'voeding', 'coach', 'doelen', 'voortgang', 'trends', 'instellingen'];
 TAB_ROUTES.forEach(slug => {
   app.get('/' + slug, (req, res) => res.type('html').send(INDEX_HTML));
 });
@@ -413,10 +416,15 @@ function buildHistorySummary(activities, settings) {
   activities.forEach(a => {
     const month = a.start_date?.substring(0, 7);
     if (!month) return;
-    if (!monthly[month]) monthly[month] = { count: 0, min: 0, km: 0, watts: [], types: {} };
+    if (!monthly[month]) monthly[month] = { count: 0, min: 0, km: 0, watts: [], types: {}, disc: { fiets: 0, loop: 0, kracht: 0, overig: 0 } };
     const m = monthly[month];
     m.count++;
     m.min += Math.round((a.moving_time || 0) / 60);
+    // Zelfde indeling als het volume per discipline in /api/charts/data.
+    const disc = (a.type === 'Ride' || a.type === 'VirtualRide') ? 'fiets'
+      : (a.type === 'Run' || a.type === 'TrailRun') ? 'loop'
+      : (a.type === 'WeightTraining' || a.type === 'Workout') ? 'kracht' : 'overig';
+    m.disc[disc] += (a.moving_time || 0) / 3600;
     m.km += (a.distance || 0) / 1000;
     m.types[a.type] = (m.types[a.type] || 0) + 1;
     const date = a.start_date?.split('T')[0] || '';
@@ -430,7 +438,8 @@ function buildHistorySummary(activities, settings) {
     totaal_uur: Math.round(m.min / 60 * 10) / 10,
     totaal_km: Math.round(m.km),
     gem_watt: m.watts.length ? Math.round(m.watts.reduce((a, b) => a + b) / m.watts.length) : null,
-    typen: m.types
+    typen: m.types,
+    uur_per_discipline: Object.fromEntries(Object.entries(m.disc).map(([k, v]) => [k, Math.round(v * 10) / 10]))
   }));
 
   const topWatt = activities
@@ -471,10 +480,27 @@ async function planInputs(user, dbSlots = null) {
   const rawSlots = dbSlots ?? await getAvailabilitySlots(user.id, monday, sunday);
   const slots = mergeAvailabilityView(rawSlots, user.week_availability || {}, monday, sunday);
   const athleteParams = await getAthleteParams(user.id);
+  const templatesById = await getExerciseTemplates(user.id);
   // C8: doelen met A/B/C-prioriteit uit de goals-tabel; de engine leest ze als
   // data.goalEvents (fase, taper, dagplafonds rond B- en C-doelen).
   const goalEvents = await getGoalEvents(user.id);
-  return { athleteParams, goalEvents, planWeeklyHours: slots.reduce((t, sl) => t + sl.minutes, 0) / 60 };
+  return { athleteParams, templatesById, goalEvents, planWeeklyHours: slots.reduce((t, sl) => t + sl.minutes, 0) / 60 };
+}
+
+// C5m: fietsplafond en vaste-sessieconflicten uit beenbelasting (Hevy-oefeningen,
+// RPE, starttijd). Eén plek die de invoer ophaalt; de engine rekent.
+async function legCeilingOutputs(userId, weekPlan, fixedSessions, hevyWorkouts = null) {
+  const [workouts, templatesById, goalEvents] = await Promise.all([
+    hevyWorkouts ? Promise.resolve(hevyWorkouts) : getHevyWorkouts(userId),
+    getExerciseTemplates(userId),
+    getGoalEvents(userId),
+  ]);
+  const nowMs = Date.now();
+  return {
+    // C8: dagplafonds rond doelen tellen mee (strengste wint).
+    cyclingCeilings: engine.cyclingCeilingsForPlan(weekPlan || {}, { hevyWorkouts: workouts, templatesById, nowMs, goalEvents }),
+    fixedConflicts:  fixedSessionConflicts(fixedSessions, engine.legLoadHistory(workouts, templatesById), nowMs),
+  };
 }
 
 function calcZoneBreakdown(timeArr, wattsArr, ftp) {
@@ -969,7 +995,9 @@ async function adjustCurrentWeek(data, state) {
   if (tssSurplus)  activeSignals.push(`tssSurplus: "Weekload +${Math.round(tssDeviation * 100)}% boven target: surplus zonder herstel geeft geen extra adaptatie"`);
   if (tidRisk)     activeSignals.push(`tidRisk: "High-zone ${Math.round(weekHighPct * 100)}% vs gepland ${Math.round(plannedHighPct * 100)}%: herstelcapaciteit aangetast"`);
 
-  const ceilings = engine.cyclingCeilingsForPlan(data.weekPlan, remainingDays, goalEventsForAI);
+  const ceilings = engine.cyclingCeilingsForPlan(data.weekPlan, {
+    hevyWorkouts: data.hevyWorkouts || [], templatesById: data.templatesById || {}, dates: remainingDays,
+    goalEvents: goalEventsForAI });
   const remainingDaysInfo = remainingDays.map(date => {
     const avail    = weekAvailability[date] || {};
     return { date, maxDuration: avail.maxDuration || 90, maxZone: ceilings[date].maxZone };
@@ -1119,8 +1147,13 @@ app.get('/api/strava/activities', async (req, res) => {
     // Volledige set uit de DB; het tijdvenster (21d/90d/alles) wordt client-side gekozen en
     // symmetrisch over Strava en Hevy toegepast. Streams gaan niet mee: de feed gebruikt ze niet
     // en het houdt de payload klein. De detailpagina laadt streams apart via /api/activity/:id/detail.
+    // Belasting per activiteit (etl + tssSource) voor de feed, dezelfde rekenweg als de PMC.
     const light = await getActivitiesLite(userId);
-    res.json(light);
+    const loads = activityLoads(light, user.settings || {});
+    res.json(light.map(a => {
+      const l = loads.get(a.id);
+      return l ? { ...a, etl: l.etl, tssSource: l.tssSource } : a;
+    }));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -1190,6 +1223,7 @@ app.post('/api/strava/sync-all', async (req, res) => {
     try { await reconcilePrescriptions(data, syncState, userId); } catch(e) { console.warn('reconcile (sync):', e.message); }
 
     res.json({ total: allActivities.length, new: newActs?.length || 0, lastSync: newSettings.lastSync, calibration });
+    processThresholdPeaksBacklog().catch(e => console.warn('Drempelpieken (sync):', e.message));
   } catch (err) {
     console.error('Sync-all fout:', err.message, err.stack);
     res.status(500).json({ error: err.message });
@@ -1302,6 +1336,91 @@ app.post('/api/strava/mmp-batch', async (req, res) => {
   }
 });
 
+// ── Drempelpieken (LTHR/drempeltempo) ────────────────────────────────────────
+// Per activiteit één Strava-streamcall; engine.computeThresholdPeaks rekent de
+// piekvensters uit en die worden opgeslagen in activities.threshold_peaks.
+// Canon: docs/PeakForm_Trainingstheorie.md, "Drempelsuggesties uit trainingsdata".
+const THRESHOLD_BACKFILL_DAYS = 60;
+let thresholdBacklogRunning = false;
+
+function needsThresholdPeaks(a, cutoff) {
+  const isRide = a.type === 'Ride' || a.type === 'VirtualRide';
+  const isRoadRun = a.type === 'Run' && a.sport_type !== 'TrailRun' && !a.trainer;
+  if (!isRide && !isRoadRun) return false;
+  if ((a.moving_time || 0) < 1200) return false;
+  if (isRide && !a.has_heartrate) return false;
+  if (!a.start_date || new Date(a.start_date) < cutoff) return false;
+  return !(a.thresholdPeaks && a.thresholdPeaks.v === engine.THRESHOLD_PEAKS_VERSION);
+}
+
+async function computeThresholdPeaksForActivity(userId, act, token, hrMax) {
+  const id = String(act.id);
+  try {
+    const resp = await axios.get(
+      `https://www.strava.com/api/v3/activities/${id}/streams?keys=time,heartrate,watts,distance,altitude,grade_smooth,latlng&key_by_type=true&series_type=time`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    const peaks = engine.computeThresholdPeaks(resp.data || {}, {
+      type: act.type, sport_type: act.sport_type, trainer: act.trainer, hrMax,
+    }) || { v: engine.THRESHOLD_PEAKS_VERSION, hr20: null, hr60: null, pace45: null };
+    await upsertActivityThresholdPeaks(userId, id, peaks);
+    return true;
+  } catch (e) {
+    if (e.response?.status === 429) {
+      const rl = new Error('Strava rate limit bereikt');
+      rl.rateLimited = true;
+      throw rl;
+    }
+    if (e.response?.status === 404) {
+      await upsertActivityThresholdPeaks(userId, id, { v: engine.THRESHOLD_PEAKS_VERSION, hr20: null, hr60: null, pace45: null });
+      return false;
+    }
+    console.warn(`Drempelpieken mislukt (${id}):`, e.message);
+    return false;
+  }
+}
+
+// Verwerkt openstaande activiteiten uit de laatste 60 dagen, nieuwste eerst.
+// Stopt bij een rate limit; de volgende sync gaat verder.
+async function processThresholdPeaksBacklog(limit = 60) {
+  if (thresholdBacklogRunning) return { processed: 0, remaining: null, busy: true };
+  thresholdBacklogRunning = true;
+  try {
+    const user = await getDefaultUser();
+    const userId = user.id;
+    const hrMax = user.settings?.hrMax || engine.DEFAULT_HR_MAX;
+    const cutoff = new Date(Date.now() - THRESHOLD_BACKFILL_DAYS * 86400000);
+    const acts = await getActivitiesLite(userId);
+    const todo = acts.filter(a => needsThresholdPeaks(a, cutoff))
+      .sort((a, b) => new Date(b.start_date) - new Date(a.start_date));
+    if (!todo.length) return { processed: 0, remaining: 0, rateLimited: false };
+    const token = await getStravaToken();
+    let processed = 0, rateLimited = false;
+    const batch = todo.slice(0, limit);
+    for (let i = 0; i < batch.length; i++) {
+      try {
+        if (await computeThresholdPeaksForActivity(userId, batch[i], token, hrMax)) processed++;
+      } catch (e) {
+        if (e.rateLimited) { rateLimited = true; break; }
+      }
+      if (i < batch.length - 1) await new Promise(r => setTimeout(r, 150));
+    }
+    return { processed, remaining: todo.length - processed, rateLimited };
+  } finally {
+    thresholdBacklogRunning = false;
+  }
+}
+
+app.post('/api/strava/threshold-batch', async (req, res) => {
+  try {
+    const limit = Math.min(parseInt(req.body?.limit) || 30, 60);
+    res.json(await processThresholdPeaksBacklog(limit));
+  } catch (err) {
+    console.error('Drempelpieken batch fout:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 const MMP_DURATIONS = [5,10,30,60,120,300,600,1200,1800,3600];
 
 app.get('/api/charts/power-trends', async (req, res) => {
@@ -1324,9 +1443,9 @@ app.get('/api/charts/power-trends', async (req, res) => {
       if (d && (minMs === null || d < minMs)) minMs = d;
     }
 
-    // FTP-verloop: wekelijks sampelen van de rolling FTP over een 90-daags venster
-    // (bewust breder dan de systeembrede default van 60 die de PMC/ETL voedt; hier
-    // enkel voor een gladdere trendlijn). rollingFtp levert naast de FTP ook de
+    // FTP-verloop: wekelijks sampelen van de rolling FTP over hetzelfde 60-daagse
+    // venster als ftpInfo en ftpForDate, zodat het laatste punt van de lijn gelijk
+    // is aan de FTP in de kerncijfers (Voortgang, Instellingen). rollingFtp levert naast de FTP ook de
     // bepalende rit (best), zodat de grafiek naar die activiteit kan navigeren.
     // W/kg = FTP gedeeld door het gewicht op (of dichtst bij) de sampledatum,
     // pure lookup met 120-daagse tolerantie, identiek aan het power-profiel-endpoint.
@@ -1346,7 +1465,7 @@ app.get('/api/charts/power-trends', async (req, res) => {
 
     const ftpSeries = [];
     const pushFtp = (dateStr) => {
-      const r = engine.rollingFtp(activities, settings, dateStr, 90);
+      const r = engine.rollingFtp(activities, settings, dateStr, 60);
       const w = weightAt(dateStr);
       const ftpVal = r?.ftp || ftp;
       ftpSeries.push({
@@ -1373,7 +1492,7 @@ app.get('/api/charts/power-trends', async (req, res) => {
     const mmpEntries = activities.map(a => a.mmp).filter(Boolean);
     const cpSeries = [];
     if (minMs !== null && mmpEntries.length) {
-      for (let t = minMs; t <= now; t += 30 * DAY) {
+      const pushCp = (t) => {
         const model = engine.computeCriticalPower(mmpEntries, ftp, { now: t, windowDays: 90 });
         const real = model && model.source !== 'prior';
         cpSeries.push({
@@ -1383,7 +1502,11 @@ app.get('/api/charts/power-trends', async (req, res) => {
           source: model ? model.source : 'none',
           nPoints: model ? model.nPoints : 0,
         });
-      }
+      };
+      let lastT = null;
+      for (let t = minMs; t <= now; t += 30 * DAY) { pushCp(t); lastT = t; }
+      // Laatste punt op vandaag, zodat de actuele CP niet tot 30 dagen oud is.
+      if (lastT !== null && now - lastT >= DAY) pushCp(now);
     }
 
     const _payload = { ftpSeries, cpSeries };
@@ -2162,7 +2285,7 @@ function buildActivityExtras(result, stravaId, activities, settings) {
   if (!act) return {};
   const isRun = act.type === 'Run' || act.type === 'TrailRun';
   const sport = isRun ? 'run' : 'ride';
-  const lthr = settings?.lthr || null;
+  const lthr = engine.lthrFor(settings, sport);
   const ftp = result.ftp || settings?.ftp || null;
   const tl = {
     powerTimeline: result.powerTimeline, hrTimeline: result.hrTimeline,
@@ -2186,6 +2309,12 @@ function buildActivityExtras(result, stravaId, activities, settings) {
     // (wind, helling, groep). Daar telt alleen de werkblokdetectie.
     splits: isRun ? engine.computeDistanceSplits(tl, 1, { lthr }) : null,
     hrMeanMax: powerMeasured ? null : engine.computeMeanMaxCurve(result.hrTimeline, 'hr'),
+    // Vermogen tegen hartslag en EF-verloop alleen met gemeten vermogen (canon: geen EF zonder vermogensmeter).
+    rideAnalysis: isRun ? null : engine.computeRideAnalysis({
+      powerTimeline: powerMeasured ? result.powerTimeline : null,
+      hrTimeline: powerMeasured ? result.hrTimeline : null,
+      cadenceTimeline: result.cadenceTimeline,
+    }),
     trend: engine.activityTrendContext(act, activities, settings),
     ...engine.adjacentActivities(act, activities),
   };
@@ -2729,32 +2858,8 @@ app.get('/api/sleep/today', async (req, res) => {
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
-app.post('/api/nutrition', async (req, res) => {
-  try {
-    const { date, nutr } = req.body || {};
-    if (!date || typeof nutr !== 'object' || nutr === null) return res.status(400).json({ error: 'date en nutr (object) vereist' });
-    const user = await getDefaultUser();
-    await upsertNutrition(user.id, date, nutr);
-    res.json({ ok: true });
-  } catch(err) { res.status(500).json({ error: err.message }); }
-});
-
-app.post('/api/nutrition/parse-screenshot', upload.single('screenshot'), async (req, res) => {
-  try {
-    if (!req.file) return res.status(400).json({ error: 'Geen afbeelding ontvangen' });
-    if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
-    const base64 = req.file.buffer.toString('base64');
-    const resp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 200,
-      messages: [{ role: 'user', content: [
-        { type: 'image', source: { type: 'base64', media_type: req.file.mimetype, data: base64 } },
-        { type: 'text', text: 'Screenshot van voedingsapp. Extraheer totale dagwaarden. Antwoord ALLEEN met JSON: {"kcal": 2100, "protein": 165, "carbs": 220, "fat": 65}' }
-      ]}]
-    }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } });
-    const text = anthropicText(resp.data).trim().replace(/```json|```/g, '').trim();
-    res.json(JSON.parse(text));
-  } catch (err) { res.status(500).json({ error: 'Verwerking mislukt: ' + err.message }); }
-});
+// Handmatige dagtotalen (POST /api/nutrition) en de screenshot-parser zijn weg
+// (M7): voedingswaarden komen alleen uit voedingsregels, product maal hoeveelheid.
 
 // ── Gedeelde gewicht CSV-parser (Garmin Connect NL + platte formaten) ─────────
 
@@ -2953,9 +3058,9 @@ app.post('/api/weight/import', upload.single('csvfile'), async (req, res) => {
 async function loadCoachContext() {
   const user = await getDefaultUser();
   const userId = user.id;
-  const [activities, hevyWorkouts, weight, nutrition, sleep, goalEvents] = await Promise.all([
+  const [activities, hevyWorkouts, weight, nutrition, sleep, templatesById, goalEvents] = await Promise.all([
     getActivitiesLite(userId), getHevyWorkouts(userId), getWeightMap(userId), getNutrition(userId), getSleep(userId),
-    getGoalEvents(userId),
+    getExerciseTemplates(userId), getGoalEvents(userId),
   ]);
   const settings = user.settings || {};
   const weekPlan = user.week_plan || {};
@@ -2974,7 +3079,7 @@ async function loadCoachContext() {
     lastActivity: lastActivity ? { id: lastActivity.id, type: lastActivity.type, start_date: lastActivity.start_date } : null,
     lastHevyDate, alerts: settings.alerts,
   });
-  return { user, activities, hevyWorkouts, weight, nutrition, settings, weekPlan, state, monday, sunday, today, lastActivity, fp };
+  return { user, activities, hevyWorkouts, templatesById, goalEvents, weight, nutrition, settings, weekPlan, state, monday, sunday, today, lastActivity, fp };
 }
 
 function buildCoachPrompt(ctx, note, athlete) {
@@ -3140,6 +3245,273 @@ app.post('/api/coach/report', async (req, res) => {
   }
 });
 
+// ── Coachgesprek (M6b) ───────────────────────────────────────────────────────
+// Een gesprek onder het weekrapport. De coach krijgt de engine-staat als
+// context, optioneel een activiteit als onderwerp, en kan via één tool een
+// schemawijziging voorstellen uit een vaste actielijst (coachChat.PROPOSAL_TOOL).
+// De server valideert dat voorstel tegen het weekplan; toepassen is M6c.
+
+// Berekende feiten van één activiteit, uit de engine (geen AI-schatting).
+function coachActivityFacts(a, activities, settings, aiInsights) {
+  const date = String(a.start_date || '').slice(0, 10);
+  const unreliable = engine.isUnreliablePower(date, settings);
+  const ftp = engine.ftpForDate(activities, settings, date);
+  const zone = engine.activityZoneClassification({ ...a, _unreliablePower: unreliable }, ftp, settings.hrMax || 197, settings);
+  const etl = engine.computeETLForActivity({ ...a, _unreliablePower: unreliable }, settings).etl;
+  const facts = {
+    datum: date, type: a.type, naam: a.name || null,
+    afstand_km: a.distance ? +(a.distance / 1000).toFixed(1) : null,
+    duur_min: a.moving_time ? Math.round(a.moving_time / 60) : null,
+    hoogtemeters: a.total_elevation_gain || null,
+    gem_watt: a.average_watts && !unreliable ? Math.round(a.average_watts) : null,
+    NP: a.weighted_average_watts && !unreliable ? Math.round(a.weighted_average_watts) : null,
+    vermogen_betrouwbaar: !unreliable,
+    gem_hr: a.average_heartrate ? Math.round(a.average_heartrate) : null,
+    max_hr: a.max_heartrate ? Math.round(a.max_heartrate) : null,
+    zone: zone.zone || null, IF: zone.IF || null, ftp_op_die_dag: ftp || null,
+    belasting_etl: etl ? Math.round(etl) : null,
+  };
+  const analysis = aiInsights?.['activity_v9_' + a.id];
+  return { facts, analysis: analysis?.text || null };
+}
+
+function buildCoachChatSystem(ctx, topic, topicFacts, athlete) {
+  const { user, settings, weekPlan, state, today } = ctx;
+  const em = state.enduranceMetrics || {}, sm = state.strengthMetrics;
+  const goals = user.goals || {};
+  const ns = state.nutritionSummary || {};
+  const dist = coachReport.distributionOverWeeks(state.zoneBreakdown, engine.classifyTrainingModel, 8);
+  const adj = coachReport.weekAdjustments(state.adaptivePlan, today, ctx.sunday);
+  const end = addDaysISO(today, coachChat.HORIZON_DAYS);
+  const ceilings = engine.cyclingCeilingsForPlan(weekPlan, { hevyWorkouts: ctx.hevyWorkouts || [], templatesById: ctx.templatesById || {},
+    goalEvents: ctx.goalEvents || [], dates: Object.keys(weekPlan).filter(d => d >= today && d <= end).sort() });
+  const ceilingTxt = Object.entries(ceilings).filter(([, c]) => c.maxZone < 5).map(([d, c]) => `${d}: max Z${c.maxZone} (${c.label})`).join(', ');
+  const report = user.ai_insights?.coach_report?.report;
+  const opt = state.personalModel?.optimalTSB || { min: -10, max: 5 };
+  const dn = new Date(today + 'T12:00:00Z').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+  return `Je bent de vaste personal trainer van ${athlete?.firstname || 'Pieter'}, een time-crunched hybride atleet (fietsen, hardlopen, kracht) in een cut. Je kent de atleet en de data. Je schrijft zoals een goede trainer in een berichtje: warm maar direct, in je-vorm, Nederlands.
+
+HOE JE ANTWOORDT
+- Kort: twee tot vijf zinnen. Begin met het antwoord of je oordeel, daarna in één zin het waarom (mechanisme). Geen opsommingen, kopjes, markdown of emoji.
+- Gebruik alleen getallen uit de context hieronder; zet ze tussen [[ en ]], bijv. [[TSB −14]]. Reken of schat niets zelf (geen TSS, watt, zones, CTL). Staat iets niet in de context, zeg dat eerlijk.
+- Mis je subjectieve informatie die je antwoord verandert (hoe voelden de benen, slaap, pijn, tijd), stel dan precies één gerichte vraag terug in plaats van te gokken.
+- Meldt de atleet pijn of een blessure: neem het serieus, vraag waar en hoe erg, en verwijs bij scherpe of aanhoudende pijn naar een fysiotherapeut of arts.
+- Raakt de vraag of situatie het schema (minder tijd, moe, ziek, pijn, een sessie zwaarder of lichter), stel dan een concrete wijziging voor met de tool ${coachChat.PROPOSAL_TOOL.name} en zeg in je tekst kort wat je voorstelt; de atleet beslist zelf met Toepassen of Niet doen. Doe niet alsof iets al is aangepast.
+- Kies alleen uit de acties van de tool: verplaatsen, inkorten, intensiteit_verlagen, schrappen, beschikbaarheid. Verwijs naar sessies met datum en het nummer tussen [ ] uit het weekplan. Plan niets zwaarders dan het fietsplafond na een beendag en zet kracht vóór duur op dezelfde dag.
+- ATL, CTL en TSB gaan alleen over duurtraining; kracht beoordeel je apart.
+
+WETENSCHAPPELIJK KADER (canon: docs/PeakForm_Trainingstheorie.md)
+Banister: TSB = CTL − ATL. ACWR optimaal 0,8–1,3 (Gabbett 2016), boven 1,5 verhoogd blessurerisico. Monotony boven 2,0 = te weinig variatie (Foster 1998). Gepolariseerd ~80% laag (Seiler 2010). Concurrent training: duurvolume is de sterkste interferentiebron (Wilson 2012), kracht vóór duur met minimaal 6 uur herstel. Cut: eiwit 2,3–3,1 g/kg (Helms 2014).
+
+VANDAAG: ${dn} (${today})
+
+BEREKEND DOOR DE ENGINE
+- Readiness ${state.readiness?.total ?? '–'}/100 (${state.readiness?.interpretation || '–'})
+- Duur: ATL ${em.atl ?? '–'} · CTL ${em.ctl ?? '–'} · TSB ${em.tsb ?? '–'} (persoonlijk optimum ${opt.min} tot ${opt.max}) · ACWR ${em.acwr ?? '–'} (${coachReport.acwrStatus(em.acwr, settings.alerts) || 'onbekend'}) · monotony ${em.monotony ?? '–'} · ETL 7 dagen ${em.weeklyLoad ?? '–'}
+- Overreaching: ${state.overreaching?.level || 'none'}${state.overreaching?.flags?.length ? ' (' + state.overreaching.flags.join('; ') + ')' : ''}
+- Plateaus: ${(state.plateaus || []).length ? state.plateaus.map(p => p.domain + (p.exercise ? ' ' + p.exercise : '') + ': ' + p.detail).join('; ') : 'geen'}
+- Verdeling 8 weken: ${dist ? `${dist.lowPct}% laag / ${dist.midPct}% midden / ${dist.highPct}% hoog (${dist.model})` : 'onvoldoende data'}
+- Rolling FTP: ${state.ftpInfo ? state.ftpInfo.ftp + ' W' : 'onbekend'}
+- Kracht: ${sm ? `volume load deze week ${sm.weeklyLoad} (4 wk gem. ${sm.avgWeeklyLoad4w}), ${sm.daysSinceLastSession} dagen sinds laatste sessie` : 'geen Hevy-data'}
+- Voeding 7 dagen: ${ns.daysLogged ? `${ns.avgKcal} kcal/dag, ${ns.avgProtein} g eiwit (${ns.proteinPerKg ?? '–'} g/kg), ${ns.daysLogged} dagen gelogd` : 'niet gelogd'}
+- Gewicht: ${state.currentWeight ?? 'onbekend'} kg, doel ${goals.weightTarget || 'geen'}
+- Doel: ${goals.primary || 'geen'}${goals.timeline ? ' (' + goals.timeline + ')' : ''}
+
+WEEKPLAN (vandaag t/m ${end}, sessienummers tussen [ ])
+${coachChat.planForPrompt(weekPlan, today) || 'Geen sessies gepland.'}
+Fietsplafond na beendag (engine): ${ceilingTxt || 'geen beperking'}
+Aanpassingen van de engine deze week: ${adj.length ? adj.map(a => `${a.date} ${a.title || a.type}: ${a.suggestion}`).join('; ') : 'geen'}
+
+WEEKRAPPORT DAT DE ATLEET AL HEEFT GELEZEN
+${report ? report.prioriteit + '\n' + report.secties.map(x => x.titel + ': ' + x.samenvatting).join('\n') : 'Nog geen rapport.'}
+${topic ? `
+ONDERWERP VAN HET GESPREK: ${topic.label}
+Berekende waarden van deze activiteit: ${JSON.stringify(topicFacts?.facts || {})}
+${topicFacts?.analysis ? 'Eerdere korte analyse op de activiteitpagina: ' + topicFacts.analysis : ''}
+Begin bij deze activiteit, tenzij de atleet iets anders vraagt.` : ''}`;
+}
+
+function coachTopicFor(ctx, activityId) {
+  const id = Number(activityId);
+  if (!Number.isFinite(id) || id <= 0) return { topic: null, facts: null };
+  const a = ctx.activities.find(x => Number(x.id) === id);
+  if (!a) return { topic: null, facts: null };
+  const facts = coachActivityFacts(a, ctx.activities, ctx.settings, ctx.user.ai_insights);
+  const before = ctx.state.enduranceMetrics?.history?.[addDaysISO(facts.facts.datum, -1)]?.tsb;
+  facts.facts.tsb_dag_ervoor = Number.isFinite(Number(before)) && before !== null ? Number(before) : null;
+  return { topic: coachChat.activityTopic(a), facts };
+}
+
+function coachWeekStartTs(mondayISO) {
+  return new Date(mondayISO + 'T00:00:00').toISOString();
+}
+
+app.get('/api/coach/chat', async (req, res) => {
+  try {
+    const ctx = await loadCoachContext();
+    const { topic } = coachTopicFor(ctx, req.query.activity);
+    const messages = await getCoachMessages(ctx.user.id, { since: coachWeekStartTs(ctx.monday), limit: 100 });
+    res.json({
+      messages, topic,
+      starters: coachChat.buildStarters({
+        state: ctx.state, activity: topic,
+        adjustments: coachReport.weekAdjustments(ctx.state.adaptivePlan, ctx.today, ctx.sunday),
+        acwrStatus: coachReport.acwrStatus(ctx.state.enduranceMetrics?.acwr, ctx.settings.alerts),
+      }),
+      actions: coachChat.ACTIONS,
+      hasApiKey: !!process.env.ANTHROPIC_API_KEY,
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/coach/chat', async (req, res) => {
+  try {
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
+    const message = String(req.body?.message || '').trim().slice(0, 2000);
+    if (!message) return res.status(400).json({ error: 'Leeg bericht' });
+    const ctx = await loadCoachContext();
+    const { topic, facts } = coachTopicFor(ctx, req.body?.activityId);
+    const history = await getCoachMessages(ctx.user.id, { limit: 20 });
+    const userMsg = await insertCoachMessage(ctx.user.id, {
+      role: 'user', content: message, activity_id: topic?.id ?? null, activity_label: topic?.label ?? null,
+    });
+    const messages = coachChat.historyToMessages([...history, userMsg], 21);
+    const resp = await axios.post('https://api.anthropic.com/v1/messages', {
+      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 1200,
+      system: buildCoachChatSystem(ctx, topic, facts, req.body?.athlete),
+      tools: [coachChat.PROPOSAL_TOOL],
+      messages,
+    }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } });
+    const { text, toolInput } = coachChat.parseChatResponse(resp.data);
+    let proposal = null, rejected = [];
+    if (toolInput) ({ proposal, rejected } = coachChat.validateProposal(toolInput, { weekPlan: ctx.weekPlan, todayISO: ctx.today }));
+    if (rejected.length) console.warn('coach chat: voorstel deels afgewezen', JSON.stringify(rejected));
+    let content = text;
+    if (!content) content = proposal ? 'Dit stel ik voor:' : 'Daar heb ik geen goed antwoord op. Kun je je vraag anders stellen?';
+    if (toolInput && !proposal) content += (content ? '\n\n' : '') + 'Mijn voorstel paste niet op je huidige weekplan, dus ik laat je schema zoals het is.';
+    const coachMsg = await insertCoachMessage(ctx.user.id, { role: 'assistant', content, proposal });
+    res.json({ messages: [userMsg, coachMsg], rejected });
+  } catch (err) {
+    console.error('coach chat error:', err.response?.data || err.message);
+    res.status(500).json({ error: 'De coach kon niet antwoorden: ' + (err.response?.data?.error?.message || err.message) });
+  }
+});
+
+// Besluit op een voorstelkaart (M6c). "afwijzen" zet de status op afgewezen.
+// "toepassen" laadt de verse user, toetst elke wijziging tegen de momentopname
+// (wijkt die af, dan 409 met uitleg en verandert er niets), laat coachApply de
+// sessies met de plannerbouwers opnieuw opbouwen en het fietsplafond uit de
+// engine bewaken, en schrijft weekplan en beschikbaarheid weg. "ongedaan"
+// zet de geraakte dagen terug zolang ze sinds het toepassen niet veranderden.
+const COACH_PLAN_PAGES = ['vandaag', 'integratie', 'activiteiten', 'voeding', 'week', 'weekplanning', 'trends', 'voorspelling'];
+
+async function saveAvailabilityDay(userId, date, slots) {
+  const toStore = slots.map(s => ({ ...s, source: 'concrete' }));
+  await replaceAvailabilitySlotsForDate(userId, date, toStore);
+  // Zelfde dubbelschrijf-brug als POST /api/availability-slots.
+  const fresh = await getDefaultUser();
+  const wa = { ...(fresh.week_availability || {}) };
+  const mirror = slotsToLegacyDay(toStore);
+  if (mirror !== null) wa[date] = mirror; else delete wa[date];
+  await saveUserFields(userId, { week_availability: wa });
+}
+
+async function availabilityByDate(user, dates) {
+  if (!dates.length) return {};
+  const sorted = [...dates].sort();
+  const from = sorted[0], to = sorted[sorted.length - 1];
+  const view = mergeAvailabilityView(await getAvailabilitySlots(user.id, from, to), user.week_availability || {}, from, to);
+  const out = {};
+  for (const d of dates) out[d] = view.filter(s => s.slot_date === d).map(s => ({ minutes: s.minutes, modalities: s.modalities, time_of_day: s.time_of_day ?? null }));
+  return out;
+}
+
+async function writeCoachPlan(userId, weekPlan) {
+  const fresh = await getDefaultUser();
+  const insights = { ...(fresh.ai_insights || {}) };
+  COACH_PLAN_PAGES.forEach(k => { delete insights[k]; });
+  await saveUserFields(userId, { week_plan: weekPlan, ai_insights: insights });
+}
+
+app.post('/api/coach/proposal/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
+    const besluit = req.body?.besluit;
+    if (!['toepassen', 'afwijzen', 'ongedaan'].includes(besluit)) return res.status(400).json({ error: 'besluit moet toepassen, afwijzen of ongedaan zijn' });
+    const user = await getDefaultUser();
+    const msg = await getCoachMessage(user.id, id);
+    if (!msg || !msg.proposal) return res.status(404).json({ error: 'voorstel niet gevonden' });
+    const p = msg.proposal;
+    const todayISO = getISOWeekBounds().today;
+
+    if (besluit === 'ongedaan') {
+      if (p.status !== 'toegepast' || !p.toepassing) return res.status(409).json({ error: 'Alleen een toegepast voorstel kan ongedaan worden gemaakt.', message: msg });
+      const fresh = await getDefaultUser();
+      const undo = coachApply.undoApplication(fresh.week_plan || {}, p.toepassing, { todayISO });
+      if (undo.conflicts) {
+        return res.status(409).json({ error: 'Ongedaan maken kan niet meer: ' + undo.conflicts.map(c => c.reden).join(' ') + ' Pas het zo nodig aan in Week.', conflicts: undo.conflicts, message: msg });
+      }
+      const updated = await updateCoachProposal(user.id, id, 'toegepast', { ...p, status: 'teruggedraaid', teruggedraaid_op: new Date().toISOString() });
+      if (!updated) return res.status(409).json({ error: 'Voorstel is intussen al gewijzigd.' });
+      await writeCoachPlan(user.id, undo.weekPlan);
+      for (const [date, slots] of Object.entries(p.toepassing.beschikbaarheid_voor || {})) {
+        if (date >= todayISO) await saveAvailabilityDay(user.id, date, slots);
+      }
+      const legs = await legCeilingOutputs(user.id, undo.weekPlan, fresh.patterns || []);
+      return res.json({ message: updated, weekPlan: undo.weekPlan, cyclingCeilings: legs.cyclingCeilings });
+    }
+
+    if (p.status !== 'open') return res.status(409).json({ error: 'voorstel is al ' + p.status, message: msg });
+
+    if (besluit === 'afwijzen') {
+      const updated = await setCoachProposalStatus(user.id, id, 'afgewezen');
+      if (!updated) return res.status(409).json({ error: 'voorstel is al beslist' });
+      return res.json({ message: updated });
+    }
+
+    // Toepassen. Ankers zoals runWeekplanGeneration ze leest; de verse user
+    // direct ervoor levert het weekplan waartegen getoetst wordt.
+    const ctx = await loadCoachContext();
+    const fresh = await getDefaultUser();
+    const availDates = p.wijzigingen.filter(w => w.actie === 'beschikbaarheid').map(w => w.datum);
+    const slotsByDate = await availabilityByDate(fresh, availDates);
+    const result = coachApply.applyProposal(fresh.week_plan || {}, p, {
+      todayISO,
+      ftp: ctx.state.ftpInfo?.ftp || ctx.settings.ftp || 280,
+      thresholdPace: ctx.settings.thresholdPace,
+      messageId: id,
+      slotsByDate,
+      nowMs: Date.now(),
+      hevyWorkouts: ctx.hevyWorkouts,
+      templatesById: ctx.templatesById,
+    });
+    if (result.conflicts) {
+      return res.status(409).json({
+        error: 'Toepassen kan niet: ' + result.conflicts.map(c => c.reden).join(' ') + ' Vraag de coach om een nieuw voorstel.',
+        conflicts: result.conflicts, message: msg,
+      });
+    }
+    const toepassing = {
+      op: new Date().toISOString(),
+      voor: result.before, na: result.after, notities: result.notes,
+      beschikbaarheid_voor: Object.fromEntries(Object.keys(result.slots).map(d => [d, slotsByDate[d] || []])),
+    };
+    const updated = await updateCoachProposal(user.id, id, 'open', { ...p, status: 'toegepast', toepassing });
+    if (!updated) return res.status(409).json({ error: 'voorstel is al beslist' });
+    try {
+      await writeCoachPlan(user.id, result.weekPlan);
+      for (const [date, slots] of Object.entries(result.slots)) await saveAvailabilityDay(user.id, date, slots);
+    } catch (e) {
+      await updateCoachProposal(user.id, id, 'toegepast', p).catch(() => {});
+      throw e;
+    }
+    const legs = await legCeilingOutputs(user.id, result.weekPlan, fresh.patterns || [], ctx.hevyWorkouts);
+    res.json({ message: updated, notes: result.notes, weekPlan: result.weekPlan, cyclingCeilings: legs.cyclingCeilings });
+  } catch (err) { console.error('coach proposal error:', err.message); res.status(500).json({ error: err.message }); }
+});
+
 // ── State endpoints ───────────────────────────────────────────────────────────
 
 app.get('/api/state/full', async (req, res) => {
@@ -3206,7 +3578,7 @@ app.get('/api/state/full', async (req, res) => {
       // sport en de max hartslag waarmee de engine terugvalt. De frontend rekent
       // ze niet zelf uit.
       thresholds: {
-        hrZoneBounds: { ride: engine.hrZoneBounds(settings.lthr, 'ride'), run: engine.hrZoneBounds(settings.lthr, 'run') },
+        hrZoneBounds: { ride: engine.hrZoneBounds(settings.lthr, 'ride'), run: engine.hrZoneBounds(settings.lthrRun, 'run') },
         hrMax: settings.hrMax || engine.DEFAULT_HR_MAX,
         hrMaxIsDefault: !settings.hrMax,
       },
@@ -3226,7 +3598,8 @@ app.get('/api/state/load-series', async (req, res) => {
     const settings = user.settings || {};
     const { enduranceDailyETL } = engine.buildDailyETLSeries(allActivities, hevyWorkouts, settings);
     const m = engine.computeLoadMetrics(enduranceDailyETL);
-    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 180);
+    const days = Math.min(Math.max(parseInt(req.query.days) || 180, 7), 9999);
+    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - days);
     const series = Object.entries(m.history)
       .filter(([d]) => new Date(d) >= cutoff)
       .sort((a, b) => a[0].localeCompare(b[0]))
@@ -3258,14 +3631,15 @@ app.get('/api/data', async (req, res) => {
       getHevyWorkouts(userId),
       getGoalEvents(userId),
     ]);
+    const legs = await legCeilingOutputs(userId, user.week_plan || {}, user.patterns, hevyWorkouts);
     res.json({
       goals:            user.goals            || {},
       goalEvents,
       patterns:         normalizeFixedSessions(user.patterns),
-      fixedConflicts:   fixedSessionConflicts(user.patterns),
+      fixedConflicts:   legs.fixedConflicts,
       settings:         user.settings         || {},
       weekPlan:         user.week_plan         || {},
-      cyclingCeilings:  engine.cyclingCeilingsForPlan(user.week_plan || {}, null, goalEvents),
+      cyclingCeilings:  legs.cyclingCeilings,
       aiInsights:       user.ai_insights       || {},
       weekAvailability: user.week_availability || {},
       calibration:      user.calibration       || { factor: 1.0, count: 0, reliable: false },
@@ -3298,6 +3672,17 @@ app.post('/api/data', async (req, res) => {
         body.settings.thresholdPace = n;
       }
     }
+    // LTHR fiets (lthr) en loop (lthrRun) zijn aparte ankers (canon: niet uitwisselbaar).
+    for (const key of ['lthr', 'lthrRun']) {
+      if (!body.settings || !Object.prototype.hasOwnProperty.call(body.settings, key)) continue;
+      const v = body.settings[key];
+      if (v === null || v === '') { body.settings[key] = null; continue; }
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 100 || n > 220) {
+        return res.status(400).json({ error: `${key} moet null zijn of een geheel aantal bpm tussen 100 en 220` });
+      }
+      body.settings[key] = n;
+    }
     if (body.settings  !== undefined) fields.settings  = { ...(user.settings  || {}), ...body.settings };
     if (body.patterns  !== undefined) fields.patterns  = normalizeFixedSessions(body.patterns);
     if (body.weekPlan  !== undefined) {
@@ -3322,7 +3707,7 @@ app.post('/api/data', async (req, res) => {
     const out = { ok: true };
     if (fields.week_plan) {
       out.weekPlan = fields.week_plan;
-      out.cyclingCeilings = engine.cyclingCeilingsForPlan(fields.week_plan, null, await getGoalEvents(user.id));
+      out.cyclingCeilings = (await legCeilingOutputs(user.id, fields.week_plan, user.patterns)).cyclingCeilings;
     }
     res.json(out);
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -3389,11 +3774,12 @@ app.put('/api/fixed-sessions', async (req, res) => {
     const monday = getMondayOf(todayISO);
     const weekPlan = applyFixedSessions(user.week_plan || {}, normalized, monday, todayISO);
     await saveUserFields(user.id, { patterns: normalized, week_plan: weekPlan });
+    const legs = await legCeilingOutputs(user.id, weekPlan, normalized);
     res.json({
       patterns: normalized,
-      fixedConflicts: fixedSessionConflicts(normalized),
+      fixedConflicts: legs.fixedConflicts,
       weekPlan,
-      cyclingCeilings: engine.cyclingCeilingsForPlan(weekPlan, null, await getGoalEvents(user.id)),
+      cyclingCeilings: legs.cyclingCeilings,
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -3415,6 +3801,42 @@ app.get('/api/food-log/recent', async (req, res) => {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
     const user = await getDefaultUser();
     res.json({ products: await getRecentFoods(user.id, limit) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Zoeken in eigen producten. Bron wordt later de kookboekcatalogus (K3); de
+// respons heeft dan dezelfde vorm.
+app.get('/api/food-log/products', async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    if (q.length < 2) return res.json({ products: [] });
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
+    const user = await getDefaultUser();
+    res.json({ products: await searchFoods(user.id, q.slice(0, 100), limit) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Voeding-tab: 7-dagenoordeel, voedingsdeel van readiness en het verloop van
+// 60 dagen, alles uit de engine; dagtotalen via getNutrition (regels > historie).
+app.get('/api/nutrition/overview', async (req, res) => {
+  try {
+    const user = await getDefaultUser();
+    const [nutrition, weight] = await Promise.all([getNutrition(user.id), getWeightMap(user.id)]);
+    const nowMs = Date.now();
+    const summary = engine.nutritionSummary(nutrition, weight, nowMs, user.settings?.targetKcalPerDay);
+    const readiness = engine.nutritionReadiness(engine.nutritionWindow(nutrition, nowMs).entries, summary.weightUsed);
+    const today = new Date(nowMs).toISOString().split('T')[0];
+    const num = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? null : Math.round(Number(v));
+    const series = [];
+    for (let i = 59; i >= 0; i--) {
+      const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - i);
+      const date = d.toISOString().split('T')[0];
+      const v = nutrition[date];
+      const kcal = v ? num(v.kcal) : null;
+      series.push(kcal ? { date, kcal, protein: num(v.protein), carbs: num(v.carbs), fat: num(v.fat), fromLog: v.source === 'voedingsregels' }
+                       : { date, kcal: null });
+    }
+    res.json({ today, summary, readiness, thresholds: engine.NUTRITION_READINESS, series });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -4084,6 +4506,9 @@ app.get('/api/plan/overview', async (req, res) => {
       runBaseline: engine.longestRunDistance(allActivities, todayISO),
       runAcwr: engine.computeRunAcwr(state.runningDailyETL, todayISO),
       lastWeekRunMinutes: engine.runMinutesInWeek(allActivities, vorigeMaandag),
+      // C5m: beenbelasting uit Hevy voor het fietsplafond.
+      hevyWorkouts,
+      templatesById: inputs.templatesById,
     };
 
     // M4b: vaste sessies eerst in het weekplan, zodat solveWeek ze als
@@ -4252,6 +4677,7 @@ app.post('/webhook/strava', (req, res) => {
 
           await saveUserFields(userId, { week_plan: finalWeekPlan });
           try { await reconcilePrescriptions(data, wbState, userId); } catch(e) { console.warn('reconcile (webhook):', e.message); }
+          processThresholdPeaksBacklog().catch(e => console.warn('Drempelpieken (webhook):', e.message));
         }
       }
     } catch (err) {

@@ -77,9 +77,9 @@ describe('computeRunningLoad', () => {
     assert.strictEqual(result.source, 'rtss');
   });
 
-  test('zonder thresholdPace maar met lthr → source hr', () => {
+  test('zonder thresholdPace maar met loop-LTHR (lthrRun) → source hr', () => {
     const activity = { average_heartrate: 155, moving_time: 3600 };
-    const result   = computeRunningLoad(3600, 3.0, activity, { lthr: 160 });
+    const result   = computeRunningLoad(3600, 3.0, activity, { lthrRun: 160 });
     assert.strictEqual(result.source, 'hr');
     assert.strictEqual(result.IF,     null);
   });
@@ -124,9 +124,9 @@ describe('computeETLForActivity looptak', () => {
     assert.strictEqual(r.etl, 100);
   });
 
-  test('zonder thresholdPace maar met LTHR en hartslag → valt terug op hr', () => {
+  test('zonder thresholdPace maar met loop-LTHR en hartslag → valt terug op hr', () => {
     const a = makeRun({ date: '2026-07-06', durationSec: 3600, avgHr: 155 });
-    const r = computeETLForActivity(a, { lthr: 160 });
+    const r = computeETLForActivity(a, { lthrRun: 160 });
     assert.strictEqual(r.tssSource, 'hr');
   });
 

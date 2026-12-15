@@ -59,7 +59,7 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
           className={s.statusPill}
           style={{ color: statusGood ? 'var(--green)' : 'var(--yellow)', borderColor: statusGood ? 'var(--green)' : 'var(--yellow)' }}
         >
-          {statusGood ? '✓ Sub-threshold — W\'bal vrijwel vol' : '⚠ W\'bal significant uitgeput'}
+          {statusGood ? 'Onder de drempel, W\'bal vrijwel vol' : 'W\'bal flink aangesproken'}
         </div>
       </div>
 
@@ -150,13 +150,13 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
             Pieken tot <strong>{maxPower}W</strong> lagen boven CP ({cp}W); W'bal daalde naar{' '}
             <strong>{pctFull}%</strong> ({(finalWbal / 1000).toFixed(1)} kJ).{' '}
             {statusGood
-              ? 'De reserve bleef ruim — de inspanningen boven CP waren kort genoeg om tussendoor te herstellen.'
-              : 'Substantieel verbruik van de anaerobe reserve — de inspanningen boven CP waren intensief of lang.'}
+              ? 'De reserve bleef ruim: de inspanningen boven CP waren kort genoeg om tussendoor te herstellen.'
+              : 'Substantieel verbruik van de anaerobe reserve: de inspanningen boven CP waren intensief of lang.'}
           </>
         ) : (
           <>
             Alle inspanningen (<strong>{maxPower}W max</strong>) bleven onder CP ({cp}W):
-            W'bal bleef vrijwel vol — het bevestigt dat de blokken correct sub-threshold gedoseerd waren.
+            W'bal bleef vrijwel vol. Dat bevestigt dat de blokken correct sub-threshold gedoseerd waren.
           </>
         )}
       </p>

@@ -30,3 +30,14 @@ export function complianceFromScore(score) {
   if (score >= COMPLIANCE_THRESHOLDS.warn) return { tone: 'warn', label: 'Deels volgens plan' }
   return { tone: 'bad', label: 'Afwijking van plan' }
 }
+
+// Weergavelabel in zinsvorm voor de interne sleutels van dataTransform (AFSTAND,
+// GEM. W). Afkortingen (TSS, NP, IF, VI, EF, GAP) blijven zoals ze zijn.
+const DISPLAY_LABELS = {
+  AFSTAND: 'Afstand', TIJD: 'Duur', TEMPO: 'Tempo', 'GEM. HR': 'Gem. hartslag',
+  STIJGING: 'Stijging', CADANS: 'Cadans', 'GEM. W': 'Gem. vermogen',
+  SNELHEID: 'Snelheid', KOPPELING: 'Aerobe koppeling',
+}
+export function displayLabel(l) {
+  return DISPLAY_LABELS[l] ?? l
+}

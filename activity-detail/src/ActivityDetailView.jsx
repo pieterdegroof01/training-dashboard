@@ -7,10 +7,8 @@ import { AdMiniMapDock } from './components/AdMiniMapDock.jsx'
 import { AdDualChart } from './components/AdDualChart.jsx'
 import { AdRunChart } from './components/AdRunChart.jsx'
 import { AdZoneBar } from './components/AdZoneBar.jsx'
-import { AdDecoupling } from './components/AdDecoupling.jsx'
 import { AdPlanCompare } from './components/AdPlanCompare.jsx'
 import { AdPlannedBlocks } from './components/AdPlannedBlocks.jsx'
-import { AdCadenceCard } from './components/AdCadenceCard.jsx'
 import { AdAiCard } from './components/AdAiCard.jsx'
 import { AdMmpChart } from './components/AdMmpChart.jsx'
 import { AdAnalysis } from './components/AdAnalysis.jsx'
@@ -25,7 +23,6 @@ import s from './ActivityDetailView.module.css'
 
 export function ActivityDetailView({ activity, onBack, homeHref, layout = 'desktop', theme = 'light' }) {
   const d = activity
-  const vi = d.derived.find((x) => x.l === 'VI')?.v
   const isRun = d.kind === 'run'
   const isPhone = layout !== 'desktop'
 
@@ -59,7 +56,7 @@ export function ActivityDetailView({ activity, onBack, homeHref, layout = 'deskt
 
   // ── Kaart-hero ──────────────────────────────────────────────────────────────
   const mapHero = d.gpsTrackRaw && (
-    <div className={isPhone ? s.mapPhone : `pf-card ${s.mapCard}`}>
+    <div className={isPhone ? s.mapPhone : `pf-tile ${s.mapCard}`}>
       <div className={s.mapInner}>
         <AdRouteMap gpsTrack={d.gpsTrackRaw} hoverT={hoverT} selection={selection} preview={preview} theme={theme}
           height={isPhone ? 300 : 330} flush kind={d.kind}
@@ -141,7 +138,7 @@ export function ActivityDetailView({ activity, onBack, homeHref, layout = 'deskt
       {d.zones && <AdZoneBar zones={d.zones} bounds={d.zonesBasis !== 'power' ? d.hrZoneBounds : null} />}
       {showHrSecond && (
         <div className={s.zoneSecond}>
-          <div className="pf-eyebrow">Hartslag · % LTHR {d.lthr}</div>
+          <div className="pf-label">Hartslag · % LTHR {d.lthr}</div>
           <AdZoneBar zones={d.hrZones} bounds={d.hrZoneBounds} compact />
         </div>
       )}
@@ -149,11 +146,8 @@ export function ActivityDetailView({ activity, onBack, homeHref, layout = 'deskt
     </AdSection>
   )
 
-  const decouplingCard = d.decoupling && (
-    <AdSection bare={!isPhone} title="Aerobe koppeling">
-      <AdDecoupling dc={d.decoupling} vi={isRun ? undefined : vi} kind={isRun ? 'run' : undefined} />
-    </AdSection>
-  )
+  // Aerobe koppeling staat als kerncijfer bovenaan; de helften zijn te zien in
+  // Vermogen per hartslag onder Cadans en efficiëntie. Geen tweede kaart in de rail.
 
   const planCard = d.planned && (
     <AdSection bare={!isPhone} title="Gepland vs werkelijk">
@@ -173,7 +167,7 @@ export function ActivityDetailView({ activity, onBack, homeHref, layout = 'deskt
     </AdSection>
   )
 
-  const aiCard = <AdAiCard text={d.ai} loading={d.aiLoading} />
+  const aiCard = <AdAiCard text={d.ai} loading={d.aiLoading} activityId={d.id} />
 
   // ── Inklapbare details ─────────────────────────────────────────────────────
   const blocks = d.planned?.blocks?.length > 0 && d.zones && (
@@ -182,25 +176,26 @@ export function ActivityDetailView({ activity, onBack, homeHref, layout = 'deskt
       <AdPlannedBlocks planned={d.planned} zones={d.zones} />
     </div>
   )
-  const cadence = d.cadence && (
-    <div className={s.detailBlock}>
-      <h3 className={s.detailTitle}>{isRun ? 'Hartslag en cadans' : 'Hartslag & cadans'}</h3>
-      <AdCadenceCard activity={d} unit={isRun ? 'spm' : undefined} />
-    </div>
+  // Fiets: cadansbanden en efficiëntie uit engine.computeRideAnalysis, één blok zonder
+  // eigen kop (de uitklapregel is de kop). Gem./max HR staan al bij de kerncijfers.
+  const ra = !isRun ? d.rideAnalysis : null
+  const hasEff = !!(ra?.efCourse || ra?.powerHr)
+  const analyse = ra && (hasEff || ra.cadenceBands) && (
+    <AdAnalysis ra={ra} decoupling={d.decoupling} avgCadence={d.cadence?.avg} layout={layout} />
   )
-  const analyse = !isRun && d.scatter && d.quadrant && d.drift && (
-    <div className={s.detailBlock}>
-      <h3 className={s.detailTitle}>Analyse</h3>
-      <AdAnalysis scatter={d.scatter} quadrant={d.quadrant} drift={d.drift} cadence={d.cadence?.avg} ftp={d.ftp} layout={layout} />
-    </div>
-  )
+  // Loopcadans staat al bij de overige kerncijfers.
+  const cadence = null
   // Histogrammen op ruwe bpm en km/u zijn vervallen: de tijd per zone staat in de
   // rail, en snelheidsverdeling zegt op de fiets niets.
   const hasDetails = blocks || cadence || analyse
   const detailsCard = hasDetails && (
-    <details className={`pf-card ${s.details}`}>
+    <details className={`pf-tile ${s.details}`}>
       <summary className={s.summary}>
-        <span>{[blocks && 'Plan', cadence && 'cadans', analyse && 'analyse'].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())}</span>
+        <span>{(() => {
+          const parts = [blocks && 'geplande sessie', (cadence || ra?.cadenceBands) && 'cadans', hasEff && analyse && 'efficiëntie'].filter(Boolean)
+          const txt = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} en ${parts[parts.length - 1]}` : parts[0]
+          return txt.replace(/^./, (c) => c.toUpperCase())
+        })()}</span>
         <svg className={s.chev} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </summary>
       <div className={s.detailBody}>
@@ -223,7 +218,6 @@ export function ActivityDetailView({ activity, onBack, homeHref, layout = 'deskt
           {intervalsCard}
           {zoneCard}
           {planCard}
-          {decouplingCard}
           {contextCard}
           {runImpactCard}
           {mmpCard}
@@ -255,19 +249,18 @@ export function ActivityDetailView({ activity, onBack, homeHref, layout = 'deskt
         </div>
         <aside ref={railRef} className={s.rail} aria-label="Samenvatting">
           {mapHero && (
-            <AdMiniMapDock show={miniMap} className={`pf-card ${s.miniMap}`}>
+            <AdMiniMapDock show={miniMap} className={`pf-tile ${s.miniMap}`}>
               <AdRouteMap gpsTrack={d.gpsTrackRaw} hoverT={hoverT} selection={selection} preview={preview} theme={theme}
                 height={240} flush compact kind={d.kind}
                 hr={d.hrRaw} hrZoneBounds={d.hrZoneBounds} distance={d.distanceRaw}
                 power={d.zonesBasis === 'power' ? d.powerRaw : null} speed={d.speedRaw} />
             </AdMiniMapDock>
           )}
-          {(zoneCard || planCard || decouplingCard || contextCard || runImpactCard) && (
-            <div className={`pf-card ${s.railCard}`}>
+          {(zoneCard || planCard || contextCard || runImpactCard) && (
+            <div className={`pf-tile ${s.railCard}`}>
               {zoneCard}
               {planCard}
-              {decouplingCard}
-              {contextCard}
+                  {contextCard}
               {runImpactCard}
             </div>
           )}

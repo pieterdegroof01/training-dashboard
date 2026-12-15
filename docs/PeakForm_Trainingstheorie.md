@@ -56,6 +56,16 @@ Twee beperkingen bepalen hoe de app hartslagzones gebruikt. Hartslag loopt één
 
 Op de fiets toont PeakForm geen splits per vaste afstand: een stuk van 5 km zegt vooral iets over wind, helling en groep, niet over de inspanning. Alleen herkende werkblokken komen in de tabel; bij hardlopen blijven kilometersplits zinvol. Intervaldetectie volgt dezelfde logica. Met gemeten vermogen telt een blok als werk boven 88% FTP op een voortschrijdend gemiddelde van 30 seconden, gelijk aan de sessieclassificatie; staat er een geplande sessie met lagere wattgrenzen (tempo of sweetspot), dan zakt de drempel naar 95% van de laagste geplande werkondergrens, zodat de blokken die je moest rijden ook in de tabel staan. Zonder vermogen telt een blok als werk boven 90% LTHR, de ondergrens van fietszone 3, en alleen als het minstens twee minuten duurt, omdat kortere blokken door de hartslagvertraging niet te onderscheiden zijn van ruis.
 
+## Drempelsuggesties uit trainingsdata
+
+PeakForm stelt een hogere drempel voor wanneer je trainingsdata laten zien dat je huidige drempel achterloopt, naar de methode van TrainingPeaks. Voor de lactaatdrempel-hartslag is dat de hoogste van twee waarden: de beste aaneengesloten 60 minuten hartslag, of 95 procent van de beste aaneengesloten 20 minuten. Voor het drempeltempo is het de beste aaneengesloten 45 minuten hellinggecorrigeerde snelheid (Minetti, zie "Hardloopbelasting: rTSS, NGP en decoupling"). De suggestie werkt alleen omhoog en vervangt nooit zelf een waarde: je neemt hem over of je negeert hem, en een genegeerde suggestie komt pas terug bij een betere waarde.
+
+De referentie blijft de veldtest van Friel: een solo tijdrit van 30 minuten, waarbij het gemiddelde over de laatste 20 minuten je LTHR is en het gemiddelde tempo over de volle 30 minuten je drempeltempo. De factor 0,95 op de 20-minutenhartslag is van de vermogensregel overgenomen en niet afzonderlijk gevalideerd; hartslag schaalt niet zoals vermogen, waardoor die route de drempel eerder onder- dan overschat. Een piektempo over 45 minuten ligt iets boven het echte uurtempo maar onder het tempo van een tijdrit van 30 minuten, en valt daarmee binnen de bandbreedte van de test.
+
+Trainingsdata zijn geen test, en daarom telt een inspanning alleen onder voorwaarden. Hitte, cafeïne en een optische sensor die op de cadans vastklikt kunnen de hartslag optillen zonder dat de drempel veranderd is. Een fietsvenster telt daarom alleen als het met gemeten vermogen op minstens 90 procent van FTP gereden is; een loopvenster alleen als het minstens 95 procent van de drempelsnelheid haalt of uit een wedstrijd komt. Zonder bestaand drempeltempo telt voor het tempo alleen een wedstrijd of een venster met een gemiddelde hartslag van minstens 95 procent van de loop-LTHR. Hartslagreeksen worden opgeschoond van onmogelijke waarden en van sprongen van meer dan 20 slagen binnen twee seconden, en een venster moet voor minstens 95 procent gedekt zijn zonder gat van meer dan 30 seconden. Voor het drempeltempo tellen alleen lopen met GPS op weg of baan, met hooguit een minuut pauze en hooguit 15 meter stijging per kilometer, omdat de hellingcorrectie op technisch of steil terrein onbetrouwbaar wordt. Het venster is 60 dagen, gelijk aan de rolling FTP.
+
+Fiets- en loop-LTHR worden apart voorgesteld en apart opgeslagen, omdat ze niet uitwisselbaar zijn (zie "Hartslagzones op LTHR voor het fietsen"). Een gemiddelde ritthartslag is nooit een bron voor de LTHR.
+
 ## Efficiency factor als trend
 
 De efficiency factor (EF) is genormaliseerd vermogen gedeeld door gemiddelde hartslag. Eén EF-waarde zegt weinig, omdat hij afhangt van intensiteit, temperatuur, hydratatie en vermoeidheid. Als trend binnen dezelfde atleet is hij wel bruikbaar: een stijgende EF bij vergelijkbare ritten wijst op een betere aerobe basis (Friel 2012). PeakForm vergelijkt de EF van een rit daarom met de mediaan van de eigen ritten van minstens 30 minuten met gemeten vermogen in de 30 dagen ervoor, en toont geen vergelijking bij minder dan drie zulke ritten.
@@ -153,6 +163,20 @@ De scheiding tussen beide sessies bepaalt hoeveel interferentie overblijft. Robi
 PeakForm vertaalt dit naar concrete planningsregels. De dag van een beentraining en de dag erna zijn alleen geschikt voor Z2 herstelritten. Op de eerste dag na een beendag is ook sweetspot (Z3) nog niet optimaal; dat kan vanaf 48 uur na de beensessie. Push- en pulldagen kennen geen beperking voor fietsintensiteit.
 
 Belangrijk: dit zijn regels voor het optimaliseren van krachtaanpassingen. Als je cycling de prioriteit geeft (wat het geval is in de aanloop naar het event), mag je de regel voor jezelf omdraaien: plan intense fietssessies op de meest gunstige dagen en pas je PPL-volgorde daaraan aan. PeakForm kan dit ook suggereren op basis van je beschikbaarheid.
+
+---
+
+## Beenbelasting uit krachttraining en het fietsplafond
+
+Niet elke beendag is even zwaar. Hoe lang een krachtsessie de fietsprestatie boven de drempel drukt, hangt af van drie dingen: welke oefeningen, hoeveel harde sets en hoe dicht bij falen. Doma, Deakin en Bentley (2017) vatten samen dat een enkele krachtsessie een volgende duursessie uren tot dagen kan verslechteren, via verminderde neurale rekrutering, lagere bewegingsefficiëntie, spierpijn en lagere glycogeenvoorraad. Doma en Deakin (2014) vonden zes uur na een zware krachtsessie, zowel whole body als alleen benen, een kortere time-to-exhaustion boven de drempel, terwijl een lichte sessie geen effect had en de loopeconomie onder de drempel in alle gevallen gelijk bleef. Het werk boven de drempel lijdt dus, Z2 nauwelijks.
+
+Nabijheid tot falen bepaalt de hersteltijd. Morán-Navarro et al. (2017) vonden dat squat en bench tot falen het herstel van springhoogte en barsnelheid met ongeveer 24 tot 48 uur verlengen ten opzichte van hetzelfde volume met herhalingen in reserve. Pareja-Blanco et al. (2019) zagen dat squatprotocollen met weinig snelheidsverlies op zware last na 48 uur hersteld waren, en protocollen met veel herhalingen en groot snelheidsverlies niet. RPE is de beste beschikbare proxy voor dat snelheidsverlies: RPE 10 is falen, RPE 8 twee herhalingen in reserve.
+
+Oefeningkeuze bepaalt de spierschade. Excentrisch werk op lange spierlengte geeft duidelijk meer schade dan dezelfde inspanning op korte lengte (Nosaka en Sakamoto 2001). Squat, RDL, lunges en Bulgarian split squats belasten de beenspieren excentrisch op lange lengte en met veel stabilisatie; leg extension, leg curl en kuitheffen zijn eengewrichts en geven minder systemische vermoeidheid. Spierschade verslechtert de tijdritprestatie (Burt en Twist 2011). Een tweede vergelijkbare sessie vermindert wel de spierpijn, maar niet de verhoogde ventilatie en waargenomen inspanning op de fiets 24 en 48 uur later (Devantier-Thomas et al. 2024). Gewenning is dus geen reden om het plafond te verkorten.
+
+PeakForm berekent daarom per krachtsessie een beenbelastingsscore uit de echte Hevy-oefeningen: elke werkset op een beenspier telt, vermenigvuldigd met een spiergewicht (quadriceps, hamstrings en bilspieren 1,0 als primaire spier, adductoren, abductoren en kuiten 0,5, secundair de helft), een oefeningsfactor (meergewrichts en excentrisch op lange lengte zoals squat, deadlift, RDL, lunge en Nordic 1,5; geleide meergewrichtsoefeningen zoals leg press, hack squat en hip thrust 1,0; eengewrichts 0,6; kuiten 0,4) en een RPE-factor (RPE 6 of lager 0,5, RPE 7 0,8, RPE 8 1,0, RPE 9 1,2, RPE 10 of falen 1,4). Warming-ups tellen niet mee. Tonnage wordt niet gebruikt, omdat kilo's tussen oefeningen niet vergelijkbaar zijn. Voor een geplande sessie zonder oefeningen schat PeakForm de score uit de eigen recente sessies met dezelfde routine of split.
+
+De score bepaalt in uren vanaf de start van de krachtsessie hoe lang alleen Z2 en daarna maximaal Z3 is toegestaan. Een lichte sessie (score onder 4) geeft geen beperking. Een matige (4 tot 10) geeft 24 uur Z2 en tot 48 uur Z3. Een zware (10 tot 18) geeft 48 uur Z2 en tot 72 uur Z3; dat is de klassieke beendag uit de vorige sectie. Een zeer zware (18 of meer) geeft 48 uur Z2 en tot 96 uur Z3. Een rit die binnen zes uur vóór een niet-lichte beensessie valt, blijft Z2, conform de zes uur ondergrens uit de vorige sectie. De factoren en grenzen zijn expliciete schattingen: de literatuur levert richting en hersteltijden, geen exacte vermenigvuldigers.
 
 ---
 
@@ -381,6 +405,20 @@ McGregor, S. / TrainingPeaks. Normalized Graded Pace, running Training Stress Sc
 Jones, A.M., Vanhatalo, A., Poole, D.C. Critical power en critical speed: het zware en extreem zware domein.
 
 Vanhatalo, A., Doust, J.H., Burnley, M. (2007). Determination of critical power using a 3-min all-out cycling test. *Medicine & Science in Sports & Exercise.*
+
+Doma, K., Deakin, G.B., Bentley, D.J. (2017). Implications of impaired endurance performance following single bouts of resistance training: an alternate concurrent training perspective. *Sports Medicine.*
+
+Doma, K. & Deakin, G.B. (2014). The acute effects intensity and volume of strength training on running performance. *European Journal of Sport Science.*
+
+Morán-Navarro, R. et al. (2017). Time course of recovery following resistance training leading or not to failure. *European Journal of Applied Physiology.*
+
+Pareja-Blanco, F. et al. (2019). Time course of recovery following resistance exercise with different loading magnitudes and velocity loss in the set. *Sports.*
+
+Nosaka, K. & Sakamoto, K. (2001). Effect of elbow joint angle on the magnitude of muscle damage to the elbow flexors. *Medicine & Science in Sports & Exercise.*
+
+Burt, D.G. & Twist, C. (2011). The effects of exercise-induced muscle damage on cycling time-trial performance. *Journal of Strength and Conditioning Research.*
+
+Devantier-Thomas, B. et al. (2024). The repeated bout effect of traditional resistance training on cycling efficiency and performance. *European Journal of Applied Physiology.*
 
 Robineau, J. et al. (2016). Specific training effects of concurrent aerobic and strength exercises depend on recovery duration. *Journal of Strength and Conditioning Research.*
 

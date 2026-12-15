@@ -44,7 +44,7 @@ function Kpis({ phone }) {
 
 function ChartCard({ h = 260, title = '30%' }) {
   return (
-    <div className={`pf-card ${s.card}`}>
+    <div className={`pf-tile ${s.card}`}>
       <div className={s.cardHead}><Bar w={title} h={18} /><Bar w="22%" h={12} /></div>
       <span className="pf-skel" style={{ height: h, borderRadius: 12 }} />
     </div>
@@ -53,7 +53,7 @@ function ChartCard({ h = 260, title = '30%' }) {
 
 function RailCard() {
   return (
-    <div className={`pf-card ${s.card}`}>
+    <div className={`pf-tile ${s.card}`}>
       {[0, 1, 2].map((i) => (
         <div key={i} className={s.railBlock}>
           <Bar w="48%" h={18} />
@@ -101,7 +101,7 @@ export function AdLoadingSkeleton({ layout = 'desktop' }) {
           <Bar w="70%" h={14} />
           <Bar w="92%" h={14} />
         </div>
-        <div className={`pf-card ${s.heroMap}`}><span className="pf-skel" /></div>
+        <div className={`pf-tile ${s.heroMap}`}><span className="pf-skel" /></div>
       </div>
       <Kpis />
       <div className={s.body}>

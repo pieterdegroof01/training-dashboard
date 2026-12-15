@@ -1123,6 +1123,28 @@ function nutritionSummary(nutrition, weight, nowMs = Date.now(), targetKcal = nu
   };
 }
 
+// Voedingsdeel van de readiness-score (×0.8 → max 8). Canon §Readiness Score:
+// <3 gelogde dagen of geen gewicht voor de eiwitdeelscore → neutraal, nooit
+// laag. Eén bron voor readinessScore en de uitleg op de Voeding-tab.
+const NUTRITION_READINESS = {
+  minDays: 3,
+  proteinGPerKg: [{ min: 2.0, points: 5 }, { min: 1.6, points: 3 }],
+  kcal: [{ min: 1800, points: 5 }, { min: 1500, points: 3 }],
+  neutralPart: 2.5, neutralTotal: 5, factor: 0.8, max: 8,
+};
+function nutritionReadiness(recentNutrition, currentWeight) {
+  const R = NUTRITION_READINESS;
+  const tier = (v, tiers) => (tiers.find(t => v >= t.min) || { points: 0 }).points;
+  if (!recentNutrition || recentNutrition.length < R.minDays) {
+    return { score: Math.round(R.neutralTotal * R.factor), raw: R.neutralTotal, proteinPoints: null, kcalPoints: null, neutral: 'days', days: recentNutrition ? recentNutrition.length : 0 };
+  }
+  const ns = summarizeNutrition(recentNutrition, currentWeight);
+  const proteinPoints = ns.proteinPerKg == null ? R.neutralPart : tier(ns.proteinPerKg, R.proteinGPerKg);
+  const kcalPoints = ns.avgKcal == null ? R.neutralPart : tier(ns.avgKcal, R.kcal);
+  const raw = proteinPoints + kcalPoints;
+  return { score: Math.round(raw * R.factor), raw, proteinPoints, kcalPoints, neutral: ns.proteinPerKg == null ? 'weight' : null, days: recentNutrition.length };
+}
+
 // ────────────────────────────────────────────────────────────────────────────
 // READINESS SCORE — duurbelasting + krachtherstel + voeding + slaap
 // ────────────────────────────────────────────────────────────────────────────
@@ -1159,20 +1181,8 @@ function readinessScore(enduranceMetrics, strengthMetrics, recentNutrition, curr
   else if (enduranceMetrics.acwr > 1.25) loadSlopeRaw = 6;
   const loadSlopeScore = Math.round(loadSlopeRaw * 0.8);
 
-  // Voeding (×0.8 → max 8). Canon §Readiness Score: <3 gelogde dagen of geen
-  // gewicht voor de eiwitdeelscore → neutraal, nooit laag.
-  let nutritionRaw = 5;
-  if (recentNutrition && recentNutrition.length >= 3) {
-    const ns = summarizeNutrition(recentNutrition, currentWeight);
-    nutritionRaw = 0;
-    if (ns.proteinPerKg == null) nutritionRaw += 2.5;
-    else if (ns.proteinPerKg >= 2.0) nutritionRaw += 5;
-    else if (ns.proteinPerKg >= 1.6) nutritionRaw += 3;
-    if (ns.avgKcal == null) nutritionRaw += 2.5;
-    else if (ns.avgKcal >= 1800) nutritionRaw += 5;
-    else if (ns.avgKcal >= 1500) nutritionRaw += 3;
-  }
-  const nutritionScore = Math.round(nutritionRaw * 0.8);
+  // Voeding (×0.8 → max 8), zie nutritionReadiness.
+  const nutritionScore = nutritionReadiness(recentNutrition, currentWeight).score;
 
   // Krachtherstel component (×0.8 → max 8)
   let strengthFatigueRaw = 10;
@@ -1531,16 +1541,16 @@ const A_EVENT_MIN_SPACING_WEEKS = 12;
 const MACROCYCLE_MAX_WEEKS = 104;
 
 const EVENT_DAY_RULES = Object.freeze({
-  A: [{ offset: 0, blocked: true, maxZone: 5, reason: 'a_event' }],
+  A: [{ offset: 0, blocked: true, maxZone: 5, reason: 'a_event', label: 'A-doel' }],
   B: [
-    { offset: -2, maxZone: 2, reason: 'before_b_event' },
-    { offset: -1, maxZone: 2, reason: 'before_b_event' },
-    { offset: 0, blocked: true, maxZone: 5, reason: 'b_event' },
-    { offset: 1, maxZone: 2, reason: 'after_b_event' },
+    { offset: -2, maxZone: 2, reason: 'before_b_event', label: 'vóór B-doel' },
+    { offset: -1, maxZone: 2, reason: 'before_b_event', label: 'vóór B-doel' },
+    { offset: 0, blocked: true, maxZone: 5, reason: 'b_event', label: 'B-doel' },
+    { offset: 1, maxZone: 2, reason: 'after_b_event', label: 'na B-doel' },
   ],
   C: [
-    { offset: -1, maxZone: 2, reason: 'before_c_event' },
-    { offset: 0, blocked: true, maxZone: 5, reason: 'c_event' },
+    { offset: -1, maxZone: 2, reason: 'before_c_event', label: 'vóór C-doel' },
+    { offset: 0, blocked: true, maxZone: 5, reason: 'c_event', label: 'C-doel' },
   ],
 });
 const NO_EVENT_CONSTRAINT = Object.freeze({ maxZone: 5, reason: 'no_restriction', blocked: false });
@@ -1570,7 +1580,7 @@ function eventDayConstraintForDate(dateISO, events) {
       if (r.offset !== off) continue;
       const better = (r.blocked && !best.blocked) || (!best.blocked && r.maxZone < best.maxZone);
       if (better) {
-        best = { maxZone: r.maxZone, reason: r.reason, blocked: !!r.blocked,
+        best = { maxZone: r.maxZone, reason: r.reason, label: r.label, blocked: !!r.blocked,
                  event: { date: e.date, name: e.name, priority: e.priority, sport: e.sport } };
       }
     }
@@ -1760,67 +1770,280 @@ function computeMacrocycle(input) {
   };
 }
 
-// ─── Fietsplafond rond beendagen (C5l) ───────────────────────────────────────
+// ─── Fietsplafond rond beendagen (C5l, C5m) ──────────────────────────────────
 // Enige bron voor het fietszoneplafond na een beensessie; planner.js,
 // server.js en app.js (via /api/data) lezen dit, niemand rekent het na.
-// Canon docs/PeakForm_Trainingstheorie.md, sectie "Concurrent training:
-// fietsen en krachttraining combineren": de dag van een beentraining en de
-// dag erna zijn alleen geschikt voor Z2 herstelritten; sweetspot (Z3) kan
-// vanaf 48 uur, dus vanaf de tweede kalenderdag. Daarna geen beperking.
-// Index = kalenderdagen sinds de meest recente beensessie op of vóór de dag.
-const LEGS_CYCLING_CEILING = Object.freeze([
-  Object.freeze({ maxZone: 2, reason: 'legs_day' }),
-  Object.freeze({ maxZone: 2, reason: 'day_after_legs' }),
-  Object.freeze({ maxZone: 3, reason: 'two_days_after_legs' }),
+// Canon docs/PeakForm_Trainingstheorie.md, secties "Concurrent training:
+// fietsen en krachttraining combineren" en "Beenbelasting uit krachttraining
+// en het fietsplafond".
+//
+// C5m: een sessie telt niet meer op naam of split, maar op een
+// beenbelastingsscore uit de echte Hevy-oefeningen: werksets op beenspieren
+// x spiergewicht x oefeningsklasse x RPE-factor. De score kiest een klasse en
+// de klasse bepaalt in uren vanaf de start van de krachtsessie hoe lang alleen
+// Z2 en daarna maximaal Z3 mag. Factoren en grenzen zijn expliciete
+// schattingen (canon): de literatuur levert richting en hersteltijden.
+//
+// Tijden rekenen in "lokale wandklok-ms": de lokale datum en het lokale uur
+// als UTC gecodeerd, dezelfde conventie als planner.slotStartMs.
+
+const LEGS_TIMEZONE = 'Europe/Amsterdam';
+const HOUR_MS = 3600000;
+
+// Ondergrens score per klasse; z2Hours: tot dan alleen Z2; freeHours: tot dan max Z3.
+const LEG_LOAD_CLASSES = Object.freeze([
+  Object.freeze({ key: 'light',      label: 'lichte beensessie',     minScore: 0,  z2Hours: 0,  freeHours: 0 }),
+  Object.freeze({ key: 'moderate',   label: 'matige beensessie',     minScore: 4,  z2Hours: 24, freeHours: 48 }),
+  Object.freeze({ key: 'heavy',      label: 'zware beensessie',      minScore: 10, z2Hours: 48, freeHours: 72 }),
+  Object.freeze({ key: 'very_heavy', label: 'zeer zware beensessie', minScore: 18, z2Hours: 48, freeHours: 96 }),
 ]);
+// Canon "Concurrent training": zes uur ondergrens tussen een beensessie en
+// duurwerk, ook als de rit ervóór valt.
+const LEGS_PRE_SEPARATION_HOURS = 6;
+// Representatieve score voor een geplande sessie zonder eigen historie.
+const PLANNED_LEGS_DEFAULT_SCORE = Object.freeze({ legs: 14, full: 7 });
+const PLANNED_ESTIMATE_LOOKBACK_DAYS = 42;
+const PLANNED_ESTIMATE_SAMPLES = 3;
+// Uitgevoerde workouts die nog een plafond kunnen geven (zeer zwaar = 96 u).
+const EXECUTED_LOOKBACK_DAYS = 5;
+
 const NO_CYCLING_CEILING = Object.freeze({ maxZone: 5, reason: 'no_restriction' });
 
-// Een beensessie is een krachtsessie (geen fiets, loop of overig) met split
-// legs, of een handmatige krachtsessie waarvan titel/omschrijving beenwerk noemt.
-function isLegsSession(s) {
+// Spiergewicht per Hevy-spiergroep als primaire spier; secundair telt de helft.
+const LEG_MUSCLE_WEIGHT = Object.freeze({
+  quadriceps: 1.0, hamstrings: 1.0, glutes: 1.0,
+  adductors: 0.5, abductors: 0.5, calves: 0.5,
+});
+
+// Oefeningsklasse op templatetitel. Volgorde telt: specifieke machines (B)
+// vóór de brede squatregel (A), Nordic (A) vóór curls (C).
+const LEG_EXERCISE_CLASSES = Object.freeze([
+  Object.freeze({ key: 'D', factor: 0.4, re: /calf/i }),
+  Object.freeze({ key: 'B', factor: 1.0, re: /leg press|hack squat|belt squat|pendulum|hip thrust|glute bridge|step[ -]?up/i }),
+  Object.freeze({ key: 'A', factor: 1.5, re: /squat|deadlift|\brdl\b|romanian|stiff[ -]?leg|good ?morning|lunge|split squat|bulgarian|nordic/i }),
+  Object.freeze({ key: 'C', factor: 0.6, re: /leg extension|leg curl|hamstring curl|lying curl|seated curl|adduct|abduct/i }),
+]);
+const LEG_EXERCISE_DEFAULT = Object.freeze({ key: 'B', factor: 1.0 });
+
+function legMuscleWeight(template) {
+  if (!template) return 0;
+  const p = LEG_MUSCLE_WEIGHT[template.primary] || 0;
+  const secs = Array.isArray(template.secondary) ? template.secondary : [];
+  const s = secs.reduce((m, g) => Math.max(m, (LEG_MUSCLE_WEIGHT[g] || 0) * SECONDARY_WEIGHT), 0);
+  return Math.max(p * PRIMARY_WEIGHT, s);
+}
+
+function legExerciseClass(title) {
+  const t = String(title || '');
+  return LEG_EXERCISE_CLASSES.find(c => c.re.test(t)) || LEG_EXERCISE_DEFAULT;
+}
+
+// Lineair tussen de ankers RPE 6 → 0,5, 7 → 0,8, 8 → 1,0, 9 → 1,2, 10 → 1,4.
+function legRpeFactor(rpe) {
+  const r = Math.max(6, Math.min(10, Number(rpe)));
+  if (r <= 7) return 0.5 + (r - 6) * 0.3;
+  return 0.8 + (r - 7) * 0.2;
+}
+
+function legLoadClass(score) {
+  let cls = LEG_LOAD_CLASSES[0];
+  for (const c of LEG_LOAD_CLASSES) if (score >= c.minScore) cls = c;
+  return cls;
+}
+
+// Beenbelasting van één uitgevoerde Hevy-workout. Warming-ups (settype warmup)
+// tellen nooit. Staat er op minstens de helft van de beensets een RPE, dan is
+// een set zonder RPE een niet-gemarkeerde warming-up en telt hij niet; anders
+// geldt RPE 8 en meldt lowRpeCoverage dat. Settype failure telt als RPE 10.
+function computeLegLoad(workout, templatesById = {}) {
+  const legSets = [];
+  for (const ex of (workout?.exercises || [])) {
+    const tpl = templatesById[ex.exercise_template_id];
+    const cls = legExerciseClass(tpl?.title || ex.title);
+    // Template nog niet gesynct: terugval op de oefeningstitel (alleen een
+    // expliciete beenklasse telt; kuiten als kuitspier, rest als primair).
+    const weight = tpl ? legMuscleWeight(tpl)
+      : (LEG_EXERCISE_CLASSES.includes(cls) ? (cls.key === 'D' ? LEG_MUSCLE_WEIGHT.calves : PRIMARY_WEIGHT) : 0);
+    if (!weight) continue;
+    for (const s of (ex.sets || [])) {
+      if (!WORKING_SET_TYPES.has(s.type)) continue;
+      legSets.push({ weight, factor: cls.factor, rpe: s.rpe ?? null, failure: s.type === 'failure' });
+    }
+  }
+  const withRpe = legSets.filter(s => s.rpe != null || s.failure).length;
+  const rpeCoverage = legSets.length ? withRpe / legSets.length : 0;
+  const lowRpeCoverage = legSets.length > 0 && rpeCoverage < 0.5;
+
+  let score = 0, countedSets = 0, hardLegSets = 0;
+  for (const s of legSets) {
+    let f;
+    if (s.failure) f = legRpeFactor(10);
+    else if (s.rpe != null) f = legRpeFactor(s.rpe);
+    else if (lowRpeCoverage) f = legRpeFactor(8);
+    else continue;
+    score += s.weight * s.factor * f;
+    countedSets++;
+    if (s.failure || s.rpe == null || s.rpe >= 7) hardLegSets++;
+  }
+  score = Math.round(score * 10) / 10;
+  return { score, loadClass: legLoadClass(score).key, countedSets, hardLegSets,
+           rpeCoverage: Math.round(rpeCoverage * 100) / 100, lowRpeCoverage };
+}
+
+// UTC-ISO-tijdstip → lokale wandklok-ms (lokale datum + uur als UTC).
+function _localWallMs(isoUtc, timeZone = LEGS_TIMEZONE) {
+  const d = new Date(isoUtc);
+  if (isNaN(d)) return null;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(d).map(p => [p.type, p.value]));
+  return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
+}
+
+function _wallMsForDate(dateISO, timeOfDay) {
+  const [y, m, d] = String(dateISO).slice(0, 10).split('-').map(Number);
+  let h = DEFAULT_RIDE_HOUR, min = 0;
+  const match = typeof timeOfDay === 'string' && timeOfDay.match(/^(\d{1,2}):(\d{2})$/);
+  if (match && +match[1] <= 23 && +match[2] <= 59) { h = +match[1]; min = +match[2]; }
+  return Date.UTC(y, m - 1, d, h, min);
+}
+// Gelijk aan planner.DEFAULT_SLOT_HOUR: zonder tijd geldt 18:00.
+const DEFAULT_RIDE_HOUR = 18;
+
+function _wallIso(ms) { return new Date(ms).toISOString().slice(0, 16); }
+
+function _isStrengthLike(s) {
   if (!s) return false;
   const t = s.type;
-  if (t === 'cycling' || t === 'running' || t === 'Run' || t === 'TrailRun' || t === 'other') return false;
+  return !(t === 'cycling' || t === 'running' || t === 'Run' || t === 'TrailRun' || t === 'other');
+}
+
+// Splitlabel van een geplande sessie of een Hevy-workouttitel.
+function _splitKey(text) {
+  const t = String(text || '').toLowerCase();
+  if (/\blegs?\b|\bbenen\b|\bbeen|lower|onderlichaam/.test(t)) return 'legs';
+  if (/full|volledig|total/.test(t)) return 'full';
+  if (/push|pull|upper|bovenlichaam|chest|back|arms?\b/.test(t)) return 'upper';
+  return null;
+}
+
+// Terugval voor handmatige sessies zonder split: titel of omschrijving noemt beenwerk.
+function isLegsSession(s) {
+  if (!_isStrengthLike(s)) return false;
   if (/legs/i.test(s.split || '')) return true;
   return /\bbeen|\bleg\b|squat|deadlift|lower/i.test(s.title || s.description || '');
 }
 
-function _isoDayNumber(iso) {
-  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
-  return Math.round(Date.UTC(y, m - 1, d) / 86400000);
+// Uitgevoerde Hevy-workouts als beenbelastingsgebeurtenissen.
+function legLoadHistory(hevyWorkouts, templatesById = {}, timeZone = LEGS_TIMEZONE) {
+  const out = [];
+  for (const w of (hevyWorkouts || [])) {
+    const startMs = _localWallMs(w.start_time, timeZone);
+    if (startMs == null) continue;
+    const load = computeLegLoad(w, templatesById);
+    out.push({ startMs, date: _wallIso(startMs).slice(0, 10), source: 'hevy',
+               routineId: w.routine_id || null, split: _splitKey(w.title), title: w.title || '', ...load });
+  }
+  return out.sort((a, b) => a.startMs - b.startMs);
 }
 
-function cyclingCeilingForDays(daysSinceLegs) {
-  if (!Number.isInteger(daysSinceLegs) || daysSinceLegs < 0) return NO_CYCLING_CEILING;
-  return LEGS_CYCLING_CEILING[daysSinceLegs] || NO_CYCLING_CEILING;
+// Score voor een geplande krachtsessie: mediaan van de laatste drie uitgevoerde
+// workouts met dezelfde Hevy-routine, anders dezelfde split, uit de laatste
+// zes weken vóór de sessie. Zonder historie: legs zwaar, full body matig, rest licht.
+function estimatePlannedLegLoad(session, history, atMs) {
+  const split = _splitKey(session?.split) || _splitKey(session?.title) || (isLegsSession(session) ? 'legs' : null);
+  const from = Number.isFinite(atMs) ? atMs - PLANNED_ESTIMATE_LOOKBACK_DAYS * 86400000 : -Infinity;
+  const pool = (history || []).filter(h => h.startMs < atMs && h.startMs >= from);
+  let matches = session?.hevyRoutineId ? pool.filter(h => h.routineId === session.hevyRoutineId) : [];
+  if (!matches.length && split) matches = pool.filter(h => h.split === split);
+  if (matches.length) {
+    const scores = matches.slice(-PLANNED_ESTIMATE_SAMPLES).map(h => h.score).sort((a, b) => a - b);
+    const mid = Math.floor(scores.length / 2);
+    const score = scores.length % 2 ? scores[mid] : Math.round((scores[mid - 1] + scores[mid]) * 5) / 10;
+    return { score, loadClass: legLoadClass(score).key, source: 'plan_estimate', samples: scores.length };
+  }
+  const score = PLANNED_LEGS_DEFAULT_SCORE[split] || 0;
+  return { score, loadClass: legLoadClass(score).key, source: 'plan_default', samples: 0 };
 }
 
-// Strengste plafond over alle beendata op of vóór dateISO.
-function cyclingCeilingForDate(dateISO, legsDates) {
-  const day = _isoDayNumber(dateISO);
+// Alle beenbelastingsgebeurtenissen die een plafond kunnen geven: uitgevoerde
+// Hevy-workouts van de laatste dagen plus geplande krachtsessies. Een geplande
+// krachtsessie op een datum waarop al een Hevy-workout staat, is uitgevoerd en
+// wordt door die workout vervangen. Lichte sessies vallen weg.
+function legLoadEvents({ weekPlan = {}, hevyWorkouts = [], templatesById = {}, nowMs = Date.now(), timeZone = LEGS_TIMEZONE } = {}) {
+  const history = legLoadHistory(hevyWorkouts, templatesById, timeZone);
+  const nowWall = _localWallMs(new Date(nowMs).toISOString(), timeZone);
+  const executedFrom = nowWall - EXECUTED_LOOKBACK_DAYS * 86400000;
+  const events = history.filter(h => h.startMs >= executedFrom && h.startMs <= nowWall);
+  const hevyDates = new Set(history.map(h => h.date));
+  const todayISO = _wallIso(nowWall).slice(0, 10);
+  for (const [date, sessions] of Object.entries(weekPlan || {})) {
+    // Verleden data zonder Hevy-workout: de geplande sessie is niet uitgevoerd.
+    if (!Array.isArray(sessions) || hevyDates.has(date) || date < todayISO) continue;
+    for (const s of sessions) {
+      if (!_isStrengthLike(s) || s.missed) continue;
+      const startMs = _wallMsForDate(date, s.timeOfDay);
+      const est = estimatePlannedLegLoad(s, history, startMs);
+      events.push({ startMs, date, title: s.title || s.split || '', ...est });
+    }
+  }
+  return events.filter(e => e.loadClass !== 'light').sort((a, b) => a.startMs - b.startMs);
+}
+
+// Plafond voor één gebeurtenis op rideMs (wandklok-ms).
+function cyclingCeilingFromEvent(event, rideMs) {
+  const cls = LEG_LOAD_CLASSES.find(c => c.key === event?.loadClass);
+  if (!cls || cls.key === 'light') return NO_CYCLING_CEILING;
+  const h = (rideMs - event.startMs) / HOUR_MS;
+  const base = { loadClass: cls.key, score: event.score, source: event.source,
+                 legsAt: _wallIso(event.startMs),
+                 z3From: _wallIso(event.startMs + cls.z2Hours * HOUR_MS),
+                 freeFrom: _wallIso(event.startMs + cls.freeHours * HOUR_MS) };
+  if (h < 0) {
+    if (-h < LEGS_PRE_SEPARATION_HOURS) return { maxZone: 2, reason: 'legs_within_6h_before', ...base,
+      label: `${cls.label} binnen 6 uur na deze rit` };
+    return NO_CYCLING_CEILING;
+  }
+  if (h < cls.z2Hours) return { maxZone: 2, reason: 'legs_z2', ...base, label: `${cls.label}, Z3 vanaf ${_shortWall(base.z3From)}` };
+  if (h < cls.freeHours) return { maxZone: 3, reason: 'legs_z3', ...base, label: `${cls.label}, vrij vanaf ${_shortWall(base.freeFrom)}` };
+  return NO_CYCLING_CEILING;
+}
+
+const _NL_DAYS = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+function _shortWall(iso) {
+  const d = new Date(iso + ':00Z');
+  return `${_NL_DAYS[d.getUTCDay()]} ${iso.slice(11, 16)}`;
+}
+
+// Strengste plafond over alle gebeurtenissen op rideMs; bij gelijke zone de
+// gebeurtenis waarvan het plafond het langst duurt.
+function cyclingCeilingAt(rideMs, events) {
   let best = NO_CYCLING_CEILING;
-  for (const ld of legsDates || []) {
-    const c = cyclingCeilingForDays(day - _isoDayNumber(ld));
-    if (c.maxZone < best.maxZone) best = c;
+  for (const ev of events || []) {
+    const c = cyclingCeilingFromEvent(ev, rideMs);
+    if (c.maxZone < best.maxZone || (c.maxZone === best.maxZone && c.freeFrom && (!best.freeFrom || c.freeFrom > best.freeFrom))) best = c;
   }
   return best;
 }
 
-function legsDatesFromPlan(weekPlan) {
-  return Object.entries(weekPlan || {})
-    .filter(([, sessions]) => Array.isArray(sessions) && sessions.some(isLegsSession))
-    .map(([date]) => date);
+// Plafond op een datum. rideTimeOfDay 'HH:MM' als de rit een tijd heeft,
+// anders 18:00 (planner-conventie); z3From/freeFrom zeggen wanneer het opheft.
+function cyclingCeilingForDate(dateISO, events, rideTimeOfDay = null) {
+  return cyclingCeilingAt(_wallMsForDate(dateISO, rideTimeOfDay), events);
 }
 
-// Plafond per datum uit de echte weekplanning. dates default: alle data in het plan.
-// events (C8, optioneel): doelen; de strengste van beendag en doel wint, en een
-// wedstrijddag komt terug met blocked: true.
-function cyclingCeilingsForPlan(weekPlan, dates = null, events = null) {
-  const legsDates = legsDatesFromPlan(weekPlan);
-  const evs = events ? normalizeGoalEvents(events) : [];
+// Plafond per datum. Per datum geldt de tijd van de geplande fietssessie op
+// die dag, als die er is. dates default: alle data in het plan.
+// goalEvents (C8, optioneel): doelen; de strengste van beenbelasting en doel
+// wint, en een wedstrijddag komt terug met blocked: true.
+function cyclingCeilingsForPlan(weekPlan, { hevyWorkouts = [], templatesById = {}, nowMs = Date.now(), dates = null, timeZone = LEGS_TIMEZONE, goalEvents = null } = {}) {
+  const events = legLoadEvents({ weekPlan, hevyWorkouts, templatesById, nowMs, timeZone });
+  const evs = goalEvents ? normalizeGoalEvents(goalEvents) : [];
   const out = {};
   for (const date of dates || Object.keys(weekPlan || {})) {
-    const ceiling = cyclingCeilingForDate(date, legsDates);
+    const ride = (weekPlan?.[date] || []).find(s => s && s.type === 'cycling' && s.timeOfDay);
+    const ceiling = cyclingCeilingForDate(date, events, ride ? ride.timeOfDay : null);
     out[date] = evs.length ? mergeDayConstraint(ceiling, eventDayConstraintForDate(date, evs)) : ceiling;
   }
   return out;
@@ -2242,22 +2465,303 @@ function computeAerobicEfficiencyTrend(activities, settings) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// LTHR SUGGESTIE — schat lactaatdrempel-hartslag uit measured ritten
+// DREMPELSUGGESTIES — LTHR (fiets en loop) en drempeltempo uit trainingsdata
+// Canon: docs/PeakForm_Trainingstheorie.md, sectie "Drempelsuggesties uit trainingsdata".
 // ────────────────────────────────────────────────────────────────────────────
-function suggestLTHR(activities) {
-  const now = new Date();
-  const cutoff = new Date(now); cutoff.setDate(now.getDate() - 90);
-  const eligible = activities.filter(a => {
-    if (a.type !== 'Ride' && a.type !== 'VirtualRide') return false;
-    if (a.powerSource !== 'measured') return false;
-    if (!a.average_heartrate) return false;
-    if ((a.moving_time || 0) < 1800) return false;
-    const d = new Date(a.start_date);
-    return d >= cutoff;
-  });
-  if (!eligible.length) return null;
-  const hrs = eligible.map(a => a.average_heartrate).sort((a, b) => a - b);
-  return { lthr: Math.round(hrs[Math.floor(hrs.length / 2)]), basedOn: eligible.length };
+const THRESHOLD_PEAKS_VERSION = 1;
+const THR = {
+  windowDays: 60,
+  hrMinValid: 40,
+  hrJumpBpm: 20,          // sprong binnen 2 s: niet fysiologisch (cadanslock, contactverlies)
+  hrRecoverBpm: 10,       // verdacht segment eindigt zodra HR terug is bij de basis
+  hrSuspectMaxSec: 300,   // daarna wordt de hartslag weer geaccepteerd
+  carryForwardSec: 5,     // smart recording: sample geldt maximaal 5 s door
+  minCoverage: 0.95,
+  maxHrGapSec: 30,
+  minActivitySec: 1200,
+  rideNpFrac: 0.90,       // fietsvenster telt bij NP >= 90% FTP
+  runSpeedFrac: 0.95,     // loopvenster telt bij >= 95% drempelsnelheid
+  paceMaxSpeed: 7,        // m/s; sneller = GPS-sprong
+  paceMinSpeed: 0.5,      // m/s; langzamer = pauze
+  paceMaxPauseSec: 60,
+  paceMaxGainPerKm: 15,
+  paceFirstHrFrac: 0.95,  // eerste tempo zonder anker: gem. HR >= 95% loop-LTHR
+  lthrDeadBand: 2,
+  paceDeadBand: 2,
+};
+
+function _thrIsRide(a) { return a?.type === 'Ride' || a?.type === 'VirtualRide'; }
+function _isRoadRun(a) {
+  return a?.type === 'Run' && a?.sport_type !== 'TrailRun' && !a?.trainer;
+}
+
+// LTHR per sport. Fiets en loop zijn niet uitwisselbaar (canon), dus geen terugval.
+function lthrFor(settings, sport) {
+  const v = sport === 'run' ? settings?.lthrRun : settings?.lthr;
+  return v > 0 ? v : null;
+}
+
+// Streams (Strava key_by_type of array) naar per-seconde reeksen op verstreken tijd.
+function _streamData(streams, key) {
+  if (!streams) return null;
+  if (Array.isArray(streams)) return streams.find(s => s?.type === key)?.data || null;
+  const s = streams[key];
+  return Array.isArray(s) ? s : (s?.data || null);
+}
+
+// Opschonen van hartslag: onmogelijke waarden en niet-fysiologische sprongen weg.
+// Geeft per sample true (geldig) of false.
+function _cleanHrMask(time, hr, hrMax) {
+  const n = hr.length;
+  const ok = new Array(n).fill(false);
+  let lastT = null, lastHr = null, suspectBase = null, suspectStart = null;
+  for (let i = 0; i < n; i++) {
+    const h = hr[i], t = time[i];
+    if (!(h >= THR.hrMinValid) || h > hrMax + 5) continue;
+    if (suspectBase != null) {
+      if (Math.abs(h - suspectBase) <= THR.hrRecoverBpm || t - suspectStart > THR.hrSuspectMaxSec) {
+        suspectBase = null;
+      } else continue;
+    }
+    if (lastHr != null && t - lastT <= 2 && h - lastHr > THR.hrJumpBpm) {
+      suspectBase = lastHr; suspectStart = t;
+      continue;
+    }
+    ok[i] = true; lastT = t; lastHr = h;
+  }
+  return ok;
+}
+
+function _prefix(arr) {
+  const p = new Float64Array(arr.length + 1);
+  for (let i = 0; i < arr.length; i++) p[i + 1] = p[i] + arr[i];
+  return p;
+}
+
+// Beste aaneengesloten hartslagvenster van W seconden op een 1s-raster.
+// Eisen: >= 95% geldige seconden, geen gat > 30 s. extras(i0, i1) levert
+// aanvullende venstermaten (NP, snelheid) voor het gekozen venster.
+function _bestHrWindow(hrSec, validSec, W, extras) {
+  const n = hrSec.length;
+  if (n < W) return null;
+  const longGap = new Uint8Array(n);
+  for (let i = 0; i < n;) {
+    if (validSec[i]) { i++; continue; }
+    let j = i; while (j < n && !validSec[j]) j++;
+    if (j - i > THR.maxHrGapSec) for (let k = i; k < j; k++) longGap[k] = 1;
+    i = j;
+  }
+  const pSum = _prefix(hrSec.map((h, i) => validSec[i] ? h : 0));
+  const pCnt = _prefix(Array.from(validSec, v => v ? 1 : 0));
+  const pGap = _prefix(Array.from(longGap));
+  let best = null;
+  for (let s = 0; s + W <= n; s++) {
+    const e = s + W;
+    const cnt = pCnt[e] - pCnt[s];
+    if (cnt < THR.minCoverage * W || pGap[e] - pGap[s] > 0) continue;
+    const avg = (pSum[e] - pSum[s]) / cnt;
+    if (!best || avg > best.avg) best = { avg, s, e };
+  }
+  if (!best) return null;
+  return { bpm: Math.round(best.avg * 10) / 10, startSec: best.s, durSec: W, ...(extras ? extras(best.s, best.e) : {}) };
+}
+
+// Per activiteit de piekvensters die de drempelsuggesties voeden. Puur en
+// deterministisch; draait bij sync op de Strava-streams en wordt opgeslagen.
+// ctx: { type, sport_type, trainer, hrMax }
+function computeThresholdPeaks(streams, ctx = {}) {
+  const time = _streamData(streams, 'time');
+  if (!Array.isArray(time) || time.length < 2) return null;
+  const hrRaw = _streamData(streams, 'heartrate');
+  const watts = _streamData(streams, 'watts');
+  const dist  = _streamData(streams, 'distance');
+  const alt   = _streamData(streams, 'altitude');
+  const grade = _streamData(streams, 'grade_smooth');
+  const latlng = _streamData(streams, 'latlng');
+  const hrMax = ctx.hrMax || DEFAULT_HR_MAX;
+  const t0 = time[0];
+  const n = Math.round(time[time.length - 1] - t0) + 1;
+  if (n < THR.minActivitySec || n > 86400) return null;
+  const isRide = _thrIsRide(ctx);
+  const isRoadRun = _isRoadRun(ctx);
+
+  // Per-seconde raster met carry-forward van maximaal 5 s.
+  const hrSec = new Array(n).fill(0), hrValid = new Uint8Array(n);
+  const wSec = new Float64Array(n);
+  const gaSpeed = new Float64Array(n), rawSpeed = new Float64Array(n), moving = new Uint8Array(n), spdBad = new Uint8Array(n);
+  const altSec = new Float64Array(n), altHas = new Uint8Array(n);
+  const hrOk = hrRaw ? _cleanHrMask(time, hrRaw, hrMax) : null;
+
+  for (let i = 0; i < time.length; i++) {
+    const s = Math.round(time[i] - t0);
+    const next = i + 1 < time.length ? Math.round(time[i + 1] - t0) : s + 1;
+    const span = Math.min(next - s, THR.carryForwardSec);
+    for (let k = s; k < s + span && k < n; k++) {
+      if (hrOk && hrOk[i]) { hrSec[k] = hrRaw[i]; hrValid[k] = 1; }
+      if (watts) wSec[k] = Math.max(0, watts[i] || 0);
+      if (alt && alt[i] != null) { altSec[k] = alt[i]; altHas[k] = 1; }
+    }
+    // Snelheid uit afstandsverschil, verdeeld over het tijdsinterval.
+    if (dist && i + 1 < time.length && next > s) {
+      const dt = next - s;
+      const v = (dist[i + 1] - dist[i]) / dt;
+      const g = grade ? (grade[i] || 0) / 100 : 0;
+      for (let k = s; k < next && k < n; k++) {
+        if (dt > THR.carryForwardSec) continue; // gat in de opname = pauze
+        if (v > THR.paceMaxSpeed) { spdBad[k] = 1; continue; }
+        if (v >= THR.paceMinSpeed) { moving[k] = 1; rawSpeed[k] = v; gaSpeed[k] = v * gradeAdjustFactor(g); }
+      }
+    }
+  }
+
+  // Venstermaten per sport.
+  let npOf = null;
+  if (isRide && watts) {
+    const r30 = new Float64Array(n);
+    let sum = 0;
+    for (let i = 0; i < n; i++) { sum += wSec[i]; if (i >= 30) sum -= wSec[i - 30]; r30[i] = sum / Math.min(i + 1, 30); }
+    const p4 = _prefix(Array.from(r30, v => v ** 4));
+    npOf = (s, e) => Math.round(((p4[e] - p4[s]) / (e - s)) ** 0.25);
+  }
+  const pGa = _prefix(Array.from(gaSpeed)), pMov = _prefix(Array.from(moving));
+  const gaOf = (s, e) => { const m = pMov[e] - pMov[s]; return m > 0 ? Math.round((pGa[e] - pGa[s]) / m * 1000) / 1000 : null; };
+  const extras = (s, e) => {
+    const o = {};
+    if (npOf) o.np = npOf(s, e);
+    if (isRoadRun && dist) o.gaSpeed = gaOf(s, e);
+    return o;
+  };
+
+  const out = { v: THRESHOLD_PEAKS_VERSION, hr20: null, hr60: null, pace45: null };
+  if (hrRaw && (isRide || isRoadRun)) {
+    out.hr20 = _bestHrWindow(hrSec, hrValid, 1200, extras);
+    out.hr60 = _bestHrWindow(hrSec, hrValid, 3600, extras);
+  }
+
+  // Drempeltempo: alleen weg/baan met GPS, piek-45-min hellinggecorrigeerd.
+  if (isRoadRun && dist && Array.isArray(latlng) && latlng.length && n >= 2700) {
+    const W = 2700;
+    const pBad = _prefix(Array.from(spdBad));
+    const gain = new Float64Array(n);
+    let lastAlt = null;
+    for (let i = 0; i < n; i++) {
+      if (!altHas[i]) continue;
+      if (lastAlt != null && altSec[i] > lastAlt) gain[i] = altSec[i] - lastAlt;
+      lastAlt = altSec[i];
+    }
+    const pGain = _prefix(Array.from(gain));
+    const pRaw = _prefix(Array.from(rawSpeed));
+    const pHr = _prefix(hrSec.map((h, i) => hrValid[i] ? h : 0)), pHrC = _prefix(Array.from(hrValid));
+    let best = null;
+    for (let s = 0; s + W <= n; s++) {
+      const e = s + W;
+      const mov = pMov[e] - pMov[s];
+      const bad = pBad[e] - pBad[s];
+      if (bad > (1 - THR.minCoverage) * W) continue;
+      if (W - mov - bad > THR.paceMaxPauseSec) continue;
+      const distKm = (pRaw[e] - pRaw[s]) / 1000;
+      if (!(distKm > 0) || mov === 0) continue;
+      const gainPerKm = (pGain[e] - pGain[s]) / distKm;
+      if (gainPerKm > THR.paceMaxGainPerKm) continue;
+      const sp = (pGa[e] - pGa[s]) / mov;
+      if (!best || sp > best.sp) best = { sp, s, e, gainPerKm };
+    }
+    if (best) {
+      const hc = pHrC[best.e] - pHrC[best.s];
+      out.pace45 = {
+        gaSpeed: Math.round(best.sp * 1000) / 1000,
+        paceSecPerKm: Math.round(1000 / best.sp),
+        startSec: best.s, durSec: W,
+        gainPerKm: Math.round(best.gainPerKm * 10) / 10,
+        avgHr: hc >= THR.minCoverage * W ? Math.round((pHr[best.e] - pHr[best.s]) / hc) : null,
+      };
+    }
+  }
+  return out;
+}
+
+function _dismissedAtLeast(dismissed, value) {
+  return Number.isFinite(dismissed) && value <= dismissed;
+}
+
+// Suggesties voor de tegel Drempelsuggesties. Alleen omhoog (LTHR hoger,
+// drempeltempo sneller), alleen uit inspanningen die de kwaliteitseisen halen.
+// Retourneert { lthrRide, lthrRun, thresholdPace }, elk null of een voorstel.
+function suggestThresholds(activities, settings, nowMs = Date.now()) {
+  const s = settings || {};
+  const end = new Date(nowMs);
+  const start = new Date(nowMs - THR.windowDays * 86400000);
+  const inWindow = a => {
+    const d = a?.start_date ? new Date(a.start_date) : null;
+    return d && d >= start && d <= end;
+  };
+  const acts = (activities || []).filter(a => inWindow(a) && a.thresholdPeaks?.v === THRESHOLD_PEAKS_VERSION);
+  const src = (a, extra) => ({ activityId: a.id, date: a.start_date.split('T')[0], name: a.name || '', ...extra });
+
+  // Fiets-LTHR: alleen gemeten vermogen, venster-NP >= 90% FTP.
+  const ftp = rollingFtp(activities || [], s, end)?.ftp || s.ftp || null;
+  let rideBest = null;
+  if (ftp) {
+    for (const a of acts) {
+      if (!_thrIsRide(a) || a.powerSource !== 'measured') continue;
+      if (isUnreliablePower(a.start_date.split('T')[0], s)) continue;
+      const tp = a.thresholdPeaks;
+      const cands = [];
+      if (tp.hr60?.np >= THR.rideNpFrac * ftp) cands.push({ value: tp.hr60.bpm, basis: 'hr60', np: tp.hr60.np });
+      if (tp.hr20?.np >= THR.rideNpFrac * ftp) cands.push({ value: tp.hr20.bpm * 0.95, basis: 'hr20x095', np: tp.hr20.np });
+      for (const c of cands) if (!rideBest || c.value > rideBest.value) rideBest = { ...c, a };
+    }
+  }
+
+  // Loop-LTHR: wedstrijd, of venster >= 95% drempelsnelheid.
+  const thrSpeed = s.thresholdPace > 0 ? 1000 / s.thresholdPace : null;
+  let runBest = null;
+  for (const a of acts) {
+    if (!_isRoadRun(a)) continue;
+    const isRace = Number(a.workout_type) === 1;
+    const tp = a.thresholdPeaks;
+    const passes = w => w && (isRace || (thrSpeed && w.gaSpeed >= THR.runSpeedFrac * thrSpeed));
+    const cands = [];
+    if (passes(tp.hr60)) cands.push({ value: tp.hr60.bpm, basis: 'hr60' });
+    if (passes(tp.hr20)) cands.push({ value: tp.hr20.bpm * 0.95, basis: 'hr20x095' });
+    for (const c of cands) if (!runBest || c.value > runBest.value) runBest = { ...c, a, isRace };
+  }
+
+  // Drempeltempo: piek-45-min. Zonder bestaand anker alleen uit een wedstrijd
+  // of uit een venster met gem. HR >= 95% loop-LTHR.
+  const lthrRun = lthrFor(s, 'run');
+  let paceBest = null;
+  for (const a of acts) {
+    if (!_isRoadRun(a) || !a.thresholdPeaks.pace45) continue;
+    const p = a.thresholdPeaks.pace45;
+    const isRace = Number(a.workout_type) === 1;
+    if (!s.thresholdPace && !isRace && !(lthrRun && p.avgHr >= THR.paceFirstHrFrac * lthrRun)) continue;
+    if (!paceBest || p.paceSecPerKm < paceBest.value) paceBest = { value: p.paceSecPerKm, a, p, isRace };
+  }
+
+  const lthrOut = (best, current, dismissed) => {
+    if (!best) return null;
+    const value = Math.round(best.value);
+    if (current && value < current + THR.lthrDeadBand) return null;
+    if (_dismissedAtLeast(dismissed, value)) return null;
+    return { value, current: current || null, basis: best.basis, ...src(best.a, best.np ? { np: best.np, ftp } : { race: !!best.isRace }) };
+  };
+
+  let thresholdPace = null;
+  if (paceBest) {
+    const cur = s.thresholdPace > 0 ? s.thresholdPace : null;
+    const v = paceBest.value;
+    const dis = s.thresholdPaceSuggestionDismissed;
+    if ((!cur || v <= cur - THR.paceDeadBand) && !(Number.isFinite(dis) && v >= dis)) {
+      thresholdPace = { value: v, current: cur, basis: 'pace45', gainPerKm: paceBest.p.gainPerKm, race: !!paceBest.isRace, ...src(paceBest.a) };
+    }
+  }
+
+  return {
+    lthrRide: lthrOut(rideBest, lthrFor(s, 'ride'), s.lthrSuggestionDismissed),
+    lthrRun: lthrOut(runBest, lthrRun, s.lthrRunSuggestionDismissed),
+    thresholdPace,
+  };
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -2268,6 +2772,7 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
   const enduranceMetrics = computeLoadMetrics(enduranceDailyETL);
   const strengthMetrics  = computeStrengthMetrics(hevyWorkouts);
   const ftpInfo = rollingFtp(activities, settings);
+  const thresholdSuggestions = suggestThresholds(activities, settings, nowMs);
   const zoneBreakdown = weeklyZoneBreakdown(activities, settings);
   const currentZoneModel = zoneBreakdown[zoneBreakdown.length - 1] || null;
   const perfTrends = performanceTrends(activities, hevyWorkouts, settings);
@@ -2302,7 +2807,7 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
     enduranceMetrics,
     metrics: enduranceMetrics, // backward-compat alias
     strengthMetrics,
-    ftpInfo, zoneBreakdown, currentZoneModel,
+    ftpInfo, thresholdSuggestions, zoneBreakdown, currentZoneModel,
     perfTrends, plateaus, overreaching,
     readiness, personalModel, adaptivePlan,
     currentWeight,
@@ -2568,7 +3073,7 @@ function computeNGP(samples) {
 // HARDLOOP-LOAD — rTSS (bij drempeltempo) of hrTSS/TRIMP-fallback
 // ────────────────────────────────────────────────────────────────────────────
 function computeRunningLoad(durationSec, ngpSpeed, activity, settings) {
-  const lthr  = settings?.lthr  || null;
+  const lthr  = lthrFor(settings, 'run');
   const hrMax = settings?.hrMax || DEFAULT_HR_MAX;
 
   if (settings?.thresholdPace && ngpSpeed > 0) {
@@ -2646,7 +3151,7 @@ function computeRunningDecoupling(samples, hrSamples) {
 function computeRunHrZones(hrTimeline, settings) {
   if (!hrTimeline || !hrTimeline.length) return null;
 
-  const lthr  = settings?.lthr  || null;
+  const lthr  = lthrFor(settings, 'run');
   const hrMax = settings?.hrMax || DEFAULT_HR_MAX;
 
   let z1s = 0, z2s = 0, z3s = 0, z4s = 0, z5s = 0;
@@ -2712,7 +3217,7 @@ function hrZoneOf(hr, lthr, sport = 'ride') {
 }
 
 // Fietshartslagzones. hrTimeline: [{t, hr}] op 5s-vensters. Zonder LTHR: null,
-// bewust geen terugval op HRmax of suggestLTHR (zie canon).
+// bewust geen terugval op HRmax of een geschatte LTHR (zie canon).
 function computeRideHrZones(hrTimeline, lthr) {
   if (!(lthr > 0) || !hrTimeline || !hrTimeline.length) return null;
   const sec = [0, 0, 0, 0, 0];
@@ -3240,6 +3745,147 @@ function strengthContextForActivity(hevyWorkouts, activityStartIso) {
   };
 }
 
+// ── Fietsanalyse voor de detailpagina: vermogen tegen hartslag, EF-verloop, cadans ──
+// Alles op een raster van 5 s. Gaten (stilstand, geen samples) blijven gaten.
+const RA_STEP = 5;
+
+function _bucket5(timeline, key, { positiveOnly = false } = {}) {
+  const m = new Map();
+  for (const p of timeline || []) {
+    const v = p?.[key];
+    if (!Number.isFinite(p?.t) || !Number.isFinite(v)) continue;
+    if (positiveOnly && !(v > 0)) continue;
+    const b = Math.floor(p.t / RA_STEP);
+    const cur = m.get(b) || { s: 0, n: 0 };
+    cur.s += v; cur.n++;
+    m.set(b, cur);
+  }
+  const out = new Map();
+  for (const [b, { s, n }] of m) out.set(b, s / n);
+  return out;
+}
+
+function _pct(sorted, q) {
+  if (!sorted.length) return null;
+  const i = Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))));
+  return sorted[i];
+}
+
+function _niceStep(range, target) {
+  const raw = range / target;
+  for (const s of [5, 10, 20, 25, 50, 100]) if (raw <= s) return s;
+  return 100;
+}
+
+// Vermogen tegen hartslag als dichtheid (30 s gemiddelden, alleen trappend),
+// assen op P2–P98 zodat sprints en stilstand de schaal niet oprekken, met de
+// mediane hartslag per vermogensband als trendlijn.
+function _powerHrDensity(pw, hr) {
+  const WIN = 30 / RA_STEP;
+  const keys = [...pw.keys()].sort((a, b) => a - b);
+  const pts = [];
+  for (let i = WIN - 1; i < keys.length; i++) {
+    const k0 = keys[i - WIN + 1], k1 = keys[i];
+    if (k1 - k0 !== WIN - 1) continue;           // gat in het venster
+    let sw = 0, sh = 0, pedal = 0, ok = true;
+    for (let k = k0; k <= k1; k++) {
+      const h = hr.get(k);
+      if (!(h > 0)) { ok = false; break; }
+      const w = pw.get(k);
+      sw += w; sh += h; if (w > 0) pedal++;
+    }
+    if (!ok || pedal < WIN / 2) continue;
+    pts.push([sw / WIN, sh / WIN]);
+  }
+  if (pts.length < 60) return null;
+  const xs = pts.map(p => p[0]).sort((a, b) => a - b);
+  const ys = pts.map(p => p[1]).sort((a, b) => a - b);
+  const x0 = Math.floor(_pct(xs, 0.02) / 10) * 10, x1 = Math.ceil(_pct(xs, 0.98) / 10) * 10;
+  const y0 = Math.floor(_pct(ys, 0.02) / 5) * 5, y1 = Math.ceil(_pct(ys, 0.98) / 5) * 5;
+  if (!(x1 > x0) || !(y1 > y0)) return null;
+  const NX = 24, NY = 16;
+  const grid = new Map();
+  let inside = 0;
+  for (const [x, y] of pts) {
+    if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    const ix = Math.min(NX - 1, Math.floor((x - x0) / (x1 - x0) * NX));
+    const iy = Math.min(NY - 1, Math.floor((y - y0) / (y1 - y0) * NY));
+    const key = ix * NY + iy;
+    grid.set(key, (grid.get(key) || 0) + 1);
+    inside++;
+  }
+  const maxN = Math.max(...grid.values());
+  const cells = [...grid].map(([key, n]) => ({ ix: Math.floor(key / NY), iy: key % NY, share: Math.round(n / maxN * 1000) / 1000 }));
+  const band = _niceStep(x1 - x0, 8);
+  const minN = Math.max(12, Math.round(pts.length * 0.02));
+  const trend = [];
+  for (let b = x0; b < x1; b += band) {
+    const hs = pts.filter(([x]) => x >= b && x < b + band).map(p => p[1]).sort((a, c) => a - c);
+    if (hs.length >= minN) trend.push({ w: b + band / 2, hr: Math.round(_pct(hs, 0.5)) });
+  }
+  return {
+    xDomain: [x0, x1], yDomain: [y0, y1], nx: NX, ny: NY, cells,
+    trend: trend.length >= 2 ? trend : null,
+    outsidePct: Math.round((1 - inside / pts.length) * 100),
+  };
+}
+
+// EF (gem. vermogen / gem. hartslag, dezelfde definitie als de aerobe koppeling)
+// in vensters van 5 min, elke minuut een punt. Een venster telt alleen bij
+// minstens 80% dekking; zo geeft een korte stop met lage hartslag geen piek.
+function _efCourse(pw, hr) {
+  const WIN = 300 / RA_STEP, STEP = 60 / RA_STEP;
+  const keys = [...pw.keys()];
+  if (!keys.length) return null;
+  const kMin = Math.min(...keys), kMax = Math.max(...keys);
+  const out = [];
+  for (let s = kMin; s + WIN - 1 <= kMax; s += STEP) {
+    let sw = 0, sh = 0, n = 0;
+    for (let k = s; k < s + WIN; k++) {
+      const w = pw.get(k), h = hr.get(k);
+      if (w == null || !(h > 0)) continue;
+      sw += w; sh += h; n++;
+    }
+    const tMid = (s + WIN / 2) * RA_STEP;
+    out.push({ t: tMid, ef: n >= WIN * 0.8 && sh > 0 ? Math.round(sw / sh * 1000) / 1000 : null });
+  }
+  return out.filter(p => p.ef != null).length >= 5 ? out : null;
+}
+
+const CADENCE_BANDS_RPM = [
+  { label: 'onder 70', lo: 0, hi: 70 },
+  { label: '70–80', lo: 70, hi: 80 },
+  { label: '80–90', lo: 80, hi: 90 },
+  { label: '90–100', lo: 90, hi: 100 },
+  { label: '100 en hoger', lo: 100, hi: Infinity },
+];
+
+// Tijd per cadansband, alleen trappend (cadans > 0).
+function _cadenceBands(cad) {
+  if (cad.size < 12) return null;
+  const mins = CADENCE_BANDS_RPM.map(() => 0);
+  for (const c of cad.values()) {
+    const i = CADENCE_BANDS_RPM.findIndex(b => c >= b.lo && c < b.hi);
+    if (i >= 0) mins[i] += RA_STEP / 60;
+  }
+  const total = mins.reduce((a, b) => a + b, 0);
+  return CADENCE_BANDS_RPM.map((b, i) => ({
+    label: b.label, min: Math.round(mins[i] * 10) / 10, pct: total ? Math.round(mins[i] / total * 100) : 0,
+  }));
+}
+
+function computeRideAnalysis({ powerTimeline, hrTimeline, cadenceTimeline } = {}) {
+  const pw = powerTimeline?.length ? _bucket5(powerTimeline, 'w') : null;
+  const hr = hrTimeline?.length ? _bucket5(hrTimeline, 'hr', { positiveOnly: true }) : null;
+  const cad = cadenceTimeline?.length ? _bucket5(cadenceTimeline, 'c', { positiveOnly: true }) : null;
+  const res = {
+    powerHr: pw && hr ? _powerHrDensity(pw, hr) : null,
+    efCourse: pw && hr ? _efCourse(pw, hr) : null,
+    cadenceBands: cad ? _cadenceBands(cad) : null,
+  };
+  return res.powerHr || res.efCourse || res.cadenceBands ? res : null;
+}
+
 module.exports = {
   computeETLForActivity,
   computeETLForHevyWorkout,
@@ -3255,13 +3901,15 @@ module.exports = {
   performanceTrends,
   detectPlateau, detectOverreaching,
   readinessScore,
+  nutritionReadiness, NUTRITION_READINESS, nutritionWindow,
   nutritionSummary,
   macroTargets,
   foodEntryNutrients, foodLogDayTotals, nutritionWithFoodLog,
   buildPersonalResponseModel,
   adaptiveWeekAdjustments,
-  LEGS_CYCLING_CEILING, NO_CYCLING_CEILING, isLegsSession, cyclingCeilingForDays,
-  cyclingCeilingForDate, legsDatesFromPlan, cyclingCeilingsForPlan,
+  LEG_LOAD_CLASSES, NO_CYCLING_CEILING, isLegsSession, computeLegLoad, legLoadClass,
+  legExerciseClass, legRpeFactor, legLoadHistory, estimatePlannedLegLoad, legLoadEvents,
+  cyclingCeilingFromEvent, cyclingCeilingAt, cyclingCeilingForDate, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
   EVENT_PRIORITIES, B_EVENT_WEEK_FACTOR, A_EVENT_MIN_SPACING_WEEKS, NO_EVENT_CONSTRAINT,
   normalizeGoalEvents, eventDayConstraintForDate, mergeDayConstraint, goalEventWarnings,
@@ -3276,9 +3924,9 @@ module.exports = {
   computeHrTSS,
   strengthContextForActivity,
   DEFAULT_HR_MAX, HR_ZONE_LTHR_BOUNDS, hrZoneBounds, hrZoneOf, computeRideHrZones,
-  detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve,
+  detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve, computeRideAnalysis,
   activityTrendContext, weekLoadSoFar, adjacentActivities,
-  suggestLTHR,
+  THRESHOLD_PEAKS_VERSION, lthrFor, computeThresholdPeaks, suggestThresholds,
   computeSleepMetrics,
   computeAerobicEfficiencyTrend,
   computeMMP,

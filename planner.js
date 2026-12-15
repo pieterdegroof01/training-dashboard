@@ -6,7 +6,8 @@ const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRun
         ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
         deriveLevel, clampProfileParams, selectPeriodizationProfile, deriveMode,
         phaseForWeeksToEvent, weekDistribution,
-        isLegsSession, cyclingCeilingForDate, cyclingCeilingForDays, NO_CYCLING_CEILING } = require('./engine');
+        isLegsSession, legLoadHistory, legLoadEvents, estimatePlannedLegLoad,
+        cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING } = require('./engine');
 // Sinds C5j zijn fase, blokweek, herstelweek, taper, weekdoel en verdeling
 // engine-uitvoer (computeTrainingPlan/computeMacrocycle). De planner verdeelt
 // die cijfers alleen nog over sessies.
@@ -943,8 +944,9 @@ function buildMacrocycle(goalSet, trainingPlan, nowMs) {
 // uur dragen.
 const DEFAULT_SLOT_HOUR = 18;
 
-// Het fietsplafond rond beendagen komt sinds C5l uit engine.js
-// (cyclingCeilingForDate); de planner rekent het niet zelf.
+// Het fietsplafond rond beendagen komt sinds C5l uit engine.js; sinds C5m
+// op beenbelasting uit Hevy (legLoadEvents, cyclingCeilingAt). De planner
+// rekent het niet zelf.
 
 // Temporele voorkeur binnen de week, geen selectievolgorde.
 const STRENGTH_SPLIT_ORDER = ['push', 'pull', 'legs'];
@@ -1219,7 +1221,11 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   // bezetting van hun datum plus modaliteit en als interferentiebron met hun
   // eigen tijd (timeOfDay als aanwezig, anders DEFAULT_SLOT_HOUR).
   const occupiedByDate = {};
-  const legsEvents = []; // alle bestaande legs-sessies, ongeacht venster
+  // Beenbelasting (C5m): uitgevoerde Hevy-workouts plus bestaande geplande
+  // krachtsessies, geschat uit de eigen Hevy-historie. Lichte sessies vallen weg.
+  const legHistory = legLoadHistory(state.hevyWorkouts || [], state.templatesById || {});
+  const legsEvents = legLoadEvents({ weekPlan: existingSessions || {}, hevyWorkouts: state.hevyWorkouts || [],
+                                     templatesById: state.templatesById || {}, nowMs });
   let existingStrengthInWindow = 0;
   let existingLegsInWindow = 0;
   let existingRunMinutesInWindow = 0;
@@ -1231,10 +1237,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       const modality = sessionModality(s);
       occupiedByDate[date].add(modality);
 
-      if (isLegsSession(s)) {
-        legsEvents.push({ date, startMs: slotStartMs(date, s.timeOfDay) });
-        if (inWindow(date)) existingLegsInWindow++;
-      }
+      if (isLegsSession(s) && inWindow(date)) existingLegsInWindow++;
       if (modality === 'strength' && inWindow(date)) existingStrengthInWindow++;
       if (modality === 'running' && inWindow(date)) {
         existingRunMinutesInWindow += s.duration || 0;
@@ -1277,11 +1280,11 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       // Legs stuurt de zoneplafonds, dus een legs-slot dat twee HIT-eligible
       // fietsslots doodt is objectief slechter dan een dat er nul doodt.
       let bestDamage = Infinity;
-      const dayNum = iso => Math.round(Date.parse(iso + 'T00:00:00Z') / 86400000);
       for (const cand of available) {
         const candMs = slotStartMs(cand.slot_date, cand.time_of_day);
+        const candEvent = { startMs: candMs, ...estimatePlannedLegLoad({ split: 'legs' }, legHistory, candMs) };
         const damage = cyclingSlotsForHitDamage.reduce((sum, c) => {
-          const ceiling = cyclingCeilingForDays(dayNum(c.slot_date) - dayNum(cand.slot_date));
+          const ceiling = cyclingCeilingFromEvent(candEvent, slotStartMs(c.slot_date, c.time_of_day));
           return ceiling.maxZone < NO_CYCLING_CEILING.maxZone ? sum + (c.minutes || 0) : sum;
         }, 0);
         if (!chosen || damage < bestDamage ||
@@ -1310,7 +1313,11 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     placedStrengthMs.push(slotStartMs(chosen.slot_date, chosen.time_of_day));
     const session = buildStrengthSession(chosen.slot_date, split, STRENGTH_SESSION_MIN, chosen.time_of_day);
     addSession(chosen.slot_date, session, 'strength');
-    if (split === 'legs') legsEvents.push({ date: chosen.slot_date, startMs: slotStartMs(chosen.slot_date, chosen.time_of_day) });
+    if (split === 'legs') {
+      const startMs = slotStartMs(chosen.slot_date, chosen.time_of_day);
+      const est = estimatePlannedLegLoad(session, legHistory, startMs);
+      if (est.loadClass !== 'light') legsEvents.push({ date: chosen.slot_date, startMs, ...est });
+    }
 
     prescriptions.push({
       prescribed_date: chosen.slot_date,
@@ -1332,7 +1339,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       && !usedStrengthDates.has(s.slot_date)
       && !(occupiedByDate[s.slot_date] || new Set()).has('cycling'))
     .map(s => {
-      const legsZone = cyclingCeilingForDate(s.slot_date, legsEvents.map(ev => ev.date)).maxZone;
+      const legsZone = cyclingCeilingAt(slotStartMs(s.slot_date, s.time_of_day), legsEvents).maxZone;
       const maxZone = eventDays[s.slot_date] ? Math.min(legsZone, eventDays[s.slot_date].maxZone) : legsZone;
       diagnostics.zoneCeilings[s.slot_date] = maxZone;
       return Object.assign({}, s, { maxZone });
@@ -1632,7 +1639,7 @@ function summarizeWeek(prescriptions) {
 // users.patterns. De weekgenerator zet ze als source 'fixed' in het weekplan
 // en geeft ze daarna als bestaande sessies aan solveWeek, die er net als bij
 // handmatige sessies omheen plant (bezetting, kracht- en legsbudget,
-// TSS-aftrek, fietsplafond via engine.cyclingCeilingForDate).
+// TSS-aftrek, fietsplafond via engine.cyclingCeilingAt).
 const FIXED_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const FIXED_MODALITIES = ['cycling', 'running', 'strength'];
 const FIXED_SPLITS = ['push', 'pull', 'legs', 'full'];
@@ -1798,24 +1805,32 @@ function applyFixedSessions(weekPlan, fixedSessions, monday, todayISO) {
 }
 
 // Puur. Per vaste fietssessie: botst de gekozen zone met het fietsplafond dat
-// de vaste beensessies opleggen? Plafond uit engine.cyclingCeilingForDate op
-// een referentieweek, inclusief beendagen van de week ervoor (zondag-legs
-// raakt maandag). Hardlopen kent geen plafond in de canon en telt niet mee.
-function fixedSessionConflicts(fixedSessions) {
+// de vaste krachtsessies opleggen? Beenbelasting per vaste krachtsessie uit
+// engine.estimatePlannedLegLoad (eigen Hevy-historie als die is meegegeven,
+// anders legs zwaar, full body matig), plafond uit engine.cyclingCeilingAt op
+// een referentieweek inclusief de week ervoor (zondag-legs raakt maandag).
+// Hardlopen kent geen plafond in de canon en telt niet mee.
+function fixedSessionConflicts(fixedSessions, legHistory = [], nowMs = null) {
   const fixed = normalizeFixedSessions(fixedSessions);
   const REF_MONDAY = '2024-01-08';
   const dateFor = (day, weekOffset) => new Date(dateToUTCms(REF_MONDAY) +
     (FIXED_DAYS.indexOf(day) + 7 * weekOffset) * 86400000).toISOString().split('T')[0];
-  const legsDates = [];
+  const events = [];
   for (const f of fixed) {
-    if (f.modality === 'strength' && f.split === 'legs') legsDates.push(dateFor(f.day, -1), dateFor(f.day, 0));
+    if (f.modality !== 'strength') continue;
+    for (const wk of [-1, 0]) {
+      const startMs = slotStartMs(dateFor(f.day, wk), f.timeOfDay);
+      // Historie is echt en de referentieweek ligt in 2024: schat op "nu".
+      const est = estimatePlannedLegLoad({ split: f.split }, legHistory, nowMs ?? Infinity);
+      if (est.loadClass !== 'light') events.push({ startMs, ...est });
+    }
   }
   const out = {};
   for (const f of fixed) {
     if (f.modality !== 'cycling') continue;
-    const ceiling = cyclingCeilingForDate(dateFor(f.day, 0), legsDates);
+    const ceiling = cyclingCeilingAt(slotStartMs(dateFor(f.day, 0), f.timeOfDay), events);
     const zoneNum = Number(String(f.zone).slice(1));
-    if (zoneNum > ceiling.maxZone) out[f.id] = { maxZone: ceiling.maxZone, reason: ceiling.reason };
+    if (zoneNum > ceiling.maxZone) out[f.id] = { maxZone: ceiling.maxZone, reason: ceiling.reason, label: ceiling.label };
   }
   return out;
 }

@@ -181,7 +181,7 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, onSelect, onPreview, w =
 
       <div className={s.note}>
         {prDurations.length > 0
-          ? `Nieuwe 90-dagen best op ${prDurations.join(', ')} — beweeg over de curve voor de waarde, klik om dat stuk in Verloop en op de kaart te tonen.`
+          ? `Nieuwe 90-dagen best op ${prDurations.join(', ')}. Beweeg over de curve voor de waarde, klik om dat stuk in Verloop en op de kaart te tonen.`
           : 'Geen nieuwe 90-dagen best in deze rit. Beweeg over de curve voor de waarde, klik om dat stuk in Verloop en op de kaart te tonen.'}
         {gapPct >= 5 && biggestGap.dur != null &&
           ` Grootste tekort op ${DUR_LABEL[biggestGap.dur] || fmtDur(biggestGap.dur)} (−${gapPct}% t.o.v. best).`}

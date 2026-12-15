@@ -125,18 +125,19 @@ describe('zonder A-doel', () => {
 });
 
 describe('cyclingCeilingsForPlan met doelen', () => {
-  test('strengste van beendag en doel wint; wedstrijddag komt terug als blocked', () => {
-    const wp = { '2027-03-11': [{ type: 'strength', split: 'legs' }], '2027-03-14': [], '2027-03-16': [] };
+  test('strengste van beenbelasting en doel wint; wedstrijddag komt terug als blocked', () => {
+    const wp = { '2027-03-12': [{ type: 'strength', split: 'legs', timeOfDay: '18:00' }], '2027-03-14': [], '2027-03-16': [] };
     const ev = [{ name: 'B', date: '2027-03-14', priority: 'B' }];
-    const c = cyclingCeilingsForPlan(wp, ['2027-03-12', '2027-03-13', '2027-03-14', '2027-03-16'], ev);
-    assert.strictEqual(c['2027-03-12'].maxZone, 2);
+    const opts = { nowMs: at('2027-03-01'), dates: ['2027-03-13', '2027-03-14', '2027-03-16'] };
+    const c = cyclingCeilingsForPlan(wp, { ...opts, goalEvents: ev });
     assert.strictEqual(c['2027-03-13'].maxZone, 2);
-    assert.strictEqual(c['2027-03-13'].reason, 'before_b_event');
     assert.strictEqual(c['2027-03-14'].blocked, true);
+    assert.strictEqual(c['2027-03-14'].label, 'B-doel');
     assert.strictEqual(c['2027-03-16'].reason, 'no_restriction');
-    // zonder doelen exact het oude gedrag
-    const old = cyclingCeilingsForPlan(wp, ['2027-03-13']);
-    assert.strictEqual(old['2027-03-13'].reason, 'two_days_after_legs');
+    // zonder doelen exact het C5m-gedrag
+    const old = cyclingCeilingsForPlan(wp, opts);
+    assert.notStrictEqual(old['2027-03-14'].blocked, true);
+    assert.strictEqual(old['2027-03-16'].maxZone, cyclingCeilingsForPlan(wp, { ...opts, goalEvents: [] })['2027-03-16'].maxZone);
   });
 });
 

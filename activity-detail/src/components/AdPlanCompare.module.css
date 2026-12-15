@@ -78,9 +78,8 @@
 .miniLabel {
   font-size: 11px;
   color: var(--muted);
-  font-family: var(--font-mono);
-  letter-spacing: 1px;
-  font-weight: 700;
+  font-family: var(--font-body);
+  font-weight: 500;
 }
 
 .miniValue {
