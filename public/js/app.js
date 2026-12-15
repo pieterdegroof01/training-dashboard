@@ -5524,9 +5524,11 @@ function renderInstellingenTab() {
   const ftpZin = ftpInfo
     ? 'Je FTP komt uit je beste 20 minuten van de afgelopen 60 dagen, dus je ingevulde terugval doet niet mee.'
     : 'Er is geen rit met vermogensmeter in de afgelopen 60 dagen, dus de engine rekent met je ingevulde terugval.';
+  const ftpSug = ftpSuggestion(ftpInfo, cfg);
+  const sugZin = ftpSug ? ' Er staat een suggestie klaar om je FTP-terugval gelijk te zetten.' : '';
   const lthrZin = lthr ? '' : ' Zonder LTHR toont PeakForm geen hartslagzones en valt hrTSS weg.';
   const paceZin = pace ? '' : ' Zonder drempeltempo rekent hardlopen met hrTSS in plaats van rTSS.';
-  document.getElementById('stWhy').innerHTML = `<div class="pf-label">Wat nu telt</div><p>${ftpZin}${lthrZin}${paceZin}</p><small>Berekend door engine.js, niet door de AI</small>`;
+  document.getElementById('stWhy').innerHTML = `<div class="pf-label">Wat nu telt</div><p>${ftpZin}${sugZin}${lthrZin}${paceZin}</p><small>Berekend door engine.js, niet door de AI</small>`;
 
   // Kerncijfers
   const ftpVal = ftpInfo?.ftp ?? (cfg.ftp || 280);
@@ -5551,6 +5553,13 @@ function renderInstellingenTab() {
     hrRow('Hartslag fiets', th.hrZoneBounds?.ride, hrMaxFoot) +
     hrRow('Hartslag hardlopen', th.hrZoneBounds?.run, pace ? '<span>Load via rTSS en IF op gradiënt-gecorrigeerd tempo</span>' : '<span>Zonder drempeltempo valt de loopload terug op hrTSS</span>');
 
+  // Drempelsuggesties: alleen FTP, verschil tussen engine-FTP en terugval
+  document.getElementById('stSuggest').innerHTML = ftpSug
+    ? `<div class="st-sug"><div><b>FTP-terugval</b><small>terugval gelijkzetten aan de berekende FTP</small></div><div class="st-sug-v">+${ftpSug.diff}<small> W boven terugval</small></div><div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnFtpSugTake" onclick="takeFtpSuggestion()">Overnemen</button><button type="button" class="pf-btn-text" onclick="dismissFtpSuggestion()">Negeren</button></div></div><div id="stSuggestMsg" class="hidden"></div>`
+    : `<p class="pl-note">${!ftpInfo ? 'Geen suggestie: er is geen rit met vermogensmeter in de afgelopen 60 dagen.'
+        : ftpInfo.ftp > (Number.isFinite(cfg.ftp) ? cfg.ftp : 280) ? 'Suggestie genegeerd. Hij komt terug zodra je berekende FTP verder stijgt.'
+        : 'Geen suggestie: je berekende FTP ligt niet boven je terugval.'}</p>`;
+
   // Alertdrempels
   const al = cfg.alerts || {};
   const nl = (v, dec) => (dec != null ? Number(v).toFixed(dec) : String(v)).replace('.', ',').replace('-', '−');
@@ -5566,6 +5575,46 @@ function renderInstellingenTab() {
   document.getElementById('stHrMaxHint').textContent = 'Terugval voor zoneclassificatie als vermogen en LTHR ontbreken.' + (th.hrMax && th.hrMaxIsDefault ? ' Leeg: engine-standaard ' + th.hrMax + '.' : '');
   if (th.hrMax) document.getElementById('sHrMax').placeholder = th.hrMax;
   document.getElementById('stZoneHint').textContent = 'Engine-standaard ' + PF_POWER_ZONE_DEFAULTS.join(' · ') + '.';
+}
+
+// FTP-suggestie (zoals TrainingPeaks): alleen als de rolling FTP uit engine.js
+// boven de ingestelde terugval ligt. Een lagere rolling FTP is geen bewijs van
+// vormverlies (hij daalt al als je 60 dagen niet hard rijdt), dus geen voorstel
+// omlaag. Negeren onthoudt de genegeerde waarde in settings; pas een hogere
+// rolling FTP brengt de suggestie terug. Niets wordt automatisch overschreven.
+function ftpSuggestion(ftpInfo, cfg) {
+  const ftp = ftpInfo?.ftp;
+  if (!Number.isFinite(ftp)) return null;
+  const fallback = Number.isFinite(cfg?.ftp) ? cfg.ftp : 280; // zelfde terugval als formulier en kerncijfer
+  if (ftp <= fallback) return null;
+  if (Number.isFinite(cfg?.ftpSuggestionDismissed) && ftp <= cfg.ftpSuggestionDismissed) return null;
+  return { ftp, diff: ftp - fallback };
+}
+
+async function _saveFtpSuggestion(patch) {
+  const settings = { ...(S.data.settings || {}), ...patch };
+  try {
+    await saveDataPartial({ settings });
+    window._admSettings = settings;
+    const inp = document.getElementById('sFtp');
+    if (inp) inp.value = settings.ftp || 280;
+    renderInstellingenTab();
+  } catch (e) {
+    const msg = document.getElementById('stSuggestMsg');
+    if (msg) { msg.className = 'alert alert-error'; msg.textContent = 'Opslaan mislukt: ' + e.message; }
+  }
+}
+function takeFtpSuggestion() {
+  const sug = ftpSuggestion(S.fullState?.ftpInfo, S.data?.settings);
+  if (!sug) return;
+  const btn = document.getElementById('btnFtpSugTake');
+  if (btn) btn.disabled = true;
+  return _saveFtpSuggestion({ ftp: sug.ftp });
+}
+function dismissFtpSuggestion() {
+  const sug = ftpSuggestion(S.fullState?.ftpInfo, S.data?.settings);
+  if (!sug) return;
+  return _saveFtpSuggestion({ ftpSuggestionDismissed: sug.ftp });
 }
 
 let _stSheetOpener = null;
