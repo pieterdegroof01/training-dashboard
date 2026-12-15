@@ -103,6 +103,7 @@ async function loadUserData() {
     document.getElementById('sPwrEnd').value = cfg.unreliablePowerEnd||'2020-12-31';
     document.getElementById('sFtp').value = cfg.ftp||280;
     if (document.getElementById('setting-lthr')) document.getElementById('setting-lthr').value = cfg.lthr ?? '';
+    if (document.getElementById('setting-lthr-run')) document.getElementById('setting-lthr-run').value = cfg.lthrRun ?? '';
     if (document.getElementById('sThresholdPace')) document.getElementById('sThresholdPace').value = formatSecToPace(cfg.thresholdPace);
     const z = powerZonePct(cfg);
     ['sZ1','sZ2','sZ3','sZ4'].forEach((id, i) => { const el = document.getElementById(id); if (el) el.value = z[i]; });
@@ -1829,7 +1830,9 @@ async function saveStDrempels() {
   if (Number.isNaN(sec)) return fout('Ongeldig tempo. Gebruik mm:ss per kilometer, bijvoorbeeld 4:45.');
   if (sec !== null && (sec < 150 || sec > 600)) return fout('Drempeltempo moet tussen 2:30 en 10:00 per kilometer liggen.');
   const lthrRaw = parseInt(document.getElementById('setting-lthr').value);
-  if (Number.isFinite(lthrRaw) && (lthrRaw < 100 || lthrRaw > 220)) return fout('LTHR moet tussen 100 en 220 bpm liggen.');
+  if (Number.isFinite(lthrRaw) && (lthrRaw < 100 || lthrRaw > 220)) return fout('LTHR fiets moet tussen 100 en 220 bpm liggen.');
+  const lthrRunRaw = parseInt(document.getElementById('setting-lthr-run').value);
+  if (Number.isFinite(lthrRunRaw) && (lthrRunRaw < 100 || lthrRunRaw > 220)) return fout('LTHR hardlopen moet tussen 100 en 220 bpm liggen.');
   const def = powerZonePct({});
   const zv = ['sZ1','sZ2','sZ3','sZ4'].map((id, i) => parseInt(document.getElementById(id).value) || def[i]);
   if (!zv.every((v, i) => i === 0 || v > zv[i - 1])) return fout('Zonegrenzen moeten oplopen: Z1 lager dan Z2, Z2 lager dan Z3, Z3 lager dan Z4.');
@@ -1837,6 +1840,7 @@ async function saveStDrempels() {
   const settings = {
     ...(S.data.settings || {}),
     lthr: Number.isFinite(lthrRaw) ? lthrRaw : null,
+    lthrRun: Number.isFinite(lthrRunRaw) ? lthrRunRaw : null,
     thresholdPace: sec,
     ftp: parseInt(document.getElementById('sFtp').value) || 280,
     hrMax: Number.isFinite(hrMaxRaw) ? hrMaxRaw : null,
@@ -5674,22 +5678,25 @@ function renderInstellingenTab() {
   const th = fs.thresholds || {};
   const ftpInfo = fs.ftpInfo || null;
   const lthr = cfg.lthr || null;
+  const lthrRun = cfg.lthrRun || null;
   const pace = cfg.thresholdPace || null;
+  const thrSug = fs.thresholdSuggestions || {};
   const dmy = iso => new Date(iso).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' });
   document.getElementById('stDate').textContent = 'Instellingen · ' + new Date().toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
   // Kop en coachzin
-  const missing = [!lthr && 'LTHR', !pace && 'drempeltempo'].filter(Boolean);
-  document.getElementById('stTitle').textContent = missing.length ? (missing.length === 2 ? 'Twee drempels ontbreken' : missing[0].charAt(0).toUpperCase() + missing[0].slice(1) + ' ontbreekt') : 'Drempels op orde';
+  const missing = [!lthr && 'LTHR fiets', !lthrRun && 'LTHR hardlopen', !pace && 'drempeltempo'].filter(Boolean);
+  document.getElementById('stTitle').textContent = missing.length ? (missing.length > 1 ? (missing.length === 2 ? 'Twee' : 'Drie') + ' drempels ontbreken' : missing[0].charAt(0).toUpperCase() + missing[0].slice(1) + ' ontbreekt') : 'Drempels op orde';
   document.getElementById('stSub').innerHTML = missing.length
     ? 'Zonder <b>' + missing.join('</b> en <b>') + '</b> valt de engine terug op minder precieze schattingen.'
-    : 'Alle drie de drempels zijn ingesteld. De zones hieronder volgen er direct uit.';
+    : 'Alle drempels zijn ingesteld. De zones hieronder volgen er direct uit.';
   const ftpZin = ftpInfo
     ? 'Je FTP komt uit je beste 20 minuten van de afgelopen 60 dagen, dus je ingevulde terugval doet niet mee.'
     : 'Er is geen rit met vermogensmeter in de afgelopen 60 dagen, dus de engine rekent met je ingevulde terugval.';
   const ftpSug = ftpSuggestion(ftpInfo, cfg);
-  const sugZin = ftpSug ? ' Er staat een suggestie klaar om je FTP-terugval gelijk te zetten.' : '';
-  const lthrZin = lthr ? '' : ' Zonder LTHR toont PeakForm geen hartslagzones en valt hrTSS weg.';
+  const nSug = (ftpSug ? 1 : 0) + ['lthrRide', 'lthrRun', 'thresholdPace'].filter(k => thrSug[k]).length;
+  const sugZin = nSug ? (nSug === 1 ? ' Er staat een drempelsuggestie klaar.' : ' Er staan ' + nSug + ' drempelsuggesties klaar.') : '';
+  const lthrZin = lthr && lthrRun ? '' : ' Zonder LTHR per sport toont PeakForm voor die sport geen hartslagzones en valt hrTSS weg.';
   const paceZin = pace ? '' : ' Zonder drempeltempo rekent hardlopen met hrTSS in plaats van rTSS.';
   document.getElementById('stWhy').innerHTML = `<div class="pf-label">Wat nu telt</div><p>${ftpZin}${sugZin}${lthrZin}${paceZin}</p><small>Berekend door engine.js, niet door de AI</small>`;
 
@@ -5698,7 +5705,7 @@ function renderInstellingenTab() {
   const kpi = (lbl, v, unit, sub) => `<div class="pf-tile"><span class="pf-label">${lbl}</span><div class="pf-tile__value">${v}${v === '–' ? '' : '<small>' + unit + '</small>'}</div><span class="pl-kpi-sub">${sub}</span></div>`;
   document.getElementById('stKpis').innerHTML =
     kpi('FTP', ftpVal, 'W', ftpInfo ? 'berekend · beste 20 min × 0,95' : 'terugval · ingesteld') +
-    kpi('LTHR', lthr || '–', 'bpm', lthr ? 'ingesteld · fiets en loop' : 'niet ingesteld') +
+    kpi('LTHR', (lthr || lthrRun) ? (lthr || '–') + ' / ' + (lthrRun || '–') : '–', 'bpm', 'fiets / hardlopen') +
     kpi('Drempeltempo', pace ? formatSecToPace(pace) : '–', '/km', pace ? 'ingesteld · hardlopen' : 'niet ingesteld');
 
   // Zonebanden
@@ -5706,22 +5713,39 @@ function renderInstellingenTab() {
   const pct = v => v + '%';
   const pwrFoot = `<span>Vermogen genegeerd <b>${dmy(cfg.unreliablePowerStart || '2020-01-01')} tot ${dmy(cfg.unreliablePowerEnd || '2020-12-31')}</b></span><span>Z5 = alles boven Z4</span>`;
   const hrMaxFoot = th.hrMax ? `<span>Max hartslag <b>${th.hrMax}</b>${th.hrMaxIsDefault ? ' (standaard)' : ''} · terugval zonder vermogen en LTHR</span>` : '';
-  const hrRow = (t, b, foot) => {
-    if (!b || !lthr) return `<div class="st-zrow is-off"><div class="st-zrow-h"><b>${t}</b><span>uit LTHR · Friel</span></div><div class="st-zfoot"><span>Stel je LTHR in om deze zones te zien.</span></div></div>`;
-    const min = Math.round(b[0] * 0.85), max = Math.round(lthr * 1.1);
-    return _stBand(t, 'uit LTHR · Friel', b, min, max, v => v === lthr ? 'LTHR' : v, foot);
+  const hrRow = (t, b, foot, anchor) => {
+    if (!b || !anchor) return `<div class="st-zrow is-off"><div class="st-zrow-h"><b>${t}</b><span>uit LTHR · Friel</span></div><div class="st-zfoot"><span>Stel je LTHR voor deze sport in om de zones te zien.</span></div></div>`;
+    const min = Math.round(b[0] * 0.85), max = Math.round(anchor * 1.1);
+    return _stBand(t, 'uit LTHR · Friel', b, min, max, v => v === anchor ? 'LTHR' : v, foot);
   };
   document.getElementById('stZones').innerHTML =
     _stBand('Vermogen fiets', '% van FTP · aanpasbaar', pz, Math.min(35, pz[0] - 10), Math.max(125, pz[3] + 15), pct, pwrFoot) +
-    hrRow('Hartslag fiets', th.hrZoneBounds?.ride, hrMaxFoot) +
-    hrRow('Hartslag hardlopen', th.hrZoneBounds?.run, pace ? '<span>Load via rTSS en IF op gradiënt-gecorrigeerd tempo</span>' : '<span>Zonder drempeltempo valt de loopload terug op hrTSS</span>');
+    hrRow('Hartslag fiets', th.hrZoneBounds?.ride, hrMaxFoot, lthr) +
+    hrRow('Hartslag hardlopen', th.hrZoneBounds?.run, pace ? '<span>Load via rTSS en IF op gradiënt-gecorrigeerd tempo</span>' : '<span>Zonder drempeltempo valt de loopload terug op hrTSS</span>', lthrRun);
 
-  // Drempelsuggesties: alleen FTP, verschil tussen engine-FTP en terugval
-  document.getElementById('stSuggest').innerHTML = ftpSug
-    ? `<div class="st-sug"><div><b>FTP-terugval</b><small>terugval gelijkzetten aan de berekende FTP</small></div><div class="st-sug-v">+${ftpSug.diff}<small> W boven terugval</small></div><div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnFtpSugTake" onclick="takeFtpSuggestion()">Overnemen</button><button type="button" class="pf-btn-text" onclick="dismissFtpSuggestion()">Negeren</button></div></div><div id="stSuggestMsg" class="hidden"></div>`
-    : `<p class="pl-note">${!ftpInfo ? 'Geen suggestie: er is geen rit met vermogensmeter in de afgelopen 60 dagen.'
-        : ftpInfo.ftp > (Number.isFinite(cfg.ftp) ? cfg.ftp : 280) ? 'Suggestie genegeerd. Hij komt terug zodra je berekende FTP verder stijgt.'
-        : 'Geen suggestie: je berekende FTP ligt niet boven je terugval.'}</p>`;
+  // Drempelsuggesties: FTP (verschil engine-FTP en terugval) plus LTHR fiets,
+  // LTHR hardlopen en drempeltempo uit engine.suggestThresholds. Alle waarden
+  // komen uit engine.js; de frontend toont en schrijft alleen bij Overnemen.
+  const rows = [];
+  if (ftpSug) rows.push(`<div class="st-sug"><div><b>FTP-terugval</b><small>terugval gelijkzetten aan de berekende FTP</small></div><div class="st-sug-v">+${ftpSug.diff}<small> W boven terugval</small></div><div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnFtpSugTake" onclick="takeFtpSuggestion()">Overnemen</button><button type="button" class="pf-btn-text" onclick="dismissFtpSuggestion()">Negeren</button></div></div>`);
+  for (const kind of ['lthrRide', 'lthrRun', 'thresholdPace']) {
+    const sg = thrSug[kind];
+    if (!sg) continue;
+    const meta = ST_THR_SUG[kind];
+    const from = `${_stEsc(sg.name || 'activiteit')}, ${dmy(sg.date)}`;
+    const how = kind === 'thresholdPace'
+      ? `beste 45 min hellinggecorrigeerd · ${sg.race ? 'wedstrijd' : 'training'}`
+      : sg.basis === 'hr60' ? 'beste 60 min hartslag' : 'beste 20 min hartslag × 0,95';
+    const val = kind === 'thresholdPace' ? formatSecToPace(sg.value) : sg.value;
+    const unit = kind === 'thresholdPace' ? '/km' : 'bpm';
+    const cur = sg.current ? `nu ${kind === 'thresholdPace' ? formatSecToPace(sg.current) : sg.current}` : 'nog niet ingesteld';
+    rows.push(`<div class="st-sug"><div><b>${meta.title}</b><small>${how} · ${from}</small></div><div class="st-sug-v">${val}<small> ${unit} · ${cur}</small></div><div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" data-thr-take="${kind}" onclick="takeThrSuggestion('${kind}')">Overnemen</button><button type="button" class="pf-btn-text" onclick="dismissThrSuggestion('${kind}')">Negeren</button></div></div>`);
+  }
+  document.getElementById('stSuggest').innerHTML = rows.length
+    ? rows.join('') + '<div id="stSuggestMsg" class="hidden"></div><p class="pl-note">Alleen omhoog. LTHR fiets telt alleen ritten met gemeten vermogen op minstens 90% FTP; hardlopen alleen wedstrijden of lopen op minstens 95% van je drempelsnelheid.</p>'
+    : `<p class="pl-note">${!ftpInfo ? 'Geen FTP-suggestie: er is geen rit met vermogensmeter in de afgelopen 60 dagen.'
+        : ftpInfo.ftp > (Number.isFinite(cfg.ftp) ? cfg.ftp : 280) ? 'FTP-suggestie genegeerd. Hij komt terug zodra je berekende FTP verder stijgt.'
+        : 'Geen FTP-suggestie: je berekende FTP ligt niet boven je terugval.'} Geen LTHR- of tempo-suggestie: geen inspanning in de afgelopen 60 dagen die boven je huidige drempel ligt en de kwaliteitseisen haalt.</p>`;
 
   // Alertdrempels
   const al = cfg.alerts || {};
@@ -5778,6 +5802,39 @@ function dismissFtpSuggestion() {
   const sug = ftpSuggestion(S.fullState?.ftpInfo, S.data?.settings);
   if (!sug) return;
   return _saveFtpSuggestion({ ftpSuggestionDismissed: sug.ftp });
+}
+
+// LTHR- en drempeltempo-suggesties (engine.suggestThresholds). Overnemen schrijft
+// de waarde in settings, Negeren onthoudt hem; de engine toont pas weer een
+// suggestie bij een betere waarde.
+const _stEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const ST_THR_SUG = {
+  lthrRide:      { title: 'LTHR fiets',      key: 'lthr',          dismissKey: 'lthrSuggestionDismissed' },
+  lthrRun:       { title: 'LTHR hardlopen',  key: 'lthrRun',       dismissKey: 'lthrRunSuggestionDismissed' },
+  thresholdPace: { title: 'Drempeltempo',    key: 'thresholdPace', dismissKey: 'thresholdPaceSuggestionDismissed' },
+};
+async function _saveThrSuggestion(patch) {
+  const settings = { ...(S.data.settings || {}), ...patch };
+  try {
+    await saveDataPartial({ settings });
+    window._admSettings = settings;
+    await loadFullState();
+    renderInstellingenTab();
+  } catch (e) {
+    const msg = document.getElementById('stSuggestMsg');
+    if (msg) { msg.className = 'alert alert-error'; msg.textContent = 'Opslaan mislukt: ' + e.message; }
+  }
+}
+function takeThrSuggestion(kind) {
+  const sg = S.fullState?.thresholdSuggestions?.[kind], meta = ST_THR_SUG[kind];
+  if (!sg || !meta) return;
+  document.querySelectorAll(`[data-thr-take="${kind}"]`).forEach(b => { b.disabled = true; });
+  return _saveThrSuggestion({ [meta.key]: sg.value });
+}
+function dismissThrSuggestion(kind) {
+  const sg = S.fullState?.thresholdSuggestions?.[kind], meta = ST_THR_SUG[kind];
+  if (!sg || !meta) return;
+  return _saveThrSuggestion({ [meta.dismissKey]: sg.value });
 }
 
 let _stSheetOpener = null;

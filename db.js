@@ -61,6 +61,8 @@ async function initSchema() {
       PRIMARY KEY (user_id, strava_id)
     );
 
+    ALTER TABLE activities ADD COLUMN IF NOT EXISTS threshold_peaks JSONB;
+
     CREATE INDEX IF NOT EXISTS idx_activities_user_date ON activities (user_id, start_date);
     CREATE INDEX IF NOT EXISTS idx_activities_user_type ON activities (user_id, type);
 
@@ -323,6 +325,7 @@ async function getActivities(userId) {
     if (row.tss !== null) base.tss = row.tss;
     if (row.tss_source !== null) base.tss_source = row.tss_source;
     if (row.mmp !== null) base.mmp = row.mmp;
+    if (row.threshold_peaks != null) base.thresholdPeaks = row.threshold_peaks;
     if (row.streams !== null) base.streams = row.streams;
     return base;
   });
@@ -346,7 +349,7 @@ async function getActivitiesLite(userId) {
   const { rows } = await query(
     `SELECT user_id, strava_id, start_date, type, moving_time,
             average_watts, weighted_average_watts, suffer_score,
-            device_watts, power_source, tss, tss_source, raw, mmp
+            device_watts, power_source, tss, tss_source, raw, mmp, threshold_peaks
        FROM activities WHERE user_id = $1 ORDER BY start_date ASC`,
     [userId]
   );
@@ -355,6 +358,7 @@ async function getActivitiesLite(userId) {
     if (row.tss !== null) base.tss = row.tss;
     if (row.tss_source !== null) base.tss_source = row.tss_source;
     if (row.mmp !== null) base.mmp = row.mmp;
+    if (row.threshold_peaks != null) base.thresholdPeaks = row.threshold_peaks;
     return base;
   });
 }
@@ -758,6 +762,13 @@ async function upsertActivityMMP(userId, stravaId, mmpEntry) {
   );
 }
 
+async function upsertActivityThresholdPeaks(userId, stravaId, peaks) {
+  await query(
+    'UPDATE activities SET threshold_peaks = $3 WHERE user_id = $1 AND strava_id = $2',
+    [userId, stravaId, JSON.stringify(peaks)]
+  );
+}
+
 async function setPrescriptionStatus(id, status) {
   await query(
     'UPDATE training_prescriptions SET status = $2 WHERE id = $1',
@@ -1093,7 +1104,7 @@ async function integrationStats(userId) {
 module.exports = {
   pool, query, initSchema,
   getUser, saveUserFields,
-  getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP,
+  getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks,
   getWeights, upsertWeight, deleteWeight,
   getDefaultUser, getSleep, getNutrition, getHevyWorkouts, getWeightMap,
   upsertNutrition, deleteNutrition, upsertSleep, upsertHevyWorkout,

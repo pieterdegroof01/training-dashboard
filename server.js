@@ -13,7 +13,7 @@ const engine = require('./engine');
 const { buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
+const { initSchema, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo } = require('./planOverview');
@@ -1182,6 +1182,7 @@ app.post('/api/strava/sync-all', async (req, res) => {
     try { await reconcilePrescriptions(data, syncState, userId); } catch(e) { console.warn('reconcile (sync):', e.message); }
 
     res.json({ total: allActivities.length, new: newActs?.length || 0, lastSync: newSettings.lastSync, calibration });
+    processThresholdPeaksBacklog().catch(e => console.warn('Drempelpieken (sync):', e.message));
   } catch (err) {
     console.error('Sync-all fout:', err.message, err.stack);
     res.status(500).json({ error: err.message });
@@ -1290,6 +1291,91 @@ app.post('/api/strava/mmp-batch', async (req, res) => {
     res.json({ processed, remaining, total: candidates.length, rateLimited });
   } catch(err) {
     console.error('MMP batch fout:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── Drempelpieken (LTHR/drempeltempo) ────────────────────────────────────────
+// Per activiteit één Strava-streamcall; engine.computeThresholdPeaks rekent de
+// piekvensters uit en die worden opgeslagen in activities.threshold_peaks.
+// Canon: docs/PeakForm_Trainingstheorie.md, "Drempelsuggesties uit trainingsdata".
+const THRESHOLD_BACKFILL_DAYS = 60;
+let thresholdBacklogRunning = false;
+
+function needsThresholdPeaks(a, cutoff) {
+  const isRide = a.type === 'Ride' || a.type === 'VirtualRide';
+  const isRoadRun = a.type === 'Run' && a.sport_type !== 'TrailRun' && !a.trainer;
+  if (!isRide && !isRoadRun) return false;
+  if ((a.moving_time || 0) < 1200) return false;
+  if (isRide && !a.has_heartrate) return false;
+  if (!a.start_date || new Date(a.start_date) < cutoff) return false;
+  return !(a.thresholdPeaks && a.thresholdPeaks.v === engine.THRESHOLD_PEAKS_VERSION);
+}
+
+async function computeThresholdPeaksForActivity(userId, act, token, hrMax) {
+  const id = String(act.id);
+  try {
+    const resp = await axios.get(
+      `https://www.strava.com/api/v3/activities/${id}/streams?keys=time,heartrate,watts,distance,altitude,grade_smooth,latlng&key_by_type=true&series_type=time`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    const peaks = engine.computeThresholdPeaks(resp.data || {}, {
+      type: act.type, sport_type: act.sport_type, trainer: act.trainer, hrMax,
+    }) || { v: engine.THRESHOLD_PEAKS_VERSION, hr20: null, hr60: null, pace45: null };
+    await upsertActivityThresholdPeaks(userId, id, peaks);
+    return true;
+  } catch (e) {
+    if (e.response?.status === 429) {
+      const rl = new Error('Strava rate limit bereikt');
+      rl.rateLimited = true;
+      throw rl;
+    }
+    if (e.response?.status === 404) {
+      await upsertActivityThresholdPeaks(userId, id, { v: engine.THRESHOLD_PEAKS_VERSION, hr20: null, hr60: null, pace45: null });
+      return false;
+    }
+    console.warn(`Drempelpieken mislukt (${id}):`, e.message);
+    return false;
+  }
+}
+
+// Verwerkt openstaande activiteiten uit de laatste 60 dagen, nieuwste eerst.
+// Stopt bij een rate limit; de volgende sync gaat verder.
+async function processThresholdPeaksBacklog(limit = 60) {
+  if (thresholdBacklogRunning) return { processed: 0, remaining: null, busy: true };
+  thresholdBacklogRunning = true;
+  try {
+    const user = await getDefaultUser();
+    const userId = user.id;
+    const hrMax = user.settings?.hrMax || engine.DEFAULT_HR_MAX;
+    const cutoff = new Date(Date.now() - THRESHOLD_BACKFILL_DAYS * 86400000);
+    const acts = await getActivitiesLite(userId);
+    const todo = acts.filter(a => needsThresholdPeaks(a, cutoff))
+      .sort((a, b) => new Date(b.start_date) - new Date(a.start_date));
+    if (!todo.length) return { processed: 0, remaining: 0, rateLimited: false };
+    const token = await getStravaToken();
+    let processed = 0, rateLimited = false;
+    const batch = todo.slice(0, limit);
+    for (let i = 0; i < batch.length; i++) {
+      try {
+        if (await computeThresholdPeaksForActivity(userId, batch[i], token, hrMax)) processed++;
+      } catch (e) {
+        if (e.rateLimited) { rateLimited = true; break; }
+      }
+      if (i < batch.length - 1) await new Promise(r => setTimeout(r, 150));
+    }
+    return { processed, remaining: todo.length - processed, rateLimited };
+  } finally {
+    thresholdBacklogRunning = false;
+  }
+}
+
+app.post('/api/strava/threshold-batch', async (req, res) => {
+  try {
+    const limit = Math.min(parseInt(req.body?.limit) || 30, 60);
+    res.json(await processThresholdPeaksBacklog(limit));
+  } catch (err) {
+    console.error('Drempelpieken batch fout:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
@@ -2154,7 +2240,7 @@ function buildActivityExtras(result, stravaId, activities, settings) {
   if (!act) return {};
   const isRun = act.type === 'Run' || act.type === 'TrailRun';
   const sport = isRun ? 'run' : 'ride';
-  const lthr = settings?.lthr || null;
+  const lthr = engine.lthrFor(settings, sport);
   const ftp = result.ftp || settings?.ftp || null;
   const tl = {
     powerTimeline: result.powerTimeline, hrTimeline: result.hrTimeline,
@@ -3196,7 +3282,7 @@ app.get('/api/state/full', async (req, res) => {
       // sport en de max hartslag waarmee de engine terugvalt. De frontend rekent
       // ze niet zelf uit.
       thresholds: {
-        hrZoneBounds: { ride: engine.hrZoneBounds(settings.lthr, 'ride'), run: engine.hrZoneBounds(settings.lthr, 'run') },
+        hrZoneBounds: { ride: engine.hrZoneBounds(settings.lthr, 'ride'), run: engine.hrZoneBounds(settings.lthrRun, 'run') },
         hrMax: settings.hrMax || engine.DEFAULT_HR_MAX,
         hrMaxIsDefault: !settings.hrMax,
       },
@@ -3284,6 +3370,17 @@ app.post('/api/data', async (req, res) => {
         }
         body.settings.thresholdPace = n;
       }
+    }
+    // LTHR fiets (lthr) en loop (lthrRun) zijn aparte ankers (canon: niet uitwisselbaar).
+    for (const key of ['lthr', 'lthrRun']) {
+      if (!body.settings || !Object.prototype.hasOwnProperty.call(body.settings, key)) continue;
+      const v = body.settings[key];
+      if (v === null || v === '') { body.settings[key] = null; continue; }
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 100 || n > 220) {
+        return res.status(400).json({ error: `${key} moet null zijn of een geheel aantal bpm tussen 100 en 220` });
+      }
+      body.settings[key] = n;
     }
     if (body.settings  !== undefined) fields.settings  = { ...(user.settings  || {}), ...body.settings };
     if (body.patterns  !== undefined) fields.patterns  = body.patterns;
@@ -4078,6 +4175,7 @@ app.post('/webhook/strava', (req, res) => {
 
           await saveUserFields(userId, { week_plan: finalWeekPlan });
           try { await reconcilePrescriptions(data, wbState, userId); } catch(e) { console.warn('reconcile (webhook):', e.message); }
+          processThresholdPeaksBacklog().catch(e => console.warn('Drempelpieken (webhook):', e.message));
         }
       }
     } catch (err) {
