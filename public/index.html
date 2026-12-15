@@ -752,23 +752,33 @@
         </section>
 
         <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Vaste patronen<button class="pf-info-btn" data-tip="weekly_patterns" aria-label="Uitleg wekelijkse patronen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></h2><span>nu alleen voor de coach</span></div>
-          <div id="patternsList"></div>
-          <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="togglePatternForm()">Patroon toevoegen</button></div>
-          <div id="patternForm" class="pl-edit hidden">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Vaste sessies<button class="pf-info-btn" data-tip="weekly_patterns" aria-label="Uitleg vaste sessies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></h2><span>planner plant eromheen</span></div>
+          <div id="fixedList"></div>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft" id="btnFixedAdd" onclick="openFixedForm()">Vaste sessie toevoegen</button></div>
+          <div id="fixedForm" class="pl-edit hidden">
             <div class="form-grid">
-              <div class="fg"><label for="npDay">Dag</label>
-                <select id="npDay"><option>Maandag</option><option>Dinsdag</option><option>Woensdag</option><option>Donderdag</option><option>Vrijdag</option><option>Zaterdag</option><option>Zondag</option></select>
+              <div class="fg"><label for="fxDay">Dag</label>
+                <select id="fxDay"><option value="monday">Maandag</option><option value="tuesday">Dinsdag</option><option value="wednesday">Woensdag</option><option value="thursday">Donderdag</option><option value="friday">Vrijdag</option><option value="saturday">Zaterdag</option><option value="sunday">Zondag</option></select>
               </div>
-              <div class="fg"><label for="npType">Type</label>
-                <select id="npType"><option>Wielrennen (buiten)</option><option>Wielrennen (trainer)</option><option>Hardlopen</option><option>Krachttraining (Push)</option><option>Krachttraining (Pull)</option><option>Krachttraining (Legs)</option><option>Zwemmen</option><option>Overig</option></select>
+              <div class="fg"><label for="fxModality">Sport</label>
+                <select id="fxModality" onchange="syncFixedForm()"><option value="cycling">Fietsen</option><option value="running">Hardlopen</option><option value="strength">Kracht</option></select>
               </div>
-              <div class="fg full"><label for="npDesc">Beschrijving</label><input type="text" id="npDesc" placeholder="Bijv. maximale blokken, PPL Pull dag"></div>
-              <div class="fg"><label for="npDur">Duur (min)</label><input type="number" id="npDur" value="60"></div>
+              <div class="fg" id="fxSplitWrap"><label for="fxSplit">Split</label>
+                <select id="fxSplit"><option value="push">Push</option><option value="pull">Pull</option><option value="legs">Legs</option><option value="full">Full body</option></select>
+              </div>
+              <div class="fg" id="fxZoneWrap"><label for="fxZone">Gemiddelde intensiteit</label>
+                <select id="fxZone"><option value="Z1">Z1 herstel</option><option value="Z2" selected>Z2 duur</option><option value="Z3">Z3 tempo</option><option value="Z4">Z4 drempel</option><option value="Z5">Z5 VO2max</option></select>
+              </div>
+              <div class="fg"><label for="fxDur">Duur (min)</label><input type="number" id="fxDur" min="10" max="360" step="5" value="60"></div>
+              <div class="fg"><label for="fxTime">Tijd (optioneel)</label>
+                <select id="fxTime"><option value="">Geen vaste tijd</option></select>
+              </div>
             </div>
-            <div style="display:flex;gap:8px;margin-top:10px">
-              <button class="btn btn-primary btn-sm" onclick="addPattern()">Toevoegen</button>
-              <button class="btn btn-secondary btn-sm" onclick="togglePatternForm()">Annuleren</button>
+            <div id="fxMsg" class="pl-note" role="status"></div>
+            <div class="pl-acts">
+              <button type="button" class="btn btn-primary btn-sm" id="btnFixedSave" onclick="saveFixedForm()">Opslaan</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="closeFixedForm()">Annuleren</button>
+              <button type="button" class="pf-btn-text hidden" id="btnFixedDel" onclick="removeFixedSession()">Verwijderen</button>
             </div>
           </div>
         </section>
@@ -853,63 +863,6 @@
         </section>
       </aside>
     </div>
-
-    <section class="pf-tile">
-      <details class="pl-ctx">
-        <summary><span class="pf-tile__title">PPL-patroon <span class="st-sum-sub">krachtdagen voor de concurrent-trainingsregels</span></span></summary>
-        <div style="margin-top:8px">
-        <div style="overflow-x:auto">
-        <table style="width:100%;border-collapse:collapse;font-size:12px">
-          <thead>
-            <tr>
-              <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600;min-width:50px">Split</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Ma</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Di</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Wo</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Do</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Vr</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Za</th>
-              <th style="padding:6px 4px;color:var(--muted);font-weight:600;text-align:center">Zo</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td style="padding:6px 8px;font-weight:600">Push</td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-monday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-tuesday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-wednesday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-thursday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-friday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-saturday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-push-sunday"></td>
-            </tr>
-            <tr>
-              <td style="padding:6px 8px;font-weight:600">Pull</td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-monday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-tuesday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-wednesday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-thursday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-friday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-saturday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-pull-sunday"></td>
-            </tr>
-            <tr>
-              <td style="padding:6px 8px;font-weight:600">Legs</td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-monday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-tuesday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-wednesday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-thursday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-friday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-saturday"></td>
-              <td style="padding:6px 4px;text-align:center"><input type="checkbox" id="ppl-legs-sunday"></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-        </div>
-        <button class="btn btn-primary mt-3 btn-sm" onclick="savePplPattern()" id="btnSavePpl">Opslaan</button>
-      </details>
-    </section>
 
     <div class="st-scrim" id="stScrim" onclick="closeStSheet()"></div>
     <aside class="st-sheet" id="stSheet" role="dialog" aria-modal="true" aria-labelledby="stSheetTitle">

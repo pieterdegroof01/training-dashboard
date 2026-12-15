@@ -89,7 +89,7 @@ async function loadHevy() {
 async function loadUserData() {
   try {
     S.data = await api('/api/data');
-    renderNutrHistory(); renderPatterns(); renderWeekGrid(); renderStats();
+    renderNutrHistory(); renderFixedSessions(); renderWeekGrid(); renderStats();
     // Fill forms
     const g = S.data.goals||{};
     document.getElementById('gPrimary').value = g.primary||'';
@@ -129,14 +129,6 @@ async function loadUserData() {
     if (document.getElementById('wcStrength')) document.getElementById('wcStrength').value = wc.strengthSessions ?? '';
     document.querySelectorAll('.pf-day-toggle').forEach(el => {
       el.classList.toggle('active', (wc.preferredDays || []).includes(el.dataset.day));
-    });
-    // PPL Pattern
-    const pplPatterns = (S.data.patterns || []).filter(p => p.type === 'gym' && p.split);
-    ['push', 'pull', 'legs'].forEach(split => {
-      ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].forEach(day => {
-        const el = document.getElementById(`ppl-${split}-${day}`);
-        if (el) el.checked = pplPatterns.some(p => p.split === split && p.day === day);
-      });
     });
     // Meal times
     const mt = cfg.mealTimes || {};
@@ -729,20 +721,118 @@ async function handleDayDelete(date, hasNutr, hasWeight) {
   } catch (err) { console.error('Delete mislukt:', err); }
 }
 
-function renderPatterns() {
-  const p = S.data.patterns||[];
-  if (!p.length) { document.getElementById('patternsList').innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:16px">Geen patronen</div>'; return; }
-  let html='';
-  DAYS_NL.forEach(day => {
-    const dp = p.filter(x=>x.day===day);
-    if (!dp.length) return;
-    html += `<div class="day-lbl">${day}</div>`;
-    dp.forEach(x => {
-      const idx=p.indexOf(x);
-      html += `<div class="pattern-item"><div class="pattern-info"><div class="pattern-type">${x.type}</div>${x.description?`<div class="pattern-desc">${x.description}</div>`:''}</div><span style="color:var(--blue);font-size:12px">${x.duration}m</span><button class="btn-danger" onclick="removePattern(${idx})">×</button></div>`;
-    });
+// ── Vaste sessies (M4b) ──────────────────────────────────────────────────────
+// Gestructureerd (dag, sport, split of zone, duur, tijd); de server normaliseert,
+// zet ze in het weekplan en levert per fietssessie of hij botst met het
+// fietsplafond (engine.cyclingCeilingForDate). De frontend rekent hier niets.
+const FX_DAY_SHORT = { monday:'Ma', tuesday:'Di', wednesday:'Wo', thursday:'Do', friday:'Vr', saturday:'Za', sunday:'Zo' };
+const FX_SPLIT_LABEL = { push:'Push', pull:'Pull', legs:'Legs', full:'Full body' };
+const FX_ZONE_LABEL = { Z1:'Z1 herstel', Z2:'Z2 duur', Z3:'Z3 tempo', Z4:'Z4 drempel', Z5:'Z5 VO2max' };
+const FX_SPORT_LABEL = { cycling:'Fiets', running:'Loop', strength:'Kracht' };
+
+function renderFixedSessions() {
+  const el = document.getElementById('fixedList');
+  if (!el) return;
+  const list = S.data.patterns || [];
+  const conflicts = S.data.fixedConflicts || {};
+  if (!list.length) { el.innerHTML = '<div class="pl-empty">Nog geen vaste sessies. De planner verdeelt de hele week zelf.</div>'; return; }
+  el.innerHTML = list.map((f, i) => {
+    const what = f.modality === 'strength' ? FX_SPLIT_LABEL[f.split] : FX_ZONE_LABEL[f.zone];
+    const meta = [`${f.duration} min`, f.timeOfDay].filter(Boolean).join(' · ');
+    const c = conflicts[f.id];
+    const chip = c
+      ? `<span class="pf-chip pf-chip--sm pf-chip--warn" title="Fietsplafond na een beensessie: max Z${c.maxZone}">botst, max Z${c.maxZone}</span>`
+      : f.reviewZone
+        ? `<span class="pf-chip pf-chip--sm pf-chip--info" title="Overgenomen uit je oude patronen; kies de echte intensiteit">controleer zone</span>`
+        : ''; // chips alleen bij een waarschuwing (M4-regel)
+    return `<div class="pl-fix"><span class="pl-fix-d">${FX_DAY_SHORT[f.day] || ''}</span>
+      <div><b>${FX_SPORT_LABEL[f.modality] || ''} · ${_esc(what || '')}</b><small>${_esc(meta)}</small>${chip}</div>
+      <button type="button" class="pf-btn-text" onclick="openFixedForm(${i})" aria-label="Vaste sessie op ${FX_DAY_SHORT[f.day] || ''} wijzigen">Wijzig</button></div>`;
+  }).join('');
+}
+
+function syncFixedForm() {
+  const strength = document.getElementById('fxModality').value === 'strength';
+  document.getElementById('fxSplitWrap').classList.toggle('hidden', !strength);
+  document.getElementById('fxZoneWrap').classList.toggle('hidden', strength);
+}
+
+function openFixedForm(idx) {
+  const f = Number.isInteger(idx) ? (S.data.patterns || [])[idx] : null;
+  S.fixedEditIdx = f ? idx : null;
+  const timeSel = document.getElementById('fxTime');
+  if (timeSel.options.length <= 1) HOUR_OPTIONS.forEach(h => timeSel.add(new Option(h, h)));
+  if (f && f.timeOfDay && ![...timeSel.options].some(o => o.value === f.timeOfDay)) timeSel.add(new Option(f.timeOfDay, f.timeOfDay));
+  document.getElementById('fxDay').value = f?.day || 'monday';
+  document.getElementById('fxModality').value = f?.modality || 'cycling';
+  document.getElementById('fxSplit').value = f?.split || 'push';
+  document.getElementById('fxZone').value = f?.zone || 'Z2';
+  document.getElementById('fxDur').value = f?.duration || 60;
+  timeSel.value = f?.timeOfDay || '';
+  document.getElementById('fxMsg').textContent = '';
+  document.getElementById('btnFixedDel').classList.toggle('hidden', !f);
+  syncFixedForm();
+  document.getElementById('fixedForm').classList.remove('hidden');
+  document.getElementById('btnFixedAdd').classList.add('hidden');
+  document.getElementById('fxDay').focus({ preventScroll: true });
+}
+
+function closeFixedForm() {
+  S.fixedEditIdx = null;
+  document.getElementById('fixedForm').classList.add('hidden');
+  document.getElementById('btnFixedAdd').classList.remove('hidden');
+}
+
+async function putFixedSessions(list) {
+  const res = await api('/api/fixed-sessions', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ fixedSessions: list }) });
+  if (!res || res.error) throw new Error(res?.error || 'Opslaan mislukt');
+  S.data.patterns = res.patterns;
+  S.data.fixedConflicts = res.fixedConflicts;
+  S.data.weekPlan = res.weekPlan;
+  S.data.cyclingCeilings = res.cyclingCeilings;
+  renderFixedSessions();
+  renderWeekGrid();
+}
+
+async function saveFixedForm() {
+  const modality = document.getElementById('fxModality').value;
+  const f = {
+    day: document.getElementById('fxDay').value,
+    modality,
+    duration: parseInt(document.getElementById('fxDur').value, 10) || 60,
+  };
+  if (modality === 'strength') f.split = document.getElementById('fxSplit').value;
+  else f.zone = document.getElementById('fxZone').value;
+  const tod = document.getElementById('fxTime').value;
+  if (tod) f.timeOfDay = tod;
+  const list = [...(S.data.patterns || [])];
+  if (S.fixedEditIdx != null && list[S.fixedEditIdx]) {
+    f.id = list[S.fixedEditIdx].id; // id blijft, reviewZone vervalt: de atleet koos zelf
+    list[S.fixedEditIdx] = f;
+  } else {
+    list.push(f);
+  }
+  const msg = document.getElementById('fxMsg');
+  try {
+    await putFixedSessions(list);
+    closeFixedForm();
+  } catch (e) {
+    msg.textContent = e.message;
+  }
+}
+
+async function removeFixedSession(idx = S.fixedEditIdx) {
+  const f = (S.data.patterns || [])[idx];
+  if (!f) return;
+  const what = f.modality === 'strength' ? FX_SPLIT_LABEL[f.split] : FX_ZONE_LABEL[f.zone];
+  const choice = await openConfirm({
+    title: 'Vaste sessie verwijderen',
+    message: `${FX_DAY_SHORT[f.day]} · ${FX_SPORT_LABEL[f.modality]} ${what} · ${f.duration} min. Ook de nog niet uitgevoerde sessies van deze week verdwijnen.`,
+    actions: [{ label: 'Verwijderen', value: 'delete', danger: true }],
   });
-  document.getElementById('patternsList').innerHTML = html;
+  if (!choice) return;
+  try { await putFixedSessions((S.data.patterns || []).filter((_, i) => i !== idx)); closeFixedForm(); }
+  catch (e) { document.getElementById('fxMsg').textContent = e.message; }
 }
 
 function renderHistSummary(h) {
@@ -1932,23 +2022,6 @@ function renderStrengthOverview(state) {
     </div>${rows}`;
 }
 
-function togglePatternForm() { document.getElementById('patternForm').classList.toggle('hidden'); }
-
-async function addPattern() {
-  const p = { day:document.getElementById('npDay').value, type:document.getElementById('npType').value, description:document.getElementById('npDesc').value, duration:parseInt(document.getElementById('npDur').value)||60 };
-  const patterns = [...(S.data.patterns||[]), p];
-  await saveDataPartial({ patterns });
-  document.getElementById('patternForm').classList.add('hidden');
-  document.getElementById('npDesc').value = '';
-  renderPatterns();
-}
-
-async function removePattern(idx) {
-  const patterns = (S.data.patterns||[]).filter((_,i)=>i!==idx);
-  await saveDataPartial({ patterns });
-  renderPatterns();
-}
-
 // ── Yazio upload ──────────────────────────────────────────────────────────────
 const uz = document.getElementById('uploadZone');
 uz.addEventListener('dragover', e=>{e.preventDefault();uz.classList.add('over');});
@@ -2305,28 +2378,6 @@ function toggleMealEdit(open) {
   else btn.focus({ preventScroll: true });
 }
 
-async function savePplPattern() {
-  const splits = ['push', 'pull', 'legs'];
-  const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-  const pplPatterns = [];
-  splits.forEach(split => {
-    days.forEach(day => {
-      if (document.getElementById(`ppl-${split}-${day}`)?.checked) {
-        pplPatterns.push({ day, type: 'gym', split });
-      }
-    });
-  });
-  try {
-    const existing = (S.data.patterns || []).filter(p => !(p.type === 'gym' && p.split));
-    const patterns = [...existing, ...pplPatterns];
-    await saveDataPartial({ patterns });
-    showSaved('btnSavePpl', 'Opslaan', 'btn btn-primary mt-3 btn-sm');
-  } catch(e) {
-    const b = document.getElementById('btnSavePpl');
-    if (b) { b.textContent = 'Fout: ' + e.message; }
-  }
-}
-
 // ── Help modal ────────────────────────────────────────────────────────────────
 const HELP_TEXTS = {
   overview: { title: 'Vandaag — Help', content: `<strong>Readiness score (0–100)</strong><br>Samengesteld uit TSB, ACWR, monotony, voedingsstatus en krachtstatus.<br><br><strong>ATL</strong> — Acute Training Load: gemiddelde belasting afgelopen 7 dagen.<br><strong>CTL</strong> — Chronic Training Load: gemiddelde belasting afgelopen 42 dagen.<br><strong>TSB</strong> — Training Stress Balance: CTL − ATL. Positief = uitgerust, negatief = vermoeid.<br><strong>ACWR</strong> — Acute:Chronic Workload Ratio. Boven 1.5 = verhoogd blessurerisico.<br><strong>Monotony</strong> — Maat voor trainingsafwisseling. Boven 2.0 = te eentonig.` },
@@ -2334,7 +2385,7 @@ const HELP_TEXTS = {
   activiteiten: { title: 'Activiteiten — Help', content: `<strong>Filter</strong><br>Gebruik de filterknopen om activiteiten te filteren:<br>• <strong>Alles</strong> — Strava-activiteiten én Hevy gym workouts<br>• <strong>Fietsen</strong> — alleen wielrenactiviteiten (buiten + trainer)<br>• <strong>Lopen</strong> — alleen hardloopactiviteiten<br>• <strong>Gym</strong> — alleen Hevy workouts met progressie-analyse<br><br><strong>Progressie-analyse</strong><br>Toont 1RM-trend per oefening via Epley-formule (minimaal 2 sessies nodig).` },
   nutrition: { title: 'Voeding — Help', content: `<strong>Voeding bijhouden</strong><br>Importeer een Yazio screenshot of voer macros handmatig in.<br><br><strong>Macros</strong><br>• Calorieën (kcal) — totale energie-inname<br>• Eiwit (g) — spieronderhoud en groei<br>• Koolhydraten (g) — primaire energiebron<br>• Vet (g) — hormonen en vetoplosbare vitaminen<br><br><strong>14-dagenkaart</strong><br>Overzicht van de afgelopen 14 dagen inclusief gewicht per dag.<br><br><strong>Maaltijdtijden</strong><br>Rechts in de rail, per weekdag en weekend. De coach gebruikt ze voor het voedingsadvies.` },
   analyse: { title: 'Coach — Help', content: `<strong>AI Coach</strong><br>Genereert gepersonaliseerd trainingsadvies op basis van al je data.<br><br><strong>Wat wordt meegenomen</strong><br>• Trainingsgeschiedenis (Strava)<br>• Gym workouts (Hevy)<br>• Voeding en gewicht<br>• Doelen en weekpatronen<br>• Literatuur (wetenschappelijke context)<br><br><strong>Tip</strong><br>Voeg een notitie toe voor specifieke vragen of aanvullingen (blessures, afwijkingen).` },
-  planning: { title: 'Doelen — Help', content: `<strong>Doelen instellen</strong><br>Stel je primaire trainingsdoel in. Dit wordt meegenomen in de AI-analyse.<br><br><strong>Velden</strong><br>• Primair doel — wat wil je bereiken?<br>• Doelgewicht — streefgewicht in kg<br>• Tijdlijn — wanneer bereikt?<br>• Extra context — blessures, events, beperkingen<br><br><strong>Vaste patronen</strong><br>Wekelijks terugkerende trainingen als basis voor weekplanning en analyse.` },
+  planning: { title: 'Doelen — Help', content: `<strong>Doelen instellen</strong><br>Stel je primaire trainingsdoel in. Dit wordt meegenomen in de AI-analyse.<br><br><strong>Velden</strong><br>• Primair doel — wat wil je bereiken?<br>• Doelgewicht — streefgewicht in kg<br>• Tijdlijn — wanneer bereikt?<br>• Extra context — blessures, events, beperkingen<br><br><strong>Vaste sessies</strong><br>Wekelijks terugkerende trainingen; de weekplanner plant eromheen.` },
   voortgang: { title: 'Trends — Help', content: `<strong>Grafieken</strong><br>Visualiseer je trainingsdata over tijd.<br><br><strong>Beschikbare grafieken</strong><br>• <strong>Gewicht</strong> — trend over de geselecteerde periode<br>• <strong>ATL / CTL / TSB</strong> — trainingsbelasting (volgt periodeselectie)<br>• <strong>Wekelijks volume</strong> — uren en sessies per week<br>• <strong>Voeding</strong> — calorieën en eiwit per dag<br>• <strong>Vermogen</strong> — gemiddeld wattage per maand<br><br>Selecteer een periode en klik op Laden.` },
   instellingen: { title: 'Settings — Help', content: `<strong>Instellingen</strong><br>Configureer je dashboard en trainingszones.<br><br><strong>Secties</strong><br>• Trainingszones — FTP-percentages per zone<br>• Fysiologie — max hartslag, gewichtsverlies doel<br>• Krachttraining — standaard RPE<br>• Alertdrempels — wanneer worden waarschuwingen getoond?<br>• Powermeter & FTP — onbetrouwbare periode en handmatige FTP<br>• Gewicht importeren — Garmin CSV import` },
 };
@@ -5671,7 +5722,7 @@ Hoeveel vermogen of snelheid je levert per hartslagslag; hoger is beter en wijst
   training_mode: `<strong>Trainingsdoel</strong>
 Bepaalt het schema dat de planner genereert. Automatisch laat de planner kiezen op basis van CTL, TSB en een eventueel event; de overige modi (FTP-opbouw, VO2max-piek, vetverbranding, basisuithoudingsvermogen, onderhoud, evenementvoorbereiding) sturen elk de wekelijkse TSS-doelen, de intensiteitsverdeling en de prioriteit van sessietypes anders aan.`,
   weekly_patterns: `<strong>Vaste wekelijkse patronen</strong>
-Vaste momenten die je elke week hebt, zoals een clubrit of een krachtdag. Op dit moment leest alleen de AI-coach ze; de weekplanner neemt ze nog niet mee. Dat komt met de gestructureerde vaste sessies (PROGRESS M4b)`,
+Afspraken die elke week terugkomen, zoals een clubrit of een vaste krachtdag. Ze staan meteen in je weekplan en de planner plant de rest eromheen: ze tellen mee voor het weekdoel, het aantal krachtsessies en het fietsplafond na een beensessie. Bij fietsen en lopen kies je de gemiddelde zone van de hele sessie; die bepaalt de geplande TSS. "Botst" betekent dat een vaste rit harder is dan het plafond na je vaste beendag toelaat`,
 };
 
 function initInfoTooltips() {

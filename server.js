@@ -10,10 +10,10 @@ const cookieParser = require('cookie-parser');
 const compression = require('compression');
 const crypto = require('crypto');
 const engine = require('./engine');
-const { buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
+const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
+const { initSchema, migrateFixedSessions, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo } = require('./planOverview');
@@ -219,7 +219,7 @@ async function loadData() {
   } catch {
     return {
       goals: { primary: '', weightTarget: '90-92', timeline: '', notes: '' },
-      patterns: [{ day: 'Donderdag', type: 'Wielrennen (buiten)', description: 'Wielrenclub — maximale blokken', duration: 90 }],
+      patterns: [],
       nutrition: {},
       weight: {},
       weekPlan: {},
@@ -3037,7 +3037,7 @@ ${athlete?.firstname || 'Pieter'} ${athlete?.lastname || ''} | 23 jaar | 188cm |
 Achtergrond: ex-competitief wielrenner (FTP-piek 373W/70kg = 5,33 W/kg). PPL gym ~1 jaar. PR: bench 110kg, RDL 120kg×10, incline DB 40kg×10. Actieve cut.
 Gewichtsverlies doel: ${targetWtLoss} kg/week.
 DOELEN: ${JSON.stringify(goals || {})}
-VASTE PATRONEN: ${JSON.stringify(patterns || [])}
+VASTE SESSIES: ${describeFixedSessions(patterns) || 'geen'}
 
 ═══════════════════════════════════════════════════════════
 BEREKENDE METRICS — DUURTRAINING (ATL/CTL/TSB exclusief kracht)
@@ -3268,7 +3268,8 @@ app.get('/api/data', async (req, res) => {
     ]);
     res.json({
       goals:            user.goals            || {},
-      patterns:         user.patterns         || [],
+      patterns:         normalizeFixedSessions(user.patterns),
+      fixedConflicts:   fixedSessionConflicts(user.patterns),
       settings:         user.settings         || {},
       weekPlan:         user.week_plan         || {},
       cyclingCeilings:  engine.cyclingCeilingsForPlan(user.week_plan || {}),
@@ -3305,7 +3306,7 @@ app.post('/api/data', async (req, res) => {
       }
     }
     if (body.settings  !== undefined) fields.settings  = { ...(user.settings  || {}), ...body.settings };
-    if (body.patterns  !== undefined) fields.patterns  = body.patterns;
+    if (body.patterns  !== undefined) fields.patterns  = normalizeFixedSessions(body.patterns);
     if (body.weekPlan  !== undefined) {
       const wp = {};
       for (const [date, sessions] of Object.entries(body.weekPlan || {})) {
@@ -3377,6 +3378,30 @@ app.delete('/api/nutrition/:date', async (req, res) => {
     const user = await getDefaultUser();
     await deleteNutrition(user.id, req.params.date);
     res.json({ ok: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// M4b: vaste sessies opslaan. Strikte validatie (alles of niets), daarna
+// direct in het weekplan van deze week vanaf vandaag, zodat Week-tab en
+// fietsplafond ze meteen zien zonder opnieuw te genereren.
+app.put('/api/fixed-sessions', async (req, res) => {
+  try {
+    const list = req.body?.fixedSessions;
+    if (!Array.isArray(list) || list.length > 21) return res.status(400).json({ error: 'fixedSessions moet een lijst van maximaal 21 vaste sessies zijn' });
+    const normalized = normalizeFixedSessions(list);
+    if (normalized.length !== list.length) return res.status(400).json({ error: 'Ongeldige of dubbele vaste sessie: kies dag, sport, split of zone en duur' });
+    const user = await getDefaultUser(); // vers, net als elke andere write
+    const nowMs = Date.now();
+    const todayISO = new Date(nowMs).toISOString().split('T')[0];
+    const monday = getMondayOf(todayISO);
+    const weekPlan = applyFixedSessions(user.week_plan || {}, normalized, monday, todayISO);
+    await saveUserFields(user.id, { patterns: normalized, week_plan: weekPlan });
+    res.json({
+      patterns: normalized,
+      fixedConflicts: fixedSessionConflicts(normalized),
+      weekPlan,
+      cyclingCeilings: engine.cyclingCeilingsForPlan(weekPlan),
+    });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -3686,7 +3711,7 @@ ATL: ${m.atl||'–'} | CTL: ${m.ctl||'–'} | TSB: ${m.tsb||'–'} | ACWR: ${m.a
 Wekelijkse load: ${m.weeklyLoad||'–'} ETL | Overreaching: ${fullState?.overreaching?.level||'geen'}
 Voeding deze week gem.: ${avgKcalWk} kcal/dag
 Gewicht: ${canonicalWeight||'–'} kg | Doel: ${canonicalWeightTarget} kg
-Trainingspatronen: ${(data.patterns||[]).map(p=>`${p.day}: ${p.type} ${p.duration}min`).join(', ')||'–'}
+Vaste sessies: ${describeFixedSessions(data.patterns)||'–'}
 Doel: ${data.goals?.primary||'–'}`;
       systemPrompt += ' Geef een weekanalyse: belasting deze week tov chronische, ACWR acceptabel, sterkste en zwakste punten, en optimale focus voor de komende 7 dagen. Antwoord in maximaal 80 woorden. Geen inleiding, geen afsluiting, direct to the point.';
     }
@@ -3714,7 +3739,7 @@ Doel: ${data.goals?.primary||'–'}`;
 ATL: ${m.atl||'–'} | CTL: ${m.ctl||'–'} | TSB: ${m.tsb||'–'} | Overreaching: ${fullState?.overreaching?.level||'geen'}
 Geplande gymsessies komende week:\n${upcomingGym.join('\n')||'Geen gymsessies gepland'}
 Hevy workouts afgelopen 4 weken:\n${recentHevy.join('\n')||'Geen data'}
-Trainingspatronen: ${(data.patterns||[]).map(p=>`${p.day}: ${p.type} ${p.duration}min`).join(', ')||'–'}
+Vaste sessies: ${describeFixedSessions(data.patterns)||'–'}
 Doel: ${data.goals?.primary||'–'}`;
       systemPrompt = 'Je bent een periodiseringsexpert. De atleet volgt een vaste PPL-split (Push/Pull/Legs). Je mag de volgorde van gymdagen onderling aanpassen als dat beter uitkomt met de fietstrainingen (bijv. Legs niet de dag voor een zware fietsrit), maar plan altijd exact de gymsessies die al ingepland staan — nooit een andere split dan Push, Pull of Legs, nooit een extra gymsessie toevoegen of verwijderen. Je mag alleen fietstrainingen inplannen op dagen waar cycling=true staat in de beschikbaarheid. Houd rekening met het interferentierisico: plan geen zware fietstraining op de dag na een Legs-sessie, en verschuif bij voorkeur Legs naar na een rustdag of lichte fietsdag. Antwoord in maximaal 150 woorden. Geen inleiding, direct beginnen met de analyse.';
     }
@@ -3934,8 +3959,11 @@ app.get('/api/plan/overview', async (req, res) => {
       lastWeekRunMinutes: engine.runMinutesInWeek(allActivities, vorigeMaandag),
     };
 
+    // M4b: vaste sessies eerst in het weekplan, zodat solveWeek ze als
+    // bestaande sessies krijgt en eromheen plant.
+    const wpWithFixed = applyFixedSessions(user.week_plan || {}, patterns, monday, todayISO);
     const existingSessions = {};
-    for (const [date, sessOnDate] of Object.entries(user.week_plan || {})) {
+    for (const [date, sessOnDate] of Object.entries(wpWithFixed)) {
       const kept = (sessOnDate || []).filter(s => !isReplaceableSession(s, date, monday, sunday, todayISO));
       if (kept.length) existingSessions[date] = kept;
     }
@@ -3944,7 +3972,7 @@ app.get('/api/plan/overview', async (req, res) => {
 
     // Defensieve write: verse user vlak voor de merge.
     const freshUser = await getDefaultUser();
-    const updatedWp = { ...(freshUser.week_plan || {}) };
+    const updatedWp = applyFixedSessions(freshUser.week_plan || {}, freshUser.patterns || [], monday, todayISO);
     for (const [date, sessOnDate] of Object.entries(updatedWp)) {
       updatedWp[date] = (sessOnDate || []).filter(s => !isReplaceableSession(s, date, monday, sunday, todayISO));
     }
@@ -4362,5 +4390,8 @@ app.listen(PORT, () => {
   if (!AUTH_USERNAME || !AUTH_PASSWORD_HASH || !JWT_SECRET) console.warn('⚠️  AUTH_USERNAME / AUTH_PASSWORD_HASH / JWT_SECRET niet volledig ingesteld — auth uitgeschakeld');
   console.info(`Auth bypass: ${BYPASS_IPS.length} IP('s) geconfigureerd`);
   console.info(`Database: ${process.env.DATABASE_URL ? 'DATABASE_URL geconfigureerd' : 'geen DATABASE_URL — JSON-bestand is enige bron van waarheid'}`);
-  initSchema().catch(err => console.error('DB schema-initialisatie mislukt:', err.message));
+  initSchema()
+    .then(() => migrateFixedSessions(normalizeFixedSessions))
+    .then(n => { if (n) console.info(`Vaste sessies: patronen van ${n} gebruiker(s) gemigreerd`); })
+    .catch(err => console.error('DB schema-initialisatie mislukt:', err.message));
 });

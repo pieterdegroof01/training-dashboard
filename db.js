@@ -41,6 +41,8 @@ async function initSchema() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS literature JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_skeleton JSONB NOT NULL DEFAULT '{}'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS cp_model JSONB NOT NULL DEFAULT '{}'::jsonb;
+    -- M4b: kopie van de patronen van vóór de migratie naar vaste sessies.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS patterns_legacy JSONB;
 
     CREATE TABLE IF NOT EXISTS activities (
       user_id                 BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -311,6 +313,31 @@ async function saveUserFields(userId, fields) {
   values.push(userId);
   await query(`UPDATE users SET ${setClauses} WHERE id = $${keys.length + 1}`, values);
   _defaultUser = null;
+}
+
+// M4b: zet users.patterns (PPL-vinkjes en het oude patronenformulier) om naar
+// vaste sessies. normalize is planner.normalizeFixedSessions (pure functie, hier
+// meegegeven zodat db.js planner niet importeert). Idempotent: alleen rijen
+// waarvan de genormaliseerde vorm verschilt worden geschreven, en de originele
+// lijst gaat eenmalig naar patterns_legacy zodat niets onomkeerbaar verdwijnt.
+async function migrateFixedSessions(normalize) {
+  const { rows } = await query('SELECT id, patterns, patterns_legacy FROM users');
+  let migrated = 0;
+  for (const r of rows) {
+    const before = Array.isArray(r.patterns) ? r.patterns : [];
+    const after = normalize(before);
+    // JSONB slaat sleutels in eigen volgorde op: vergelijk sleutelvolgorde-onafhankelijk.
+    const canon = list => JSON.stringify(list.map(o => (o && typeof o === 'object')
+      ? Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]])) : o));
+    if (canon(before) === canon(after)) continue;
+    await query(
+      'UPDATE users SET patterns = $1, patterns_legacy = COALESCE(patterns_legacy, $2) WHERE id = $3',
+      [JSON.stringify(after), JSON.stringify(before), r.id]
+    );
+    migrated++;
+  }
+  if (migrated) _defaultUser = null;
+  return migrated;
 }
 
 async function getActivities(userId) {
@@ -1091,6 +1118,7 @@ async function integrationStats(userId) {
 }
 
 module.exports = {
+  migrateFixedSessions,
   pool, query, initSchema,
   getUser, saveUserFields,
   getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP,

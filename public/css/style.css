@@ -805,8 +805,13 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
   .pl-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .pl-grid { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
 }
-.pl .day-lbl { font: 500 var(--fs-label) var(--font-body); letter-spacing: 0; text-transform: none; color: var(--muted); margin: 10px 0 6px; }
-.pl .pattern-item { border: 0; background: var(--surface2); border-radius: var(--radius-cell); }
+.pl-fix { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; font-size: 14px; color: var(--text); }
+.pl-fix + .pl-fix { border-top: 1px solid var(--divider); }
+.pl-fix-d { display: grid; place-items: center; height: 36px; border-radius: 10px; background: var(--surface2); font: 600 13px var(--font-tight); color: var(--muted); }
+.pl-fix b { font-weight: 600; }
+.pl-fix small { display: block; font-size: 12px; color: var(--muted); }
+.pl-fix .pf-chip { margin-top: 4px; }
+.pl-fix .pf-btn-text { min-height: 36px; font-size: 12px; color: var(--muted); }
 .pl-mods { display: flex; justify-content: center; gap: 3px; min-height: 5px; margin-top: 4px; }
 .pl-mods i { width: 5px; height: 5px; border-radius: 50%; }
 
