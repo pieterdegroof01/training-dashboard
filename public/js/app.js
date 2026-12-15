@@ -815,11 +815,9 @@ async function renderPlanningTab() {
   document.getElementById('plSub').innerHTML = 'Planner volgt <b>' + _plEsc(modeLbl) + '</b> · ' +
     (d.mode.source === 'manual' ? 'zelf ingesteld' : 'automatisch gekozen, want ' + _plEsc(d.mode.reason));
 
-  const nextDeload = rows.find((r, i) => i > 0 && r.is_deload);
+  // Chips alleen bij een waarschuwing; elk cijfer staat op één plek.
   const chips = [];
-  if (now) chips.push('<span class="pf-chip pf-chip--info">' + PL_PHASE[now.phase][0] + ' · blokweek ' + now.week_index + ' van ' + d.cadence + '</span>');
-  if (now && now.is_deload) chips.push('<span class="pf-chip pf-chip--warn">Herstelweek</span>');
-  else if (nextDeload) chips.push('<span class="pf-chip">Herstelweek vanaf ' + _plDate(nextDeload.week_start) + '</span>');
+  if (now && now.is_deload) chips.push('<span class="pf-chip pf-chip--warn">Herstelweek: minder volume, geen hoge intensiteit</span>');
   document.getElementById('plChips').innerHTML = chips.join('');
 
   // Deze week: alleen planwaarden, geen AI
@@ -828,27 +826,25 @@ async function renderPlanningTab() {
     const upTo = rows.slice(1).findIndex(r => r.is_deload || r.phase !== now.phase);
     const until = upTo > 0 ? rows[upTo] : null;  // laatste week vóór de knik
     const knik = upTo >= 0 ? rows[upTo + 1] : null;
-    why = 'Doel deze week ' + now.endurance_tss_target + ' TSS.';
-    if (until && knik) why += ' Tot de week van ' + _plDate(until.week_start) + ' loopt het op naar ' + until.endurance_tss_target +
-      ', daarna ' + (knik.is_deload ? 'een herstelweek op ' + knik.endurance_tss_target : PL_PHASE[knik.phase][0].toLowerCase() + ' op ' + knik.endurance_tss_target) + '.';
+    if (until && knik) why = 'Tot de week van ' + _plDate(until.week_start) + ' loopt je weekdoel op naar ' + until.endurance_tss_target +
+      ' TSS, daarna ' + (knik.is_deload ? 'volgt een herstelweek op ' + knik.endurance_tss_target : 'begint ' + PL_PHASE[knik.phase][0].toLowerCase() + ' op ' + knik.endurance_tss_target) + '.';
+    else if (knik) why = 'Volgende week ' + (knik.is_deload ? 'een herstelweek op ' + knik.endurance_tss_target + ' TSS.' : PL_PHASE[knik.phase][0].toLowerCase() + ' op ' + knik.endurance_tss_target + ' TSS.');
+    else why = 'Laatste week van de macrocyclus.';
   }
   document.getElementById('plWhy').innerHTML = '<div class="pf-label">Deze week</div><p>' + why +
     '</p><small>Berekend door de planner, niet door de AI</small>';
 
   // Kerncijfers
   const last = (d.load.past || []).slice(-1)[0];
-  const counts = {};
-  rows.forEach(r => { counts[r.phase] = (counts[r.phase] || 0) + 1; });
-  const phaseLine = Object.keys(PL_PHASE).filter(k => counts[k]).map(k => counts[k] + ' wk ' + PL_PHASE[k][0].toLowerCase()).join(' · ');
   const weeksToEvent = d.event ? _plWeeksUntil(d.today, d.event.date) : null;
   const tile = (lbl, val, unit, sub) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
     (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + sub + '</span></div>';
   document.getElementById('plKpis').innerHTML = [
-    tile('Tot event', weeksToEvent ?? '–', weeksToEvent != null ? 'wk' : '', d.event ? _plEsc(_plDate(d.event.date, true)) : 'geen event ingesteld'),
+    tile('Tot event', weeksToEvent ?? '–', weeksToEvent != null ? 'wk' : '', d.event ? 'inclusief deze week' : 'geen event ingesteld'),
     tile('Doel deze week', now ? now.endurance_tss_target : '–', 'TSS', d.load.current.tss + ' gereden t/m ' + dayNames[dow] + (last ? ' · vorige week ' + last.tss : '')),
-    tile('Fase', now ? PL_PHASE[now.phase][0] : '–', '', phaseLine || '–'),
+    tile('Fase', now ? PL_PHASE[now.phase][0] : '–', '', now ? 'blokweek ' + now.week_index + ' van ' + d.cadence : '–'),
     tile('Verdeling', now ? (PL_DIST[now.distribution_model] || now.distribution_model) : '–', '',
-      'bij ' + String(d.weeklyHours).replace('.', ',') + ' u per week · uit je ' + (d.budgetSource === 'weekCapacity' ? 'weekcapaciteit' : 'beschikbaarheid')),
+      'gekozen op je urenbudget uit je ' + (d.budgetSource === 'weekCapacity' ? 'weekcapaciteit' : 'beschikbaarheid van deze week')),
   ].join('');
 
   // Doelen
@@ -856,7 +852,7 @@ async function renderPlanningTab() {
   let goals = '';
   if (d.event) {
     goals += '<div class="pl-goal"><span class="pl-prio">A</span><div><b>' + _plEsc(d.event.name || 'Event') + '</b><small>' +
-      _plEsc(_plDate(d.event.date, true)) + ' · event</small></div><div class="pl-goal-wk">' + weeksToEvent + '<small>weken</small></div></div>';
+      _plEsc(_plDate(d.event.date, true)) + ' · event</small></div><span></span></div>';
   } else {
     goals += '<div class="pl-empty">Geen event. De planner draait een doorlopend blok van 12 weken.</div>';
   }
@@ -864,7 +860,6 @@ async function renderPlanningTab() {
     (d.currentWeight != null ? ' · nu ' + String(d.currentWeight).replace('.', ',') : '') + '</b></div>';
   const wlr = S.data?.settings?.targetWeightLossPerWeek;
   if (w && wlr) goals += '<div class="pl-row"><span>Afvaltempo</span><b>' + String(wlr).replace('.', ',') + ' kg per week</b></div>';
-  goals += '<div class="pl-row"><span>Modus</span><b>' + (d.mode.source === 'manual' ? _plEsc(modeLbl) : 'Automatisch → ' + _plEsc(modeLbl)) + '</b></div>';
   document.getElementById('plGoals').innerHTML = goals;
 
   // Beschikbaarheid (standaardweek)
@@ -877,10 +872,7 @@ async function renderPlanningTab() {
     '<div class="pl-day' + (pref.includes(k) ? '' : ' is-off') + (k === todayKey ? ' is-today' : '') + '">' + l +
     '<b>' + (pref.includes(k) ? 'ja' : '–') + '</b></div>').join('');
 
-  // Legenda en grafiek
-  document.getElementById('plLegend').innerHTML = '<span><i style="background:var(--chart-alt)"></i>Gereden</span>' +
-    Object.keys(PL_PHASE).filter(k => counts[k]).map(k => '<span><i style="background:var(' + PL_PHASE[k][1] + ')"></i>' + PL_PHASE[k][0] + '</span>').join('') +
-    '<span><i style="background:var(--accent2);opacity:.35"></i>Herstelweek</span>';
+  // Grafiek: de fasebalk boven de staven is de legenda
   document.getElementById('plChartSub').textContent = d.event ? 'doel-TSS per week tot je event' : 'doel-TSS per week, blok van 12 weken';
   const svg = document.getElementById('plChart');
   drawPlanningChart(svg);
@@ -931,7 +923,6 @@ function drawPlanningChart(svg) {
   if (d.macrocycle?.length) {
     const tx = x(ti);
     if (d.load.current.tss > 0) s += '<path d="' + bar(tx, Math.min(d.load.current.tss, max), 3) + '" style="fill:var(--text)"><title>Gereden deze week: ' + d.load.current.tss + ' TSS</title></path>';
-    s += '<text x="' + (tx + bw / 2) + '" y="' + (y(d.macrocycle[0].endurance_tss_target) - 8) + '" text-anchor="middle" style="fill:var(--text);font-weight:700">' + d.macrocycle[0].endurance_tss_target + '</text>';
     s += '<text x="' + (tx + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" style="fill:var(--text);font-weight:700">nu</text>';
   }
   // event
