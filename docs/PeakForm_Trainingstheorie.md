@@ -122,6 +122,20 @@ Op racedag wil je een TSB tussen +5 en +25. Dit is de zone waar je voldoende her
 
 ---
 
+## Meerdere doelen: A-, B- en C-prioriteit
+
+Een seizoen heeft zelden één wedstrijd. De gangbare praktijk, beschreven door Joe Friel en overgenomen door TrainerRoad en TrainingPeaks, is elk doel een prioriteit te geven. Die indeling is coachingpraktijk en geen gerandomiseerd onderzoek; het fysiologische fundament eronder is wel stevig, namelijk de taper-meta-analyse van Bosquet et al. (2007) uit het vorige hoofdstuk en de waarneming dat een echte piek maar twee tot drie keer per jaar haalbaar is, met minstens twaalf weken ertussen.
+
+Een **A-doel** is een piek. Alleen een A-doel krijgt de volle taper van twee weken (T-2 op 50%, raceweek op 30%) en alleen een A-doel is het anker van de periodisering: fase en blokweek worden teruggeteld vanaf het eerstvolgende A-doel. De week na een A-doel is in PeakForm altijd een herstelweek; daarna werkt de planning naar het volgende A-doel toe, of loopt een doorlopend blok. Liggen twee A-doelen minder dan twaalf weken uit elkaar, dan plant PeakForm het tweede gewoon vanaf die herstelweek, met een verkorte opbouw, en waarschuwt dat de tweede piek beperkt is. Nooit volgen twee herstelweken direct op elkaar.
+
+Een **B-doel** is een serieuze wedstrijd of test die het blok niet onderbreekt. Fase en blokweek blijven ongemoeid. PeakForm geeft een mini-taper: de twee dagen ervoor maximaal Z2, de dag zelf alleen de wedstrijd, de dag erna maximaal Z2. Het weekdoel van die week gaat met 20% omlaag. Dat getal is afgeleid, niet gepubliceerd: twee rustige dagen op ongeveer de helft plus een wedstrijddag in plaats van een geplande sessie komen samen op ongeveer een vijfde minder volume. Valt een B-doel in een herstelweek, taper of raceweek, dan wint de lagere van de twee; reducties stapelen niet.
+
+Een **C-doel** wordt doorgetraind. Het weekdoel verandert niet; de wedstrijd vervangt de harde sessie van die week en de dag ervoor is maximaal Z2, conform het TrainerRoad-advies een C-wedstrijd na een makkelijke dag te rijden.
+
+Een gewichtsdoel heeft een eigen datum, los van de prestatiedoelen. PeakForm rekent uit hoeveel kilo per week daarvoor nodig is en waarschuwt boven 0,7% van het lichaamsgewicht per week: Garthe et al. (2011) vonden bij topsporters dat 0,7% per week vetvrije massa liet toenemen, terwijl 1,4% per week dat niet deed.
+
+---
+
 ## Concurrent training: fietsen en krachttraining combineren
 
 Het interferentie-effect is het fenomeen waarbij gelijktijdige kracht- en duurtraining tot suboptimale aanpassingen leidt vergeleken met uitsluitend kracht- of uitsluitend duurtraining. Het werd voor het eerst experimenteel beschreven door Hickson in 1980 en is sindsdien uitgebreid onderzocht.
@@ -327,6 +341,10 @@ Gabbett, T.J. (2016). The training-injury prevention paradox. *British Journal o
 Impellizzeri, F.M. et al. (2020). Internal and external training load: 15 years on. *International Journal of Sports Physiology and Performance.*
 
 Bosquet, L. et al. (2007). Effects of tapering on performance: a meta-analysis. *Medicine & Science in Sports & Exercise.*
+
+Friel, J. (2018). *The Cyclist's Training Bible* (5e druk). VeloPress. Hoofdstukken over seizoensplanning en A-, B- en C-wedstrijden.
+
+Garthe, I. et al. (2011). Effect of two different weight-loss rates on body composition and strength and power-related performance in elite athletes. *International Journal of Sport Nutrition and Exercise Metabolism.*
 
 Skiba, P.F. et al. (2015). Modeling the expenditure and reconstitution of work capacity above critical power. *Medicine & Science in Sports & Exercise.*
 

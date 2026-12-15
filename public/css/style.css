@@ -785,6 +785,15 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .pl-goal small { font-size: 12px; color: var(--muted); }
 .pl-goal-wk { text-align: right; font: 600 18px var(--font-tight); color: var(--text); font-variant-numeric: tabular-nums; }
 .pl-goal-wk small { display: block; font: 400 11px var(--font-body); color: var(--subtle); }
+.pl-goal-wk .pf-btn-text { display: block; margin-left: auto; min-height: 28px; font: 500 12px var(--font-body); color: var(--muted); }
+.pl-goal + .pl-goal { border-top: 1px solid var(--divider); }
+.pl-prio--b { background: var(--accent-soft); color: var(--accent); }
+.pl-prio--c { background: var(--surface2); color: var(--muted); }
+.pl-goal.is-past { opacity: .55; }
+/* C8: lange waarschuwingschips (bijv. twee A-doelen) breken af i.p.v. de kop te verbreden */
+.pl-head > div { min-width: 0; }
+.pl-chips .pf-chip { white-space: normal; max-width: 100%; }
+#evForm:not(.hidden) { margin-bottom: 12px; }
 .pl-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .pl-edit { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--divider); }
 .pl-edit .form-grid { margin-bottom: 4px; }

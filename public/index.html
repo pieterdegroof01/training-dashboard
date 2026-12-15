@@ -725,9 +725,28 @@
 
       <aside class="pl-rail">
         <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Doelen</h2><span>waar de planner naartoe werkt</span></div>
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Doelen</h2><span>A · B · C</span></div>
+          <div id="plEvents"></div>
+          <div id="evForm" class="pl-edit hidden">
+            <div class="form-grid">
+              <div class="fg full"><label for="evName">Naam</label><input type="text" id="evName" maxlength="80" placeholder="Bijv. 40 km tijdrit"></div>
+              <div class="fg"><label for="evDate">Datum</label><input type="date" id="evDate"></div>
+              <div class="fg"><label for="evPriority">Prioriteit</label>
+                <select id="evPriority"><option value="A">A: piek, volle taper</option><option value="B" selected>B: korte taper</option><option value="C">C: doortrainen</option></select>
+              </div>
+              <div class="fg"><label for="evSport">Sport</label>
+                <select id="evSport"><option value="cycling">Fietsen</option><option value="running">Hardlopen</option></select>
+              </div>
+            </div>
+            <div id="evMsg" class="pl-note" role="status"></div>
+            <div class="pl-acts">
+              <button type="button" class="btn btn-primary btn-sm" id="btnEvSave" onclick="saveEventForm()">Opslaan</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="closeEventForm()">Annuleren</button>
+              <button type="button" class="pf-btn-text hidden" id="btnEvDel" onclick="removeGoalEvent()">Verwijderen</button>
+            </div>
+          </div>
           <div id="plGoals"></div>
-          <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditGoals', this)" aria-expanded="false" aria-controls="plEditGoals">Wijzigen</button></div>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft" id="btnEvAdd" onclick="openEventForm()">Doel toevoegen</button><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditGoals', this)" aria-expanded="false" aria-controls="plEditGoals">Wijzigen</button></div>
           <div class="pl-edit hidden" id="plEditGoals">
             <div class="form-grid">
               <div class="fg full"><label for="gMode">Trainingsdoel (bepaalt het schema)<button class="pf-info-btn" data-tip="training_mode" aria-label="Uitleg trainingsdoel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></label>
@@ -741,9 +760,8 @@
                   <option value="maintenance">Onderhoud (weinig tijd)</option>
                 </select>
               </div>
-              <div class="fg full"><label for="event-name-input">Eventnaam</label><input type="text" id="event-name-input" placeholder="Bijv. Ronde van Vlaanderen granfondo"></div>
-              <div class="fg"><label for="event-date-input">Eventdatum</label><input type="date" id="event-date-input"></div>
               <div class="fg"><label for="gWeight">Doelgewicht (kg)</label><input type="text" id="gWeight" placeholder="Bijv. 91"></div>
+              <div class="fg"><label for="gWeightDate">Doelgewicht bereiken op</label><input type="date" id="gWeightDate"></div>
               <div class="fg"><label for="sWeightLoss">Afvaltempo (kg per week)</label><input type="number" step="0.1" id="sWeightLoss" placeholder="0.3"></div>
               <div class="fg"><label for="gKcal">Kcal-doel per dag</label><input type="number" step="50" min="0" id="gKcal" placeholder="Bijv. 2600"></div>
             </div>

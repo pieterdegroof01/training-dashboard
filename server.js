@@ -14,10 +14,10 @@ const foodLog = require('./foodLog');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
-const { addDaysISO, weeklyLoadTotals, resolveModeInfo } = require('./planOverview');
+const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo } = require('./planOverview');
 const coachReport = require('./coachReport');
 
 // ── Cache-busted index HTML ───────────────────────────────────────────────────
@@ -471,7 +471,10 @@ async function planInputs(user, dbSlots = null) {
   const rawSlots = dbSlots ?? await getAvailabilitySlots(user.id, monday, sunday);
   const slots = mergeAvailabilityView(rawSlots, user.week_availability || {}, monday, sunday);
   const athleteParams = await getAthleteParams(user.id);
-  return { athleteParams, planWeeklyHours: slots.reduce((t, sl) => t + sl.minutes, 0) / 60 };
+  // C8: doelen met A/B/C-prioriteit uit de goals-tabel; de engine leest ze als
+  // data.goalEvents (fase, taper, dagplafonds rond B- en C-doelen).
+  const goalEvents = await getGoalEvents(user.id);
+  return { athleteParams, goalEvents, planWeeklyHours: slots.reduce((t, sl) => t + sl.minutes, 0) / 60 };
 }
 
 function calcZoneBreakdown(timeArr, wattsArr, ftp) {
@@ -905,13 +908,15 @@ async function adjustCurrentWeek(data, state) {
   const tssDeviation    = weeklyTSSTarget > 0 ? (totalActualTSS - weeklyTSSTarget) / weeklyTSSTarget : 0;
 
   // Remaining days: future cycling-available days this week
+  const goalEventsForAI = engine.normalizeGoalEvents(data.goalEvents || []);
   const remainingDays = [];
   const cursor = new Date(today + 'T12:00:00');
   cursor.setDate(cursor.getDate() + 1);
   while (true) {
     const ds = cursor.toISOString().split('T')[0];
     if (ds > sunday) break;
-    if (weekAvailability[ds]?.cycling) remainingDays.push(ds);
+    // C8: op een wedstrijddag stuurt de AI niets bij; de race is de sessie.
+    if (weekAvailability[ds]?.cycling && !engine.eventDayConstraintForDate(ds, goalEventsForAI).blocked) remainingDays.push(ds);
     cursor.setDate(cursor.getDate() + 1);
   }
 
@@ -964,7 +969,7 @@ async function adjustCurrentWeek(data, state) {
   if (tssSurplus)  activeSignals.push(`tssSurplus: "Weekload +${Math.round(tssDeviation * 100)}% boven target: surplus zonder herstel geeft geen extra adaptatie"`);
   if (tidRisk)     activeSignals.push(`tidRisk: "High-zone ${Math.round(weekHighPct * 100)}% vs gepland ${Math.round(plannedHighPct * 100)}%: herstelcapaciteit aangetast"`);
 
-  const ceilings = engine.cyclingCeilingsForPlan(data.weekPlan, remainingDays);
+  const ceilings = engine.cyclingCeilingsForPlan(data.weekPlan, remainingDays, goalEventsForAI);
   const remainingDaysInfo = remainingDays.map(date => {
     const avail    = weekAvailability[date] || {};
     return { date, maxDuration: avail.maxDuration || 90, maxZone: ceilings[date].maxZone };
@@ -2948,8 +2953,9 @@ app.post('/api/weight/import', upload.single('csvfile'), async (req, res) => {
 async function loadCoachContext() {
   const user = await getDefaultUser();
   const userId = user.id;
-  const [activities, hevyWorkouts, weight, nutrition, sleep] = await Promise.all([
+  const [activities, hevyWorkouts, weight, nutrition, sleep, goalEvents] = await Promise.all([
     getActivitiesLite(userId), getHevyWorkouts(userId), getWeightMap(userId), getNutrition(userId), getSleep(userId),
+    getGoalEvents(userId),
   ]);
   const settings = user.settings || {};
   const weekPlan = user.week_plan || {};
@@ -2957,6 +2963,7 @@ async function loadCoachContext() {
     activityCache: { lastSync: null, activities }, hevyWorkouts, weight, nutrition, sleep, weekPlan, settings,
     calibration: user.calibration || { factor: 1.0, count: 0, reliable: false }, cpModel: user.cp_model || null,
     goals: user.goals || {}, patterns: user.patterns || [], weekAvailability: user.week_availability || {},
+    goalEvents,
   };
   const state = engine.computeFullState(activities, hevyWorkouts, weight || {}, nutrition || {}, weekPlan, settings, data);
   const { monday, sunday, today } = getISOWeekBounds();
@@ -3244,19 +3251,21 @@ app.get('/api/data', async (req, res) => {
   try {
     const user = await getDefaultUser();
     const userId = user.id;
-    const [nutrition, weight, sleep, hevyWorkouts] = await Promise.all([
+    const [nutrition, weight, sleep, hevyWorkouts, goalEvents] = await Promise.all([
       getNutrition(userId),
       getWeightMap(userId),
       getSleep(userId),
       getHevyWorkouts(userId),
+      getGoalEvents(userId),
     ]);
     res.json({
       goals:            user.goals            || {},
+      goalEvents,
       patterns:         normalizeFixedSessions(user.patterns),
       fixedConflicts:   fixedSessionConflicts(user.patterns),
       settings:         user.settings         || {},
       weekPlan:         user.week_plan         || {},
-      cyclingCeilings:  engine.cyclingCeilingsForPlan(user.week_plan || {}),
+      cyclingCeilings:  engine.cyclingCeilingsForPlan(user.week_plan || {}, null, goalEvents),
       aiInsights:       user.ai_insights       || {},
       weekAvailability: user.week_availability || {},
       calibration:      user.calibration       || { factor: 1.0, count: 0, reliable: false },
@@ -3313,7 +3322,7 @@ app.post('/api/data', async (req, res) => {
     const out = { ok: true };
     if (fields.week_plan) {
       out.weekPlan = fields.week_plan;
-      out.cyclingCeilings = engine.cyclingCeilingsForPlan(fields.week_plan);
+      out.cyclingCeilings = engine.cyclingCeilingsForPlan(fields.week_plan, null, await getGoalEvents(user.id));
     }
     res.json(out);
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -3384,7 +3393,7 @@ app.put('/api/fixed-sessions', async (req, res) => {
       patterns: normalized,
       fixedConflicts: fixedSessionConflicts(normalized),
       weekPlan,
-      cyclingCeilings: engine.cyclingCeilingsForPlan(weekPlan),
+      cyclingCeilings: engine.cyclingCeilingsForPlan(weekPlan, null, await getGoalEvents(user.id)),
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -3905,6 +3914,58 @@ app.post('/api/goals', async (req, res) => {
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
+// ── Doelen met A/B/C-prioriteit (C8) ─────────────────────────────────────────
+// Opslag in de goals-tabel. Validatie via engine.normalizeGoalEvents, zodat
+// server en engine dezelfde regels hanteren. Elk antwoord geeft de hele lijst
+// plus de waarschuwingen (A-doelen dichter dan 12 weken op elkaar).
+async function goalEventsResponse(userId) {
+  const events = await getGoalEvents(userId);
+  const todayISO = new Date().toISOString().split('T')[0];
+  return { goalEvents: events, goalWarnings: engine.goalEventWarnings(events, todayISO) };
+}
+function parseGoalEvent(body) {
+  const [e] = engine.normalizeGoalEvents([body || {}]);
+  return e || null;
+}
+
+app.get('/api/goal-events', async (req, res) => {
+  try {
+    const user = await getDefaultUser();
+    res.json(await goalEventsResponse(user.id));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/goal-events', async (req, res) => {
+  try {
+    const e = parseGoalEvent(req.body);
+    if (!e) return res.status(400).json({ error: 'Kies een datum en een prioriteit A, B of C' });
+    const user = await getDefaultUser();
+    await insertGoalEvent(user.id, e);
+    res.json(await goalEventsResponse(user.id));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.put('/api/goal-events/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const e = parseGoalEvent(req.body);
+    if (!Number.isInteger(id) || !e) return res.status(400).json({ error: 'Kies een datum en een prioriteit A, B of C' });
+    const user = await getDefaultUser();
+    if (!(await updateGoalEvent(user.id, id, e))) return res.status(404).json({ error: 'Doel niet gevonden' });
+    res.json(await goalEventsResponse(user.id));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.delete('/api/goal-events/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Ongeldig doel' });
+    const user = await getDefaultUser();
+    if (!(await deleteGoalEvent(user.id, id))) return res.status(404).json({ error: 'Doel niet gevonden' });
+    res.json(await goalEventsResponse(user.id));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // ── Planning-tab: read-only overzicht van de macrocyclus (M4) ────────────────
 // Rekent met dezelfde invoer als runWeekplanGeneration (goalsToGoalSet,
 // weekCapacity of slots als urenbudget, athlete params) maar schrijft niets.
@@ -3928,20 +3989,25 @@ app.get('/api/plan/overview', async (req, res) => {
     const goals    = user.goals    || {};
     const inputs   = await planInputs(user, dbSlots);
     const engineData = { sleep, goals, settings, patterns: user.patterns || [], weekAvailability: user.week_availability || {},
-                         athleteParams: inputs.athleteParams, planWeeklyHours: inputs.planWeeklyHours };
+                         athleteParams: inputs.athleteParams, planWeeklyHours: inputs.planWeeklyHours, goalEvents: inputs.goalEvents };
     const state = engine.computeFullState(activities, hevyWorkouts, weight, nutrition,
                                           user.week_plan || {}, settings, engineData, nowMs);
     const tp = state.trainingPlan;
     const ctl = state.enduranceMetrics?.ctl ?? 0;
-    const goalSet = goalsToGoalSet(goals, state.currentWeight, nowMs);
+    // C8: eventDate = het eerstvolgende A-doel (of het laatste verlopen).
+    const effGoals = engine.effectiveGoals(goals, inputs.goalEvents, nowMs);
+    const goalSet = goalsToGoalSet(effGoals, state.currentWeight, nowMs, inputs.goalEvents);
     const macrocycle = buildMacrocycle(goalSet, tp, nowMs);
 
     res.json({
       today: todayISO,
       monday,
-      mode: resolveModeInfo(goals, state.currentWeight, nowMs),
-      event: goals.eventDate ? { name: goals.eventName || '', date: goals.eventDate } : null,
+      mode: resolveModeInfo(effGoals, state.currentWeight, nowMs),
+      event: effGoals.eventDate ? { name: effGoals.eventName || '', date: effGoals.eventDate } : null,
+      goalEvents: tp.events || [],
+      goalWarnings: tp.goalWarnings || [],
       weightTarget: goals.weightTarget || null,
+      weightGoal: weightGoalInfo(goals, state.currentWeight, todayISO),
       currentWeight: state.currentWeight ?? null,
       macroTargets: state.nutritionSummary?.macroTargets ?? null,
       ctl: Math.round(ctl),
@@ -3994,7 +4060,7 @@ app.get('/api/plan/overview', async (req, res) => {
 
     const inputs = await planInputs(user, dbSlots);
     const engineData = { sleep, goals, settings, patterns, weekAvailability: user.week_availability || {},
-                         athleteParams: inputs.athleteParams, planWeeklyHours: inputs.planWeeklyHours };
+                         athleteParams: inputs.athleteParams, planWeeklyHours: inputs.planWeeklyHours, goalEvents: inputs.goalEvents };
     const state = engine.computeFullState(allActivities, hevyWorkouts, weight, nutrition,
                                           user.week_plan || {}, settings, engineData, nowMs);
 
@@ -4003,7 +4069,7 @@ app.get('/api/plan/overview', async (req, res) => {
 
     // Weekrij: fase, blokweek, herstel, taper, weekdoel en verdeling uit de
     // engine (C5j); buildMacrocycle voegt alleen de sessieverdeling toe.
-    const goalSet = goalsToGoalSet(goals, state.currentWeight, nowMs);
+    const goalSet = goalsToGoalSet(engine.effectiveGoals(goals, inputs.goalEvents, nowMs), state.currentWeight, nowMs, inputs.goalEvents);
     const mesoRows = buildMacrocycle(goalSet, state.trainingPlan, nowMs);
     const meso = mesoRows[0];
     if (!meso || meso.week_start !== monday) return { sessions: [], message: 'Geen macrocyclus kon worden opgebouwd.' };
@@ -4454,5 +4520,7 @@ app.listen(PORT, () => {
   initSchema()
     .then(() => migrateFixedSessions(normalizeFixedSessions))
     .then(n => { if (n) console.info(`Vaste sessies: patronen van ${n} gebruiker(s) gemigreerd`); })
+    .then(() => migrateGoalEvents())
+    .then(n => { if (n) console.info(`Doelen: legacy-event van ${n} gebruiker(s) omgezet naar een A-doel`); })
     .catch(err => console.error('DB schema-initialisatie mislukt:', err.message));
 });

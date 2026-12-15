@@ -95,6 +95,7 @@ async function loadUserData() {
     document.getElementById('gPrimary').value = g.primary||'';
     document.getElementById('gMode').value = g.mode || 'auto';
     document.getElementById('gWeight').value = g.weightTarget||'';
+    if (document.getElementById('gWeightDate')) document.getElementById('gWeightDate').value = g.weightTargetDate||'';
     document.getElementById('gTimeline').value = g.timeline||'';
     document.getElementById('gNotes').value = g.notes||'';
     const cfg = S.data.settings||{};
@@ -118,11 +119,6 @@ async function loadUserData() {
     if (document.getElementById('sMonoWarn')) document.getElementById('sMonoWarn').value = al.monotonyWarn ?? 2.0;
     if (S.data.weight?.[today()]) document.getElementById('qWeight').value = S.data.weight[today()];
     if (g.weightTarget) document.getElementById('sWeightSub').textContent = `doel: ${g.weightTarget}kg`;
-    // Event & Planning
-    const eDateEl = document.getElementById('event-date-input');
-    const eNameEl = document.getElementById('event-name-input');
-    if (eDateEl) eDateEl.value = g.eventDate || '';
-    if (eNameEl) eNameEl.value = g.eventName || '';
     // Weekcapaciteit
     const wc = cfg.weekCapacity || {};
     if (document.getElementById('wcHours')) document.getElementById('wcHours').value = wc.hours || '';
@@ -875,6 +871,83 @@ function togglePlEdit(id, btn) {
   if (btn) { btn.setAttribute('aria-expanded', String(open)); btn.textContent = open ? 'Sluiten' : 'Wijzigen'; }
 }
 
+// C8: tekst per prioriteit. De regels zelf (taper, Z2-dagen, weekdoel) staan in
+// engine.js; hier alleen de omschrijving.
+const PL_EV_PRIO = {
+  A: { sub: 'piek, volle taper', week: '{n} op {d}: dit is je wedstrijdweek.' },
+  B: { sub: 'korte taper', week: '{n} op {d}: twee rustige dagen ervoor, een erna, weekdoel 20% lager.' },
+  C: { sub: 'doortrainen', week: '{n} op {d}: telt als de harde sessie van de week, de dag ervoor rustig.' },
+};
+const PL_EV_SPORT = { cycling: 'fiets', running: 'loop' };
+let _evEditId = null;
+
+function renderGoalEvents() {
+  const el = document.getElementById('plEvents');
+  if (!el || !_plData) return;
+  const d = _plData;
+  const list = d.goalEvents || [];
+  if (!list.length) {
+    el.innerHTML = '<div class="pl-empty">Nog geen doel. De planner draait een doorlopend blok van 12 weken.</div>';
+    return;
+  }
+  el.innerHTML = list.map(e => {
+    const past = e.date < d.today;
+    const weeks = Math.floor((Date.parse(e.date) - Date.parse(d.monday)) / (7 * 86400000)) + 1;
+    return '<div class="pl-goal' + (past ? ' is-past' : '') + '"><span class="pl-prio pl-prio--' + e.priority.toLowerCase() + '">' + e.priority + '</span>' +
+      '<div><b>' + _plEsc(e.name || e.priority + '-doel') + '</b><small>' + _plEsc(_plDate(e.date, true)) + ' · ' + PL_EV_SPORT[e.sport] + ' · ' +
+      (past ? 'voorbij' : PL_EV_PRIO[e.priority].sub) + '</small></div>' +
+      '<div class="pl-goal-wk">' + (past ? '' : weeks + '<small>' + (weeks === 1 ? 'week' : 'weken') + '</small>') +
+      '<button type="button" class="pf-btn-text" onclick="openEventForm(' + Number(e.id) + ')" aria-label="Doel ' + _plEsc(e.name || '') + ' wijzigen">Wijzig</button></div></div>';
+  }).join('');
+}
+
+function openEventForm(id) {
+  const e = id != null ? ((_plData && _plData.goalEvents) || []).find(x => x.id === id) : null;
+  _evEditId = e ? e.id : null;
+  document.getElementById('evName').value = e ? e.name : '';
+  document.getElementById('evDate').value = e ? e.date : '';
+  document.getElementById('evPriority').value = e ? e.priority : 'B';
+  document.getElementById('evSport').value = e ? e.sport : 'cycling';
+  document.getElementById('evMsg').textContent = '';
+  document.getElementById('btnEvDel').classList.toggle('hidden', !e);
+  document.getElementById('evForm').classList.remove('hidden');
+  document.getElementById('evName').focus();
+}
+
+function closeEventForm() {
+  _evEditId = null;
+  document.getElementById('evForm').classList.add('hidden');
+}
+
+async function saveEventForm() {
+  const body = {
+    name: document.getElementById('evName').value.trim(),
+    date: document.getElementById('evDate').value,
+    priority: document.getElementById('evPriority').value,
+    sport: document.getElementById('evSport').value,
+  };
+  const msg = document.getElementById('evMsg');
+  if (!body.date) { msg.textContent = 'Kies een datum.'; return; }
+  try {
+    const res = await api(_evEditId != null ? '/api/goal-events/' + _evEditId : '/api/goal-events',
+      { method: _evEditId != null ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (res && res.error) { msg.textContent = res.error; return; }
+    if (res && res.goalEvents) S.data.goalEvents = res.goalEvents;
+    closeEventForm();
+    renderPlanningTab();
+  } catch (err) { msg.textContent = 'Opslaan mislukt.'; console.error('[doelen]', err); }
+}
+
+async function removeGoalEvent() {
+  if (_evEditId == null) return;
+  try {
+    const res = await api('/api/goal-events/' + _evEditId, { method: 'DELETE' });
+    if (res && res.goalEvents) S.data.goalEvents = res.goalEvents;
+    closeEventForm();
+    renderPlanningTab();
+  } catch (err) { document.getElementById('evMsg').textContent = 'Verwijderen mislukt.'; console.error('[doelen]', err); }
+}
+
 async function renderPlanningTab() {
   try {
     _plData = await api('/api/plan/overview');
@@ -903,8 +976,12 @@ async function renderPlanningTab() {
 
   // Chips alleen bij een waarschuwing; elk cijfer staat op één plek.
   const chips = [];
-  if (now && now.is_deload) chips.push('<span class="pf-chip pf-chip--warn">Herstelweek: minder volume, geen hoge intensiteit</span>');
-  if (evPast) chips.push('<span class="pf-chip pf-chip--warn">Je event ligt achter je: stel een nieuw doel in</span>');
+  if (now && now.is_deload && !now.post_event_recovery) chips.push('<span class="pf-chip pf-chip--warn">Herstelweek: minder volume, geen hoge intensiteit</span>');
+  if (now && now.post_event_recovery) chips.push('<span class="pf-chip pf-chip--warn">Herstelweek na je A-doel</span>');
+  if (evPast) chips.push('<span class="pf-chip pf-chip--warn">Je A-doel ligt achter je: stel een nieuw doel in</span>');
+  (d.goalWarnings || []).forEach(w => {
+    if (w.kind === 'a_events_close') chips.push('<span class="pf-chip pf-chip--warn">Twee A-doelen ' + w.weeks + ' weken uit elkaar: de tweede piek is beperkt</span>');
+  });
   document.getElementById('plChips').innerHTML = chips.join('');
 
   // Deze week: alleen planwaarden, geen AI
@@ -917,6 +994,11 @@ async function renderPlanningTab() {
       ' TSS, daarna ' + (knik.is_deload ? 'volgt een herstelweek op ' + knik.endurance_tss_target : 'begint ' + PL_PHASE[knik.phase][0].toLowerCase() + ' op ' + knik.endurance_tss_target) + '.';
     else if (knik) why = 'Volgende week ' + (knik.is_deload ? 'een herstelweek op ' + knik.endurance_tss_target + ' TSS.' : PL_PHASE[knik.phase][0].toLowerCase() + ' op ' + knik.endurance_tss_target + ' TSS.');
     else why = 'Laatste week van de macrocyclus.';
+  }
+  // Doelen in deze week (C8): regels uit de engine, alleen tekst hier.
+  const evThisWeek = (now && now.events) || [];
+  if (evThisWeek.length) {
+    why += ' ' + evThisWeek.map(e => PL_EV_PRIO[e.priority].week.replace('{n}', e.name || 'je ' + e.priority + '-doel').replace('{d}', _plDate(e.date))).join(' ');
   }
   document.getElementById('plWhy').innerHTML = '<div class="pf-label">Deze week</div><p>' + why +
     '</p><small>Berekend door de planner, niet door de AI</small>';
@@ -931,24 +1013,24 @@ async function renderPlanningTab() {
        : tile('Blok', rows.length, 'wk', 'doorlopend, zonder event'),
     tile('Doel deze week', now ? now.endurance_tss_target : '–', 'TSS', d.load.current.tss + ' gereden t/m ' + dayNames[dow] + (last ? ' · vorige week ' + last.tss : '')),
     tile('Fase', now ? PL_PHASE[now.phase][0] : '–', '', !now ? '–'
+      : now.post_event_recovery ? 'herstel na je A-doel'
+      : !now.week_index && now.phase !== 'taper' && now.phase !== 'race_week' ? 'belastingsweek na je herstelweek'
       : now.week_index ? 'blokweek ' + now.week_index + ' van ' + d.cadence + (now.is_deload ? ' · herstel' : '')
       : now.phase === 'race_week' ? 'volume 30% van normaal' : 'volume 50% van normaal'),
     tile('Verdeling', now ? (PL_DIST[now.distribution_model] || now.distribution_model) : '–', '',
       'gekozen op je urenbudget uit je ' + (d.budgetSource === 'weekCapacity' ? 'weekcapaciteit' : 'beschikbaarheid van deze week')),
   ].join('');
 
-  // Doelen
+  // Doelen (C8): lijst uit de goals-tabel, regels per prioriteit uit de engine.
+  renderGoalEvents();
   const w = S.data?.goals?.weightTarget;
   let goals = '';
-  if (ev || evPast) {
-    const e = ev || evPast;
-    goals += '<div class="pl-goal"><span class="pl-prio"' + (evPast ? ' style="background:var(--surface2);color:var(--muted)"' : '') + '>A</span><div><b>' + _plEsc(e.name || 'Event') + '</b><small>' +
-      _plEsc(_plDate(e.date, true)) + (evPast ? ' · verlopen, telt niet meer mee' : ' · event') + '</small></div><span></span></div>';
-  } else {
-    goals += '<div class="pl-empty">Geen event. De planner draait een doorlopend blok van 12 weken.</div>';
-  }
-  goals += '<div class="pl-row"><span>Gewicht</span><b>' + (w ? 'doel ' + _plEsc(w) + ' kg' : 'geen doel') +
+  // Gewichtsdoel met een eigen datum, los van de prestatiedoelen (C8).
+  const wg = d.weightGoal;
+  goals += '<div class="pl-row"><span>Gewicht</span><b>' + (w ? 'doel ' + _plEsc(w) + ' kg' + (wg && wg.date ? ' op ' + _plDate(wg.date, true) : '') : 'geen doel') +
     (d.currentWeight != null ? ' · nu ' + String(d.currentWeight).replace('.', ',') : '') + '</b></div>';
+  if (wg && wg.requiredPerWeek != null) goals += '<div class="pl-row"><span>Benodigd tempo</span><b>' +
+    String(wg.requiredPerWeek).replace('.', ',') + ' kg per week' + (wg.aboveGuideline ? ' · sneller dan 0,7% per week' : '') + '</b></div>';
   const wlr = S.data?.settings?.targetWeightLossPerWeek;
   if (w && wlr) goals += '<div class="pl-row"><span>Afvaltempo</span><b>' + String(wlr).replace('.', ',') + ' kg per week</b></div>';
   const mt = d.macroTargets;
@@ -1031,17 +1113,24 @@ function drawPlanningChart(svg) {
     if (d.load.current.tss > 0) s += '<path d="' + bar(tx, Math.min(d.load.current.tss, max), 3) + '" style="fill:var(--text)"><title>Gereden deze week: ' + d.load.current.tss + ' TSS</title></path>';
     s += '<text x="' + (tx + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" style="fill:var(--text);font-weight:700">nu</text>';
   }
-  // event
-  if (d.event && d.event.date >= d.today) {
-    const i = all.findIndex(a => !a.past && a.w <= d.event.date && d.event.date < _plAddDays(a.w, 7));
-    if (i >= 0) {
-      const ex = left + (i + 1) * slot - 1, lbl = narrow ? 'A' : 'A · ' + (d.event.name || 'Event');
-      const w = Math.min(lbl.length * 6.4 + 16, W - left);
-      s += '<line x1="' + ex + '" x2="' + ex + '" y1="' + (top - 22) + '" y2="' + (top + ch) + '" style="stroke:var(--text)" opacity=".5"/>' +
-           '<rect x="' + (ex - w) + '" y="' + (top - 26) + '" width="' + w + '" height="20" rx="10" style="fill:var(--text)"/>' +
-           '<text x="' + (ex - w / 2) + '" y="' + (top - 12) + '" text-anchor="middle" style="fill:var(--bg);font-weight:600">' + _plEsc(lbl) + '</text>';
-    }
-  }
+  // doelen (C8): A donker, B en C lichter; op smal scherm alleen de letter
+  const marks = (d.goalEvents || []).filter(e => e.date >= d.today)
+    .map(e => ({ e, i: all.findIndex(a => !a.past && a.w <= e.date && e.date < _plAddDays(a.w, 7)) }))
+    .filter(m => m.i >= 0);
+  marks.forEach(({ e, i }, k) => {
+    const ex = left + (i + 1) * slot - 1;
+    // Volledig label alleen als het past tot de vorige markering; anders de letter.
+    const full = e.priority + ' · ' + (e.name || 'Doel');
+    const prevX = k > 0 ? left + (marks[k - 1].i + 1) * slot - 1 : left;
+    const lbl = !narrow && full.length * 6.4 + 16 < ex - prevX - 4 ? full : e.priority;
+    const w = Math.min(lbl.length * 6.4 + 16, W - left);
+    const yTop = top - 26;
+    const isA = e.priority === 'A';
+    const fill = isA ? 'var(--text)' : 'var(--surface2)', txt = isA ? 'var(--bg)' : 'var(--text)';
+    s += '<line x1="' + ex + '" x2="' + ex + '" y1="' + (yTop + 4) + '" y2="' + (top + ch) + '" style="stroke:var(--text)" opacity="' + (isA ? 0.5 : 0.25) + '"' + (isA ? '' : ' stroke-dasharray="3 3"') + '/>' +
+         '<rect x="' + (ex - w) + '" y="' + yTop + '" width="' + w + '" height="20" rx="10" style="fill:' + fill + '"><title>' + _plEsc(e.priority + '-doel: ' + (e.name || '') + ', ' + _plDate(e.date, true)) + '</title></rect>' +
+         '<text x="' + (ex - w / 2) + '" y="' + (yTop + 14) + '" text-anchor="middle" style="fill:' + txt + ';font-weight:600">' + _plEsc(lbl) + '</text>';
+  });
   // maanden
   let lastM = -1;
   all.forEach((a, i) => { const [, m, dd] = a.w.split('-').map(Number);
@@ -1162,11 +1251,17 @@ function _renderDayCardSession(s, date, si) {
       const cap = ceiling.maxZone;
       const blok = s.blokken || [];
       const sesMaxZone = blok.length ? Math.max(...blok.map(b => _zoneIdx(b.zone) + 1)) : 0;
-      const lbl = { legs_day:'legs vandaag', day_after_legs:'dag na legs', two_days_after_legs:'2d na legs' }[prox];
-      if (sesMaxZone > cap) {
-        interf = `<span class="pf-day-interf pf-day-interf-warn" title="Concurrent-interferentie: ${lbl} vraagt max Z${cap}, maar deze sessie gaat naar Z${sesMaxZone} (Wilson 2012)">${_warnSvg()} Z${sesMaxZone} botst · ${lbl}</span>`;
+      const lbl = { legs_day:'legs vandaag', day_after_legs:'dag na legs', two_days_after_legs:'2d na legs',
+        before_b_event:'vóór B-doel', after_b_event:'na B-doel', before_c_event:'vóór C-doel',
+        a_event:'A-doel', b_event:'B-doel', c_event:'C-doel' }[prox];
+      const why = /event/.test(prox) ? 'Taper rond je doel' : 'Concurrent-interferentie';
+      const src = /event/.test(prox) ? 'Friel, TrainerRoad' : 'Wilson 2012';
+      if (ceiling.blocked) {
+        interf = `<span class="pf-day-interf" title="Wedstrijddag: de planner zet hier niets anders neer">${_zapSvg()} ${lbl}</span>`;
+      } else if (sesMaxZone > cap) {
+        interf = `<span class="pf-day-interf pf-day-interf-warn" title="${why}: ${lbl} vraagt max Z${cap}, maar deze sessie gaat naar Z${sesMaxZone} (${src})">${_warnSvg()} Z${sesMaxZone} botst · ${lbl}</span>`;
       } else {
-        interf = `<span class="pf-day-interf" title="Concurrent-interferentie: ${lbl}, fietsintensiteit gecapt op Z${cap} (Wilson 2012)">${_zapSvg()} Z${cap}-cap · ${lbl}</span>`;
+        interf = `<span class="pf-day-interf" title="${why}: ${lbl}, fietsintensiteit gecapt op Z${cap} (${src})">${_zapSvg()} Z${cap}-cap · ${lbl}</span>`;
       }
     }
   }
@@ -1860,7 +1955,7 @@ async function saveManualNutr() {
 }
 
 async function saveGoals() {
-  const goals = { mode:document.getElementById('gMode').value, primary:document.getElementById('gPrimary').value, weightTarget:document.getElementById('gWeight').value, timeline:document.getElementById('gTimeline').value, notes:document.getElementById('gNotes').value, eventName:document.getElementById('event-name-input').value, eventDate:document.getElementById('event-date-input').value };
+  const goals = { mode:document.getElementById('gMode').value, primary:document.getElementById('gPrimary').value, weightTarget:document.getElementById('gWeight').value, weightTargetDate:document.getElementById('gWeightDate').value || null, timeline:document.getElementById('gTimeline').value, notes:document.getElementById('gNotes').value };
   const wl = parseFloat(document.getElementById('sWeightLoss')?.value);
   const kc = parseFloat(document.getElementById('gKcal')?.value);
   const nextSettings = { ...(S.data.settings || {}) };
@@ -2548,7 +2643,7 @@ const HELP_TEXTS = {
   activiteiten: { title: 'Activiteiten — Help', content: `<strong>Filter</strong><br>Gebruik de filterknopen om activiteiten te filteren:<br>• <strong>Alles</strong> — Strava-activiteiten én Hevy gym workouts<br>• <strong>Fietsen</strong> — alleen wielrenactiviteiten (buiten + trainer)<br>• <strong>Lopen</strong> — alleen hardloopactiviteiten<br>• <strong>Gym</strong> — alleen Hevy workouts met progressie-analyse<br><br><strong>Progressie-analyse</strong><br>Toont 1RM-trend per oefening via Epley-formule (minimaal 2 sessies nodig).` },
   nutrition: { title: 'Voeding — Help', content: `<strong>Voeding bijhouden</strong><br>Importeer een Yazio screenshot of voer macros handmatig in.<br><br><strong>Macros</strong><br>• Calorieën (kcal) — totale energie-inname<br>• Eiwit (g) — spieronderhoud en groei<br>• Koolhydraten (g) — primaire energiebron<br>• Vet (g) — hormonen en vetoplosbare vitaminen<br><br><strong>14-dagenkaart</strong><br>Overzicht van de afgelopen 14 dagen inclusief gewicht per dag.<br><br><strong>Maaltijdtijden</strong><br>Rechts in de rail, per weekdag en weekend. De coach gebruikt ze voor het voedingsadvies.` },
   analyse: { title: 'Coach — Help', content: `<strong>AI Coach</strong><br>Genereert gepersonaliseerd trainingsadvies op basis van al je data.<br><br><strong>Wat wordt meegenomen</strong><br>• Trainingsgeschiedenis (Strava)<br>• Gym workouts (Hevy)<br>• Voeding en gewicht<br>• Doelen en weekpatronen<br>• Literatuur (wetenschappelijke context)<br><br><strong>Tip</strong><br>Voeg een notitie toe voor specifieke vragen of aanvullingen (blessures, afwijkingen).` },
-  planning: { title: 'Doelen — Help', content: `<strong>Doelen instellen</strong><br>Stel je primaire trainingsdoel in. Dit wordt meegenomen in de AI-analyse.<br><br><strong>Velden</strong><br>• Primair doel — wat wil je bereiken?<br>• Doelgewicht — streefgewicht in kg<br>• Tijdlijn — wanneer bereikt?<br>• Extra context — blessures, events, beperkingen<br><br><strong>Vaste sessies</strong><br>Wekelijks terugkerende trainingen; de weekplanner plant eromheen.` },
+  planning: { title: 'Doelen — Help', content: `<strong>Doelen met prioriteit</strong><br>• A: je piek. De periodisering werkt ernaartoe met een taper van twee weken; de week erna is herstel.<br>• B: korte taper. Twee rustige dagen ervoor, één erna, weekdoel 20% lager.<br>• C: doortrainen. De wedstrijd telt als de harde sessie van die week.<br><br><strong>Doelen instellen</strong><br>Stel je primaire trainingsdoel in. Dit wordt meegenomen in de AI-analyse.<br><br><strong>Velden</strong><br>• Primair doel — wat wil je bereiken?<br>• Doelgewicht — streefgewicht in kg<br>• Tijdlijn — wanneer bereikt?<br>• Extra context — blessures, events, beperkingen<br><br><strong>Vaste sessies</strong><br>Wekelijks terugkerende trainingen; de weekplanner plant eromheen.` },
   voortgang: { title: 'Trends — Help', content: `<strong>Grafieken</strong><br>Visualiseer je trainingsdata over tijd.<br><br><strong>Beschikbare grafieken</strong><br>• <strong>Gewicht</strong> — trend over de geselecteerde periode<br>• <strong>ATL / CTL / TSB</strong> — trainingsbelasting (volgt periodeselectie)<br>• <strong>Wekelijks volume</strong> — uren en sessies per week<br>• <strong>Voeding</strong> — calorieën en eiwit per dag<br>• <strong>Vermogen</strong> — gemiddeld wattage per maand<br><br>Selecteer een periode en klik op Laden.` },
   instellingen: { title: 'Settings — Help', content: `<strong>Instellingen</strong><br>Configureer je dashboard en trainingszones.<br><br><strong>Secties</strong><br>• Trainingszones — FTP-percentages per zone<br>• Fysiologie — max hartslag, gewichtsverlies doel<br>• Krachttraining — standaard RPE<br>• Alertdrempels — wanneer worden waarschuwingen getoond?<br>• Powermeter & FTP — onbetrouwbare periode en handmatige FTP<br>• Gewicht importeren — Garmin CSV import` },
 };

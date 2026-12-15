@@ -720,7 +720,7 @@ function buildPlan(input, params) {
 // ─── C3 Backward planner: doel-sets, prioriteit, macrocyclus ────────────────
 // Puur; geen I/O. Bouwt voort op deriveMode/GOAL_PROFILES zonder ze te wijzigen.
 
-function goalsToGoalSet(legacyGoals, currentWeight, nowMs) {
+function goalsToGoalSet(legacyGoals, currentWeight, nowMs, events = null) {
   // Zelfde mode-resolutie als buildPlan stap 1: expliciete goals.mode wint,
   // anders deriveMode. deriveMode zelf blijft ongemoeid.
   const resolved = (legacyGoals.mode && legacyGoals.mode !== 'auto')
@@ -732,8 +732,11 @@ function goalsToGoalSet(legacyGoals, currentWeight, nowMs) {
   let target_value = null;
   let baseline_value = null;
 
+  let sport = null;
   if (resolved === 'event') {
     target_date = legacyGoals.eventDate || null;
+    // C8: eventSport komt uit engine.effectiveGoals (het A-doel).
+    sport = legacyGoals.eventSport || null;
   } else if (resolved === 'fatloss') {
     type = 'composition';
     const m = legacyGoals.weightTarget ? String(legacyGoals.weightTarget).match(/[\d.]+/) : null;
@@ -741,7 +744,18 @@ function goalsToGoalSet(legacyGoals, currentWeight, nowMs) {
     baseline_value = currentWeight;
   }
 
-  return [{ type, weight: 2, target_date, target_value, baseline_value, status: 'active' }];
+  // C8: elk toekomstig A-doel wordt een event-doel met zijn sport, zodat
+  // buildMacrocycle per week het A-doel kan kiezen waar die week naartoe werkt.
+  if (resolved === 'event' && Array.isArray(events)) {
+    const today = todayISO(nowMs);
+    const aGoals = events.filter(e => e.priority === 'A' && e.date >= today)
+      .map(e => ({ type: 'event', weight: 2, target_date: e.date, target_value: null, baseline_value: null,
+                   status: 'active', sport: e.sport === 'running' ? 'running' : 'cycling' }));
+    if (aGoals.length) return aGoals;
+  }
+  const goal = { type, weight: 2, target_date, target_value, baseline_value, status: 'active' };
+  if (sport) goal.sport = sport;
+  return [goal];
 }
 
 // Vaste modaliteitsvolgorde: laatste, deterministische tie-break bij gelijk
@@ -810,6 +824,13 @@ function separationLevel(hoursBetween, required, params) {
   return 'ok';
 }
 
+// C8: een A-loopdoel (event met sport running) verschuift de dominante
+// modaliteit naar hardlopen; verder bepaalt het doeltype de modaliteit.
+function goalModalityOf(goal) {
+  if (goal && goal.type === 'event' && goal.sport === 'running') return 'running';
+  return goalModality(goal && goal.type);
+}
+
 function goalModality(type) {
   if (type === 'strength') return 'strength';
   if (type === 'running')  return 'running';
@@ -865,7 +886,7 @@ function resolveGoalPriority(goalSet, weekStartISO, nowMs) {
     const phase = phaseForGoal(eventGoal, weekStartISO);
     const favoured = phase === 'base' ? 'strength' : null;
     const score = (g) => {
-      const modality = goalModality(g.type);
+      const modality = goalModalityOf(g);
       if (favoured ? modality === favoured : (modality === 'cycling' || modality === 'running')) return 0;
       return 1 + MODALITY_ORDER.indexOf(modality);
     };
@@ -873,7 +894,7 @@ function resolveGoalPriority(goalSet, weekStartISO, nowMs) {
   }
 
   // Regel 3: de lagere modaliteit verliest sessies (naar onderhoud), niet uren.
-  const dominantModality = goalModality(dominant.type);
+  const dominantModality = goalModalityOf(dominant);
   const eventGoal = active.find(g => g.type === 'event');
   const phase = phaseForGoal(dominant.type === 'event' ? dominant : eventGoal, weekStartISO);
   const sessionBudget = SESSION_TABLE[dominantModality](phase);
@@ -890,9 +911,13 @@ const RUNNING_SESSION_MIN = 45; // aanname: onderhoudsduur per hardloopsessie; s
 function buildMacrocycle(goalSet, trainingPlan, nowMs) {
   const active = (goalSet || []).filter(g => g.status === 'active');
   return ((trainingPlan && trainingPlan.macrocycle) || []).map(row => {
-    const priority = resolveGoalPriority(active, row.week_start, nowMs);
+    // C8: van de A-doelen telt alleen het anker van deze week (engine anchor_date).
+    const rowGoals = row.anchor_date && active.some(g => g.type === 'event' && g.target_date === row.anchor_date)
+      ? active.filter(g => g.type !== 'event' || g.target_date === row.anchor_date)
+      : active;
+    const priority = resolveGoalPriority(rowGoals, row.week_start, nowMs);
     const dominantType = priority.dominant ? priority.dominant.type : 'base';
-    const dominantModality = priority.dominant ? goalModality(priority.dominant.type) : 'cycling';
+    const dominantModality = priority.dominant ? goalModalityOf(priority.dominant) : 'cycling';
     let strengthSessions = priority.sessionBudget.strength;
     let runningMinutesCap = priority.sessionBudget.running * RUNNING_SESSION_MIN;
     if (row.phase === 'taper' || row.phase === 'race_week') {
@@ -927,6 +952,11 @@ const STRENGTH_SPLIT_ORDER = ['push', 'pull', 'legs'];
 // Aanname, analoog aan de bestaande RUNNING_SESSION_MIN; sectie 5 geeft geen
 // minuten.
 const STRENGTH_SESSION_MIN = 60;
+
+// C8, aanname: TSS die een wedstrijddag van het weekbudget vrijhoudt. Gelijk aan
+// de 70 TSS per harde sessie waarmee hitCount hieronder rekent; de echte
+// wedstrijdbelasting telt mee zodra de rit binnenkomt.
+const EVENT_DAY_TSS_RESERVE = 70;
 
 // Maximaal tien procent weekstijging loopvolume.
 const RUN_WEEK_GROWTH_CAP = 1.10;
@@ -1159,15 +1189,24 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const today = todayISO(nowMs);
   const inWindow = date => date >= weekStart && date <= weekEnd;
 
+  // C8: dagbeperkingen door doelen (engine computeMacrocycle, event_days).
+  // Op een wedstrijddag (blocked) plant de planner niets; rond B- en C-doelen
+  // geldt een zoneplafond voor fietsen en geen geplande loop.
+  const eventDays = mesocycle.event_days || {};
+  const raceDates = Object.keys(eventDays).filter(d => eventDays[d].blocked && inWindow(d) && d >= today);
+
   // Stap 1: venster.
   const windowSlots = (slots || [])
-    .filter(s => inWindow(s.slot_date) && s.slot_date >= today)
+    .filter(s => inWindow(s.slot_date) && s.slot_date >= today && !(eventDays[s.slot_date] && eventDays[s.slot_date].blocked))
     .slice()
     .sort((a, b) => a.slot_date === b.slot_date
       ? (a.time_of_day || '').localeCompare(b.time_of_day || '')
       : a.slot_date.localeCompare(b.slot_date));
 
   const diagnostics = { zoneCeilings: {}, placed: [], skipped: [], constraints: [], unplacedTSS: 0, budget: {} };
+  for (const d of raceDates) {
+    diagnostics.constraints.push({ kind: 'event_day', date: d, detail: eventDays[d].reason });
+  }
   const sessions = {};
   const prescriptions = [];
   const addSession = (date, session, modality) => {
@@ -1293,7 +1332,8 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       && !usedStrengthDates.has(s.slot_date)
       && !(occupiedByDate[s.slot_date] || new Set()).has('cycling'))
     .map(s => {
-      const maxZone = cyclingCeilingForDate(s.slot_date, legsEvents.map(ev => ev.date)).maxZone;
+      const legsZone = cyclingCeilingForDate(s.slot_date, legsEvents.map(ev => ev.date)).maxZone;
+      const maxZone = eventDays[s.slot_date] ? Math.min(legsZone, eventDays[s.slot_date].maxZone) : legsZone;
       diagnostics.zoneCeilings[s.slot_date] = maxZone;
       return Object.assign({}, s, { maxZone });
     });
@@ -1315,7 +1355,8 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const runCandidatesRaw = windowSlots.filter(s =>
     (s.modalities || []).includes('running')
     && !(occupiedByDate[s.slot_date] || new Set()).has('running')
-    && !usedStrengthDates.has(s.slot_date));
+    && !usedStrengthDates.has(s.slot_date)
+    && !eventDays[s.slot_date]);
 
   const runnableCandidates = [];
   for (const cand of runCandidatesRaw) {
@@ -1414,7 +1455,10 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const placedRunningTSS = prescriptions
     .filter(p => p.modality === 'running')
     .reduce((s, p) => s + (p.target_tss || 0), 0);
-  const restTSS = Math.max(0, mesocycle.endurance_tss_target - placedRunningTSS - existingEnduranceTSSInWindow);
+  // C8: elke wedstrijddag in het venster houdt EVENT_DAY_TSS_RESERVE van het
+  // weekbudget vrij, zodat de rest van de week niet het hele weekdoel krijgt.
+  const raceReserve = raceDates.length * EVENT_DAY_TSS_RESERVE;
+  const restTSS = Math.max(0, mesocycle.endurance_tss_target - placedRunningTSS - existingEnduranceTSSInWindow - raceReserve);
   diagnostics.budget.cycling = { restTSS };
 
   // Stap 7: distributie. Analoog aan buildPlan stap 7 en 8a-10; buildPlan
@@ -1444,6 +1488,8 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     } else if (hitType !== null) {
       hitCount = Math.min(Math.max(1, Math.round(restTSS * distribution.high / 70)), params.maxHitSessionsPerWeek);
     }
+    // C8: een wedstrijd is de harde sessie van die dag; hij vervangt er één.
+    hitCount = Math.max(0, hitCount - raceDates.length);
   }
 
   const eligibleHIT = cyclingDays.filter(d => d.maxZone >= hitMinZone);
@@ -1788,7 +1834,7 @@ module.exports = {
   calcSessionTSS, calcSessionDuration, calcBlockTSS, calcBlockDuration,
   DIST_BASE, ZONE_IF, GOAL_PROFILES,
   dateToUTCms, daysBetweenUTC, getMondayOf, computePlanWindow,
-  goalsToGoalSet, resolveGoalPriority, buildMacrocycle,
+  goalsToGoalSet, resolveGoalPriority, buildMacrocycle, goalModalityOf, EVENT_DAY_TSS_RESERVE,
   buildRunSession, runPaceZones, runBlockTSS, buildRunSessionBlocks,
   calcRunBlockTSS, calcRunSessionTSS, recomputeSessionLoad,
   buildSession,

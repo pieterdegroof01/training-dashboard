@@ -16,8 +16,8 @@ secties zijn statusinventaris.
 3. C7 Reviewcadans (na: C2b, klaar). Ontgrendelt C9, dat aanlooptijd nodig heeft
    omdat het op voldoende session_outcomes wacht.
 
-Eerstvolgende in de afleiding, met één ontgrendeling en zonder klok: D1 en R10,
-in die volgorde op cluster-ID.
+Eerstvolgende in de afleiding, met één ontgrendeling en zonder klok: R10 (D1 is
+sinds 2026-12-15 klaar).
 
 ## Legenda
 
@@ -116,7 +116,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] C0 Backupverificatie pg_dump + restore-diff (H12) (2026-07-10, log in CLAUDE.md)
 - [x] Staging-omgeving (eerste stap van C2b) (2026-07-13)
 - [x] C2b Datamodel: vijf tabellen + CRUD-helpers, geverifieerd op staging voor main (H12) (na: C0, C2a) (2026-07-13)
-- [ ] D1 Goals-tabel krijgt een consument of vervalt: insertGoal, getActiveGoals en setGoalStatus hebben nul aanroepers terwijl goalsToGoalSet in server.js op het legacy users.goals-JSONB draait; zolang dat zo is schrijft een wizard naar een tabel die de planner niet leest (na: -)
+- [x] D1 Goals-tabel krijgt een consument of vervalt: insertGoal, getActiveGoals en setGoalStatus hebben nul aanroepers terwijl goalsToGoalSet in server.js op het legacy users.goals-JSONB draait; zolang dat zo is schrijft een wizard naar een tabel die de planner niet leest (na: -) (2026-12-15)
 - [ ] D2 actualTSS wordt als snapshot in week_plan opgeslagen en herrekent niet mee als een anker wijzigt; de entry van 2026-07-26 staat op 48 terwijl runningDailyETL 54 geeft; de Week-tab leest die snapshot in plaats van de engine (V1) (na: -)
 - [ ] H10-F Serveropruiming, puur verwijderwerk zonder gedragswijziging: /api/admin/migrate-to-postgres, loadData/saveData en de startup-backfill weg; calcMetrics (server.js ~288) consolideren met computeLoadMetrics (engine.js); dode hrZones-config in app.js weg (omvat: HC-5-opruimdeel) (H10, H-consistentie) (na: C0)
 
@@ -139,7 +139,7 @@ Regels voor wie dit bestand bijwerkt:
 - [ ] H11-11 Activiteiten vergelijken (na: H11-2)
 - [~] T2-2 Trends afmaken in één traject, want de tab is nog niet volledig herbouwd en losse commits zouden hem twee keer aanraken: palet-herbrand en chrome, lazy render per segment, skeletons en drill-hints, seizoens- en jaarweergave (omvat: T2-4, H11-12) (na: V1, H11-7a)
 - [ ] F-Voeding Voeding-tab overhaul (Laag 1) (na: -)
-- [ ] C8 Onboardingwizard samen met de Doelen-tab-overhaul; levert doelafstand hardlopen voor de R7-matrix (omvat: frontend-overhaul Doelen) (H12, Laag 1) (na: C4, C5b, D1)
+- [~] C8 Onboardingwizard samen met de Doelen-tab-overhaul; levert doelafstand hardlopen voor de R7-matrix (omvat: frontend-overhaul Doelen) (H12, Laag 1) (na: C4, C5b, D1) (2026-12-15)
 - [ ] F-Coach Coach-tab-overhaul met SSE-streaming via /api/analyse/stream; staat na H11-5 zodat de herbouw het escaping-lek op AI-tekst niet opnieuw introduceert (omvat: H11-14) (Laag 1) (na: H11-5)
 - [ ] H10-A Strength-overlay op de weekbelastingsgrafiek, plus het label Fietsbelasting corrigeren: die balk somt elke sessie met TSS, inclusief loopsessies met rTSS (na: -)
 - [ ] H11-7b Plateau-kaarten klikbaar en dismissbaar + skeletons Vandaag/Week (na: -)
@@ -246,6 +246,8 @@ afvinken zou suggereren dat er twee trajecten waren.
 
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
+
+- 2026-12-15 | C8 | Pieter keurde het voorstel goed (/mnt/project-files/voorstellen/doelen-abc-prioriteit.md): meerdere doelen met A/B/C-prioriteit zoals TrainerRoad; later vroeg hij dat het gewichtsdoel een eigen datum krijgt, los van de prestatiedoelen | gebouwd: doelen in de goals-tabel (goal_type 'event', weight A3/B2/C1, nieuwe kolommen name en sport; db.getGoalEvents e.a., /api/goal-events CRUD), eenmalige opstartmigratie van users.goals.eventDate naar een A-doel (flag eventsMigrated, eventDate blijft als terugval). engine.computeMacrocycle(events): eerstvolgend A-doel is het anker, de week na een A-doel is altijd herstel en daarna nooit een tweede herstelweek op rij (week_index null), B-week × 0,80 alleen in een belastingsweek, eventDayConstraintForDate (B: Z2 op -2/-1/+1, C: Z2 op -1, wedstrijddag blocked) via event_days per rij en cyclingCeilingsForPlan(…, events) voor Week-tab en AI-bijsturing; waarschuwing bij A-doelen < 12 weken uit elkaar. solveWeek plant niets op een wedstrijddag, houdt EVENT_DAY_TSS_RESERVE (70, aanname) vrij en schrapt per wedstrijd één harde sessie. Een A-loopdoel maakt hardlopen dominant in de weken die ernaartoe werken. Planning-tab: doelenlijst met toevoegen/wijzigen, markeringen A/B/C op de tijdlijn, gewichtsdoel met eigen datum (goals.weightTargetDate) en benodigd tempo met 0,7%-waarschuwing (Garthe 2011). Canon: nieuwe sectie "Meerdere doelen: A-, B- en C-prioriteit". Wat C8 nog openlaat: de onboardingwizard en de loopafstand voor de R7-matrix, dus C8 op [~]; D1 op [x] want de goals-tabel heeft nu lezers en schrijvers. D1 ontgrendelt alleen C8, dat al in uitvoering is; Nu-items ongewijzigd, de regel "Eerstvolgende" bijgewerkt
 
 - 2026-12-15 | M4b | het oude patronenformulier en de PPL-vinkjes schreven twee vormen in users.patterns die alleen AI-prompts lazen; intensiteit is bij kracht niet planbaar (geen TSS-kanaal, alleen bezetting en legsbudget), dus kracht krijgt split en geen intensiteit, en duursessies krijgen een gemiddelde zone (Z1-Z5) waaruit targetTSS via ZONE_IF/RUN_ZONE_IF komt | vaste sessies wonen in users.patterns in de vorm { id, day, modality, split|zone, duration, timeOfDay? }; planner.applyFixedSessions zet ze als source 'fixed' in het weekplan (opslaan via PUT /api/fixed-sessions en bij elke generatierun, vanaf vandaag, open instanties worden ververst, uitgevoerde blijven), daarna krijgt solveWeek ze als bestaande sessies; botsingen komen uit engine.cyclingCeilingForDate (fixedSessionConflicts). Migratie bij opstart (db.migrateFixedSessions, idempotent): PPL-vinkjes en typed oude patronen worden vaste sessies, uit vrije tekst wordt niets gelezen, oude fiets- en looppatronen krijgen Z2 met de chip 'controleer zone', Zwemmen en Overig vallen weg; de originele lijst staat in users.patterns_legacy. Open nuance: een op de Week-tab verwijderde vaste instantie komt bij de volgende generatierun terug (geen overslaan-per-week; hoort bij M4c). M4b ontgrendelt niets, Nu ongewijzigd
 - 2026-12-15 | N3 | Pieter besliste dat voedingswaarden alleen uit product maal hoeveelheid komen en dat diner in het kookboek, ontbijt/lunch/tussendoor/voor het slapen in PeakForm worden gelogd | geen aparte foods-tabel: elke regel draagt zijn productkopie en recent gebruikt komt uit de regels zelf (catalogus blijft in het kookboek, favorieten later); getNutrition levert voor dagen met gegeten regels de som van die regels, andere dagen houden hun historie uit nutrition, geplande regels tellen nooit als inname; PATCH staat naast hoeveelheid ook status toe (gepland naar gegeten met één tik), product en waarden niet; kookboekregels zijn read-only (403) en komen later via de sync met external_id; POST /api/nutrition en de screenshot-parser blijven tot de Voeding-frontend ze vervangt, maar een handmatig dagtotaal wordt genegeerd zodra die dag gegeten regels heeft; maaltijdsleutels gelijk aan mealTimes (bedtime, standaard 22:00, nog geen invoerveld in Instellingen). Ontgrendelt niets, Nu ongewijzigd
