@@ -5637,9 +5637,10 @@ async function renderWorkoutPage(hevyId) {
         '<div class="pl-sub">' + (desc ? _plEsc(desc) : 'Krachttraining') + '</div>' +
         (chips.length ? '<div class="pl-chips">' + chips.join('') + '</div>' : '') +
       '</div>' +
-      '<div class="pf-tile pl-why"><div class="pf-label">Coach</div>' +
+      '<div class="pf-tile pl-why wp-coach"><div class="pf-label">Coach</div>' +
         '<p id="ws-ai-content"><span class="pf-skel" style="height:18px;width:90%"></span></p>' +
-        '<small>AI · op basis van de cijfers van deze sessie</small></div>' +
+        _wpCoachBlocks(sm.coach) +
+        '<small>Tekst door AI, getallen uit de engine</small></div>' +
     '</div>' +
     '<div class="pl-kpis wp-kpis">' + kpis + '</div>' +
     '<div class="pl-grid">' +
@@ -5718,6 +5719,65 @@ async function _wpLoadProgress(sm) {
       '<div><div class="wp-prog-val">' + last.e1rm + '<small>kg</small></div>' +
       '<span class="pf-chip pf-chip--sm' + tone + '">' + (delta > 0 ? '+' : delta < 0 ? '−' : '±') + Math.abs(delta) + ' kg tegen ' + _plDate(prev.date) + '</span></div></div></div>';
   }).join('') + '<p class="pl-note">Beste set per sessie, Epley. Alleen oefeningen met een gemiddeld repbereik tot 12.</p>';
+}
+
+// Coachkaart: alleen wat nergens anders op de pagina staat. Vergelijking met de
+// vorige keer dezelfde routine, weekvolume tegen de richtwaarde, volgende
+// krachtsessie en één advies, allemaal uit engine.workoutCoachContext.
+function _wpCoachBlocks(c) {
+  if (!c) return '';
+  const fmt = v => vdNl(v, v % 1 ? 1 : 0);
+  const row = (k, v) => '<div class="wp-co-row"><span class="wp-co-k">' + k + '</span><div class="wp-co-v">' + v + '</div></div>';
+  const rows = [];
+
+  const a = c.advice;
+  if (a) {
+    const what = a.kind === 'load'
+      ? _wpKg(a.targetWeight) + ' kg, herhalingen mogen terugzakken'
+      : _wpKg(a.targetWeight) + ' kg × ' + a.targetReps;
+    const why = a.reason === 'stilstand' ? a.sameTopSet + ' keer op rij ' + _wpKg(a.weight) + ' kg × ' + a.reps
+      : a.kind === 'load' ? _wpKg(a.weight) + ' kg × ' + a.reps + ' gehaald, tijd voor de volgende gewichtsstap'
+      : 'nu ' + _wpKg(a.weight) + ' kg × ' + a.reps + ', één herhaling meer op je zwaarste set';
+    rows.push(row('Volgende keer', '<b>' + _plEsc(a.exercise) + ': ' + what + '</b><small>' + why + '</small>'));
+  }
+
+  if (c.previous) {
+    const notable = [], rest = [];
+    c.exercises.forEach(e => {
+      const n = _plEsc(e.name);
+      if (e.pr) notable.push('<span class="pf-chip pf-chip--sm pf-chip--ok">' + n + ': PR</span>');
+      else if (e.stalled) notable.push('<span class="pf-chip pf-chip--sm pf-chip--warn">' + n + ': ' + e.sameTopSet + '× zelfde topset</span>');
+      else if (e.status === 'nieuw') notable.push('<span class="pf-chip pf-chip--sm">' + n + ': nieuw</span>');
+      else if (!e.withinNoise) notable.push('<span class="pf-chip pf-chip--sm' + (e.e1rmDelta > 0 ? ' pf-chip--ok' : ' pf-chip--bad') + '">' + n + ': ' +
+        (e.e1rmDelta > 0 ? '+' : '−') + fmt(Math.abs(e.e1rmDelta)) + ' kg</span>');
+      else rest.push(e);
+    });
+    const restTxt = rest.length ? '<small>' + (notable.length ? 'De andere ' + rest.length : 'Alle ' + rest.length) +
+      (rest.length === 1 ? ' oefening' : ' oefeningen') + ' binnen meetruis (e1RM minder dan 4,2% verschil)</small>' : '';
+    rows.push(row('Tegen ' + _plDate(c.previous.date), (notable.length ? '<div class="wp-co-chips">' + notable.join('') + '</div>' : '') + restTxt));
+  } else if (c.exercises.length) {
+    rows.push(row('Vorige keer', '<small>Eerste keer deze routine, nog niets om mee te vergelijken.</small>'));
+  }
+
+  if (c.week) {
+    const hit = c.week.regions.filter(r => r.sessionSets > 0);
+    const bars = hit.map(r => '<div class="wp-co-wk"><span>' + r.label + '</span><span class="vd-t"><i style="width:' +
+      Math.min(100, r.sets / c.week.target * 100) + '%"></i></span><span class="wp-co-n">' + fmt(r.sets) + '/' + c.week.target + '</span></div>').join('');
+    const open = c.week.regions.filter(r => r.sessionSets === 0 && r.sets < c.week.target);
+    const openTxt = open.length ? '<small>Nog onder ' + c.week.target + ': ' + open.map(r => r.label.toLowerCase() + ' ' + fmt(r.sets)).join(', ') + '</small>' : '';
+    if (bars || openTxt) rows.push(row(PFTip.term('muscle_sets', 'Deze week'), bars + openTxt));
+  }
+
+  if (c.nextStrength) {
+    const n = c.nextStrength;
+    rows.push(row('Volgende sessie', _plEsc(n.title) + ', ' + _plDate(n.date) + ' <small>' + n.hoursAfter + ' uur na deze workout' +
+      (n.sameRoutine && n.hoursAfter < 48 ? ', minder dan 48 uur voor dezelfde spieren' : '') + '</small>'));
+  }
+
+  if (c.allRpe10) {
+    rows.push('<p class="wp-co-ask">Alle werksets staan op RPE 10. Was elke set echt tot falen, of log je zwaar als 10? Beenbelasting en advies rekenen met wat je logt.</p>');
+  }
+  return rows.length ? '<div class="wp-co">' + rows.join('') + '</div>' : '';
 }
 
 async function loadWorkoutAnalysis(hevyId) {

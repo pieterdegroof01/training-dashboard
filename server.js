@@ -2802,9 +2802,48 @@ app.get('/api/hevy/workout/:hevyId/summary', async (req, res) => {
       legLoad: { ...leg, label: cls?.label || null, z2Hours: cls?.z2Hours ?? null, freeHours: cls?.freeHours ?? null },
       muscleRegions: engine.workoutMuscleRegionVolume(workout, templatesById),
       muscleVolume: computeWorkoutMuscleVolume(workout, templatesById),
+      coach: await workoutCoachFor(user, workout, templatesById),
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
+
+// Coachkaart: vergelijking met de vorige keer dezelfde routine, weekvolume per
+// spiergroep, volgende krachtsessie en één advies, allemaal uit de engine.
+async function workoutCoachFor(user, workout, templatesById) {
+  try {
+    const all = await getHevyWorkouts(user.id);
+    return engine.workoutCoachContext(workout, all, templatesById, { weekPlan: user.week_plan || {} });
+  } catch (e) { console.warn('coachcontext workout:', e.message); return null; }
+}
+
+// Feiten voor de AI-duiding. Alleen wat niet al in de kerncijfers staat.
+function workoutCoachLines(workout, coach) {
+  const lines = [`Routine: ${workout.title || workout.name || 'Onbekend'}`];
+  if (!coach) return lines;
+  if (coach.previous) {
+    lines.push(`Vorige keer dezelfde routine: ${coach.previous.date}.`);
+    for (const e of coach.exercises) {
+      if (e.status === 'nieuw') { lines.push(`- ${e.name}: niet in de vorige sessie van deze routine.`); continue; }
+      lines.push(`- ${e.name}: e1RM ${e.status}${e.withinNoise ? ' (binnen meetruis van 4,2%)' : ''}${e.pr ? ', persoonlijk record' : ''}${e.stalled ? `, ${e.sameTopSet} sessies op rij dezelfde topset` : ''}.`);
+    }
+  } else lines.push('Eerste keer deze routine, geen vergelijking.');
+  if (coach.week) {
+    const hit = coach.week.regions.filter(r => r.sessionSets > 0);
+    lines.push(`Weekvolume tot en met deze sessie, richtwaarde ${coach.week.target} werksets per spiergroep: ` +
+      hit.map(r => `${r.label} ${r.remaining > 0 ? 'onder de richtwaarde' : 'richtwaarde gehaald'}`).join(', ') + '.');
+    const open = coach.week.regions.filter(r => r.sessionSets === 0 && r.sets < coach.week.target).map(r => r.label);
+    if (open.length) lines.push(`Deze week nog onder de richtwaarde en niet getraind in deze sessie: ${open.join(', ')}.`);
+  }
+  if (coach.nextStrength) {
+    lines.push(`Volgende geplande krachtsessie: ${coach.nextStrength.title} op ${coach.nextStrength.date}, ${coach.nextStrength.hoursAfter} uur later${coach.nextStrength.sameRoutine ? ', dezelfde routine' : ''}.`);
+  }
+  if (coach.advice) {
+    const a = coach.advice;
+    lines.push(`Advies volgende keer (vast, staat al op de kaart): ${a.exercise}, ${a.kind === 'load' ? 'gewicht omhoog' : 'één herhaling meer op de topset'}${a.reason === 'stilstand' ? ' om stilstand te doorbreken' : ''}.`);
+  }
+  if (coach.allRpe10) lines.push('Alle werksets zijn gelogd als RPE 10. Het is niet bekend of dat echt falen was of "zwaar".');
+  return lines;
+}
 
 app.post('/api/hevy/workout/:hevyId/analyse', async (req, res) => {
   try {
@@ -2812,7 +2851,7 @@ app.post('/api/hevy/workout/:hevyId/analyse', async (req, res) => {
     const { hevyId } = req.params;
     const user = await getDefaultUser();
 
-    const cacheKey = 'workout_v1_' + hevyId;
+    const cacheKey = 'workout_v2_' + hevyId;
     const cached   = user.ai_insights?.[cacheKey];
     if (cached?.ts && (Date.now() - cached.ts) < 7 * 24 * 60 * 60 * 1000) {
       return res.json({ text: cached.text });
@@ -2825,25 +2864,13 @@ app.post('/api/hevy/workout/:hevyId/analyse', async (req, res) => {
     if (!rows.length) return res.status(404).json({ error: 'Workout niet gevonden' });
     const workout = rows[0].raw;
 
-    const summary        = computeWorkoutStrengthSummary(workout);
-    const templatesById  = await getExerciseTemplates(user.id);
-    const regions        = engine.workoutMuscleRegionVolume(workout, templatesById).regions.filter(r => r.sets > 0);
-
-    const topE = summary.topE1rm;
-    const lines = [
-      `Workout: ${workout.title || workout.name || 'Onbekend'}, ${workout.start_time?.split('T')[0] || '–'}`,
-      `Werksets: ${summary.workingSets}, tonnage: ${summary.tonnage} kg, duur: ${summary.durationMin ? summary.durationMin + ' min' : 'onbekend'}`,
-      summary.avgRPE != null ? `Gem. RPE: ${summary.avgRPE} (${summary.loggedRpeSets} sets gelogd)` : null,
-      topE ? `Top e1RM: ${topE.exercise} — ${topE.e1rm} kg (${topE.weight}×${topE.reps} reps)` : null,
-      `Oefeningen: ${summary.perExercise.map(e => e.name + ' (' + e.sets.length + ' sets)').join(', ')}`,
-      regions.length
-        ? `Werksets per spiergroep (primair 1, secundair 0,5): ${regions.map(r => r.label + ' ' + r.sets).join(', ')}`
-        : null,
-    ].filter(Boolean);
+    const templatesById = await getExerciseTemplates(user.id);
+    const coach = await workoutCoachFor(user, workout, templatesById);
+    const lines = workoutCoachLines(workout, coach);
 
     const aiResp = await axios.post('https://api.anthropic.com/v1/messages', {
       model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 250,
-      system: 'Je bent een persoonlijke krachttrainingscoach. Schrijf exact 3 zinnen, niet meer. Zin 1: wat valt op aan de sessie (volume, tonnage, RPE, top e1RM, gestimuuleerde spiergroepen). Zin 2: wat zegt dit over de trainingstoestand en voortgang. Zin 3: één concrete aanbeveling voor de komende 48 uur. Gebruik uitsluitend platte tekst: geen markdown, geen sterretjes, geen nummers, geen vet, geen bullets.',
+      system: 'Je bent een persoonlijke krachttrainingscoach voor een fietser die ook krachttraint. Onder je tekst staan al de kerncijfers (duur, werksets, volume, gemiddelde RPE, beenbelasting), de sets per oefening, de e1RM per oefening, de werksets per spiergroep en het advies voor de volgende keer. Herhaal die niet en noem geen getallen. Schrijf maximaal 2 korte zinnen duiding: wat betekent deze sessie, gezien de vergelijking met de vorige keer dezelfde routine, het weekvolume en de volgende geplande sessie. Een e1RM-verschil binnen meetruis is geen vooruitgang of achteruitgang. Oordeel niet over RPE 10 als feit. Platte tekst: geen markdown, geen opsommingen, geen gedachtestreepjes.',
       messages: [{ role: 'user', content: lines.join('\n') }]
     }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });
 
