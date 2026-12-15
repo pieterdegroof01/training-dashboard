@@ -1031,6 +1031,82 @@ function macroTargets(targetKcal, weightKg) {
   return { ...base, proteinG, carbsG, carbsGPerKg: Math.round(carbsG / w * 10) / 10, feasible: true };
 }
 
+// ── Voedingsregels (M7 stap 2) ──────────────────────────────────────────────
+// Een regel is een productkopie (waarden per 100 g of per portie) maal een
+// hoeveelheid. Dit is de enige plek waar die vermenigvuldiging gebeurt.
+function foodEntryFactor(entry) {
+  const p = entry?.product || {};
+  const q = _num(entry?.quantity);
+  if (q == null || q <= 0) return 0;
+  if (entry.unit === 'g') return p.basis === '100g' ? q / 100 : 0;
+  if (entry.unit === 'portie') {
+    if (p.basis === 'portie') return q;
+    if (p.basis === '100g' && _num(p.portionG) > 0) return q * _num(p.portionG) / 100;
+  }
+  return 0;
+}
+
+function _roundMacros(t) {
+  return {
+    kcal: Math.round(t.kcal),
+    protein: Math.round(t.protein * 10) / 10,
+    carbs: Math.round(t.carbs * 10) / 10,
+    fat: Math.round(t.fat * 10) / 10,
+  };
+}
+
+function _rawEntryNutrients(entry) {
+  const f = foodEntryFactor(entry);
+  const p = entry?.product || {};
+  return {
+    kcal: (_num(p.kcal) || 0) * f,
+    protein: (_num(p.protein) || 0) * f,
+    carbs: (_num(p.carbs) || 0) * f,
+    fat: (_num(p.fat) || 0) * f,
+  };
+}
+
+function foodEntryNutrients(entry) {
+  return _roundMacros(_rawEntryNutrients(entry));
+}
+
+// Totalen van één dag: gegeten en gepland apart, ook per maaltijdmoment.
+// Onafgerond optellen, pas aan het eind afronden.
+function foodLogDayTotals(entries) {
+  const zero = () => ({ kcal: 0, protein: 0, carbs: 0, fat: 0 });
+  const add = (a, b) => { a.kcal += b.kcal; a.protein += b.protein; a.carbs += b.carbs; a.fat += b.fat; };
+  const totals = { gegeten: zero(), gepland: zero() };
+  const byMeal = {};
+  for (const e of entries || []) {
+    if (e.status !== 'gegeten' && e.status !== 'gepland') continue;
+    const n = _rawEntryNutrients(e);
+    add(totals[e.status], n);
+    if (!byMeal[e.meal]) byMeal[e.meal] = { gegeten: zero(), gepland: zero() };
+    add(byMeal[e.meal][e.status], n);
+  }
+  const roundPair = o => ({ gegeten: _roundMacros(o.gegeten), gepland: _roundMacros(o.gepland) });
+  const meals = {};
+  for (const [k, v] of Object.entries(byMeal)) meals[k] = roundPair(v);
+  return { ...roundPair(totals), byMeal: meals };
+}
+
+// Dagtotalen voor de rest van de engine: voor elke dag met minstens één
+// gegeten regel is het dagtotaal de som van die regels; dagen zonder gegeten
+// regels houden het historische dagtotaal uit de tabel nutrition. Geplande
+// regels tellen nooit als inname.
+function nutritionWithFoodLog(history, entries) {
+  const byDate = {};
+  for (const e of entries || []) {
+    if (e.status !== 'gegeten') continue;
+    (byDate[e.date] = byDate[e.date] || []).push(e);
+  }
+  const out = { ...(history || {}) };
+  for (const [date, list] of Object.entries(byDate)) {
+    out[date] = { ...foodLogDayTotals(list).gegeten, source: 'voedingsregels', entryCount: list.length };
+  }
+  return out;
+}
+
 function nutritionSummary(nutrition, weight, nowMs = Date.now(), targetKcal = null) {
   const { windowStart, windowEnd, entries } = nutritionWindow(nutrition, nowMs);
   const wEntries = Object.entries(weight || {})
@@ -1546,6 +1622,66 @@ function computeMacrocycle(input) {
   return { cadence, eventDate: hasEvent ? eventDate : null, rows };
 }
 
+// ─── Fietsplafond rond beendagen (C5l) ───────────────────────────────────────
+// Enige bron voor het fietszoneplafond na een beensessie; planner.js,
+// server.js en app.js (via /api/data) lezen dit, niemand rekent het na.
+// Canon docs/PeakForm_Trainingstheorie.md, sectie "Concurrent training:
+// fietsen en krachttraining combineren": de dag van een beentraining en de
+// dag erna zijn alleen geschikt voor Z2 herstelritten; sweetspot (Z3) kan
+// vanaf 48 uur, dus vanaf de tweede kalenderdag. Daarna geen beperking.
+// Index = kalenderdagen sinds de meest recente beensessie op of vóór de dag.
+const LEGS_CYCLING_CEILING = Object.freeze([
+  Object.freeze({ maxZone: 2, reason: 'legs_day' }),
+  Object.freeze({ maxZone: 2, reason: 'day_after_legs' }),
+  Object.freeze({ maxZone: 3, reason: 'two_days_after_legs' }),
+]);
+const NO_CYCLING_CEILING = Object.freeze({ maxZone: 5, reason: 'no_restriction' });
+
+// Een beensessie is een krachtsessie (geen fiets, loop of overig) met split
+// legs, of een handmatige krachtsessie waarvan titel/omschrijving beenwerk noemt.
+function isLegsSession(s) {
+  if (!s) return false;
+  const t = s.type;
+  if (t === 'cycling' || t === 'running' || t === 'Run' || t === 'TrailRun' || t === 'other') return false;
+  if (/legs/i.test(s.split || '')) return true;
+  return /\bbeen|\bleg\b|squat|deadlift|lower/i.test(s.title || s.description || '');
+}
+
+function _isoDayNumber(iso) {
+  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / 86400000);
+}
+
+function cyclingCeilingForDays(daysSinceLegs) {
+  if (!Number.isInteger(daysSinceLegs) || daysSinceLegs < 0) return NO_CYCLING_CEILING;
+  return LEGS_CYCLING_CEILING[daysSinceLegs] || NO_CYCLING_CEILING;
+}
+
+// Strengste plafond over alle beendata op of vóór dateISO.
+function cyclingCeilingForDate(dateISO, legsDates) {
+  const day = _isoDayNumber(dateISO);
+  let best = NO_CYCLING_CEILING;
+  for (const ld of legsDates || []) {
+    const c = cyclingCeilingForDays(day - _isoDayNumber(ld));
+    if (c.maxZone < best.maxZone) best = c;
+  }
+  return best;
+}
+
+function legsDatesFromPlan(weekPlan) {
+  return Object.entries(weekPlan || {})
+    .filter(([, sessions]) => Array.isArray(sessions) && sessions.some(isLegsSession))
+    .map(([date]) => date);
+}
+
+// Plafond per datum uit de echte weekplanning. dates default: alle data in het plan.
+function cyclingCeilingsForPlan(weekPlan, dates = null) {
+  const legsDates = legsDatesFromPlan(weekPlan);
+  const out = {};
+  for (const date of dates || Object.keys(weekPlan || {})) out[date] = cyclingCeilingForDate(date, legsDates);
+  return out;
+}
+
 // Vat de periodisering samen voor computeFullState. data.goals levert event en
 // modus; data.athleteParams (optioneel) de leerlaag-knoppen; data.planWeeklyHours
 // het urenbudget uit de beschikbaarheid, als settings.weekCapacity.hours ontbreekt.
@@ -1582,27 +1718,6 @@ function computeTrainingPlan(data, state) {
     total: now.endurance_tss_target,
   };
 
-  // Concurrent training restrictions per day-of-week (vaste patronen).
-  const dayOrder = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-  const gymPatterns = (data?.patterns || []).filter(p => p.type === 'gym' && p.split);
-  const legsDays = new Set(gymPatterns.filter(p => p.split === 'legs').map(p => p.day));
-  const cyclingRestrictions = {};
-  dayOrder.forEach((day, idx) => {
-    if (legsDays.has(day)) {
-      cyclingRestrictions[day] = { maxZone: 2, reason: 'legs_day' };
-    } else {
-      const prevDay    = dayOrder[(idx + 6) % 7];
-      const twoDaysPrev = dayOrder[(idx + 5) % 7];
-      if (legsDays.has(prevDay)) {
-        cyclingRestrictions[day] = { maxZone: 2, reason: 'day_after_legs' };
-      } else if (legsDays.has(twoDaysPrev)) {
-        cyclingRestrictions[day] = { maxZone: 3, reason: 'two_days_after_legs' };
-      } else {
-        cyclingRestrictions[day] = { maxZone: 5, reason: 'no_restriction' };
-      }
-    }
-  });
-
   return {
     goalType,
     phase: now.phase,
@@ -1613,7 +1728,6 @@ function computeTrainingPlan(data, state) {
     distributionModel: now.distribution_model,
     distribution: pcts,
     tidMinutes,
-    cyclingRestrictions,
     eventDate: macro.eventDate,
     eventName: macro.eventDate ? (goals.eventName || '') : '',
     weeklyHours,
@@ -2976,8 +3090,11 @@ module.exports = {
   readinessScore,
   nutritionSummary,
   macroTargets,
+  foodEntryNutrients, foodLogDayTotals, nutritionWithFoodLog,
   buildPersonalResponseModel,
   adaptiveWeekAdjustments,
+  LEGS_CYCLING_CEILING, NO_CYCLING_CEILING, isLegsSession, cyclingCeilingForDays,
+  cyclingCeilingForDate, legsDatesFromPlan, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
   ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   deriveLevel, clampProfileParams, selectPeriodizationProfile, deriveMode,

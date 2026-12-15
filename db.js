@@ -41,6 +41,8 @@ async function initSchema() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS literature JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_skeleton JSONB NOT NULL DEFAULT '{}'::jsonb;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS cp_model JSONB NOT NULL DEFAULT '{}'::jsonb;
+    -- M4b: kopie van de patronen van vóór de migratie naar vaste sessies.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS patterns_legacy JSONB;
 
     CREATE TABLE IF NOT EXISTS activities (
       user_id                 BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -91,6 +93,43 @@ async function initSchema() {
       raw       JSONB,
       PRIMARY KEY (user_id, date)
     );
+
+    -- Voedingsregels (M7 stap 2). Elke regel draagt een kopie van het product
+    -- (naam en waarden per 100 g of per portie), zodat oude regels blijven
+    -- kloppen als het product in de catalogus later verandert. Voedingswaarden
+    -- van een regel zijn product maal hoeveelheid (engine.foodEntryNutrients).
+    -- De tabel nutrition blijft als historie; voor dagen met gegeten regels is
+    -- het dagtotaal de som van de regels (engine.nutritionWithFoodLog).
+    CREATE TABLE IF NOT EXISTS food_log (
+      id             BIGSERIAL PRIMARY KEY,
+      user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      date           DATE NOT NULL,
+      meal           TEXT NOT NULL CHECK (meal IN ('breakfast','snack','lunch','dinner','bedtime')),
+      status         TEXT NOT NULL CHECK (status IN ('gegeten','gepland')),
+      source         TEXT NOT NULL CHECK (source IN ('peakform','kookboek')),
+      external_id    TEXT,
+      product_key    TEXT NOT NULL,
+      product_name   TEXT NOT NULL,
+      product_brand  TEXT,
+      basis          TEXT NOT NULL CHECK (basis IN ('100g','portie')),
+      kcal           NUMERIC(7,1) NOT NULL CHECK (kcal >= 0),
+      protein_g      NUMERIC(7,2) NOT NULL CHECK (protein_g >= 0),
+      carbs_g        NUMERIC(7,2) NOT NULL CHECK (carbs_g >= 0),
+      fat_g          NUMERIC(7,2) NOT NULL CHECK (fat_g >= 0),
+      portion_g      NUMERIC(7,1) CHECK (portion_g > 0),
+      portion_label  TEXT,
+      quantity       NUMERIC(7,2) NOT NULL CHECK (quantity > 0),
+      unit           TEXT NOT NULL CHECK (unit IN ('g','portie')),
+      created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+      CHECK (basis = '100g' OR unit = 'portie'),
+      CHECK (unit = 'g' OR basis = 'portie' OR portion_g IS NOT NULL)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_food_log_user_date ON food_log (user_id, date);
+    CREATE INDEX IF NOT EXISTS idx_food_log_user_product ON food_log (user_id, product_key, created_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS uniq_food_log_external
+      ON food_log (user_id, source, external_id) WHERE external_id IS NOT NULL;
 
     CREATE TABLE IF NOT EXISTS hevy_workouts (
       user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -313,6 +352,31 @@ async function saveUserFields(userId, fields) {
   _defaultUser = null;
 }
 
+// M4b: zet users.patterns (PPL-vinkjes en het oude patronenformulier) om naar
+// vaste sessies. normalize is planner.normalizeFixedSessions (pure functie, hier
+// meegegeven zodat db.js planner niet importeert). Idempotent: alleen rijen
+// waarvan de genormaliseerde vorm verschilt worden geschreven, en de originele
+// lijst gaat eenmalig naar patterns_legacy zodat niets onomkeerbaar verdwijnt.
+async function migrateFixedSessions(normalize) {
+  const { rows } = await query('SELECT id, patterns, patterns_legacy FROM users');
+  let migrated = 0;
+  for (const r of rows) {
+    const before = Array.isArray(r.patterns) ? r.patterns : [];
+    const after = normalize(before);
+    // JSONB slaat sleutels in eigen volgorde op: vergelijk sleutelvolgorde-onafhankelijk.
+    const canon = list => JSON.stringify(list.map(o => (o && typeof o === 'object')
+      ? Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]])) : o));
+    if (canon(before) === canon(after)) continue;
+    await query(
+      'UPDATE users SET patterns = $1, patterns_legacy = COALESCE(patterns_legacy, $2) WHERE id = $3',
+      [JSON.stringify(after), JSON.stringify(before), r.id]
+    );
+    migrated++;
+  }
+  if (migrated) _defaultUser = null;
+  return migrated;
+}
+
 async function getActivities(userId) {
   const { rows } = await query(
     'SELECT * FROM activities WHERE user_id = $1 ORDER BY start_date ASC',
@@ -459,7 +523,17 @@ async function getSleep(userId) {
   return result;
 }
 
+// Dagtotalen per datum zoals de engine ze leest: historie uit nutrition,
+// overschreven door de som van gegeten voedingsregels waar die bestaan.
 async function getNutrition(userId) {
+  const [history, eaten] = await Promise.all([
+    getNutritionHistory(userId),
+    getFoodLogEntries(userId, { status: 'gegeten' }),
+  ]);
+  return require('./engine').nutritionWithFoodLog(history, eaten);
+}
+
+async function getNutritionHistory(userId) {
   const { rows } = await query(
     'SELECT date, kcal, protein_g, carbs_g, fat_g, raw FROM nutrition WHERE user_id = $1',
     [userId]
@@ -559,6 +633,121 @@ async function upsertNutrition(userId, date, obj) {
 
 async function deleteNutrition(userId, date) {
   await query('DELETE FROM nutrition WHERE user_id=$1 AND date=$2', [userId, date]);
+}
+
+// ── Voedingsregels ──────────────────────────────────────────────────────────
+const FOOD_LOG_COLS = `id, date::text AS date, meal, status, source, external_id, product_key,
+  product_name, product_brand, basis, kcal, protein_g, carbs_g, fat_g, portion_g,
+  portion_label, quantity, unit, created_at, updated_at`;
+
+function _n(v) { return v === null || v === undefined ? null : Number(v); }
+
+function mapFoodLogRow(r) {
+  return {
+    id: Number(r.id),
+    date: r.date,
+    meal: r.meal,
+    status: r.status,
+    source: r.source,
+    externalId: r.external_id,
+    product: {
+      key: r.product_key,
+      name: r.product_name,
+      brand: r.product_brand,
+      basis: r.basis,
+      kcal: _n(r.kcal),
+      protein: _n(r.protein_g),
+      carbs: _n(r.carbs_g),
+      fat: _n(r.fat_g),
+      portionG: _n(r.portion_g),
+      portionLabel: r.portion_label,
+    },
+    quantity: _n(r.quantity),
+    unit: r.unit,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+// opts: { date, status }. Zonder date alle regels van de gebruiker.
+async function getFoodLogEntries(userId, opts = {}) {
+  const where = ['user_id = $1'];
+  const params = [userId];
+  if (opts.date)   { params.push(opts.date);   where.push(`date = $${params.length}`); }
+  if (opts.status) { params.push(opts.status); where.push(`status = $${params.length}`); }
+  const { rows } = await query(
+    `SELECT ${FOOD_LOG_COLS} FROM food_log WHERE ${where.join(' AND ')}
+     ORDER BY date, created_at, id`,
+    params
+  );
+  return rows.map(mapFoodLogRow);
+}
+
+async function getFoodLogEntry(userId, id) {
+  const { rows } = await query(
+    `SELECT ${FOOD_LOG_COLS} FROM food_log WHERE user_id = $1 AND id = $2`,
+    [userId, id]
+  );
+  return rows[0] ? mapFoodLogRow(rows[0]) : null;
+}
+
+// entry zoals foodLog.validateNewEntry hem teruggeeft.
+async function insertFoodLogEntry(userId, entry) {
+  const p = entry.product;
+  const { rows } = await query(
+    `INSERT INTO food_log (user_id, date, meal, status, source, external_id, product_key,
+       product_name, product_brand, basis, kcal, protein_g, carbs_g, fat_g, portion_g,
+       portion_label, quantity, unit)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+     RETURNING ${FOOD_LOG_COLS}`,
+    [userId, entry.date, entry.meal, entry.status, entry.source, entry.externalId || null, p.key,
+     p.name, p.brand, p.basis, p.kcal, p.protein, p.carbs, p.fat, p.portionG,
+     p.portionLabel, entry.quantity, entry.unit]
+  );
+  return mapFoodLogRow(rows[0]);
+}
+
+// Alleen hoeveelheid en status, en alleen voor eigen (peakform-)regels:
+// kookboekregels zijn read-only in PeakForm.
+async function updateFoodLogEntry(userId, id, patch) {
+  const { rows } = await query(
+    `UPDATE food_log SET
+       quantity   = COALESCE($3, quantity),
+       status     = COALESCE($4, status),
+       updated_at = now()
+     WHERE user_id = $1 AND id = $2 AND source = 'peakform'
+     RETURNING ${FOOD_LOG_COLS}`,
+    [userId, id, patch.quantity ?? null, patch.status ?? null]
+  );
+  return rows[0] ? mapFoodLogRow(rows[0]) : null;
+}
+
+async function deleteFoodLogEntry(userId, id) {
+  const { rowCount } = await query(
+    `DELETE FROM food_log WHERE user_id = $1 AND id = $2 AND source = 'peakform'`,
+    [userId, id]
+  );
+  return rowCount > 0;
+}
+
+// Recent gebruikte producten (eigen invoer), meest recent eerst, met de laatst
+// gebruikte hoeveelheid en eenheid als voorstel.
+async function getRecentFoods(userId, limit = 20) {
+  const { rows } = await query(
+    `SELECT * FROM (
+       SELECT DISTINCT ON (product_key) ${FOOD_LOG_COLS}
+       FROM food_log
+       WHERE user_id = $1 AND source = 'peakform'
+       ORDER BY product_key, created_at DESC, id DESC
+     ) t
+     ORDER BY created_at DESC, id DESC
+     LIMIT $2`,
+    [userId, limit]
+  );
+  return rows.map(r => {
+    const e = mapFoodLogRow(r);
+    return { product: e.product, lastQuantity: e.quantity, lastUnit: e.unit, lastMeal: e.meal, lastUsedAt: e.createdAt };
+  });
 }
 
 async function upsertSleep(userId, date, obj) {
@@ -1091,12 +1280,15 @@ async function integrationStats(userId) {
 }
 
 module.exports = {
+  migrateFixedSessions,
   pool, query, initSchema,
   getUser, saveUserFields,
   getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP,
   getWeights, upsertWeight, deleteWeight,
   getDefaultUser, getSleep, getNutrition, getHevyWorkouts, getWeightMap,
   upsertNutrition, deleteNutrition, upsertSleep, upsertHevyWorkout,
+  getNutritionHistory, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry,
+  updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods,
   getActivityStream, upsertActivityStream,
   insertPrescription, replaceActivePrescriptions, supersedePrescription, getActivePrescriptions,
   upsertSessionOutcome, getLearnedParams, getOutcomeHistory,
