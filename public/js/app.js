@@ -1016,202 +1016,316 @@ function getWeekDates(offset=0) {
 }
 
 function _shiftISO(iso, delta){ const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + delta); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
-function _warnSvg(){ return '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'; }
+// ── Week-tab (M3) ─────────────────────────────────────────────────────────────
+// Fase, blokweek, weekdoel, verdeling en onderbouwing komen uit de engine
+// (fullState.trainingPlan.macrocycle), het fietsplafond uit
+// engine.cyclingCeilingsForPlan (S.data.cyclingCeilings), compliance per sessie
+// uit PFCompliance. Hier wordt niets berekend behalve opmaak en optellen.
+const WK_DAYS = ['Ma','Di','Wo','Do','Vr','Za','Zo'];
+const WK_MOD_COL = { cycling: '--accent2', running: '--chart-hr', strength: '--chart-cad', other: '--muted' };
+const WK_CEIL_LBL = { legs_within_6h_before: 'voor been', legs_z2: 'been', legs_z3: 'herstel' };
+const WK_MODEL_LBL = { pyramidal: 'Piramidaal', polarized: 'Gepolariseerd', 'threshold-heavy': 'Drempelzwaar', 'volume-only': 'Alleen volume', gemengd: 'Gemengd', 'mixed/onbekend': 'Gemengd' };
+const WK_TONE_CHIP = { ok: 'pf-chip--ok', warn: 'pf-chip--warn', bad: 'pf-chip--bad', plan: '', extra: 'pf-chip--info' };
+let _wkChartObs = null;
+
+function _wkModality(s) {
+  const t = s.type || '';
+  if (t === 'cycling' || t === 'Ride' || t === 'VirtualRide') return 'cycling';
+  if (t === 'running' || t === 'Run' || t === 'TrailRun') return 'running';
+  if (s.split || /gym|kracht|weight|strength/i.test(t)) return 'strength';
+  return 'other';
+}
+function _wkPlanTSS(s) { return Number(s.targetTSS || s.tss) || 0; }
+// Hoogste zone van een duursessie: uit de blokken, of de gemiddelde zone van een vaste sessie.
+function _wkMaxZone(s) {
+  const blok = s.blokken || [];
+  if (blok.length) return Math.max(...blok.map(b => _zoneIdx(b.zone) + 1));
+  return s.zone ? _zoneIdx(s.zone) + 1 : 0;
+}
+function _wkCeiling(date) { return (S.data.cyclingCeilings || {})[date] || { maxZone: 5, reason: 'no_restriction' }; }
+function _wkConflict(s, date) {
+  if (_wkModality(s) !== 'cycling' || s.unplanned) return null;
+  const c = _wkCeiling(date);
+  const z = _wkMaxZone(s);
+  return c.reason !== 'no_restriction' && z > c.maxZone ? { zone: z, cap: c.maxZone } : null;
+}
+function _wkRow(monday) {
+  return ((S.fullState && S.fullState.trainingPlan && S.fullState.trainingPlan.macrocycle) || []).find(r => r.week_start === monday) || null;
+}
+
 function renderWeekGrid() {
+  if (!document.getElementById('weekGrid')) return;
   const dates = getWeekDates(S.currentWeekOffset);
   const t = today();
   const wp = S.data.weekPlan || {};
-  const dayNames = ['Ma','Di','Wo','Do','Vr','Za','Zo'];
-  const start = new Date(dates[0] + 'T12:00:00');
-  const end   = new Date(dates[6] + 'T12:00:00');
-  const fmt   = d => d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'});
+  const row = _wkRow(dates[0]);
+  const off = S.currentWeekOffset;
 
-  const titleEl = document.getElementById('weekTitle');
-  if (titleEl) titleEl.textContent = `${fmt(start)} – ${end.toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'})}`;
-  const eb = document.getElementById('weekEyebrow');
-  if (eb) eb.textContent = (`WEEK ${_isoWeekNum(start)} · ${fmt(start)} – ${fmt(end)}`).toUpperCase();
-  const acc = document.getElementById('weekAccent');
-  if (acc) acc.textContent = S.currentWeekOffset < 0 ? ' · voltooid' : S.currentWeekOffset > 0 ? ' · gepland' : ' · vooruit';
-
-  const grid = document.getElementById('weekGrid');
-  if (grid) grid.innerHTML = dates.map((date,i) => {
-    const isToday = date === t, isPast = date < t;
-    const dayNum  = new Date(date+'T12:00:00').getDate();
-    const sessions = wp[date] || [];
-    const sessHtml = sessions.map((s,si) => _renderDayCardSession(s, date, si)).join('');
-    let availHtml = '';
-    if (!isPast) {
-      const daySlots = S.availabilitySlots[date] || [];
-      const usedHours = new Set(daySlots.map(s => s.time_of_day));
-      const allFull = HOUR_OPTIONS.every(h => usedHours.has(h));
-      const slotRows = daySlots.map((slot, idx) => {
-        const hourOpts = HOUR_OPTIONS.includes(slot.time_of_day) ? HOUR_OPTIONS : [...HOUR_OPTIONS, slot.time_of_day].sort();
-        const hourSelect = `<select class="pf-slot-hour" onchange="updateSlotHour('${date}',${idx},this.value)">${hourOpts.map(h => `<option value="${h}" ${h===slot.time_of_day?'selected':''}>${h}</option>`).join('')}</select>`;
-        const minInput = `<input class="pf-slot-min" type="number" min="15" max="360" step="15" value="${slot.minutes}" onchange="updateSlotMinutes('${date}',${idx},this.value)">`;
-        const chips = [['cycling','Fiets'],['strength','Kracht'],['running','Loop']].map(([m,lbl]) =>
-          `<span class="pf-modality-chip ${slot.modalities.includes(m)?'active':''}" onclick="toggleSlotModality('${date}',${idx},'${m}')">${lbl}</span>`
-        ).join('');
-        return `<div class="pf-slot">
-          ${hourSelect}${minInput}
-          <div class="pf-modality-chips">${chips}</div>
-          <button class="pf-slot-del" onclick="removeSlot('${date}',${idx})" title="Verwijder">×</button>
-        </div>`;
-      }).join('');
-      availHtml = `<div class="pf-day-avail">
-        ${slotRows}
-        ${allFull ? '' : `<button class="pf-slot-add" onclick="addSlot('${date}')">+ sessie</button>`}
-      </div>`;
+  // Optellen per week: compliance per sessie komt uit PFCompliance.
+  const cnt = { ok: 0, warn: 0, bad: 0, missed: 0, plan: 0 };
+  let planTSS = 0, doneTSS = 0, endPlanned = 0, endDone = 0, conflicts = 0;
+  dates.forEach(d => (wp[d] || []).forEach(s => {
+    const c = PFCompliance.sessionCompliance(s);
+    const mod = _wkModality(s);
+    if (c.tone === 'rest') return;
+    if (c.tone in cnt) cnt[c.tone]++;
+    if (s.missed) cnt.missed++;
+    if (_wkConflict(s, d) && c.tone === 'plan') conflicts++;
+    if (mod === 'cycling' || mod === 'running') {
+      if (!s.unplanned) { planTSS += _wkPlanTSS(s); endPlanned++; }
+      if (PFCompliance.isDone(s) || s.unplanned) { doneTSS += Number(s.actualTSS) || 0; if (!s.unplanned) endDone++; }
     }
-    return `<div class="pf-day ${isToday?'pf-day-today':''} ${isPast?'pf-day-past':''}">
-      <div class="pf-day-head"><span class="pf-day-name">${dayNames[i]}</span><span class="pf-day-num">${dayNum}</span></div>
-      ${sessHtml || '<div class="pf-day-empty">Rust</div>'}
-      ${availHtml}
-    </div>`;
+  }));
+  const executed = cnt.ok + cnt.warn + cnt.bad - cnt.missed;
+  const total = cnt.ok + cnt.warn + cnt.bad + cnt.plan;
+
+  // Kop: datum, fase en blokweek alleen hier
+  const start = new Date(dates[0] + 'T12:00:00'), end = new Date(dates[6] + 'T12:00:00');
+  const phaseTxt = !row ? '' : row.phase === 'taper' ? ' · taper'
+    : row.phase === 'race_week' ? ' · raceweek'
+    : ' · ' + PL_PHASE[row.phase][0].toLowerCase() + (row.is_deload ? ', herstelweek' : row.week_index ? ', blokweek ' + row.week_index + ' van ' + (S.fullState.trainingPlan.cadence || '–') : '');
+  document.getElementById('wkDate').textContent = 'Week ' + _isoWeekNum(start) + ' · ' + _plDate(dates[0]) + ' – ' + _plDate(dates[6], true) + phaseTxt;
+  document.getElementById('wkNow').disabled = off === 0;
+  document.getElementById('wkDaysTitle').textContent = off === 0 ? 'Deze week' : off < 0 ? 'Die week' : 'Geplande week';
+
+  let title, sub;
+  if (!total) {
+    title = 'Geen sessies';
+    sub = off < 0 ? 'In deze week stond niets in het plan.' : 'Er staat nog niets in het plan. Vul je beschikbaarheid in en laat de planner de week maken.';
+  } else if (!executed && !cnt.missed) {
+    title = off > 0 ? 'Gepland' : 'Nog niets gedaan';
+    sub = total + (total === 1 ? ' sessie' : ' sessies') + ' gepland.';
+  } else {
+    title = cnt.bad ? 'Niet op plan' : cnt.warn ? 'Grotendeels op plan' : 'Op plan';
+    const parts = [];
+    if (executed) parts.push(cnt.ok + ' van ' + executed + ' uitgevoerde sessies binnen 20% van het plan');
+    if (cnt.missed) parts.push(cnt.missed + ' gemist');
+    sub = parts.join(', ') + '.' + (cnt.plan ? ' Nog ' + cnt.plan + (cnt.plan === 1 ? ' sessie' : ' sessies') + ' te gaan.' : '');
+  }
+  if (cnt.plan) sub += conflicts ? '' : ' Geen fietssessie botst met je krachttraining.';
+  document.getElementById('wkTitle').textContent = title;
+  document.getElementById('wkSub').textContent = sub;
+  // Chips alleen bij een waarschuwing
+  document.getElementById('wkChips').innerHTML = conflicts
+    ? '<span class="pf-chip pf-chip--warn">' + conflicts + (conflicts === 1 ? ' fietssessie gaat' : ' fietssessies gaan') + ' boven het plafond rond je beendag</span>' : '';
+
+  // Waarom deze week: onderbouwing van de engine, geen AI
+  const why = document.getElementById('wkWhy');
+  why.classList.toggle('hidden', !row);
+  if (row) {
+    let txt = _plEsc(row.rationale || '');
+    if (row.is_deload) txt += ' Herstelweek: minder volume en geen hoge intensiteit, zodat de opbouw van de vorige weken landt.';
+    else if (row.phase === 'taper' || row.phase === 'race_week') txt += ' Taper: het volume gaat omlaag, de intensiteit blijft.';
+    if (row.capped_by_hours) txt += ' Je urenbudget begrenst het weekdoel.';
+    why.innerHTML = '<div class="pf-label">Waarom deze week</div><p>' + txt + '</p><small>Onderbouwing van de planner, niet van de AI</small>';
+  }
+
+  // Kerncijfers
+  const fs = S.fullState || {};
+  const tile = (lbl, val, unit, subTxt) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
+    (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + subTxt + '</span></div>';
+  const m = fs.enduranceMetrics || fs.metrics || {};
+  const tsb = off === 0 && typeof m.projectedWeekEndTSB === 'number' ? m.projectedWeekEndTSB : null;
+  const tsbBand = tsb == null ? '' : tsb >= 5 ? 'fris' : tsb >= -10 ? 'productief' : tsb >= -25 ? 'opbouw' : 'overbelast';
+  const zb = (fs.zoneBreakdown || []).find(z => z.week === dates[0]) || null;
+  const sm = fs.strengthMetrics;
+  let strVal = '–', strUnit = '', strSub = off === 0 ? 'geen krachtdata' : 'alleen voor de lopende week';
+  if (off === 0 && sm) {
+    strVal = String(Math.round((sm.weeklyLoad || 0) / 100) / 10).replace('.', ',');
+    strUnit = 't';
+    const g = sm.muscleGroups || {};
+    const split = [['push', g.push], ['pull', g.pull], ['legs', g.lower_body]]
+      .filter(([, v]) => v && v.weeklyLoad > 0)
+      .map(([l, v]) => l + ' ' + String(Math.round(v.weeklyLoad / 100) / 10).replace('.', ','));
+    const avg = sm.avgWeeklyLoad4w || 0;
+    const r = avg > 0 ? sm.weeklyLoad / avg : 1;
+    strSub = (split.length ? split.join(' · ') + ' · ' : '') + (r > 1.15 ? 'stijgend' : r < 0.85 ? 'dalend' : 'stabiel') + ' over 4 weken';
+  }
+  document.getElementById('wkKpis').innerHTML = [
+    tile(PFTip.term('weekly_tss_target', 'Duurbelasting'), Math.round(doneTSS), 'van ' + Math.round(planTSS) + ' TSS',
+      endPlanned ? endDone + ' van ' + endPlanned + ' duursessies gedaan' : 'geen duursessies gepland'),
+    tile(PFTip.term('tsb', 'Vorm zondag', tsb == null ? null : tsb, tsbBand), tsb == null ? '–' : (tsb > 0 ? '+' + tsb : String(tsb).replace('-', '−')), tsb == null ? '' : 'TSB',
+      tsb == null ? 'alleen voor de lopende week' : tsbBand + ', als je het plan afmaakt'),
+    row ? tile(PFTip.term('week_model', 'Verdeling'), PL_DIST[row.distribution_model] || row.distribution_model, '', 'doel van de planner voor deze week')
+        : tile(PFTip.term('week_model', 'Verdeling'), zb ? (WK_MODEL_LBL[zb.model] || 'Gemengd') : '–', '', zb ? 'zoals gereden' : 'geen duurtraining'),
+    tile(PFTip.term('strength_trend', 'Kracht'), strVal, strUnit, strSub),
+  ].join('');
+
+  // De week
+  document.getElementById('weekGrid').innerHTML = dates.map((date, i) => {
+    const sessions = wp[date] || [];
+    const html = sessions.map((s, si) => _wkSession(s, date, si)).join('');
+    return '<div class="wk-day' + (date === t ? ' is-today' : '') + (date < t ? ' is-past' : '') + '"><div class="wk-day-h">' + WK_DAYS[i] +
+      '<b>' + new Date(date + 'T12:00:00').getDate() + '</b></div><div class="wk-day-s">' + (html || '<div class="wk-rest">Rust</div>') + '</div></div>';
   }).join('');
 
-  _renderWeekTiles(dates);
-  _renderWeekLoadChart(dates);
-  _renderWeekZoneMix(dates);
-}
+  // Fietsplafond: zone en uitleg (klasse, wanneer het opheft) komen uit de engine
+  document.getElementById('wkCeil').innerHTML = dates.map((date, i) => {
+    const c = _wkCeiling(date);
+    const capped = c.reason !== 'no_restriction';
+    return '<div class="pl-day' + (capped ? ' wk-capped' : '') + (date === t ? ' is-today' : '') + '"' + (capped && c.label ? ' title="' + _plEsc(c.label) + '"' : '') + '>' + WK_DAYS[i] +
+      '<b>' + (capped ? 'Z' + c.maxZone : 'vrij') + '</b>' + (capped ? (WK_CEIL_LBL[c.reason] || 'been') : '&nbsp;') + '</div>';
+  }).join('');
+  const ceilRows = dates.map((date, i) => [WK_DAYS[i], _wkCeiling(date)]).filter(([, c]) => c.reason !== 'no_restriction' && c.label);
+  document.getElementById('wkCeilWhy').innerHTML = ceilRows.length
+    ? ceilRows.map(([d, c]) => '<div class="pl-row"><span>' + d + '</span><b>' + _plEsc(c.label) + '</b></div>').join('')
+    : '<p class="pl-note">Geen beensessie die deze week je fietsintensiteit beperkt.</p>';
 
-function _renderDayCardSession(s, date, si) {
-  const isCycling = s.type === 'cycling' || s.type === 'Ride' || s.type === 'VirtualRide';
-  const isRun = s.type === 'running' || s.type === 'Run';
-  const isRest = s.type === 'rest' || /rust|mobilit|recover|herstel/i.test(s.title||s.titel||s.description||'');
-  const iconType = isRest ? 'Rest' : isCycling ? 'Ride' : isRun ? 'Run'
-    : (s.split || /gym|kracht|weight/i.test(s.type||'')) ? 'WeightTraining' : 'Ride';
-  const icon = _sessionIconSvg(iconType);
-  const title = s.title || s.titel || (s.split ? ('Kracht · ' + s.split) : (s.description || _sessionTypeLabel(s.type)));
-  const dur = s.duration || s.duur_min;
-
-  let sub = '';
-  if (isCycling) {
-    const parts = [];
-    const blok = s.blokken || [];
-    const main = blok.find(b => _zoneIdx(b.zone) >= 3) || blok[0];
-    if (main && main.herhalingen > 1) parts.push(main.herhalingen + '×' + (main.duration||main.duur) + ' min');
-    const ftp = s.ftpPct || (s.IF ? Math.round(s.IF*100) : null);
-    if (ftp) parts.push('@' + ftp + '% FTP');
-    if (!parts.length && dur) parts.push(dur + ' min');
-    sub = parts.join(' · ');
-  } else if (s.split) {
-    sub = [s.sets ? s.sets + ' sets' : '', dur ? dur + ' min' : ''].filter(Boolean).join(' · ');
-  } else {
-    sub = dur ? dur + ' min' : '';
-  }
-
-  const completed = (s.completionScore !== undefined && !s.missed) || !!s.matchedActivityId;
-  const tss = s.targetTSS || s.tss || s.actualTSS;
-  let badge = '';
-  if (s.missed) badge = `<span class="pf-badge pf-badge-missed">Gemist</span>`;
-  else if (completed) badge = `<span class="pf-badge pf-badge-done">${_checkSvg()} Done</span>`;
-  else if (isRest) badge = `<span class="pf-badge pf-badge-rest">Rust</span>`;
-  else if (tss) badge = `<span class="pf-badge pf-badge-tss">${tss} TSS</span>`;
-
-  let interf = '';
-  if (isCycling) {
-    // Plafond komt uit engine.cyclingCeilingsForPlan (via /api/data), niet hier berekend.
-    const ceiling = (S.data.cyclingCeilings || {})[date];
-    const prox = ceiling ? ceiling.reason : 'no_restriction';
-    if (prox !== 'no_restriction') {
-      const cap = ceiling.maxZone;
-      const blok = s.blokken || [];
-      const sesMaxZone = blok.length ? Math.max(...blok.map(b => _zoneIdx(b.zone) + 1)) : 0;
-      // Label (klasse en wanneer het plafond opheft) komt uit de engine (C5m).
-      const lbl = ceiling.label || 'na beensessie';
-      if (sesMaxZone > cap) {
-        interf = `<span class="pf-day-interf pf-day-interf-warn" title="Concurrent-interferentie: ${lbl} vraagt max Z${cap}, maar deze sessie gaat naar Z${sesMaxZone} (Wilson 2012)">${_warnSvg()} Z${sesMaxZone} botst · ${lbl}</span>`;
-      } else {
-        interf = `<span class="pf-day-interf" title="Concurrent-interferentie: ${lbl}, fietsintensiteit gecapt op Z${cap} (Wilson 2012)">${_zapSvg()} Z${cap}-cap · ${lbl}</span>`;
-      }
-    }
-  }
-
-  const actStravaId = s.matchedActivityId || s.stravaId;
-  const aiClickable = s.aiGenerated && s.blokken && s.blokken.length && !s.unplanned && !actStravaId;
-  const clickAttr = actStravaId ? `onclick="navigateToActivity(${actStravaId})"` : aiClickable ? `onclick="openAiSession('${date}',${si})"` : '';
-  const clickable = !!(actStravaId || aiClickable);
-
-  return `<div class="pf-day-sess ${clickable?'pf-day-sess-click':''}" ${clickAttr}>
-    <div class="pf-day-sess-top"><span class="pf-day-ico">${icon}</span>${badge}<button class="pf-day-x" onclick="event.stopPropagation();removeSession('${date}',${si})" title="Verwijderen">×</button></div>
-    <div class="pf-day-sess-title">${_esc(title)}</div>
-    ${sub ? `<div class="pf-day-sess-sub">${_esc(sub)}</div>` : ''}
-    ${interf}
-  </div>`;
-}
-
-function _renderWeekTiles(dates) {
-  const wp = S.data.weekPlan || {};
-  const fs = S.fullState || {};
-  const setTxt = (id,v) => { const e=document.getElementById(id); if(e) e.textContent=v; };
-
-  let planTSS=0, doneTSS=0, planned=0, done=0;
-  dates.forEach(d => (wp[d]||[]).forEach(s => {
-    planned++;
-    const completed = (s.completionScore !== undefined && !s.missed) || !!s.matchedActivityId;
-    const pTSS = s.targetTSS || s.tss || 0, aTSS = s.actualTSS || 0;
-    if (completed) { done++; doneTSS += (aTSS || pTSS); }
-    planTSS += (pTSS || aTSS);
-  }));
-  setTxt('wkDoneTSS', Math.round(doneTSS));
-  const tp = fs.trainingPlan || {};
-  const target = (typeof tp.weeklyTSSTarget === 'number' && tp.weeklyTSSTarget > 0) ? Math.round(tp.weeklyTSSTarget) : Math.round(planTSS);
-  setTxt('wkPlanTSS', target);
-  const pct = target > 0 ? Math.min(100, Math.round(doneTSS/target*100)) : 0;
-  const fill = document.getElementById('wkProgressFill'); if (fill) fill.style.width = pct + '%';
-  setTxt('wkSessSub', `${done} gedaan · ${planned} gepland`);
-
-  const m = fs.enduranceMetrics || fs.metrics || {};
-  const tsbEl = document.getElementById('wkTSB'), tsbSub = document.getElementById('wkTSBSub');
-  if (tsbEl) {
-    if (S.currentWeekOffset === 0 && typeof m.projectedWeekEndTSB === 'number') {
-      const v = m.projectedWeekEndTSB;
-      tsbEl.textContent = v > 0 ? '+' + v : v;
-      tsbEl.className = 'pf-tile-big ' + (v < -25 ? 'c-red' : v < -10 ? 'c-orange' : v >= 5 ? 'c-blue' : 'c-green');
-      const band = v >= 5 ? 'fris' : v >= -10 ? 'productief' : v >= -25 ? 'opbouw' : 'overbelast';
-      if (tsbSub) tsbSub.textContent = `${band} · verwacht zo`;
-    } else {
-      tsbEl.textContent = '–'; tsbEl.className = 'pf-tile-big c-muted';
-      if (tsbSub) tsbSub.textContent = 'alleen huidige week';
-    }
-  }
-
+  // Intensiteit: doel (engine), gepland (blokken), gereden (engine.zoneBreakdown)
   const mix = computeWeekZoneMix(dates);
-  const modelEl = document.getElementById('wkModel'), zoneEl = document.getElementById('wkZonePct');
-  if (modelEl) {
-    if (mix.total > 0) {
-      modelEl.textContent = _modelLabel(classifyWeekModel(mix.low, mix.mid, mix.high));
-      if (zoneEl) zoneEl.textContent = `Z2 ${Math.round(mix.low*100)}% · Z3 ${Math.round(mix.mid*100)}% · Z4+ ${Math.round(mix.high*100)}%`;
-    } else { modelEl.textContent = '–'; if (zoneEl) zoneEl.textContent = 'geen fietsplan'; }
-  }
+  const bars = [];
+  if (row) bars.push(['Doel', row.distribution.low, row.distribution.mid, row.distribution.high]);
+  if (mix.total > 0) bars.push(['Gepland', mix.low, mix.mid, mix.high]);
+  if (zb && zb.totalMin) bars.push(['Gereden', zb.lowPct / 100, zb.midPct / 100, zb.highPct / 100]);
+  document.getElementById('wkInt').innerHTML = bars.length ? bars.map(([l, lo, mi, hi]) => {
+    const p = [lo, mi, hi].map(f => Math.round(f * 100));
+    return '<div class="wk-int-row"><span>' + l + '</span><span class="wk-int-bar" role="img" aria-label="' + l + ': laag ' + p[0] + '%, midden ' + p[1] + '%, hoog ' + p[2] + '%">' +
+      [['--chart-speed', lo], ['--chart-cad', mi], ['--chart-hr', hi]].filter(([, f]) => f > 0).map(([c, f]) => '<i style="flex:' + f + ';background:var(' + c + ')"></i>').join('') +
+      '</span><b>' + p.join(' / ') + '</b></div>';
+  }).join('') : '<p class="pl-note" style="margin:0">Geen duurtraining in deze week.</p>';
 
-  const sm = fs.strengthMetrics;
-  const slEl = document.getElementById('wkStrengthLoad'), ssEl = document.getElementById('wkStrengthSub'), splitEl = document.getElementById('wkStrengthSplit');
-  if (slEl) {
-    if (S.currentWeekOffset === 0 && sm) {
-      slEl.className = 'pf-tile-big';
-      slEl.textContent = sm.weeklyLoad ? (Math.round(sm.weeklyLoad/100)/10) + 't' : '0';
-      const avg = sm.avgWeeklyLoad4w || 0;
-      let trend = 'stabiel';
-      if (avg > 0) { const r = sm.weeklyLoad/avg; trend = r > 1.15 ? 'stijgend' : r < 0.85 ? 'dalend' : 'stabiel'; }
-      if (ssEl) ssEl.textContent = (sm.daysSinceLastSession != null ? `${sm.daysSinceLastSession}d geleden` : 'geen data') + ' · ' + trend;
-      const g = sm.muscleGroups || {};
-      const parts = [['push',g.push],['pull',g.pull],['legs',g.lower_body]];
-      const tot = parts.reduce((a,[,v]) => a + ((v && v.weeklyLoad) || 0), 0) || 1;
-      if (splitEl) splitEl.innerHTML = parts.map(([lbl,v]) => {
-        const load = (v && v.weeklyLoad) || 0;
-        const w = Math.round(load / tot * 100);
-        return `<div class="pf-split-seg" style="flex:${load || 0.001}" title="${lbl}: ${Math.round(load)}">${w >= 14 ? '<span>' + lbl + '</span>' : ''}</div>`;
-      }).join('');
-    } else {
-      slEl.textContent = '–'; slEl.className = 'pf-tile-big c-muted';
-      if (ssEl) ssEl.textContent = S.currentWeekOffset === 0 ? 'geen krachtdata' : 'alleen huidige week';
-      if (splitEl) splitEl.innerHTML = '';
-    }
+  _wkRenderAvail(dates);
+  const svg = document.getElementById('wkChart');
+  _wkDrawChart(svg);
+  if (!_wkChartObs) { _wkChartObs = new ResizeObserver(() => _wkDrawChart(svg)); _wkChartObs.observe(svg); }
+}
+
+function _wkSession(s, date, si) {
+  const mod = _wkModality(s);
+  const c = PFCompliance.sessionCompliance(s);
+  if (c.tone === 'rest') return '<div class="wk-rest">' + _esc(s.title || s.titel || 'Rust') + '</div>';
+  const title = s.title || s.titel || (s.split ? 'Kracht · ' + s.split : (s.description || _sessionTypeLabel(s.type)));
+  const plan = _wkPlanTSS(s);
+  const dur = s.duration || s.duur_min;
+  const done = PFCompliance.isDone(s) || s.unplanned;
+  const parts = [];
+  if (done && (mod === 'cycling' || mod === 'running')) {
+    const ad = s.actualDuration || dur;
+    if (ad) parts.push(ad + ' min');
+    if (s.actualTSS && plan && !s.unplanned) parts.push(Math.round(s.actualTSS) + ' van ' + plan + ' TSS');
+    else if (s.actualTSS) parts.push(Math.round(s.actualTSS) + ' TSS');
+  } else if (mod === 'cycling') {
+    const blok = s.blokken || [];
+    const main = blok.find(b => _zoneIdx(b.zone) >= 3) || null;
+    if (main && main.herhalingen > 1) parts.push(main.herhalingen + '×' + (main.duration || main.duur) + ' min' + (s.ftpPct ? ' @ ' + s.ftpPct + '% FTP' : ''));
+    if (dur) parts.push(dur + ' min');
+  } else {
+    const ad = done ? (s.actualDuration || dur) : dur;
+    if (ad) parts.push(ad + ' min');
   }
+  if (s.source === 'fixed') parts.push('vast');
+  let chip;
+  if (c.tone === 'plan') chip = plan ? plan + ' TSS' : 'gepland';
+  else if (c.tone === 'extra') chip = 'ongepland';
+  else if (s.missed) chip = 'gemist';
+  else if (c.ratio == null) chip = 'gedaan';
+  else if (c.tone === 'ok') chip = 'op plan';
+  else { const p = Math.round((c.ratio - 1) * 100); chip = (p > 0 ? '+' : '−') + Math.abs(p) + '%'; }
+  const conflict = _wkConflict(s, date);
+  const chipHtml = '<span class="pf-chip pf-chip--sm ' + WK_TONE_CHIP[c.tone] + '">' + chip + '</span>' +
+    (conflict && c.tone === 'plan' ? '<span class="pf-chip pf-chip--sm pf-chip--warn">boven Z' + conflict.cap + '-plafond</span>' : '');
+  const label = WK_DAYS[(new Date(date + 'T12:00:00').getDay() + 6) % 7] + ': ' + title + ', ' + chip;
+  return '<button type="button" class="wk-ses" onclick="openWeekSession(\'' + date + '\',' + si + ')" aria-label="' + _plEsc(label) + '">' +
+    '<span class="wk-ses-top"><i class="wk-mod" style="background:var(' + WK_MOD_COL[mod] + ')"></i>' + chipHtml + '</span>' +
+    '<span class="wk-ses-t">' + _esc(title) + '</span>' + (parts.length ? '<span class="wk-ses-d">' + _esc(parts.join(' · ')) + '</span>' : '') + '</button>';
+}
+
+// Sessiemenu in plaats van een kruisje dat pas bij hover verschijnt.
+async function openWeekSession(date, idx) {
+  const s = S.data.weekPlan?.[date]?.[idx];
+  if (!s) return;
+  const actId = s.matchedActivityId || s.stravaId;
+  const actions = [];
+  if (actId) actions.push({ label: 'Rit openen', value: 'open' });
+  else if (s.matchedWorkoutId) actions.push({ label: 'Workout openen', value: 'workout' });
+  if (s.aiGenerated && s.blokken && s.blokken.length && !s.unplanned && !actId) actions.push({ label: 'Blokken bekijken', value: 'blocks' });
+  actions.push({ label: 'Verwijderen', value: 'delete', danger: true });
+  const desc = s.title || s.titel || (s.split ? 'Kracht · ' + s.split : s.description || _sessionTypeLabel(s.type));
+  const dur = s.duration || s.duur_min;
+  const dayLabel = new Date(date + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'short' });
+  const choice = await openConfirm({ title: desc, message: dayLabel + (dur ? ' · ' + dur + ' min' : ''), actions });
+  if (choice === 'open') navigateToActivity(actId);
+  else if (choice === 'workout') navigateToWorkout(s.matchedWorkoutId);
+  else if (choice === 'blocks') openAiSession(date, idx);
+  else if (choice === 'delete') removeSession(date, idx, true);
+}
+
+function _wkDrawChart(svg) {
+  if (!svg || !svg.clientWidth) return;
+  const dates = getWeekDates(S.currentWeekOffset);
+  const wp = S.data.weekPlan || {};
+  const strDaily = (S.fullState && S.fullState.strengthDailyETL) || {};
+  const t = today();
+  const days = dates.map(d => {
+    let p = 0, dn = 0;
+    (wp[d] || []).forEach(s => {
+      const mod = _wkModality(s);
+      if (mod !== 'cycling' && mod !== 'running') return;
+      if (!s.unplanned) p += _wkPlanTSS(s);
+      if (PFCompliance.isDone(s) || s.unplanned) dn += Number(s.actualTSS) || 0;
+    });
+    return { p: Math.round(p), d: Math.round(dn), st: Math.round(strDaily[d] || 0) };
+  });
+  const W = svg.clientWidth, narrow = W < 520, H = narrow ? 190 : 230;
+  const top = 18, bot = 24, left = 34, right = 2, ch = H - top - bot;
+  const raw = Math.max(...days.map(x => Math.max(x.p, x.d)), 1);
+  const step = raw > 300 ? 100 : raw > 120 ? 50 : 25;
+  const max = Math.ceil(raw / step) * step;
+  const smax = Math.max(...days.map(x => x.st), 1);
+  const y = v => top + ch - (v / max) * ch, ys = v => top + ch - (v / smax) * ch * 0.5;
+  const slot = (W - left - right) / 7, bw = Math.min(34, slot * 0.42), sw = Math.max(6, bw * 0.32);
+  const bar = (x0, yt, w, r) => { const yb = top + ch; r = Math.min(r, w / 2, yb - yt);
+    return 'M' + x0 + ',' + yb + 'V' + (yt + r) + 'Q' + x0 + ',' + yt + ' ' + (x0 + r) + ',' + yt + 'H' + (x0 + w - r) + 'Q' + (x0 + w) + ',' + yt + ' ' + (x0 + w) + ',' + (yt + r) + 'V' + yb + 'Z'; };
+  let s = '';
+  for (let g = step; g <= max; g += step) {
+    if (narrow && g !== max && (max / step) > 2 && g % (step * 2)) continue;
+    s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + y(g) + '" y2="' + y(g) + '" style="stroke:var(--divider)" stroke-dasharray="2 4"/>' +
+         '<text x="' + (left - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + '</text>';
+  }
+  s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + (top + ch) + '" y2="' + (top + ch) + '" style="stroke:var(--divider)"/>';
+  days.forEach((x, i) => {
+    const cx = left + i * slot + slot / 2, x0 = cx - bw / 2 - (x.st ? sw / 2 + 2 : 0);
+    if (x.p) s += '<path d="' + bar(x0, y(x.p), bw, 4) + '" style="fill:var(--accent2)" opacity=".35"><title>Gepland ' + x.p + ' TSS</title></path>';
+    if (x.d) s += '<path d="' + bar(x0, y(x.d), bw, 4) + '" style="fill:var(--accent2)"><title>Gedaan ' + x.d + (x.p ? ' van ' + x.p : '') + ' TSS</title></path>';
+    if (x.st) s += '<path d="' + bar(x0 + bw + 4, ys(x.st), sw, 3) + '" style="fill:var(--chart-cad)"><title>Kracht ' + x.st + ' ETL</title></path>';
+    s += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle"' + (dates[i] === t ? ' style="fill:var(--text);font-weight:700"' : '') + '>' + WK_DAYS[i] + '</text>';
+  });
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.setAttribute('height', H);
+  svg.innerHTML = s;
+}
+
+// Beschikbaarheid invullen staat hier tot hij naar Planning verhuist; zelfde
+// opslag (POST /api/availability-slots) en dezelfde handlers als voorheen.
+function _wkRenderAvail(dates) {
+  const el = document.getElementById('wkAvail');
+  if (!el) return;
+  const t = today();
+  const open = dates.filter(d => d >= t);
+  document.getElementById('wkAvailTile').classList.toggle('hidden', !open.length);
+  el.innerHTML = open.map(date => {
+    const i = dates.indexOf(date);
+    const daySlots = S.availabilitySlots[date] || [];
+    const used = new Set(daySlots.map(s => s.time_of_day));
+    const allFull = HOUR_OPTIONS.every(h => used.has(h));
+    const rows = daySlots.map((slot, idx) => {
+      const hours = HOUR_OPTIONS.includes(slot.time_of_day) ? HOUR_OPTIONS : [...HOUR_OPTIONS, slot.time_of_day].sort();
+      const mods = [['cycling','Fiets'],['strength','Kracht'],['running','Loop']].map(([m, l]) =>
+        '<button type="button" class="wk-mchip" aria-pressed="' + slot.modalities.includes(m) + '" onclick="toggleSlotModality(\'' + date + '\',' + idx + ',\'' + m + '\')">' + l + '</button>').join('');
+      return '<div class="wk-slot">' +
+        '<select aria-label="Starttijd" onchange="updateSlotHour(\'' + date + '\',' + idx + ',this.value)">' + hours.map(h => '<option value="' + h + '"' + (h === slot.time_of_day ? ' selected' : '') + '>' + h + '</option>').join('') + '</select>' +
+        '<input type="number" aria-label="Minuten" min="15" max="360" step="15" value="' + slot.minutes + '" onchange="updateSlotMinutes(\'' + date + '\',' + idx + ',this.value)"><span class="wk-slot-u">min</span>' +
+        '<span class="wk-slot-m">' + mods + '</span>' +
+        '<button type="button" class="pf-btn-text" onclick="removeSlot(\'' + date + '\',' + idx + ')" aria-label="Tijdvak verwijderen">Weg</button></div>';
+    }).join('');
+    return '<div class="wk-av-day"><div class="wk-av-h"><b>' + WK_DAYS[i] + ' ' + new Date(date + 'T12:00:00').getDate() + '</b>' +
+      (allFull ? '' : '<button type="button" class="pf-btn-text" onclick="addSlot(\'' + date + '\')">Tijdvak toevoegen</button>') + '</div>' +
+      (rows || '<p class="pl-note" style="margin:0">Niet beschikbaar</p>') + '</div>';
+  }).join('');
 }
 
 function computeWeekZoneMix(dates) {
+
   const wp = S.data.weekPlan || {};
   let low = 0, mid = 0, high = 0;
   const bucketOf = (zoneKey) => {
@@ -1240,69 +1354,6 @@ function computeWeekZoneMix(dates) {
   return total > 0 ? { low: low/total, mid: mid/total, high: high/total, total } : { low: 0, mid: 0, high: 0, total: 0 };
 }
 
-// Spiegelt engine.js classifyTrainingModel 1-op-1. Houd in sync bij wijziging daar.
-function classifyWeekModel(lowFrac, midFrac, highFrac) {
-  if (lowFrac < 0.5) return 'mixed/onbekend';
-  if (highFrac >= 0.12 && midFrac < 0.20 && lowFrac >= 0.65) return 'polarized';
-  if (midFrac >= 0.25 || (midFrac + highFrac) >= 0.40) return 'threshold-heavy';
-  if (lowFrac > midFrac && midFrac > highFrac && highFrac >= 0.05) return 'pyramidal';
-  if (lowFrac >= 0.85 && highFrac < 0.05) return 'volume-only';
-  return 'gemengd';
-}
-function _modelLabel(m){ return {pyramidal:'Pyramidaal','threshold-heavy':'Threshold',polarized:'Polarized','volume-only':'Volume',gemengd:'Gemengd','mixed/onbekend':'Gemengd'}[m] || 'Gemengd'; }
-
-function _renderWeekLoadChart(dates) {
-  const canvas = document.getElementById('weekLoadChart');
-  if (!canvas) return;
-  const wp = S.data.weekPlan || {};
-  const strDaily = (S.fullState && S.fullState.strengthDailyETL) || {};
-  const dayNames = ['Ma','Di','Wo','Do','Vr','Za','Zo'];
-
-  // Fietsbelasting: plan-TSS, met actualTSS zodra de sessie voltooid is.
-  const cyclingData = dates.map(d => {
-    let tss = 0;
-    (wp[d]||[]).forEach(s => {
-      const completed = (s.completionScore !== undefined && !s.missed) || !!s.matchedActivityId;
-      tss += completed ? (s.actualTSS || s.targetTSS || s.tss || 0) : (s.targetTSS || s.tss || 0);
-    });
-    return Math.round(tss);
-  });
-  // Krachtbelasting: gelogde ETL uit de engine (Hevy), additief gestapeld op de fietsbelasting.
-  const strengthData = dates.map(d => Math.round(strDaily[d] || 0));
-
-  const cs = getComputedStyle(document.documentElement);
-  const accent = cs.getPropertyValue('--accent').trim() || '#012296';
-  const muted  = cs.getPropertyValue('--muted').trim() || '#4a5375';
-  const border = cs.getPropertyValue('--border').trim() || '#d8d1bf';
-  const txt    = cs.getPropertyValue('--text').trim() || muted;
-  const strColor = _hexToRgba(muted, 0.4);
-
-  makeChart('weekLoadChart', {
-    type:'bar',
-    data:{ labels:dayNames, datasets:[
-      { label:'Fiets',  data:cyclingData,  backgroundColor:accent,   borderRadius:5, maxBarThickness:34, stack:'load' },
-      { label:'Kracht', data:strengthData, backgroundColor:strColor, borderRadius:5, maxBarThickness:34, stack:'load' }
-    ]},
-    options:{ responsive:true, maintainAspectRatio:false,
-      plugins:{
-        legend:{ display:true, position:'top', align:'end', labels:{ boxWidth:10, boxHeight:10, font:{size:10,family:'JetBrains Mono'}, color:txt } },
-        tooltip:{ callbacks:{ label:c => `${c.dataset.label}: ${c.parsed.y}` } }
-      },
-      scales:{ x:{ stacked:true, ticks:{ font:{size:10,family:'JetBrains Mono'}, color:muted }, grid:{display:false}, border:{color:border} },
-               y:{ stacked:true, beginAtZero:true, ticks:{ font:{size:9}, color:muted }, grid:{color:border}, border:{display:false} } } }
-  });
-}
-
-function _renderWeekZoneMix(dates) {
-  const bar = document.getElementById('wkZoneBar'), leg = document.getElementById('wkZoneLegend');
-  if (!bar) return;
-  const mix = computeWeekZoneMix(dates);
-  if (mix.total <= 0) { bar.innerHTML = ''; if (leg) leg.textContent = 'Geen fietsplan deze week.'; return; }
-  const seg = (frac,cls,lbl) => frac > 0 ? `<div class="pf-zseg ${cls}" style="flex:${frac}"><span>${lbl} ${Math.round(frac*100)}%</span></div>` : '';
-  bar.innerHTML = seg(mix.low,'pf-z-low','Z2') + seg(mix.mid,'pf-z-mid','Z3') + seg(mix.high,'pf-z-high','Z4+');
-  if (leg) leg.innerHTML = `<span class="pf-zdot pf-z-low"></span>Z1-2 &nbsp; <span class="pf-zdot pf-z-mid"></span>Z3 &nbsp; <span class="pf-zdot pf-z-high"></span>Z4+`;
-}
-
 function openAddSessionChooser() {
   S.pendingSession = null;
   const dates = getWeekDates(S.currentWeekOffset);
@@ -1326,14 +1377,11 @@ function openAddSessionChooser() {
   modal.classList.remove('hidden');
 }
 
-function _checkSvg(){ return '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'; }
-function _zapSvg(){ return '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg>'; }
-function _hexToRgba(hex, a){ const h = (hex||'').replace('#',''); if (h.length !== 6) return `rgba(74,83,117,${a})`; const n = parseInt(h,16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`; }
 function _esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function _isoWeekNum(d){ const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - day + 3); const first = new Date(Date.UTC(t.getUTCFullYear(), 0, 4)); return 1 + Math.round(((t - first) / 86400000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7); }
 
 function changeWeek(dir) {
-  S.currentWeekOffset += dir;
+  S.currentWeekOffset = dir === 0 ? 0 : S.currentWeekOffset + dir;
   renderWeekGrid();
 }
 
@@ -1417,30 +1465,25 @@ async function saveSlotsForDay(date) {
   catch(e) { console.warn('availability-slots save failed:', e.message); }
 }
 
+// Opnieuw plannen vanaf de Week-tab (beschikbaarheid). Zelfde route als de
+// automatische runs; de server levert het complete weekplan niet terug, dus
+// daarna opnieuw laden.
 async function generateCyclingPlan() {
   const btn = document.getElementById('btnGenCycling');
-  btn.textContent = '⏳ Genereren...'; btn.disabled = true;
+  const msg = document.getElementById('wkGenMsg');
+  if (!btn) return;
+  btn.disabled = true;
+  if (msg) msg.textContent = 'Plannen…';
   try {
-    const result = await api('/api/weekplan/generate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({})
-    });
-    if (result.sessions && result.sessions.length) {
-      result.sessions.forEach(s => {
-        if (!s.date) return;
-        const existing = (S.data.weekPlan[s.date] || []).filter(x => x.type !== 'cycling' || !x.aiGenerated);
-        S.data.weekPlan[s.date] = [...existing, s];
-      });
-      renderWeekGrid();
-      btn.textContent = `✓ ${result.sessions.length} sessie(s) gegenereerd`;
-    } else {
-      btn.textContent = result.message || 'Geen sessies gegenereerd';
-    }
-  } catch(e) {
-    btn.textContent = 'Fout: ' + e.message;
+    const result = await api('/api/weekplan/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+    await loadUserData();
+    const n = (result.sessions || []).length;
+    if (msg) msg.textContent = n ? n + (n === 1 ? ' sessie' : ' sessies') + ' gepland.' : (result.message || 'Geen nieuwe sessies: er is geen vrije beschikbaarheid meer deze week.');
+  } catch (e) {
+    if (msg) msg.textContent = 'Plannen mislukt: ' + e.message;
+  } finally {
+    btn.disabled = false;
   }
-  setTimeout(() => { btn.textContent = '🤖 Genereer fietsplan'; btn.disabled = false; }, 3000);
 }
 
 // ── AI session modal ──────────────────────────────────────────────────────────
@@ -1697,9 +1740,14 @@ async function confirmSession() {
   closeModal();
 }
 
-async function removeSession(date, idx) {
+async function removeSession(date, idx, confirmed = false) {
   const s = S.data.weekPlan?.[date]?.[idx];
   if (!s) return;
+  if (confirmed) {
+    try { await api(`/api/weekplan/${date}/${idx}`, { method: 'DELETE' }); await loadUserData(); }
+    catch (err) { console.error('removeSession mislukt:', err); }
+    return;
+  }
   const desc = s.title || s.titel || (s.split ? s.type + ' – ' + s.split : s.description || s.type);
   const dur  = s.duration || s.duur_min;
   const dayLabel = new Date(date + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'short' });
@@ -2835,7 +2883,6 @@ const TAB_INSIGHTS = {
   overview:    ['vandaag', 'integratie'],
   activiteiten:['activiteiten'],
   nutrition:   ['voeding'],
-  week:        ['week', 'weekplanning'],
   voortgang:   ['trends'],
 };
 

@@ -38,4 +38,18 @@ function resolveModeInfo(goals, currentWeight, nowMs) {
   return { mode, source: 'auto', reason };
 }
 
-module.exports = { addDaysISO, weeklyLoadTotals, resolveModeInfo };
+// Datums waarvoor de Week-tab een fietsplafond nodig heeft: elke plandag plus
+// de twee kalenderdagen erna, en vier weken rond de lopende week (mondayISO).
+// Zonder die aanvulling krijgt een rustdag na een beendag (geen sleutel in het
+// weekplan, of een beensessie die alleen in Hevy staat) geen plafond.
+function ceilingDatesForPlan(weekPlan, mondayISO = null) {
+  const set = new Set();
+  for (const d of Object.keys(weekPlan || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+    set.add(d); set.add(addDaysISO(d, 1)); set.add(addDaysISO(d, 2));
+  }
+  if (mondayISO) for (let i = -28; i < 28; i++) set.add(addDaysISO(mondayISO, i));
+  return [...set].sort();
+}
+
+module.exports = { addDaysISO, weeklyLoadTotals, resolveModeInfo, ceilingDatesForPlan };
