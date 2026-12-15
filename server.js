@@ -10,10 +10,11 @@ const cookieParser = require('cookie-parser');
 const compression = require('compression');
 const crypto = require('crypto');
 const engine = require('./engine');
+const foodLog = require('./foodLog');
 const { buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
+const { initSchema, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo } = require('./planOverview');
@@ -286,12 +287,14 @@ function getMealTimings(settings) {
       lunch:     mt.weekdayLunch     || '12:30',
       dinner:    mt.weekdayDinner    || '18:30',
       snack:     mt.weekdaySnack     || '10:00',
+      bedtime:   mt.weekdayBedtime   || '22:00',
     },
     weekend: {
       breakfast: mt.weekendBreakfast || '09:00',
       lunch:     mt.weekendLunch     || '13:00',
       dinner:    mt.weekendDinner    || '19:00',
       snack:     mt.weekendSnack     || '11:00',
+      bedtime:   mt.weekendBedtime   || '22:00',
     }
   };
 }
@@ -3376,6 +3379,83 @@ app.delete('/api/nutrition/:date', async (req, res) => {
   try {
     const user = await getDefaultUser();
     await deleteNutrition(user.id, req.params.date);
+    res.json({ ok: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ── Voedingsregels (M7 stap 2) ──────────────────────────────────────────────
+// Waarden van een regel zijn altijd product maal hoeveelheid (engine); er is
+// geen route om kcal of macro's van een regel zelf te zetten. Kookboekregels
+// komen via de synchronisatie binnen en zijn hier read-only.
+function foodLogEntryView(e) {
+  return { ...e, nutrients: engine.foodEntryNutrients(e), editable: e.source === 'peakform' };
+}
+
+function parseFoodLogId(raw) {
+  return /^\d+$/.test(String(raw)) ? Number(raw) : null;
+}
+
+app.get('/api/food-log/recent', async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
+    const user = await getDefaultUser();
+    res.json({ products: await getRecentFoods(user.id, limit) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/api/food-log', async (req, res) => {
+  try {
+    const date = req.query.date;
+    if (!foodLog.isValidDate(date)) return res.status(400).json({ error: 'date (YYYY-MM-DD) vereist' });
+    const user = await getDefaultUser();
+    const entries = await getFoodLogEntries(user.id, { date });
+    const settings = user.settings || {};
+    const isWeekend = [0, 6].includes(new Date(date + 'T12:00:00Z').getUTCDay());
+    const times = getMealTimings(settings)[isWeekend ? 'weekend' : 'weekday'];
+    res.json({
+      date,
+      meals: foodLog.MEAL_MOMENTS.map(m => ({ ...m, time: times[m.key] || null })),
+      entries: entries.map(foodLogEntryView),
+      totals: engine.foodLogDayTotals(entries),
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/food-log', async (req, res) => {
+  try {
+    const { entry, error } = foodLog.validateNewEntry(req.body);
+    if (error) return res.status(400).json({ error });
+    const user = await getDefaultUser();
+    const saved = await insertFoodLogEntry(user.id, entry);
+    res.status(201).json({ entry: foodLogEntryView(saved) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.patch('/api/food-log/:id', async (req, res) => {
+  try {
+    const id = parseFoodLogId(req.params.id);
+    if (id == null) return res.status(400).json({ error: 'ongeldig id' });
+    const user = await getDefaultUser();
+    const existing = await getFoodLogEntry(user.id, id);
+    if (!existing) return res.status(404).json({ error: 'regel niet gevonden' });
+    if (existing.source !== 'peakform') return res.status(403).json({ error: 'kookboekregels pas je aan in het kookboek' });
+    const { patch, error } = foodLog.validateEntryPatch(req.body, existing);
+    if (error) return res.status(400).json({ error });
+    const saved = await updateFoodLogEntry(user.id, id, patch);
+    if (!saved) return res.status(404).json({ error: 'regel niet gevonden' });
+    res.json({ entry: foodLogEntryView(saved) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.delete('/api/food-log/:id', async (req, res) => {
+  try {
+    const id = parseFoodLogId(req.params.id);
+    if (id == null) return res.status(400).json({ error: 'ongeldig id' });
+    const user = await getDefaultUser();
+    const existing = await getFoodLogEntry(user.id, id);
+    if (!existing) return res.status(404).json({ error: 'regel niet gevonden' });
+    if (existing.source !== 'peakform') return res.status(403).json({ error: 'kookboekregels verwijder je in het kookboek' });
+    await deleteFoodLogEntry(user.id, id);
     res.json({ ok: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
