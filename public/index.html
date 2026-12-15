@@ -322,68 +322,36 @@
 
   </div>
 
-  <!-- VOEDING -->
+  <!-- VOEDING (M7): dag per maaltijd, waarden alleen uit product maal hoeveelheid -->
   <div id="tab-nutrition" class="section hidden">
-   <div class="pl nu">
+   <div class="pl nu" id="nuRoot">
+
+    <div class="pl-head">
+      <div>
+        <div class="pl-date" id="nuDate">Voeding</div>
+        <h1 class="pl-title" id="nuTitle">Voeding</h1>
+        <div class="pl-sub" id="nuSub">Dag laden…</div>
+        <div class="pl-chips" id="nuChips"></div>
+      </div>
+      <div class="pf-tile pl-why" id="nuWhy">
+        <div class="pf-label">Laatste 7 dagen</div>
+        <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
+      </div>
+    </div>
+
+    <div class="pl-kpis" id="nuKpis">
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+    </div>
+    <p class="pl-note nu-kpi-note" id="nuKpiNote"></p>
+
     <div class="pl-grid">
-     <div class="pl-main">
-        <div class="card">
-          <div class="card-label">Yazio screenshot importeren</div>
-          <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileIn').click()">
-            <div style="font-size:26px;margin-bottom:6px">📸</div>
-            <div style="color:var(--muted);font-size:13px">Klik of sleep screenshot hierheen<br><span style="color:var(--accent)">Selecteer afbeelding</span></div>
-          </div>
-          <input type="file" id="fileIn" accept="image/*" style="display:none" onchange="handleFile(this.files[0])">
-          <div id="parseMsg" class="hidden"></div>
-          <div id="parsedPreview" class="hidden">
-            <div class="parsed-grid" id="parsedVals"></div>
-            <div style="display:flex;gap:8px;margin-top:10px">
-              <button class="btn btn-primary btn-sm" onclick="confirmNutr()">Opslaan voor vandaag</button>
-              <button class="btn btn-secondary btn-sm" onclick="cancelNutr()">Annuleren</button>
-            </div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-label">Handmatig invoeren</div>
-          <div class="form-grid">
-            <div class="fg"><label>Calorieën (kcal)</label><input type="number" id="mKcal" placeholder="bijv. 2400"></div>
-            <div class="fg"><label>Eiwit (g)</label><input type="number" id="mProt" placeholder="bijv. 180"></div>
-            <div class="fg"><label>Koolhydraten (g)</label><input type="number" id="mCarb" placeholder="bijv. 250"></div>
-            <div class="fg"><label>Vet (g)</label><input type="number" id="mFat" placeholder="bijv. 70"></div>
-            <div class="fg"><label>Tijdstip (optioneel)</label><input type="time" id="mTime"></div>
-          </div>
-          <button class="btn btn-primary mt-3" onclick="saveManualNutr()" id="btnManualNutr">Opslaan voor vandaag</button>
-        </div>
-
-        <!-- AI: VOEDINGSADVIES -->
-        <div class="insight-card">
-          <div class="insight-header">
-            <div class="insight-label">🥗 Voedingsadvies</div>
-            <div style="display:flex;align-items:center;gap:8px">
-              <span class="insight-meta" id="insight-meta-voeding"></span>
-              <button class="btn btn-ghost btn-sm" onclick="loadInsight('voeding',true)" style="font-size:11px;padding:3px 9px">↻</button>
-            </div>
-          </div>
-          <div class="insight-text" id="insight-text-voeding"><div class="insight-loading">AI-inzicht laden...</div></div>
-        </div>
-
-        <div class="card">
-          <div class="card-label">Calorieën en eiwit per dag, laatste 60 dagen</div>
-          <canvas id="chartNutr" height="80"></canvas>
-        </div>
-
-        <div class="card">
-          <div class="card-label">Afgelopen 14 dagen</div>
-          <div id="nutrHistory"><div style="color:var(--muted);font-size:13px">Laden...</div></div>
-        </div>
-     </div>
-
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Maaltijdtijden</h2><span>weekdag · weekend</span></div>
-          <div id="nuMealTimes"></div>
-          <p class="pl-note">Voor het voedingsadvies van de coach.</p>
-          <div class="pl-acts"><button type="button" class="pf-btn-soft" id="btnEditMeals" aria-expanded="false" aria-controls="nuMealEdit" onclick="toggleMealEdit()">Wijzigen</button></div>
+      <div class="pl-main">
+        <section class="pf-tile" id="nuDayCard">
+          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="nuDayTitle">Vandaag</h2>
+            <span class="nu-day-acts"><button type="button" class="pf-btn-text hidden" id="nuBackToday" onclick="nuSetDate(null)">Naar vandaag</button><button type="button" class="pf-btn-text" id="btnEditMeals" aria-expanded="false" aria-controls="nuMealEdit" onclick="toggleMealEdit()">Tijden wijzigen</button></span></div>
           <div class="pl-edit hidden" id="nuMealEdit">
             <h3 class="st-h3">Weekdag</h3>
             <div class="form-grid">
@@ -391,6 +359,7 @@
               <div class="fg"><label for="mtWdSnack">Tussendoor</label><input type="time" id="mtWdSnack" value="10:00"></div>
               <div class="fg"><label for="mtWdLunch">Lunch</label><input type="time" id="mtWdLunch" value="12:30"></div>
               <div class="fg"><label for="mtWdDinner">Diner</label><input type="time" id="mtWdDinner" value="18:30"></div>
+              <div class="fg"><label for="mtWdBedtime">Voor het slapen</label><input type="time" id="mtWdBedtime" value="22:00"></div>
             </div>
             <h3 class="st-h3" style="margin-top:12px">Weekend</h3>
             <div class="form-grid">
@@ -398,12 +367,53 @@
               <div class="fg"><label for="mtWeSnack">Tussendoor</label><input type="time" id="mtWeSnack" value="11:00"></div>
               <div class="fg"><label for="mtWeLunch">Lunch</label><input type="time" id="mtWeLunch" value="13:00"></div>
               <div class="fg"><label for="mtWeDinner">Diner</label><input type="time" id="mtWeDinner" value="19:00"></div>
+              <div class="fg"><label for="mtWeBedtime">Voor het slapen</label><input type="time" id="mtWeBedtime" value="22:00"></div>
             </div>
             <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveSettingsMeals()" id="btnSaveMeals">Opslaan</button><button type="button" class="pf-btn-text" onclick="toggleMealEdit(false)">Annuleren</button></div>
           </div>
+          <div id="nuMeals"><span class="pf-skel" style="height:180px"></span></div>
+        </section>
+
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Verloop</h2>
+            <div class="nu-seg" role="group" aria-label="Periode"><button type="button" data-r="14" aria-pressed="true">14 dagen</button><button type="button" data-r="30" aria-pressed="false">30 dagen</button><button type="button" data-r="60" aria-pressed="false">60 dagen</button></div></div>
+          <svg class="pl-chart" id="nuChart" role="img" aria-label="Staafgrafiek: calorieën en eiwit per dag, met doellijnen en niet-gelogde dagen"></svg>
+          <div class="pl-legend"><span><i class="nu-lg-dim"></i>Buiten het venster van 7 dagen</span><span><i class="nu-lg-gap"></i>Niet gelogd</span></div>
+          <div id="nuSel"></div>
+          <p class="pl-note">Gestippeld: je doel en de ondergrens uit de readiness-score. Tik op een dag om hem te openen.</p>
+        </section>
+      </div>
+
+      <aside class="pl-rail">
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Toevoegen</h2></div>
+          <div class="pl-acts" style="margin-top:4px"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="nuOpenAdd(null, this)">Zoeken</button><button type="button" class="pf-btn-soft" disabled aria-describedby="nuScanNote">Scannen</button></div>
+          <p class="pl-note" id="nuScanNote">Scannen volgt met de productcatalogus.</p>
+          <div class="nu-sub-h">Recent</div>
+          <div id="nuRecent"><p class="pl-note" style="margin:0">Laden…</p></div>
+        </section>
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Diner deze week</h2><span>uit je kookboek</span></div>
+          <div class="nu-fix nu-gap-row"><div>Nog geen koppeling<small>Je weekplanning uit het kookboek verschijnt hier zodra de koppeling er is.</small></div></div>
+        </section>
+        <section class="pf-tile" id="nuScore">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Zo telt voeding mee</h2><span>max 8 punten</span></div>
+          <div id="nuScoreBody"></div>
+        </section>
+        <section class="pf-tile nu-coach">
+          <div class="pf-label">Coach</div>
+          <div class="nu-coach-t" id="insight-text-voeding"><div class="insight-loading">AI-inzicht laden...</div></div>
+          <small id="insight-meta-voeding"></small>
+          <div><button type="button" class="pf-btn-text" onclick="loadInsight('voeding',true)">Opnieuw genereren</button></div>
         </section>
       </aside>
     </div>
+
+    <div class="st-scrim" id="nuScrim" onclick="nuCloseSheet()"></div>
+    <aside class="st-sheet nu-sheet" id="nuSheet" role="dialog" aria-modal="true" aria-labelledby="nuSheetTitle">
+      <div class="pl-tile-h"><h2 class="pf-tile__title" id="nuSheetTitle">Product toevoegen</h2><button type="button" class="pf-btn-text" onclick="nuCloseSheet()">Sluiten</button></div>
+      <div id="nuSheetBody"></div>
+    </aside>
    </div>
   </div>
 
@@ -922,10 +932,16 @@
         <section class="pf-tile" aria-labelledby="coReportH">
           <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="coReportH">Coach</h2><span id="coReportMeta"></span></div>
           <div id="coReport"><span class="pf-skel" style="height:56px"></span></div>
-          <div class="co-note">
-            <label for="analyseNote" class="pf-label">Notitie voor de coach</label>
-            <textarea id="analyseNote" rows="2" placeholder="Bijvoorbeeld: rechterknie doet pijn, of: donderdag kan ik maar een uur"></textarea>
-            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="runAnalysis()" id="btnAnalyse">Meenemen in rapport</button></div>
+          <!-- Gesprek (M6b): vraag of notitie, coach antwoordt en kan een schemawijziging voorstellen -->
+          <div class="co-chat" id="coChat" aria-labelledby="coChatH">
+            <div class="pl-tile-h co-chat-h"><h3 id="coChatH">Gesprek</h3><span>bewaard per week</span></div>
+            <div class="co-ctx hidden" id="coCtx"></div>
+            <div class="co-log" id="coLog" role="log" aria-live="polite" aria-label="Gesprek met de coach"></div>
+            <div class="co-starters" id="coStarters"></div>
+            <form class="co-composer" id="coComposer" onsubmit="sendCoachMessage(event)">
+              <textarea id="coInput" rows="1" aria-label="Vraag of notitie voor de coach" placeholder="Vraag iets of vertel hoe het gaat"></textarea>
+              <button type="submit" class="pf-btn-soft pf-btn-soft--primary" id="coSend">Stuur</button>
+            </form>
           </div>
         </section>
       </div>

@@ -14,11 +14,12 @@ const foodLog = require('./foodLog');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
+const { initSchema, migrateFixedSessions, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo } = require('./planOverview');
 const coachReport = require('./coachReport');
+const coachChat = require('./coachChat');
 
 // ── Cache-busted index HTML ───────────────────────────────────────────────────
 const _fss = require('fs');
@@ -2836,32 +2837,8 @@ app.get('/api/sleep/today', async (req, res) => {
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
-app.post('/api/nutrition', async (req, res) => {
-  try {
-    const { date, nutr } = req.body || {};
-    if (!date || typeof nutr !== 'object' || nutr === null) return res.status(400).json({ error: 'date en nutr (object) vereist' });
-    const user = await getDefaultUser();
-    await upsertNutrition(user.id, date, nutr);
-    res.json({ ok: true });
-  } catch(err) { res.status(500).json({ error: err.message }); }
-});
-
-app.post('/api/nutrition/parse-screenshot', upload.single('screenshot'), async (req, res) => {
-  try {
-    if (!req.file) return res.status(400).json({ error: 'Geen afbeelding ontvangen' });
-    if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
-    const base64 = req.file.buffer.toString('base64');
-    const resp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 200,
-      messages: [{ role: 'user', content: [
-        { type: 'image', source: { type: 'base64', media_type: req.file.mimetype, data: base64 } },
-        { type: 'text', text: 'Screenshot van voedingsapp. Extraheer totale dagwaarden. Antwoord ALLEEN met JSON: {"kcal": 2100, "protein": 165, "carbs": 220, "fat": 65}' }
-      ]}]
-    }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } });
-    const text = anthropicText(resp.data).trim().replace(/```json|```/g, '').trim();
-    res.json(JSON.parse(text));
-  } catch (err) { res.status(500).json({ error: 'Verwerking mislukt: ' + err.message }); }
-});
+// Handmatige dagtotalen (POST /api/nutrition) en de screenshot-parser zijn weg
+// (M7): voedingswaarden komen alleen uit voedingsregels, product maal hoeveelheid.
 
 // ── Gedeelde gewicht CSV-parser (Garmin Connect NL + platte formaten) ─────────
 
@@ -3245,6 +3222,178 @@ app.post('/api/coach/report', async (req, res) => {
   }
 });
 
+// ── Coachgesprek (M6b) ───────────────────────────────────────────────────────
+// Een gesprek onder het weekrapport. De coach krijgt de engine-staat als
+// context, optioneel een activiteit als onderwerp, en kan via één tool een
+// schemawijziging voorstellen uit een vaste actielijst (coachChat.PROPOSAL_TOOL).
+// De server valideert dat voorstel tegen het weekplan; toepassen is M6c.
+
+// Berekende feiten van één activiteit, uit de engine (geen AI-schatting).
+function coachActivityFacts(a, activities, settings, aiInsights) {
+  const date = String(a.start_date || '').slice(0, 10);
+  const unreliable = engine.isUnreliablePower(date, settings);
+  const ftp = engine.ftpForDate(activities, settings, date);
+  const zone = engine.activityZoneClassification({ ...a, _unreliablePower: unreliable }, ftp, settings.hrMax || 197, settings);
+  const etl = engine.computeETLForActivity({ ...a, _unreliablePower: unreliable }, settings).etl;
+  const facts = {
+    datum: date, type: a.type, naam: a.name || null,
+    afstand_km: a.distance ? +(a.distance / 1000).toFixed(1) : null,
+    duur_min: a.moving_time ? Math.round(a.moving_time / 60) : null,
+    hoogtemeters: a.total_elevation_gain || null,
+    gem_watt: a.average_watts && !unreliable ? Math.round(a.average_watts) : null,
+    NP: a.weighted_average_watts && !unreliable ? Math.round(a.weighted_average_watts) : null,
+    vermogen_betrouwbaar: !unreliable,
+    gem_hr: a.average_heartrate ? Math.round(a.average_heartrate) : null,
+    max_hr: a.max_heartrate ? Math.round(a.max_heartrate) : null,
+    zone: zone.zone || null, IF: zone.IF || null, ftp_op_die_dag: ftp || null,
+    belasting_etl: etl ? Math.round(etl) : null,
+  };
+  const analysis = aiInsights?.['activity_v9_' + a.id];
+  return { facts, analysis: analysis?.text || null };
+}
+
+function buildCoachChatSystem(ctx, topic, topicFacts, athlete) {
+  const { user, settings, weekPlan, state, today } = ctx;
+  const em = state.enduranceMetrics || {}, sm = state.strengthMetrics;
+  const goals = user.goals || {};
+  const ns = state.nutritionSummary || {};
+  const dist = coachReport.distributionOverWeeks(state.zoneBreakdown, engine.classifyTrainingModel, 8);
+  const adj = coachReport.weekAdjustments(state.adaptivePlan, today, ctx.sunday);
+  const end = addDaysISO(today, coachChat.HORIZON_DAYS);
+  const ceilings = engine.cyclingCeilingsForPlan(weekPlan, Object.keys(weekPlan).filter(d => d >= today && d <= end).sort());
+  const ceilingTxt = Object.entries(ceilings).filter(([, c]) => c.maxZone < 5).map(([d, c]) => `${d}: max Z${c.maxZone}`).join(', ');
+  const report = user.ai_insights?.coach_report?.report;
+  const opt = state.personalModel?.optimalTSB || { min: -10, max: 5 };
+  const dn = new Date(today + 'T12:00:00Z').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+  return `Je bent de vaste personal trainer van ${athlete?.firstname || 'Pieter'}, een time-crunched hybride atleet (fietsen, hardlopen, kracht) in een cut. Je kent de atleet en de data. Je schrijft zoals een goede trainer in een berichtje: warm maar direct, in je-vorm, Nederlands.
+
+HOE JE ANTWOORDT
+- Kort: twee tot vijf zinnen. Begin met het antwoord of je oordeel, daarna in één zin het waarom (mechanisme). Geen opsommingen, kopjes, markdown of emoji.
+- Gebruik alleen getallen uit de context hieronder; zet ze tussen [[ en ]], bijv. [[TSB −14]]. Reken of schat niets zelf (geen TSS, watt, zones, CTL). Staat iets niet in de context, zeg dat eerlijk.
+- Mis je subjectieve informatie die je antwoord verandert (hoe voelden de benen, slaap, pijn, tijd), stel dan precies één gerichte vraag terug in plaats van te gokken.
+- Meldt de atleet pijn of een blessure: neem het serieus, vraag waar en hoe erg, en verwijs bij scherpe of aanhoudende pijn naar een fysiotherapeut of arts.
+- Raakt de vraag of situatie het schema (minder tijd, moe, ziek, pijn, een sessie zwaarder of lichter), stel dan een concrete wijziging voor met de tool ${coachChat.PROPOSAL_TOOL.name} en zeg in je tekst kort wat je voorstelt; de atleet beslist zelf met Toepassen of Niet doen. Doe niet alsof iets al is aangepast.
+- Kies alleen uit de acties van de tool: verplaatsen, inkorten, intensiteit_verlagen, schrappen, beschikbaarheid. Verwijs naar sessies met datum en het nummer tussen [ ] uit het weekplan. Plan niets zwaarders dan het fietsplafond na een beendag en zet kracht vóór duur op dezelfde dag.
+- ATL, CTL en TSB gaan alleen over duurtraining; kracht beoordeel je apart.
+
+WETENSCHAPPELIJK KADER (canon: docs/PeakForm_Trainingstheorie.md)
+Banister: TSB = CTL − ATL. ACWR optimaal 0,8–1,3 (Gabbett 2016), boven 1,5 verhoogd blessurerisico. Monotony boven 2,0 = te weinig variatie (Foster 1998). Gepolariseerd ~80% laag (Seiler 2010). Concurrent training: duurvolume is de sterkste interferentiebron (Wilson 2012), kracht vóór duur met minimaal 6 uur herstel. Cut: eiwit 2,3–3,1 g/kg (Helms 2014).
+
+VANDAAG: ${dn} (${today})
+
+BEREKEND DOOR DE ENGINE
+- Readiness ${state.readiness?.total ?? '–'}/100 (${state.readiness?.interpretation || '–'})
+- Duur: ATL ${em.atl ?? '–'} · CTL ${em.ctl ?? '–'} · TSB ${em.tsb ?? '–'} (persoonlijk optimum ${opt.min} tot ${opt.max}) · ACWR ${em.acwr ?? '–'} (${coachReport.acwrStatus(em.acwr, settings.alerts) || 'onbekend'}) · monotony ${em.monotony ?? '–'} · ETL 7 dagen ${em.weeklyLoad ?? '–'}
+- Overreaching: ${state.overreaching?.level || 'none'}${state.overreaching?.flags?.length ? ' (' + state.overreaching.flags.join('; ') + ')' : ''}
+- Plateaus: ${(state.plateaus || []).length ? state.plateaus.map(p => p.domain + (p.exercise ? ' ' + p.exercise : '') + ': ' + p.detail).join('; ') : 'geen'}
+- Verdeling 8 weken: ${dist ? `${dist.lowPct}% laag / ${dist.midPct}% midden / ${dist.highPct}% hoog (${dist.model})` : 'onvoldoende data'}
+- Rolling FTP: ${state.ftpInfo ? state.ftpInfo.ftp + ' W' : 'onbekend'}
+- Kracht: ${sm ? `volume load deze week ${sm.weeklyLoad} (4 wk gem. ${sm.avgWeeklyLoad4w}), ${sm.daysSinceLastSession} dagen sinds laatste sessie` : 'geen Hevy-data'}
+- Voeding 7 dagen: ${ns.daysLogged ? `${ns.avgKcal} kcal/dag, ${ns.avgProtein} g eiwit (${ns.proteinPerKg ?? '–'} g/kg), ${ns.daysLogged} dagen gelogd` : 'niet gelogd'}
+- Gewicht: ${state.currentWeight ?? 'onbekend'} kg, doel ${goals.weightTarget || 'geen'}
+- Doel: ${goals.primary || 'geen'}${goals.timeline ? ' (' + goals.timeline + ')' : ''}
+
+WEEKPLAN (vandaag t/m ${end}, sessienummers tussen [ ])
+${coachChat.planForPrompt(weekPlan, today) || 'Geen sessies gepland.'}
+Fietsplafond na beendag (engine): ${ceilingTxt || 'geen beperking'}
+Aanpassingen van de engine deze week: ${adj.length ? adj.map(a => `${a.date} ${a.title || a.type}: ${a.suggestion}`).join('; ') : 'geen'}
+
+WEEKRAPPORT DAT DE ATLEET AL HEEFT GELEZEN
+${report ? report.prioriteit + '\n' + report.secties.map(x => x.titel + ': ' + x.samenvatting).join('\n') : 'Nog geen rapport.'}
+${topic ? `
+ONDERWERP VAN HET GESPREK: ${topic.label}
+Berekende waarden van deze activiteit: ${JSON.stringify(topicFacts?.facts || {})}
+${topicFacts?.analysis ? 'Eerdere korte analyse op de activiteitpagina: ' + topicFacts.analysis : ''}
+Begin bij deze activiteit, tenzij de atleet iets anders vraagt.` : ''}`;
+}
+
+function coachTopicFor(ctx, activityId) {
+  const id = Number(activityId);
+  if (!Number.isFinite(id) || id <= 0) return { topic: null, facts: null };
+  const a = ctx.activities.find(x => Number(x.id) === id);
+  if (!a) return { topic: null, facts: null };
+  const facts = coachActivityFacts(a, ctx.activities, ctx.settings, ctx.user.ai_insights);
+  const before = ctx.state.enduranceMetrics?.history?.[addDaysISO(facts.facts.datum, -1)]?.tsb;
+  facts.facts.tsb_dag_ervoor = Number.isFinite(Number(before)) && before !== null ? Number(before) : null;
+  return { topic: coachChat.activityTopic(a), facts };
+}
+
+function coachWeekStartTs(mondayISO) {
+  return new Date(mondayISO + 'T00:00:00').toISOString();
+}
+
+app.get('/api/coach/chat', async (req, res) => {
+  try {
+    const ctx = await loadCoachContext();
+    const { topic } = coachTopicFor(ctx, req.query.activity);
+    const messages = await getCoachMessages(ctx.user.id, { since: coachWeekStartTs(ctx.monday), limit: 100 });
+    res.json({
+      messages, topic,
+      starters: coachChat.buildStarters({
+        state: ctx.state, activity: topic,
+        adjustments: coachReport.weekAdjustments(ctx.state.adaptivePlan, ctx.today, ctx.sunday),
+        acwrStatus: coachReport.acwrStatus(ctx.state.enduranceMetrics?.acwr, ctx.settings.alerts),
+      }),
+      actions: coachChat.ACTIONS,
+      hasApiKey: !!process.env.ANTHROPIC_API_KEY,
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/coach/chat', async (req, res) => {
+  try {
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
+    const message = String(req.body?.message || '').trim().slice(0, 2000);
+    if (!message) return res.status(400).json({ error: 'Leeg bericht' });
+    const ctx = await loadCoachContext();
+    const { topic, facts } = coachTopicFor(ctx, req.body?.activityId);
+    const history = await getCoachMessages(ctx.user.id, { limit: 20 });
+    const userMsg = await insertCoachMessage(ctx.user.id, {
+      role: 'user', content: message, activity_id: topic?.id ?? null, activity_label: topic?.label ?? null,
+    });
+    const messages = coachChat.historyToMessages([...history, userMsg], 21);
+    const resp = await axios.post('https://api.anthropic.com/v1/messages', {
+      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 1200,
+      system: buildCoachChatSystem(ctx, topic, facts, req.body?.athlete),
+      tools: [coachChat.PROPOSAL_TOOL],
+      messages,
+    }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } });
+    const { text, toolInput } = coachChat.parseChatResponse(resp.data);
+    let proposal = null, rejected = [];
+    if (toolInput) ({ proposal, rejected } = coachChat.validateProposal(toolInput, { weekPlan: ctx.weekPlan, todayISO: ctx.today }));
+    if (rejected.length) console.warn('coach chat: voorstel deels afgewezen', JSON.stringify(rejected));
+    let content = text;
+    if (!content) content = proposal ? 'Dit stel ik voor:' : 'Daar heb ik geen goed antwoord op. Kun je je vraag anders stellen?';
+    if (toolInput && !proposal) content += (content ? '\n\n' : '') + 'Mijn voorstel paste niet op je huidige weekplan, dus ik laat je schema zoals het is.';
+    const coachMsg = await insertCoachMessage(ctx.user.id, { role: 'assistant', content, proposal });
+    res.json({ messages: [userMsg, coachMsg], rejected });
+  } catch (err) {
+    console.error('coach chat error:', err.response?.data || err.message);
+    res.status(500).json({ error: 'De coach kon niet antwoorden: ' + (err.response?.data?.error?.message || err.message) });
+  }
+});
+
+// Besluit op een voorstelkaart. "afwijzen" zet de status op afgewezen.
+// "toepassen" is het contract voor M6c (server schrijft het weekplan en laat
+// de planner de week doorrekenen) en geeft tot dan 501.
+app.post('/api/coach/proposal/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
+    const besluit = req.body?.besluit;
+    if (!['toepassen', 'afwijzen'].includes(besluit)) return res.status(400).json({ error: 'besluit moet toepassen of afwijzen zijn' });
+    const user = await getDefaultUser();
+    const msg = await getCoachMessage(user.id, id);
+    if (!msg || !msg.proposal) return res.status(404).json({ error: 'voorstel niet gevonden' });
+    if (msg.proposal.status !== 'open') return res.status(409).json({ error: 'voorstel is al ' + msg.proposal.status, message: msg });
+    if (besluit === 'toepassen') return res.status(501).json({ error: 'Toepassen vanuit het gesprek komt in de volgende stap.' });
+    const updated = await setCoachProposalStatus(user.id, id, 'afgewezen');
+    if (!updated) return res.status(409).json({ error: 'voorstel is al beslist' });
+    res.json({ message: updated });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // ── State endpoints ───────────────────────────────────────────────────────────
 
 app.get('/api/state/full', async (req, res) => {
@@ -3532,6 +3681,42 @@ app.get('/api/food-log/recent', async (req, res) => {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
     const user = await getDefaultUser();
     res.json({ products: await getRecentFoods(user.id, limit) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Zoeken in eigen producten. Bron wordt later de kookboekcatalogus (K3); de
+// respons heeft dan dezelfde vorm.
+app.get('/api/food-log/products', async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    if (q.length < 2) return res.json({ products: [] });
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
+    const user = await getDefaultUser();
+    res.json({ products: await searchFoods(user.id, q.slice(0, 100), limit) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Voeding-tab: 7-dagenoordeel, voedingsdeel van readiness en het verloop van
+// 60 dagen, alles uit de engine; dagtotalen via getNutrition (regels > historie).
+app.get('/api/nutrition/overview', async (req, res) => {
+  try {
+    const user = await getDefaultUser();
+    const [nutrition, weight] = await Promise.all([getNutrition(user.id), getWeightMap(user.id)]);
+    const nowMs = Date.now();
+    const summary = engine.nutritionSummary(nutrition, weight, nowMs, user.settings?.targetKcalPerDay);
+    const readiness = engine.nutritionReadiness(engine.nutritionWindow(nutrition, nowMs).entries, summary.weightUsed);
+    const today = new Date(nowMs).toISOString().split('T')[0];
+    const num = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? null : Math.round(Number(v));
+    const series = [];
+    for (let i = 59; i >= 0; i--) {
+      const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - i);
+      const date = d.toISOString().split('T')[0];
+      const v = nutrition[date];
+      const kcal = v ? num(v.kcal) : null;
+      series.push(kcal ? { date, kcal, protein: num(v.protein), carbs: num(v.carbs), fat: num(v.fat), fromLog: v.source === 'voedingsregels' }
+                       : { date, kcal: null });
+    }
+    res.json({ today, summary, readiness, thresholds: engine.NUTRITION_READINESS, series });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
