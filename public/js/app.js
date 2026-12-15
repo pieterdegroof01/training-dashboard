@@ -94,7 +94,7 @@ async function loadUserData() {
     const g = S.data.goals||{};
     document.getElementById('gPrimary').value = g.primary||'';
     document.getElementById('gMode').value = g.mode || 'auto';
-    document.getElementById('gWeight').value = g.weightTarget||'90-92';
+    document.getElementById('gWeight').value = g.weightTarget||'';
     document.getElementById('gTimeline').value = g.timeline||'';
     document.getElementById('gNotes').value = g.notes||'';
     const cfg = S.data.settings||{};
@@ -751,7 +751,7 @@ function renderPatterns() {
 }
 
 function renderHistSummary(h) {
-  if (!h?.summary?.maandelijks?.length) return;
+  if (!h?.summary?.maandelijks?.length || !document.getElementById('histSummary')) return;
   const max = Math.max(...h.summary.maandelijks.map(m=>m.totaal_uur));
   const rows = h.summary.maandelijks.slice(-12).reverse().map(m => {
     const pct = max > 0 ? Math.round(m.totaal_uur/max*100) : 0;
@@ -763,6 +763,195 @@ function renderHistSummary(h) {
   });
   document.getElementById('histSummary').innerHTML = rows.join('');
 }
+
+// ── Planning-tab (M4) ─────────────────────────────────────────────────────────
+// Alles komt uit GET /api/plan/overview: de macrocyclus van de planner
+// (buildMacrocycle) en de gereden weekbelasting van de engine. Hier wordt
+// niets berekend behalve opmaak.
+const PL_PHASE = { base: ['Basis', '--chart-speed'], build: ['Opbouw', '--accent2'], peak: ['Piek', '--chart-hr'], taper: ['Taper', '--chart-cad'] };
+const PL_DIST = { pyramidal: 'Piramidaal', polarized: 'Gepolariseerd', sweetspot: 'Sweet spot', threshold: 'Drempel' };
+const PL_MODE = { event: 'Event', base: 'Aerobe basis', ftp: 'FTP / drempel', vo2max: 'VO2max', fatloss: 'Vetverlies', composition: 'Vetverlies', maintenance: 'Onderhoud' };
+const PL_MON = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+const PL_DAYS = [['monday','Ma'],['tuesday','Di'],['wednesday','Wo'],['thursday','Do'],['friday','Vr'],['saturday','Za'],['sunday','Zo']];
+let _plData = null;
+let _plChartObs = null;
+
+function _plEsc(v) { return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function _plDate(iso, withYear) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return d + ' ' + PL_MON[m - 1] + (withYear ? ' ' + y : '');
+}
+function _plWeeksUntil(today, iso) {
+  return Math.max(0, Math.ceil((Date.parse(iso + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / (7 * 86400000)));
+}
+
+function togglePlEdit(id, btn) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const open = el.classList.toggle('hidden') === false;
+  if (btn) { btn.setAttribute('aria-expanded', String(open)); btn.textContent = open ? 'Sluiten' : 'Wijzigen'; }
+}
+
+async function renderPlanningTab() {
+  try {
+    _plData = await api('/api/plan/overview');
+  } catch (e) {
+    document.getElementById('plSub').textContent = 'Plan kon niet geladen worden.';
+    console.error('[planning]', e);
+    return;
+  }
+  const d = _plData;
+  const rows = d.macrocycle || [];
+  const now = rows[0];
+  const dow = new Date(d.today + 'T12:00:00Z').getUTCDay();
+  const dayNames = ['zo','ma','di','wo','do','vr','za'];
+
+  // Kop
+  document.getElementById('plDate').textContent = 'Planning · ' + dayNames[dow] + ' ' + _plDate(d.today, true);
+  const modeLbl = PL_MODE[d.mode.mode] || d.mode.mode;
+  document.getElementById('plTitle').textContent = d.event && d.mode.mode === 'event'
+    ? 'Op weg naar ' + (d.event.name || 'je event')
+    : 'Doorlopend blok: ' + modeLbl.toLowerCase();
+  document.getElementById('plSub').innerHTML = 'Planner volgt <b>' + _plEsc(modeLbl) + '</b> · ' +
+    (d.mode.source === 'manual' ? 'zelf ingesteld' : 'automatisch gekozen, want ' + _plEsc(d.mode.reason));
+
+  const nextDeload = rows.find((r, i) => i > 0 && r.is_deload);
+  const chips = [];
+  if (now) chips.push('<span class="pf-chip pf-chip--info">' + PL_PHASE[now.phase][0] + ' · blokweek ' + now.week_index + ' van ' + d.cadence + '</span>');
+  if (now && now.is_deload) chips.push('<span class="pf-chip pf-chip--warn">Herstelweek</span>');
+  else if (nextDeload) chips.push('<span class="pf-chip">Herstelweek vanaf ' + _plDate(nextDeload.week_start) + '</span>');
+  document.getElementById('plChips').innerHTML = chips.join('');
+
+  // Deze week: alleen planwaarden, geen AI
+  let why = '';
+  if (now) {
+    const upTo = rows.slice(1).findIndex(r => r.is_deload || r.phase !== now.phase);
+    const until = upTo > 0 ? rows[upTo] : null;  // laatste week vóór de knik
+    const knik = upTo >= 0 ? rows[upTo + 1] : null;
+    why = 'Doel deze week ' + now.endurance_tss_target + ' TSS.';
+    if (until && knik) why += ' Tot de week van ' + _plDate(until.week_start) + ' loopt het op naar ' + until.endurance_tss_target +
+      ', daarna ' + (knik.is_deload ? 'een herstelweek op ' + knik.endurance_tss_target : PL_PHASE[knik.phase][0].toLowerCase() + ' op ' + knik.endurance_tss_target) + '.';
+  }
+  document.getElementById('plWhy').innerHTML = '<div class="pf-label">Deze week</div><p>' + why +
+    '</p><small>Berekend door de planner, niet door de AI</small>';
+
+  // Kerncijfers
+  const last = (d.load.past || []).slice(-1)[0];
+  const counts = {};
+  rows.forEach(r => { counts[r.phase] = (counts[r.phase] || 0) + 1; });
+  const phaseLine = Object.keys(PL_PHASE).filter(k => counts[k]).map(k => counts[k] + ' wk ' + PL_PHASE[k][0].toLowerCase()).join(' · ');
+  const weeksToEvent = d.event ? _plWeeksUntil(d.today, d.event.date) : null;
+  const tile = (lbl, val, unit, sub) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
+    (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + sub + '</span></div>';
+  document.getElementById('plKpis').innerHTML = [
+    tile('Tot event', weeksToEvent ?? '–', weeksToEvent != null ? 'wk' : '', d.event ? _plEsc(_plDate(d.event.date, true)) : 'geen event ingesteld'),
+    tile('Doel deze week', now ? now.endurance_tss_target : '–', 'TSS', d.load.current.tss + ' gereden t/m ' + dayNames[dow] + (last ? ' · vorige week ' + last.tss : '')),
+    tile('Fase', now ? PL_PHASE[now.phase][0] : '–', '', phaseLine || '–'),
+    tile('Verdeling', now ? (PL_DIST[now.distribution_model] || now.distribution_model) : '–', '',
+      'bij ' + String(d.weeklyHours).replace('.', ',') + ' u per week · uit je ' + (d.budgetSource === 'weekCapacity' ? 'weekcapaciteit' : 'beschikbaarheid')),
+  ].join('');
+
+  // Doelen
+  const w = S.data?.goals?.weightTarget;
+  let goals = '';
+  if (d.event) {
+    goals += '<div class="pl-goal"><span class="pl-prio">A</span><div><b>' + _plEsc(d.event.name || 'Event') + '</b><small>' +
+      _plEsc(_plDate(d.event.date, true)) + ' · event</small></div><div class="pl-goal-wk">' + weeksToEvent + '<small>weken</small></div></div>';
+  } else {
+    goals += '<div class="pl-empty">Geen event. De planner draait een doorlopend blok van 12 weken.</div>';
+  }
+  goals += '<div class="pl-row"><span>Gewicht</span><b>' + (w ? 'doel ' + _plEsc(w) + ' kg' : 'geen doel') +
+    (d.currentWeight != null ? ' · nu ' + String(d.currentWeight).replace('.', ',') : '') + '</b></div>';
+  goals += '<div class="pl-row"><span>Modus</span><b>' + (d.mode.source === 'manual' ? _plEsc(modeLbl) : 'Automatisch → ' + _plEsc(modeLbl)) + '</b></div>';
+  document.getElementById('plGoals').innerHTML = goals;
+
+  // Beschikbaarheid (standaardweek)
+  const wc = S.data?.settings?.weekCapacity || {};
+  document.getElementById('plCapHours').textContent = wc.hours ? String(wc.hours).replace('.', ',') + ' u' : 'niet ingesteld';
+  document.getElementById('plCapStrength').textContent = wc.strengthSessions != null ? wc.strengthSessions : 'niet ingesteld';
+  const pref = wc.preferredDays || [];
+  const todayKey = PL_DAYS[(dow + 6) % 7][0];
+  document.getElementById('plCapDays').innerHTML = PL_DAYS.map(([k, l]) =>
+    '<div class="pl-day' + (pref.includes(k) ? '' : ' is-off') + (k === todayKey ? ' is-today' : '') + '">' + l +
+    '<b>' + (pref.includes(k) ? 'ja' : '–') + '</b></div>').join('');
+
+  // Legenda en grafiek
+  document.getElementById('plLegend').innerHTML = '<span><i style="background:var(--chart-alt)"></i>Gereden</span>' +
+    Object.keys(PL_PHASE).filter(k => counts[k]).map(k => '<span><i style="background:var(' + PL_PHASE[k][1] + ')"></i>' + PL_PHASE[k][0] + '</span>').join('') +
+    '<span><i style="background:var(--accent2);opacity:.35"></i>Herstelweek</span>';
+  document.getElementById('plChartSub').textContent = d.event ? 'doel-TSS per week tot je event' : 'doel-TSS per week, blok van 12 weken';
+  const svg = document.getElementById('plChart');
+  drawPlanningChart(svg);
+  if (!_plChartObs) { _plChartObs = new ResizeObserver(() => drawPlanningChart(svg)); _plChartObs.observe(svg); }
+}
+
+function drawPlanningChart(svg) {
+  const d = _plData;
+  if (!svg || !d || !svg.clientWidth) return;
+  const W = svg.clientWidth, narrow = W < 520, H = narrow ? 220 : 290;
+  const top = 56, bot = 24, left = 34, right = 2, ch = H - top - bot;
+  const all = [...(d.load.past || []).map(p => ({ w: p.week_start, v: p.tss, past: true })),
+               ...(d.macrocycle || []).map(r => ({ w: r.week_start, v: r.endurance_tss_target, p: r.phase, dl: r.is_deload }))];
+  if (!all.length) { svg.innerHTML = ''; return; }
+  const n = all.length, slot = (W - left - right) / n, bw = Math.max(4, slot * (narrow ? 0.7 : 0.62));
+  const raw = Math.max(...all.map(a => a.v), d.load.current.tss, 1);
+  const step = raw > 800 ? 500 : raw > 300 ? 250 : 100;
+  const max = Math.ceil(raw / step) * step;
+  const y = v => top + ch - (v / max) * ch;
+  const x = i => left + i * slot + (slot - bw) / 2;
+  const bar = (x0, v, r) => { const yt = y(v), yb = top + ch; r = Math.min(r, bw / 2, yb - yt);
+    return 'M' + x0 + ',' + yb + 'V' + (yt + r) + 'Q' + x0 + ',' + yt + ' ' + (x0 + r) + ',' + yt + 'H' + (x0 + bw - r) + 'Q' + (x0 + bw) + ',' + yt + ' ' + (x0 + bw) + ',' + (yt + r) + 'V' + yb + 'Z'; };
+  let s = '';
+  for (let g = step; g <= max; g += step) {
+    if (narrow && g !== max && (max / step) > 2 && g % (step * 2)) continue;
+    s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + y(g) + '" y2="' + y(g) + '" style="stroke:var(--divider)" stroke-dasharray="2 4"/>' +
+         '<text x="' + (left - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + '</text>';
+  }
+  s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + (top + ch) + '" y2="' + (top + ch) + '" style="stroke:var(--divider)"/>';
+  // fasebalk
+  const segs = [];
+  all.forEach((a, i) => { const k = a.past ? 'past' : a.p; const lastSeg = segs[segs.length - 1];
+    if (!lastSeg || lastSeg.k !== k) segs.push({ k, a: i, b: i }); else lastSeg.b = i; });
+  segs.forEach(g => {
+    const x0 = left + g.a * slot + 2, x1 = left + (g.b + 1) * slot - 2, w = x1 - x0;
+    const lbl = g.k === 'past' ? 'Gereden' : PL_PHASE[g.k][0], col = g.k === 'past' ? '--chart-alt' : PL_PHASE[g.k][1];
+    const fits = w > lbl.length * 6.6 + 16;
+    s += '<rect x="' + x0 + '" y="' + (top - 52) + '" width="' + w + '" height="20" rx="10" style="fill:var(' + col + ')" opacity="' + (fits ? 0.16 : 0.5) + '"/>';
+    if (fits) s += '<text x="' + (x0 + 10) + '" y="' + (top - 38) + '" style="fill:var(' + (g.k === 'past' ? '--muted' : col) + ');font-weight:600">' + lbl + '</text>';
+  });
+  all.forEach((a, i) => {
+    const col = a.past ? '--chart-alt' : PL_PHASE[a.p][1];
+    s += '<path d="' + bar(x(i), a.v, 4) + '" style="fill:var(' + col + ')" opacity="' + (a.past ? 0.55 : a.dl ? 0.35 : 1) + '"><title>' +
+      _plDate(a.w, true) + ': ' + (a.past ? 'gereden' : 'doel') + ' ' + a.v + ' TSS' + (a.dl ? ' (herstelweek)' : '') + '</title></path>';
+  });
+  // lopende week: gereden tot nu over het doel heen
+  const ti = (d.load.past || []).length;
+  if (d.macrocycle?.length) {
+    const tx = x(ti);
+    if (d.load.current.tss > 0) s += '<path d="' + bar(tx, Math.min(d.load.current.tss, max), 3) + '" style="fill:var(--text)"><title>Gereden deze week: ' + d.load.current.tss + ' TSS</title></path>';
+    s += '<text x="' + (tx + bw / 2) + '" y="' + (y(d.macrocycle[0].endurance_tss_target) - 8) + '" text-anchor="middle" style="fill:var(--text);font-weight:700">' + d.macrocycle[0].endurance_tss_target + '</text>';
+    s += '<text x="' + (tx + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" style="fill:var(--text);font-weight:700">nu</text>';
+  }
+  // event
+  if (d.event) {
+    const i = all.findIndex(a => !a.past && a.w <= d.event.date && d.event.date < _plAddDays(a.w, 7));
+    if (i >= 0) {
+      const ex = left + (i + 1) * slot - 1, lbl = narrow ? 'A' : 'A · ' + (d.event.name || 'Event');
+      const w = Math.min(lbl.length * 6.4 + 16, W - left);
+      s += '<line x1="' + ex + '" x2="' + ex + '" y1="' + (top - 22) + '" y2="' + (top + ch) + '" style="stroke:var(--text)" opacity=".5"/>' +
+           '<rect x="' + (ex - w) + '" y="' + (top - 26) + '" width="' + w + '" height="20" rx="10" style="fill:var(--text)"/>' +
+           '<text x="' + (ex - w / 2) + '" y="' + (top - 12) + '" text-anchor="middle" style="fill:var(--bg);font-weight:600">' + _plEsc(lbl) + '</text>';
+    }
+  }
+  // maanden
+  let lastM = -1;
+  all.forEach((a, i) => { const [, m, dd] = a.w.split('-').map(Number);
+    if (m !== lastM && dd <= 7) { lastM = m; if (Math.abs(i - ti) >= (narrow ? 2 : 1)) s += '<text x="' + (left + i * slot + 2) + '" y="' + (H - 6) + '">' + PL_MON[m - 1] + '</text>'; } });
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.setAttribute('height', H);
+  svg.innerHTML = s;
+}
+function _plAddDays(iso, n) { return new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
 
 // ── Week Planning ─────────────────────────────────────────────────────────────
 function getWeekDates(offset=0) {
@@ -1589,6 +1778,7 @@ async function saveGoals() {
   const b = document.getElementById('btnGoals');
   b.textContent='✓ Opgeslagen'; b.className='btn btn-success mt-3';
   setTimeout(()=>{b.textContent='Doelen opslaan';b.className='btn btn-primary mt-3';},2000);
+  if (currentTab === 'planning') renderPlanningTab();
 }
 
 function toggleWcDay(btn) {
@@ -1601,6 +1791,7 @@ async function saveWeekCapacity() {
   const preferredDays = Array.from(document.querySelectorAll('.pf-day-toggle.active')).map(el => el.dataset.day);
   await saveDataPartial({ settings: { ...(S.data.settings||{}), weekCapacity: { hours, strengthSessions, preferredDays } } });
   showSaved('btnWc', 'Weekcapaciteit opslaan', 'btn btn-primary mt-3');
+  if (currentTab === 'planning') renderPlanningTab();
 }
 
 async function saveSettings() {
@@ -1862,6 +2053,7 @@ function showTab(name, btn) {
   if (name === 'activiteiten') renderActivitiesTab();
   if (name === 'instellingen') renderSourcesStatus();
   if (name === 'week') renderWeekGrid();
+  if (name === 'planning') renderPlanningTab();
   if (name !== 'analyse') {
     _coachReturnContext = null;
   } else {
@@ -5356,7 +5548,7 @@ Hoeveel vermogen of snelheid je levert per hartslagslag; hoger is beter en wijst
   training_mode: `<strong>Trainingsdoel</strong>
 Bepaalt het schema dat de planner genereert. Automatisch laat de planner kiezen op basis van CTL, TSB en een eventueel event; de overige modi (FTP-opbouw, VO2max-piek, vetverbranding, basisuithoudingsvermogen, onderhoud, evenementvoorbereiding) sturen elk de wekelijkse TSS-doelen, de intensiteitsverdeling en de prioriteit van sessietypes anders aan.`,
   weekly_patterns: `<strong>Vaste wekelijkse patronen</strong>
-Vaste beschikbaarheidsmomenten die de planner structureel meeneemt bij het genereren van elk weekplan. Ze verschillen van de beschikbaarheidstoggle op de Week-tab: patronen zijn permanent en gelden elke week, een toggle is eenmalig voor die ene week.`,
+Vaste momenten die je elke week hebt, zoals een clubrit of een krachtdag. Op dit moment leest alleen de AI-coach ze; de weekplanner neemt ze nog niet mee. Dat komt met de gestructureerde vaste sessies (PROGRESS M4b)`,
 };
 
 function initInfoTooltips() {

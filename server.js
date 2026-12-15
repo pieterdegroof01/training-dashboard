@@ -16,6 +16,7 @@ const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, comp
 const { initSchema, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
+const { addDaysISO, weeklyLoadTotals, resolveModeInfo } = require('./planOverview');
 
 // ── Cache-busted index HTML ───────────────────────────────────────────────────
 const _fss = require('fs');
@@ -3782,6 +3783,57 @@ app.post('/api/goals', async (req, res) => {
     await saveUserFields(user.id, { goals });
     res.json({ ok: true });
   } catch(err) { res.status(500).json({ error: err.message }); }
+});
+
+// ── Planning-tab: read-only overzicht van de macrocyclus (M4) ────────────────
+// Rekent met dezelfde invoer als runWeekplanGeneration (goalsToGoalSet,
+// weekCapacity of slots als urenbudget, athlete params) maar schrijft niets.
+app.get('/api/plan/overview', async (req, res) => {
+  try {
+    const nowMs    = Date.now();
+    const todayISO = new Date(nowMs).toISOString().split('T')[0];
+    const monday   = getMondayOf(todayISO);
+    const sunday   = addDaysISO(monday, 6);
+
+    const user = await getDefaultUser();
+    const [activities, hevyWorkouts, weight, nutrition, sleep, dbSlots] = await Promise.all([
+      getActivitiesLite(user.id),
+      getHevyWorkouts(user.id),
+      getWeightMap(user.id),
+      getNutrition(user.id),
+      getSleep(user.id),
+      getAvailabilitySlots(user.id, monday, sunday),
+    ]);
+    const settings = user.settings || {};
+    const goals    = user.goals    || {};
+    const engineData = { sleep, goals, patterns: user.patterns || [], weekAvailability: user.week_availability || {} };
+    const state = engine.computeFullState(activities, hevyWorkouts, weight, nutrition,
+                                          user.week_plan || {}, settings, engineData);
+
+    const slots = mergeAvailabilityView(dbSlots, user.week_availability || {}, monday, sunday);
+    const capHours = Number(settings.weekCapacity?.hours) > 0 ? Number(settings.weekCapacity.hours) : null;
+    const weeklyHours = capHours ?? slots.reduce((s, sl) => s + sl.minutes, 0) / 60;
+
+    const params  = await getAthleteParams(user.id);
+    const ctl     = state.enduranceMetrics?.ctl ?? 0;
+    const goalSet = goalsToGoalSet(goals, state.currentWeight, nowMs);
+    const macrocycle = buildMacrocycle(goalSet, todayISO, { ctl, weeklyHours, settings }, params, nowMs);
+
+    res.json({
+      today: todayISO,
+      monday,
+      mode: resolveModeInfo(goals, state.currentWeight, nowMs),
+      event: goals.eventDate ? { name: goals.eventName || '', date: goals.eventDate } : null,
+      weightTarget: goals.weightTarget || null,
+      currentWeight: state.currentWeight ?? null,
+      ctl: Math.round(ctl),
+      weeklyHours: Math.round(weeklyHours * 10) / 10,
+      budgetSource: capHours ? 'weekCapacity' : 'availability',
+      cadence: (params && params.masters) || settings.age >= 50 ? 3 : 4,
+      macrocycle,
+      load: weeklyLoadTotals(state.enduranceDailyETL, monday, todayISO, 8),
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ── Week plan generation ──────────────────────────────────────────────────────

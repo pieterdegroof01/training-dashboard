@@ -630,88 +630,130 @@
 
   </div>
 
-  <!-- PLANNING / DOELEN -->
+  <!-- PLANNING / DOELEN (M4: verdict-first, moderne opzet) -->
   <div id="tab-planning" class="section hidden">
+   <div class="pl">
 
-    <div class="pf-greeting">
-      <div class="pf-greeting-eyebrow">RICHTING</div>
-      <h1 class="pf-greeting-title">Doelen<em> &amp; capaciteit</em></h1>
-    </div>
-
-    <div class="card">
-      <div class="card-label">Doel</div>
-      <div class="form-grid">
-        <div class="fg full"><label>Trainingsdoel (bepaalt het schema)<button class="pf-info-btn" data-tip="training_mode" aria-label="Uitleg trainingsdoel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></label>
-          <select id="gMode">
-            <option value="auto">Automatisch (op basis van data)</option>
-            <option value="event">Piek op datum (event)</option>
-            <option value="base">Aerobe basis opbouwen</option>
-            <option value="ftp">FTP / drempel verbeteren</option>
-            <option value="vo2max">VO2max verbeteren</option>
-            <option value="fatloss">Vetverlies met behoud vermogen</option>
-            <option value="maintenance">Onderhoud (weinig tijd)</option>
-          </select>
-        </div>
-        <div class="fg"><label>Eventnaam</label><input type="text" id="event-name-input" placeholder="Bijv. Ronde van Vlaanderen granfondo"></div>
-        <div class="fg"><label>Eventdatum</label><input type="date" id="event-date-input"></div>
-        <div class="fg"><label>Doelgewicht (kg)</label><input type="text" id="gWeight" placeholder="90-92"></div>
-        <div class="fg"><label>Tijdlijn</label><input type="text" id="gTimeline" placeholder="Voor september"></div>
-        <div class="fg full"><label>Primair doel</label><input type="text" id="gPrimary" placeholder="Lichaamscompositie verbeteren, cut naar 90kg"></div>
-        <div class="fg full"><label>Extra context</label><textarea id="gNotes" placeholder="Events, blessures, beperkingen..."></textarea></div>
+    <div class="pl-head">
+      <div>
+        <div class="pl-date" id="plDate">Planning</div>
+        <h1 class="pl-title" id="plTitle">Planning</h1>
+        <div class="pl-sub" id="plSub">Plan laden…</div>
+        <div class="pl-chips" id="plChips"></div>
       </div>
-      <button class="btn btn-primary mt-3" onclick="saveGoals()" id="btnGoals">Doelen opslaan</button>
+      <div class="pf-tile pl-why" id="plWhy">
+        <div class="pf-label">Deze week</div>
+        <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
+      </div>
     </div>
 
-    <div class="card">
-      <div class="card-label">Weekcapaciteit</div>
-      <p style="color:var(--muted);font-size:12px;margin-bottom:10px;line-height:1.6">Basis voor de periodisering: hoeveel tijd en krachtsessies heb je structureel per week, en op welke dagen bij voorkeur?</p>
-      <div class="form-grid">
-        <div class="fg"><label>Trainingsuren per week</label><input type="number" id="wcHours" min="1" max="25" step="0.5" placeholder="10"></div>
-        <div class="fg"><label>Krachtsessies per week</label><input type="number" id="wcStrength" min="0" max="7" placeholder="3"></div>
-        <div class="fg full">
-          <label>Voorkeursdagen</label>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" class="pf-day-toggle" data-day="monday" onclick="toggleWcDay(this)">Ma</button>
-            <button type="button" class="pf-day-toggle" data-day="tuesday" onclick="toggleWcDay(this)">Di</button>
-            <button type="button" class="pf-day-toggle" data-day="wednesday" onclick="toggleWcDay(this)">Wo</button>
-            <button type="button" class="pf-day-toggle" data-day="thursday" onclick="toggleWcDay(this)">Do</button>
-            <button type="button" class="pf-day-toggle" data-day="friday" onclick="toggleWcDay(this)">Vr</button>
-            <button type="button" class="pf-day-toggle" data-day="saturday" onclick="toggleWcDay(this)">Za</button>
-            <button type="button" class="pf-day-toggle" data-day="sunday" onclick="toggleWcDay(this)">Zo</button>
+    <div class="pl-kpis" id="plKpis">
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+    </div>
+
+    <div class="pl-grid">
+      <div class="pl-main">
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Periodisering</h2><span id="plChartSub">doel-TSS per week</span></div>
+          <svg class="pl-chart" id="plChart" role="img" aria-label="Staafgrafiek met gereden weekbelasting en de doel-TSS per week van de macrocyclus"></svg>
+          <div class="pl-legend" id="plLegend"></div>
+          <p class="pl-note">Gereden en doel zijn duurbelasting: fiets en loop, zonder kracht.</p>
+        </section>
+
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Beschikbaarheid</h2><span>standaardweek, voorkeursdagen</span></div>
+          <div class="pl-row"><span>Trainingsuren per week</span><b id="plCapHours">–</b></div>
+          <div class="pl-row"><span>Krachtsessies per week</span><b id="plCapStrength">–</b></div>
+          <div class="pl-days" id="plCapDays"></div>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditCap', this)" aria-expanded="false" aria-controls="plEditCap">Wijzigen</button></div>
+          <div class="pl-edit hidden" id="plEditCap">
+            <div class="form-grid">
+              <div class="fg"><label for="wcHours">Trainingsuren per week</label><input type="number" id="wcHours" min="1" max="25" step="0.5" placeholder="10"></div>
+              <div class="fg"><label for="wcStrength">Krachtsessies per week</label><input type="number" id="wcStrength" min="0" max="7" placeholder="3"></div>
+              <div class="fg full">
+                <label>Voorkeursdagen</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="pf-day-toggle" data-day="monday" onclick="toggleWcDay(this)">Ma</button>
+                  <button type="button" class="pf-day-toggle" data-day="tuesday" onclick="toggleWcDay(this)">Di</button>
+                  <button type="button" class="pf-day-toggle" data-day="wednesday" onclick="toggleWcDay(this)">Wo</button>
+                  <button type="button" class="pf-day-toggle" data-day="thursday" onclick="toggleWcDay(this)">Do</button>
+                  <button type="button" class="pf-day-toggle" data-day="friday" onclick="toggleWcDay(this)">Vr</button>
+                  <button type="button" class="pf-day-toggle" data-day="saturday" onclick="toggleWcDay(this)">Za</button>
+                  <button type="button" class="pf-day-toggle" data-day="sunday" onclick="toggleWcDay(this)">Zo</button>
+                </div>
+              </div>
+            </div>
+            <button class="btn btn-primary mt-3" onclick="saveWeekCapacity()" id="btnWc">Weekcapaciteit opslaan</button>
           </div>
-        </div>
+        </section>
       </div>
-      <button class="btn btn-primary mt-3" onclick="saveWeekCapacity()" id="btnWc">Weekcapaciteit opslaan</button>
-    </div>
 
-    <div class="card">
-      <div class="card-header">
-        <div class="card-label" style="margin:0">Vaste wekelijkse patronen<button class="pf-info-btn" data-tip="weekly_patterns" aria-label="Uitleg wekelijkse patronen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></div>
-        <button class="btn btn-ghost btn-sm" onclick="togglePatternForm()">+ Toevoegen</button>
-      </div>
-      <div id="patternForm" class="hidden" style="background:var(--card2);border-radius:10px;padding:12px;margin-bottom:12px">
-        <div class="form-grid">
-          <div class="fg"><label>Dag</label>
-            <select id="npDay"><option>Maandag</option><option>Dinsdag</option><option>Woensdag</option><option>Donderdag</option><option>Vrijdag</option><option>Zaterdag</option><option>Zondag</option></select>
+      <aside class="pl-rail">
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Doelen</h2><span>waar de planner naartoe werkt</span></div>
+          <div id="plGoals"></div>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditGoals', this)" aria-expanded="false" aria-controls="plEditGoals">Wijzigen</button></div>
+          <div class="pl-edit hidden" id="plEditGoals">
+            <div class="form-grid">
+              <div class="fg full"><label for="gMode">Trainingsdoel (bepaalt het schema)<button class="pf-info-btn" data-tip="training_mode" aria-label="Uitleg trainingsdoel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></label>
+                <select id="gMode">
+                  <option value="auto">Automatisch (op basis van data)</option>
+                  <option value="event">Piek op datum (event)</option>
+                  <option value="base">Aerobe basis opbouwen</option>
+                  <option value="ftp">FTP / drempel verbeteren</option>
+                  <option value="vo2max">VO2max verbeteren</option>
+                  <option value="fatloss">Vetverlies met behoud vermogen</option>
+                  <option value="maintenance">Onderhoud (weinig tijd)</option>
+                </select>
+              </div>
+              <div class="fg full"><label for="event-name-input">Eventnaam</label><input type="text" id="event-name-input" placeholder="Bijv. Ronde van Vlaanderen granfondo"></div>
+              <div class="fg"><label for="event-date-input">Eventdatum</label><input type="date" id="event-date-input"></div>
+              <div class="fg"><label for="gWeight">Doelgewicht (kg)</label><input type="text" id="gWeight" placeholder="Bijv. 91"></div>
+            </div>
+            <button class="btn btn-primary mt-3" onclick="saveGoals()" id="btnGoals">Doelen opslaan</button>
           </div>
-          <div class="fg"><label>Type</label>
-            <select id="npType"><option>Wielrennen (buiten)</option><option>Wielrennen (trainer)</option><option>Hardlopen</option><option>Krachttraining (Push)</option><option>Krachttraining (Pull)</option><option>Krachttraining (Legs)</option><option>Zwemmen</option><option>Overig</option></select>
-          </div>
-          <div class="fg full"><label>Beschrijving</label><input type="text" id="npDesc" placeholder="Bijv. maximale blokken, PPL Pull dag"></div>
-          <div class="fg"><label>Duur (min)</label><input type="number" id="npDur" value="60"></div>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:10px">
-          <button class="btn btn-primary btn-sm" onclick="addPattern()">Toevoegen</button>
-          <button class="btn btn-secondary btn-sm" onclick="togglePatternForm()">Annuleren</button>
-        </div>
-      </div>
-      <div id="patternsList"></div>
-    </div>
+        </section>
 
-    <div class="card">
-      <div class="card-label">Geschiedenis</div>
-      <div id="histSummary"><div style="color:var(--muted);font-size:13px">Sync eerst je volledige history via de Overzicht-tab.</div></div>
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Vaste patronen<button class="pf-info-btn" data-tip="weekly_patterns" aria-label="Uitleg wekelijkse patronen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button></h2><span>nu alleen voor de coach</span></div>
+          <div id="patternsList"></div>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="togglePatternForm()">Patroon toevoegen</button></div>
+          <div id="patternForm" class="pl-edit hidden">
+            <div class="form-grid">
+              <div class="fg"><label for="npDay">Dag</label>
+                <select id="npDay"><option>Maandag</option><option>Dinsdag</option><option>Woensdag</option><option>Donderdag</option><option>Vrijdag</option><option>Zaterdag</option><option>Zondag</option></select>
+              </div>
+              <div class="fg"><label for="npType">Type</label>
+                <select id="npType"><option>Wielrennen (buiten)</option><option>Wielrennen (trainer)</option><option>Hardlopen</option><option>Krachttraining (Push)</option><option>Krachttraining (Pull)</option><option>Krachttraining (Legs)</option><option>Zwemmen</option><option>Overig</option></select>
+              </div>
+              <div class="fg full"><label for="npDesc">Beschrijving</label><input type="text" id="npDesc" placeholder="Bijv. maximale blokken, PPL Pull dag"></div>
+              <div class="fg"><label for="npDur">Duur (min)</label><input type="number" id="npDur" value="60"></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button class="btn btn-primary btn-sm" onclick="addPattern()">Toevoegen</button>
+              <button class="btn btn-secondary btn-sm" onclick="togglePatternForm()">Annuleren</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="pf-tile">
+          <details class="pl-ctx">
+            <summary><span class="pf-tile__title">Context voor de coach</span></summary>
+            <div class="form-grid" style="margin-top:8px">
+              <div class="fg full"><label for="gPrimary">Primair doel</label><input type="text" id="gPrimary" placeholder="Bijv. sterk de klimmen op in de granfondo"></div>
+              <div class="fg full"><label for="gTimeline">Tijdlijn</label><input type="text" id="gTimeline" placeholder="Voor september"></div>
+              <div class="fg full"><label for="gNotes">Extra context</label><textarea id="gNotes" placeholder="Events, blessures, beperkingen..."></textarea></div>
+            </div>
+            <p class="pl-note">Alleen de AI-coach leest deze velden, de planner niet.</p>
+            <button class="btn btn-primary mt-3" onclick="saveGoals()">Context opslaan</button>
+          </details>
+        </section>
+      </aside>
     </div>
+   </div>
   </div>
 
   <!-- INSTELLINGEN -->

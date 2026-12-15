@@ -90,6 +90,9 @@ Regels voor wie dit bestand bijwerkt:
 - [x] U1 Sessie-TSS uit de frontend naar planner.recomputeSessionLoad (UI-audit) (2026-08-10)
 - [ ] C5e AI-planblok multimodaal, leespad: buildPrescriptionBlock filtert op type==='cycling' en meldt een rustdag terwijl er een loop- of krachtsessie gepland staat (H12) (na: C5b)
 - [ ] C5f adjustCurrentWeek, schrijfpad: AI-bijstelling op dag-granulariteit gaat over de urenplafonds van solveWeek heen; legacy-spiegel week_availability vervalt in dezelfde commit (H12) (na: C5b)
+- [ ] C5j Weekgenerator neemt rij 0 van een macrocyclus die steeds op de huidige maandag begint: elke gegenereerde week is base, blokweek 1, nooit herstelweek of taper (M4-ontwerp) (na: -)
+- [ ] C5k buildMacrocycle begrenst het rampdoel niet op het urenbudget: bij 8 u per week loopt de doel-TSS op tot circa 950 in de piek (M4-ontwerp) (na: -)
+- [ ] C5l Fietsplafond rond beendagen heeft twee bronnen, engine computeTrainingPlan (Z2, Z2, Z3) en planner legsZoneCeiling (Z2 tot 48 u); de planner wordt de enige bron (M4-ontwerp) (na: -)
 - [ ] C5d Mid-band-realisatie: mid komt alleen uit otherNonHit-dagen, waardoor het mid-doel onhaalbaar is zodra HIT en de lange duurrit de meeste minuten opeisen (H12) (na: C5b)
 
 ## Sync en uitkomsten: Strava, Hevy, matching, session_outcomes
@@ -175,7 +178,9 @@ Regels voor wie dit bestand bijwerkt:
 - [ ] M1 Overzicht-tab naar components.css en de verdict-first-stijl (na: AD4)
 - [ ] M2 Activiteiten-tab naar components.css (na: AD4)
 - [ ] M3 Week-tab naar components.css (na: AD4)
-- [ ] M4 Planning-tab naar components.css (na: AD4)
+- [x] M4 Planning-tab naar components.css en de verdict-first-stijl in de moderne opzet: kop met gevolgd doel, kerncijfers, periodiseringstijdlijn via GET /api/plan/overview, invoer als samenvatting met Wijzigen (na: AD4) (2026-12-15)
+- [ ] M4b Vaste sessies gestructureerd (dag, modaliteit en split, duur, intensiteit) als bestaande sessies naar solveWeek; het patronenformulier en de PPL-vinkjes gaan erin op (M4-ontwerp) (na: -)
+- [ ] M4c Beschikbaarheid per dag invullen verhuist van de Week-tab naar de Planning-tab (M4-ontwerp) (na: -)
 - [ ] M5 Voortgang-tab naar components.css (na: AD4)
 - [ ] M6 Analyse-tab naar components.css (na: AD4)
 - [ ] M7 Voeding-tab naar components.css (na: AD4)
@@ -234,6 +239,7 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-15 | M4 | Pieter keurde de Planning-mockup goed (https://claude.ai/artifact/Y23ytNNJot3XDkwsyUhFJZ): moderne opzet, kleuren van tokens.css. Gebouwd: GET /api/plan/overview (planOverview.js, read-only, zelfde invoer als de weekgenerator), randloze .pf-tile-primitieven in components.css, --shadow-card en --radius-tile in tokens.css. Niet gebouwd omdat het nieuw werk is: meerdere doelen A/B/C (hoort bij C8, wacht op D1), vaste sessies (M4b), beschikbaarheid per dag (M4c, afstemmen met M3), fietsplafond (C5l). Geschiedenis-maandbalken van de tab gehaald (Pieter); M5 neemt ze op in Voortgang, renderHistSummary blijft. Het vaste doelgewicht 90-92 bij een leeg veld is weg | nieuwe items C5j, C5k, C5l, M4b, M4c, alle (na: -) en zonder ontgrendelingen, dus Nu ongewijzigd. De tab toont nu eerlijk rij 0 van de planner; zolang C5j open staat is dat altijd basis, blokweek 1
 - 2026-12-14 | AD15 | Pieter vond de krimp- en vlieganimatie (FLIP) goedkoop ogen en koos rustig infaden | FLIP-schaling verwijderd; flyToBounds ingekort naar 0,4 s (hover-preview 0,3 s)
 - 2026-12-14 | AD15 | Pieter: verplaatsen van de kaart moet vloeiender voelen | Web Animation zonder vaste eindsprong: bij terugscrollen midden in de vlucht loopt dezelfde animatie vanaf de huidige stand terug; geen veer met doorschot omdat de beweging niet uit een veeggebaar komt; AD15 ontgrendelt niets, Nu ongewijzigd
 - 2026-12-14 | AD14 | Pieter: laadpagina niet op niveau en de kaart verdwijnt zodra je naar de grafieken scrollt | skelet in de vorm van de pagina met .pf-skel (components.css) en PFMark.loop; mini-kaart alleen op desktop als de rail naast de grafieken staat, op de telefoon bewust geen sticky kaart omdat die de grafiek verdringt; AD14 ontgrendelt niets, Nu ongewijzigd
