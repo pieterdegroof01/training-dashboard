@@ -149,3 +149,39 @@ describe('computeMeanMaxCurve', () => {
     assert.strictEqual(last.value, 250);
   });
 });
+
+describe('computeRideAnalysis', () => {
+  // 60 min rijden op ~200 W, met een stop van 3 min na 30 min en een sprint van 800 W.
+  const power = [], hr = [], cad = [];
+  for (let t = 0; t < 3600; t++) {
+    if (t >= 1800 && t < 1980) continue; // stilstand: geen samples
+    const sprint = t >= 2000 && t < 2010;
+    power.push({ t, w: sprint ? 800 : 200 + ((t * 7) % 40) - 20 });
+    if (t % 5 === 0) {
+      const afterStop = t >= 1980 && t < 2040;
+      hr.push({ t, hr: afterStop ? 110 : 140 + Math.round(t / 360) });
+      cad.push({ t, c: t < 900 ? 75 : 92 });
+    }
+  }
+  const res = engine.computeRideAnalysis({ powerTimeline: power, hrTimeline: hr, cadenceTimeline: cad });
+
+  test('assen op percentielen: sprint rekt de vermogensas niet op', () => {
+    assert.ok(res.powerHr.xDomain[1] <= 250, `xmax ${res.powerHr.xDomain[1]}`);
+    assert.ok(res.powerHr.cells.length > 0);
+    assert.ok(res.powerHr.cells.every(c => c.share > 0 && c.share <= 1));
+  });
+  test('EF-verloop in 5-minutenvensters zonder piek na de stop', () => {
+    const efs = res.efCourse.filter(p => p.ef != null).map(p => p.ef);
+    assert.ok(Math.max(...efs) < 1.7, `max EF ${Math.max(...efs)}`);
+    // vensters die over de stop vallen hebben te weinig dekking
+    assert.ok(res.efCourse.some(p => p.ef == null));
+  });
+  test('cadansbanden tellen alleen trappend', () => {
+    const b = Object.fromEntries(res.cadenceBands.map(x => [x.label, x.min]));
+    assert.strictEqual(b['70–80'], 15);
+    assert.strictEqual(b['90–100'], 42);
+  });
+  test('zonder data null', () => {
+    assert.strictEqual(engine.computeRideAnalysis({}), null);
+  });
+});

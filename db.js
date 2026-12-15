@@ -1311,6 +1311,18 @@ async function setCoachProposalStatus(userId, id, status) {
   return rows[0] ? mapCoachMessage(rows[0]) : null;
 }
 
+// Vervangt het hele voorstel (M6c: status plus toepassingsrecord), alleen als
+// de huidige status nog expectedStatus is. Geeft null als iemand voor was.
+async function updateCoachProposal(userId, id, expectedStatus, proposal) {
+  const { rows } = await query(
+    `UPDATE coach_messages SET proposal = $4::jsonb
+      WHERE user_id = $1 AND id = $2 AND proposal IS NOT NULL AND proposal->>'status' = $3
+      RETURNING ${COACH_MSG_COLS}`,
+    [userId, id, expectedStatus, JSON.stringify(proposal)]
+  );
+  return rows[0] ? mapCoachMessage(rows[0]) : null;
+}
+
 async function countWaitlist() {
   const { rows } = await query('SELECT COUNT(*) FROM waitlist', []);
   return parseInt(rows[0].count, 10);
@@ -1403,6 +1415,6 @@ module.exports = {
   upsertMesocycle, getMesocycles, getMesocycleForWeek,
   insertReview, getReviews,
   replaceProjections, getProjections,
-  getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus,
+  getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, updateCoachProposal,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
 };

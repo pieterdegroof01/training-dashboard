@@ -2644,13 +2644,21 @@ function _coProposalHtml(m) {
     return '<div class="co-adj"><span class="co-adj-d">' + d + '</span><div>' + line + (w.reden ? '<small>' + _plEsc(w.reden) + '</small>' : '') + '</div></div>';
   }).join('');
   let foot;
+  const busy = _coChat.deciding === m.id;
+  const err = _coChat.propErr && _coChat.propErr.id === m.id
+    ? '<small class="co-err" role="alert">' + _plEsc(_coChat.propErr.text) + '</small>' : '';
   if (p.status === 'open') {
     foot = '<div class="co-prop-acts">' +
-      '<button type="button" class="pf-btn-soft pf-btn-soft--primary" disabled aria-describedby="coPropNote' + m.id + '">Toepassen</button>' +
-      '<button type="button" class="pf-btn-soft" onclick="decideCoachProposal(' + m.id + ',\'afwijzen\')">Niet doen</button></div>' +
-      '<small id="coPropNote' + m.id + '">Toepassen vanuit het gesprek komt in de volgende stap; dan rekent de planner je week opnieuw door. Tot die tijd pas je dit aan in Week.</small>';
+      '<button type="button" class="pf-btn-soft pf-btn-soft--primary"' + (busy ? ' disabled' : '') + ' onclick="decideCoachProposal(' + m.id + ',\'toepassen\')">' + (busy ? 'Bezig…' : 'Toepassen') + '</button>' +
+      '<button type="button" class="pf-btn-soft"' + (busy ? ' disabled' : '') + ' onclick="decideCoachProposal(' + m.id + ',\'afwijzen\')">Niet doen</button></div>' +
+      '<small>Bij Toepassen bouwt de planner de sessies opnieuw op, met het fietsplafond rond je beentraining. Vaste sessies blijven staan.</small>' + err;
+  } else if (p.status === 'toegepast') {
+    const notes = (p.toepassing?.notities || []).map(n => '<small>' + _plEsc(n) + '</small>').join('');
+    foot = '<div class="co-prop-acts"><span class="pf-chip pf-chip--sm pf-chip--ok">Toegepast</span>' +
+      (p.toepassing ? '<button type="button" class="pf-btn-text"' + (busy ? ' disabled' : '') + ' onclick="decideCoachProposal(' + m.id + ',\'ongedaan\')">Ongedaan maken</button>' : '') +
+      '</div>' + notes + err;
   } else {
-    foot = '<span class="pf-chip pf-chip--sm' + (p.status === 'toegepast' ? ' pf-chip--ok' : '') + '">' + (p.status === 'toegepast' ? 'Toegepast' : 'Niet gedaan') + '</span>';
+    foot = '<span class="pf-chip pf-chip--sm">' + (p.status === 'teruggedraaid' ? 'Ongedaan gemaakt' : 'Niet gedaan') + '</span>';
   }
   return '<div class="co-prop' + (p.status !== 'open' ? ' is-closed' : '') + '">' +
     '<div class="co-prop-h"><b>Voorstel voor je schema</b><span class="pf-chip pf-chip--sm pf-chip--info">' + n + (n === 1 ? ' wijziging' : ' wijzigingen') + '</span></div>' +
@@ -2781,14 +2789,28 @@ function clearCoachQuote() {
 }
 
 async function decideCoachProposal(id, besluit) {
+  if (_coChat.deciding) return;
+  _coChat.deciding = id; _coChat.propErr = null;
+  renderCoachChat();
   try {
     const r = await api('/api/coach/proposal/' + id, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ besluit }),
     });
     if (r.message) _coChat.messages = _coChat.messages.map(m => m.id === id ? r.message : m);
     _coChat.error = null;
+    if (r.weekPlan && S.data) {
+      // Week, Planning en Vandaag lezen S.data en de engine-staat: meteen verversen.
+      S.data.weekPlan = r.weekPlan;
+      if (r.cyclingCeilings) S.data.cyclingCeilings = r.cyclingCeilings;
+      if (S.data.aiInsights) ['vandaag', 'week', 'weekplanning', 'voeding', 'activiteiten', 'integratie', 'trends', 'voorspelling'].forEach(k => delete S.data.aiInsights[k]);
+      Promise.allSettled([loadUserData(), loadFullState(), loadAvailabilitySlots()]).then(() => {
+        if (typeof renderWeekGrid === 'function') renderWeekGrid();
+      });
+    }
   } catch (e) {
-    _coChat.error = e.message;
+    _coChat.propErr = { id, text: e.message };
+  } finally {
+    _coChat.deciding = null;
   }
   renderCoachChat();
 }
@@ -3134,7 +3156,7 @@ function toggleMealEdit(open) {
 const HELP_TEXTS = {
   overview: { title: 'Vandaag — Help', content: `<strong>Readiness score (0–100)</strong><br>Samengesteld uit TSB, ACWR, monotony, voedingsstatus en krachtstatus.<br><br><strong>ATL</strong> — Acute Training Load: gemiddelde belasting afgelopen 7 dagen.<br><strong>CTL</strong> — Chronic Training Load: gemiddelde belasting afgelopen 42 dagen.<br><strong>TSB</strong> — Training Stress Balance: CTL − ATL. Positief = uitgerust, negatief = vermoeid.<br><strong>ACWR</strong> — Acute:Chronic Workload Ratio. Boven 1.5 = verhoogd blessurerisico.<br><strong>Monotony</strong> — Maat voor trainingsafwisseling. Boven 2.0 = te eentonig.` },
   week: { title: 'Week — Help', content: `<strong>Weekplanning</strong><br>Plan trainingen door op de + knoppen te klikken.<br><br><strong>Sessietypen</strong><br>🏋️ Gym — kracht (Push / Pull / Legs / Full Body)<br>🚴 Wielrennen — duur of intervaltraining<br>🏃 Hardlopen — easy run of intervallen<br>✏️ Overig — zwemmen, yoga, etc.<br><br>Gebruik de pijlen om naar andere weken te navigeren.` },
-  activiteiten: { title: 'Activiteiten — Help', content: `<strong>Filter</strong><br>Gebruik de filterknopen om activiteiten te filteren:<br>• <strong>Alles</strong> — Strava-activiteiten én Hevy gym workouts<br>• <strong>Fietsen</strong> — alleen wielrenactiviteiten (buiten + trainer)<br>• <strong>Lopen</strong> — alleen hardloopactiviteiten<br>• <strong>Gym</strong> — alleen Hevy workouts met progressie-analyse<br><br><strong>Progressie-analyse</strong><br>Toont 1RM-trend per oefening via Epley-formule (minimaal 2 sessies nodig).` },
+  activiteiten: { title: 'Activiteiten — Help', content: `<strong>Logboek</strong><br>Al je Strava-activiteiten en Hevy-workouts samen, per week gegroepeerd. Zoek op naam en filter op sport en periode.<br><br><strong>Belasting per sessie</strong><br>Het getal rechts is de duurbelasting die de engine voor die sessie rekent, met de bron eronder: vermogen, hartslag, rTSS of schatting. Kracht krijgt geen getal, omdat krachtbelasting niet optelt bij duurbelasting.<br><br><strong>Plan-chip</strong><br>Bij een sessie die de planner gekoppeld heeft staat de score van 1 tot 10: groen vanaf 8, geel van 5 tot 8, rood onder 5. Grijs is een sessie op een geplande dag die niet in het plan stond. Plan tegenover gedaan per week staat op Week.` },
   nutrition: { title: 'Voeding — Help', content: `<strong>Je dag per maaltijd</strong><br>Ontbijt, tussendoor, lunch en voor het slapen log je hier met een product en een hoeveelheid. Kcal en macro's volgen uit het product en zijn niet met de hand aan te passen. Het diner plan en log je in je kookboek; dat komt hier alleen-lezen binnen.<br><br><strong>Kerncijfers</strong><br>Volle balk: gegeten. Lichte balk: gepland. Streep: je doel uit Doelen (eiwit 2,0 g/kg, vet 25 %, koolhydraten de rest).<br><br><strong>Verloop</strong><br>Calorieën en eiwit per dag over 14 tot 60 dagen. Tik op een dag en open hem om de maaltijden te zien of aan te vullen.` },
   analyse: { title: 'Coach — Help', content: `<strong>AI Coach</strong><br>Genereert gepersonaliseerd trainingsadvies op basis van al je data.<br><br><strong>Wat wordt meegenomen</strong><br>• Trainingsgeschiedenis (Strava)<br>• Gym workouts (Hevy)<br>• Voeding en gewicht<br>• Doelen en weekpatronen<br>• Literatuur (wetenschappelijke context)<br><br><strong>Tip</strong><br>Voeg een notitie toe voor specifieke vragen of aanvullingen (blessures, afwijkingen).` },
   planning: { title: 'Doelen — Help', content: `<strong>Doelen instellen</strong><br>Stel je primaire trainingsdoel in. Dit wordt meegenomen in de AI-analyse.<br><br><strong>Velden</strong><br>• Primair doel — wat wil je bereiken?<br>• Doelgewicht — streefgewicht in kg<br>• Tijdlijn — wanneer bereikt?<br>• Extra context — blessures, events, beperkingen<br><br><strong>Vaste sessies</strong><br>Wekelijks terugkerende trainingen; de weekplanner plant eromheen.` },
@@ -3154,16 +3176,39 @@ function closeHelp(e) {
   document.getElementById('helpOverlay').classList.add('hidden');
 }
 
-// ── Activiteiten-tab (strikte uitvoeringspagina) ──────────────────────────────
+// ── Activiteiten-tab (M2): logboek ────────────────────────────────────────────
+// Puur logboek: plan tegenover gedaan staat op Week. Alle belastingcijfers komen
+// van de server (etl en tssSource per activiteit, enduranceMetrics, load-series);
+// hier wordt alleen opgeteld en opgemaakt.
 let currentActivityFilter = 'alles';
 let activityWindowDays = 21; // 0 = alles
+let activitySearch = '';
+let _acLimit = 60;
+let _acLoadSeries;     // undefined = nog niet geladen, null = mislukt
+let _acChartObs = null;
+let _acWeeks = [];
+const AC_SPORT = { bike: ['Fiets', '--accent2'], run: ['Lopen', '--chart-hr'], gym: ['Kracht', '--chart-cad'] };
+const AC_LINK_TYPES = new Set(['Ride', 'VirtualRide', 'Run', 'TrailRun']);
+const AC_SRC = { power: 'vermogen', power_unverified: 'vermogen, onbevestigd', hr: 'hartslag', rtss: 'rTSS', fallback: 'schatting' };
+
 function setActivityWindow(days) {
   activityWindowDays = days;
-  document.querySelectorAll('#actWindowSeg .pf-win-btn').forEach(b => {
-    b.classList.toggle('active', Number(b.dataset.days) === days);
-  });
+  _acLimit = 60;
+  document.querySelectorAll('#actWindowSeg .vg-seg').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.days) === days)));
   renderActivityFeed();
 }
+function filterActivities(type) {
+  currentActivityFilter = type;
+  _acLimit = 60;
+  document.querySelectorAll('#acSportSeg .vg-seg').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sport === type)));
+  renderActivityFeed();
+}
+function setActivitySearch(q) {
+  activitySearch = q;
+  _acLimit = 60;
+  renderActivityFeed();
+}
+function showMoreActivities() { _acLimit += 100; renderActivityFeed(); }
 
 function _last7Cut() { return Date.now() - 7 * 86400000; }
 function _hevyDurMin(w) {
@@ -3176,19 +3221,19 @@ function _hevyDurMin(w) {
 function _hevySetCount(w) {
   return (w.exercises || []).reduce((n, e) => n + (e.sets || []).filter(s => s.reps != null).length, 0);
 }
+const _acIsRide = a => a.type === 'Ride' || a.type === 'VirtualRide';
+const _acIsRun = a => a.type === 'Run' || a.type === 'TrailRun';
+const _acNorm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const _acNl = (v, dec = 0) => Number(v).toFixed(dec).replace('.', ',');
+const _acDur = sec => { if (!sec) return '–'; const m = Math.round(sec / 60), h = Math.floor(m / 60); return h ? h + 'u' + String(m % 60).padStart(2, '0') : m + ' min'; };
 
 const PF_SPORT_ICONS = {
-  bike: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>',
-  run:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/></svg>',
-  gym:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></svg>',
+  bike: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>',
+  run:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/></svg>',
+  gym:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></svg>',
 };
-function _sportIcon(type, kind) {
-  if (kind === 'gym') return PF_SPORT_ICONS.gym;
-  if (type === 'Run' || type === 'TrailRun') return PF_SPORT_ICONS.run;
-  return PF_SPORT_ICONS.bike;
-}
 
-// 90-dagen-best badge: afgeleid uit dezelfde /api/state/mmp-curve aggregatie als Trends
+// 90-dagen-best: dezelfde /api/state/mmp-curve aggregatie als Voortgang
 function _nearestSample(arr, targetDur) {
   if (!arr || !arr.length) return null;
   let best = null, bestDiff = Infinity;
@@ -3199,21 +3244,26 @@ function _nearestSample(arr, targetDur) {
   }
   return (best && bestDiff <= Math.max(2, targetDur * 0.15)) ? best : null;
 }
-function buildMmpBadgeMap(curve) {
-  const map = {};
-  if (!curve) return map;
-  const targets = [{ s: 1200, l: '20-min' }, { s: 300, l: '5-min' }, { s: 60, l: '1-min' }, { s: 5, l: '5-sec' }];
+// Per duur de houder van de beste waarde over 90 dagen (recent én 31-90 d).
+function buildMmpBests(curve) {
+  if (!curve) return [];
+  const targets = [{ s: 1200, l: '20 min' }, { s: 300, l: '5 min' }, { s: 60, l: '1 min' }, { s: 5, l: '5 sec' }];
+  const out = [];
   for (const t of targets) {
     const r = _nearestSample(curve.recent, t.s);
     const p = _nearestSample(curve.previous, t.s);
     let holder = null, w = 0;
     if (r) { holder = r.activityId; w = r.watts; }
     if (p && p.watts > w) { holder = p.activityId; w = p.watts; }
-    if (holder != null && w > 0) {
-      const key = String(holder);
-      const cur = map[key];
-      if (!cur || t.s > cur.rank) map[key] = { label: t.l, watts: Math.round(w), rank: t.s };
-    }
+    if (holder != null && w > 0) out.push({ id: String(holder), label: t.l, watts: Math.round(w), rank: t.s });
+  }
+  return out;
+}
+function buildMmpBadgeMap(curve) {
+  const map = {};
+  for (const b of buildMmpBests(curve)) {
+    const cur = map[b.id];
+    if (!cur || b.rank > cur.rank) map[b.id] = b;
   }
   return map;
 }
@@ -3222,12 +3272,44 @@ async function ensureMmpCurve() {
   S._mmpBadgeMap = null; // 'in behandeling', voorkomt dubbele fetch
   try {
     const d = await api('/api/state/mmp-curve');
+    S._mmpBests = buildMmpBests(d);
     S._mmpBadgeMap = buildMmpBadgeMap(d);
   } catch (e) {
+    S._mmpBests = [];
     S._mmpBadgeMap = {};
   }
 }
+async function _acEnsureLoadSeries() {
+  if (_acLoadSeries !== undefined) return;
+  _acLoadSeries = null;
+  try { _acLoadSeries = (await api('/api/state/load-series?days=100')).series || []; }
+  catch (e) { _acLoadSeries = []; }
+}
 
+// Plan-koppeling uit het weekplan: score bij een gekoppelde sessie, 'unplanned'
+// voor een sessie op een dag waarvoor de planner iets had, anders niets.
+function _acPlanIndex() {
+  const wp = S.data?.weekPlan || {};
+  const act = {}, wo = {}, unpl = new Set(), planned = new Set();
+  for (const [date, sessions] of Object.entries(wp)) {
+    for (const s of sessions || []) {
+      if (s.unplanned) { if (s.stravaId != null) unpl.add(String(s.stravaId)); continue; }
+      planned.add(date);
+      if (s.missed || s.completionScore == null) continue;
+      if (s.matchedActivityId != null) act[String(s.matchedActivityId)] = s.completionScore;
+      if (s.matchedWorkoutId != null) wo[String(s.matchedWorkoutId)] = s.completionScore;
+    }
+  }
+  return { act, wo, unpl, planned };
+}
+function _acPlanChip(score) {
+  if (score === undefined) return '';
+  if (score === 'unplanned') return '<span class="pf-chip pf-chip--sm">Ongepland</span>';
+  const tone = score >= 8 ? 'ok' : score >= 5 ? 'warn' : 'bad';
+  return '<span class="pf-chip pf-chip--sm pf-chip--' + tone + '">Plan ' + _acNl(score, 1) + '</span>';
+}
+
+function _acSportOf(item) { return item.kind === 'gym' ? 'gym' : _acIsRun(item.a) ? 'run' : 'bike'; }
 function _unifiedFeed() {
   const items = [];
   (S.recentActs || []).forEach(a => items.push({ kind: 'strava', date: a.start_date, a }));
@@ -3236,60 +3318,69 @@ function _unifiedFeed() {
   return items;
 }
 function _filterFeed(items, type) {
-  if (type === 'fietsen') return items.filter(i => i.kind === 'strava' && (i.a.type === 'Ride' || i.a.type === 'VirtualRide'));
-  if (type === 'lopen')   return items.filter(i => i.kind === 'strava' && (i.a.type === 'Run' || i.a.type === 'TrailRun'));
+  if (type === 'fietsen') return items.filter(i => i.kind === 'strava' && _acIsRide(i.a));
+  if (type === 'lopen')   return items.filter(i => i.kind === 'strava' && _acIsRun(i.a));
   if (type === 'gym')     return items.filter(i => i.kind === 'gym');
   return items;
 }
+// ISO-week: maandag in lokale tijd als sleutel
+function _acMonday(d) {
+  const x = new Date(d); x.setHours(0, 0, 0, 0);
+  x.setDate(x.getDate() - (x.getDay() + 6) % 7);
+  return x;
+}
+function _acIsoWeek(mon) {
+  const t = new Date(mon); t.setDate(t.getDate() + 3);
+  const jan4 = new Date(t.getFullYear(), 0, 4);
+  return 1 + Math.round(((t - jan4) / 86400000 - 3 + (jan4.getDay() + 6) % 7) / 7);
+}
+const _acKey = d => { const m = _acMonday(d); return m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(m.getDate()).padStart(2, '0'); };
+const _acDayMon = d => d.getDate() + ' ' + PL_MON[d.getMonth()];
+const _acDurSec = item => item.kind === 'gym' ? (_hevyDurMin(item.w) || 0) * 60 : (item.a.moving_time || 0);
 
-function feedRow(item) {
+function feedRow(item, plan) {
   const badgeMap = S._mmpBadgeMap || {};
-  let icon, name, dateStr, primary, secondary = '', clickAttr = '', badge = '';
+  const sport = _acSportOf(item);
+  const col = AC_SPORT[sport][1];
+  let name, href = null, meta, cols, chip;
+  const when = new Date(item.date);
+  const dateStr = fmtD(item.date) + ' · ' + when.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  const dim = v => v === '–' ? ' is-dim' : '';
   if (item.kind === 'gym') {
     const w = item.w;
-    icon = _sportIcon(null, 'gym');
     name = w.name || 'Workout';
-    dateStr = fmtD(w.start_time);
+    if (w.id) href = '/workout/' + encodeURIComponent(w.id);
     const sets = _hevySetCount(w);
+    meta = dateStr + (sets ? ' · ' + sets + ' sets' : '');
     const dur = _hevyDurMin(w);
-    primary = sets ? `${sets} sets` : '–';
-    secondary = dur ? `${dur} min` : '';
-    if (w.id) clickAttr = `onclick="navigateToWorkout('${w.id}')"`;
+    chip = plan.wo[String(w.id)] ?? (plan.planned.has(String(w.start_time).slice(0, 10)) ? 'unplanned' : undefined);
+    cols = [[dur ? _acDur(dur * 60) : '–', 'duur', 1], ['–', 'afstand', 1], ['–', 'gem.', 1], ['–', 'geen TSS', 0]];
   } else {
     const a = item.a;
-    const isCyc = a.type === 'Ride' || a.type === 'VirtualRide';
-    const isRun = a.type === 'Run' || a.type === 'TrailRun';
-    icon = _sportIcon(a.type, 'strava');
     name = a.name || 'Activiteit';
-    dateStr = fmtD(a.start_date);
-    primary = a.distance > 0 ? `${(a.distance / 1000).toFixed(1)} km` : fmtT(a.moving_time);
-    const bits = [];
-    if (a.distance > 0) bits.push(fmtT(a.moving_time));
-    if (isCyc && a.average_watts) bits.push(`${Math.round(a.average_watts)}W`);
-    if (isRun && a.distance > 0 && a.moving_time) {
+    if (AC_LINK_TYPES.has(a.type)) href = '/activity/' + a.id;
+    const run = _acIsRun(a), ride = _acIsRide(a);
+    let p = '–';
+    if (ride && a.average_watts) p = Math.round(a.average_watts) + ' W';
+    if (run && a.distance > 0 && a.moving_time) {
       const sec = a.moving_time / (a.distance / 1000);
-      bits.push(`${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}/km`);
+      p = Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0') + ' /km';
     }
-    secondary = bits.join(' · ');
-    const _CLICK = new Set(['Ride', 'VirtualRide', 'Run', 'TrailRun']);
-    if (_CLICK.has(a.type)) clickAttr = `onclick="navigateToActivity(${a.id})" data-strava-id="${a.id}"`;
-    if (isCyc) {
-      const b = badgeMap[String(a.id)];
-      if (b) badge = `<div class="pf-feed-badge">★ beste ${b.label} · 90d</div>`;
-    }
+    const b = ride ? badgeMap[String(a.id)] : null;
+    meta = dateStr + (b ? '<span class="ac-best"> · beste ' + b.label + '</span>' : '');
+    const d = String(a.start_date).slice(0, 10);
+    chip = plan.act[String(a.id)] ?? ((plan.unpl.has(String(a.id)) || ((ride || run) && plan.planned.has(d))) ? 'unplanned' : undefined);
+    cols = [[_acDur(a.moving_time), 'duur', 1], [a.distance > 0 ? _acNl(a.distance / 1000, 1) + ' km' : '–', 'afstand', 1],
+            [p, run ? 'tempo' : 'gem.', 1], [a.etl != null ? String(a.etl) : '–', a.etl != null ? (AC_SRC[a.tssSource] || 'TSS') : 'TSS', 0]];
   }
-  return `<div class="pf-feed-row${clickAttr ? ' clickable' : ''}" ${clickAttr}>     <div class="pf-feed-icon">${icon}</div>     <div class="pf-feed-main"><div class="pf-feed-name">${name}</div><div class="pf-feed-date">${dateStr}</div>${badge}</div>     <div class="pf-feed-right"><div class="pf-feed-primary">${primary}</div>${secondary ? `<div class="pf-feed-secondary">${secondary}</div>` : ''}</div>
+  const tag = href ? 'a' : 'div';
+  return '<' + tag + ' class="ac-row"' + (href ? ' href="' + href + '"' : '') + '>' +
+    '<span class="ac-ico" style="color:var(' + col + ');background:color-mix(in srgb,var(' + col + ') 12%,transparent)">' + PF_SPORT_ICONS[sport] + '</span>' +
+    '<span class="ac-main"><b>' + _plEsc(name) + '</b><span class="ac-meta">' + meta + _acPlanChip(chip) + '</span></span>' +
+    '<span class="ac-cols">' + cols.map(([v, l, x]) => '<span class="' + (x ? 'ac-x' : 'ac-tss') + dim(v) + '">' + v + '<small>' + l + '</small></span>').join('') + '</span>' +
+    '</' + tag + '>';
+}
 
-  </div>`;
-}
-function filterActivities(type) {
-  currentActivityFilter = type;
-  ['alles', 'fietsen', 'lopen', 'gym'].forEach(t => {
-    const btn = document.getElementById('filter' + t.charAt(0).toUpperCase() + t.slice(1));
-    if (btn) btn.className = 'pf-pill' + (t === type ? ' active' : '');
-  });
-  renderActivityFeed();
-}
 function renderActivityFeed() {
   const el = document.getElementById('allActs');
   if (!el) return;
@@ -3298,83 +3389,174 @@ function renderActivityFeed() {
     const cutoff = Date.now() - activityWindowDays * 86400000;
     items = items.filter(i => new Date(i.date).getTime() >= cutoff);
   }
-  el.innerHTML = items.length
-    ? items.map(feedRow).join('')
-    : '<div class="empty"><div class="empty-text">Geen activiteiten in dit venster</div></div>';
+  const q = _acNorm(activitySearch.trim());
+  if (q) items = items.filter(i => _acNorm(i.kind === 'gym' ? i.w.name : i.a.name).includes(q));
+  if (!items.length) {
+    el.innerHTML = '<div class="pl-empty">' + (q ? 'Geen activiteiten met "' + _plEsc(activitySearch.trim()) + '" in deze periode' : 'Geen activiteiten in deze periode') + '</div>';
+    return;
+  }
+  const plan = _acPlanIndex();
+  // weektotalen over de hele gefilterde set, ook voorbij de toonlimiet
+  const tot = {};
+  items.forEach(i => { const k = _acKey(i.date); (tot[k] ??= { n: 0, sec: 0 }); tot[k].n++; tot[k].sec += _acDurSec(i); });
+  let html = '', lastKey = null;
+  items.slice(0, _acLimit).forEach(i => {
+    const k = _acKey(i.date);
+    if (k !== lastKey) {
+      lastKey = k;
+      const mon = _acMonday(i.date), sun = new Date(mon); sun.setDate(sun.getDate() + 6);
+      html += '<div class="ac-wk" id="ac-wk-' + k + '"><b>Week ' + _acIsoWeek(mon) + ' · ' + _acDayMon(mon) + ' tot ' + _acDayMon(sun) + '</b><span>' +
+        tot[k].n + (tot[k].n === 1 ? ' sessie' : ' sessies') + ' · ' + _acDur(tot[k].sec) + '</span></div>';
+    }
+    html += feedRow(i, plan);
+  });
+  if (items.length > _acLimit) html += '<div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="showMoreActivities()">Meer tonen (' + (items.length - _acLimit) + ' over)</button></div>';
+  el.innerHTML = html;
 }
 
+// Kop en kerncijfers: laatste zeven dagen. Belasting is duurbelasting uit de engine
+// (enduranceMetrics.weeklyLoad, dezelfde reeks als ACWR en TSB), zonder kracht.
+// Uitleg-tooltip (U12): term uit glossary.js, de waarde komt uit engine.js
+const _acTerm = (key, lbl, val) => '<button type="button" class="pf-term" data-term="' + key + '" data-term-value="' + val + '" aria-expanded="false">' + lbl + '</button> ' + val;
 function renderActKpis() {
   const cut = _last7Cut();
   const acts = (S.recentActs || []).filter(a => new Date(a.start_date).getTime() >= cut);
   const gym = (S.hevyWorkouts || []).filter(w => new Date(w.start_time).getTime() >= cut);
-  const distM = acts.reduce((s, a) => s + (a.distance || 0), 0);
-  let timeSec = acts.reduce((s, a) => s + (a.moving_time || 0), 0);
-  gym.forEach(w => { const d = _hevyDurMin(w); if (d) timeSec += d * 60; });
-  // Belasting (TSS) 7d uit deterministische dagelijkse ETL — niet uit losse activiteiten geschat
-  let tss = null;
-  const etl = S.fullState?.dailyETL;
-  if (etl) {
-    tss = 0;
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(); d.setDate(d.getDate() - i);
-      const k = d.toISOString().split('T')[0];
-      if (etl[k] != null) tss += etl[k];
-    }
-    tss = Math.round(tss);
+  const em = S.fullState?.enduranceMetrics || S.fullState?.metrics || null;
+  const rides = acts.filter(_acIsRide), runs = acts.filter(_acIsRun);
+  const sum = (arr, f) => arr.reduce((t, x) => t + (f(x) || 0), 0);
+  const n = acts.length + gym.length;
+  const words = ['Geen', 'Eén', 'Twee', 'Drie', 'Vier', 'Vijf', 'Zes', 'Zeven', 'Acht', 'Negen', 'Tien'];
+  const dayNames = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+  const now = new Date();
+  const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerHTML = v; };
+  setTxt('acDate', 'Activiteiten · ' + dayNames[now.getDay()] + ' ' + now.getDate() + ' ' + PL_MON[now.getMonth()] + ' ' + now.getFullYear());
+  setTxt('acTitle', (words[n] || n) + (n === 1 ? ' sessie' : ' sessies') + ' in zeven dagen');
+  let sub = 'Strava en Hevy samen, de laatste zeven dagen.';
+  if (em && em.acwr) {
+    sub = em.acwr > 1.3 ? 'Je belasting ligt <b>boven je chronische niveau</b>.'
+      : em.acwr < 0.8 ? 'Je belasting ligt <b>onder je chronische niveau</b>.'
+      : 'Je belasting ligt <b>in lijn met je chronische niveau</b>.';
   }
-  const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-  setTxt('actKpiDist', (distM / 1000).toFixed(1) + ' km');
-  setTxt('actKpiTime', fmtT(timeSec));
-  setTxt('actKpiLoad', tss != null ? tss : '–');
-  setTxt('actKpiSessions', acts.length + gym.length);
+  setTxt('acSub', sub);
+  const tile = (sw, lbl, val, unit, s) => '<div class="pf-tile"><span class="pf-label">' + sw + lbl + '</span><div class="pf-tile__value">' + val +
+    (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + s + '</span></div>';
+  const dot = c => '<i class="ac-sw" style="background:var(' + c + ')"></i>';
+  const dur = sec => { const m = Math.round(sec / 60); return m < 60 ? [m, 'min'] : [Math.floor(m / 60) + 'u' + String(m % 60).padStart(2, '0'), '']; };
+  const [rv, ru] = dur(sum(rides, a => a.moving_time));
+  const [gv, gu] = dur(sum(gym, w => (_hevyDurMin(w) || 0) * 60));
+  const [nv, nu] = dur(sum(runs, a => a.moving_time));
+  const km = arr => _acNl(sum(arr, a => a.distance) / 1000, 0) + ' km';
+  document.getElementById('acKpis').innerHTML = [
+    tile('<i class="ac-sw ac-sw--ln"></i>', 'Belasting 7 dagen', em && em.weeklyLoad != null ? em.weeklyLoad : '–', em && em.weeklyLoad != null ? 'TSS' : '',
+      em ? _acTerm('acwr', 'ACWR', _acNl(em.acwr || 0, 2)) + ' · ' + _acTerm('tsb', 'TSB', (em.tsb < 0 ? '−' : '') + _acNl(Math.abs(em.tsb || 0), 1)) + ' · duur, zonder kracht' : 'nog niet berekend'),
+    tile(dot(AC_SPORT.bike[1]), 'Fiets', rides.length ? rv : '–', rides.length ? ru : '', rides.length + (rides.length === 1 ? ' rit' : ' ritten') + (rides.length ? ' · ' + km(rides) : '')),
+    tile(dot(AC_SPORT.gym[1]), 'Kracht', gym.length ? gv : '–', gym.length ? gu : '', gym.length + (gym.length === 1 ? ' sessie' : ' sessies') + (gym.length ? ' · ' + sum(gym, _hevySetCount) + ' sets' : '')),
+    tile(dot(AC_SPORT.run[1]), 'Lopen', runs.length ? nv : '–', runs.length ? nu : '', runs.length + (runs.length === 1 ? ' loop' : ' lopen') + (runs.length ? ' · ' + _acNl(sum(runs, a => a.distance) / 1000, 1) + ' km' : '')),
+  ].join('');
 }
 
-function renderSportSplit() {
-  const el = document.getElementById('actSportSplit');
-  if (!el) return;
-  const cut = _last7Cut();
-  const acts = (S.recentActs || []).filter(a => new Date(a.start_date).getTime() >= cut);
-  const gym = (S.hevyWorkouts || []).filter(w => new Date(w.start_time).getTime() >= cut);
-  let cyc = 0, run = 0, gy = 0;
-  acts.forEach(a => {
-    if (a.type === 'Ride' || a.type === 'VirtualRide') cyc += a.moving_time || 0;
-    else if (a.type === 'Run' || a.type === 'TrailRun') run += a.moving_time || 0;
+// Volume per week: uren per sport (Strava en Hevy) en de duurbelasting per week
+// uit /api/state/load-series, dezelfde reeks als Planning.
+function _acBuildWeeks() {
+  const thisMon = _acMonday(new Date());
+  const weeks = [];
+  for (let i = 12; i >= 0; i--) { const m = new Date(thisMon); m.setDate(m.getDate() - 7 * i); weeks.push({ mon: m, key: _acKey(m), bike: 0, run: 0, gym: 0, load: null }); }
+  const byKey = Object.fromEntries(weeks.map(w => [w.key, w]));
+  _unifiedFeed().forEach(i => {
+    const w = byKey[_acKey(i.date)];
+    if (!w) return;
+    if (i.kind === 'strava' && !_acIsRide(i.a) && !_acIsRun(i.a)) return;
+    w[_acSportOf(i)] += _acDurSec(i) / 3600;
   });
-  gym.forEach(w => { const d = _hevyDurMin(w); gy += (d ? d * 60 : 0); });
-  const total = cyc + run + gy;
-  if (!total) { el.innerHTML = '<div style="color:var(--muted);font-size:13px">Geen activiteiten in de afgelopen 7 dagen.</div>'; return; }
-  const rows = [
-    { name: 'Fietsen', sec: cyc, color: 'var(--accent)' },
-    { name: 'Gym', sec: gy, color: 'var(--purple)' },
-    { name: 'Lopen', sec: run, color: 'var(--green)' },
-  ].filter(r => r.sec > 0);
-  el.innerHTML = rows.map(r => {
-    const pct = Math.round(r.sec / total * 100);
-    return `<div class="pf-bar-row"><div class="pf-bar-head"><span class="pf-bar-name">${r.name}<span class="pf-bar-sub">${fmtT(r.sec)}</span></span><span class="pf-bar-pct">${pct}%</span></div><div class="pf-bar-track"><div class="pf-bar-fill" style="width:${pct}%;background:${r.color}"></div></div></div>`;
-  }).join('');
+  if (_acLoadSeries && _acLoadSeries.length) {
+    _acLoadSeries.forEach(p => { const w = byKey[_acKey(p.date + 'T12:00:00')]; if (w) w.load = (w.load || 0) + (p.load || 0); });
+    weeks.forEach(w => { if (w.load != null) w.load = Math.round(w.load); });
+  }
+  return weeks;
+}
+function drawActivityChart(svg) {
+  if (!svg || !svg.clientWidth) return;
+  const W = svg.clientWidth, narrow = W < 520, H = narrow ? 200 : 260;
+  const top = 18, bot = 24, left = 30, right = 36, ch = H - top - bot;
+  const d = _acWeeks.slice(-(narrow ? 9 : 13)), n = d.length;
+  if (!n) { svg.innerHTML = ''; return; }
+  const slot = (W - left - right) / n, bw = Math.max(6, slot * (narrow ? 0.6 : 0.5));
+  const rawH = Math.max(1, ...d.map(w => w.bike + w.run + w.gym));
+  const stepH = rawH > 12 ? 5 : rawH > 6 ? 4 : 2, maxH = Math.ceil(rawH / stepH) * stepH;
+  const loads = d.map(w => w.load).filter(v => v != null);
+  const rawL = Math.max(1, ...loads), stepL = rawL > 800 ? 500 : rawL > 300 ? 250 : 100, maxL = Math.ceil(rawL / stepL) * stepL;
+  const y = v => top + ch - (v / maxH) * ch, yl = v => top + ch - (v / maxL) * ch, x = i => left + i * slot + (slot - bw) / 2;
+  const fmtH = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + 'u' + String(m % 60).padStart(2, '0'); };
+  let s = '';
+  for (let g = stepH; g <= maxH; g += stepH)
+    s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + y(g) + '" y2="' + y(g) + '" style="stroke:var(--divider)" stroke-dasharray="2 4"/><text x="' + (left - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + ' u</text>';
+  s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + (top + ch) + '" y2="' + (top + ch) + '" style="stroke:var(--divider)"/>';
+  d.forEach((w, i) => {
+    const now = i === n - 1;
+    let acc = 0;
+    s += '<g class="ac-bar" tabindex="0" role="button" data-wk="' + w.key + '" aria-label="Week van ' + _acDayMon(w.mon) + ' in het logboek tonen"><title>Week van ' + _acDayMon(w.mon) + ': fiets ' + fmtH(w.bike) + ', kracht ' + fmtH(w.gym) + ', lopen ' + fmtH(w.run) +
+      (w.load != null ? ', belasting ' + w.load + ' TSS' : '') + (now ? ' (lopende week)' : '') + '</title>';
+    s += '<rect x="' + (left + i * slot) + '" y="' + top + '" width="' + slot + '" height="' + ch + '" fill="transparent"/>';
+    [['bike', w.bike], ['gym', w.gym], ['run', w.run]].forEach(([k, v], j) => {
+      if (!v) return;
+      const y0 = y(acc), y1 = y(acc + v); acc += v;
+      s += '<rect x="' + x(i) + '" y="' + (y1 + 1) + '" width="' + bw + '" height="' + Math.max(1, y0 - y1 - 1) + '" rx="' + (j === 0 ? 3 : 2) + '" style="fill:var(' + AC_SPORT[k][1] + ')" opacity="' + (now ? 0.55 : 1) + '"/>';
+    });
+    s += '</g>';
+    if (i % (narrow ? 2 : 1) === (n - 1) % (narrow ? 2 : 1) || now)
+      s += '<text x="' + (x(i) + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle"' + (now ? ' style="fill:var(--text);font-weight:700"' : '') + '>' + (now ? 'nu' : _acDayMon(w.mon)) + '</text>';
+  });
+  const pts = d.map((w, i) => w.load == null ? null : [x(i) + bw / 2, yl(w.load)]).filter(Boolean);
+  if (pts.length > 1) s += '<polyline fill="none" style="stroke:var(--text)" stroke-width="1.5" stroke-linejoin="round" opacity=".55" points="' + pts.map(p => p.join(',')).join(' ') + '"/>';
+  pts.forEach(p => { s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="2.5" style="fill:var(--surface);stroke:var(--text)" stroke-width="1.5" opacity=".7" pointer-events="none"/>'; });
+  if (loads.length) for (let g = stepL; g <= maxL; g += stepL) s += '<text x="' + (W - right + 6) + '" y="' + (yl(g) + 4) + '">' + g + '</text>';
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.setAttribute('height', H);
+  svg.innerHTML = s;
+}
+function _acJumpToWeek(key) {
+  const ageDays = (Date.now() - new Date(key + 'T00:00:00').getTime()) / 86400000;
+  if (activityWindowDays > 0 && ageDays > activityWindowDays - 7) setActivityWindow(ageDays > 83 ? 0 : 90);
+  let el = document.getElementById('ac-wk-' + key);
+  while (!el && document.querySelector('#allActs .pf-btn-soft')) { _acLimit += 100; renderActivityFeed(); el = document.getElementById('ac-wk-' + key); }
+  if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+function renderActivityChart() {
+  const svg = document.getElementById('acChart');
+  if (!svg) return;
+  _acWeeks = _acBuildWeeks();
+  drawActivityChart(svg);
+  if (!_acChartObs) {
+    _acChartObs = new ResizeObserver(() => drawActivityChart(svg));
+    _acChartObs.observe(svg);
+    const go = e => { const g = e.target.closest('.ac-bar'); if (g) _acJumpToWeek(g.dataset.wk); };
+    svg.addEventListener('click', go);
+    svg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
+  }
 }
 
-function renderActIntensity() {
-  const el = document.getElementById('actIntensity');
-  if (!el) return;
-  const z = S.fullState?.currentZoneModel;
-  if (!z || !z.totalMin) { el.innerHTML = '<div style="color:var(--muted);font-size:13px">Nog geen fiets- of looptraining deze week.</div>'; return; }
-  const segs = [
-    { name: 'Laag (Z1–Z2)', pct: z.lowPct, min: z.lowMin, color: 'var(--accent)' },
-    { name: 'Midden (Z3)', pct: z.midPct, min: z.midMin, color: 'var(--yellow)' },
-    { name: 'Hoog (Z4–Z5)', pct: z.highPct, min: z.highMin, color: 'var(--red)' },
-  ].filter(s => s.pct > 0);
-  const bar = segs.map(s => `<span style="width:${s.pct}%;background:${s.color}"></span>`).join('');
-  const legend = segs.map(s => `<div class="pf-seg-item"><span class="pf-seg-dot" style="background:${s.color}"></span>${s.name} · <strong style="color:var(--text)">${s.pct}%</strong> <span style="opacity:.7">(${s.min}m)</span></div>`).join('');
-  el.innerHTML = `<div class="pf-seg">${bar}</div><div class="pf-seg-legend">${legend}</div>`;
+function renderActivityBests() {
+  const el = document.getElementById('acBest');
+  if (!el || S._mmpBadgeMap === null || S._mmpBadgeMap === undefined) return;
+  const bests = S._mmpBests || [];
+  if (!bests.length) { el.innerHTML = '<div class="pl-empty">Nog geen vermogensdata in de laatste 90 dagen.</div>'; return; }
+  const byId = Object.fromEntries((S.recentActs || []).map(a => [String(a.id), a]));
+  el.innerHTML = bests.map(b => {
+    const a = byId[b.id];
+    const inner = '<span class="ac-best-d">' + b.label + '</span><span><b>' + _plEsc(a?.name || 'Rit') + '</b><small>' + (a ? fmtD(a.start_date) : '') + '</small></span>' +
+      '<span class="ac-best-w">' + b.watts + '<small>watt</small></span>';
+    return a ? '<a class="ac-best-row" href="/activity/' + a.id + '">' + inner + '</a>' : '<div class="ac-best-row">' + inner + '</div>';
+  }).join('');
 }
 
 function renderActivitiesTab() {
   renderActKpis();
-  renderSportSplit();
-  renderActIntensity();
   renderActivityFeed();
-  ensureMmpCurve().then(() => renderActivityFeed());
+  renderActivityChart();
+  renderActivityBests();
+  ensureMmpCurve().then(() => { renderActivityFeed(); renderActivityBests(); });
+  _acEnsureLoadSeries().then(renderActivityChart);
 }
 
 

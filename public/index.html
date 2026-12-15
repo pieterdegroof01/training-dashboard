@@ -264,62 +264,68 @@
 
   </div>
 
-  <!-- ACTIVITEITEN (strikte uitvoeringspagina — Strava + Hevy samengevoegd) -->
+  <!-- ACTIVITEITEN (M2): logboek in de moderne opzet, kop/kerncijfers/grid/rail via .pl-* -->
   <div id="tab-activiteiten" class="section hidden">
-<div class="pf-greeting">
-  <div class="pf-greeting-eyebrow">Laatste 7 dagen · Strava + Hevy</div>
-  <h1 class="pf-greeting-title">Activiteiten<em> · in vorm</em></h1>
-</div>
+   <div class="pl ac" id="acRoot">
 
-<div class="pf-act-filters">
-  <button id="filterAlles" class="pf-pill active" onclick="filterActivities('alles')">Alles</button>
-  <button id="filterFietsen" class="pf-pill" onclick="filterActivities('fietsen')">Fietsen</button>
-  <button id="filterLopen" class="pf-pill" onclick="filterActivities('lopen')">Lopen</button>
-  <button id="filterGym" class="pf-pill" onclick="filterActivities('gym')">Gym</button>
-</div>
-
-<div class="stats-grid-4">
-  <div class="stat"><div class="stat-lbl">Afstand</div><div class="stat-val" id="actKpiDist">–</div><div class="stat-sub">7 dagen</div></div>
-  <div class="stat"><div class="stat-lbl">Tijd</div><div class="stat-val" id="actKpiTime">–</div><div class="stat-sub">totaal</div></div>
-  <div class="stat"><div class="stat-lbl">Belasting</div><div class="stat-val c-blue" id="actKpiLoad">–</div><div class="stat-sub">TSS · 7d</div></div>
-  <div class="stat"><div class="stat-lbl">Sessies</div><div class="stat-val" id="actKpiSessions">–</div><div class="stat-sub">7 dagen</div></div>
-</div>
-
-<div class="pf-two-col">
-  <div class="card">
-    <div class="card-label">Verdeling sporten · 7d</div>
-    <div id="actSportSplit"><div class="insight-loading">Laden...</div></div>
-  </div>
-  <div class="card">
-    <div class="card-label">Intensiteit deze week · gereden</div>
-    <div id="actIntensity"><div class="insight-loading">Laden...</div></div>
-  </div>
-</div>
-
-<div class="card">
-  <div class="card-header" style="margin-bottom:6px">
-    <div class="card-label" style="margin:0">Activiteiten</div>
-    <div class="pf-win-seg" id="actWindowSeg">
-      <button class="pf-win-btn active" data-days="21" onclick="setActivityWindow(21)">21d</button>
-      <button class="pf-win-btn" data-days="90" onclick="setActivityWindow(90)">90d</button>
-      <button class="pf-win-btn" data-days="0" onclick="setActivityWindow(0)">Alles</button>
+    <div class="pl-head">
+      <div>
+        <div class="pl-date" id="acDate">Activiteiten</div>
+        <h1 class="pl-title" id="acTitle">Activiteiten</h1>
+        <div class="pl-sub" id="acSub">Activiteiten laden…</div>
+      </div>
+      <div class="pf-tile pl-why ac-why">
+        <div class="pf-label">Coach</div>
+        <div class="ac-why-text" id="insight-text-activiteiten"><span class="pf-skel" style="height:18px;width:90%"></span></div>
+        <small><span id="insight-meta-activiteiten"></span><span class="ac-why-sep"> · </span><button type="button" class="pf-btn-text ac-why-btn" onclick="loadInsight('activiteiten',true)">Opnieuw analyseren</button></small>
+      </div>
     </div>
-  </div>
-  <div id="allActs"><div style="color:var(--muted);font-size:13px;padding:16px 0">Laden...</div></div>
-</div>
 
-<!-- AI: ACTIVITEITEN -->
-<div class="insight-card">
-  <div class="insight-header">
-    <div class="insight-label">🤖 Activiteitenanalyse</div>
-    <div style="display:flex;align-items:center;gap:8px">
-      <span class="insight-meta" id="insight-meta-activiteiten"></span>
-      <button class="btn btn-ghost btn-sm" onclick="loadInsight('activiteiten',true)" style="font-size:11px;padding:3px 9px">↻</button>
+    <div class="pl-kpis" id="acKpis">
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
     </div>
-  </div>
-  <div class="insight-text" id="insight-text-activiteiten"><div class="insight-loading">AI-inzicht laden...</div></div>
-</div>
 
+    <div class="pl-grid">
+      <div class="pl-main">
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Volume per week</h2><span>uren per sport en duurbelasting, laatste 12 weken</span></div>
+          <svg class="pl-chart" id="acChart" role="img" aria-label="Gestapelde staafgrafiek: uren per sport per week, met de duurbelasting als lijn"></svg>
+          <p class="pl-note">De kleuren en de lijn volgen de tegels hierboven. Klik een week om het logboek daarheen te laten springen.</p>
+        </section>
+
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Logboek</h2><span>Strava en Hevy samen</span></div>
+          <div class="ac-tools">
+            <label class="ac-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="acSearch" aria-label="Zoek op naam" placeholder="Zoek op naam" autocomplete="off" oninput="setActivitySearch(this.value)"></label>
+            <div class="vg-segs vg-segs--sm" role="group" aria-label="Sport" id="acSportSeg">
+              <button type="button" class="vg-seg" data-sport="alles" aria-pressed="true" onclick="filterActivities('alles')">Alles</button>
+              <button type="button" class="vg-seg" data-sport="fietsen" aria-pressed="false" onclick="filterActivities('fietsen')">Fietsen</button>
+              <button type="button" class="vg-seg" data-sport="lopen" aria-pressed="false" onclick="filterActivities('lopen')">Lopen</button>
+              <button type="button" class="vg-seg" data-sport="gym" aria-pressed="false" onclick="filterActivities('gym')">Kracht</button>
+            </div>
+            <div class="vg-segs vg-segs--sm" role="group" aria-label="Periode" id="actWindowSeg">
+              <button type="button" class="vg-seg" data-days="21" aria-pressed="true" onclick="setActivityWindow(21)">21 d</button>
+              <button type="button" class="vg-seg" data-days="90" aria-pressed="false" onclick="setActivityWindow(90)">90 d</button>
+              <button type="button" class="vg-seg" data-days="0" aria-pressed="false" onclick="setActivityWindow(0)">Alles</button>
+            </div>
+          </div>
+          <div id="allActs" aria-live="polite"><div class="pl-empty">Laden…</div></div>
+          <p class="pl-note">Belasting per sessie met de bron eronder. Kracht krijgt geen getal, omdat krachtbelasting fysiologisch niet optelt bij duurbelasting. De plan-score staat alleen bij sessies die de planner gekoppeld heeft.</p>
+        </section>
+      </div>
+
+      <aside class="pl-rail">
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Beste waarden</h2><span>laatste 90 dagen</span></div>
+          <div id="acBest"><span class="pf-skel" style="height:120px"></span></div>
+        </section>
+      </aside>
+    </div>
+
+   </div>
   </div>
 
   <!-- VOEDING (M7): dag per maaltijd, waarden alleen uit product maal hoeveelheid -->

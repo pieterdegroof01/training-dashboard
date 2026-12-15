@@ -9,8 +9,8 @@
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 0;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-tile);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 
@@ -40,7 +40,7 @@
   min-height: 22px;
 }
 
-.value { overflow-wrap: anywhere; }
+.value { overflow-wrap: anywhere; font-weight: 700; letter-spacing: -1.4px; }
 
 .typeValue {
   font-size: 26px;

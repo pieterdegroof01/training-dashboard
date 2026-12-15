@@ -3580,6 +3580,147 @@ function strengthContextForActivity(hevyWorkouts, activityStartIso) {
   };
 }
 
+// ── Fietsanalyse voor de detailpagina: vermogen tegen hartslag, EF-verloop, cadans ──
+// Alles op een raster van 5 s. Gaten (stilstand, geen samples) blijven gaten.
+const RA_STEP = 5;
+
+function _bucket5(timeline, key, { positiveOnly = false } = {}) {
+  const m = new Map();
+  for (const p of timeline || []) {
+    const v = p?.[key];
+    if (!Number.isFinite(p?.t) || !Number.isFinite(v)) continue;
+    if (positiveOnly && !(v > 0)) continue;
+    const b = Math.floor(p.t / RA_STEP);
+    const cur = m.get(b) || { s: 0, n: 0 };
+    cur.s += v; cur.n++;
+    m.set(b, cur);
+  }
+  const out = new Map();
+  for (const [b, { s, n }] of m) out.set(b, s / n);
+  return out;
+}
+
+function _pct(sorted, q) {
+  if (!sorted.length) return null;
+  const i = Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))));
+  return sorted[i];
+}
+
+function _niceStep(range, target) {
+  const raw = range / target;
+  for (const s of [5, 10, 20, 25, 50, 100]) if (raw <= s) return s;
+  return 100;
+}
+
+// Vermogen tegen hartslag als dichtheid (30 s gemiddelden, alleen trappend),
+// assen op P2–P98 zodat sprints en stilstand de schaal niet oprekken, met de
+// mediane hartslag per vermogensband als trendlijn.
+function _powerHrDensity(pw, hr) {
+  const WIN = 30 / RA_STEP;
+  const keys = [...pw.keys()].sort((a, b) => a - b);
+  const pts = [];
+  for (let i = WIN - 1; i < keys.length; i++) {
+    const k0 = keys[i - WIN + 1], k1 = keys[i];
+    if (k1 - k0 !== WIN - 1) continue;           // gat in het venster
+    let sw = 0, sh = 0, pedal = 0, ok = true;
+    for (let k = k0; k <= k1; k++) {
+      const h = hr.get(k);
+      if (!(h > 0)) { ok = false; break; }
+      const w = pw.get(k);
+      sw += w; sh += h; if (w > 0) pedal++;
+    }
+    if (!ok || pedal < WIN / 2) continue;
+    pts.push([sw / WIN, sh / WIN]);
+  }
+  if (pts.length < 60) return null;
+  const xs = pts.map(p => p[0]).sort((a, b) => a - b);
+  const ys = pts.map(p => p[1]).sort((a, b) => a - b);
+  const x0 = Math.floor(_pct(xs, 0.02) / 10) * 10, x1 = Math.ceil(_pct(xs, 0.98) / 10) * 10;
+  const y0 = Math.floor(_pct(ys, 0.02) / 5) * 5, y1 = Math.ceil(_pct(ys, 0.98) / 5) * 5;
+  if (!(x1 > x0) || !(y1 > y0)) return null;
+  const NX = 24, NY = 16;
+  const grid = new Map();
+  let inside = 0;
+  for (const [x, y] of pts) {
+    if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    const ix = Math.min(NX - 1, Math.floor((x - x0) / (x1 - x0) * NX));
+    const iy = Math.min(NY - 1, Math.floor((y - y0) / (y1 - y0) * NY));
+    const key = ix * NY + iy;
+    grid.set(key, (grid.get(key) || 0) + 1);
+    inside++;
+  }
+  const maxN = Math.max(...grid.values());
+  const cells = [...grid].map(([key, n]) => ({ ix: Math.floor(key / NY), iy: key % NY, share: Math.round(n / maxN * 1000) / 1000 }));
+  const band = _niceStep(x1 - x0, 8);
+  const minN = Math.max(12, Math.round(pts.length * 0.02));
+  const trend = [];
+  for (let b = x0; b < x1; b += band) {
+    const hs = pts.filter(([x]) => x >= b && x < b + band).map(p => p[1]).sort((a, c) => a - c);
+    if (hs.length >= minN) trend.push({ w: b + band / 2, hr: Math.round(_pct(hs, 0.5)) });
+  }
+  return {
+    xDomain: [x0, x1], yDomain: [y0, y1], nx: NX, ny: NY, cells,
+    trend: trend.length >= 2 ? trend : null,
+    outsidePct: Math.round((1 - inside / pts.length) * 100),
+  };
+}
+
+// EF (gem. vermogen / gem. hartslag, dezelfde definitie als de aerobe koppeling)
+// in vensters van 5 min, elke minuut een punt. Een venster telt alleen bij
+// minstens 80% dekking; zo geeft een korte stop met lage hartslag geen piek.
+function _efCourse(pw, hr) {
+  const WIN = 300 / RA_STEP, STEP = 60 / RA_STEP;
+  const keys = [...pw.keys()];
+  if (!keys.length) return null;
+  const kMin = Math.min(...keys), kMax = Math.max(...keys);
+  const out = [];
+  for (let s = kMin; s + WIN - 1 <= kMax; s += STEP) {
+    let sw = 0, sh = 0, n = 0;
+    for (let k = s; k < s + WIN; k++) {
+      const w = pw.get(k), h = hr.get(k);
+      if (w == null || !(h > 0)) continue;
+      sw += w; sh += h; n++;
+    }
+    const tMid = (s + WIN / 2) * RA_STEP;
+    out.push({ t: tMid, ef: n >= WIN * 0.8 && sh > 0 ? Math.round(sw / sh * 1000) / 1000 : null });
+  }
+  return out.filter(p => p.ef != null).length >= 5 ? out : null;
+}
+
+const CADENCE_BANDS_RPM = [
+  { label: 'onder 70', lo: 0, hi: 70 },
+  { label: '70–80', lo: 70, hi: 80 },
+  { label: '80–90', lo: 80, hi: 90 },
+  { label: '90–100', lo: 90, hi: 100 },
+  { label: '100 en hoger', lo: 100, hi: Infinity },
+];
+
+// Tijd per cadansband, alleen trappend (cadans > 0).
+function _cadenceBands(cad) {
+  if (cad.size < 12) return null;
+  const mins = CADENCE_BANDS_RPM.map(() => 0);
+  for (const c of cad.values()) {
+    const i = CADENCE_BANDS_RPM.findIndex(b => c >= b.lo && c < b.hi);
+    if (i >= 0) mins[i] += RA_STEP / 60;
+  }
+  const total = mins.reduce((a, b) => a + b, 0);
+  return CADENCE_BANDS_RPM.map((b, i) => ({
+    label: b.label, min: Math.round(mins[i] * 10) / 10, pct: total ? Math.round(mins[i] / total * 100) : 0,
+  }));
+}
+
+function computeRideAnalysis({ powerTimeline, hrTimeline, cadenceTimeline } = {}) {
+  const pw = powerTimeline?.length ? _bucket5(powerTimeline, 'w') : null;
+  const hr = hrTimeline?.length ? _bucket5(hrTimeline, 'hr', { positiveOnly: true }) : null;
+  const cad = cadenceTimeline?.length ? _bucket5(cadenceTimeline, 'c', { positiveOnly: true }) : null;
+  const res = {
+    powerHr: pw && hr ? _powerHrDensity(pw, hr) : null,
+    efCourse: pw && hr ? _efCourse(pw, hr) : null,
+    cadenceBands: cad ? _cadenceBands(cad) : null,
+  };
+  return res.powerHr || res.efCourse || res.cadenceBands ? res : null;
+}
+
 module.exports = {
   computeETLForActivity,
   computeETLForHevyWorkout,
@@ -3615,7 +3756,7 @@ module.exports = {
   computeHrTSS,
   strengthContextForActivity,
   DEFAULT_HR_MAX, HR_ZONE_LTHR_BOUNDS, hrZoneBounds, hrZoneOf, computeRideHrZones,
-  detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve,
+  detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve, computeRideAnalysis,
   activityTrendContext, weekLoadSoFar, adjacentActivities,
   THRESHOLD_PEAKS_VERSION, lthrFor, computeThresholdPeaks, suggestThresholds,
   computeSleepMetrics,

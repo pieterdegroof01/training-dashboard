@@ -22,7 +22,7 @@ export function AdPlanTrack({ planned, durationMin }) {
 
   return (
     <div className={s.track}>
-      <span className="pf-eyebrow">Gepland</span>
+      <span className="pf-label">Gepland</span>
       <div className={s.lane} role="img"
         aria-label={`Gepland: ${planned.title}, ${planMin} minuten${workCount ? `, ${workCount} werkblokken` : ''}; gereden ${Math.round(durationMin || 0)} minuten`}>
         <div className={s.base} style={{ width: pct(planMin) }} />

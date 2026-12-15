@@ -5,7 +5,7 @@
 }
 
 .banner {
-  border: 1px solid var(--border);
+  background: var(--surface2);
   border-radius: 12px;
   padding: 10px 14px;
   display: flex;
@@ -24,8 +24,6 @@
   font-size: 11px;
   font-weight: 600;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .descentValue {
