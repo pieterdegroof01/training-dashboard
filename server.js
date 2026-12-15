@@ -3037,8 +3037,9 @@ app.post('/api/weight/import', upload.single('csvfile'), async (req, res) => {
 async function loadCoachContext() {
   const user = await getDefaultUser();
   const userId = user.id;
-  const [activities, hevyWorkouts, weight, nutrition, sleep] = await Promise.all([
+  const [activities, hevyWorkouts, weight, nutrition, sleep, templatesById] = await Promise.all([
     getActivitiesLite(userId), getHevyWorkouts(userId), getWeightMap(userId), getNutrition(userId), getSleep(userId),
+    getExerciseTemplates(userId),
   ]);
   const settings = user.settings || {};
   const weekPlan = user.week_plan || {};
@@ -3056,7 +3057,7 @@ async function loadCoachContext() {
     lastActivity: lastActivity ? { id: lastActivity.id, type: lastActivity.type, start_date: lastActivity.start_date } : null,
     lastHevyDate, alerts: settings.alerts,
   });
-  return { user, activities, hevyWorkouts, weight, nutrition, settings, weekPlan, state, monday, sunday, today, lastActivity, fp };
+  return { user, activities, hevyWorkouts, templatesById, weight, nutrition, settings, weekPlan, state, monday, sunday, today, lastActivity, fp };
 }
 
 function buildCoachPrompt(ctx, note, athlete) {
@@ -3260,8 +3261,9 @@ function buildCoachChatSystem(ctx, topic, topicFacts, athlete) {
   const dist = coachReport.distributionOverWeeks(state.zoneBreakdown, engine.classifyTrainingModel, 8);
   const adj = coachReport.weekAdjustments(state.adaptivePlan, today, ctx.sunday);
   const end = addDaysISO(today, coachChat.HORIZON_DAYS);
-  const ceilings = engine.cyclingCeilingsForPlan(weekPlan, Object.keys(weekPlan).filter(d => d >= today && d <= end).sort());
-  const ceilingTxt = Object.entries(ceilings).filter(([, c]) => c.maxZone < 5).map(([d, c]) => `${d}: max Z${c.maxZone}`).join(', ');
+  const ceilings = engine.cyclingCeilingsForPlan(weekPlan, { hevyWorkouts: ctx.hevyWorkouts || [], templatesById: ctx.templatesById || {},
+    dates: Object.keys(weekPlan).filter(d => d >= today && d <= end).sort() });
+  const ceilingTxt = Object.entries(ceilings).filter(([, c]) => c.maxZone < 5).map(([d, c]) => `${d}: max Z${c.maxZone} (${c.label})`).join(', ');
   const report = user.ai_insights?.coach_report?.report;
   const opt = state.personalModel?.optimalTSB || { min: -10, max: 5 };
   const dn = new Date(today + 'T12:00:00Z').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
