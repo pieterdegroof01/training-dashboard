@@ -1007,7 +1007,31 @@ function nutritionWindow(nutrition, nowMs = Date.now()) {
   return { windowStart: start, windowEnd: end, entries };
 }
 
-function nutritionSummary(nutrition, weight, nowMs = Date.now()) {
+// PeakForm-macrodoelen per dag uit het zelf ingestelde kcal-doel en de laatste
+// weging (canon: "Macrodoelen bij concurrent training"). Eiwit 2,0 g/kg, vet
+// 25% van kcal, koolhydraten de rest; 4/4/9 kcal per gram, zodat de drie samen
+// op het kcal-doel uitkomen (afronding op hele grammen, hooguit enkele kcal).
+// Los van de dagdoelen in het kookboek: dit zijn de doelen die PeakForm stelt.
+const MACRO_PROTEIN_G_PER_KG = 2.0;
+const MACRO_FAT_PCT = 25;
+
+function macroTargets(targetKcal, weightKg) {
+  const kcal = _num(targetKcal);
+  if (kcal == null || kcal <= 0) return null;
+  const w = _num(weightKg);
+  const fatG = Math.round(kcal * MACRO_FAT_PCT / 100 / 9);
+  const base = { kcal: Math.round(kcal), fatG, fatPct: MACRO_FAT_PCT, proteinGPerKg: MACRO_PROTEIN_G_PER_KG, weightUsed: w };
+  // Zonder weging geen g/kg en dus geen eiwit- en koolhydraatdoel; geen aangenomen gewicht.
+  if (!w || w <= 0) return { ...base, proteinG: null, carbsG: null, carbsGPerKg: null, feasible: null };
+  const proteinG = Math.round(MACRO_PROTEIN_G_PER_KG * w);
+  const restKcal = kcal - proteinG * 4 - fatG * 9;
+  // Eiwit plus vet groter dan het kcal-doel: geen negatief koolhydraatdoel verzinnen.
+  if (restKcal < 0) return { ...base, proteinG, carbsG: 0, carbsGPerKg: 0, feasible: false };
+  const carbsG = Math.round(restKcal / 4);
+  return { ...base, proteinG, carbsG, carbsGPerKg: Math.round(carbsG / w * 10) / 10, feasible: true };
+}
+
+function nutritionSummary(nutrition, weight, nowMs = Date.now(), targetKcal = null) {
   const { windowStart, windowEnd, entries } = nutritionWindow(nutrition, nowMs);
   const wEntries = Object.entries(weight || {})
     .filter(([, v]) => _num(v) != null)
@@ -1018,7 +1042,8 @@ function nutritionSummary(nutrition, weight, nowMs = Date.now()) {
     ...summarizeNutrition(entries, weightUsed),
     weightUsed, weightDate,
     daysLogged: entries.length,
-    windowStart, windowEnd
+    windowStart, windowEnd,
+    macroTargets: macroTargets(targetKcal, weightUsed)
   };
 }
 
@@ -1668,7 +1693,7 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
   const overreaching = detectOverreaching(enduranceMetrics, enduranceMetrics.history, settings);
 
   const recentNutrition = nutritionWindow(nutrition, nowMs).entries;
-  const nutrition7d = nutritionSummary(nutrition, weight, nowMs);
+  const nutrition7d = nutritionSummary(nutrition, weight, nowMs, settings?.targetKcalPerDay);
   const currentWeight = nutrition7d.weightUsed; // null zonder gewichtsinvoer, geen aanname
 
   const personalModel = buildPersonalResponseModel(activities, enduranceMetrics.history, settings);
@@ -2648,6 +2673,7 @@ module.exports = {
   detectPlateau, detectOverreaching,
   readinessScore,
   nutritionSummary,
+  macroTargets,
   buildPersonalResponseModel,
   adaptiveWeekAdjustments,
   computeTrainingPlan,

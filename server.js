@@ -3826,6 +3826,7 @@ app.get('/api/plan/overview', async (req, res) => {
       event: goals.eventDate ? { name: goals.eventName || '', date: goals.eventDate } : null,
       weightTarget: goals.weightTarget || null,
       currentWeight: state.currentWeight ?? null,
+      macroTargets: state.nutritionSummary?.macroTargets ?? null,
       ctl: Math.round(ctl),
       weeklyHours: Math.round(weeklyHours * 10) / 10,
       budgetSource: capHours ? 'weekCapacity' : 'availability',

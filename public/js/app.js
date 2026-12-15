@@ -116,6 +116,7 @@ async function loadUserData() {
       if (el) el.value = hz[i];
     });
     if (document.getElementById('sWeightLoss')) document.getElementById('sWeightLoss').value = cfg.targetWeightLossPerWeek||'';
+    if (document.getElementById('gKcal')) document.getElementById('gKcal').value = cfg.targetKcalPerDay||'';
     if (document.getElementById('sDefaultRPE')) document.getElementById('sDefaultRPE').value = cfg.defaultRPE||7.5;
     const al = cfg.alerts||{};
     if (document.getElementById('sTsbWarn')) document.getElementById('sTsbWarn').value = al.tsbWarn ?? -20;
@@ -866,6 +867,13 @@ async function renderPlanningTab() {
     (d.currentWeight != null ? ' · nu ' + String(d.currentWeight).replace('.', ',') : '') + '</b></div>';
   const wlr = S.data?.settings?.targetWeightLossPerWeek;
   if (w && wlr) goals += '<div class="pl-row"><span>Afvaltempo</span><b>' + String(wlr).replace('.', ',') + ' kg per week</b></div>';
+  const mt = d.macroTargets;
+  if (mt) {
+    goals += '<div class="pl-row"><span>Kcal-doel</span><b>' + mt.kcal + ' kcal per dag</b></div>';
+    goals += '<div class="pl-row"><span>Macro\'s</span><b>' + (mt.proteinG != null
+      ? 'eiwit ' + mt.proteinG + ' g · kh ' + mt.carbsG + ' g · vet ' + mt.fatG + ' g' + (mt.feasible === false ? ' · eiwit en vet passen niet binnen het kcal-doel' : '')
+      : 'vet ' + mt.fatG + ' g · eiwit en kh na een weging') + '</b></div>';
+  }
   document.getElementById('plGoals').innerHTML = goals;
 
   // Beschikbaarheid (standaardweek)
@@ -1781,8 +1789,12 @@ async function saveManualNutr() {
 async function saveGoals() {
   const goals = { mode:document.getElementById('gMode').value, primary:document.getElementById('gPrimary').value, weightTarget:document.getElementById('gWeight').value, timeline:document.getElementById('gTimeline').value, notes:document.getElementById('gNotes').value, eventName:document.getElementById('event-name-input').value, eventDate:document.getElementById('event-date-input').value };
   const wl = parseFloat(document.getElementById('sWeightLoss')?.value);
-  const settingsPatch = Number.isFinite(wl) && wl > 0 ? { settings: { ...(S.data.settings || {}), targetWeightLossPerWeek: wl } } : {};
-  await saveDataPartial({ goals, ...settingsPatch });
+  const kc = parseFloat(document.getElementById('gKcal')?.value);
+  const nextSettings = { ...(S.data.settings || {}) };
+  if (Number.isFinite(wl) && wl > 0) nextSettings.targetWeightLossPerWeek = wl;
+  // Leeg veld = geen kcal-doel; dan levert de engine ook geen macrodoelen.
+  nextSettings.targetKcalPerDay = Number.isFinite(kc) && kc > 0 ? Math.round(kc) : null;
+  await saveDataPartial({ goals, settings: nextSettings });
   if (goals.weightTarget) document.getElementById('sWeightSub').textContent = `doel: ${goals.weightTarget}kg`;
   const b = document.getElementById('btnGoals');
   b.textContent='✓ Opgeslagen'; b.className='btn btn-success mt-3';
