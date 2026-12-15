@@ -3176,7 +3176,7 @@ BEREKENDE METRICS — DUURTRAINING (ATL/CTL/TSB exclusief kracht)
 • Intensiteitsverdeling 8 weken: ${dist ? `${dist.lowPct}% laag / ${dist.midPct}% mid / ${dist.highPct}% hoog — ${dist.model}` : 'onvoldoende data'}
 
 BEREKENDE METRICS — KRACHT (apart beoordeeld)
-${sm ? `Volume load deze week ${sm.weeklyLoad} (4w gem. ${sm.avgWeeklyLoad4w}); dagen sinds laatste sessie ${sm.daysSinceLastSession}
+${sm ? `Volume load week tot nu (ma t/m ${sm.weekToDate?.through}) ${sm.weeklyLoad}, dezelfde dagen van de 3 vorige weken gem. ${sm.avgSameDays3w} (${sm.trend}); volle vorige weken gem. ${sm.avgWeeklyLoad4w}, alleen als context, de lopende week is niet af; dagen sinds laatste sessie ${sm.daysSinceLastSession}
 ${Object.entries(sm.muscleGroups).map(([g, v]) => `  ${g}: ${v.weeklyLoad} load · trend ${v.trend} · ${v.daysSinceLastSession === 999 ? 'geen data' : v.daysSinceLastSession + 'd geleden'}`).join('\n')}
 e1RM (Epley): ${sm.e1RMTrends.slice(0, 8).map(e => { const s = e.sessions; return `${e.exercise} ${s[0].e1rm}→${s[s.length - 1].e1rm} kg`; }).join('; ') || 'onvoldoende data'}` : 'Geen Hevy-data.'}
 
@@ -3334,7 +3334,7 @@ BEREKEND DOOR DE ENGINE
 - Plateaus: ${(state.plateaus || []).length ? state.plateaus.map(p => p.domain + (p.exercise ? ' ' + p.exercise : '') + ': ' + p.detail).join('; ') : 'geen'}
 - Verdeling 8 weken: ${dist ? `${dist.lowPct}% laag / ${dist.midPct}% midden / ${dist.highPct}% hoog (${dist.model})` : 'onvoldoende data'}
 - Rolling FTP: ${state.ftpInfo ? state.ftpInfo.ftp + ' W' : 'onbekend'}
-- Kracht: ${sm ? `volume load deze week ${sm.weeklyLoad} (4 wk gem. ${sm.avgWeeklyLoad4w}), ${sm.daysSinceLastSession} dagen sinds laatste sessie` : 'geen Hevy-data'}
+- Kracht: ${sm ? `volume load week tot nu (ma t/m ${sm.weekToDate?.through}) ${sm.weeklyLoad} tegenover gem. ${sm.avgSameDays3w} op dezelfde dagen van de 3 vorige weken (${sm.trend}); vergelijk de lopende week nooit met volle weken. ${sm.daysSinceLastSession} dagen sinds laatste sessie` : 'geen Hevy-data'}
 - Voeding 7 dagen: ${ns.daysLogged ? `${ns.avgKcal} kcal/dag, ${ns.avgProtein} g eiwit (${ns.proteinPerKg ?? '–'} g/kg), ${ns.daysLogged} dagen gelogd` : 'niet gelogd'}
 - Gewicht: ${state.currentWeight ?? 'onbekend'} kg, doel ${goals.weightTarget || 'geen'}
 - Doel: ${goals.primary || 'geen'}${goals.timeline ? ' (' + goals.timeline + ')' : ''}
@@ -4159,7 +4159,9 @@ app.post('/api/insights/:page', async (req, res) => {
         strength: fullState?.strengthMetrics ? {
           daysSinceLastSession: fullState.strengthMetrics.daysSinceLastSession,
           weeklyLoad: fullState.strengthMetrics.weeklyLoad,
-          avgWeeklyLoad4w: fullState.strengthMetrics.avgWeeklyLoad4w,
+          weekToDate: fullState.strengthMetrics.weekToDate,
+          avgSameDays3w: fullState.strengthMetrics.avgSameDays3w,
+          trend: fullState.strengthMetrics.trend,
           muscleGroups: {
             lower_body: fullState.strengthMetrics.muscleGroups?.lower_body ? { daysSinceLastSession: fullState.strengthMetrics.muscleGroups.lower_body.daysSinceLastSession, trend: fullState.strengthMetrics.muscleGroups.lower_body.trend } : null,
             push: fullState.strengthMetrics.muscleGroups?.push ? { daysSinceLastSession: fullState.strengthMetrics.muscleGroups.push.daysSinceLastSession, trend: fullState.strengthMetrics.muscleGroups.push.trend } : null,

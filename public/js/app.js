@@ -1387,9 +1387,7 @@ function renderWeekGrid() {
     const split = [['push', g.push], ['pull', g.pull], ['legs', g.lower_body]]
       .filter(([, v]) => v && v.weeklyLoad > 0)
       .map(([l, v]) => l + ' ' + String(Math.round(v.weeklyLoad / 100) / 10).replace('.', ','));
-    const avg = sm.avgWeeklyLoad4w || 0;
-    const r = avg > 0 ? sm.weeklyLoad / avg : 1;
-    strSub = (split.length ? split.join(' · ') + ' · ' : '') + (r > 1.15 ? 'stijgend' : r < 0.85 ? 'dalend' : 'stabiel') + ' over 4 weken';
+    strSub = (split.length ? split.join(' · ') + ' · ' : '') + (sm.trend || 'stabiel') + ' tegen dezelfde dagen vorige weken';
   }
   document.getElementById('wkKpis').innerHTML = [
     tile(PFTip.term('weekly_tss_target', 'Duurbelasting'), Math.round(doneTSS), 'van ' + Math.round(planTSS) + ' TSS',
