@@ -185,3 +185,4 @@
   box-shadow: 0 0 0 16px var(--bg);
 }
 .miniMap[data-moving] { box-shadow: none; }
+

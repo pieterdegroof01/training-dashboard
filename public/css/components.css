@@ -11,12 +11,14 @@
 }
 
 /* Donkere ankerkaart: één per scherm, voor het oordeel (coach) */
-.pf-card--ink {
+.pf-card--ink,
+.pf-tile.pf-card--ink {
   background: var(--ink-card);
   border-color: var(--ink-card);
   color: var(--ink-card-text);
 }
-.pf-card--ink .pf-eyebrow { color: var(--ink-card-accent); }
+.pf-card--ink .pf-eyebrow,
+.pf-card--ink .pf-label { color: var(--ink-card-accent); }
 
 /* Eyebrow / sectielabel */
 .pf-eyebrow {

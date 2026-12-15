@@ -1,4 +1,5 @@
 import { ConventionDot } from './ConventionDot.jsx'
+import { displayLabel } from '../labels.js'
 import s from './AdKeyMetrics.module.css'
 
 // Vier kerncijfers, elk met een referentie. Bron: knowledge/Scientific Foundation
@@ -13,7 +14,7 @@ function Kpi({ label, value, unit, sub, flag, children }) {
   return (
     <div className="pf-kpi" role="listitem">
       <div className={s.top}>
-        <span className="pf-eyebrow">{label}</span>
+        <span className="pf-label">{label}</span>
         {flag && <span className="pf-chip pf-chip--sm pf-chip--warn">{flag}</span>}
       </div>
       <div className={`pf-kpi__value ${s.value}`}>
@@ -53,6 +54,9 @@ export function AdKeyMetrics({ activity, layout = 'desktop' }) {
   const pace = by('TEMPO')
   const hr = by('GEM. HR')
   const ifD = derived.find((x) => x.l === 'IF')
+  // Decoupling is minder valide bij wisselend vermogen (VI boven 1,10), zie conventie.
+  const viD = kind !== 'run' ? derived.find((x) => x.l === 'VI') : null
+  const viHigh = viD && Number(viD.v) > 1.10
 
   const cards = []
   if (load) {
@@ -91,7 +95,7 @@ export function AdKeyMetrics({ activity, layout = 'desktop' }) {
   if (decoupling) {
     cards.push(
       <Kpi key="dec" label="Aerobe koppeling" value={String(decoupling.pct).replace('.', ',')} unit="%"
-        sub={decoupling.status === 'goed' ? 'stabiel, onder 5% ' : 'drift, boven 5% '}>
+        sub={`${decoupling.status === 'goed' ? 'stabiel, onder 5%' : 'drift, boven 5%'}${viHigh ? `, minder valide bij VI ${nl(viD.v)}` : ''} `}>
         <ConventionDot note={DEC_NOTE} />
       </Kpi>
     )
@@ -120,7 +124,7 @@ export function AdKeyMetrics({ activity, layout = 'desktop' }) {
         <dl className={s.secondary} aria-label="Overige cijfers">
           {rest.map((m) => (
             <div key={m.l} className={s.secItem}>
-              <dt className="pf-eyebrow">{m.l}</dt>
+              <dt className="pf-label">{displayLabel(m.l)}</dt>
               <dd className={s.secValue}>
                 {m.v}{m.u && <span className={s.secUnit}>{m.u}</span>}
                 {m.flag && <span className="pf-chip pf-chip--sm pf-chip--warn">{m.flag}</span>}

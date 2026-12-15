@@ -2278,6 +2278,12 @@ function buildActivityExtras(result, stravaId, activities, settings) {
     // (wind, helling, groep). Daar telt alleen de werkblokdetectie.
     splits: isRun ? engine.computeDistanceSplits(tl, 1, { lthr }) : null,
     hrMeanMax: powerMeasured ? null : engine.computeMeanMaxCurve(result.hrTimeline, 'hr'),
+    // Vermogen tegen hartslag en EF-verloop alleen met gemeten vermogen (canon: geen EF zonder vermogensmeter).
+    rideAnalysis: isRun ? null : engine.computeRideAnalysis({
+      powerTimeline: powerMeasured ? result.powerTimeline : null,
+      hrTimeline: powerMeasured ? result.hrTimeline : null,
+      cadenceTimeline: result.cadenceTimeline,
+    }),
     trend: engine.activityTrendContext(act, activities, settings),
     ...engine.adjacentActivities(act, activities),
   };
