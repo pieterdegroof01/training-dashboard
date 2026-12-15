@@ -203,7 +203,7 @@ app.post('/api/waitlist', async (req, res) => {
     res.json({ ok: true });
   }
 });
-const TAB_ROUTES = ['week', 'activiteiten', 'voeding', 'coach', 'doelen', 'trends', 'instellingen'];
+const TAB_ROUTES = ['week', 'activiteiten', 'voeding', 'coach', 'doelen', 'voortgang', 'trends', 'instellingen'];
 TAB_ROUTES.forEach(slug => {
   app.get('/' + slug, (req, res) => res.type('html').send(INDEX_HTML));
 });
@@ -409,10 +409,15 @@ function buildHistorySummary(activities, settings) {
   activities.forEach(a => {
     const month = a.start_date?.substring(0, 7);
     if (!month) return;
-    if (!monthly[month]) monthly[month] = { count: 0, min: 0, km: 0, watts: [], types: {} };
+    if (!monthly[month]) monthly[month] = { count: 0, min: 0, km: 0, watts: [], types: {}, disc: { fiets: 0, loop: 0, kracht: 0, overig: 0 } };
     const m = monthly[month];
     m.count++;
     m.min += Math.round((a.moving_time || 0) / 60);
+    // Zelfde indeling als het volume per discipline in /api/charts/data.
+    const disc = (a.type === 'Ride' || a.type === 'VirtualRide') ? 'fiets'
+      : (a.type === 'Run' || a.type === 'TrailRun') ? 'loop'
+      : (a.type === 'WeightTraining' || a.type === 'Workout') ? 'kracht' : 'overig';
+    m.disc[disc] += (a.moving_time || 0) / 3600;
     m.km += (a.distance || 0) / 1000;
     m.types[a.type] = (m.types[a.type] || 0) + 1;
     const date = a.start_date?.split('T')[0] || '';
@@ -426,7 +431,8 @@ function buildHistorySummary(activities, settings) {
     totaal_uur: Math.round(m.min / 60 * 10) / 10,
     totaal_km: Math.round(m.km),
     gem_watt: m.watts.length ? Math.round(m.watts.reduce((a, b) => a + b) / m.watts.length) : null,
-    typen: m.types
+    typen: m.types,
+    uur_per_discipline: Object.fromEntries(Object.entries(m.disc).map(([k, v]) => [k, Math.round(v * 10) / 10]))
   }));
 
   const topWatt = activities
@@ -1317,9 +1323,9 @@ app.get('/api/charts/power-trends', async (req, res) => {
       if (d && (minMs === null || d < minMs)) minMs = d;
     }
 
-    // FTP-verloop: wekelijks sampelen van de rolling FTP over een 90-daags venster
-    // (bewust breder dan de systeembrede default van 60 die de PMC/ETL voedt; hier
-    // enkel voor een gladdere trendlijn). rollingFtp levert naast de FTP ook de
+    // FTP-verloop: wekelijks sampelen van de rolling FTP over hetzelfde 60-daagse
+    // venster als ftpInfo en ftpForDate, zodat het laatste punt van de lijn gelijk
+    // is aan de FTP in de kerncijfers (Voortgang, Instellingen). rollingFtp levert naast de FTP ook de
     // bepalende rit (best), zodat de grafiek naar die activiteit kan navigeren.
     // W/kg = FTP gedeeld door het gewicht op (of dichtst bij) de sampledatum,
     // pure lookup met 120-daagse tolerantie, identiek aan het power-profiel-endpoint.
@@ -1339,7 +1345,7 @@ app.get('/api/charts/power-trends', async (req, res) => {
 
     const ftpSeries = [];
     const pushFtp = (dateStr) => {
-      const r = engine.rollingFtp(activities, settings, dateStr, 90);
+      const r = engine.rollingFtp(activities, settings, dateStr, 60);
       const w = weightAt(dateStr);
       const ftpVal = r?.ftp || ftp;
       ftpSeries.push({
@@ -1366,7 +1372,7 @@ app.get('/api/charts/power-trends', async (req, res) => {
     const mmpEntries = activities.map(a => a.mmp).filter(Boolean);
     const cpSeries = [];
     if (minMs !== null && mmpEntries.length) {
-      for (let t = minMs; t <= now; t += 30 * DAY) {
+      const pushCp = (t) => {
         const model = engine.computeCriticalPower(mmpEntries, ftp, { now: t, windowDays: 90 });
         const real = model && model.source !== 'prior';
         cpSeries.push({
@@ -1376,7 +1382,11 @@ app.get('/api/charts/power-trends', async (req, res) => {
           source: model ? model.source : 'none',
           nPoints: model ? model.nPoints : 0,
         });
-      }
+      };
+      let lastT = null;
+      for (let t = minMs; t <= now; t += 30 * DAY) { pushCp(t); lastT = t; }
+      // Laatste punt op vandaag, zodat de actuele CP niet tot 30 dagen oud is.
+      if (lastT !== null && now - lastT >= DAY) pushCp(now);
     }
 
     const _payload = { ftpSeries, cpSeries };
@@ -3237,7 +3247,8 @@ app.get('/api/state/load-series', async (req, res) => {
     const settings = user.settings || {};
     const { enduranceDailyETL } = engine.buildDailyETLSeries(allActivities, hevyWorkouts, settings);
     const m = engine.computeLoadMetrics(enduranceDailyETL);
-    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 180);
+    const days = Math.min(Math.max(parseInt(req.query.days) || 180, 7), 9999);
+    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - days);
     const series = Object.entries(m.history)
       .filter(([d]) => new Date(d) >= cutoff)
       .sort((a, b) => a[0].localeCompare(b[0]))
