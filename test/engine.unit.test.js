@@ -206,6 +206,71 @@ describe('readinessScore', () => {
   });
 });
 
+// ── nutritionSummary ────────────────────────────────────────────────────────
+
+describe('nutritionSummary', () => {
+  const NOW = Date.parse('2026-12-15T10:00:00Z');
+
+  test('venster is 7 kalenderdagen t/m vandaag, niet de laatste 7 invoeren', () => {
+    const nutrition = {
+      '2026-11-01': { kcal: 900, protein: 50 },   // oud: valt buiten het venster
+      '2026-12-08': { kcal: 9999, protein: 999 }, // 8 dagen terug: buiten
+      '2026-12-09': { kcal: 2000, protein: 180 },
+      '2026-12-12': { kcal: 2400, protein: 200 },
+      '2026-12-15': { kcal: 2200, protein: 190, carbs: 250, fat: 70 },
+      '2026-12-16': { kcal: 5000, protein: 500 }, // toekomst: buiten
+    };
+    const ns = engine.nutritionSummary(nutrition, { '2026-12-10': '95' }, NOW);
+    assert.equal(ns.windowStart, '2026-12-09');
+    assert.equal(ns.windowEnd, '2026-12-15');
+    assert.equal(ns.daysLogged, 3);
+    assert.equal(ns.avgKcal, 2200);
+    assert.equal(ns.avgProtein, 190);
+    assert.equal(ns.avgCarbs, 250); // alleen over dagen met carbs
+    assert.equal(ns.avgFat, 70);
+    assert.equal(ns.weightUsed, 95);
+    assert.equal(ns.weightDate, '2026-12-10');
+    assert.equal(ns.proteinPerKg, 2);
+  });
+
+  test('zonder gewicht geen g/kg en geen 100 kg-aanname', () => {
+    const ns = engine.nutritionSummary({ '2026-12-15': { kcal: 2000, protein: 150 } }, {}, NOW);
+    assert.equal(ns.weightUsed, null);
+    assert.equal(ns.weightDate, null);
+    assert.equal(ns.proteinPerKg, null);
+    assert.equal(ns.avgProtein, 150);
+  });
+
+  test('leeg venster levert nulls en daysLogged 0', () => {
+    const ns = engine.nutritionSummary({}, null, NOW);
+    assert.equal(ns.daysLogged, 0);
+    assert.equal(ns.avgKcal, null);
+    assert.equal(ns.avgCarbs, null);
+  });
+
+  test('computeFullState: currentWeight null zonder gewicht, nutritionSummary aanwezig', () => {
+    const st = engine.computeFullState([], [], {}, { '2026-12-14': { kcal: 2100, protein: 170 } }, {}, {}, null, NOW);
+    assert.equal(st.currentWeight, null);
+    assert.equal(st.nutritionSummary.daysLogged, 1);
+    assert.equal(st.nutritionSummary.proteinPerKg, null);
+  });
+
+  test('readiness-voeding: <3 gelogde dagen in het venster blijft neutraal ondanks oude invoer', () => {
+    const nutrition = {
+      '2026-11-01': { kcal: 800, protein: 40 }, '2026-11-02': { kcal: 800, protein: 40 },
+      '2026-11-03': { kcal: 800, protein: 40 }, '2026-12-15': { kcal: 800, protein: 40 },
+    };
+    const st = engine.computeFullState([], [], { '2026-12-10': 95 }, nutrition, {}, {}, null, NOW);
+    assert.equal(st.readiness.breakdown.nutrition, 4); // round(5 × 0.8)
+  });
+
+  test('readiness-voeding: zonder gewicht is de eiwitdeelscore neutraal, niet nul', () => {
+    const days = { '2026-12-13': { kcal: 2500, protein: 100 }, '2026-12-14': { kcal: 2500, protein: 100 }, '2026-12-15': { kcal: 2500, protein: 100 } };
+    const st = engine.computeFullState([], [], {}, days, {}, {}, null, NOW);
+    assert.equal(st.readiness.breakdown.nutrition, 6); // round((2.5 + 5) × 0.8)
+  });
+});
+
 // ── computeMMP / computeMMPFull ─────────────────────────────────────────────
 
 describe('computeMMP', () => {

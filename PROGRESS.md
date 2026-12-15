@@ -73,6 +73,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] R5 ACWR-loopband 0.8-1.3 + single-run-spike-guard t.o.v. langste run 30 dagen (H13) (na: R1) (2026-07-16)
 - [x] R9 computeETLForActivity looptak op computeRunningLoad: rTSS met average_speed als NGP-proxy (H13) (na: R0) (2026-07-16)
 - [x] H10-w4 Dode w^4 NP-proxy som in classifySession verwijderd (H10) (2026-07-10)
+- [x] N1 Voeding in computeFullState: venster 7 kalenderdagen i.p.v. laatste 7 invoeren, geen 100 kg-gewichtsfallback, nutritionSummary geëxposed, canon Readiness Score gelijkgetrokken (Voeding-ontwerp M7) (na: -) (2026-12-15)
 - [ ] R12 De classificatie bestaat dubbel en moet in dezelfde commit mee: classifyWeekModel in app.js voor het geplande weekplan en classifyTrainingModel in engine.js voor de gerealiseerde weken classificeren beide weken met één sessie als volwaardig verdelingsmodel; 353 weken leveren 111 mixed/onbekend en 138 volume-only op, waaronder weken van één sessie; een ondergrens op sessieaantal of minuten die maar op één van beide landt laat de Week-tegel en de Trends-strip uiteenlopen (V1) (na: -)
 - [ ] R10 Ankerhistorisering in één commit, want alle vier verschuiven de historische reeks en delen daarmee één staging-meting van CTL/ATL/TSB: thresholdPaceForDate analoog aan ftpForDate; weightAt (server.js ~1415) promoveren naar weightForDate in engine.js; ftpInfo en settings-FTP harmoniseren; scoreEnduranceSession ankeren op ftpForDate in plaats van op platte settings.ftp. Loop-fallbackhygiëne hoort in dezelfde commit omdat het dezelfde functie is: de platte duurfallback staat op 90/uur (IF 0,95) tegen 50/uur (IF 0,71) bij de fiets (omvat: R11, HC-3, HC-5-ftpInfo) (H13, H-consistentie) (na: R9)
 
@@ -233,6 +234,8 @@ afvinken zou suggereren dat er twee trajecten waren.
 
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
+
+- 2026-12-15 | N1 | zonder weging stond currentWeight op 100 kg, waardoor g/kg en het eiwitdeel van readiness op een verzonnen gewicht draaiden; het venster pakte de laatste 7 invoeren, zodat een maand oude logs een lege week als gevuld lieten scoren | currentWeight is nu null zonder weging (app.js en planner vingen null al af; de coachprompt toont "onbekend"), eiwitdeel neutraal zonder gewicht; de kcal-drempels 1500/1800 zijn in de canon benoemd als plausibiliteitsvloer zonder literatuurbasis, niet aangepast; server.js berekent in de coachprompt (~2978) nog eigen 7-invoergemiddelden, kandidaat om op nutritionSummary over te zetten; N1 ontgrendelt niets, Nu ongewijzigd
 
 - 2026-12-14 | AD15 | Pieter vond de krimp- en vlieganimatie (FLIP) goedkoop ogen en koos rustig infaden | FLIP-schaling verwijderd; flyToBounds ingekort naar 0,4 s (hover-preview 0,3 s)
 - 2026-12-14 | AD15 | Pieter: verplaatsen van de kaart moet vloeiender voelen | Web Animation zonder vaste eindsprong: bij terugscrollen midden in de vlucht loopt dezelfde animatie vanaf de huidige stand terug; geen veer met doorschot omdat de beweging niet uit een veeggebaar komt; AD15 ontgrendelt niets, Nu ongewijzigd

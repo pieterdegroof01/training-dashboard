@@ -969,6 +969,60 @@ function computeSleepMetrics(sleepData) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
+// VOEDING — 7-kalenderdagenvenster en samenvatting
+// ────────────────────────────────────────────────────────────────────────────
+const NUTRITION_WINDOW_DAYS = 7;
+
+function _num(v) {
+  const n = parseFloat(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+// Gemiddelde per gelogde dag, per veld alleen over dagen waarop dat veld is
+// ingevuld: een daglog zonder vet telt niet als 0 g vet.
+function summarizeNutrition(entries, weightKg) {
+  const avg = key => {
+    const vals = entries.map(e => _num(e?.[key])).filter(v => v != null);
+    return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+  };
+  const avgKcal = avg('kcal'), avgProtein = avg('protein');
+  const w = _num(weightKg);
+  return {
+    avgKcal, avgProtein, avgCarbs: avg('carbs'), avgFat: avg('fat'),
+    proteinPerKg: avgProtein != null && w ? Math.round(avgProtein / w * 100) / 100 : null
+  };
+}
+
+// Laatste NUTRITION_WINDOW_DAYS kalenderdagen t/m vandaag (UTC-datumsleutels,
+// zoals de rest van engine.js), niet de laatste N invoeren.
+function nutritionWindow(nutrition, nowMs = Date.now()) {
+  const end = new Date(nowMs).toISOString().split('T')[0];
+  const startD = new Date(end + 'T00:00:00Z');
+  startD.setUTCDate(startD.getUTCDate() - (NUTRITION_WINDOW_DAYS - 1));
+  const start = startD.toISOString().split('T')[0];
+  const entries = Object.entries(nutrition || {})
+    .filter(([d, v]) => d >= start && d <= end && v && (_num(v.kcal) != null || _num(v.protein) != null))
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([, v]) => v);
+  return { windowStart: start, windowEnd: end, entries };
+}
+
+function nutritionSummary(nutrition, weight, nowMs = Date.now()) {
+  const { windowStart, windowEnd, entries } = nutritionWindow(nutrition, nowMs);
+  const wEntries = Object.entries(weight || {})
+    .filter(([, v]) => _num(v) != null)
+    .sort((a, b) => b[0].localeCompare(a[0]));
+  const weightUsed = wEntries[0] ? _num(wEntries[0][1]) : null;
+  const weightDate = wEntries[0] ? wEntries[0][0] : null;
+  return {
+    ...summarizeNutrition(entries, weightUsed),
+    weightUsed, weightDate,
+    daysLogged: entries.length,
+    windowStart, windowEnd
+  };
+}
+
+// ────────────────────────────────────────────────────────────────────────────
 // READINESS SCORE — duurbelasting + krachtherstel + voeding + slaap
 // ────────────────────────────────────────────────────────────────────────────
 function readinessScore(enduranceMetrics, strengthMetrics, recentNutrition, currentWeight, personalModel, settings, sleepMetrics = null) {
@@ -1004,17 +1058,18 @@ function readinessScore(enduranceMetrics, strengthMetrics, recentNutrition, curr
   else if (enduranceMetrics.acwr > 1.25) loadSlopeRaw = 6;
   const loadSlopeScore = Math.round(loadSlopeRaw * 0.8);
 
-  // Voeding (×0.8 → max 8)
+  // Voeding (×0.8 → max 8). Canon §Readiness Score: <3 gelogde dagen of geen
+  // gewicht voor de eiwitdeelscore → neutraal, nooit laag.
   let nutritionRaw = 5;
   if (recentNutrition && recentNutrition.length >= 3) {
-    const avgKcal    = recentNutrition.reduce((s, n) => s + (parseInt(n.kcal) || 0), 0) / recentNutrition.length;
-    const avgProtein = recentNutrition.reduce((s, n) => s + (parseInt(n.protein) || 0), 0) / recentNutrition.length;
-    const proteinPerKg = currentWeight ? avgProtein / currentWeight : 0;
+    const ns = summarizeNutrition(recentNutrition, currentWeight);
     nutritionRaw = 0;
-    if (proteinPerKg >= 2.0) nutritionRaw += 5;
-    else if (proteinPerKg >= 1.6) nutritionRaw += 3;
-    if (avgKcal >= 1800) nutritionRaw += 5;
-    else if (avgKcal >= 1500) nutritionRaw += 3;
+    if (ns.proteinPerKg == null) nutritionRaw += 2.5;
+    else if (ns.proteinPerKg >= 2.0) nutritionRaw += 5;
+    else if (ns.proteinPerKg >= 1.6) nutritionRaw += 3;
+    if (ns.avgKcal == null) nutritionRaw += 2.5;
+    else if (ns.avgKcal >= 1800) nutritionRaw += 5;
+    else if (ns.avgKcal >= 1500) nutritionRaw += 3;
   }
   const nutritionScore = Math.round(nutritionRaw * 0.8);
 
@@ -1600,7 +1655,7 @@ function suggestLTHR(activities) {
 // ────────────────────────────────────────────────────────────────────────────
 // COMPLETE STATE
 // ────────────────────────────────────────────────────────────────────────────
-function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan, settings, data = null) {
+function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan, settings, data = null, nowMs = Date.now()) {
   const { enduranceDailyETL, strengthDailyETL, runningDailyETL, sources } = buildDailyETLSeries(activities, hevyWorkouts, settings);
   const enduranceMetrics = computeLoadMetrics(enduranceDailyETL);
   const strengthMetrics  = computeStrengthMetrics(hevyWorkouts);
@@ -1612,10 +1667,9 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
   const plateaus = detectPlateau(perfTrends, recentLoadSlope >= 0);
   const overreaching = detectOverreaching(enduranceMetrics, enduranceMetrics.history, settings);
 
-  const recentNutrition = Object.entries(nutrition || {})
-    .sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7).map(([, v]) => v);
-  const wEntries = Object.entries(weight || {}).sort((a, b) => b[0].localeCompare(a[0]));
-  const currentWeight = wEntries[0] ? parseFloat(wEntries[0][1]) : 100;
+  const recentNutrition = nutritionWindow(nutrition, nowMs).entries;
+  const nutrition7d = nutritionSummary(nutrition, weight, nowMs);
+  const currentWeight = nutrition7d.weightUsed; // null zonder gewichtsinvoer, geen aanname
 
   const personalModel = buildPersonalResponseModel(activities, enduranceMetrics.history, settings);
 
@@ -1644,6 +1698,7 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
     perfTrends, plateaus, overreaching,
     readiness, personalModel, adaptivePlan,
     currentWeight,
+    nutritionSummary: nutrition7d,
     sleepMetrics,
     aerobicEfficiencyTrend: computeAerobicEfficiencyTrend(activities, settings),
     trainingPlan: computeTrainingPlan(data, { metrics: enduranceMetrics })
@@ -2592,6 +2647,7 @@ module.exports = {
   performanceTrends,
   detectPlateau, detectOverreaching,
   readinessScore,
+  nutritionSummary,
   buildPersonalResponseModel,
   adaptiveWeekAdjustments,
   computeTrainingPlan,
