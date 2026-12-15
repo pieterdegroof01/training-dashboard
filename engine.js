@@ -376,7 +376,7 @@ function buildDailyETLSeries(activities, hevyWorkouts, settings) {
     const breakdown = typeof result === 'number' ? null : result.breakdown;
     if (!sources[d]) sources[d] = [];
     strengthDailyETL[d] = (strengthDailyETL[d] || 0) + etl;
-    sources[d].push({ kind: 'hevy', name: w.name || 'Workout', etl, breakdown });
+    sources[d].push({ kind: 'hevy', name: w.title || w.name || 'Workout', etl, breakdown });
   });
 
   return { enduranceDailyETL, strengthDailyETL, runningDailyETL, sources };
