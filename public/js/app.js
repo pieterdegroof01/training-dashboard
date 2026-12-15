@@ -862,6 +862,8 @@ async function renderPlanningTab() {
   }
   goals += '<div class="pl-row"><span>Gewicht</span><b>' + (w ? 'doel ' + _plEsc(w) + ' kg' : 'geen doel') +
     (d.currentWeight != null ? ' · nu ' + String(d.currentWeight).replace('.', ',') : '') + '</b></div>';
+  const wlr = S.data?.settings?.targetWeightLossPerWeek;
+  if (w && wlr) goals += '<div class="pl-row"><span>Afvaltempo</span><b>' + String(wlr).replace('.', ',') + ' kg per week</b></div>';
   goals += '<div class="pl-row"><span>Modus</span><b>' + (d.mode.source === 'manual' ? _plEsc(modeLbl) : 'Automatisch → ' + _plEsc(modeLbl)) + '</b></div>';
   document.getElementById('plGoals').innerHTML = goals;
 
@@ -1773,7 +1775,9 @@ async function saveManualNutr() {
 
 async function saveGoals() {
   const goals = { mode:document.getElementById('gMode').value, primary:document.getElementById('gPrimary').value, weightTarget:document.getElementById('gWeight').value, timeline:document.getElementById('gTimeline').value, notes:document.getElementById('gNotes').value, eventName:document.getElementById('event-name-input').value, eventDate:document.getElementById('event-date-input').value };
-  await saveDataPartial({ goals });
+  const wl = parseFloat(document.getElementById('sWeightLoss')?.value);
+  const settingsPatch = Number.isFinite(wl) && wl > 0 ? { settings: { ...(S.data.settings || {}), targetWeightLossPerWeek: wl } } : {};
+  await saveDataPartial({ goals, ...settingsPatch });
   if (goals.weightTarget) document.getElementById('sWeightSub').textContent = `doel: ${goals.weightTarget}kg`;
   const b = document.getElementById('btnGoals');
   b.textContent='✓ Opgeslagen'; b.className='btn btn-success mt-3';
