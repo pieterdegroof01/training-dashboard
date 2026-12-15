@@ -17,6 +17,7 @@ const { initSchema, pool, query, getDefaultUser, saveUserFields, getActivities, 
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo } = require('./planOverview');
+const coachReport = require('./coachReport');
 
 // ── Cache-busted index HTML ───────────────────────────────────────────────────
 const _fss = require('fs');
@@ -2936,217 +2937,197 @@ app.post('/api/weight/import', upload.single('csvfile'), async (req, res) => {
   } catch (err) { res.status(500).json({ error: 'Import mislukt: ' + err.message }); }
 });
 
-app.post('/api/analyse', async (req, res) => {
-  try {
-    if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
+// ── Coach-tab (M6): bewaard weekrapport met vingerafdruk ────────────────────
+// De engine levert alle cijfers; de AI schrijft alleen de tekst. Het rapport
+// wordt bewaard in users.ai_insights.coach_report en pas opnieuw gemaakt als de
+// vingerafdruk (coachReport.coachFingerprint) verandert of als Pieter een
+// notitie meegeeft.
+async function loadCoachContext() {
+  const user = await getDefaultUser();
+  const userId = user.id;
+  const [activities, hevyWorkouts, weight, nutrition, sleep] = await Promise.all([
+    getActivitiesLite(userId), getHevyWorkouts(userId), getWeightMap(userId), getNutrition(userId), getSleep(userId),
+  ]);
+  const settings = user.settings || {};
+  const weekPlan = user.week_plan || {};
+  const data = {
+    activityCache: { lastSync: null, activities }, hevyWorkouts, weight, nutrition, sleep, weekPlan, settings,
+    calibration: user.calibration || { factor: 1.0, count: 0, reliable: false }, cpModel: user.cp_model || null,
+    goals: user.goals || {}, patterns: user.patterns || [], weekAvailability: user.week_availability || {},
+  };
+  const state = engine.computeFullState(activities, hevyWorkouts, weight || {}, nutrition || {}, weekPlan, settings, data);
+  const { monday, sunday, today } = getISOWeekBounds();
+  const lastActivity = activities.reduce((m, a) => (!m || String(a.start_date) > String(m.start_date) ? a : m), null);
+  const lastHevyDate = (hevyWorkouts || []).map(w => String(w.start_time || '').slice(0, 10)).sort().pop() || '';
+  const fp = coachReport.coachFingerprint({
+    state, mondayISO: monday, todayISO: today, sundayISO: sunday, weekPlan,
+    lastActivity: lastActivity ? { id: lastActivity.id, type: lastActivity.type, start_date: lastActivity.start_date } : null,
+    lastHevyDate, alerts: settings.alerts,
+  });
+  return { user, activities, hevyWorkouts, weight, nutrition, settings, weekPlan, state, monday, sunday, today, lastActivity, fp };
+}
 
-    const { hevyWorkouts, goals, patterns, nutrition, weight, weekPlan, todayNote, athlete } = req.body;
-    const user = await getDefaultUser();
-    const allActivities = await getActivities(user.id);
-    const settings = user.settings || {};
-    const calibration = user.calibration || { factor: 1.0, count: 0, reliable: false };
-    const literature = user.literature || [];
+function buildCoachPrompt(ctx, note, athlete) {
+  const { user, activities, hevyWorkouts, settings, weekPlan, state, today } = ctx;
+  const goals = user.goals || {}, patterns = user.patterns || [];
+  const calibration = user.calibration || { factor: 1.0, count: 0, reliable: false };
+  const literature = user.literature || [];
+  const ninetyAgo = new Date(); ninetyAgo.setDate(ninetyAgo.getDate() - 90);
+  const recent90 = activities
+    .filter(a => new Date(a.start_date) >= ninetyAgo)
+    .map(a => {
+      const date = a.start_date?.split('T')[0] || '';
+      const inUnreliable = engine.isUnreliablePower(date, settings);
+      const ftp = engine.ftpForDate(activities, settings, date);
+      const hrMax = settings.hrMax || 197;
+      const zone = engine.activityZoneClassification({ ...a, _unreliablePower: inUnreliable }, ftp, hrMax, settings);
+      const actEtl = engine.computeETLForActivity({ ...a, _unreliablePower: inUnreliable }, settings).etl;
+      return {
+        datum: date, type: a.type, naam: a.name,
+        afstand_km: a.distance ? +(a.distance / 1000).toFixed(1) : null,
+        duur_min: a.moving_time ? Math.round(a.moving_time / 60) : null,
+        hoogtemeters: a.total_elevation_gain || null,
+        watt: a.average_watts ? (inUnreliable ? 'ONBETROUWBAAR' : Math.round(a.average_watts)) : null,
+        NP: a.weighted_average_watts && !inUnreliable ? Math.round(a.weighted_average_watts) : null,
+        hr: a.average_heartrate ? Math.round(a.average_heartrate) : null,
+        zone: zone.zone, IF: zone.IF || null,
+        etl: actEtl ? Math.round(actEtl) : null
+      };
+    });
+  const weekPlanFormatted = Object.entries(weekPlan || {}).sort()
+    .filter(([datum]) => datum >= ctx.monday && datum <= ctx.sunday)
+    .map(([datum, sessies]) => ({
+      datum, dag: new Date(datum + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long' }),
+      sessies, adaptive: state.adaptivePlan[datum] || sessies
+    }));
+  const wLast90 = Object.entries(ctx.weight || {}).sort().reverse().slice(0, 90).map(([d, v]) => ({ datum: d, gewicht: parseFloat(v) }));
+  let weightTrend4w = null;
+  if (wLast90.length >= 28) {
+    const recent = wLast90.slice(0, 7).reduce((s, w) => s + w.gewicht, 0) / 7;
+    const old = wLast90.slice(21, 28).reduce((s, w) => s + w.gewicht, 0) / 7;
+    weightTrend4w = +((recent - old) / 4).toFixed(2);
+  }
+  const ns = state.nutritionSummary || {};
+  const em = state.enduranceMetrics, sm = state.strengthMetrics;
+  const targetWtLoss = settings.targetWeightLossPerWeek || 0.7;
+  const dist = coachReport.distributionOverWeeks(state.zoneBreakdown, engine.classifyTrainingModel, 8);
+  const literatureContext = literature.length ? literature.map(l => `--- ${l.title} ---\n${l.content}`).join('\n\n') : 'Geen literatuur toegevoegd door gebruiker.';
+  const titles = coachReport.SECTION_TITLES;
 
-    const state = engine.computeFullState(allActivities, hevyWorkouts || [], weight || {}, nutrition || {}, weekPlan || {}, settings);
-
-    const ninetyAgo = new Date(); ninetyAgo.setDate(ninetyAgo.getDate() - 90);
-    const recent90 = allActivities
-      .filter(a => new Date(a.start_date) >= ninetyAgo)
-      .map(a => {
-        const date = a.start_date?.split('T')[0] || '';
-        const inUnreliable = engine.isUnreliablePower(date, settings);
-        const ftp = engine.ftpForDate(allActivities, settings, date);
-        const hrMax = settings.hrMax || 197;
-        const zone = engine.activityZoneClassification({ ...a, _unreliablePower: inUnreliable }, ftp, hrMax, settings);
-        const actEtl = engine.computeETLForActivity({ ...a, _unreliablePower: inUnreliable }, settings).etl;
-        return {
-          datum: date, type: a.type, naam: a.name,
-          afstand_km: a.distance ? +(a.distance / 1000).toFixed(1) : null,
-          duur_min: a.moving_time ? Math.round(a.moving_time / 60) : null,
-          hoogtemeters: a.total_elevation_gain || null,
-          watt: a.average_watts ? (inUnreliable ? 'ONBETROUWBAAR' : Math.round(a.average_watts)) : null,
-          NP: a.weighted_average_watts && !inUnreliable ? Math.round(a.weighted_average_watts) : null,
-          hr: a.average_heartrate ? Math.round(a.average_heartrate) : null,
-          zone: zone.zone, IF: zone.IF || null,
-          etl: actEtl ? Math.round(actEtl) : null
-        };
-      });
-
-    const weekPlanFormatted = Object.entries(weekPlan || {}).sort()
-      .map(([datum, sessies]) => ({
-        datum,
-        dag: new Date(datum + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long' }),
-        sessies,
-        adaptive: state.adaptivePlan[datum] || sessies
-      }));
-
-    const nutrLast14 = Object.entries(nutrition || {}).sort().reverse().slice(0, 14).map(([d, v]) => ({ datum: d, ...v }));
-    const wLast14 = Object.entries(weight || {}).sort().reverse().slice(0, 14).map(([d, v]) => ({ datum: d, gewicht: v }));
-    const wLast90 = Object.entries(weight || {}).sort().reverse().slice(0, 90).map(([d, v]) => ({ datum: d, gewicht: parseFloat(v) }));
-
-    let weightTrend4w = null;
-    if (wLast90.length >= 28) {
-      const recent = wLast90.slice(0, 7).reduce((s, w) => s + w.gewicht, 0) / 7;
-      const old = wLast90.slice(21, 28).reduce((s, w) => s + w.gewicht, 0) / 7;
-      weightTrend4w = +((recent - old) / 4).toFixed(2);
-    }
-
-    const last7 = nutrLast14.slice(0, 7);
-    const avgProtein7 = last7.length ? last7.reduce((s, n) => s + (parseInt(n.protein) || 0), 0) / last7.length : 0;
-    const avgKcal7 = last7.length ? last7.reduce((s, n) => s + (parseInt(n.kcal) || 0), 0) / last7.length : 0;
-    const proteinPerKg = state.currentWeight && avgProtein7 ? (avgProtein7 / state.currentWeight).toFixed(2) : null;
-
-    const recentZones = state.zoneBreakdown.slice(-8);
-    const em = state.enduranceMetrics;
-    const sm = state.strengthMetrics;
-    const targetWtLoss = settings.targetWeightLossPerWeek || 0.7;
-
-    const literatureContext = literature.length
-      ? literature.map(l => `--- ${l.title} ---\n${l.content}`).join('\n\n')
-      : 'Geen literatuur toegevoegd door gebruiker.';
-
-    const prompt = `Je bent een sport- en voedingswetenschappelijk onderlegde coach. Je werkt met een geïntegreerd datasysteem. Een deterministische rekenmodule heeft alle metrics reeds berekend. Schat deze waarden NIET zelf opnieuw — gebruik ze direct als feiten.
+  return `Je bent een sport- en voedingswetenschappelijk onderlegde coach. Je werkt met een geïntegreerd datasysteem. Een deterministische rekenmodule heeft alle metrics reeds berekend. Schat deze waarden NIET zelf opnieuw en verzin geen getallen — gebruik ze direct als feiten.
 
 Redeneer altijd: OBSERVATIE → MECHANISME → IMPACT → ACTIE.
 
-═══════════════════════════════════════════════════════════
 WETENSCHAPPELIJK KADER
-═══════════════════════════════════════════════════════════
+Banister-impulsresponsmodel: TSB = CTL − ATL. ACWR optimaal 0,8–1,3 (Gabbett 2016); >1,5 verhoogt blessurerisico. Monotony >2,0 = onvoldoende variatie (Foster 1998). Polarized model (Seiler 2010): ~80% laag, <5% mid, 15-20% hoog; grey zone geeft vermoeidheid zonder proportionele adaptatie. Concurrent training: AMPK remt mTORC1; duurvolume is sterkere moderator dan intensiteit (Wilson 2012); kracht vóór duur, ≥6u herstel. Cut: eiwit 2,3–3,1 g/kg (Helms 2014), max ${targetWtLoss} kg/week, energy availability >30 kcal/kg LBM.
 
-TRAININGSBELASTING & ADAPTATIE
-Banister-impulsresponsmodel: TSB = CTL − ATL. Optimum −10 tot +10. ACWR optimaal 0,8–1,3 (Gabbett 2016); >1,5 verhoogt blessurerisico significant. Monotony >2,0 = onvoldoende variatie (Foster, MSSE 1998). Periodisering: Issurin (blokmodel) en Seiler (polarized).
-
-INTENSITEITSVERDELING
-Polarized model (Seiler 2010): ~80% laag (Z1-Z2), <5% mid (Z3), 15-20% hoog (Z4-Z5). Z2: mitochondriale biogenese via PGC-1α, vetoxidatie. Z4-Z5: VO2max, lactaatmetabolisme. Grey zone (Z3): hoge vermoeidheid zonder proportionele adaptatie.
-
-CONCURRENT TRAINING
-AMPK (duur) remt mTORC1 → reduceert MPS. Krachttraining activeert mTOR via mechanotransductie. Volume duurtraining is sterkere moderator dan intensiteit (Wilson 2012, JSCR). Moderatie: kracht vóór duur, ≥6u herstelwindow.
-
-VOEDING TIJDENS CUT
-Helms 2014: eiwit 2,3–3,1 g/kg/dag bij cut. Caloriedeficit max ${targetWtLoss} kg/week (ingesteld doel) voor spierbehoud. Energy availability >30 kcal/kg LBM/dag essentieel.
-
-═══════════════════════════════════════════════════════════
 DOOR GEBRUIKER AANGELEVERDE LITERATUUR
-═══════════════════════════════════════════════════════════
 ${literatureContext}
 
-═══════════════════════════════════════════════════════════
 ATLETENPROFIEL
-═══════════════════════════════════════════════════════════
-${athlete?.firstname || 'Pieter'} ${athlete?.lastname || ''} | 23 jaar | 188cm | huidig: ${state.currentWeight != null ? state.currentWeight + "kg" : "onbekend"} | doel: ${goals?.weightTarget || '90-92'}kg
-Achtergrond: ex-competitief wielrenner (FTP-piek 373W/70kg = 5,33 W/kg). PPL gym ~1 jaar. PR: bench 110kg, RDL 120kg×10, incline DB 40kg×10. Actieve cut.
-Gewichtsverlies doel: ${targetWtLoss} kg/week.
-DOELEN: ${JSON.stringify(goals || {})}
-VASTE PATRONEN: ${JSON.stringify(patterns || [])}
+${athlete?.firstname || 'Pieter'} ${athlete?.lastname || ''} | 23 jaar | 188cm | huidig: ${state.currentWeight ?? 'onbekend'}kg | doel: ${goals?.weightTarget || 'geen'}kg
+Achtergrond: ex-competitief wielrenner (FTP-piek 373W/70kg = 5,33 W/kg). PPL gym ~1 jaar. Actieve cut. Gewichtsverlies doel: ${targetWtLoss} kg/week.
+DOELEN: ${JSON.stringify(goals)}
+VASTE PATRONEN: ${JSON.stringify(patterns)}
 
-═══════════════════════════════════════════════════════════
 BEREKENDE METRICS — DUURTRAINING (ATL/CTL/TSB exclusief kracht)
-═══════════════════════════════════════════════════════════
+• ETL duur 7 dagen: ${em.weeklyLoad} | ATL ${em.atl} | CTL ${em.ctl} | TSB ${em.tsb} | ACWR ${em.acwr} (${coachReport.acwrStatus(em.acwr, settings.alerts) || 'onbekend'}) | Monotony ${em.monotony} | Strain ${em.strain}
+• Readiness ${state.readiness.total}/100 (${state.readiness.interpretation}); verdeling TSB ${state.readiness.breakdown.tsb}/35 · ACWR ${state.readiness.breakdown.acwr}/20 · Monotony ${state.readiness.breakdown.monotony}/15 · Load slope ${state.readiness.breakdown.loadSlope}/10 · Voeding ${state.readiness.breakdown.nutrition}/10 · Krachtherstel ${state.readiness.breakdown.strengthFatigue}/10
+• ETL-kalibratie: factor ${calibration.factor} op ${calibration.count} ritten
+• Overreaching: ${state.overreaching.level}${state.overreaching.flags.length ? ' — ' + state.overreaching.flags.join(' | ') : ''}
+• Plateaus: ${state.plateaus.length ? state.plateaus.map(p => `${p.domain}${p.exercise ? ' (' + p.exercise + ')' : ''}: ${p.detail}`).join(' | ') : 'geen'}
+• Rolling FTP: ${state.ftpInfo ? state.ftpInfo.ftp + 'W (' + state.ftpInfo.method + ')' : 'onvoldoende data'}
+• Persoonlijk optimum TSB: ${state.personalModel.optimalTSB.min} tot ${state.personalModel.optimalTSB.max}${state.personalModel.note ? ' (' + state.personalModel.note + ')' : ''}
+• Intensiteitsverdeling 8 weken: ${dist ? `${dist.lowPct}% laag / ${dist.midPct}% mid / ${dist.highPct}% hoog — ${dist.model}` : 'onvoldoende data'}
 
-DUURBELASTING
-• ETL duurtraining afgelopen 7 dagen: ${em.weeklyLoad}
-• ATL (duur): ${em.atl} | CTL (duur): ${em.ctl} | TSB (duur): ${em.tsb}
-• ACWR: ${em.acwr} ${em.acwr > 1.5 ? '⚠️ SPIKE-ZONE' : em.acwr > 1.3 ? '⚠️ verhoogd' : 'normaal'}
-• Monotony: ${em.monotony} | Strain: ${em.strain}
+BEREKENDE METRICS — KRACHT (apart beoordeeld)
+${sm ? `Volume load deze week ${sm.weeklyLoad} (4w gem. ${sm.avgWeeklyLoad4w}); dagen sinds laatste sessie ${sm.daysSinceLastSession}
+${Object.entries(sm.muscleGroups).map(([g, v]) => `  ${g}: ${v.weeklyLoad} load · trend ${v.trend} · ${v.daysSinceLastSession === 999 ? 'geen data' : v.daysSinceLastSession + 'd geleden'}`).join('\n')}
+e1RM (Epley): ${sm.e1RMTrends.slice(0, 8).map(e => { const s = e.sessions; return `${e.exercise} ${s[0].e1rm}→${s[s.length - 1].e1rm} kg`; }).join('; ') || 'onvoldoende data'}` : 'Geen Hevy-data.'}
 
-READINESS SCORE: ${state.readiness.total}/100 (${state.readiness.interpretation})
-Verdeling: TSB ${state.readiness.breakdown.tsb}/35 · ACWR ${state.readiness.breakdown.acwr}/20 · Monotony ${state.readiness.breakdown.monotony}/15 · Load slope ${state.readiness.breakdown.loadSlope}/10 · Voeding ${state.readiness.breakdown.nutrition}/10 · Krachtherstel ${state.readiness.breakdown.strengthFatigue}/10
+DETAIL
+Activiteiten 90 dagen: ${JSON.stringify(recent90)}
+Hevy recent: ${JSON.stringify((hevyWorkouts || []).slice().sort((a, b) => String(b.start_time).localeCompare(String(a.start_time))).slice(0, 5).map(w => ({ datum: w.start_time?.split('T')[0], naam: w.name, oefeningen: (w.exercises || []).map(e => ({ naam: e.title, sets: (e.sets || []).map(s => ({ reps: s.reps, kg: s.weight_kg, rpe: s.rpe })) })) })))}
+Voeding 7 dagen (engine): ${ns.daysLogged ? `${ns.avgKcal} kcal/dag · ${ns.avgProtein} g eiwit (${ns.proteinPerKg ?? '–'} g/kg) · ${ns.daysLogged} dagen gelogd` : 'geen data'}
+Gewichtstrend 4 weken: ${weightTrend4w !== null ? weightTrend4w + ' kg/week' : 'onvoldoende data'} (doel ${targetWtLoss} kg/week)
+Geplande week (met engine-aanpassingen): ${weekPlanFormatted.length ? JSON.stringify(weekPlanFormatted) : 'geen week gepland'}
+Notitie van de atleet: ${note || 'geen'}
+Vandaag: ${today}
 
-ETL KALIBRATIE (suffer_score → TSS)
-• Factor: ${calibration.factor} | Gebaseerd op: ${calibration.count} ritten | Betrouwbaarheid: ${calibration.count >= 20 ? 'hoog' : calibration.count >= 5 ? 'matig' : 'laag (<5 ritten)'}
+OPDRACHT
+Schrijf het weekrapport als ÉÉN JSON-object, zonder tekst eromheen:
+{"prioriteit": "...", "secties": [{"titel": "...", "samenvatting": "...", "tekst": "...", "actie": "..."}]}
+- prioriteit: de ene absolute weekprioriteit, één zin van maximaal 10 woorden.
+- secties: precies zes, in deze volgorde en met deze titels: ${titles.map(t => '"' + t + '"').join(', ')}.
+- samenvatting: één korte zin die zonder de rest leesbaar is.
+- tekst: twee of drie korte alinea's (gescheiden door een lege regel), Nederlands, mechanistisch en concreet. Maximaal ~90 woorden per sectie.
+- actie: één concrete handeling, of een lege string als er niets te doen is.
+- Herhaal TSB, ACWR, de weekbelasting en de intensiteitsverdeling NIET als getal: die staan al in tegels naast je tekst. Beschrijf ze in woorden (bijv. "onder je optimum").
+- Andere getallen die je letterlijk uit de berekende metrics overneemt zet je tussen [[ en ]], bijv. [[2,1 g/kg]]. Verzin nooit een getal.
+- ATL/CTL/TSB gaan alleen over duurtraining; kracht beoordeel je apart.`;
+}
 
-OVERREACHING DETECTIE: ${state.overreaching.level}
-${state.overreaching.flags.length ? 'Flags: ' + state.overreaching.flags.join(' | ') : 'Geen flags'}
+app.get('/api/coach', async (req, res) => {
+  try {
+    const ctx = await loadCoachContext();
+    const { state, settings, monday, sunday, today, fp, user } = ctx;
+    const em = state.enduranceMetrics || {};
+    const saved = user.ai_insights?.coach_report || null;
+    const fresh = !!(saved && saved.key === fp.key && saved.report);
+    res.json({
+      today, monday, sunday,
+      load: weeklyLoadTotals(state.enduranceDailyETL, monday, today, 8),
+      tsbSeries: coachReport.tsbSeries(em.history, today, 56),
+      tsb: em.tsb ?? null, acwr: em.acwr ?? null,
+      acwrStatus: coachReport.acwrStatus(em.acwr, settings.alerts),
+      acwrBand: { warn: settings.alerts?.acwrWarn ?? 1.3, crit: settings.alerts?.acwrCrit ?? 1.5 },
+      optimalTSB: state.personalModel?.optimalTSB || { min: -10, max: 5 },
+      optimalIsDefault: !!state.personalModel?.note,
+      distribution: coachReport.distributionOverWeeks(state.zoneBreakdown, engine.classifyTrainingModel, 8),
+      overreaching: state.overreaching || { level: 'none', flags: [] },
+      plateaus: state.plateaus || [],
+      adjustments: coachReport.weekAdjustments(state.adaptivePlan, today, sunday),
+      sources: {
+        activities90: ctx.activities.filter(a => Date.parse(a.start_date) >= Date.now() - 90 * 86400000).length,
+        hevyRecent: Math.min(5, (ctx.hevyWorkouts || []).length),
+        nutritionDays: state.nutritionSummary?.daysLogged ?? 0,
+        literature: (user.literature || []).length,
+      },
+      hasApiKey: !!process.env.ANTHROPIC_API_KEY,
+      report: saved?.report || null,
+      reportTs: saved?.ts || null,
+      reportReason: saved?.reason || null,
+      fresh,
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
 
-PLATEAU DETECTIE
-${state.plateaus.length ? state.plateaus.map(p => `• ${p.domain}${p.exercise ? ' (' + p.exercise + ')' : ''}: ${p.detail}`).join('\n') : 'Geen plateaus gedetecteerd'}
-
-ROLLING FTP (laatste 60 dagen): ${state.ftpInfo ? state.ftpInfo.ftp + 'W (' + state.ftpInfo.method + ')' : 'onvoldoende data'}
-
-PERSOONLIJK RESPONSMODEL
-• Optimale TSB-range historisch: ${state.personalModel.optimalTSB.min} tot ${state.personalModel.optimalTSB.max}
-• Load tolerance: ${state.personalModel.loadTolerance}
-${state.personalModel.note ? '• ' + state.personalModel.note : ''}
-
-INTENSITEITSVERDELING (laatste 8 weken — Z1-Z2 / Z3 / Z4-Z5)
-${recentZones.map(z => `${z.week}: ${z.lowPct}% / ${z.midPct}% / ${z.highPct}% — ${z.totalMin}min — model: ${z.model}`).join('\n') || 'Geen data'}
-HUIDIG MODEL: ${state.currentZoneModel?.model || 'onvoldoende data'}
-
-═══════════════════════════════════════════════════════════
-BEREKENDE METRICS — KRACHTTRAINING (apart beoordeeld)
-═══════════════════════════════════════════════════════════
-${sm ? `
-Volume load deze week: ${sm.weeklyLoad} (4w gemiddeld: ${sm.avgWeeklyLoad4w})
-Dagen sinds laatste sessie: ${sm.daysSinceLastSession}
-
-Per spiergroep (weekload / trend / dagen-herstel):
-${Object.entries(sm.muscleGroups).map(([g, v]) => `  ${g}: ${v.weeklyLoad} load · trend: ${v.trend} · laatste sessie: ${v.daysSinceLastSession === 999 ? 'geen data' : v.daysSinceLastSession + 'd geleden'}`).join('\n')}
-
-e1RM trend (laatste 8 sessies via Epley):
-${sm.e1RMTrends.slice(0, 8).map(e => {
-  const s = e.sessions;
-  const delta = s[s.length-1].e1rm - s[0].e1rm;
-  return `  ${e.exercise}: ${s[0].e1rm} → ${s[s.length-1].e1rm} kg (${delta >= 0 ? '+' : ''}${delta})`;
-}).join('\n') || '  Onvoldoende data'}
-` : 'Geen Hevy data beschikbaar.'}
-
-═══════════════════════════════════════════════════════════
-DETAIL DATA
-═══════════════════════════════════════════════════════════
-
-ACTIVITEITEN AFGELOPEN 90 DAGEN
-${JSON.stringify(recent90)}
-
-HEVY WORKOUTS recent
-${JSON.stringify((hevyWorkouts || []).slice(0, 5).map(w => ({ datum: w.start_time?.split('T')[0], naam: w.name, oefeningen: (w.exercises || []).map(e => ({ naam: e.title, sets: (e.sets || []).map(s => ({ reps: s.reps, kg: s.weight_kg, rpe: s.rpe })) })) })))}
-
-PERFORMANCE TRENDS
-Wielrennen NP per maand: ${JSON.stringify(state.perfTrends.cyclingMonthly?.slice(-12) || [])}
-Hardlopen pace per maand: ${JSON.stringify(state.perfTrends.runMonthly?.slice(-12) || [])}
-Krachttraining e1RM trend: ${JSON.stringify(state.perfTrends.liftTrends?.slice(0, 8) || [])}
-
-VOEDING (14 dagen): ${nutrLast14.length ? JSON.stringify(nutrLast14) : 'Geen data'}
-Gemiddeld 7d: ${Math.round(avgKcal7)} kcal/dag · ${Math.round(avgProtein7)}g eiwit (${proteinPerKg || '–'} g/kg)
-
-GEWICHT (14 dagen): ${wLast14.length ? JSON.stringify(wLast14) : 'Geen data'}
-Trend 4w: ${weightTrend4w !== null ? weightTrend4w + ' kg/week' : 'onvoldoende data'} (doel: ${targetWtLoss} kg/week)
-
-GEPLANDE WEEK: ${weekPlanFormatted.length ? JSON.stringify(weekPlanFormatted) : 'Geen week gepland'}
-DAGNOTITIE: ${todayNote || 'Geen'}
-
-═══════════════════════════════════════════════════════════
-ANALYSEOPDRACHT
-═══════════════════════════════════════════════════════════
-
-Schrijf een uitgebreide, mechanistisch onderbouwde analyse. ATL/CTL/TSB reflecteert ALLEEN duurtraining. Krachttraining wordt apart beoordeeld via volume load en e1RM-trend. Leg expliciete kruisverbanden (training × voeding × gewicht × intensiteitsverdeling × herstel).
-
-**1. GEÏNTEGREERDE TRENDANALYSE**
-Verbanden tussen duurload, krachtontwikkeling, gewichtsverloop en performance.
-
-**2. DUURTRAINING — HUIDIGE STAAT**
-Beoordeel ATL ${em.atl}, CTL ${em.ctl}, TSB ${em.tsb}, ACWR ${em.acwr}, readiness ${state.readiness.total}/100. Is het trainingsmodel passend?
-
-**3. KRACHTTRAINING — HUIDIGE STAAT**
-Beoordeel volume load trend, e1RM progressie per spiergroep, herstelstatus. Zijn er interferentie-risico's met de duurtraining?
-
-**4. VOEDING × GEWICHT × ADAPTATIE**
-Toets eiwit (${proteinPerKg || '–'} g/kg) aan Helms. Kcal-balans (${Math.round(avgKcal7)}/dag) vs gewichtstrend (${weightTrend4w !== null ? weightTrend4w + ' kg/week' : 'onbekend'}) vs doel (${targetWtLoss} kg/week). Risico LBM-verlies of LEA?
-
-**5. PER GEPLANDE SESSIE — TYPE EN INTENSITEIT**
-Specifiek sessietype-advies met intensiteit, duur, RPE voor gym. Onderbouw met TSB, trainingsmodel-deficit en cut.
-
-**6. STRUCTURELE OPTIMALISATIES & RODE VLAGGEN**
-Sessievolgorde, koolhydraatperiodisering, deload-timing. Concrete waarschuwingen met fysiologische onderbouwing. Eén absolute weekprioriteit.
-
-Nederlands. Mechanistisch en concreet. Citeer waar passend. Minimaal ~1200 woorden.`;
-
+app.post('/api/coach/report', async (req, res) => {
+  try {
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
+    const note = String(req.body?.note || '').trim().slice(0, 1000);
+    const ctx = await loadCoachContext();
+    const saved = ctx.user.ai_insights?.coach_report || null;
+    if (!note && saved && saved.key === ctx.fp.key && saved.report) {
+      return res.json({ report: saved.report, reportTs: saved.ts, reportReason: saved.reason, fresh: true, cached: true });
+    }
+    const prompt = buildCoachPrompt(ctx, note, req.body?.athlete);
     const resp = await axios.post('https://api.anthropic.com/v1/messages', {
       model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 3500,
       messages: [{ role: 'user', content: prompt }]
     }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } });
-
-    res.json({ analysis: anthropicText(resp.data), state });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+    const report = coachReport.parseCoachReport(anthropicText(resp.data));
+    if (!report) return res.status(502).json({ error: 'De coach gaf geen leesbaar rapport terug. Probeer het opnieuw.' });
+    const reason = note ? 'met je notitie' : coachReport.refreshReason(saved?.parts || null, ctx.fp.parts,
+      ctx.lastActivity ? { type: ctx.lastActivity.type, start_date: ctx.lastActivity.start_date } : null);
+    const entry = { key: ctx.fp.key, parts: ctx.fp.parts, report, reason, note: note || null, ts: Date.now() };
+    const freshUser = await getDefaultUser();
+    await saveUserFields(freshUser.id, { ai_insights: { ...(freshUser.ai_insights || {}), coach_report: entry } });
+    res.json({ report, reportTs: entry.ts, reportReason: reason, fresh: true, cached: false });
+  } catch (err) {
+    console.error('coach report error:', err.response?.data || err.message);
+    res.status(500).json({ error: 'Rapport maken mislukt: ' + (err.response?.data?.error?.message || err.message) });
+  }
 });
 
 // ── State endpoints ───────────────────────────────────────────────────────────

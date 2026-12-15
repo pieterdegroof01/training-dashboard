@@ -960,29 +960,54 @@
    </div>
   </div>
 
-  <!-- ANALYSE -->
+  <!-- COACH (M6): weekprioriteit, berekende cijfers, bewaard weekrapport -->
   <div id="tab-analyse" class="section hidden">
-   <div class="pl co">
+   <div class="pl co" id="coRoot">
+
+    <div class="pl-head">
+      <div>
+        <div class="pl-date" id="coDate">Coach</div>
+        <h1 class="pl-title" id="coTitle">Coach</h1>
+        <div class="pl-sub" id="coSub">Weekprioriteit van de coach</div>
+        <div class="pl-chips" id="coChips"></div>
+      </div>
+    </div>
+
+    <div class="pl-kpis" id="coKpis">
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+    </div>
+
     <div class="pl-grid">
-     <div class="pl-main">
-        <div class="card">
-          <div class="card-label">Notitie voor de analyse</div>
-          <textarea id="analyseNote" placeholder="Afwijking of aanvulling? Bijv. 'Sla legs over', 'Ga morgen 4u fietsen', 'Rechterknie doet pijn'" style="margin-bottom:12px"></textarea>
-          <button class="btn btn-primary btn-full" onclick="runAnalysis()" id="btnAnalyse">⚡ Genereer analyse</button>
-          <div class="alert alert-info mt-2" style="font-size:11px">Vereist Anthropic API key en volledige history sync voor beste resultaat.</div>
-        </div>
-        <div id="analysisResult" class="hidden">
-          <div class="card">
-            <div class="card-label">Analyse</div>
-            <div class="analysis-text" id="analysisText"></div>
+      <div class="pl-main">
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Belasting en vorm</h2><span>duurbelasting per week, vorm per dag</span></div>
+          <svg class="pl-chart" id="coChart" role="img" aria-label="Staafgrafiek met de duurbelasting per week over 8 weken en deze week, met daaronder de vorm (TSB) per dag en je optimum"></svg>
+          <p class="pl-note">De tegels hierboven zijn de legenda. Alles in deze grafiek is berekend door de engine.</p>
+        </section>
+
+        <section class="pf-tile" aria-labelledby="coReportH">
+          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="coReportH">Coach</h2><span id="coReportMeta"></span></div>
+          <div id="coReport"><span class="pf-skel" style="height:56px"></span></div>
+          <div class="co-note">
+            <label for="analyseNote" class="pf-label">Notitie voor de coach</label>
+            <textarea id="analyseNote" rows="2" placeholder="Bijvoorbeeld: rechterknie doet pijn, of: donderdag kan ik maar een uur"></textarea>
+            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="runAnalysis()" id="btnAnalyse">Meenemen in rapport</button></div>
           </div>
-        </div>
-        <div class="card" id="analyseEmpty">
-          <div class="empty"><div class="empty-icon">🤖</div><div class="empty-text">Klik op "Genereer analyse" voor diepgaand gepersonaliseerd advies op basis van je volledige trainingsgeschiedenis, voeding, gewicht, doelen en weekplanning.</div></div>
-        </div>
-     </div>
+        </section>
+      </div>
 
       <aside class="pl-rail">
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Engine past je week aan</h2><span>uit je weekplan</span></div>
+          <div id="coAdj"></div>
+        </section>
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Wat de coach leest</h2></div>
+          <div id="coSources"></div>
+        </section>
         <section class="pf-tile">
           <div class="pl-tile-h"><h2 class="pf-tile__title">Literatuur</h2><span id="litCount"></span></div>
           <div id="litList"><p class="pl-note">Geen literatuur toegevoegd.</p></div>
