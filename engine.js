@@ -1123,6 +1123,28 @@ function nutritionSummary(nutrition, weight, nowMs = Date.now(), targetKcal = nu
   };
 }
 
+// Voedingsdeel van de readiness-score (×0.8 → max 8). Canon §Readiness Score:
+// <3 gelogde dagen of geen gewicht voor de eiwitdeelscore → neutraal, nooit
+// laag. Eén bron voor readinessScore en de uitleg op de Voeding-tab.
+const NUTRITION_READINESS = {
+  minDays: 3,
+  proteinGPerKg: [{ min: 2.0, points: 5 }, { min: 1.6, points: 3 }],
+  kcal: [{ min: 1800, points: 5 }, { min: 1500, points: 3 }],
+  neutralPart: 2.5, neutralTotal: 5, factor: 0.8, max: 8,
+};
+function nutritionReadiness(recentNutrition, currentWeight) {
+  const R = NUTRITION_READINESS;
+  const tier = (v, tiers) => (tiers.find(t => v >= t.min) || { points: 0 }).points;
+  if (!recentNutrition || recentNutrition.length < R.minDays) {
+    return { score: Math.round(R.neutralTotal * R.factor), raw: R.neutralTotal, proteinPoints: null, kcalPoints: null, neutral: 'days', days: recentNutrition ? recentNutrition.length : 0 };
+  }
+  const ns = summarizeNutrition(recentNutrition, currentWeight);
+  const proteinPoints = ns.proteinPerKg == null ? R.neutralPart : tier(ns.proteinPerKg, R.proteinGPerKg);
+  const kcalPoints = ns.avgKcal == null ? R.neutralPart : tier(ns.avgKcal, R.kcal);
+  const raw = proteinPoints + kcalPoints;
+  return { score: Math.round(raw * R.factor), raw, proteinPoints, kcalPoints, neutral: ns.proteinPerKg == null ? 'weight' : null, days: recentNutrition.length };
+}
+
 // ────────────────────────────────────────────────────────────────────────────
 // READINESS SCORE — duurbelasting + krachtherstel + voeding + slaap
 // ────────────────────────────────────────────────────────────────────────────
@@ -1159,20 +1181,8 @@ function readinessScore(enduranceMetrics, strengthMetrics, recentNutrition, curr
   else if (enduranceMetrics.acwr > 1.25) loadSlopeRaw = 6;
   const loadSlopeScore = Math.round(loadSlopeRaw * 0.8);
 
-  // Voeding (×0.8 → max 8). Canon §Readiness Score: <3 gelogde dagen of geen
-  // gewicht voor de eiwitdeelscore → neutraal, nooit laag.
-  let nutritionRaw = 5;
-  if (recentNutrition && recentNutrition.length >= 3) {
-    const ns = summarizeNutrition(recentNutrition, currentWeight);
-    nutritionRaw = 0;
-    if (ns.proteinPerKg == null) nutritionRaw += 2.5;
-    else if (ns.proteinPerKg >= 2.0) nutritionRaw += 5;
-    else if (ns.proteinPerKg >= 1.6) nutritionRaw += 3;
-    if (ns.avgKcal == null) nutritionRaw += 2.5;
-    else if (ns.avgKcal >= 1800) nutritionRaw += 5;
-    else if (ns.avgKcal >= 1500) nutritionRaw += 3;
-  }
-  const nutritionScore = Math.round(nutritionRaw * 0.8);
+  // Voeding (×0.8 → max 8), zie nutritionReadiness.
+  const nutritionScore = nutritionReadiness(recentNutrition, currentWeight).score;
 
   // Krachtherstel component (×0.8 → max 8)
   let strengthFatigueRaw = 10;
@@ -3088,6 +3098,7 @@ module.exports = {
   performanceTrends,
   detectPlateau, detectOverreaching,
   readinessScore,
+  nutritionReadiness, NUTRITION_READINESS, nutritionWindow,
   nutritionSummary,
   macroTargets,
   foodEntryNutrients, foodLogDayTotals, nutritionWithFoodLog,

@@ -518,3 +518,30 @@ describe('strengthContextForActivity', () => {
     assert.strictEqual(strengthContextForActivity([{ start_time: '2026-12-01T08:00:00Z', title: 'Pull' }], ride), null);
   });
 });
+
+// ── nutritionReadiness (M7): één bron voor readiness en de Voeding-uitleg ──
+describe('nutritionReadiness', () => {
+  const { nutritionReadiness, NUTRITION_READINESS } = require('../engine');
+  const day = (kcal, protein) => ({ kcal, protein });
+  test('<3 dagen: neutraal 5 → 4 punten', () => {
+    const r = nutritionReadiness([day(2500, 180), day(2500, 180)], 90);
+    assert.equal(r.score, 4); assert.equal(r.neutral, 'days'); assert.equal(r.proteinPoints, null);
+  });
+  test('drempels: 2,0 g/kg en 1800 kcal → 5 + 5 = 10, keer 0,8 = 8', () => {
+    const r = nutritionReadiness([day(2000, 180), day(2000, 180), day(2000, 180)], 90);
+    assert.deepEqual([r.proteinPoints, r.kcalPoints, r.score], [5, 5, 8]);
+  });
+  test('1,6 g/kg en 1500 kcal → 3 + 3 = 6, keer 0,8 = 5', () => {
+    const r = nutritionReadiness([day(1600, 150), day(1600, 150), day(1600, 150)], 90);
+    assert.deepEqual([r.proteinPoints, r.kcalPoints, r.score], [3, 3, 5]);
+  });
+  test('zonder gewicht telt eiwit neutraal (2,5)', () => {
+    const r = nutritionReadiness([day(1600, 150), day(1600, 150), day(1600, 150)], null);
+    assert.equal(r.proteinPoints, NUTRITION_READINESS.neutralPart); assert.equal(r.neutral, 'weight');
+  });
+  test('readinessScore gebruikt dezelfde uitkomst', () => {
+    const em = { tsb: 0, acwr: 1.0, monotony: 1.2 };
+    const recent = [day(1600, 150), day(1600, 150), day(1600, 150)];
+    assert.equal(readinessScore(em, null, recent, 90, null, {}).breakdown.nutrition, nutritionReadiness(recent, 90).score);
+  });
+});

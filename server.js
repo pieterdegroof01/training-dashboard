@@ -14,7 +14,7 @@ const foodLog = require('./foodLog');
 const { buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
+const { initSchema, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo } = require('./planOverview');
@@ -2724,32 +2724,8 @@ app.get('/api/sleep/today', async (req, res) => {
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
-app.post('/api/nutrition', async (req, res) => {
-  try {
-    const { date, nutr } = req.body || {};
-    if (!date || typeof nutr !== 'object' || nutr === null) return res.status(400).json({ error: 'date en nutr (object) vereist' });
-    const user = await getDefaultUser();
-    await upsertNutrition(user.id, date, nutr);
-    res.json({ ok: true });
-  } catch(err) { res.status(500).json({ error: err.message }); }
-});
-
-app.post('/api/nutrition/parse-screenshot', upload.single('screenshot'), async (req, res) => {
-  try {
-    if (!req.file) return res.status(400).json({ error: 'Geen afbeelding ontvangen' });
-    if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
-    const base64 = req.file.buffer.toString('base64');
-    const resp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 200,
-      messages: [{ role: 'user', content: [
-        { type: 'image', source: { type: 'base64', media_type: req.file.mimetype, data: base64 } },
-        { type: 'text', text: 'Screenshot van voedingsapp. Extraheer totale dagwaarden. Antwoord ALLEEN met JSON: {"kcal": 2100, "protein": 165, "carbs": 220, "fat": 65}' }
-      ]}]
-    }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } });
-    const text = anthropicText(resp.data).trim().replace(/```json|```/g, '').trim();
-    res.json(JSON.parse(text));
-  } catch (err) { res.status(500).json({ error: 'Verwerking mislukt: ' + err.message }); }
-});
+// Handmatige dagtotalen (POST /api/nutrition) en de screenshot-parser zijn weg
+// (M7): voedingswaarden komen alleen uit voedingsregels, product maal hoeveelheid.
 
 // ── Gedeelde gewicht CSV-parser (Garmin Connect NL + platte formaten) ─────────
 
@@ -3381,6 +3357,42 @@ app.get('/api/food-log/recent', async (req, res) => {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
     const user = await getDefaultUser();
     res.json({ products: await getRecentFoods(user.id, limit) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Zoeken in eigen producten. Bron wordt later de kookboekcatalogus (K3); de
+// respons heeft dan dezelfde vorm.
+app.get('/api/food-log/products', async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    if (q.length < 2) return res.json({ products: [] });
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
+    const user = await getDefaultUser();
+    res.json({ products: await searchFoods(user.id, q.slice(0, 100), limit) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Voeding-tab: 7-dagenoordeel, voedingsdeel van readiness en het verloop van
+// 60 dagen, alles uit de engine; dagtotalen via getNutrition (regels > historie).
+app.get('/api/nutrition/overview', async (req, res) => {
+  try {
+    const user = await getDefaultUser();
+    const [nutrition, weight] = await Promise.all([getNutrition(user.id), getWeightMap(user.id)]);
+    const nowMs = Date.now();
+    const summary = engine.nutritionSummary(nutrition, weight, nowMs, user.settings?.targetKcalPerDay);
+    const readiness = engine.nutritionReadiness(engine.nutritionWindow(nutrition, nowMs).entries, summary.weightUsed);
+    const today = new Date(nowMs).toISOString().split('T')[0];
+    const num = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? null : Math.round(Number(v));
+    const series = [];
+    for (let i = 59; i >= 0; i--) {
+      const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - i);
+      const date = d.toISOString().split('T')[0];
+      const v = nutrition[date];
+      const kcal = v ? num(v.kcal) : null;
+      series.push(kcal ? { date, kcal, protein: num(v.protein), carbs: num(v.carbs), fat: num(v.fat), fromLog: v.source === 'voedingsregels' }
+                       : { date, kcal: null });
+    }
+    res.json({ today, summary, readiness, thresholds: engine.NUTRITION_READINESS, series });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
