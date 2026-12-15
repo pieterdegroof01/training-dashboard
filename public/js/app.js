@@ -149,6 +149,7 @@ async function loadUserData() {
     setMt('mtWeSnack',     mt.weekendSnack);
     setMt('mtWeLunch',     mt.weekendLunch);
     setMt('mtWeDinner',    mt.weekendDinner);
+    renderMealTimes();
   } catch(e) { console.error('[loadUserData]', e); }
 }
 
@@ -2072,6 +2073,7 @@ function showTab(name, btn) {
   if (name === 'instellingen') renderInstellingenTab();
   if (name === 'week') renderWeekGrid();
   if (name === 'planning') renderPlanningTab();
+  if (name === 'nutrition') renderMealTimes();
   if (name !== 'analyse') {
     _coachReturnContext = null;
   } else {
@@ -2285,11 +2287,33 @@ async function saveSettingsMeals() {
       weekendDinner:    document.getElementById('mtWeDinner').value,
     };
     await saveDataPartial({ settings: { mealTimes } });
-    btn.textContent = '✓ Opgeslagen'; btn.disabled = false;
-    setTimeout(() => { btn.textContent = 'Opslaan'; }, 2000);
+    btn.textContent = 'Opslaan'; btn.disabled = false;
+    renderMealTimes();
+    toggleMealEdit(false);
   } catch(e) {
     btn.textContent = 'Fout: ' + e.message; btn.disabled = false;
   }
+}
+
+// Maaltijdtijden in de rail van Voeding: rijen uit de formuliervelden, die
+// loadUserData uit settings.mealTimes vult (of de standaardtijden laat staan).
+const MEAL_ROWS = [['Ontbijt', 'Breakfast'], ['Tussendoor', 'Snack'], ['Lunch', 'Lunch'], ['Diner', 'Dinner']];
+function renderMealTimes() {
+  const el = document.getElementById('nuMealTimes');
+  if (!el) return;
+  const v = id => document.getElementById(id)?.value || '–';
+  el.innerHTML = MEAL_ROWS.map(([lbl, key]) =>
+    `<div class="pl-row"><span>${lbl}</span><b>${v('mtWd' + key)} · ${v('mtWe' + key)}</b></div>`).join('');
+}
+function toggleMealEdit(open) {
+  const panel = document.getElementById('nuMealEdit');
+  const btn = document.getElementById('btnEditMeals');
+  const show = open ?? panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !show);
+  btn.classList.toggle('hidden', show);
+  btn.setAttribute('aria-expanded', String(show));
+  if (show) document.getElementById('mtWdBreakfast').focus({ preventScroll: true });
+  else btn.focus({ preventScroll: true });
 }
 
 async function savePplPattern() {
@@ -2319,11 +2343,11 @@ const HELP_TEXTS = {
   overview: { title: 'Vandaag — Help', content: `<strong>Readiness score (0–100)</strong><br>Samengesteld uit TSB, ACWR, monotony, voedingsstatus en krachtstatus.<br><br><strong>ATL</strong> — Acute Training Load: gemiddelde belasting afgelopen 7 dagen.<br><strong>CTL</strong> — Chronic Training Load: gemiddelde belasting afgelopen 42 dagen.<br><strong>TSB</strong> — Training Stress Balance: CTL − ATL. Positief = uitgerust, negatief = vermoeid.<br><strong>ACWR</strong> — Acute:Chronic Workload Ratio. Boven 1.5 = verhoogd blessurerisico.<br><strong>Monotony</strong> — Maat voor trainingsafwisseling. Boven 2.0 = te eentonig.` },
   week: { title: 'Week — Help', content: `<strong>Weekplanning</strong><br>Plan trainingen door op de + knoppen te klikken.<br><br><strong>Sessietypen</strong><br>🏋️ Gym — kracht (Push / Pull / Legs / Full Body)<br>🚴 Wielrennen — duur of intervaltraining<br>🏃 Hardlopen — easy run of intervallen<br>✏️ Overig — zwemmen, yoga, etc.<br><br>Gebruik de pijlen om naar andere weken te navigeren.` },
   activiteiten: { title: 'Activiteiten — Help', content: `<strong>Filter</strong><br>Gebruik de filterknopen om activiteiten te filteren:<br>• <strong>Alles</strong> — Strava-activiteiten én Hevy gym workouts<br>• <strong>Fietsen</strong> — alleen wielrenactiviteiten (buiten + trainer)<br>• <strong>Lopen</strong> — alleen hardloopactiviteiten<br>• <strong>Gym</strong> — alleen Hevy workouts met progressie-analyse<br><br><strong>Progressie-analyse</strong><br>Toont 1RM-trend per oefening via Epley-formule (minimaal 2 sessies nodig).` },
-  nutrition: { title: 'Voeding — Help', content: `<strong>Voeding bijhouden</strong><br>Importeer een Yazio screenshot of voer macros handmatig in.<br><br><strong>Macros</strong><br>• Calorieën (kcal) — totale energie-inname<br>• Eiwit (g) — spieronderhoud en groei<br>• Koolhydraten (g) — primaire energiebron<br>• Vet (g) — hormonen en vetoplosbare vitaminen<br><br><strong>14-dagenkaart</strong><br>Overzicht van de afgelopen 14 dagen inclusief gewicht per dag.` },
+  nutrition: { title: 'Voeding — Help', content: `<strong>Voeding bijhouden</strong><br>Importeer een Yazio screenshot of voer macros handmatig in.<br><br><strong>Macros</strong><br>• Calorieën (kcal) — totale energie-inname<br>• Eiwit (g) — spieronderhoud en groei<br>• Koolhydraten (g) — primaire energiebron<br>• Vet (g) — hormonen en vetoplosbare vitaminen<br><br><strong>14-dagenkaart</strong><br>Overzicht van de afgelopen 14 dagen inclusief gewicht per dag.<br><br><strong>Maaltijdtijden</strong><br>Rechts in de rail, per weekdag en weekend. De coach gebruikt ze voor het voedingsadvies.` },
   analyse: { title: 'Coach — Help', content: `<strong>AI Coach</strong><br>Genereert gepersonaliseerd trainingsadvies op basis van al je data.<br><br><strong>Wat wordt meegenomen</strong><br>• Trainingsgeschiedenis (Strava)<br>• Gym workouts (Hevy)<br>• Voeding en gewicht<br>• Doelen en weekpatronen<br>• Literatuur (wetenschappelijke context)<br><br><strong>Tip</strong><br>Voeg een notitie toe voor specifieke vragen of aanvullingen (blessures, afwijkingen).` },
   planning: { title: 'Doelen — Help', content: `<strong>Doelen instellen</strong><br>Stel je primaire trainingsdoel in. Dit wordt meegenomen in de AI-analyse.<br><br><strong>Velden</strong><br>• Primair doel — wat wil je bereiken?<br>• Doelgewicht — streefgewicht in kg<br>• Tijdlijn — wanneer bereikt?<br>• Extra context — blessures, events, beperkingen<br><br><strong>Vaste patronen</strong><br>Wekelijks terugkerende trainingen als basis voor weekplanning en analyse.` },
   voortgang: { title: 'Trends — Help', content: `<strong>Grafieken</strong><br>Visualiseer je trainingsdata over tijd.<br><br><strong>Beschikbare grafieken</strong><br>• <strong>Gewicht</strong> — trend over de geselecteerde periode<br>• <strong>ATL / CTL / TSB</strong> — trainingsbelasting (volgt periodeselectie)<br>• <strong>Wekelijks volume</strong> — uren en sessies per week<br>• <strong>Voeding</strong> — calorieën en eiwit per dag<br>• <strong>Vermogen</strong> — gemiddeld wattage per maand<br><br>Selecteer een periode en klik op Laden.` },
-  instellingen: { title: 'Settings — Help', content: `<strong>Instellingen</strong><br>Configureer je dashboard en trainingszones.<br><br><strong>Secties</strong><br>• Trainingszones — FTP-percentages per zone<br>• Fysiologie — max hartslag, gewichtsverlies doel<br>• Krachttraining — standaard RPE<br>• Alertdrempels — wanneer worden waarschuwingen getoond?<br>• Powermeter & FTP — onbetrouwbare periode en handmatige FTP<br>• Gewicht importeren — Garmin CSV import<br>• Literatuur — wetenschappelijke bronnen voor AI-analyse` },
+  instellingen: { title: 'Settings — Help', content: `<strong>Instellingen</strong><br>Configureer je dashboard en trainingszones.<br><br><strong>Secties</strong><br>• Trainingszones — FTP-percentages per zone<br>• Fysiologie — max hartslag, gewichtsverlies doel<br>• Krachttraining — standaard RPE<br>• Alertdrempels — wanneer worden waarschuwingen getoond?<br>• Powermeter & FTP — onbetrouwbare periode en handmatige FTP<br>• Gewicht importeren — Garmin CSV import` },
 };
 
 function openHelp() {
@@ -2599,34 +2623,30 @@ async function loadLiterature() {
   } catch {}
 }
 
+// Literatuur staat in de rail van Coach: titel en bron per regel, de tekst
+// opent per bron. Alleen de AI-analyse leest de inhoud.
 function renderLiterature(lit) {
   const el = document.getElementById('litList');
   document.getElementById('litCount').textContent = lit.length ? `${lit.length} bron${lit.length > 1 ? 'nen' : ''}` : '';
-  if (!lit.length) { el.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:12px 0">Geen literatuur toegevoegd.</div>'; return; }
-  el.innerHTML = lit.map(l => `
-    <div style="padding:12px 0;border-bottom:1px solid var(--border)">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px">
-        <div>
-          <div style="font-weight:600;font-size:13px">${l.title}</div>
-          <div style="font-size:11px;color:var(--muted)">${l.addedDate}${l.source ? ' · ' + l.source : ''}</div>
-        </div>
-        <button onclick="deleteLit('${l.id}')" style="background:none;border:none;color:var(--subtle);cursor:pointer;font-size:18px;flex-shrink:0;line-height:1" title="Verwijderen">×</button>
-      </div>
-      <div style="font-size:12px;color:var(--muted);line-height:1.6;max-height:80px;overflow:hidden;position:relative" id="litBody-${l.id}">${l.content.substring(0, 300)}${l.content.length > 300 ? '...' : ''}</div>
-      ${l.content.length > 300 ? `<button onclick="toggleLitExpand('${l.id}', ${JSON.stringify(l.content).replace(/'/g,"\\'")})" style="background:none;border:none;color:var(--accent);font-size:11px;cursor:pointer;padding:4px 0;font-family:inherit">Meer tonen</button>` : ''}
-    </div>`).join('');
+  if (!lit.length) { el.innerHTML = '<p class="pl-note">Geen literatuur toegevoegd.</p>'; return; }
+  el.innerHTML = lit.map(l => {
+    const kind = /\.pdf$/i.test(l.source || '') ? 'PDF' : 'TXT';
+    return `<details class="co-lit">
+      <summary class="st-src"><span class="st-src-d">${kind}</span><span>${_esc(l.title)}<small>${_esc(l.addedDate || '')}${l.source ? ' · ' + _esc(l.source) : ''}</small></span><button type="button" class="pf-btn-text" onclick="event.preventDefault();deleteLit('${_esc(l.id)}')" aria-label="${_esc(l.title)} verwijderen">Verwijderen</button></summary>
+      <div class="co-lit-body">${_esc(l.content || '')}</div>
+    </details>`;
+  }).join('');
 }
 
-function toggleLitExpand(id, content) {
-  const el = document.getElementById('litBody-' + id);
-  const btn = el.nextElementSibling;
-  if (el.style.maxHeight === 'none') {
-    el.style.maxHeight = '80px'; el.textContent = content.substring(0, 300) + '...';
-    btn.textContent = 'Meer tonen';
-  } else {
-    el.style.maxHeight = 'none'; el.textContent = content;
-    btn.textContent = 'Minder tonen';
-  }
+function toggleLitAdd(open) {
+  const panel = document.getElementById('litAdd');
+  const btn = document.getElementById('btnLitAdd');
+  const show = open ?? panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !show);
+  btn.classList.toggle('hidden', show);
+  btn.setAttribute('aria-expanded', String(show));
+  if (show) document.getElementById('litUploadTitle').focus({ preventScroll: true });
+  else btn.focus({ preventScroll: true });
 }
 
 function _flagFieldError(el) {
@@ -2657,8 +2677,8 @@ async function saveLitPaste() {
     titleEl.value = '';
     contentEl.value = '';
     await loadLiterature();
-    btn.textContent = '✓ Toegevoegd'; btn.className = 'btn btn-success btn-sm';
-    setTimeout(() => { btn.textContent = 'Toevoegen'; btn.className = 'btn btn-primary btn-sm'; btn.disabled = false; }, 2000);
+    btn.textContent = '✓ Toegevoegd';
+    setTimeout(() => { btn.textContent = 'Toevoegen'; btn.disabled = false; }, 2000);
   } catch(e) {
     btn.textContent = 'Toevoegen'; btn.disabled = false;
     const msg = document.getElementById('litPasteMsg');
