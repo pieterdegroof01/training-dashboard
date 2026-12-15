@@ -5104,12 +5104,16 @@ async function renderWorkoutPage(hevyId) {
   const workoutDate = summary.workoutDate ? fmtD(summary.workoutDate, true) : '';
   const splitLabel  = summary.workoutDescription || 'Krachttraining';
 
+  const kpi = (label, value, unit, sub) =>
+    `<div class="wp-kpi"><div class="pf-label">${label}</div>` +
+    `<div class="pf-tile__value">${value}${unit ? `<small>${unit}</small>` : ''}</div>` +
+    (sub ? `<div class="wp-kpi-sub">${sub}</div>` : '') + `</div>`;
   const metricsHtml = [
-    `<div class="metric-card"><div class="metric-card-val">${summary.workingSets}</div><div class="metric-card-lbl">Werksets</div></div>`,
-    `<div class="metric-card"><div class="metric-card-val">${summary.tonnage}&nbsp;kg</div><div class="metric-card-lbl">Tonnage</div></div>`,
-    summary.durationMin ? `<div class="metric-card"><div class="metric-card-val">${summary.durationMin}&nbsp;min</div><div class="metric-card-lbl">Duur</div></div>` : '',
-    summary.avgRPE != null ? `<div class="metric-card"><div class="metric-card-val">${summary.avgRPE}</div><div class="metric-card-lbl">Gem. RPE</div></div>` : '',
-    summary.topE1rm ? `<div class="metric-card"><div class="metric-card-val">${summary.topE1rm.e1rm}&nbsp;kg</div><div class="metric-card-lbl">${summary.topE1rm.exercise}</div></div>` : '',
+    kpi('Werksets', summary.workingSets),
+    kpi('Tonnage', summary.tonnage, 'kg'),
+    summary.durationMin ? kpi('Duur', summary.durationMin, 'min') : '',
+    summary.avgRPE != null ? kpi('Gem. RPE', String(summary.avgRPE).replace('.', ',')) : '',
+    summary.topE1rm ? kpi('Hoogste e1RM', summary.topE1rm.e1rm, 'kg', summary.topE1rm.exercise) : '',
   ].join('');
 
   const exercisesHtml = (summary.perExercise || []).map(ex => {
@@ -5126,16 +5130,16 @@ async function renderWorkoutPage(hevyId) {
       </tr>`;
     }).join('');
     const bestBadge = ex.bestE1rm
-      ? `<span class="ws-exercise-best">${ex.bestE1rm} kg e1RM</span>` : '';
+      ? `<span class="pf-chip pf-chip--sm">e1RM ${ex.bestE1rm} kg</span>` : '';
     return `
       <div class="ws-exercise-block">
         <div class="ws-exercise-name">${ex.name}${bestBadge}</div>
         <table class="ws-set-table">
-          <thead><tr><th>#</th><th>Gewicht</th><th>Reps</th><th>RPE</th><th>e1RM</th></tr></thead>
+          <thead><tr><th>Set</th><th>Gewicht</th><th>Herhalingen</th><th>RPE</th><th>e1RM</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>`;
-  }).join('') || '<div style="color:var(--muted);font-size:13px">Geen oefeningen gevonden.</div>';
+  }).join('') || '<div class="wp-empty">Geen oefeningen gevonden.</div>';
 
   const e1RMTrends = S.fullState?.strengthMetrics?.e1RMTrends || [];
   const thisNames  = new Set((summary.perExercise || []).map(e => e.name));
@@ -5145,78 +5149,67 @@ async function renderWorkoutPage(hevyId) {
         const last  = t.sessions[t.sessions.length - 1];
         const prev  = t.sessions[t.sessions.length - 2];
         const delta = Math.round((last.e1rm - prev.e1rm) * 10) / 10;
-        const sign  = delta >= 0 ? '+' : '';
-        const col   = delta > 0 ? 'var(--green)' : delta < 0 ? 'var(--red)' : 'var(--muted)';
+        const sign  = delta > 0 ? '+' : delta < 0 ? '−' : '';
+        const tone  = delta > 0 ? 'ok' : delta < 0 ? 'bad' : '';
         const recent = t.sessions.slice(-4);
         const maxE   = Math.max(...recent.map(s => s.e1rm)) || 1;
-        const bars   = recent.map(s => {
-          const h = Math.round(s.e1rm / maxE * 40);
-          return `<div style="width:18px;height:${h}px;background:var(--accent);border-radius:2px 2px 0 0;margin-right:2px" title="${s.date}: ${s.e1rm} kg"></div>`;
+        const bars   = recent.map((s, i) => {
+          const h = Math.max(4, Math.round(s.e1rm / maxE * 40));
+          const lastBar = i === recent.length - 1;
+          return `<span class="wp-prog-bar${lastBar ? ' is-last' : ''}" style="height:${h}px" title="${s.date}: ${s.e1rm} kg"></span>`;
         }).join('');
         return `
           <div class="ws-prog-block">
             <div class="ws-prog-name">${t.exercise}</div>
             <div class="ws-prog-row">
-              <div style="display:flex;align-items:flex-end;height:44px;margin-right:10px">${bars}</div>
+              <div class="wp-prog-bars" role="img" aria-label="e1RM laatste ${recent.length} sessies">${bars}</div>
               <div>
-                <div style="font-size:15px;font-weight:700;font-family:'Inter Tight',sans-serif">${last.e1rm} kg</div>
-                <div style="font-size:11px;color:${col}">${sign}${delta} kg vs vorige sessie</div>
+                <div class="wp-prog-val">${last.e1rm}<small>kg</small></div>
+                <span class="pf-chip pf-chip--sm${tone ? ' pf-chip--' + tone : ''}">${sign}${Math.abs(delta)} kg vs vorige sessie</span>
               </div>
             </div>
           </div>`;
       }).join('')
-    : '<div style="color:var(--muted);font-size:13px;padding:8px 0">Nog geen trenddata voor oefeningen in deze sessie.</div>';
+    : '<div class="wp-empty">Nog geen trenddata voor oefeningen in deze sessie.</div>';
 
   page.innerHTML = `
-    <div class="activity-header">
-      <button class="ap-back-btn" onclick="renderActivityBack()">← Activiteiten</button>
-      <div class="activity-header-center">
-        <h2 class="ap-title">${workoutName}</h2>
-        <span class="ap-meta">${workoutDate} · Hevy <span class="pf-badge pf-badge-tss" style="font-size:9px;margin-left:4px">${splitLabel}</span></span>
+    <div class="wp-page">
+      <header class="wp-hero">
+        <button class="pf-pill-btn" onclick="renderActivityBack()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+          Activiteiten
+        </button>
+        <div class="pf-label wp-when">${[workoutDate, 'Krachttraining', 'via Hevy'].filter(Boolean).join(' · ')}</div>
+        <h1 class="wp-title">${workoutName}</h1>
+        ${splitLabel && splitLabel !== 'Krachttraining' ? `<span class="pf-chip">${splitLabel}</span>` : ''}
+      </header>
+
+      <div class="pf-tile wp-kpis" role="list" aria-label="Kerncijfers">${metricsHtml}</div>
+
+      <div class="wp-body">
+        <div class="wp-main">
+          <section class="pf-tile wp-card" aria-label="Oefeningen">
+            <h2 class="pf-tile__title">Oefeningen</h2>
+            ${exercisesHtml}
+          </section>
+          <section class="pf-tile wp-card" aria-label="Spiergroepen">
+            <h2 class="pf-tile__title">Spiergroepen</h2>
+            <div id="ws-muscle-body" class="wp-empty">Wordt geladen...</div>
+          </section>
+        </div>
+        <aside class="wp-rail" aria-label="Samenvatting">
+          <section class="pf-tile wp-card" aria-label="Progressie">
+            <h2 class="pf-tile__title">Progressie</h2>
+            ${progressieHtml}
+          </section>
+          <section class="pf-tile pf-card--ink wp-card" aria-label="Coach-analyse">
+            <div class="pf-label">Coach-analyse</div>
+            <div id="ws-ai-content"><span class="wp-ai-wait">Analyseren...</span></div>
+          </section>
+        </aside>
       </div>
-      <button class="ap-close-btn" onclick="renderActivityBack()">×</button>
-    </div>
-    <div class="ap-body">
-      <div class="activity-metrics-strip">${metricsHtml}</div>
-
-      <details class="ap-accordion-section" open>
-        <summary>Spiergroepen</summary>
-        <div class="ap-section">
-          <div id="ws-muscle-body" style="color:var(--muted);font-size:13px">Wordt geladen...</div>
-        </div>
-      </details>
-
-      <details class="ap-accordion-section" open>
-        <summary>Oefeningen</summary>
-        <div class="ap-section">${exercisesHtml}</div>
-      </details>
-
-      <details class="ap-accordion-section" open>
-        <summary>Progressie</summary>
-        <div class="ap-section">${progressieHtml}</div>
-      </details>
-
-      <details class="ap-accordion-section" open>
-        <summary>Coach-analyse</summary>
-        <div class="activity-ai-block ap-section">
-          <h3 class="adm-section-title">COACH-ANALYSE</h3>
-          <div id="ws-ai-content"><span style="font-size:13px;opacity:0.6">Analyseren...</span></div>
-        </div>
-      </details>
     </div>
   `;
-
-  if (window.innerWidth >= 601) {
-    document.querySelectorAll('details.ap-accordion-section').forEach(el => { el.open = true; });
-  }
-  window.addEventListener('resize', function _wpResize() {
-    if (!document.getElementById('activity-page') || document.getElementById('activity-page').style.display === 'none') {
-      window.removeEventListener('resize', _wpResize); return;
-    }
-    if (window.innerWidth >= 601) {
-      document.querySelectorAll('details.ap-accordion-section').forEach(el => { el.open = true; });
-    }
-  });
 
   loadWorkoutAnalysis(hevyId);
   loadWorkoutMuscles(hevyId);
@@ -5225,7 +5218,7 @@ async function renderWorkoutPage(hevyId) {
 async function loadWorkoutAnalysis(hevyId) {
   const container = document.getElementById('ws-ai-content');
   if (!container) return;
-  container.innerHTML = '<span style="font-size:13px;opacity:0.6">Analyseren...</span>';
+  container.innerHTML = '<span class="wp-ai-wait">Analyseren...</span>';
   try {
     const resp = await fetch('/api/hevy/workout/' + hevyId + '/analyse', {
       method: 'POST',
@@ -5235,10 +5228,10 @@ async function loadWorkoutAnalysis(hevyId) {
     const d = await resp.json();
     const c = document.getElementById('ws-ai-content');
     if (!c) return;
-    c.innerHTML = '<div class="adm-ai-text">' + (d.text || 'Analyse niet beschikbaar.') + '</div>';
+    c.innerHTML = '<div class="wp-ai-text">' + (d.text || 'Analyse niet beschikbaar.') + '</div>';
   } catch(e) {
     const c = document.getElementById('ws-ai-content');
-    if (c) c.innerHTML = '<span style="font-size:13px;opacity:0.6">Fout bij laden.</span>';
+    if (c) c.innerHTML = '<span class="wp-ai-wait">Fout bij laden.</span>';
   }
 }
 
@@ -5407,8 +5400,8 @@ function _buildMuscleSvg(dist, maxVal) {
   });
 
   return '<svg viewBox="0 0 1448 1448" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">' +
-    '<text x="362" y="28" text-anchor="middle" font-size="28" font-family="JetBrains Mono,monospace" font-weight="700" letter-spacing="4" fill="var(--muted)">VOOR</text>' +
-    '<text x="1086" y="28" text-anchor="middle" font-size="28" font-family="JetBrains Mono,monospace" font-weight="700" letter-spacing="4" fill="var(--muted)">ACHTER</text>' +
+    '<text x="362" y="28" text-anchor="middle" font-size="34" font-family="Inter,system-ui,sans-serif" font-weight="500" fill="var(--muted)">Voor</text>' +
+    '<text x="1086" y="28" text-anchor="middle" font-size="34" font-family="Inter,system-ui,sans-serif" font-weight="500" fill="var(--muted)">Achter</text>' +
     paths +
     '</svg>';
 }
@@ -5418,7 +5411,7 @@ function _buildMuscleDefault(dist, maxVal) {
   if (!sorted.length) {
     return '<p style="color:var(--muted);font-size:13px">Geen spierdata voor deze sessie.</p>';
   }
-  return '<div class="ws-mb-ptitle">MEEST BELAST</div>' +
+  return '<div class="ws-mb-ptitle">Meest belast</div>' +
     sorted.map(([m, v], i) => {
       const pct = Math.round(v / maxVal * 100);
       return '<div class="ws-mb-top-item">' +
@@ -5475,7 +5468,7 @@ function _buildMuscleDetail(slug, dist, byMuscle) {
     }).join('');
   });
 
-  return '<div class="ws-mb-ptitle">' + title.toUpperCase() + '</div>' +
+  return '<div class="ws-mb-ptitle">' + title + '</div>' +
     '<div class="ws-mb-total">Gewogen sets: <strong>' + total.toFixed(1) + '</strong></div>' +
     '<div class="ws-mb-ex-list">' + (sections || '<span style="color:var(--muted);font-size:12px">Geen oefeningen.</span>') + '</div>';
 }
