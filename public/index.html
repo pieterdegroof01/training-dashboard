@@ -758,144 +758,98 @@
    </div>
   </div>
 
-  <!-- INSTELLINGEN -->
+  <!-- INSTELLINGEN (M8): drempels waar alles op rust, in de moderne opzet van Planning -->
   <div id="tab-instellingen" class="section hidden">
+   <div class="pl st">
 
-    <div class="card">
-      <div class="card-label">Verbonden bronnen</div>
-      <div id="sourcesStatus" style="display:flex;flex-direction:column;gap:8px"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-label">Trainingszones (% van FTP)</div>
-      <p style="color:var(--muted);font-size:12px;margin-bottom:10px;line-height:1.6">Grenzen van je zones als percentage van FTP. Zone 5 = alles boven Z4.</p>
-      <div class="form-grid">
-        <div class="fg"><label>Z1 max (%)</label><input type="number" id="sZ1" placeholder="55"></div>
-        <div class="fg"><label>Z2 max (%)</label><input type="number" id="sZ2" placeholder="75"></div>
-        <div class="fg"><label>Z3 max (%)</label><input type="number" id="sZ3" placeholder="90"></div>
-        <div class="fg"><label>Z4 max (%)</label><input type="number" id="sZ4" placeholder="105"></div>
+    <div class="pl-head">
+      <div>
+        <div class="pl-date" id="stDate">Instellingen</div>
+        <h1 class="pl-title" id="stTitle">Instellingen</h1>
+        <div class="pl-sub" id="stSub">Drempels laden…</div>
       </div>
-      <button class="btn btn-primary mt-3 btn-sm" onclick="saveSettingsZones()" id="btnSaveZones">Zones opslaan</button>
+      <div class="pf-tile pl-why" id="stWhy">
+        <div class="pf-label">Wat nu telt</div>
+        <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
+      </div>
     </div>
 
-    <div class="card">
-      <div class="card-label">Fysiologie</div>
-      <div class="form-grid">
-        <div class="fg"><label>Max hartslag (slagen/min)</label><input type="number" id="sHrMax" placeholder="185"></div>
-        <div class="fg full">
-          <label>HR-zones (% van max hartslag)</label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <div class="fg" style="flex:1;min-width:80px">
-              <label style="font-size:11px">Z1/Z2 grens (%)</label>
-              <input type="number" step="1" id="sHrZ1" placeholder="60">
-            </div>
-            <div class="fg" style="flex:1;min-width:80px">
-              <label style="font-size:11px">Z2/Z3 grens (%)</label>
-              <input type="number" step="1" id="sHrZ2" placeholder="70">
-            </div>
-            <div class="fg" style="flex:1;min-width:80px">
-              <label style="font-size:11px">Z3/Z4 grens (%)</label>
-              <input type="number" step="1" id="sHrZ3" placeholder="80">
-            </div>
-            <div class="fg" style="flex:1;min-width:80px">
-              <label style="font-size:11px">Z4/Z5 grens (%)</label>
-              <input type="number" step="1" id="sHrZ4" placeholder="90">
-            </div>
+    <div class="pl-kpis st-kpis" id="stKpis">
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+    </div>
+
+    <div class="pl-grid">
+      <div class="pl-main">
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Zones per sport</h2><button type="button" class="pf-btn-text" onclick="openStSheet('drempels', this)">Wijzigen</button></div>
+          <div class="st-zones" id="stZones"></div>
+        </section>
+
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Alertdrempels</h2><span>waarschuwing · kritiek</span></div>
+          <div id="stAlerts"></div>
+          <p class="pl-note">Boven deze grenzen geeft de engine een overbelastingssignaal op Vandaag en Week.</p>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="openStSheet('alerts', this)">Wijzigen</button></div>
+        </section>
+      </div>
+
+      <aside class="pl-rail">
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Bronnen</h2></div>
+          <div id="sourcesStatus"></div>
+        </section>
+
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Kalibratie</h2><span>TSS uit suffer score</span></div>
+          <div id="calibrationInfo"><span class="pl-note">Nog niet berekend</span></div>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="recalibrate()" id="btnRecalibrate">Opnieuw berekenen</button></div>
+        </section>
+
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Kracht en import</h2></div>
+          <div class="pl-row"><span>Standaard RPE</span><b id="stRpe">–</b></div>
+          <div class="pl-row"><span>Gewicht uit Garmin</span><b>CSV-export</b></div>
+          <div class="upload-zone st-upload" id="weightUploadZone" onclick="document.getElementById('weightFileIn').click()">
+            <span>Sleep een Garmin-CSV hierheen of <b>kies een bestand</b></span>
+            <small>Gezondheid, Gewicht, Exporteren (CSV). Handmatige invoer blijft staan, pounds worden kg.</small>
           </div>
-          <p style="font-size:11px;color:var(--muted);margin-top:4px">
-            Voorbeeld: 60 / 70 / 80 / 90 → Z2 = 60–70% van max hartslag
-          </p>
-        </div>
-      </div>
-      <button class="btn btn-primary mt-3 btn-sm" onclick="saveSettingsFysiologie()" id="btnSaveFys">Opslaan</button>
+          <input type="file" id="weightFileIn" accept=".csv,.txt" style="display:none" onchange="handleWeightImport(this.files[0])">
+          <div id="weightImportMsg" class="hidden"></div>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="openStSheet('kracht', this)">Wijzigen</button></div>
+        </section>
+      </aside>
     </div>
 
-    <div class="card">
-      <div class="card-label">Krachttraining</div>
-      <div style="max-width:260px">
-        <div class="fg"><label>Standaard RPE (1–10)</label><input type="number" step="0.5" min="1" max="10" id="sDefaultRPE" placeholder="7.5"></div>
-      </div>
-      <button class="btn btn-primary mt-3 btn-sm" onclick="saveSettingsKracht()" id="btnSaveKracht">Opslaan</button>
-    </div>
-
-    <div class="card">
-      <div class="card-label">Alertdrempels</div>
-      <div class="form-grid">
-        <div class="fg"><label>TSB waarschuwing</label><input type="number" id="sTsbWarn" placeholder="-20"></div>
-        <div class="fg"><label>TSB kritiek</label><input type="number" id="sTsbCrit" placeholder="-30"></div>
-        <div class="fg"><label>ACWR waarschuwing</label><input type="number" step="0.05" id="sAcwrWarn" placeholder="1.3"></div>
-        <div class="fg"><label>ACWR kritiek</label><input type="number" step="0.05" id="sAcwrCrit" placeholder="1.5"></div>
-        <div class="fg"><label>Monotony waarschuwing</label><input type="number" step="0.1" id="sMonoWarn" placeholder="2.0"></div>
-      </div>
-      <button class="btn btn-primary mt-3 btn-sm" onclick="saveSettingsAlerts()" id="btnSaveAlerts">Opslaan</button>
-    </div>
-
-    <div class="card">
-      <div class="card-label">Powermeter & FTP</div>
-      <p style="color:var(--muted);font-size:12px;margin-bottom:10px;line-height:1.6">Vermogensdata in deze periode wordt gemarkeerd als onbetrouwbaar en niet gebruikt voor FTP-schatting of prestatielijsten.</p>
-      <div class="form-grid">
-        <div class="fg"><label>Onbetrouwbaar van</label><input type="date" id="sPwrStart" value="2020-01-01"></div>
-        <div class="fg"><label>Onbetrouwbaar tot</label><input type="date" id="sPwrEnd" value="2020-12-31"></div>
-        <div class="fg"><label>Huidige FTP (watt)</label><input type="number" id="sFtp" placeholder="280"><span style="font-size:11px;color:var(--muted);margin-top:3px">Wordt alleen gebruikt als fallback wanneer geen recente ritten beschikbaar zijn voor rolling FTP-berekening.</span></div>
-        <div class="fg"><label>Lactaatdrempel hartslag (LTHR)</label><input type="number" id="setting-lthr" min="100" max="220" step="1" placeholder="bijv. 172"><span style="font-size:11px;color:var(--muted);margin-top:3px">Gemiddelde hartslag over de laatste 20 min van een maximale 30-min inspanning. Vereist voor hrTSS op ritten zonder vermogensmeter.</span></div>
-      </div>
-      <button class="btn btn-primary mt-3 btn-sm" onclick="saveSettings()" id="btnSettings">Opslaan</button>
-    </div>
-
-    <div class="card">
-      <div class="card-label">Hardlopen: drempeltempo</div>
-      <p style="color:var(--muted);font-size:12px;margin-bottom:10px;line-height:1.6">Gemiddeld tempo over de laatste 20 minuten van een maximale inspanning van 30 minuten op vlak terrein. Zonder deze waarde valt de hardloop-load terug op hrTSS. Met de waarde rekent de engine rTSS en IF op basis van gradient-gecorrigeerd tempo (NGP).</p>
-      <div class="form-grid">
-        <div class="fg"><label>Drempeltempo (mm:ss per km)</label><input type="text" id="sThresholdPace" placeholder="bijv. 4:45"><span style="font-size:11px;color:var(--muted);margin-top:3px">Leeg laten wist de waarde. Toegestaan bereik 2:30 tot 10:00 per kilometer.</span></div>
-      </div>
-      <div id="runSettingsMsg" class="hidden"></div>
-      <button class="btn btn-primary mt-3 btn-sm" onclick="saveSettingsHardlopen()" id="btnSaveHardlopen">Opslaan</button>
-    </div>
-
-    <div class="card">
-      <div class="card-label">Garmin CSV — Gewicht importeren</div>
-      <p style="color:var(--muted);font-size:12px;line-height:1.7;margin-bottom:12px">
-        Exporteer je gewichtsgeschiedenis via <strong style="color:var(--text)">Gezondheid → Gewicht → Exporteren (CSV)</strong>. Bestaande handmatige invoer wordt niet overschreven. Pounds worden automatisch omgezet naar kg.
-      </p>
-      <div class="upload-zone" id="weightUploadZone" onclick="document.getElementById('weightFileIn').click()" style="padding:16px">
-        <div style="font-size:22px;margin-bottom:5px">⚖️</div>
-        <div style="color:var(--muted);font-size:13px">Klik of sleep Garmin CSV hierheen<br><span style="color:var(--accent)">Selecteer bestand</span></div>
-      </div>
-      <input type="file" id="weightFileIn" accept=".csv,.txt" style="display:none" onchange="handleWeightImport(this.files[0])">
-      <div id="weightImportMsg" class="hidden"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-label">ETL Kalibratie</div>
-      <p style="color:var(--muted);font-size:12px;margin-bottom:10px;line-height:1.6">Calibratiefactor berekend op basis van historische ritten met vermogensmeter (mediaan TSS/suffer_score ratio).</p>
-      <div id="calibrationInfo" style="margin-bottom:12px;font-size:13px;color:var(--muted)">Nog niet berekend</div>
-      <button class="btn btn-ghost btn-sm" onclick="recalibrate()" id="btnRecalibrate">↻ Herbereken kalibratie</button>
-    </div>
-
-    <div class="card">
-      <div class="card-label">Maaltijdtijden</div>
-      <p style="color:var(--muted);font-size:12px;margin-bottom:10px;line-height:1.6">Wordt gebruikt door de AI voor pre/post-workout voedingsadvies.</p>
-      <div style="font-size:11px;color:var(--muted);font-weight:600;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em">Weekdag</div>
+    <section class="pf-tile">
+      <details class="pl-ctx">
+        <summary><span class="pf-tile__title">Maaltijdtijden <span class="st-sum-sub">voor het voedingsadvies van de coach</span></span></summary>
+        <div style="margin-top:8px">
+        <div style="font-size:13px;color:var(--muted);font-weight:500;margin:4px 0 6px">Weekdag</div>
       <div class="form-grid" style="margin-bottom:10px">
         <div class="fg"><label>Ontbijt</label><input type="time" id="mtWdBreakfast" value="07:30"></div>
         <div class="fg"><label>Tussendoor</label><input type="time" id="mtWdSnack" value="10:00"></div>
         <div class="fg"><label>Lunch</label><input type="time" id="mtWdLunch" value="12:30"></div>
         <div class="fg"><label>Diner</label><input type="time" id="mtWdDinner" value="18:30"></div>
       </div>
-      <div style="font-size:11px;color:var(--muted);font-weight:600;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em">Weekend</div>
+      <div style="font-size:13px;color:var(--muted);font-weight:500;margin:4px 0 6px">Weekend</div>
       <div class="form-grid">
         <div class="fg"><label>Ontbijt</label><input type="time" id="mtWeBreakfast" value="09:00"></div>
         <div class="fg"><label>Tussendoor</label><input type="time" id="mtWeSnack" value="11:00"></div>
         <div class="fg"><label>Lunch</label><input type="time" id="mtWeLunch" value="13:00"></div>
         <div class="fg"><label>Diner</label><input type="time" id="mtWeDinner" value="19:00"></div>
       </div>
-      <button class="btn btn-primary mt-3 btn-sm" onclick="saveSettingsMeals()" id="btnSaveMeals">Opslaan</button>
-    </div>
+        </div>
+        <button class="btn btn-primary mt-3 btn-sm" onclick="saveSettingsMeals()" id="btnSaveMeals">Opslaan</button>
+      </details>
+    </section>
 
-    <div class="card">
-      <div class="card-label">PPL Patroon</div>
-      <p style="color:var(--muted);font-size:12px;margin-bottom:12px;line-height:1.6">Selecteer op welke weekdagen je Push, Pull of Legs traint. Wordt gebruikt om concurrent training restricties te berekenen voor het fietsplan.</p>
-      <div style="overflow-x:auto">
+    <section class="pf-tile">
+      <details class="pl-ctx">
+        <summary><span class="pf-tile__title">PPL-patroon <span class="st-sum-sub">krachtdagen voor de concurrent-trainingsregels</span></span></summary>
+        <div style="margin-top:8px">
+        <div style="overflow-x:auto">
         <table style="width:100%;border-collapse:collapse;font-size:12px">
           <thead>
             <tr>
@@ -943,37 +897,33 @@
           </tbody>
         </table>
       </div>
-      <button class="btn btn-primary mt-3 btn-sm" onclick="savePplPattern()" id="btnSavePpl">Opslaan</button>
-    </div>
+        </div>
+        <button class="btn btn-primary mt-3 btn-sm" onclick="savePplPattern()" id="btnSavePpl">Opslaan</button>
+      </details>
+    </section>
 
-    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;font-weight:600;padding:8px 2px 0">Literatuur</div>
-
-    <div class="card">
-      <div class="card-label">Wat is dit?</div>
-      <p style="color:var(--muted);font-size:13px;line-height:1.7">
-        Voeg hier studies, richtlijnen of samenvattingen toe die de AI gebruikt als context bij elke analyse. Upload een PDF (wordt automatisch samengevat), een tekstbestand, of plak een samenvatting direct in. Goede bronnen: papers over concurrent training, ACSM-richtlijnen, voedingsstudies.
-      </p>
-    </div>
-
-    <div class="card">
-      <div class="card-label">PDF of tekstbestand uploaden</div>
-      <div style="display:flex;flex-direction:column;gap:10px">
+    <section class="pf-tile">
+      <details class="pl-ctx">
+        <summary><span class="pf-tile__title">Literatuur <span class="st-sum-sub" id="litCount"></span></span></summary>
+        <p class="pl-note" style="margin-bottom:12px">Studies, richtlijnen of samenvattingen die de AI als context bij elke analyse leest. Een PDF wordt automatisch samengevat.</p>
+        <div class="st-lit">
+          <div>
+            <h3 class="st-h3">PDF of tekstbestand uploaden</h3>
+            <div style="display:flex;flex-direction:column;gap:10px">
         <div class="fg">
           <label>Titel / referentie</label>
           <input type="text" id="litUploadTitle" placeholder="Bijv. Wilson et al. 2012 — Concurrent training meta-analyse">
         </div>
         <div class="upload-zone" id="litUploadZone" onclick="document.getElementById('litFileIn').click()" style="padding:16px">
-          <div style="font-size:22px;margin-bottom:5px">📄</div>
           <div style="color:var(--muted);font-size:13px">Klik of sleep PDF of .txt hierheen<br><span style="color:var(--accent)">PDF wordt automatisch samengevat via AI</span></div>
         </div>
         <input type="file" id="litFileIn" accept=".pdf,.txt" style="display:none" onchange="handleLitUpload(this.files[0])">
         <div id="litUploadMsg" class="hidden"></div>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="card-label">Tekst direct invoeren</div>
-      <div style="display:flex;flex-direction:column;gap:10px">
+          </div>
+          <div>
+            <h3 class="st-h3">Tekst direct invoeren</h3>
+            <div style="display:flex;flex-direction:column;gap:10px">
         <div class="fg">
           <label>Titel / referentie</label>
           <input type="text" id="litPasteTitle" placeholder="Bijv. Murach & Bagley 2016 — Interference effect">
@@ -985,16 +935,55 @@
         <button class="btn btn-primary btn-sm" style="align-self:flex-start" onclick="saveLitPaste()" id="btnLitPaste">Toevoegen</button>
         <div id="litPasteMsg" class="hidden"></div>
       </div>
-    </div>
+          </div>
+        </div>
+        <h3 class="st-h3" style="margin-top:16px">Opgeslagen literatuur</h3>
+        <div id="litList"><div style="color:var(--muted);font-size:13px;padding:12px 0">Geen literatuur toegevoegd.</div></div>
+      </details>
+    </section>
 
-    <div class="card">
-      <div class="card-header">
-        <div class="card-label" style="margin:0">Opgeslagen literatuur</div>
-        <span id="litCount" style="font-size:12px;color:var(--muted)"></span>
+    <div class="st-scrim" id="stScrim" onclick="closeStSheet()"></div>
+    <aside class="st-sheet" id="stSheet" role="dialog" aria-modal="true" aria-labelledby="stSheetTitle">
+      <div class="pl-tile-h"><h2 class="pf-tile__title" id="stSheetTitle">Wijzigen</h2><button type="button" class="pf-btn-text" onclick="closeStSheet()">Sluiten</button></div>
+
+      <div class="st-sec" data-sec="drempels">
+        <div class="fg"><label for="setting-lthr">LTHR (bpm)</label><input type="number" id="setting-lthr" min="100" max="220" step="1" placeholder="bijv. 172"><small>Gemiddelde hartslag over de laatste 20 min van een maximale inspanning van 30 min. Nodig voor hartslagzones en hrTSS.</small></div>
+        <div class="fg"><label for="sThresholdPace">Drempeltempo (mm:ss per km)</label><input type="text" id="sThresholdPace" placeholder="bijv. 4:45"><small>Leeg laten wist de waarde. Bereik 2:30 tot 10:00 per km.</small></div>
+        <div class="fg"><label for="sFtp">FTP-terugval (W)</label><input type="number" id="sFtp" placeholder="280"><small id="stFtpHint">Alleen gebruikt zonder rit met vermogensmeter in de afgelopen 60 dagen.</small></div>
+        <div class="fg"><label for="sHrMax">Max hartslag (bpm)</label><input type="number" id="sHrMax" placeholder=""><small id="stHrMaxHint">Terugval voor zoneclassificatie als vermogen en LTHR ontbreken.</small></div>
+        <div class="fg"><label>Vermogenszones, bovengrens Z1 tot Z4 (% FTP)</label>
+          <div class="st-zin">
+            <input type="number" id="sZ1" aria-label="Z1 bovengrens in procent FTP">
+            <input type="number" id="sZ2" aria-label="Z2 bovengrens in procent FTP">
+            <input type="number" id="sZ3" aria-label="Z3 bovengrens in procent FTP">
+            <input type="number" id="sZ4" aria-label="Z4 bovengrens in procent FTP">
+          </div>
+          <small id="stZoneHint"></small>
+        </div>
+        <div class="fg"><label for="sPwrStart">Vermogen onbetrouwbaar van</label><input type="date" id="sPwrStart" value="2020-01-01"></div>
+        <div class="fg"><label for="sPwrEnd">Vermogen onbetrouwbaar tot</label><input type="date" id="sPwrEnd" value="2020-12-31"><small>Vermogen in deze periode telt niet mee voor FTP en prestatielijsten.</small></div>
+        <div id="runSettingsMsg" class="hidden"></div>
+        <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveStDrempels()" id="btnSaveDrempels">Opslaan</button><button type="button" class="pf-btn-text" onclick="closeStSheet()">Annuleren</button></div>
       </div>
-      <div id="litList"><div style="color:var(--muted);font-size:13px;padding:12px 0">Geen literatuur toegevoegd.</div></div>
-    </div>
 
+      <div class="st-sec" data-sec="alerts">
+        <div class="form-grid">
+          <div class="fg"><label for="sAcwrWarn">ACWR waarschuwing</label><input type="number" step="0.05" id="sAcwrWarn" placeholder="1.3"></div>
+          <div class="fg"><label for="sAcwrCrit">ACWR kritiek</label><input type="number" step="0.05" id="sAcwrCrit" placeholder="1.5"></div>
+          <div class="fg"><label for="sTsbWarn">TSB waarschuwing</label><input type="number" id="sTsbWarn" placeholder="-20"></div>
+          <div class="fg"><label for="sTsbCrit">TSB kritiek</label><input type="number" id="sTsbCrit" placeholder="-30"></div>
+          <div class="fg"><label for="sMonoWarn">Monotonie waarschuwing</label><input type="number" step="0.1" id="sMonoWarn" placeholder="2.0"></div>
+        </div>
+        <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveSettingsAlerts()" id="btnSaveAlerts">Opslaan</button><button type="button" class="pf-btn-text" onclick="closeStSheet()">Annuleren</button></div>
+      </div>
+
+      <div class="st-sec" data-sec="kracht">
+        <div class="fg"><label for="sDefaultRPE">Standaard RPE (1 tot 10)</label><input type="number" step="0.5" min="1" max="10" id="sDefaultRPE" placeholder="7.5"><small>Gebruikt voor krachtbelasting als een Hevy-set geen RPE heeft.</small></div>
+        <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveSettingsKracht()" id="btnSaveKracht">Opslaan</button><button type="button" class="pf-btn-text" onclick="closeStSheet()">Annuleren</button></div>
+      </div>
+    </aside>
+
+   </div>
   </div>
 
   <!-- ANALYSE -->
