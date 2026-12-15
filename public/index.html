@@ -81,187 +81,106 @@
 <div class="main-content">
 <div class="content">
 
-  <!-- OVERZICHT -->
+  <!-- VANDAAG (M1): geplande sessie met het oordeel van de engine, moderne opzet van Planning -->
   <div id="tab-overview" class="section">
+   <div class="pl vd">
 
-    <div class="pf-greeting">
-      <div class="pf-greeting-eyebrow" id="greetingDate"></div>
-      <h1 class="pf-greeting-title" id="greetingTitle">Goedemorgen<em>, Pieter</em></h1>
-    </div>
-
-    <!-- Hero: briefing + readiness-ring -->
-    <div class="pf-hero">
-      <div class="pf-hero-main">
-        <div class="pf-hero-eyebrow"><span class="pf-hero-dot"></span>Coach · dagelijkse briefing</div>
-        <div class="pf-hero-briefing" id="insight-text-vandaag"><div class="insight-loading">Briefing laden...</div></div>
-        <div class="pf-hero-actions">
-          <button class="pf-hero-btn pf-hero-btn-primary" onclick="showTab('week', document.querySelector('.nav-item[onclick*=&quot;week&quot;]'))">Bekijk weekplan →</button>
-          <button class="pf-hero-btn" onclick="loadInsight('vandaag',true)">Ververs briefing</button>
-          <button class="pf-hero-btn" onclick="showTab('analyse', document.querySelector('.nav-item[onclick*=&quot;analyse&quot;]'))">Vraag iets</button>
-        </div>
-        <span class="insight-meta" id="insight-meta-vandaag"></span>
-      </div>
-      <div class="pf-hero-ring">
-        <svg viewBox="0 0 116 116" width="116" height="116">
-          <defs>
-            <linearGradient id="readinessGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#2633bd"/>
-              <stop offset="100%" stop-color="#012296"/>
-            </linearGradient>
-          </defs>
-          <circle cx="58" cy="58" r="46" fill="none" stroke="var(--border)" stroke-width="9"/>
-          <circle cx="58" cy="58" r="46" fill="none" stroke="url(#readinessGrad)" stroke-width="9" stroke-linecap="round"
-            id="readinessRing" transform="rotate(-90 58 58)" stroke-dasharray="289.0" stroke-dashoffset="289.0"/>
-        </svg>
-        <div class="pf-hero-ring-center">
-          <div class="pf-hero-ring-val" id="readinessVal">–</div>
-          <div class="pf-hero-ring-lbl"><button type="button" class="pf-term" data-term="readiness" aria-expanded="false">readiness</button></div>
-        </div>
-        <div class="pf-hero-ring-interp" id="readinessInterp">–</div>
-      </div>
-      <div class="pf-hero-vitals" id="readinessBreakdown">Sync je data om de score te berekenen</div>
-    </div>
-
-    <!-- Alerts -->
-    <div id="alertsContainer"></div>
-
-    <!-- Load metrics -->
-    <div class="pf-section-cap">Duurtraining</div>
-    <div class="stats-grid-5">
-      <div class="stat"><div class="stat-lbl"><button type="button" class="pf-term" data-term="tsb" aria-expanded="false">TSB</button></div><div class="stat-val" id="sTSB">–</div><div class="stat-sub" id="sTSBSub">form</div></div>
-      <div class="stat"><div class="stat-lbl"><button type="button" class="pf-term" data-term="ctl" aria-expanded="false">CTL</button></div><div class="stat-val c-blue" id="sCTL">–</div><div class="stat-sub">fitness 42d</div></div>
-      <div class="stat"><div class="stat-lbl"><button type="button" class="pf-term" data-term="atl" aria-expanded="false">ATL</button></div><div class="stat-val c-red" id="sATL">–</div><div class="stat-sub">fatigue 7d</div></div>
-      <div class="stat"><div class="stat-lbl"><button type="button" class="pf-term" data-term="acwr" aria-expanded="false">ACWR</button></div><div class="stat-val" id="sACWR">–</div><div class="stat-sub" id="sACWRSub">acute:chronic</div></div>
-      <div class="stat"><div class="stat-lbl">Gewicht</div><div class="stat-val c-green" id="sWeight">–</div><div class="stat-sub" id="sWeightSub">doel: 90-92kg</div></div>
-    </div>
-
-    <!-- Geplande sessie + belasting -->
-    <div class="pf-two-col">
-      <div class="card pf-session-card">
-        <div class="pf-session-cap"><span id="todaySessionTime">Vandaag</span></div>
-        <div class="pf-session-body" id="todaySessionBody">
-          <div class="insight-loading">Laden...</div>
+    <div class="pl-head">
+      <div>
+        <div class="pl-date" id="vdDate">Vandaag</div>
+        <h1 class="pl-title" id="vdTitle">Vandaag</h1>
+        <div class="pl-sub" id="vdSub"><span class="pf-skel" style="height:18px;width:70%"></span></div>
+        <div class="pl-chips" id="vdChips"></div>
+        <div class="pl-acts">
+          <button type="button" class="pf-btn-soft" id="vdLogBtn" onclick="openVdLog(this)" aria-haspopup="dialog" aria-controls="vdSheet">+ Loggen</button>
+          <button type="button" class="pf-btn-text" onclick="showTab('week')">Weekplan</button>
         </div>
       </div>
-      <div class="card pf-load-card">
-        <div class="pf-load-head">
-          <div class="pf-session-cap">Belasting · <span id="loadRangeLabel">56 dagen</span></div>
-          <div class="pf-load-toggle">
-            <button class="pf-load-tab" data-days="7" onclick="setOverviewLoadRange(7,this)">7d</button>
-            <button class="pf-load-tab" data-days="28" onclick="setOverviewLoadRange(28,this)">28d</button>
-            <button class="pf-load-tab active" data-days="56" onclick="setOverviewLoadRange(56,this)">56d</button>
-          </div>
-        </div>
-        <div class="pf-load-canvas-wrap"><canvas id="overviewLoadChart"></canvas></div>
+      <div class="pf-tile pl-why vd-coach">
+        <div class="pf-label">Coach</div>
+        <p id="insight-text-vandaag"><span class="pf-skel" style="height:18px;width:90%"></span></p>
+        <details class="vd-more">
+          <summary>Volledige analyse</summary>
+          <div class="vd-full" id="insight-text-integratie"></div>
+        </details>
+        <small>AI · <span id="insight-meta-vandaag">briefing en analyse</span></small>
       </div>
     </div>
 
-    <!-- Doelen -->
-    <div class="pf-goals">
-      <div class="pf-goal">
-        <div class="pf-ring-wrap">
-          <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--border)" stroke-width="7"/>
-            <circle cx="50" cy="50" r="42" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round"
-              id="goalWeightRing" transform="rotate(-90 50 50)" stroke-dasharray="263.9" stroke-dashoffset="263.9"/></svg>
-          <div class="pf-ring-center"><div class="pf-ring-pct" id="goalWeightPct">–</div></div>
-        </div>
-        <div class="pf-goal-info"><div class="pf-goal-title" id="goalWeightTitle">Naar doelgewicht</div>
-          <div class="pf-goal-sub" id="goalWeightSub">–</div></div>
-      </div>
-      <div class="pf-goal">
-        <div class="pf-ring-wrap">
-          <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--border)" stroke-width="7"/>
-            <circle cx="50" cy="50" r="42" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round"
-              id="goalEventRing" transform="rotate(-90 50 50)" stroke-dasharray="263.9" stroke-dashoffset="263.9"/></svg>
-          <div class="pf-ring-center"><div class="pf-ring-num" id="goalEventNum">–</div><div class="pf-ring-unit">dagen</div></div>
-        </div>
-        <div class="pf-goal-info"><div class="pf-goal-title" id="goalEventTitle">Tot event</div>
-          <div class="pf-goal-sub" id="goalEventSub">–</div></div>
-      </div>
-      <div class="pf-goal">
-        <div class="pf-ring-wrap">
-          <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--border)" stroke-width="7"/>
-            <circle cx="50" cy="50" r="42" fill="none" stroke="#175a3b" stroke-width="7" stroke-linecap="round"
-              id="goalConsistencyRing" transform="rotate(-90 50 50)" stroke-dasharray="263.9" stroke-dashoffset="263.9"/></svg>
-          <div class="pf-ring-center"><div class="pf-ring-num" id="goalConsistencyNum">–</div><div class="pf-ring-unit">/ 14d</div></div>
-        </div>
-        <div class="pf-goal-info"><div class="pf-goal-title">Consistentie</div>
-          <div class="pf-goal-sub" id="goalConsistencySub">actieve dagen</div></div>
-      </div>
+    <div class="pl-kpis" id="vdKpis">
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
     </div>
 
-    
-    <div class="card" id="sleepInputCard">
-      <div class="card-label"><button type="button" class="pf-term" data-term="sleep_debt" aria-expanded="false">Slaap afgelopen nacht</button></div>
-      <div style="display:flex;align-items:center;gap:16px;margin-top:10px;flex-wrap:wrap">
-        <div>
-          <label style="font-size:11px;color:var(--muted)">Uren</label>
-          <input type="number" id="sleepHours" min="0" max="14" step="0.5" placeholder="7.5" style="width:70px;margin-left:8px">
-        </div>
-        <div>
-          <label style="font-size:11px;color:var(--muted)">Kwaliteit
-            <span id="sleepQualityInfo" style="cursor:pointer;margin-left:4px;color:var(--muted);font-size:11px;border:1px solid var(--muted);border-radius:50%;padding:0 4px;line-height:1.4">?</span>
-          </label>
-          <span id="sleepStars" style="margin-left:8px;cursor:pointer;font-size:18px">☆☆☆☆☆</span>
-        </div>
-        <button class="btn btn-sm btn-primary" onclick="saveSleep()">Opslaan</button>
-      </div>
-      <div id="sleepDebtDisplay" style="margin-top:10px;font-size:12px;color:var(--muted)"></div>
-    </div>
+    <div class="pl-grid">
+      <div class="pl-main">
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="vdSesTitle">Sessie van vandaag</h2><span id="vdSesSub"></span></div>
+          <div id="vdSession"><span class="pf-skel" style="height:150px"></span></div>
+          <div id="vdNext"></div>
+        </section>
 
-    <div id="sleepQualityTooltip" style="display:none;position:fixed;z-index:9999;background:var(--card,#1e2535);border:1px solid var(--border,#2d3748);border-radius:10px;padding:14px 16px;max-width:280px;font-size:12px;line-height:1.7;box-shadow:0 4px 24px rgba(0,0,0,0.4)">
-      <div style="font-weight:600;margin-bottom:8px;font-size:13px">Slaapkwaliteit beoordelen</div>
-      <div>⭐ <strong>Slecht</strong> — meerdere keren wakker, &gt; 45 min om in slaap te vallen, vermoeid wakker</div>
-      <div>⭐⭐ <strong>Matig</strong> — 1–2 keer wakker, 30–45 min inslapen, niet uitgerust</div>
-      <div>⭐⭐⭐ <strong>Normaal</strong> — 1 keer kort wakker, 15–30 min inslapen, redelijk uitgerust</div>
-      <div>⭐⭐⭐⭐ <strong>Goed</strong> — nauwelijks wakker, &lt; 15 min inslapen, uitgerust wakker</div>
-      <div>⭐⭐⭐⭐⭐ <strong>Uitstekend</strong> — ononderbroken geslapen, &lt; 10 min inslapen, fris en energiek wakker</div>
-      <div style="margin-top:8px;font-size:11px;color:var(--muted)">Bron: PSQI-schaal + USOPC atleten-slaaprichtlijnen</div>
-    </div>
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Belasting</h2><span>56 dagen · fitness, vermoeidheid en vorm</span></div>
+          <svg class="pl-chart" id="vdLoad" role="img" aria-label="Fitness, vermoeidheid en vorm over 56 dagen"></svg>
+          <div class="pl-legend"><span><i style="background:var(--accent)"></i>Fitness (CTL)</span><span><i style="background:var(--chart-hr)"></i>Vermoeidheid (ATL)</span><span><i style="background:var(--green)"></i>Vorm (TSB)</span><span><i style="background:var(--bad-soft)"></i>Vermoeid, onder −20</span></div>
+        </section>
 
-    <div id="strengthOverview" class="card" style="display:none">
-      <div class="card-label">Krachttraining</div>
-      <div id="strengthOverviewContent"><div style="color:var(--muted);font-size:13px">Laden...</div></div>
-    </div>
-
-    <div id="syncBanner" class="sync-banner">
-      <div class="sync-info" id="syncInfo">Volledige history nog niet gesynchroniseerd</div>
-      <button class="btn btn-ghost btn-sm" id="btnSyncAll" onclick="syncFullHistory()">Sync alle activiteiten</button>
-    </div>
-
-    <div class="card">
-      <div class="card-label">Recente activiteiten</div>
-      <div id="recentActs"><div style="color:var(--muted);font-size:13px;padding:16px 0">Laden...</div></div>
-    </div>
-
-    <div class="card">
-      <div class="card-label">Vandaag loggen</div>
-      <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
-        <div class="fg" style="flex:0 0 130px">
-          <label>Gewicht (kg)</label>
-          <input type="number" step="0.1" id="qWeight" placeholder="99.5">
-        </div>
-        <div class="fg" style="flex:1;min-width:200px">
-          <label>Notitie (voor analyse)</label>
-          <input type="text" id="qNote" placeholder="Bijv. 'Sla legs over — knie doet pijn'">
-        </div>
-        <button class="btn btn-primary" id="btnQSave" onclick="saveQuick()" style="flex-shrink:0">Opslaan</button>
-      </div>
-    </div>
-
-
-    <!-- AI: GEÏNTEGREERDE ANALYSE -->
-    <div class="insight-card">
-      <div class="insight-header">
-        <div class="insight-label">🔗 Geïntegreerde analyse</div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span class="insight-meta" id="insight-meta-integratie"></span>
-          <button class="btn btn-ghost btn-sm" onclick="loadInsight('integratie',true)" style="font-size:11px;padding:3px 9px">↻</button>
+        <div class="vd-wk2">
+          <section class="pf-tile">
+            <div class="pl-tile-h"><h2 class="pf-tile__title">Deze week</h2><span>duur-TSS per dag</span></div>
+            <div class="pl-days" id="vdDays"></div>
+            <p class="pl-note">Groot getal gepland, klein getal gereden. Groen: binnen 20% van gepland. Kracht telt niet mee in TSS.</p>
+          </section>
+          <section class="pf-tile">
+            <div class="pl-tile-h"><h2 class="pf-tile__title">Slaap</h2><span>7 nachten</span></div>
+            <div id="vdSleep"></div>
+          </section>
         </div>
       </div>
-      <div class="insight-text" id="insight-text-integratie"><div class="insight-loading">AI-inzicht laden...</div></div>
+
+      <aside class="pl-rail">
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title"><button type="button" class="pf-term" data-term="readiness" aria-expanded="false">Readiness</button></h2><span>7 onderdelen</span></div>
+          <div id="vdReady"></div>
+        </section>
+        <section class="pf-tile" id="vdStrengthTile" hidden>
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Kracht</h2><span id="vdStrengthSub"></span></div>
+          <div id="vdStrength"></div>
+        </section>
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Doel</h2><button type="button" class="pf-btn-text vd-link" onclick="showTab('planning')">Doelen</button></div>
+          <div id="vdGoal"></div>
+        </section>
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Recent</h2><button type="button" class="pf-btn-text vd-link" onclick="showTab('activiteiten')">Alle</button></div>
+          <div id="recentActs"></div>
+        </section>
+      </aside>
     </div>
 
+    <p class="pl-note vd-sync"><span id="syncInfo">Volledige history nog niet gesynchroniseerd</span> <button type="button" class="pf-btn-text" id="btnSyncAll" onclick="syncFullHistory()">Sync alle activiteiten</button></p>
+   </div>
+
+    <div class="st-scrim" id="vdScrim" onclick="closeVdLog()"></div>
+    <aside class="st-sheet vd-sheet" id="vdSheet" role="dialog" aria-modal="true" aria-labelledby="vdSheetTitle">
+      <div class="pl-tile-h"><h2 class="pf-tile__title" id="vdSheetTitle">Loggen</h2><button type="button" class="pf-btn-text" onclick="closeVdLog()">Sluiten</button></div>
+      <div class="vd-log">
+        <div class="fg"><label for="sleepHours">Slaap afgelopen nacht (uren)</label><input type="number" id="sleepHours" min="0" max="14" step="0.25" inputmode="decimal" placeholder="7,5"></div>
+        <div class="fg">
+          <span class="nu-flabel" id="vdQLbl">Slaapkwaliteit</span>
+          <div class="vd-psqi" role="radiogroup" aria-labelledby="vdQLbl" id="vdPsqi"></div>
+          <p class="pl-note" id="vdPsqiHint">Kies 1 tot 5. Schaal naar PSQI en de USOPC-slaaprichtlijnen voor atleten.</p>
+        </div>
+        <div class="fg"><label for="qWeight">Gewicht (kg)</label><input type="number" step="0.1" id="qWeight" inputmode="decimal" placeholder="95,5"></div>
+        <div class="fg"><label for="qNote">Notitie voor de coach</label><input type="text" id="qNote" placeholder="Bijv. knie voelt stijf na de beendag"></div>
+        <p class="pl-note">De notitie komt klaar te staan in het gesprek op de Coach-tab.</p>
+        <div id="vdLogMsg" class="pl-note" role="status"></div>
+        <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnQSave" onclick="saveVdLog()">Opslaan</button></div>
+      </div>
+    </aside>
   </div>
 
   <!-- ACTIVITEITEN (M2): logboek in de moderne opzet, kop/kerncijfers/grid/rail via .pl-* -->
@@ -425,72 +344,81 @@
 
   <!-- WEEKPLANNING -->
   <div id="tab-week" class="section hidden">
+   <div class="pl wk">
 
-    <div class="pf-greeting">
-      <div class="pf-greeting-eyebrow" id="weekEyebrow">WEEK –</div>
-      <h1 class="pf-greeting-title">Weekplanning<em id="weekAccent"> · vooruit</em></h1>
-    </div>
-
-    <div class="pf-week-bar">
-      <div class="pf-week-nav">
-        <button class="pf-week-navbtn" onclick="changeWeek(-1)" aria-label="Vorige week">‹</button>
-        <span class="pf-week-range" id="weekTitle">–</span>
-        <button class="pf-week-navbtn" onclick="changeWeek(1)" aria-label="Volgende week">›</button>
+    <div class="pl-head">
+      <div>
+        <div class="pl-date" id="wkDate">Week</div>
+        <h1 class="pl-title" id="wkTitle">Week</h1>
+        <div class="pl-sub" id="wkSub">Week laden…</div>
+        <div class="pl-chips" id="wkChips"></div>
+        <div class="pl-acts">
+          <button type="button" class="pf-btn-soft" onclick="changeWeek(-1)" aria-label="Vorige week">Vorige</button>
+          <button type="button" class="pf-btn-soft" id="wkNow" onclick="changeWeek(0)">Deze week</button>
+          <button type="button" class="pf-btn-soft" onclick="changeWeek(1)" aria-label="Volgende week">Volgende</button>
+          <button type="button" class="pf-btn-text" onclick="openAddSessionChooser()">Sessie toevoegen</button>
+        </div>
       </div>
-      <div class="pf-week-bar-actions">
-        <button class="btn btn-secondary btn-sm" onclick="generateCyclingPlan()" title="Genereer fietsplan op basis van je beschikbaarheid">
-          <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
-          Genereer plan
-        </button>
-        <button class="btn btn-primary btn-sm" onclick="openAddSessionChooser()">
-          <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Sessie
-        </button>
+      <div class="pf-tile pl-why" id="wkWhy">
+        <div class="pf-label">Waarom deze week</div>
+        <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
       </div>
     </div>
 
-    <div class="pf-week-tiles">
-      <div class="pf-week-tile">
-        <div class="pf-tile-cap"><button type="button" class="pf-term" data-term="weekly_tss_target" aria-expanded="false">Voortgang</button></div>
-        <div class="pf-tile-big"><span id="wkDoneTSS">–</span><span class="pf-tile-unit"> / <span id="wkPlanTSS">–</span> TSS-doel</span></div>
-        <div class="pf-progress"><div class="pf-progress-fill" id="wkProgressFill"></div></div>
-        <div class="pf-tile-sub" id="wkSessSub">–</div>
-      </div>
-      <div class="pf-week-tile">
-        <div class="pf-tile-cap"><button type="button" class="pf-term" data-term="tsb" aria-expanded="false">TSB → zondag</button></div>
-        <div class="pf-tile-big" id="wkTSB">–</div>
-        <div class="pf-tile-sub" id="wkTSBSub">verwacht</div>
-      </div>
-      <div class="pf-week-tile">
-        <div class="pf-tile-cap"><button type="button" class="pf-term" data-term="week_model" aria-expanded="false">Model</button></div>
-        <div class="pf-tile-big pf-tile-model" id="wkModel">–</div>
-        <div class="pf-tile-sub" id="wkZonePct">–</div>
-      </div>
-      <div class="pf-week-tile">
-        <div class="pf-tile-cap"><button type="button" class="pf-term" data-term="strength_trend" aria-expanded="false">Kracht</button></div>
-        <div class="pf-tile-big" id="wkStrengthLoad">–</div>
-        <div class="pf-strength-split" id="wkStrengthSplit"></div>
-        <div class="pf-tile-sub" id="wkStrengthSub">–</div>
-      </div>
+    <div class="pl-kpis" id="wkKpis">
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
+      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
     </div>
 
-    <div class="pf-section-cap"><button type="button" class="pf-term" data-term="interference" aria-expanded="false">Deze week</button></div>
-    <div class="pf-week-grid" id="weekGrid"></div>
+    <section class="pf-tile">
+      <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="wkDaysTitle">Deze week</h2><span>tik op een sessie voor details</span></div>
+      <div class="wk-days" id="weekGrid"></div>
+      <div class="pl-legend">
+        <span><i style="background:var(--green)"></i>Binnen 20% van plan</span>
+        <span><i style="background:var(--warn-ink)"></i>21 tot 50% afwijking</span>
+        <span><i style="background:var(--red)"></i>Meer dan 50% of gemist</span>
+        <span><i style="background:var(--accent2)"></i>Fiets</span><span><i style="background:var(--chart-hr)"></i>Loop</span><span><i style="background:var(--chart-cad)"></i>Kracht</span>
+      </div>
+    </section>
 
-    <div class="pf-two-col">
-      <div class="card">
-        <div class="pf-session-cap">Trainingsbelasting per dag</div>
-        <div class="pf-load-canvas-wrap" style="height:200px"><canvas id="weekLoadChart"></canvas></div>
+    <div class="pl-grid">
+      <div class="pl-main">
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Belasting per dag</h2><span>duur in TSS, kracht in ETL op eigen schaal</span></div>
+          <svg class="pl-chart" id="wkChart" role="img" aria-label="Staafgrafiek: geplande en gedane duur-TSS per dag, met kracht-ETL ernaast"></svg>
+          <div class="pl-legend"><span><i style="background:var(--accent2)"></i>Gedaan</span><span><i style="background:var(--accent2);opacity:.35"></i>Gepland</span><span><i style="background:var(--chart-cad)"></i>Kracht (ETL)</span></div>
+        </section>
       </div>
-      <div class="card">
-        <div class="pf-session-cap">Weekanalyse</div>
-        <div class="pf-zonemix" id="wkZoneBar"></div>
-        <div class="pf-zonemix-legend" id="wkZoneLegend"></div>
-        <div class="pf-week-insight" id="insight-text-week"><div class="insight-loading">Inzicht laden...</div></div>
-        <span class="insight-meta" id="insight-meta-week"></span>
-      </div>
+
+      <aside class="pl-rail">
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title"><button type="button" class="pf-term" data-term="interference" aria-expanded="false">Fietsplafond</button></h2><span>rond beendagen en doelen</span></div>
+          <div class="pl-days" id="wkCeil"></div>
+          <div id="wkCeilWhy"></div>
+        </section>
+
+        <section class="pf-tile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title"><button type="button" class="pf-term" data-term="training_model" aria-expanded="false">Intensiteit</button></h2><span>laag / midden / hoog</span></div>
+          <div class="wk-int" id="wkInt"></div>
+          <div class="pl-legend"><span><i style="background:var(--chart-speed)"></i>Laag (Z1-Z2)</span><span><i style="background:var(--chart-cad)"></i>Midden (Z3)</span><span><i style="background:var(--chart-hr)"></i>Hoog (Z4-Z5)</span></div>
+          <p class="pl-note">Doel uit de periodisering, gepland uit de blokken van je fietssessies, gereden per activiteit op de dominante zone (fiets en loop).</p>
+        </section>
+
+        <section class="pf-tile" id="wkAvailTile">
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Beschikbaarheid</h2><span>per dag, vanaf vandaag</span></div>
+          <div class="pl-acts" style="margin-top:0"><button type="button" class="pf-btn-soft" onclick="togglePlEdit('wkAvailEdit', this)" aria-expanded="false" aria-controls="wkAvailEdit">Wijzigen</button></div>
+          <div class="pl-edit hidden" id="wkAvailEdit">
+            <div id="wkAvail"></div>
+            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnGenCycling" onclick="generateCyclingPlan()">Plan opnieuw maken</button></div>
+            <p class="pl-note" id="wkGenMsg">De planner plant de rest van deze week opnieuw rond je beschikbaarheid en vaste sessies.</p>
+          </div>
+        </section>
+      </aside>
     </div>
 
+   </div>
   </div>
 
   <!-- VOORTGANG (M5: moderne opzet, eerst het antwoord op "word ik fitter?") -->
@@ -1079,6 +1007,7 @@
 <script src="/js/glossary.js"></script>
 <script src="/js/pf-tooltip.js"></script>
 <script src="/js/pf-quote.js"></script>
+<script src="/js/compliance.js"></script>
 <script src="/js/app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 

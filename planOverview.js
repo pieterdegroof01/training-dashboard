@@ -38,6 +38,20 @@ function resolveModeInfo(goals, currentWeight, nowMs) {
   return { mode, source: 'auto', reason };
 }
 
+// Datums waarvoor de Week-tab een fietsplafond nodig heeft: elke plandag plus
+// de twee kalenderdagen erna, en vier weken rond de lopende week (mondayISO).
+// Zonder die aanvulling krijgt een rustdag na een beendag (geen sleutel in het
+// weekplan, of een beensessie die alleen in Hevy staat) geen plafond.
+function ceilingDatesForPlan(weekPlan, mondayISO = null) {
+  const set = new Set();
+  for (const d of Object.keys(weekPlan || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+    set.add(d); set.add(addDaysISO(d, 1)); set.add(addDaysISO(d, 2));
+  }
+  if (mondayISO) for (let i = -28; i < 28; i++) set.add(addDaysISO(mondayISO, i));
+  return [...set].sort();
+}
+
 // C8: gewichtsdoel met een eigen datum, los van de prestatiedoelen. Puur
 // rekenwerk: kg per week die nodig is om op de doeldatum te zijn, en of dat
 // sneller is dan 0,7% lichaamsgewicht per week (Garthe et al. 2011, canon
@@ -60,4 +74,4 @@ function weightGoalInfo(goals, currentWeight, todayISO) {
   return out;
 }
 
-module.exports = { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo };
+module.exports = { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan };
