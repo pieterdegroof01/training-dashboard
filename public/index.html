@@ -955,13 +955,14 @@
 
         <section class="pf-tile" aria-labelledby="coReportH">
           <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="coReportH">Coach</h2><span id="coReportMeta"></span></div>
-          <div id="coReport"><span class="pf-skel" style="height:56px"></span></div>
+          <div id="coReport" data-quote-source="Coach-rapport"><span class="pf-skel" style="height:56px"></span></div>
           <!-- Gesprek (M6b): vraag of notitie, coach antwoordt en kan een schemawijziging voorstellen -->
           <div class="co-chat" id="coChat" aria-labelledby="coChatH">
             <div class="pl-tile-h co-chat-h"><h3 id="coChatH">Gesprek</h3><span>bewaard per week</span></div>
             <div class="co-ctx hidden" id="coCtx"></div>
-            <div class="co-log" id="coLog" role="log" aria-live="polite" aria-label="Gesprek met de coach"></div>
+            <div class="co-log" id="coLog" data-quote-source="Gesprek" role="log" aria-live="polite" aria-label="Gesprek met de coach"></div>
             <div class="co-starters" id="coStarters"></div>
+            <div class="pf-quote hidden" id="coQuote"></div>
             <form class="co-composer" id="coComposer" onsubmit="sendCoachMessage(event)">
               <textarea id="coInput" rows="1" aria-label="Vraag of notitie voor de coach" placeholder="Vraag iets of vertel hoe het gaat"></textarea>
               <button type="submit" class="pf-btn-soft pf-btn-soft--primary" id="coSend">Stuur</button>
@@ -1073,6 +1074,7 @@
 <script src="/js/pf-mark.js"></script>
 <script src="/js/glossary.js"></script>
 <script src="/js/pf-tooltip.js"></script>
+<script src="/js/pf-quote.js"></script>
 <script src="/js/app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 

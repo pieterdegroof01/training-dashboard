@@ -206,6 +206,7 @@ function historyToMessages(rows, maxTurns = 20) {
       text += (text ? '\n' : '') + '[Voorstel (' + st + '): ' + p.samenvatting + ' — ' +
         p.wijzigingen.map(w => w.actie + ' ' + w.datum + (w.van ? ' ' + w.van : '') + ' → ' + w.naar).join('; ') + ']';
     }
+    if (role === 'user' && r.quote?.text) text = quoteForPrompt(r.quote) + '\n' + text;
     if (role === 'user' && r.activity_label) text = '[Over: ' + r.activity_label + ']\n' + text;
     if (!text) continue;
     if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n\n' + text;
@@ -213,6 +214,21 @@ function historyToMessages(rows, maxTurns = 20) {
   }
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   return msgs;
+}
+
+// "Reageer op coach": geselecteerde paginatekst als { text, source }, of null.
+const QUOTE_MAX = 1500;
+function normalizeQuote(q) {
+  if (!q || typeof q !== 'object') return null;
+  const text = String(q.text || '').replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim().slice(0, QUOTE_MAX);
+  if (text.length < 3) return null;
+  const source = String(q.source || '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'PeakForm';
+  return { text, source };
+}
+
+// Het citaat als losse context in het bericht naar het model.
+function quoteForPrompt(q) {
+  return '[Citaat uit ' + q.source + ' waarop de atleet reageert]\n"' + q.text + '"';
 }
 
 // Antwoord van het model: tekst plus hoogstens één tool-aanroep.
@@ -226,5 +242,5 @@ function parseChatResponse(data) {
 module.exports = {
   ACTIONS, INTENSITIES, HORIZON_DAYS, PROPOSAL_TOOL,
   sessionLabel, snapshot, planForPrompt, validateProposal, buildStarters, activityTopic,
-  historyToMessages, parseChatResponse,
+  historyToMessages, parseChatResponse, normalizeQuote, quoteForPrompt,
 };

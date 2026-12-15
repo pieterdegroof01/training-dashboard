@@ -3300,6 +3300,7 @@ HOE JE ANTWOORDT
 - Raakt de vraag of situatie het schema (minder tijd, moe, ziek, pijn, een sessie zwaarder of lichter), stel dan een concrete wijziging voor met de tool ${coachChat.PROPOSAL_TOOL.name} en zeg in je tekst kort wat je voorstelt; de atleet beslist zelf met Toepassen of Niet doen. Doe niet alsof iets al is aangepast.
 - Kies alleen uit de acties van de tool: verplaatsen, inkorten, intensiteit_verlagen, schrappen, beschikbaarheid. Verwijs naar sessies met datum en het nummer tussen [ ] uit het weekplan. Plan niets zwaarders dan het fietsplafond na een beendag en zet kracht vóór duur op dezelfde dag.
 - ATL, CTL en TSB gaan alleen over duurtraining; kracht beoordeel je apart.
+- Begint een bericht met [Citaat uit ...], dan reageert de atleet op die tekst uit de app. Ga in op wat de atleet erover vraagt. Getallen in het citaat komen uit de engine of het rapport: neem ze over zoals ze er staan en reken ze niet opnieuw uit.
 
 WETENSCHAPPELIJK KADER (canon: docs/PeakForm_Trainingstheorie.md)
 Banister: TSB = CTL − ATL. ACWR optimaal 0,8–1,3 (Gabbett 2016), boven 1,5 verhoogd blessurerisico. Monotony boven 2,0 = te weinig variatie (Foster 1998). Gepolariseerd ~80% laag (Seiler 2010). Concurrent training: duurvolume is de sterkste interferentiebron (Wilson 2012), kracht vóór duur met minimaal 6 uur herstel. Cut: eiwit 2,3–3,1 g/kg (Helms 2014).
@@ -3372,9 +3373,10 @@ app.post('/api/coach/chat', async (req, res) => {
     if (!message) return res.status(400).json({ error: 'Leeg bericht' });
     const ctx = await loadCoachContext();
     const { topic, facts } = coachTopicFor(ctx, req.body?.activityId);
+    const quote = coachChat.normalizeQuote(req.body?.quote);
     const history = await getCoachMessages(ctx.user.id, { limit: 20 });
     const userMsg = await insertCoachMessage(ctx.user.id, {
-      role: 'user', content: message, activity_id: topic?.id ?? null, activity_label: topic?.label ?? null,
+      role: 'user', content: message, activity_id: topic?.id ?? null, activity_label: topic?.label ?? null, quote,
     });
     const messages = coachChat.historyToMessages([...history, userMsg], 21);
     const resp = await axios.post('https://api.anthropic.com/v1/messages', {
