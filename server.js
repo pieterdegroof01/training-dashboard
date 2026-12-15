@@ -11,7 +11,7 @@ const compression = require('compression');
 const crypto = require('crypto');
 const engine = require('./engine');
 const foodLog = require('./foodLog');
-const { activityLoads } = require('./activityFeed');
+const { activityLoads, strengthRows } = require('./activityFeed');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
@@ -2699,6 +2699,15 @@ app.get('/api/charts/strength-trends', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Krachtkolommen voor de Activiteiten-feed (M2): werksets, volume, RPE en
+// beenbelastingsklasse per workout uit de engine, als los veld naast de Hevy-data.
+async function withStrengthRows(userId, workouts) {
+  let templatesById = {};
+  try { templatesById = await getExerciseTemplates(userId); } catch (e) { console.warn('templates voor feed:', e.message); }
+  const rows = strengthRows(workouts, templatesById);
+  return workouts.map(w => rows.has(w.id) ? { ...w, feed: rows.get(w.id) } : w);
+}
+
 app.get('/api/hevy/workouts', async (req, res) => {
   try {
     const user = await getDefaultUser();
@@ -2706,7 +2715,7 @@ app.get('/api/hevy/workouts', async (req, res) => {
     const existing = await getHevyWorkouts(userId);
 
     if (!process.env.HEVY_API_KEY) {
-      return res.json(existing);
+      return res.json(await withStrengthRows(userId, existing));
     }
 
     const cutoff = existing.length > 0
@@ -2748,7 +2757,7 @@ app.get('/api/hevy/workouts', async (req, res) => {
       catch (e) { console.warn('syncExerciseTemplates fout:', e.message); }
     }
 
-    res.json(merged);
+    res.json(await withStrengthRows(userId, merged));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

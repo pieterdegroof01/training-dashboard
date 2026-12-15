@@ -3282,7 +3282,7 @@ function toggleMealEdit(open) {
 const HELP_TEXTS = {
   overview: { title: 'Vandaag — Help', content: `<strong>Readiness score (0–100)</strong><br>Samengesteld uit TSB, ACWR, monotony, voedingsstatus en krachtstatus.<br><br><strong>ATL</strong> — Acute Training Load: gemiddelde belasting afgelopen 7 dagen.<br><strong>CTL</strong> — Chronic Training Load: gemiddelde belasting afgelopen 42 dagen.<br><strong>TSB</strong> — Training Stress Balance: CTL − ATL. Positief = uitgerust, negatief = vermoeid.<br><strong>ACWR</strong> — Acute:Chronic Workload Ratio. Boven 1.5 = verhoogd blessurerisico.<br><strong>Monotony</strong> — Maat voor trainingsafwisseling. Boven 2.0 = te eentonig.` },
   week: { title: 'Week — Help', content: `<strong>Weekplanning</strong><br>Plan trainingen door op de + knoppen te klikken.<br><br><strong>Sessietypen</strong><br>🏋️ Gym — kracht (Push / Pull / Legs / Full Body)<br>🚴 Wielrennen — duur of intervaltraining<br>🏃 Hardlopen — easy run of intervallen<br>✏️ Overig — zwemmen, yoga, etc.<br><br>Gebruik de pijlen om naar andere weken te navigeren.` },
-  activiteiten: { title: 'Activiteiten — Help', content: `<strong>Logboek</strong><br>Al je Strava-activiteiten en Hevy-workouts samen, per week gegroepeerd. Zoek op naam en filter op sport en periode.<br><br><strong>Belasting per sessie</strong><br>Het getal rechts is de duurbelasting die de engine voor die sessie rekent, met de bron eronder: vermogen, hartslag, rTSS of schatting. Kracht krijgt geen getal, omdat krachtbelasting niet optelt bij duurbelasting.<br><br><strong>Plan-chip</strong><br>Bij een sessie die de planner gekoppeld heeft staat de score van 1 tot 10: groen vanaf 8, geel van 5 tot 8, rood onder 5. Grijs is een sessie op een geplande dag die niet in het plan stond. Plan tegenover gedaan per week staat op Week.` },
+  activiteiten: { title: 'Activiteiten — Help', content: `<strong>Logboek</strong><br>Al je Strava-activiteiten en Hevy-workouts samen, per week gegroepeerd. Zoek op naam en filter op sport en periode.<br><br><strong>Belasting per sessie</strong><br>Het getal rechts is de duurbelasting die de engine voor die sessie rekent, met de bron eronder: vermogen, hartslag, rTSS of schatting. Kracht krijgt geen TSS, omdat krachtbelasting niet optelt bij duurbelasting. Daar staan werksets, volume (kg), gemiddelde RPE en de beenbelasting (licht tot zeer zwaar), dezelfde klasse waarmee de planner fietsen na beenwerk begrenst.<br><br><strong>Plan-chip</strong><br>Bij een sessie die de planner gekoppeld heeft staat de score van 1 tot 10: groen vanaf 8, geel van 5 tot 8, rood onder 5. Grijs is een sessie op een geplande dag die niet in het plan stond. Plan tegenover gedaan per week staat op Week.` },
   nutrition: { title: 'Voeding — Help', content: `<strong>Je dag per maaltijd</strong><br>Ontbijt, tussendoor, lunch en voor het slapen log je hier met een product en een hoeveelheid. Kcal en macro's volgen uit het product en zijn niet met de hand aan te passen. Het diner plan en log je in je kookboek; dat komt hier alleen-lezen binnen.<br><br><strong>Kerncijfers</strong><br>Volle balk: gegeten. Lichte balk: gepland. Streep: je doel uit Doelen (eiwit 2,0 g/kg, vet 25 %, koolhydraten de rest).<br><br><strong>Verloop</strong><br>Calorieën en eiwit per dag over 14 tot 60 dagen. Tik op een dag en open hem om de maaltijden te zien of aan te vullen.` },
   analyse: { title: 'Coach — Help', content: `<strong>AI Coach</strong><br>Genereert gepersonaliseerd trainingsadvies op basis van al je data.<br><br><strong>Wat wordt meegenomen</strong><br>• Trainingsgeschiedenis (Strava)<br>• Gym workouts (Hevy)<br>• Voeding en gewicht<br>• Doelen en weekpatronen<br>• Literatuur (wetenschappelijke context)<br><br><strong>Tip</strong><br>Voeg een notitie toe voor specifieke vragen of aanvullingen (blessures, afwijkingen).` },
   planning: { title: 'Doelen — Help', content: `<strong>Doelen met prioriteit</strong><br>• A: je piek. De periodisering werkt ernaartoe met een taper van twee weken; de week erna is herstel.<br>• B: korte taper. Twee rustige dagen ervoor, één erna, weekdoel 20% lager.<br>• C: doortrainen. De wedstrijd telt als de harde sessie van die week.<br><br><strong>Doelen instellen</strong><br>Stel je primaire trainingsdoel in. Dit wordt meegenomen in de AI-analyse.<br><br><strong>Velden</strong><br>• Primair doel — wat wil je bereiken?<br>• Doelgewicht — streefgewicht in kg<br>• Tijdlijn — wanneer bereikt?<br>• Extra context — blessures, events, beperkingen<br><br><strong>Vaste sessies</strong><br>Wekelijks terugkerende trainingen; de weekplanner plant eromheen.` },
@@ -3315,6 +3315,10 @@ let _acChartObs = null;
 let _acWeeks = [];
 const AC_SPORT = { bike: ['Fiets', '--accent2'], run: ['Lopen', '--chart-hr'], gym: ['Kracht', '--chart-cad'] };
 const AC_LINK_TYPES = new Set(['Ride', 'VirtualRide', 'Run', 'TrailRun']);
+// Beenbelastingsklasse uit engine.computeLegLoad (LEG_LOAD_CLASSES)
+const AC_LEG = { light: 'licht', moderate: 'matig', heavy: 'zwaar', very_heavy: 'zeer zwaar' };
+// Hevy levert de routinenaam als title; name bestaat in de Hevy-data niet
+const _acGymName = w => w.title || w.name || 'Workout';
 const AC_SRC = { power: 'vermogen', power_unverified: 'vermogen, onbevestigd', hr: 'hartslag', rtss: 'rTSS', fallback: 'schatting' };
 
 function setActivityWindow(days) {
@@ -3473,14 +3477,17 @@ function feedRow(item, plan) {
   const dateStr = fmtD(item.date) + ' · ' + when.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
   const dim = v => v === '–' ? ' is-dim' : '';
   if (item.kind === 'gym') {
-    const w = item.w;
-    name = w.name || 'Workout';
+    const w = item.w, f = w.feed || {};
+    name = _acGymName(w);
     if (w.id) href = '/workout/' + encodeURIComponent(w.id);
-    const sets = _hevySetCount(w);
-    meta = dateStr + (sets ? ' · ' + sets + ' sets' : '');
+    const sets = f.workingSets ?? _hevySetCount(w);
+    meta = dateStr + (sets ? ' · ' + sets + ' werksets' : '');
     const dur = _hevyDurMin(w);
     chip = plan.wo[String(w.id)] ?? (plan.planned.has(String(w.start_time).slice(0, 10)) ? 'unplanned' : undefined);
-    cols = [[dur ? _acDur(dur * 60) : '–', 'duur', 1], ['–', 'afstand', 1], ['–', 'gem.', 1], ['–', 'geen TSS', 0]];
+    cols = [[dur ? _acDur(dur * 60) : '–', 'duur', 1],
+            [f.tonnage ? Math.round(f.tonnage).toLocaleString('nl-NL') + ' kg' : '–', 'volume', 1],
+            [f.avgRPE != null ? _acNl(f.avgRPE, 1) : '–', 'gem. RPE', 1],
+            [f.legLoadClass ? AC_LEG[f.legLoadClass] : '–', f.legLoadClass ? 'beenbelasting' : 'geen beenwerk', 0]];
   } else {
     const a = item.a;
     name = a.name || 'Activiteit';
@@ -3516,7 +3523,7 @@ function renderActivityFeed() {
     items = items.filter(i => new Date(i.date).getTime() >= cutoff);
   }
   const q = _acNorm(activitySearch.trim());
-  if (q) items = items.filter(i => _acNorm(i.kind === 'gym' ? i.w.name : i.a.name).includes(q));
+  if (q) items = items.filter(i => _acNorm(i.kind === 'gym' ? _acGymName(i.w) : i.a.name).includes(q));
   if (!items.length) {
     el.innerHTML = '<div class="pl-empty">' + (q ? 'Geen activiteiten met "' + _plEsc(activitySearch.trim()) + '" in deze periode' : 'Geen activiteiten in deze periode') + '</div>';
     return;
@@ -3577,7 +3584,7 @@ function renderActKpis() {
     tile('<i class="ac-sw ac-sw--ln"></i>', 'Belasting 7 dagen', em && em.weeklyLoad != null ? em.weeklyLoad : '–', em && em.weeklyLoad != null ? 'TSS' : '',
       em ? _acTerm('acwr', 'ACWR', _acNl(em.acwr || 0, 2)) + ' · ' + _acTerm('tsb', 'TSB', (em.tsb < 0 ? '−' : '') + _acNl(Math.abs(em.tsb || 0), 1)) + ' · duur, zonder kracht' : 'nog niet berekend'),
     tile(dot(AC_SPORT.bike[1]), 'Fiets', rides.length ? rv : '–', rides.length ? ru : '', rides.length + (rides.length === 1 ? ' rit' : ' ritten') + (rides.length ? ' · ' + km(rides) : '')),
-    tile(dot(AC_SPORT.gym[1]), 'Kracht', gym.length ? gv : '–', gym.length ? gu : '', gym.length + (gym.length === 1 ? ' sessie' : ' sessies') + (gym.length ? ' · ' + sum(gym, _hevySetCount) + ' sets' : '')),
+    tile(dot(AC_SPORT.gym[1]), 'Kracht', gym.length ? gv : '–', gym.length ? gu : '', gym.length + (gym.length === 1 ? ' sessie' : ' sessies') + (gym.length ? ' · ' + sum(gym, w => w.feed?.workingSets ?? _hevySetCount(w)) + ' werksets' : '')),
     tile(dot(AC_SPORT.run[1]), 'Lopen', runs.length ? nv : '–', runs.length ? nu : '', runs.length + (runs.length === 1 ? ' loop' : ' lopen') + (runs.length ? ' · ' + _acNl(sum(runs, a => a.distance) / 1000, 1) + ' km' : '')),
   ].join('');
 }

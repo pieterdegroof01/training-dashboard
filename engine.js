@@ -640,7 +640,8 @@ function computeWorkoutStrengthSummary(workout) {
     let bestE1rm = 0;
 
     (ex.sets || []).forEach(s => {
-      const sType = s.set_type || 'normal';
+      // Hevy levert het settype als `type` (warmup, normal, failure, dropset); set_type bestaat niet
+      const sType = s.type || s.set_type || 'normal';
       if (!WORKING_SET_TYPES.has(sType)) return;
 
       workingSets++;
