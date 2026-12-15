@@ -1,7 +1,8 @@
 'use strict';
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { weeklyLoadTotals, resolveModeInfo, addDaysISO } = require('../planOverview');
+const { weeklyLoadTotals, resolveModeInfo, addDaysISO, ceilingDatesForPlan } = require('../planOverview');
+const engine = require('../engine');
 
 describe('weeklyLoadTotals', () => {
   test('somt volle weken vóór maandag en de lopende week t/m vandaag', () => {
@@ -51,5 +52,27 @@ describe('resolveModeInfo', () => {
 
   test('auto zonder event en zonder gewicht kiest base', () => {
     assert.strictEqual(resolveModeInfo({}, null, now).mode, 'base');
+  });
+});
+
+describe('ceilingDatesForPlan (M3)', () => {
+  test('elke plandag plus de twee dagen erna, gesorteerd en zonder dubbelen', () => {
+    assert.deepEqual(ceilingDatesForPlan({ '2026-12-14': [], '2026-12-15': [], junk: [] }),
+      ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']);
+  });
+  test('rustdag na een beendag krijgt zijn plafond', () => {
+    const plan = { '2026-12-14': [{ type: 'gym', split: 'legs' }], '2026-12-18': [{ type: 'cycling' }] };
+    const c = engine.cyclingCeilingsForPlan(plan, { dates: ceilingDatesForPlan(plan), nowMs: Date.parse('2026-12-13T12:00:00Z') });
+    assert.ok(c['2026-12-15'].maxZone < 5);
+    assert.equal(c['2026-12-18'].reason, 'no_restriction');
+  });
+  test('met maandag ook vier weken rond de lopende week', () => {
+    const d = ceilingDatesForPlan({}, '2026-12-14');
+    assert.equal(d.length, 56);
+    assert.equal(d[0], '2026-11-16');
+    assert.equal(d[55], '2027-01-10');
+  });
+  test('leeg plan geeft geen datums', () => {
+    assert.deepEqual(ceilingDatesForPlan(null), []);
   });
 });
