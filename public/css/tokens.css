@@ -44,6 +44,9 @@
   --warn-ink: #6e4f10;
   --bad-soft: rgba(138, 38, 21, 0.09);
   --nav-border: #d8d1bf;
+  --shadow-card: 0 1px 2px rgba(6, 17, 46, 0.04), 0 4px 16px rgba(6, 17, 46, 0.04);
+  --shadow-tip: 0 2px 6px rgba(6, 17, 46, 0.12), 0 12px 32px rgba(6, 17, 46, 0.18);
+  --tip-inset: rgba(255, 255, 255, 0.08);
 }
 
 /* ═══ TOKENS — DARK (klaar voor Fase B toggle) ═══ */
@@ -92,6 +95,9 @@
   --warn-ink: #f4c95d;
   --bad-soft: rgba(255, 138, 138, 0.14);
   --nav-border: #1f2a52;
+  --shadow-card: none;
+  --shadow-tip: 0 2px 6px rgba(0, 0, 0, 0.3), 0 16px 40px rgba(0, 0, 0, 0.45);
+  --tip-inset: rgba(255, 255, 255, 0.06);
 }
 
 /* ═══ TOKENS — THEMA-ONAFHANKELIJK: type, vorm, ruimte ═══ */
@@ -112,6 +118,7 @@
   --fs-h1-phone: 36px;
 
   --radius-card: 18px;
+  --radius-tile: 22px;
   --radius-cell: 14px;
   --radius-chip: 8px;
   --radius-pill: 999px;

@@ -56,6 +56,16 @@ Twee beperkingen bepalen hoe de app hartslagzones gebruikt. Hartslag loopt één
 
 Op de fiets toont PeakForm geen splits per vaste afstand: een stuk van 5 km zegt vooral iets over wind, helling en groep, niet over de inspanning. Alleen herkende werkblokken komen in de tabel; bij hardlopen blijven kilometersplits zinvol. Intervaldetectie volgt dezelfde logica. Met gemeten vermogen telt een blok als werk boven 88% FTP op een voortschrijdend gemiddelde van 30 seconden, gelijk aan de sessieclassificatie; staat er een geplande sessie met lagere wattgrenzen (tempo of sweetspot), dan zakt de drempel naar 95% van de laagste geplande werkondergrens, zodat de blokken die je moest rijden ook in de tabel staan. Zonder vermogen telt een blok als werk boven 90% LTHR, de ondergrens van fietszone 3, en alleen als het minstens twee minuten duurt, omdat kortere blokken door de hartslagvertraging niet te onderscheiden zijn van ruis.
 
+## Drempelsuggesties uit trainingsdata
+
+PeakForm stelt een hogere drempel voor wanneer je trainingsdata laten zien dat je huidige drempel achterloopt, naar de methode van TrainingPeaks. Voor de lactaatdrempel-hartslag is dat de hoogste van twee waarden: de beste aaneengesloten 60 minuten hartslag, of 95 procent van de beste aaneengesloten 20 minuten. Voor het drempeltempo is het de beste aaneengesloten 45 minuten hellinggecorrigeerde snelheid (Minetti, zie "Hardloopbelasting: rTSS, NGP en decoupling"). De suggestie werkt alleen omhoog en vervangt nooit zelf een waarde: je neemt hem over of je negeert hem, en een genegeerde suggestie komt pas terug bij een betere waarde.
+
+De referentie blijft de veldtest van Friel: een solo tijdrit van 30 minuten, waarbij het gemiddelde over de laatste 20 minuten je LTHR is en het gemiddelde tempo over de volle 30 minuten je drempeltempo. De factor 0,95 op de 20-minutenhartslag is van de vermogensregel overgenomen en niet afzonderlijk gevalideerd; hartslag schaalt niet zoals vermogen, waardoor die route de drempel eerder onder- dan overschat. Een piektempo over 45 minuten ligt iets boven het echte uurtempo maar onder het tempo van een tijdrit van 30 minuten, en valt daarmee binnen de bandbreedte van de test.
+
+Trainingsdata zijn geen test, en daarom telt een inspanning alleen onder voorwaarden. Hitte, cafeïne en een optische sensor die op de cadans vastklikt kunnen de hartslag optillen zonder dat de drempel veranderd is. Een fietsvenster telt daarom alleen als het met gemeten vermogen op minstens 90 procent van FTP gereden is; een loopvenster alleen als het minstens 95 procent van de drempelsnelheid haalt of uit een wedstrijd komt. Zonder bestaand drempeltempo telt voor het tempo alleen een wedstrijd of een venster met een gemiddelde hartslag van minstens 95 procent van de loop-LTHR. Hartslagreeksen worden opgeschoond van onmogelijke waarden en van sprongen van meer dan 20 slagen binnen twee seconden, en een venster moet voor minstens 95 procent gedekt zijn zonder gat van meer dan 30 seconden. Voor het drempeltempo tellen alleen lopen met GPS op weg of baan, met hooguit een minuut pauze en hooguit 15 meter stijging per kilometer, omdat de hellingcorrectie op technisch of steil terrein onbetrouwbaar wordt. Het venster is 60 dagen, gelijk aan de rolling FTP.
+
+Fiets- en loop-LTHR worden apart voorgesteld en apart opgeslagen, omdat ze niet uitwisselbaar zijn (zie "Hartslagzones op LTHR voor het fietsen"). Een gemiddelde ritthartslag is nooit een bron voor de LTHR.
+
 ## Efficiency factor als trend
 
 De efficiency factor (EF) is genormaliseerd vermogen gedeeld door gemiddelde hartslag. Eén EF-waarde zegt weinig, omdat hij afhangt van intensiteit, temperatuur, hydratatie en vermoeidheid. Als trend binnen dezelfde atleet is hij wel bruikbaar: een stijgende EF bij vergelijkbare ritten wijst op een betere aerobe basis (Friel 2012). PeakForm vergelijkt de EF van een rit daarom met de mediaan van de eigen ritten van minstens 30 minuten met gemeten vermogen in de 30 dagen ervoor, en toont geen vergelijking bij minder dan drie zulke ritten.
@@ -122,6 +132,20 @@ Op racedag wil je een TSB tussen +5 en +25. Dit is de zone waar je voldoende her
 
 ---
 
+## Meerdere doelen: A-, B- en C-prioriteit
+
+Een seizoen heeft zelden één wedstrijd. De gangbare praktijk, beschreven door Joe Friel en overgenomen door TrainerRoad en TrainingPeaks, is elk doel een prioriteit te geven. Die indeling is coachingpraktijk en geen gerandomiseerd onderzoek; het fysiologische fundament eronder is wel stevig, namelijk de taper-meta-analyse van Bosquet et al. (2007) uit het vorige hoofdstuk en de waarneming dat een echte piek maar twee tot drie keer per jaar haalbaar is, met minstens twaalf weken ertussen.
+
+Een **A-doel** is een piek. Alleen een A-doel krijgt de volle taper van twee weken (T-2 op 50%, raceweek op 30%) en alleen een A-doel is het anker van de periodisering: fase en blokweek worden teruggeteld vanaf het eerstvolgende A-doel. De week na een A-doel is in PeakForm altijd een herstelweek; daarna werkt de planning naar het volgende A-doel toe, of loopt een doorlopend blok. Liggen twee A-doelen minder dan twaalf weken uit elkaar, dan plant PeakForm het tweede gewoon vanaf die herstelweek, met een verkorte opbouw, en waarschuwt dat de tweede piek beperkt is. Nooit volgen twee herstelweken direct op elkaar.
+
+Een **B-doel** is een serieuze wedstrijd of test die het blok niet onderbreekt. Fase en blokweek blijven ongemoeid. PeakForm geeft een mini-taper: de twee dagen ervoor maximaal Z2, de dag zelf alleen de wedstrijd, de dag erna maximaal Z2. Het weekdoel van die week gaat met 20% omlaag. Dat getal is afgeleid, niet gepubliceerd: twee rustige dagen op ongeveer de helft plus een wedstrijddag in plaats van een geplande sessie komen samen op ongeveer een vijfde minder volume. Valt een B-doel in een herstelweek, taper of raceweek, dan wint de lagere van de twee; reducties stapelen niet.
+
+Een **C-doel** wordt doorgetraind. Het weekdoel verandert niet; de wedstrijd vervangt de harde sessie van die week en de dag ervoor is maximaal Z2, conform het TrainerRoad-advies een C-wedstrijd na een makkelijke dag te rijden.
+
+Een gewichtsdoel heeft een eigen datum, los van de prestatiedoelen. PeakForm rekent uit hoeveel kilo per week daarvoor nodig is en waarschuwt boven 0,7% van het lichaamsgewicht per week: Garthe et al. (2011) vonden bij topsporters dat 0,7% per week vetvrije massa liet toenemen, terwijl 1,4% per week dat niet deed.
+
+---
+
 ## Concurrent training: fietsen en krachttraining combineren
 
 Het interferentie-effect is het fenomeen waarbij gelijktijdige kracht- en duurtraining tot suboptimale aanpassingen leidt vergeleken met uitsluitend kracht- of uitsluitend duurtraining. Het werd voor het eerst experimenteel beschreven door Hickson in 1980 en is sindsdien uitgebreid onderzocht.
@@ -139,6 +163,20 @@ De scheiding tussen beide sessies bepaalt hoeveel interferentie overblijft. Robi
 PeakForm vertaalt dit naar concrete planningsregels. De dag van een beentraining en de dag erna zijn alleen geschikt voor Z2 herstelritten. Op de eerste dag na een beendag is ook sweetspot (Z3) nog niet optimaal; dat kan vanaf 48 uur na de beensessie. Push- en pulldagen kennen geen beperking voor fietsintensiteit.
 
 Belangrijk: dit zijn regels voor het optimaliseren van krachtaanpassingen. Als je cycling de prioriteit geeft (wat het geval is in de aanloop naar het event), mag je de regel voor jezelf omdraaien: plan intense fietssessies op de meest gunstige dagen en pas je PPL-volgorde daaraan aan. PeakForm kan dit ook suggereren op basis van je beschikbaarheid.
+
+---
+
+## Beenbelasting uit krachttraining en het fietsplafond
+
+Niet elke beendag is even zwaar. Hoe lang een krachtsessie de fietsprestatie boven de drempel drukt, hangt af van drie dingen: welke oefeningen, hoeveel harde sets en hoe dicht bij falen. Doma, Deakin en Bentley (2017) vatten samen dat een enkele krachtsessie een volgende duursessie uren tot dagen kan verslechteren, via verminderde neurale rekrutering, lagere bewegingsefficiëntie, spierpijn en lagere glycogeenvoorraad. Doma en Deakin (2014) vonden zes uur na een zware krachtsessie, zowel whole body als alleen benen, een kortere time-to-exhaustion boven de drempel, terwijl een lichte sessie geen effect had en de loopeconomie onder de drempel in alle gevallen gelijk bleef. Het werk boven de drempel lijdt dus, Z2 nauwelijks.
+
+Nabijheid tot falen bepaalt de hersteltijd. Morán-Navarro et al. (2017) vonden dat squat en bench tot falen het herstel van springhoogte en barsnelheid met ongeveer 24 tot 48 uur verlengen ten opzichte van hetzelfde volume met herhalingen in reserve. Pareja-Blanco et al. (2019) zagen dat squatprotocollen met weinig snelheidsverlies op zware last na 48 uur hersteld waren, en protocollen met veel herhalingen en groot snelheidsverlies niet. RPE is de beste beschikbare proxy voor dat snelheidsverlies: RPE 10 is falen, RPE 8 twee herhalingen in reserve.
+
+Oefeningkeuze bepaalt de spierschade. Excentrisch werk op lange spierlengte geeft duidelijk meer schade dan dezelfde inspanning op korte lengte (Nosaka en Sakamoto 2001). Squat, RDL, lunges en Bulgarian split squats belasten de beenspieren excentrisch op lange lengte en met veel stabilisatie; leg extension, leg curl en kuitheffen zijn eengewrichts en geven minder systemische vermoeidheid. Spierschade verslechtert de tijdritprestatie (Burt en Twist 2011). Een tweede vergelijkbare sessie vermindert wel de spierpijn, maar niet de verhoogde ventilatie en waargenomen inspanning op de fiets 24 en 48 uur later (Devantier-Thomas et al. 2024). Gewenning is dus geen reden om het plafond te verkorten.
+
+PeakForm berekent daarom per krachtsessie een beenbelastingsscore uit de echte Hevy-oefeningen: elke werkset op een beenspier telt, vermenigvuldigd met een spiergewicht (quadriceps, hamstrings en bilspieren 1,0 als primaire spier, adductoren, abductoren en kuiten 0,5, secundair de helft), een oefeningsfactor (meergewrichts en excentrisch op lange lengte zoals squat, deadlift, RDL, lunge en Nordic 1,5; geleide meergewrichtsoefeningen zoals leg press, hack squat en hip thrust 1,0; eengewrichts 0,6; kuiten 0,4) en een RPE-factor (RPE 6 of lager 0,5, RPE 7 0,8, RPE 8 1,0, RPE 9 1,2, RPE 10 of falen 1,4). Warming-ups tellen niet mee. Tonnage wordt niet gebruikt, omdat kilo's tussen oefeningen niet vergelijkbaar zijn. Voor een geplande sessie zonder oefeningen schat PeakForm de score uit de eigen recente sessies met dezelfde routine of split.
+
+De score bepaalt in uren vanaf de start van de krachtsessie hoe lang alleen Z2 en daarna maximaal Z3 is toegestaan. Een lichte sessie (score onder 4) geeft geen beperking. Een matige (4 tot 10) geeft 24 uur Z2 en tot 48 uur Z3. Een zware (10 tot 18) geeft 48 uur Z2 en tot 72 uur Z3; dat is de klassieke beendag uit de vorige sectie. Een zeer zware (18 of meer) geeft 48 uur Z2 en tot 96 uur Z3. Een rit die binnen zes uur vóór een niet-lichte beensessie valt, blijft Z2, conform de zes uur ondergrens uit de vorige sectie. De factoren en grenzen zijn expliciete schattingen: de literatuur levert richting en hersteltijden, geen exacte vermenigvuldigers.
 
 ---
 
@@ -242,6 +280,20 @@ De onderhoudsdosis verdient aparte aandacht, want die maakt combineren mogelijk.
 
 ---
 
+## Macrodoelen bij concurrent training
+
+PeakForm stelt per dag vier voedingsdoelen: energie, eiwit, vet en koolhydraten. Het kcal-doel stelt de atleet voorlopig zelf in; PeakForm berekent nog geen verbruik of energiebalans. De drie macrodoelen volgen deterministisch uit dat kcal-doel en de meest recente weging, met 4 kcal per gram eiwit en koolhydraat en 9 kcal per gram vet, zodat ze samen op het kcal-doel uitkomen (op hele grammen afgerond, dus hooguit enkele kcal ernaast).
+
+Eiwit staat op 2,0 g per kg lichaamsgewicht per dag. Voor krachtbehoud en -opbouw is 1,6 g/kg het punt waarboven Morton et al. (2018) geen meetbare extra winst in vetvrije massa meer vonden, met 2,2 g/kg als bovengrens van hun betrouwbaarheidsinterval. Het ISSN-standpunt (Jäger et al., 2017) noemt 1,4 tot 2,0 g/kg voor de meeste sporters. Bij een energietekort, en een afvaltempo is in PeakForm een expliciet doel, ligt de behoefte hoger: Hector en Phillips (2018) adviseren 1,6 tot 2,4 g/kg om vetvrije massa te behouden tijdens gewichtsverlies, en Helms et al. (2014) komen voor krachtsporters in een tekort op 2,3 tot 3,1 g per kg vetvrije massa uit, wat bij een gangbaar vetpercentage in dezelfde orde valt. 2,0 g/kg ligt binnen al deze banden en valt samen met de volle score van het eiwitdeel in de Readiness Score. Zonder weging rekent PeakForm geen eiwitdoel en dus ook geen koolhydraatdoel uit; er wordt geen gewicht aangenomen.
+
+Vet staat op 25% van het kcal-doel. Het gezamenlijke standpunt van de Academy of Nutrition and Dietetics, Dietitians of Canada en het ACSM (Thomas et al., 2016) noemt 20 tot 35% van de energie als passende vetinname voor sporters en raadt af structureel onder 20% te gaan, vanwege vetoplosbare vitamines, essentiële vetzuren en hormonale gevolgen. 25% laat marge boven die ondergrens en houdt zoveel mogelijk energie over voor koolhydraten.
+
+Koolhydraten krijgen de rest. Dat is een bewuste keuze voor duur- en intervaltraining: koolhydraten zijn de brandstof voor intensiteit boven de eerste drempel, en hetzelfde standpunt (Thomas et al., 2016) koppelt de koolhydraatbehoefte aan trainingsvolume, van 3 tot 5 g/kg bij lage belasting tot 6 tot 10 g/kg bij een tot drie uur per dag matig tot intensief. PeakForm toont daarom ook het koolhydraatdoel in g/kg, zodat zichtbaar wordt wanneer een laag kcal-doel de brandstof voor zware dagen onder die banden duwt. Het rekent die banden nog niet als eis door: per-sessie fueling en het afstemmen van koolhydraten op de trainingsdag zijn een latere stap. Zijn eiwit en vet samen al groter dan het kcal-doel, dan wordt het koolhydraatdoel 0 en markeert PeakForm het doel als niet haalbaar in plaats van een negatieve waarde te verzinnen.
+
+Deze doelen zijn de doelen van PeakForm. Een kookboek of voedingsapp kan eigen dagdoelen hebben; welke bron leidend is, wordt bij de koppeling besloten.
+
+---
+
 ## Readiness Score
 
 De readiness score in PeakForm is een samengestelde waarde van 0 tot 100 die probeert te beantwoorden: hoe klaar ben je om vandaag te trainen? Ze combineert zes componenten, elk met een eigen gewicht.
@@ -267,6 +319,18 @@ De 1RM (one-repetition maximum) is het maximale gewicht dat je eenmalig kunt hef
 Voor sets van 10 herhalingen of minder gebruikt PeakForm de Epley-formule (1985): 1RM = gewicht × (1 + herhalingen/30). Voor sets van meer dan 10 herhalingen wordt het gemiddelde genomen van Epley en de Brzycki-formule (1993): 1RM = gewicht / (1.0278 - 0.0278 × herhalingen). Epley overschat bij hoge rep ranges; Brzycki compenseert dit gedeeltelijk. Het gemiddelde van beide is een robuustere schatting.
 
 e1RM-trends over tijd zijn de meest directe indicator van krachtprogressie in het systeem. Een stijgende trend over 4-8 weken voor een oefening toont aan dat de training werkt. Stagnatie of daling signaleert dat aanpassing nodig is in volume, intensiteit, of herstel.
+
+Wanneer is een trend vlak? Een gemeten 1RM heeft een mediane test-hertestvariatie (CV) van 4,2%, met een spreiding van 0,5 tot 12,1% over studies (Grgic e.a., 2020, systematische review). Een e1RM uit submaximale sets is minstens zo ruisgevoelig. PeakForm noemt een oefening daarom pas een plateau als de e1RM over drie maanden minder dan 4,2% van de beginwaarde verandert. Een vaste drempel in kilo's werkt niet: 2,5 kg is bij een squat van 120 kg ruis, maar bij een isolatieoefening van 20 kg 12% progressie.
+
+---
+
+## Weekvolume per spiergroep en progressie per sessie
+
+Het aantal harde werksets per spiergroep per week is de bruikbaarste maat voor krachtvolume. Schoenfeld, Ogborn en Krieger (2017) vonden in een meta-analyse een dosis-responsrelatie tussen wekelijkse sets en spiergroei, met duidelijk meer groei vanaf ongeveer tien sets per spiergroep per week dan daaronder. Voor kracht is het verband vlakker: Ralston et al. (2017) zagen dat meer sets per week meer krachtwinst geven, maar met een kleinere meerwaarde per extra set. Pelland et al. (2024, preprint op SportRxiv) bevestigen in een meta-regressie het afnemende rendement en tellen sets fractioneel: een set telt volledig voor de primaire spier en half voor een meewerkende spier. PeakForm telt op dezelfde manier (primair 1, secundair 0,5) en hanteert tien werksets per spiergroep per week als richtwaarde. Voor een time-crunched atleet met concurrent training is dat een richtpunt, geen minimum: minder volume houdt kracht grotendeels in stand (Spiering e.a., 2021), meer volume levert steeds minder op en kost hersteltijd die het fietsen nodig heeft.
+
+Progressie per sessie meet PeakForm op de zwaarste werkset per oefening (hoogste e1RM, zie e1RM en krachtprogressie). Een verschil met de vorige keer dezelfde routine kleiner dan 4,2% van de e1RM valt binnen de test-hertestvariatie (Grgic e.a., 2020) en geldt als gelijk, niet als vooruitgang of achteruitgang. Drie sessies op rij exact dezelfde zwaarste set (gewicht en herhalingen) noemt PeakForm stilstand.
+
+Het advies voor de volgende keer volgt dubbele progressie. Plotkin et al. (2022) vonden dat progressie via meer herhalingen bij gelijk gewicht en progressie via meer gewicht vergelijkbare winst in kracht en spiermassa geven. PeakForm adviseert daarom één herhaling meer op de zwaarste set bij hetzelfde gewicht, en vanaf twaalf herhalingen de kleinste gewichtsstap (2,5 kg, onder 20 kg 1 kg), omdat de e1RM boven tien tot twaalf herhalingen minder betrouwbaar wordt. Bij stilstand krijgt die oefening voorrang. De grens van twaalf herhalingen en de stapgrootte zijn een expliciete keuze van PeakForm, geen waarde uit de literatuur.
 
 ---
 
@@ -314,6 +378,10 @@ Impellizzeri, F.M. et al. (2020). Internal and external training load: 15 years 
 
 Bosquet, L. et al. (2007). Effects of tapering on performance: a meta-analysis. *Medicine & Science in Sports & Exercise.*
 
+Friel, J. (2018). *The Cyclist's Training Bible* (5e druk). VeloPress. Hoofdstukken over seizoensplanning en A-, B- en C-wedstrijden.
+
+Garthe, I. et al. (2011). Effect of two different weight-loss rates on body composition and strength and power-related performance in elite athletes. *International Journal of Sport Nutrition and Exercise Metabolism.*
+
 Skiba, P.F. et al. (2015). Modeling the expenditure and reconstitution of work capacity above critical power. *Medicine & Science in Sports & Exercise.*
 
 Hickson, R.C. (1980). Interference of strength development by simultaneously training for strength and endurance. *European Journal of Applied Physiology.*
@@ -323,6 +391,16 @@ Wilson, J.M. et al. (2012). Concurrent training: a meta-analysis examining inter
 Schumann, M. et al. (2022). Compatibility of concurrent aerobic and strength training for skeletal muscle size and function. *European Journal of Sport Science.*
 
 Epley, B. (1985). Poundage chart. In: *Boyd Epley Workout.* Body Enterprises.
+
+Morton, R.W. et al. (2018). A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults. *British Journal of Sports Medicine.*
+
+Jäger, R. et al. (2017). International Society of Sports Nutrition position stand: protein and exercise. *Journal of the International Society of Sports Nutrition.*
+
+Hector, A.J. & Phillips, S.M. (2018). Protein recommendations for weight loss in elite athletes: a focus on body composition and performance. *International Journal of Sport Nutrition and Exercise Metabolism.*
+
+Helms, E.R. et al. (2014). A systematic review of dietary protein during caloric restriction in resistance trained lean athletes: a case for higher intakes. *International Journal of Sport Nutrition and Exercise Metabolism.*
+
+Thomas, D.T., Erdman, K.A., Burke, L.M. (2016). Position of the Academy of Nutrition and Dietetics, Dietitians of Canada, and the American College of Sports Medicine: nutrition and athletic performance. *Medicine & Science in Sports & Exercise.*
 
 Brzycki, M. (1993). Strength testing: predicting a one-rep max from reps-to-fatigue. *Journal of Physical Education, Recreation & Dance.*
 
@@ -339,6 +417,20 @@ McGregor, S. / TrainingPeaks. Normalized Graded Pace, running Training Stress Sc
 Jones, A.M., Vanhatalo, A., Poole, D.C. Critical power en critical speed: het zware en extreem zware domein.
 
 Vanhatalo, A., Doust, J.H., Burnley, M. (2007). Determination of critical power using a 3-min all-out cycling test. *Medicine & Science in Sports & Exercise.*
+
+Doma, K., Deakin, G.B., Bentley, D.J. (2017). Implications of impaired endurance performance following single bouts of resistance training: an alternate concurrent training perspective. *Sports Medicine.*
+
+Doma, K. & Deakin, G.B. (2014). The acute effects intensity and volume of strength training on running performance. *European Journal of Sport Science.*
+
+Morán-Navarro, R. et al. (2017). Time course of recovery following resistance training leading or not to failure. *European Journal of Applied Physiology.*
+
+Pareja-Blanco, F. et al. (2019). Time course of recovery following resistance exercise with different loading magnitudes and velocity loss in the set. *Sports.*
+
+Nosaka, K. & Sakamoto, K. (2001). Effect of elbow joint angle on the magnitude of muscle damage to the elbow flexors. *Medicine & Science in Sports & Exercise.*
+
+Burt, D.G. & Twist, C. (2011). The effects of exercise-induced muscle damage on cycling time-trial performance. *Journal of Strength and Conditioning Research.*
+
+Devantier-Thomas, B. et al. (2024). The repeated bout effect of traditional resistance training on cycling efficiency and performance. *European Journal of Applied Physiology.*
 
 Robineau, J. et al. (2016). Specific training effects of concurrent aerobic and strength exercises depend on recovery duration. *Journal of Strength and Conditioning Research.*
 
@@ -357,3 +449,11 @@ Spiering, B.A., Mujika, I. et al. (2021). Maintaining physical performance: the 
 Fitzgerald, M. & Warden, D. (2014). *80/20 Running.* NAL / 80/20 Endurance.
 
 Pubmed systematische review periodisering bij wielrenners: Lorenz, D.S. & Morrison, S. (2015); Varamenti, E.I. et al. (2023). *Journal of Strength and Conditioning Research.*
+
+Pelland, J.C. et al. (2024). The resistance training dose response: meta-regressions exploring the effects of weekly volume and frequency on muscle hypertrophy and strength gain. *SportRxiv* (preprint).
+
+Plotkin, D. et al. (2022). Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations. *PeerJ*, 10, e14142.
+
+Ralston, G.W. et al. (2017). The effect of weekly set volume on strength gain: a meta-analysis. *Sports Medicine*, 47(12), 2585-2601.
+
+Schoenfeld, B.J., Ogborn, D. & Krieger, J.W. (2017). Dose-response relationship between weekly resistance training volume and increases in muscle mass: a systematic review and meta-analysis. *Journal of Sports Sciences*, 35(11), 1073-1082.

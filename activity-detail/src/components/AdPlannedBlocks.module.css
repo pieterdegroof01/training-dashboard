@@ -33,7 +33,7 @@
   font-size: 11.5px;
   color: var(--muted);
   font-weight: 600;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -43,5 +43,5 @@
 .zoneTag {
   font-size: 11px;
   font-weight: 800;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
 }

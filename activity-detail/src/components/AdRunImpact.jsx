@@ -25,14 +25,14 @@ export function AdRunImpact({ impact }) {
             className={s.reason}
             style={{ color: eccentricFlag ? 'var(--yellow)' : 'var(--muted)' }}
           >
-            {eccentricFlag ? '⚠ ' : ''}{reason}
+            {reason}
           </div>
         )}
       </div>
 
       <p className={s.note}>
         Hardlopen is de modaliteit die lower-body interferentie drijft. Krachttraining concurrent met
-        hardlopen — niet met fietsen — gaf significante afname in spierhypertrofie en kracht (Wilson
+        hardlopen (niet met fietsen) gaf significante afname in spierhypertrofie en kracht (Wilson
         et al. 2012). Eccentrische en impact-belasting worden als waarschijnlijk mechanisme gezien.
         Loopbelasting wordt daarom apart gehouden en nooit opgeteld bij krachtvermoeidheid.
       </p>

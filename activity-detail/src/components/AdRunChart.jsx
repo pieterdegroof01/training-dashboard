@@ -200,7 +200,7 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
     }
   }
 
-  paramsRef.current = { tMin, tMax, tRange, drawW, pad: PAD, w, speed, gap, hr, cadence, distance, showTempo, showGap, showHr, showCadence, onHover, onSelect, useDistance, axisMin, axisRange, tAt }
+  paramsRef.current = { tMin, tMax, tRange, drawW, pad: PAD, w, speed, gap, hr, cadence, distance, showTempo, showGap, showHr, showCadence, onHover, onSelect, useDistance, axisMin, axisRange, tAt, hoverAt: handleMouseMove }
 
   // ── Statistiek over een selectie (gedeelde berekening, zie selectionStats.js) ──
   // Leest props en toggles uit paramsRef, zodat ook de eenmalig gebonden touch-handlers actuele waarden zien.
@@ -221,13 +221,11 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
     const { drawW, pad, axisMin, axisRange, tAt } = paramsRef.current
     const tStart = tAt(axisMin + Math.max(0, (x1 - pad.left) / drawW) * axisRange)
     const tEnd = tAt(axisMin + Math.min(1, (x2 - pad.left) / drawW) * axisRange)
-    const marker = c => `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;${c ? `background:${c};` : ''}margin-right:5px"></span>`
-    let html = `<div style="font-weight:700;font-size:11px;color:#aab3d0;margin-bottom:3px">Selectie</div>`
-    for (const line of selectionLinesFor(tStart, tEnd)) {
+    const rows = selectionLinesFor(tStart, tEnd).map(line => {
       const plain = line.key === 'time' || line.key === 'distance'
-      html += `<div style="white-space:nowrap">${marker(plain ? null : line.color)}${line.label}: <strong>${line.value}</strong></div>`
-    }
-    tip.innerHTML = html
+      return { label: line.label, value: line.value, color: plain ? null : line.color }
+    })
+    tip.innerHTML = window.PFChartTip ? window.PFChartTip.html({ title: 'Selectie', rows }) : ''
     tip.style.display = 'block'
     const tipW = Math.max(160, tip.offsetWidth)
     let tipX = clientX + 14
@@ -239,12 +237,8 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
   // ── Tooltip (body-level portal) ─────────────────────────────────────────────
   useEffect(() => {
     const tip = document.createElement('div')
-    tip.style.cssText = [
-      'position:fixed', 'display:none', 'z-index:9999', 'pointer-events:none',
-      'background:rgba(6,17,46,0.93)', 'color:#f6f2e6', 'border-radius:10px',
-      'padding:7px 11px', 'font-size:11px', 'min-width:140px',
-      'box-shadow:0 2px 8px rgba(0,0,0,0.4)', 'line-height:1.6',
-    ].join(';')
+    tip.className = 'pf-ctip is-open'
+    tip.style.display = 'none'
     document.body.appendChild(tip)
     tooltipRef.current = tip
     return () => { document.body.removeChild(tip) }
@@ -261,6 +255,9 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
       const svg = svgRef.current
       if (!svg) return
       const { w } = paramsRef.current
+      // Tik: waarden op dit punt tonen (zelfde tooltip als bij hover)
+      dragRef.current.startX = null
+      paramsRef.current.hoverAt?.({ clientX: touch.clientX, clientY: touch.clientY })
       const svgRect = svg.getBoundingClientRect()
       const scaleX = w / svgRect.width
       dragRef.current.startX = (touch.clientX - svgRect.left) * scaleX
@@ -325,18 +322,32 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
           }
         }
       }
+      const wasDrag = drag.isDragging
       drag.startX = null
       drag.isDragging = false
+      // Na een tik blijven crosshair en tooltip staan tot een tik elders
+      if (!wasDrag) return
       if (crosshairRef.current) crosshairRef.current.style.display = 'none'
       if (tooltipRef.current) tooltipRef.current.style.display = 'none'
       paramsRef.current.onHover?.(null)
+    }
+
+    function onDocTouch(e) {
+      if (overlay.contains(e.target)) return
+      if (crosshairRef.current) crosshairRef.current.style.display = 'none'
+      if (tooltipRef.current && tooltipRef.current.style.display !== 'none') {
+        tooltipRef.current.style.display = 'none'
+        paramsRef.current.onHover?.(null)
+      }
     }
 
     overlay.addEventListener('touchstart', onTouchStart, { passive: false })
     overlay.addEventListener('touchmove', onTouchMove, { passive: false })
     overlay.addEventListener('touchend', onTouchEnd)
     overlay.addEventListener('touchcancel', onTouchEnd)
+    document.addEventListener('touchstart', onDocTouch, { passive: true })
     return () => {
+      document.removeEventListener('touchstart', onDocTouch)
       overlay.removeEventListener('touchstart', onTouchStart)
       overlay.removeEventListener('touchmove', onTouchMove)
       overlay.removeEventListener('touchend', onTouchEnd)
@@ -396,13 +407,13 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
     const timeStr = useDistance ? `${fmtDist(axisCur)} · ${fmtTime(tCurrent, tRange)}` : fmtTime(tCurrent, tRange)
     const tip = tooltipRef.current
     if (tip) {
-      const dot = c => `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${c};margin-right:5px"></span>`
-      let html = `<div style="font-weight:700;font-size:11px;color:#aab3d0;margin-bottom:3px">${timeStr}</div>`
-      if (spdVal != null) html += `<div>${dot('var(--accent)')}Tempo: <strong>${spdVal > 0 ? `${secToPace(3600 / spdVal)} /km` : '–'}</strong></div>`
-      if (gapVal != null) html += `<div>${dot('var(--accent2)')}GAP: <strong>${secToPace(gapVal)} /km</strong></div>`
-      if (hrVal != null) html += `<div>${dot('var(--chart-hr)')}Hartslag: <strong>${Math.round(hrVal)} bpm</strong></div>`
-      if (cadVal != null) html += `<div>${dot('var(--chart-cad)')}Cadans: <strong>${Math.round(cadVal)} spm</strong></div>`
-      tip.innerHTML = html
+      const rows = [
+        spdVal != null ? { label: 'Tempo', value: spdVal > 0 ? `${secToPace(3600 / spdVal)} /km` : '–', color: '--accent' } : null,
+        gapVal != null ? { label: 'GAP', value: `${secToPace(gapVal)} /km`, color: '--accent2' } : null,
+        hrVal != null ? { label: 'Hartslag', value: `${Math.round(hrVal)} bpm`, color: '--chart-hr' } : null,
+        cadVal != null ? { label: 'Cadans', value: `${Math.round(cadVal)} spm`, color: '--chart-cad' } : null,
+      ]
+      tip.innerHTML = window.PFChartTip ? window.PFChartTip.html({ title: timeStr, rows }) : ''
       tip.style.display = 'block'
       const tipW = 160
       let tipX = e.clientX + 14

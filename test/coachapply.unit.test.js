@@ -1,0 +1,182 @@
+'use strict';
+const { test, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const { validateProposal } = require('../coachChat');
+const { applyProposal, undoApplication, checkProposal, availabilitySlots, inferSessionType, COACH_SOURCE } = require('../coachApply');
+const { buildSession, buildRunSession, buildFixedSession, calcSessionTSS } = require('../planner');
+
+const today = '2026-12-15'; // dinsdag
+const FTP = 280;
+const ctxBase = { todayISO: today, nowMs: Date.parse('2026-12-15T08:00:00Z'), ftp: FTP, thresholdPace: 270, messageId: 7, slotsByDate: {} };
+
+function plan() {
+  return {
+    '2026-12-14': [{ type: 'strength', split: 'push', title: 'Kracht push', duration: 60, completionScore: 90 }],
+    '2026-12-16': [{ ...buildSession('2026-12-16', 'threshold', 95, 90, FTP), timeOfDay: '18:00' }],
+    '2026-12-17': [{ type: 'strength', split: 'legs', title: 'Kracht benen', duration: 60, source: 'planner', aiGenerated: true }],
+    '2026-12-19': [buildSession('2026-12-19', 'endurance', 150, 180, FTP)],
+    '2026-12-20': [buildFixedSession('2026-12-20', { id: 'fx-sun', modality: 'cycling', zone: 'Z2', duration: 90 })],
+    '2026-12-21': [buildRunSession('2026-12-21', 'endurance', 60, 50, 270)],
+  };
+}
+
+function propose(wp, wijzigingen) {
+  const { proposal, rejected } = validateProposal({ samenvatting: 's', wijzigingen }, { weekPlan: wp, todayISO: today });
+  assert.deepStrictEqual(rejected, []);
+  return proposal;
+}
+
+describe('applyProposal', () => {
+  test('inkorten bouwt blokken en TSS opnieuw via de planner; AI levert alleen de duur', () => {
+    const wp = plan();
+    const p = propose(wp, [{ actie: 'inkorten', datum: '2026-12-19', sessie: 0, duur_min: 90, reden: 'minder tijd' }]);
+    const r = applyProposal(wp, p, ctxBase);
+    assert.ok(!r.conflicts);
+    const s = r.weekPlan['2026-12-19'][0];
+    assert.equal(s.duration, 90);
+    assert.equal(s.targetTSS, Math.round(calcSessionTSS(s.blokken)));
+    assert.ok(s.targetTSS < wp['2026-12-19'][0].targetTSS);
+    assert.equal(s.source, COACH_SOURCE);
+    assert.deepStrictEqual(s.coach, { messageId: 7, actie: 'inkorten' });
+    assert.deepStrictEqual(Object.keys(r.after), ['2026-12-19']);
+    assert.deepStrictEqual(r.before['2026-12-19'], wp['2026-12-19']);
+    assert.ok(wp['2026-12-19'][0].duration > 90, 'invoer blijft ongemoeid');
+  });
+
+  test('intensiteit verlagen maakt van drempel een duurrit van dezelfde lengte en behoudt het tijdstip', () => {
+    const wp = plan();
+    const p = propose(wp, [{ actie: 'intensiteit_verlagen', datum: '2026-12-16', sessie: 0, intensiteit: 'duur', reden: 'moe' }]);
+    const s = applyProposal(wp, p, ctxBase).weekPlan['2026-12-16'][0];
+    assert.equal(inferSessionType(s), 'endurance');
+    assert.equal(s.duration, wp['2026-12-16'][0].duration);
+    assert.ok(s.targetTSS < wp['2026-12-16'][0].targetTSS);
+    assert.equal(s.timeOfDay, '18:00');
+    assert.ok(s.blokken.every(b => ['Z1', 'Z2'].includes(b.zone)));
+  });
+
+  test('herstel bij lopen gebruikt het drempeltempo; zonder anker weigert Toepassen', () => {
+    const wp = plan();
+    const p = propose(wp, [{ actie: 'intensiteit_verlagen', datum: '2026-12-21', sessie: 0, intensiteit: 'herstel', reden: 'r' }]);
+    const s = applyProposal(wp, p, ctxBase).weekPlan['2026-12-21'][0];
+    assert.equal(s.type, 'running');
+    assert.ok(s.blokken.every(b => b.zone === 'Z1' && b.paceMinSec > 0));
+    const r = applyProposal(wp, p, { ...ctxBase, thresholdPace: null });
+    assert.ok(r.conflicts && /drempeltempo/.test(r.conflicts[0].reden));
+  });
+
+  test('verplaatsen naar de dag na benen: fietsplafond uit de engine maakt er Z2 van', () => {
+    const wp = plan();
+    const p = propose(wp, [{ actie: 'verplaatsen', datum: '2026-12-16', sessie: 0, naar_datum: '2026-12-18', reden: 'r' }]);
+    const r = applyProposal(wp, p, ctxBase);
+    assert.equal(r.weekPlan['2026-12-16'], undefined);
+    const moved = r.weekPlan['2026-12-18'][0];
+    assert.equal(moved.date, '2026-12-18');
+    assert.equal(inferSessionType(moved), 'endurance');
+    assert.ok(r.notes.some(n => /fietsplafond Z2/.test(n)));
+  });
+
+  test('beensessie verplaatsen naar de dag voor een drempelrit verlaagt die rit; vaste sessie blijft staan', () => {
+    const wp = plan();
+    wp['2026-12-20'].push(buildSession('2026-12-20', 'threshold', 80, 75, FTP));
+    const p = propose(wp, [{ actie: 'verplaatsen', datum: '2026-12-17', sessie: 0, naar_datum: '2026-12-19', reden: 'r' }]);
+    const r = applyProposal(wp, p, ctxBase);
+    const sun = r.weekPlan['2026-12-20'];
+    assert.deepStrictEqual(sun[0], wp['2026-12-20'][0], 'vaste sessie ongewijzigd');
+    assert.equal(inferSessionType(sun[1]), 'endurance');
+    assert.equal(inferSessionType(r.weekPlan['2026-12-19'][0]), 'endurance', 'Z2-rit op de beendag zelf mag blijven');
+    assert.equal(r.weekPlan['2026-12-19'][0].source, 'planner', 'niet geraakte rit houdt zijn herkomst');
+  });
+
+  test('schrappen haalt de sessie weg; indexen elders kloppen ook bij meerdere wijzigingen op één dag', () => {
+    const wp = plan();
+    wp['2026-12-19'].push(buildSession('2026-12-19', 'recovery', 20, 40, FTP));
+    const p = propose(wp, [
+      { actie: 'schrappen', datum: '2026-12-19', sessie: 0, reden: 'r' },
+      { actie: 'inkorten', datum: '2026-12-19', sessie: 1, duur_min: 25, reden: 'r' },
+    ]);
+    const day = applyProposal(wp, p, ctxBase).weekPlan['2026-12-19'];
+    assert.equal(day.length, 1);
+    assert.equal(day[0].duration, 25);
+  });
+
+  test('beschikbaarheid 0 haalt plannersessies weg, laat vaste staan en zet de slots leeg', () => {
+    const wp = plan();
+    wp['2026-12-20'].push(buildSession('2026-12-20', 'endurance', 60, 60, FTP));
+    const p = propose(wp, [{ actie: 'beschikbaarheid', datum: '2026-12-20', duur_min: 0, reden: 'familie' }]);
+    const r = applyProposal(wp, p, { ...ctxBase, slotsByDate: { '2026-12-20': [{ minutes: 120, modalities: ['cycling'], time_of_day: null }] } });
+    assert.deepStrictEqual(r.slots['2026-12-20'], []);
+    assert.equal(r.weekPlan['2026-12-20'].length, 1);
+    assert.equal(r.weekPlan['2026-12-20'][0].source, 'fixed');
+    assert.ok(r.notes.some(n => /vervalt/.test(n)));
+  });
+
+  test('minder beschikbaarheid kort een plannerrit in tot binnen de tijd', () => {
+    const wp = plan();
+    const p = propose(wp, [{ actie: 'beschikbaarheid', datum: '2026-12-19', duur_min: 60, reden: 'r' }]);
+    const r = applyProposal(wp, p, ctxBase);
+    assert.ok(r.weekPlan['2026-12-19'][0].duration <= 60);
+    assert.deepStrictEqual(r.slots['2026-12-19'], [{ minutes: 60, modalities: ['cycling'], time_of_day: null }]);
+  });
+});
+
+describe('conflicten', () => {
+  test('afwijkende momentopname weigert het hele voorstel', () => {
+    const wp = plan();
+    const p = propose(wp, [
+      { actie: 'inkorten', datum: '2026-12-19', sessie: 0, duur_min: 90, reden: 'r' },
+      { actie: 'schrappen', datum: '2026-12-16', sessie: 0, reden: 'r' },
+    ]);
+    wp['2026-12-16'][0] = { ...wp['2026-12-16'][0], title: 'Zelf aangepast' };
+    const r = applyProposal(wp, p, ctxBase);
+    assert.equal(r.conflicts.length, 1);
+    assert.match(r.conflicts[0].reden, /veranderd of verwijderd/);
+    assert.equal(r.weekPlan, undefined);
+  });
+
+  test('verschoven index met dezelfde sessie is geen conflict', () => {
+    const wp = plan();
+    const p = propose(wp, [{ actie: 'schrappen', datum: '2026-12-19', sessie: 0, reden: 'r' }]);
+    wp['2026-12-19'].unshift({ type: 'strength', split: 'pull', title: 'Kracht pull', duration: 45 });
+    const r = applyProposal(wp, p, ctxBase);
+    assert.ok(!r.conflicts);
+    assert.deepStrictEqual(r.weekPlan['2026-12-19'].map(s => s.split), ['pull']);
+  });
+
+  test('voorstel van gisteren of een inmiddels vaste/uitgevoerde sessie wordt geweigerd', () => {
+    const wp = plan();
+    const p = propose(wp, [{ actie: 'schrappen', datum: '2026-12-16', sessie: 0, reden: 'r' }]);
+    assert.match(checkProposal(wp, p, { todayISO: '2026-12-17' })[0].reden, /verleden/);
+    wp['2026-12-16'][0].completionScore = 80;
+    assert.match(checkProposal(wp, p, { todayISO: today })[0].reden, /uitgevoerd/);
+  });
+
+  test('validateProposal laat vaste en uitgevoerde sessies niet toe', () => {
+    const wp = plan();
+    const { proposal, rejected } = validateProposal({ samenvatting: 's', wijzigingen: [
+      { actie: 'schrappen', datum: '2026-12-20', sessie: 0, reden: 'r' },
+    ] }, { weekPlan: wp, todayISO: today });
+    assert.equal(proposal, null);
+    assert.match(rejected[0].reden, /vaste sessie/);
+  });
+});
+
+describe('undoApplication', () => {
+  test('zet de geraakte dagen terug zolang ze niet veranderden', () => {
+    const wp = plan();
+    const p = propose(wp, [{ actie: 'verplaatsen', datum: '2026-12-16', sessie: 0, naar_datum: '2026-12-18', reden: 'r' }]);
+    const r = applyProposal(wp, p, ctxBase);
+    const rec = { voor: r.before, na: r.after };
+    const u = undoApplication(r.weekPlan, rec, { todayISO: today });
+    assert.deepStrictEqual(u.weekPlan, wp);
+    const changed = JSON.parse(JSON.stringify(r.weekPlan));
+    changed['2026-12-18'][0].duration = 30;
+    assert.ok(undoApplication(changed, rec, { todayISO: today }).conflicts.length);
+  });
+});
+
+test('availabilitySlots houdt modaliteiten en tijd en kapt van achteren af', () => {
+  const cur = [{ minutes: 60, modalities: ['cycling'], time_of_day: '07:00' }, { minutes: 60, modalities: ['running'], time_of_day: '19:00' }];
+  assert.deepStrictEqual(availabilitySlots(cur, 90), [{ minutes: 60, modalities: ['cycling'], time_of_day: '07:00' }, { minutes: 30, modalities: ['running'], time_of_day: '19:00' }]);
+  assert.deepStrictEqual(availabilitySlots(cur, 150)[0].minutes, 90);
+  assert.deepStrictEqual(availabilitySlots([], 45), [{ minutes: 45, modalities: ['cycling'], time_of_day: null }]);
+});

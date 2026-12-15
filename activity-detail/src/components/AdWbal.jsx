@@ -6,7 +6,9 @@
 // Reconstitution:   W'(t) = W'(t-1) + [W'0 − W'(t-1)] · (1 − e^(−dt/τ_w))
 //                   τ_w = 546 · e^(−0.01·(CP−P(t))) + 316     (Skiba 2015)
 
+import { useRef } from 'react'
 import s from './AdWbal.module.css'
+import { useChartTip } from './chartTip.js'
 
 export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h = 140 }) {
   const { cp, wPrime, wPrimeSE, source, series: wbalSeries } = wbalData
@@ -45,6 +47,15 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
   const aboveCP = maxPower > cp
 
   const xLabels = xLabelsProp || ['0', '30m', '1u', '1u30', '2u']
+  const svgRef = useRef(null)
+  const tipStep = Math.max(1, Math.ceil(series.length / 600))
+  const clock = (t) => { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = Math.round(t % 60); return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}` }
+  const tipPoints = []
+  for (let i = 0; i < pts.length; i += tipStep) {
+    tipPoints.push({ x: pts[i][0], title: wbalSeries[i].t != null ? clock(wbalSeries[i].t) : null,
+      rows: [{ label: "W'bal", value: `${(series[i] / 1000).toFixed(1)} kJ`, color: '--accent', y: pts[i][1] }] })
+  }
+  useChartTip(svgRef, { points: tipPoints, y0: pad.t, y1: pad.t + ch })
 
   return (
     <div>
@@ -59,11 +70,12 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
           className={s.statusPill}
           style={{ color: statusGood ? 'var(--green)' : 'var(--yellow)', borderColor: statusGood ? 'var(--green)' : 'var(--yellow)' }}
         >
-          {statusGood ? '✓ Sub-threshold — W\'bal vrijwel vol' : '⚠ W\'bal significant uitgeput'}
+          {statusGood ? 'Onder de drempel, W\'bal vrijwel vol' : 'W\'bal flink aangesproken'}
         </div>
       </div>
 
       <svg
+        ref={svgRef}
         width="100%"
         viewBox={`0 0 ${w} ${h}`}
         className={s.svg}
@@ -150,13 +162,13 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
             Pieken tot <strong>{maxPower}W</strong> lagen boven CP ({cp}W); W'bal daalde naar{' '}
             <strong>{pctFull}%</strong> ({(finalWbal / 1000).toFixed(1)} kJ).{' '}
             {statusGood
-              ? 'De reserve bleef ruim — de inspanningen boven CP waren kort genoeg om tussendoor te herstellen.'
-              : 'Substantieel verbruik van de anaerobe reserve — de inspanningen boven CP waren intensief of lang.'}
+              ? 'De reserve bleef ruim: de inspanningen boven CP waren kort genoeg om tussendoor te herstellen.'
+              : 'Substantieel verbruik van de anaerobe reserve: de inspanningen boven CP waren intensief of lang.'}
           </>
         ) : (
           <>
             Alle inspanningen (<strong>{maxPower}W max</strong>) bleven onder CP ({cp}W):
-            W'bal bleef vrijwel vol — het bevestigt dat de blokken correct sub-threshold gedoseerd waren.
+            W'bal bleef vrijwel vol. Dat bevestigt dat de blokken correct sub-threshold gedoseerd waren.
           </>
         )}
       </p>
