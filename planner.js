@@ -17,7 +17,14 @@ const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRun
 
 // ZONE_IF staat sinds C5j in engine.js (de urencap van het weekdoel rekent ermee).
 
+// Zonder geldige FTP geen wattdoel: elke zone krijgt [null, null] en een
+// sessie draagt alleen zone, duur en TSS (TSS komt uit ZONE_IF, niet uit watt).
+// Geen aangenomen FTP als terugval.
 function zoneWatts(ftp) {
+  if (!(Number.isFinite(ftp) && ftp > 0)) {
+    const none = [null, null];
+    return { Z1: none, Z2: none, Z3: none, Z4: none, Z5: none, SS: none };
+  }
   return {
     Z1: [0,                      Math.round(ftp * 0.55)],
     Z2: [Math.round(ftp * 0.56), Math.round(ftp * 0.75)],

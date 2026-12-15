@@ -3354,7 +3354,7 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
     const slotsByDate = await availabilityByDate(fresh, availDates);
     const result = coachApply.applyProposal(fresh.week_plan || {}, p, {
       todayISO,
-      ftp: ctx.state.ftpInfo?.ftp || ctx.settings.ftp || 280,
+      ftp: ctx.state.ftpInfo?.ftp || ctx.settings.ftp || null,   // geen FTP = geen wattdoel
       thresholdPace: ctx.settings.thresholdPace,
       messageId: id,
       slotsByDate,
@@ -4298,7 +4298,7 @@ app.get('/api/plan/overview', async (req, res) => {
     const state = engine.computeFullState(allActivities, hevyWorkouts, weight, nutrition,
                                           user.week_plan || {}, settings, engineData, nowMs);
 
-    const ftp    = state.ftpInfo?.ftp || settings.ftp || 280;
+    const ftp    = state.ftpInfo?.ftp || settings.ftp || null;   // geen FTP = geen wattdoel
     const params = inputs.athleteParams;
 
     // Weekrij: fase, blokweek, herstel, taper, weekdoel en verdeling uit de
