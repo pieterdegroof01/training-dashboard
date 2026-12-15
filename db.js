@@ -341,6 +341,9 @@ async function initSchema() {
       created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS idx_coach_messages_user ON coach_messages (user_id, created_at);
+    -- "Reageer op coach": tekst die de atleet op een pagina selecteerde, als
+    -- { text, source }. Losse context bij het bericht, geen berekende waarde.
+    ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS quote JSONB;
   `);
 }
 
@@ -1263,10 +1266,11 @@ function mapCoachMessage(r) {
     activity_id: r.activity_id === null ? null : Number(r.activity_id),
     activity_label: r.activity_label || null,
     proposal: r.proposal || null,
+    quote: r.quote || null,
     created_at: r.created_at,
   };
 }
-const COACH_MSG_COLS = 'id, role, content, activity_id, activity_label, proposal, created_at';
+const COACH_MSG_COLS = 'id, role, content, activity_id, activity_label, proposal, quote, created_at';
 
 // De laatste `limit` berichten, oudste eerst; met since alleen vanaf dat tijdstip.
 async function getCoachMessages(userId, { since = null, limit = 60 } = {}) {
@@ -1283,9 +1287,9 @@ async function getCoachMessages(userId, { since = null, limit = 60 } = {}) {
 
 async function insertCoachMessage(userId, m) {
   const { rows } = await query(
-    `INSERT INTO coach_messages (user_id, role, content, activity_id, activity_label, proposal)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${COACH_MSG_COLS}`,
-    [userId, m.role, m.content, m.activity_id ?? null, m.activity_label ?? null, m.proposal ? JSON.stringify(m.proposal) : null]
+    `INSERT INTO coach_messages (user_id, role, content, activity_id, activity_label, proposal, quote)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${COACH_MSG_COLS}`,
+    [userId, m.role, m.content, m.activity_id ?? null, m.activity_label ?? null, m.proposal ? JSON.stringify(m.proposal) : null, m.quote ? JSON.stringify(m.quote) : null]
   );
   return mapCoachMessage(rows[0]);
 }

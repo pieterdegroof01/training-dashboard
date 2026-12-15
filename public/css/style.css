@@ -830,6 +830,9 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .co-msg p { margin: 0; }
 .co-msg p + p { margin-top: 8px; }
 .co-msg.me { justify-self: end; background: var(--accent); color: var(--text-inv); border-bottom-right-radius: 6px; white-space: normal; }
+.co-msg-quote { margin: 0 0 8px; padding: 2px 0 2px 10px; border-left: 3px solid currentColor; font-size: var(--fs-small); line-height: 1.45; opacity: .85; }
+.co-msg-quote span { white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.co-msg-quote small { display: block; font-size: var(--fs-label); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .85; }
 .co-msg.co { justify-self: start; background: var(--surface2); border-bottom-left-radius: 6px; }
 .co-topic { justify-self: end; font-size: 12px; color: var(--subtle); margin-bottom: -4px; }
 .co-typing { display: inline-flex; gap: 5px; padding: 14px 16px; }

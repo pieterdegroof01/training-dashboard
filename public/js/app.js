@@ -2685,7 +2685,8 @@ function renderCoachChat() {
     if (m.role === 'user') {
       if (m.activity_label && m.activity_label !== lastTopic) html += '<div class="co-topic">Over ' + _plEsc(m.activity_label) + '</div>';
       lastTopic = m.activity_label || lastTopic;
-      html += '<div class="co-msg me">' + _plEsc(m.content).replace(/\n/g, '<br>') + '</div>';
+      const q = m.quote ? '<div class="co-msg-quote"><small>Uit ' + _plEsc(m.quote.source) + '</small><span>' + _plEsc(m.quote.text) + '</span></div>' : '';
+      html += '<div class="co-msg me">' + q + _plEsc(m.content).replace(/\n/g, '<br>') + '</div>';
     } else {
       html += '<div class="co-msg co">' + _coParas(m.content) + '</div>';
       if (m.proposal) html += _coProposalHtml(m);
@@ -2705,7 +2706,18 @@ function renderCoachChat() {
     b.onclick = () => sendCoachMessage(null, c.starters[Number(b.dataset.i)]);
   });
 
+  const qEl = document.getElementById('coQuote');
+  if (qEl) {
+    qEl.classList.toggle('hidden', !c.quote);
+    qEl.innerHTML = c.quote
+      ? '<div class="pf-quote__body"><span class="pf-quote__src">Citaat uit ' + _plEsc(c.quote.source) + '</span><p class="pf-quote__text">' + _plEsc(c.quote.text) + '</p></div>' +
+        '<button type="button" class="pf-quote__x" onclick="clearCoachQuote()" aria-label="Citaat verwijderen">' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>'
+      : '';
+  }
+
   const input = document.getElementById('coInput'), send = document.getElementById('coSend');
+  if (c.hasApiKey) input.placeholder = c.quote ? 'Wat wil je hierover vragen of zeggen?' : 'Vraag iets of vertel hoe het gaat';
   input.disabled = !c.hasApiKey;
   send.disabled = c.sending || !c.hasApiKey;
   if (!c.hasApiKey) input.placeholder = 'Geen Anthropic-sleutel ingesteld';
@@ -2717,7 +2729,8 @@ async function sendCoachMessage(ev, preset) {
   const input = document.getElementById('coInput');
   const text = (preset || input.value).trim();
   if (!text) { input.focus(); return; }
-  const optimistic = { id: 'tmp', role: 'user', content: text, activity_id: _coChat.topic?.id ?? null, activity_label: _coChat.topic?.label ?? null };
+  const quote = _coChat.quote || null;
+  const optimistic = { id: 'tmp', role: 'user', content: text, quote, activity_id: _coChat.topic?.id ?? null, activity_label: _coChat.topic?.label ?? null };
   _coChat.messages = [..._coChat.messages, optimistic];
   _coChat.sending = true; _coChat.error = null;
   if (!preset) { input.value = ''; input.style.height = 'auto'; }
@@ -2726,11 +2739,12 @@ async function sendCoachMessage(ev, preset) {
     const r = await api('/api/coach/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: text, activityId: _coChat.topic?.id ?? null,
+        message: text, activityId: _coChat.topic?.id ?? null, quote,
         athlete: S.athlete ? { firstname: S.athlete.firstname } : null,
       }),
     });
     _coChat.messages = _coChat.messages.filter(m => m !== optimistic).concat(r.messages || []);
+    if (_coChat.quote === quote) _coChat.quote = null;
   } catch (e) {
     _coChat.messages = _coChat.messages.filter(m => m !== optimistic);
     _coChat.error = e.message;
@@ -2740,6 +2754,30 @@ async function sendCoachMessage(ev, preset) {
     renderCoachChat();
     input.focus();
   }
+}
+
+// "Reageer op coach" (pf-quote.js): geselecteerde tekst gaat als citaat mee
+// naar het gesprek. Het is losse context; de coach rekent er niets uit na.
+function setCoachQuote(q) {
+  if (!q || !q.text) return;
+  _coChat.quote = { text: String(q.text).slice(0, 1500), source: String(q.source || 'PeakForm').slice(0, 60) };
+  const from = currentTab;
+  if (from !== 'analyse') {
+    if (from && TAB_TITLES[from]) _coachReturnContext = { label: TAB_TITLES[from], action: () => showTab(from) };
+    showTab('analyse', document.querySelector('.nav-item[onclick*="analyse"]'));
+  }
+  renderCoachChat();
+  const input = document.getElementById('coInput');
+  if (input) {
+    document.getElementById('coComposer')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => input.focus({ preventScroll: true }), from !== 'analyse' ? 350 : 0);
+  }
+}
+
+function clearCoachQuote() {
+  _coChat.quote = null;
+  renderCoachChat();
+  document.getElementById('coInput')?.focus();
 }
 
 async function decideCoachProposal(id, besluit) {
@@ -6160,6 +6198,12 @@ if (_activityPageMatch) {
   if (/^\d+$/.test(_coParam || '')) {
     _coTopicId = Number(_coParam);
     _coachReturnContext = { label: 'activiteit', action: () => { location.href = '/activity/' + _coParam; } };
+  }
+  if (window.PFQuote) {
+    PFQuote.source = () => TAB_TITLES[currentTab] || 'PeakForm';
+    PFQuote.onQuote = setCoachQuote;
+    const _q = PFQuote.take();
+    if (_q) _coChat.quote = { text: String(_q.text).slice(0, 1500), source: String(_q.source || 'PeakForm').slice(0, 60) };
   }
   pfRunSplash(syncAll());
   showTabFromUrl(tabFromPath(location.pathname) || 'overview');

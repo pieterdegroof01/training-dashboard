@@ -3,7 +3,7 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   ACTIONS, PROPOSAL_TOOL, validateProposal, planForPrompt, buildStarters,
-  activityTopic, historyToMessages, parseChatResponse, sessionLabel,
+  activityTopic, historyToMessages, parseChatResponse, sessionLabel, normalizeQuote,
 } = require('../coachChat');
 
 const today = '2026-12-15';
@@ -126,6 +126,27 @@ describe('historyToMessages', () => {
     assert.ok(msgs[0].content.startsWith('[Over: Rit · zo 13 dec]'));
     assert.ok(msgs[0].content.includes('En donderdag?'));
     assert.ok(msgs[1].content.includes('afgewezen door de atleet'));
+  });
+});
+
+describe('citaat (Reageer op coach)', () => {
+  test('normalizeQuote schoont op, begrenst en weigert te kort of ongeldig', () => {
+    assert.deepStrictEqual(normalizeQuote({ text: '  je gewichtstrend  is\n\n -1,73 kg/week ', source: ' Coach-rapport ' }),
+      { text: 'je gewichtstrend is\n-1,73 kg/week', source: 'Coach-rapport' });
+    assert.equal(normalizeQuote({ text: 'ab' }), null);
+    assert.equal(normalizeQuote('tekst'), null);
+    assert.equal(normalizeQuote(null), null);
+    assert.equal(normalizeQuote({ text: 'x'.repeat(5000) }).text.length, 1500);
+    assert.equal(normalizeQuote({ text: 'genoeg tekst' }).source, 'PeakForm');
+  });
+  test('historyToMessages zet het citaat letterlijk vóór de vraag', () => {
+    const msgs = historyToMessages([
+      { role: 'user', content: 'Is dat erg?', quote: { text: 'gewichtstrend -1,73 kg/week', source: 'Coach-rapport' }, activity_label: null },
+    ]);
+    assert.equal(msgs.length, 1);
+    assert.ok(msgs[0].content.startsWith('[Citaat uit Coach-rapport waarop de atleet reageert]'));
+    assert.ok(msgs[0].content.includes('gewichtstrend -1,73 kg/week'));
+    assert.ok(msgs[0].content.endsWith('Is dat erg?'));
   });
 });
 
