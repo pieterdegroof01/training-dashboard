@@ -385,10 +385,16 @@ function buildDailyETLSeries(activities, hevyWorkouts, settings) {
 // ────────────────────────────────────────────────────────────────────────────
 // KRACHT METRICS — per spiergroep, e1RM trend, herstelstatus
 // ────────────────────────────────────────────────────────────────────────────
-function computeStrengthMetrics(hevyWorkouts) {
+// Volume load (kg x reps) per week. De lopende week is nog niet af: een
+// vergelijking met volle weken laat elke week tot het weekend "dalen". Daarom
+// vergelijkt trend de week tot nu met DEZELFDE weekdagen (ma t/m vandaag) van
+// de drie vorige weken. avgWeeklyLoad4w blijft het gemiddelde van de drie
+// volle vorige weken, alleen als context. Warming-ups (Hevy settype warmup)
+// tellen niet mee, gelijk aan computeWorkoutStrengthSummary en computeLegLoad.
+function computeStrengthMetrics(hevyWorkouts, nowMs = Date.now()) {
   if (!hevyWorkouts || !hevyWorkouts.length) return null;
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = new Date(nowMs).toISOString().split('T')[0];
   const todayDate = new Date(todayStr + 'T12:00:00');
 
   const groupKws = {
@@ -401,7 +407,7 @@ function computeStrengthMetrics(hevyWorkouts) {
   const MAIN_KWS = ['squat','deadlift','bench','overhead press','row','pull-up','pullup'];
 
   // 4-week buckets: index 0 = lopende week, 1-3 = vorige weken
-  const now = new Date();
+  const now = new Date(nowMs);
   const dow = (now.getDay() + 6) % 7;
   const weekStarts = Array.from({length: 4}, (_, i) => {
     const s = new Date(now);
@@ -411,6 +417,8 @@ function computeStrengthMetrics(hevyWorkouts) {
   });
 
   const buckets = weekStarts.map(() => ({ lower_body: 0, push: 0, pull: 0, core: 0, other: 0 }));
+  // Zelfde buckets, maar alleen workouts op weekdag <= de weekdag van vandaag.
+  const sameDays = weekStarts.map(() => ({ lower_body: 0, push: 0, pull: 0, core: 0, other: 0 }));
   const daysSince = { lower_body: 999, push: 999, pull: 999, core: 999 };
   const e1rmHistory = {};
 
@@ -427,6 +435,7 @@ function computeStrengthMetrics(hevyWorkouts) {
       return wDateObj >= s && wDateObj < (i === 0 ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) : weekStarts[i - 1]);
     });
 
+    const inSameDays = bucketIdx >= 0 && ((new Date(wDate + 'T12:00:00Z').getUTCDay() + 6) % 7) <= dow;
     const groupsThisSession = new Set();
 
     (w.exercises || []).forEach(ex => {
@@ -441,7 +450,7 @@ function computeStrengthMetrics(hevyWorkouts) {
       const isMain = MAIN_KWS.some(k => name.includes(k));
 
       (ex.sets || []).forEach(s => {
-        if (!s.reps) return;
+        if (!s.reps || s.type === 'warmup') return;
         load += (s.weight_kg || 0) * s.reps;
         if (s.weight_kg > 0 && isMain) {
           const e1rm = s.weight_kg * (1 + s.reps / 30);
@@ -457,6 +466,7 @@ function computeStrengthMetrics(hevyWorkouts) {
       });
 
       if (bucketIdx >= 0) buckets[bucketIdx][exGroup] = (buckets[bucketIdx][exGroup] || 0) + load;
+      if (inSameDays) sameDays[bucketIdx][exGroup] = (sameDays[bucketIdx][exGroup] || 0) + load;
     });
 
     groupsThisSession.forEach(grp => {
@@ -465,23 +475,20 @@ function computeStrengthMetrics(hevyWorkouts) {
   });
 
   const currentWeek = buckets[0];
-  const prevAvg = {};
-  for (const grp of Object.keys(groupKws)) {
-    const sum = buckets.slice(1).reduce((s, b) => s + (b[grp] || 0), 0);
-    prevAvg[grp] = sum / 3;
-  }
+  const avgOf = (bs, grp) => bs.slice(1).reduce((t, b) => t + (b[grp] || 0), 0) / 3;
+  const trendOf = (cur, ref) => {
+    if (ref > 0) { const r = cur / ref; return r > 1.15 ? 'stijgend' : r < 0.85 ? 'dalend' : 'stabiel'; }
+    return cur > 0 ? 'stijgend' : 'stabiel';
+  };
 
   const muscleGroups = {};
   for (const grp of Object.keys(groupKws)) {
     const wkLoad = Math.round(currentWeek[grp] || 0);
-    const avg = prevAvg[grp] || 0;
-    let trend = 'stabiel';
-    if (avg > 0) {
-      const ratio = wkLoad / avg;
-      if (ratio > 1.15) trend = 'stijgend';
-      else if (ratio < 0.85) trend = 'dalend';
-    } else if (wkLoad > 0) trend = 'stijgend';
-    muscleGroups[grp] = { weeklyLoad: wkLoad, avgWeeklyLoad4w: Math.round(avg), trend, daysSinceLastSession: daysSince[grp] };
+    const sd = Math.round(avgOf(sameDays, grp));
+    muscleGroups[grp] = {
+      weeklyLoad: wkLoad, avgWeeklyLoad4w: Math.round(avgOf(buckets, grp)), avgSameDays3w: sd,
+      trend: trendOf(wkLoad, sd), daysSinceLastSession: daysSince[grp],
+    };
   }
 
   const e1RMTrends = Object.entries(e1rmHistory)
@@ -492,15 +499,24 @@ function computeStrengthMetrics(hevyWorkouts) {
     .filter(e => e.sessions.length >= 2)
     .sort((a, b) => b.sessions[b.sessions.length - 1].date.localeCompare(a.sessions[a.sessions.length - 1].date));
 
-  const weeklyLoad = Math.round(Object.values(currentWeek).reduce((s, v) => s + v, 0));
-  const avgWeeklyLoad4w = Math.round(Object.values(prevAvg).reduce((s, v) => s + v, 0));
+  // Totalen over alle groepen inclusief 'other', aan beide kanten hetzelfde.
+  const total = b => Object.values(b).reduce((t, v) => t + v, 0);
+  const weeklyLoad = Math.round(total(currentWeek));
+  const avgWeeklyLoad4w = Math.round(buckets.slice(1).reduce((t, b) => t + total(b), 0) / 3);
+  const avgSameDays3w = Math.round(sameDays.slice(1).reduce((t, b) => t + total(b), 0) / 3);
+  const DAG = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
 
   const lastWorkout = sorted[sorted.length - 1];
   const daysSinceLastSession = lastWorkout
     ? Math.round((todayDate - new Date(lastWorkout.start_time?.split('T')[0] + 'T12:00:00')) / 86400000)
     : 99;
 
-  return { muscleGroups, e1RMTrends, weeklyLoad, avgWeeklyLoad4w, daysSinceLastSession };
+  return {
+    muscleGroups, e1RMTrends, weeklyLoad, avgWeeklyLoad4w, avgSameDays3w,
+    trend: trendOf(weeklyLoad, avgSameDays3w),
+    weekToDate: { through: DAG[dow], days: dow + 1 },
+    daysSinceLastSession,
+  };
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -1204,8 +1220,9 @@ function readinessScore(enduranceMetrics, strengthMetrics, recentNutrition, curr
   let strengthFatigueRaw = 10;
   if (strengthMetrics) {
     const daysSinceLower = strengthMetrics.muscleGroups?.lower_body?.daysSinceLastSession ?? 99;
-    const volRatio = strengthMetrics.avgWeeklyLoad4w > 0
-      ? strengthMetrics.weeklyLoad / strengthMetrics.avgWeeklyLoad4w : 1;
+    // Week tot nu tegen dezelfde weekdagen van eerdere weken, niet tegen volle weken.
+    const volRatio = strengthMetrics.avgSameDays3w > 0
+      ? strengthMetrics.weeklyLoad / strengthMetrics.avgSameDays3w : 1;
     if (daysSinceLower <= 1) strengthFatigueRaw = 2;
     else if (daysSinceLower <= 2) strengthFatigueRaw = 5;
     else if (daysSinceLower <= 3) strengthFatigueRaw = 7;
@@ -2786,7 +2803,7 @@ function suggestThresholds(activities, settings, nowMs = Date.now()) {
 function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan, settings, data = null, nowMs = Date.now()) {
   const { enduranceDailyETL, strengthDailyETL, runningDailyETL, sources } = buildDailyETLSeries(activities, hevyWorkouts, settings);
   const enduranceMetrics = computeLoadMetrics(enduranceDailyETL);
-  const strengthMetrics  = computeStrengthMetrics(hevyWorkouts);
+  const strengthMetrics  = computeStrengthMetrics(hevyWorkouts, nowMs);
   const ftpInfo = rollingFtp(activities, settings);
   const thresholdSuggestions = suggestThresholds(activities, settings, nowMs);
   const zoneBreakdown = weeklyZoneBreakdown(activities, settings);
