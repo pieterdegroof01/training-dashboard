@@ -290,3 +290,37 @@
 }
 .pf-term:hover, .pf-term[aria-expanded="true"] { text-decoration-color: currentColor; }
 .pf-term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ── Reageer op coach (pf-quote.js) ─────────────────────────────────────────
+   Zwevende knop bij een tekstselectie; citaatblok in het Coach-gesprek. */
+.pf-quote-btn {
+  position: fixed; z-index: 1200; top: 0; left: 0;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 40px; padding: 0 14px 0 12px;
+  border: 0; border-radius: var(--radius-pill);
+  background: var(--ink-card); color: var(--ink-card-text);
+  font: 600 13px/1 var(--font-body); white-space: nowrap;
+  box-shadow: var(--shadow-tip);
+  cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  opacity: 0; visibility: hidden; transform: translateY(4px) scale(0.96);
+  transition: opacity 140ms ease, transform 160ms cubic-bezier(.2,.9,.3,1.2), visibility 0s linear 160ms;
+}
+.pf-quote-btn svg { color: var(--ink-card-accent); flex: none; }
+.pf-quote-btn.is-on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.pf-quote-btn:hover { filter: brightness(1.15); }
+.pf-quote-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .pf-quote-btn { transition: opacity 100ms; transform: none; } }
+
+.pf-quote {
+  display: flex; gap: 8px; align-items: flex-start;
+  padding: 10px 6px 10px 14px; border-radius: var(--radius-cell);
+  background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent);
+}
+.pf-quote__body { flex: 1; min-width: 0; }
+.pf-quote__src { display: block; margin-bottom: 2px; font: 600 var(--fs-label)/1.3 var(--font-body); letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+.pf-quote__text { margin: 0; font-size: var(--fs-small); line-height: 1.45; color: var(--text); white-space: pre-line;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.pf-quote__x { display: grid; place-items: center; flex: none; width: 32px; height: 32px; margin-top: -4px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.pf-quote__x:hover { background: var(--surface2); }
+.pf-quote__x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

@@ -52,4 +52,26 @@ function ceilingDatesForPlan(weekPlan, mondayISO = null) {
   return [...set].sort();
 }
 
-module.exports = { addDaysISO, weeklyLoadTotals, resolveModeInfo, ceilingDatesForPlan };
+// C8: gewichtsdoel met een eigen datum, los van de prestatiedoelen. Puur
+// rekenwerk: kg per week die nodig is om op de doeldatum te zijn, en of dat
+// sneller is dan 0,7% lichaamsgewicht per week (Garthe et al. 2011, canon
+// "Macrodoelen bij concurrent training"). Geen datum of geen gewicht: null.
+function weightGoalInfo(goals, currentWeight, todayISO) {
+  const g = goals || {};
+  const m = g.weightTarget ? String(g.weightTarget).match(/[\d.]+/) : null;
+  const target = m ? parseFloat(m[0]) : null;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(g.weightTargetDate || '')) ? g.weightTargetDate : null;
+  if (target == null || isNaN(target)) return null;
+  const out = { target, date, requiredPerWeek: null, aboveGuideline: false };
+  if (date && currentWeight > 0 && date > todayISO) {
+    const weeks = (Date.parse(date) - Date.parse(todayISO)) / (7 * 86400000);
+    const perWeek = (currentWeight - target) / weeks;
+    if (perWeek > 0) {
+      out.requiredPerWeek = Math.round(perWeek * 100) / 100;
+      out.aboveGuideline = perWeek > currentWeight * 0.007;
+    }
+  }
+  return out;
+}
+
+module.exports = { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan };
