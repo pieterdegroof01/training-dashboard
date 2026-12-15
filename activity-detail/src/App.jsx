@@ -4,6 +4,19 @@ import { transformApiResponse } from './dataTransform.js'
 import { AdLoadingSkeleton } from './components/AdLoadingSkeleton.jsx'
 import s from './App.module.css'
 
+// Terug naar de Activiteiten-tab. history.back() alleen als de vorige pagina
+// die tab binnen PeakForm was (behoudt scroll en filters); bij een directe link
+// (Google, bladwijzer) of komend van een andere pagina altijd naar /activiteiten.
+function goToActivities() {
+  let fromActivities = false
+  try {
+    const ref = document.referrer && new URL(document.referrer)
+    fromActivities = !!ref && ref.origin === window.location.origin && ref.pathname.replace(/\/+$/, '') === '/activiteiten'
+  } catch { /* ongeldige referrer: behandelen als extern */ }
+  if (fromActivities && window.history.length > 1) window.history.back()
+  else window.location.href = '/activiteiten'
+}
+
 function extractActivityId() {
   const m = window.location.pathname.match(/\/activity\/(\d+)/)
   return m ? m[1] : null
@@ -114,7 +127,8 @@ export default function App() {
         {activityWithAi && (
           <ActivityDetailView
             activity={activityWithAi}
-            onBack={() => window.history.back()}
+            onBack={goToActivities}
+            homeHref="/"
             layout={layout}
             theme={theme}
           />

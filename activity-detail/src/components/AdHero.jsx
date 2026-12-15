@@ -13,7 +13,7 @@ function fmtTsb(v) {
   return String(r).replace('.', ',').replace('-', '−')
 }
 
-export function AdHero({ activity, layout = 'desktop', onBack }) {
+export function AdHero({ activity, layout = 'desktop', onBack, homeHref }) {
   const { name, when, where, source, sessionType, planned, context, ai, aiVerdict, aiLoading, prevId, nextId, kind } = activity
   const isPhone = layout === 'phone'
   const compliance = planned?.compliance
@@ -31,6 +31,11 @@ export function AdHero({ activity, layout = 'desktop', onBack }) {
     <div className={`${s.hero} ${isPhone ? s.phone : ''}`}>
       {(onBack || prevId || nextId) && (
         <nav className={s.nav} aria-label="Navigatie">
+          {!isPhone && homeHref && (
+            <a href={homeHref} className={s.homeLogo} aria-label="Naar Vandaag" title="Vandaag">
+              <img src="/assets/logo.svg" alt="" width="44" height="44" />
+            </a>
+          )}
           {!isPhone && onBack && (
             <button type="button" className="pf-pill-btn" onClick={onBack}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
