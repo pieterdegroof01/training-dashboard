@@ -72,6 +72,8 @@ De efficiency factor (EF) is genormaliseerd vermogen gedeeld door gemiddelde har
 
 Zonder vermogensmeter berekent PeakForm geen EF en geen aerobe koppeling voor het fietsen. Snelheid is op de fiets geen maat voor de geleverde arbeid: wind, stuk rijden in een groep, hellingen en wegdek veranderen de snelheid bij gelijk vermogen met tientallen procenten. Een snelheid-tot-hartslagverhouding zou daardoor vooral het weer en de groep meten. Bij hardlopen ligt dat anders, omdat de luchtweerstand klein is en de helling met NGP gecorrigeerd wordt; daar is de tempo-tot-hartslagkoppeling wel een geldige maat (zie "Hardloopbelasting: rTSS, NGP en decoupling").
 
+De coachkaart op Voortgang vergelijkt het laatste kwartaal met het kwartaal ervoor: de laatste 90 dagen tegenover de 90 dagen daarvoor. Per periode telt de gemiddelde EF van ritten van minstens 45 minuten met gemeten vermogen, met dezelfde ondergrens van drie ritten; daaronder vergelijkt de kaart niet. Daarnaast vergelijkt hij het beste gemeten vermogen over 5 en 20 minuten, het tempo van de FTP-ontwikkeling, de beste e1RM per hoofdlift met de ruisgrens uit "e1RM en krachtprogressie" en het gemiddelde gewicht. Hij geeft verschillen, geen absolute waarden, omdat die al in de kerncijfers en grafieken staan. Het venster van 90 dagen is een keuze van PeakForm, gelijk aan de kop van Voortgang, geen waarde uit de literatuur.
+
 ---
 
 ## Trainingsintensiteitsverdeling
