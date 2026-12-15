@@ -1785,6 +1785,23 @@ function buildFixedSession(date, f) {
 // gemist zijn, worden eerst weggehaald, zodat een gewijzigde of verwijderde
 // vaste sessie direct doorwerkt en opnieuw genereren nooit verdubbelt.
 // Uitgevoerde instanties blijven staan en blokkeren een nieuwe met dezelfde id.
+// Een sessie is vervangbaar door een nieuwe generate-run als hij door de
+// planner is gezet, nog niet uitgevoerd of overgeslagen is, en binnen het
+// vooruitkijkende venster valt. Alles daarbuiten (verleden, handmatig,
+// vast, coach, uitgevoerd, unplanned) blijft ongewijzigd bezetting en
+// interferentiebron; daardoor krijgt solveWeek zijn eigen output nooit als
+// bestaand terug en is opnieuw genereren geen no-op.
+// Ook vervangbaar: fietssessies die de vroegere AI-weekbijsturing na een
+// Strava-sync stil schreef (adjustedAt, geen source). Die schrijfweg bestaat
+// niet meer; zo ruimt Plan opnieuw maken de restanten in de huidige week op.
+function isReplaceableSession(s, date, monday, sunday, todayISO) {
+  if (!s) return false;
+  const byPlanner  = s.source === 'planner' && !!s.aiGenerated;
+  const legacyAiAdjusted = s.source === undefined && !!s.aiGenerated && !!s.adjustedAt && s.type === 'cycling';
+  return (byPlanner || legacyAiAdjusted) && s.completionScore === undefined &&
+    !s.missed && !s.unplanned && date >= monday && date <= sunday && date >= todayISO;
+}
+
 function applyFixedSessions(weekPlan, fixedSessions, monday, todayISO) {
   const fixed = normalizeFixedSessions(fixedSessions);
   const out = { ...(weekPlan || {}) };
@@ -1859,7 +1876,7 @@ module.exports = {
   LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   solveWeek, buildStrengthSession, slotStartMs, sessionModality,
   stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession,
-  plannedRunDistanceM, selectStrengthSplits, summarizeWeek,
+  plannedRunDistanceM, selectStrengthSplits, summarizeWeek, isReplaceableSession,
   DEFAULT_SLOT_HOUR,
   STRENGTH_SPLIT_ORDER, STRENGTH_SESSION_MIN, RUN_WEEK_GROWTH_CAP,
   normalizeFixedSession, normalizeFixedSessions, buildFixedSession, applyFixedSessions,
