@@ -627,6 +627,7 @@ function computeWorkoutStrengthSummary(workout) {
   let totalRpe    = 0;
   let loggedRpeSets = 0;
   let topE1rmEntry  = null;
+  let warmupSets    = 0;
   const perExercise = [];
 
   let durationMin = null;
@@ -637,12 +638,17 @@ function computeWorkoutStrengthSummary(workout) {
 
   (workout.exercises || []).forEach(ex => {
     const workSets = [];
+    const warmups  = [];
     let bestE1rm = 0;
 
     (ex.sets || []).forEach(s => {
       // Hevy levert het settype als `type` (warmup, normal, failure, dropset); set_type bestaat niet
       const sType = s.type || s.set_type || 'normal';
-      if (!WORKING_SET_TYPES.has(sType)) return;
+      if (!WORKING_SET_TYPES.has(sType)) {
+        // Warming-ups apart tonen, nooit meetellen
+        if (sType === 'warmup') { warmupSets++; warmups.push({ weight: s.weight_kg || 0, reps: s.reps || 0 }); }
+        return;
+      }
 
       workingSets++;
       const w = s.weight_kg || 0;
@@ -662,15 +668,15 @@ function computeWorkoutStrengthSummary(workout) {
       }
 
       workSets.push({
-        weight: w, reps: r, rpe: s.rpe ?? null,
+        weight: w, reps: r, rpe: s.rpe ?? null, type: sType,
         e1rm: e1rm ? Math.round(e1rm * 10) / 10 : null,
         lowConfidence,
       });
     });
 
-    if (workSets.length) {
+    if (workSets.length || warmups.length) {
       perExercise.push({
-        name: ex.title, sets: workSets,
+        name: ex.title, sets: workSets, warmups,
         bestE1rm: bestE1rm > 0 ? Math.round(bestE1rm * 10) / 10 : null,
       });
     }
@@ -678,6 +684,7 @@ function computeWorkoutStrengthSummary(workout) {
 
   return {
     workingSets,
+    warmupSets,
     tonnage: Math.round(tonnageRaw),
     durationMin,
     avgRPE: loggedRpeSets > 0 ? Math.round(totalRpe / loggedRpeSets * 10) / 10 : null,
@@ -3028,45 +3035,57 @@ function _amsterdamDate(msOrIso) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: LEGS_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
 
-function weeklyMuscleRegionVolume(workouts, templatesById = {}, nowMs = Date.now()) {
-  const today = _amsterdamDate(nowMs);
-  const t = new Date(today + 'T12:00:00Z');
-  const monday = new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 86400000).toISOString().slice(0, 10);
+// Telt de werksets van één workout op in acc (per regio sets en oefeningen).
+function _addWorkoutRegions(acc, unmapped, workout, templatesById, regionOf) {
+  for (const ex of (workout.exercises || [])) {
+    const setCount = (ex.sets || []).filter(st => WORKING_SET_TYPES.has(st.type)).length;
+    if (!setCount) continue;
+    const tpl = templatesById[ex.exercise_template_id];
+    const title = ex.title || tpl?.title || 'Oefening';
+    if (!tpl) { if (!unmapped.includes(title)) unmapped.push(title); continue; }
+    const weightByRegion = {};
+    const put = (m, wgt) => { const r = regionOf[m]; if (r) weightByRegion[r] = Math.max(weightByRegion[r] || 0, wgt); };
+    put(tpl.primary, PRIMARY_WEIGHT);
+    (Array.isArray(tpl.secondary) ? tpl.secondary : []).forEach(m => put(m, SECONDARY_WEIGHT));
+    for (const [r, wgt] of Object.entries(weightByRegion)) {
+      acc[r].sets += setCount * wgt;
+      const e = acc[r].exercises[title] || (acc[r].exercises[title] = { title, workingSets: 0, contribution: 0, role: wgt === PRIMARY_WEIGHT ? 'primary' : 'secondary' });
+      e.workingSets += setCount;
+      e.contribution += setCount * wgt;
+      if (wgt === PRIMARY_WEIGHT) e.role = 'primary';
+    }
+  }
+}
+
+function _muscleRegionVolume(workouts, templatesById) {
   const regionOf = {};
   MUSCLE_REGIONS.forEach(r => r.muscles.forEach(m => { regionOf[m] = r.key; }));
   const acc = Object.fromEntries(MUSCLE_REGIONS.map(r => [r.key, { sets: 0, exercises: {} }]));
   const unmapped = [];
-  let sessions = 0;
-  for (const w of (workouts || [])) {
-    const day = _amsterdamDate(w.start_time);
-    if (!day || day < monday || day > today) continue;
-    sessions++;
-    for (const ex of (w.exercises || [])) {
-      const setCount = (ex.sets || []).filter(st => WORKING_SET_TYPES.has(st.type)).length;
-      if (!setCount) continue;
-      const tpl = templatesById[ex.exercise_template_id];
-      const title = ex.title || tpl?.title || 'Oefening';
-      if (!tpl) { if (!unmapped.includes(title)) unmapped.push(title); continue; }
-      const weightByRegion = {};
-      const put = (m, wgt) => { const r = regionOf[m]; if (r) weightByRegion[r] = Math.max(weightByRegion[r] || 0, wgt); };
-      put(tpl.primary, PRIMARY_WEIGHT);
-      (Array.isArray(tpl.secondary) ? tpl.secondary : []).forEach(m => put(m, SECONDARY_WEIGHT));
-      for (const [r, wgt] of Object.entries(weightByRegion)) {
-        acc[r].sets += setCount * wgt;
-        const e = acc[r].exercises[title] || (acc[r].exercises[title] = { title, workingSets: 0, contribution: 0, role: wgt === PRIMARY_WEIGHT ? 'primary' : 'secondary' });
-        e.workingSets += setCount;
-        e.contribution += setCount * wgt;
-        if (wgt === PRIMARY_WEIGHT) e.role = 'primary';
-      }
-    }
-  }
+  for (const w of workouts) _addWorkoutRegions(acc, unmapped, w, templatesById || {}, regionOf);
   return {
-    weekStart: monday, sessions, unmapped,
+    unmapped,
     regions: MUSCLE_REGIONS.map(r => ({
       key: r.key, label: r.label, sets: acc[r.key].sets,
       exercises: Object.values(acc[r.key].exercises).sort((a, b) => b.contribution - a.contribution),
     })),
   };
+}
+
+function weeklyMuscleRegionVolume(workouts, templatesById = {}, nowMs = Date.now()) {
+  const today = _amsterdamDate(nowMs);
+  const t = new Date(today + 'T12:00:00Z');
+  const monday = new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 86400000).toISOString().slice(0, 10);
+  const inWeek = (workouts || []).filter(w => {
+    const day = _amsterdamDate(w.start_time);
+    return day && day >= monday && day <= today;
+  });
+  return { weekStart: monday, sessions: inWeek.length, ..._muscleRegionVolume(inWeek, templatesById) };
+}
+
+// Zelfde telling voor één workout (workoutdetailpagina).
+function workoutMuscleRegionVolume(workout, templatesById = {}) {
+  return _muscleRegionVolume(workout ? [workout] : [], templatesById);
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -4001,7 +4020,7 @@ module.exports = {
   computeWbal,
   powerProfileLevel, POWER_PROFILE_MALE, POWER_PROFILE_CATEGORIES, classifyRiderType,
   ENDURANCE_TYPES, STRENGTH_TYPES,
-  computeWorkoutMuscleVolume, PRIMARY_WEIGHT, SECONDARY_WEIGHT, weeklyMuscleRegionVolume, MUSCLE_REGIONS,
+  computeWorkoutMuscleVolume, PRIMARY_WEIGHT, SECONDARY_WEIGHT, weeklyMuscleRegionVolume, workoutMuscleRegionVolume, MUSCLE_REGIONS,
   computeWorkoutStrengthSummary,
   gradeAdjustFactor, computeNGP,
   computeRunningLoad, computeRunningEF, computeRunningDecoupling,

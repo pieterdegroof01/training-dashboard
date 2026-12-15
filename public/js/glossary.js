@@ -186,6 +186,36 @@
       body: 'Afspraken die elke week terugkomen, zoals een clubrit of vaste krachtdag. De planner plant de rest eromheen; ze tellen mee voor het weekdoel, het aantal krachtsessies en het fietsplafond na een beendag. "Botst" betekent dat een vaste rit harder is dan dat plafond toelaat.',
       canon: 'Concurrent training: fietsen en krachttraining combineren',
     },
+    working_sets: {
+      term: 'Werksets', name: 'Sets die meetellen',
+      body: 'Alle sets van het type normaal, tot falen of dropset in Hevy. Warming-ups zie je wel, maar ze tellen nergens mee: niet in volume, RPE, spiergroepen of beenbelasting.',
+      canon: null,
+    },
+    workout_volume: {
+      term: 'Volume', name: 'Tonnage van deze sessie',
+      body: 'Gewicht maal herhalingen, opgeteld over de werksets. Handig om dezelfde routine over tijd te vergelijken; tussen oefeningen zegt het weinig, omdat kilo\'s op een leg press en een curl niet vergelijkbaar zijn.',
+      canon: null,
+    },
+    avg_rpe: {
+      term: 'Gem. RPE', name: 'Gemiddelde ervaren inspanning',
+      body: 'Gemiddelde RPE over de werksets waarop je een RPE logde. RPE 10 is falen, RPE 8 betekent twee herhalingen in reserve. Hoe dichter bij falen, hoe langer het herstel.',
+      canon: 'Beenbelasting uit krachttraining en het fietsplafond',
+    },
+    leg_load: {
+      term: 'Beenbelasting', name: 'Beenbelastingsklasse van de sessie',
+      body: 'Score uit de werksets op beenspieren, gewogen naar spier, oefening (meergewrichts en excentrisch zwaarder dan eengewrichts) en RPE. De klasse bepaalt hoe lang de planner daarna alleen Z2 en daarna maximaal Z3 toelaat op de fiets.',
+      canon: 'Beenbelasting uit krachttraining en het fietsplafond',
+    },
+    muscle_sets: {
+      term: 'Spiergroepen', name: 'Werksets per spiergroep',
+      body: 'Elke werkset telt op de spier die Hevy bij de oefening vastlegt: 1 voor de primaire spier, 0,5 voor elke secundaire. Ingedeeld in borst, rug, schouders, armen, benen en core; de naam van de oefening speelt geen rol.',
+      canon: null,
+    },
+    e1rm: {
+      term: 'e1RM', name: 'Geschatte one-rep max',
+      body: 'Het gewicht dat je naar schatting één keer kunt heffen, berekend uit je beste set van de sessie met de Epley-formule: gewicht maal (1 + herhalingen/30). Een stijgende lijn over vier tot acht weken laat zien dat de training werkt.',
+      canon: 'e1RM en krachtprogressie',
+    },
   };
   root.PF_GLOSSARY = G;
 })(typeof window !== 'undefined' ? window : globalThis);

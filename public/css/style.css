@@ -503,58 +503,6 @@ details.ap-accordion-section > summary { display:none; }
 .pf-feed-secondary { font-size: 11.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
 .pf-feed-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 700; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.4px; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 2px 7px; margin-top: 5px; }
 
-/* ── Workout detail (strength session) ───────────────────────────────────── */
-.ws-exercise-block { margin-bottom: 20px; }
-.ws-exercise-block:last-child { margin-bottom: 0; }
-.ws-exercise-name { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 7px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.ws-exercise-best { font-size: 10px; color: var(--muted); font-family: 'JetBrains Mono', monospace; background: var(--surface2); border-radius: 5px; padding: 2px 7px; font-weight: 600; }
-.ws-set-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
-.ws-set-table th { text-align: left; color: var(--muted); font-size: 13px; font-weight: 500; padding: 0 8px 8px 0; border-bottom: 1px solid var(--divider); }
-.ws-set-table td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--divider); vertical-align: middle; }
-.ws-set-table tr:last-child td { border-bottom: none; }
-.ws-e1rm-low { color: var(--muted); font-size: 11px; }
-.ws-prog-block { margin-bottom: 16px; }
-.ws-prog-block:last-child { margin-bottom: 0; }
-.ws-prog-name { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
-.ws-prog-row { display: flex; align-items: flex-end; gap: 10px; }
-
-/* ── Muscle body (ws-mb) ──────────────────────────────────────────────────── */
-.ws-mb-layout { display:flex; gap:16px; align-items:flex-start; }
-/* SVG is 2:1 wide (two bodies side by side). Give it 460px on desktop so
-   each body half is ~230px — anatomically clear without dominating the card. */
-.ws-mb-svg-box { flex:none; width:460px; max-width:100%; }
-.ws-mb-svg-box svg { cursor:default; }
-.ws-mb-panel-box { flex:1; min-width:140px; max-width:240px; }
-@media (max-width:900px) {
-  .ws-mb-svg-box { width:100%; }
-}
-@media (max-width:600px) {
-  .ws-mb-layout { flex-direction:column; }
-  .ws-mb-svg-box { width:100%; }
-  .ws-mb-panel-box { width:100%; max-width:none; }
-}
-.ws-mb-region { cursor:pointer; transition:fill-opacity 0.15s,stroke 0.15s,fill 0.15s; }
-.ws-mb-region.ws-mb-inactive:hover { fill:var(--border2) !important; }
-.ws-mb-region.ws-mb-active:hover { stroke:var(--accent) !important; stroke-width:1.5 !important; }
-.ws-mb-region.ws-mb-selected { stroke:var(--text) !important; stroke-width:2 !important; }
-.ws-mb-panel { font-size:13px; }
-.ws-mb-ptitle { font-size:13px; color:var(--muted); font-weight:500; margin-bottom:10px; }
-.ws-mb-top-item { margin-bottom:8px; }
-.ws-mb-top-hd { display:flex; align-items:baseline; gap:5px; margin-bottom:3px; }
-.ws-mb-top-rank { font-size:12px; color:var(--muted); min-width:14px; font-variant-numeric:tabular-nums; }
-.ws-mb-top-name { font-weight:600; font-size:12.5px; flex:1; }
-.ws-mb-top-val { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
-.ws-mb-bar-wrap { height:3px; background:var(--surface2); border-radius:2px; overflow:hidden; }
-.ws-mb-bar-fill { height:100%; background:var(--accent); border-radius:2px; }
-.ws-mb-hint { font-size:12px; color:var(--muted); margin-top:12px; }
-.ws-mb-total { font-size:12px; color:var(--muted); margin-bottom:10px; }
-.ws-mb-role-hd { font-size:12px; color:var(--muted); font-weight:500; margin-bottom:4px; }
-.ws-mb-ex-list { margin-top:2px; }
-.ws-mb-ex-row { display:flex; justify-content:space-between; align-items:baseline; padding:4px 0; border-bottom:1px solid var(--divider); }
-.ws-mb-ex-row:last-child { border-bottom:none; }
-.ws-mb-ex-name { font-size:12px; flex:1; line-height:1.3; }
-.ws-mb-ex-meta { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; flex-shrink:0; margin-left:8px; white-space:nowrap; }
-.ws-mb-unmapped { font-size:12px; color:var(--muted); margin-top:10px; }
 .pf-trend-nav{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;}
 .pf-trend-nav::-webkit-scrollbar{display:none;}
 .pf-trend-pill{flex:0 0 auto;padding:7px 15px;border-radius:20px;border:1px solid var(--border2);background:transparent;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;letter-spacing:.4px;cursor:pointer;transition:all .15s ease;white-space:nowrap;}
@@ -1027,35 +975,59 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
 .nu-coach .ap-coach-link { display: none; }
 .nu .pf-btn-soft:disabled { opacity: .5; cursor: default; }
 
-/* ═══ Krachtdetail (Hevy-workout) in de moderne opzet (AD16) ═══ */
-.wp-page { max-width: 1200px; margin: 0 auto; padding: 24px 24px 48px; display: flex; flex-direction: column; gap: 20px; }
-.wp-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.wp-when { margin-top: 10px; }
-.wp-title { margin: 0; font: 800 44px/1.05 var(--font-tight); letter-spacing: -1.6px; color: var(--text); }
-.wp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); padding: 0; overflow: hidden; }
-.wp-kpi { padding: 18px 22px; box-shadow: inset 1px 0 0 var(--divider); margin-left: -1px; min-width: 0; }
-.wp-kpi .pf-tile__value { font-size: 36px; }
-.wp-kpi-sub { margin-top: 4px; font-size: var(--fs-small); color: var(--muted); overflow-wrap: anywhere; }
-.wp-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
-.wp-main, .wp-rail { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.wp-card { display: flex; flex-direction: column; gap: 14px; }
-.wp-empty { color: var(--muted); font-size: 13px; }
-.wp-prog-bars { display: flex; align-items: flex-end; gap: 4px; height: 44px; margin-right: 12px; }
-.wp-prog-bar { width: 16px; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+/* ═══ Krachtdetail (/workout/:id) in de opzet van Planning (.pl-*) ═══ */
+.wp-page { max-width: 1200px; margin: 0 auto; padding: 24px 24px 48px; }
+.wp-back { margin-bottom: 14px; }
+.wp-kpis .pf-tile { min-width: 0; }
+.wp-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.wp-ex { padding: 12px 10px; margin: 0 -10px; border-radius: 12px; transition: background-color .15s, opacity .15s; outline: none; }
+.wp-ex + .wp-ex { margin-top: 4px; }
+.wp-ex:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.wp-ex-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.wp-ex-h b { font: 600 16px/1.3 var(--font-tight); letter-spacing: -0.2px; color: var(--text); }
+.wp-ex-h span { flex: none; font-size: var(--fs-small); color: var(--subtle); }
+.wp-sets { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.wp-sets th { text-align: left; padding: 0 8px 6px 0; font-size: 12px; font-weight: 500; color: var(--subtle); border-bottom: 1px solid var(--divider); }
+.wp-sets td { padding: 7px 8px 7px 0; color: var(--text); border-bottom: 1px solid var(--divider); }
+.wp-sets tr:last-child td { border-bottom: 0; }
+.wp-sets th:first-child, .wp-sets td:first-child { width: 44px; color: var(--muted); }
+.wp-sets .pf-chip { margin-left: 6px; vertical-align: 1px; }
+.wp-warm td { color: var(--subtle); font-size: 13px; }
+.wp-warm td:first-child { font-weight: 600; }
+.wp-prog + .wp-prog { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--divider); }
+.wp-prog-name { margin-bottom: 6px; font-size: 14px; font-weight: 600; color: var(--text); }
+.wp-prog-row { display: flex; align-items: flex-end; gap: 12px; }
+.wp-prog-bars { display: flex; align-items: flex-end; gap: 4px; height: 40px; }
+.wp-prog-bar { width: 14px; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .wp-prog-bar.is-last { background: var(--accent); }
-.wp-prog-val { font: 700 20px var(--font-tight); color: var(--text); margin-bottom: 4px; font-variant-numeric: tabular-nums; }
-.wp-prog-val small { font: 500 13px var(--font-body); color: var(--muted); margin-left: 3px; }
-.wp-ai-text { font-size: 15px; line-height: 1.6; white-space: pre-wrap; }
-.wp-ai-wait { font-size: 14px; opacity: 0.7; }
-@media (max-width: 900px) {
-  .wp-body { grid-template-columns: 1fr; }
+.wp-prog-val { margin-bottom: 4px; font: 700 20px var(--font-tight); color: var(--text); font-variant-numeric: tabular-nums; }
+.wp-prog-val small { margin-left: 3px; font: 500 13px var(--font-body); color: var(--muted); }
+.wp-ai-wait { color: var(--muted); }
+/* Spierkaart: compact in de rail, plakt naast de oefeningen */
+.wp-body-map svg { display: block; width: 100%; max-width: 300px; height: auto; margin: 0 auto 8px; }
+.wp-body-map text { font: 500 52px var(--font-body); fill: var(--subtle); }
+.wp-bm-base { fill: var(--surface2); stroke: var(--divider); stroke-width: 1; }
+.wp-bm-m { fill: var(--divider); stroke: var(--surface); stroke-width: 1.5; transition: fill-opacity .15s, opacity .15s; }
+.wp-bm-m.is-on { fill: var(--accent); cursor: pointer; }
+.wp-muscles .vd-reg { border-radius: 8px; transition: background-color .15s, opacity .15s; }
+/* Koppeling: wat bij elkaar hoort licht op, de rest wordt rustiger */
+.wp-linking .wp-ex:not(.is-lit), .wp-linking .vd-reg:not(.is-lit) { opacity: .4; }
+.wp-linking .wp-ex.is-lit, .wp-linking .vd-reg.is-lit { background: var(--accent-soft); opacity: 1; }
+.wp-linking .wp-bm-m.is-on:not(.is-lit):not(.is-lit2) { opacity: .15; }
+.wp-linking .wp-bm-m.is-lit { fill: var(--accent); fill-opacity: 1 !important; opacity: 1; }
+.wp-linking .wp-bm-m.is-lit2 { fill: var(--accent); fill-opacity: .5 !important; opacity: 1; }
+@container (min-width: 900px) {
+  .wp-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .wp-kpis > :last-child:nth-child(odd) { grid-column: auto; }
+  .wp-rail { align-self: stretch; }
+  .wp-muscles { position: sticky; top: 16px; }
+}
+@container (max-width: 899px) {
+  .wp-rail { order: -1; }
+  .wp-body-map svg { max-width: 260px; }
 }
 @media (max-width: 600px) {
-  .wp-page { padding: 16px 14px 110px; gap: 14px; }
-  .wp-title { font-size: 34px; letter-spacing: -1.1px; }
-  .wp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .wp-kpi { padding: 14px; box-shadow: inset 1px 0 0 var(--divider), inset 0 -1px 0 var(--divider); }
-  .wp-kpi .pf-tile__value { font-size: var(--fs-kpi-phone); }
+  .wp-page { padding: 16px 14px 110px; }
 }
 /* ═══ Activiteiten-tab (M2): logboek. Opbouw via .pl-*, filters via .vg-segs. ═══ */
 .ac-why-text { margin-top: 6px; font: 500 15px/1.5 var(--font-body); color: var(--text); }

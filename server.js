@@ -2787,11 +2787,21 @@ app.get('/api/hevy/workout/:hevyId/summary', async (req, res) => {
     if (!rows.length) return res.status(404).json({ error: 'Workout niet gevonden' });
     const workout = rows[0].raw;
     const summary = computeWorkoutStrengthSummary(workout);
+    let templatesById = {};
+    try { templatesById = await getExerciseTemplates(user.id); } catch (e) { console.warn('templates voor workout:', e.message); }
+    // Beenbelasting en spiergroepvolume uit de engine, zelfde functies als feed, planner en Vandaag
+    const leg = engine.computeLegLoad(workout, templatesById);
+    const cls = engine.LEG_LOAD_CLASSES.find(c => c.key === leg.loadClass) || null;
     res.json({
       ...summary,
-      workoutName: workout.name || 'Workout',
+      // Hevy levert de routinenaam als title; name bestaat alleen bij oude records
+      workoutName: workout.title || workout.name || 'Workout',
       workoutDate: workout.start_time || null,
+      workoutEnd: workout.end_time || null,
       workoutDescription: workout.description || null,
+      legLoad: { ...leg, label: cls?.label || null, z2Hours: cls?.z2Hours ?? null, freeHours: cls?.freeHours ?? null },
+      muscleRegions: engine.workoutMuscleRegionVolume(workout, templatesById),
+      muscleVolume: computeWorkoutMuscleVolume(workout, templatesById),
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -2817,17 +2827,17 @@ app.post('/api/hevy/workout/:hevyId/analyse', async (req, res) => {
 
     const summary        = computeWorkoutStrengthSummary(workout);
     const templatesById  = await getExerciseTemplates(user.id);
-    const muscles        = computeWorkoutMuscleVolume(workout, templatesById);
+    const regions        = engine.workoutMuscleRegionVolume(workout, templatesById).regions.filter(r => r.sets > 0);
 
     const topE = summary.topE1rm;
     const lines = [
-      `Workout: ${workout.name || 'Onbekend'}, ${workout.start_time?.split('T')[0] || '–'}`,
+      `Workout: ${workout.title || workout.name || 'Onbekend'}, ${workout.start_time?.split('T')[0] || '–'}`,
       `Werksets: ${summary.workingSets}, tonnage: ${summary.tonnage} kg, duur: ${summary.durationMin ? summary.durationMin + ' min' : 'onbekend'}`,
       summary.avgRPE != null ? `Gem. RPE: ${summary.avgRPE} (${summary.loggedRpeSets} sets gelogd)` : null,
       topE ? `Top e1RM: ${topE.exercise} — ${topE.e1rm} kg (${topE.weight}×${topE.reps} reps)` : null,
       `Oefeningen: ${summary.perExercise.map(e => e.name + ' (' + e.sets.length + ' sets)').join(', ')}`,
-      (muscles.distribution || []).length
-        ? `Spierverdeling: ${muscles.distribution.slice(0, 6).map(d => d.muscle + ' ' + d.pct + '%').join(', ')}`
+      regions.length
+        ? `Werksets per spiergroep (primair 1, secundair 0,5): ${regions.map(r => r.label + ' ' + r.sets).join(', ')}`
         : null,
     ].filter(Boolean);
 

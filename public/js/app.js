@@ -5427,6 +5427,25 @@ async function renderActivityPage(id) {
 }
 
 // ── Workout page (Hevy strength detail) ──────────────────────────────────────
+// Zelfde opbouw als de andere pagina's (.pl-*): kop met coach, kerncijfers,
+// oefeningen links, spiergroepen en progressie rechts. Alle getallen komen uit
+// de engine via /api/hevy/workout/:id/summary (computeWorkoutStrengthSummary,
+// computeLegLoad, workoutMuscleRegionVolume) en /api/charts/strength-trends.
+
+const WP_SET_TYPE = { failure: 'tot falen', dropset: 'dropset' };
+const WP_LEG_SHORT = { light: 'Licht', moderate: 'Matig', heavy: 'Zwaar', very_heavy: 'Zeer zwaar' };
+const _wpTime = iso => iso ? new Date(iso).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '';
+const _wpKg = v => vdNl(v, v % 1 ? 1 : 0);
+
+function _wpShell(inner) {
+  return '<div class="wp-page"><div class="pl wp">' + inner + '</div></div>';
+}
+
+function _wpBack() {
+  return '<button type="button" class="pf-pill-btn wp-back" onclick="renderActivityBack()">' +
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>' +
+    'Activiteiten</button>';
+}
 
 async function renderWorkoutPage(hevyId) {
   const appLayout = document.querySelector('.app-layout');
@@ -5441,397 +5460,271 @@ async function renderWorkoutPage(hevyId) {
     document.body.appendChild(page);
   }
   page.style.display = 'block';
-  page.innerHTML = `
-    <div class="activity-header">
-      <button class="ap-back-btn" onclick="renderActivityBack()">← Activiteiten</button>
-      <div class="activity-header-center"><h2 class="ap-title">Laden...</h2></div>
-      <button class="ap-close-btn" onclick="renderActivityBack()">×</button>
-    </div>
-    <div class="ap-body"><div style="padding:40px;text-align:center;color:var(--muted)">Workout laden...</div></div>
-  `;
+  page.innerHTML = _wpShell(
+    '<div class="pl-head"><div>' + _wpBack() +
+      '<span class="pf-skel" style="height:14px;width:40%;margin-top:18px"></span>' +
+      '<span class="pf-skel" style="height:48px;width:70%;margin-top:10px"></span></div></div>' +
+    '<div class="pl-kpis wp-kpis">' + '<div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>'.repeat(5) + '</div>' +
+    '<div class="pl-grid"><div class="pl-main"><section class="pf-tile"><span class="pf-skel" style="height:260px"></span></section></div>' +
+    '<aside class="pl-rail"><section class="pf-tile"><span class="pf-skel" style="height:180px"></span></section></aside></div>');
 
-  let summary;
+  let sm;
   try {
-    const resp = await fetch('/api/hevy/workout/' + hevyId + '/summary');
-    if (!resp.ok) throw new Error(await resp.text());
-    summary = await resp.json();
-  } catch(e) {
-    page.querySelector('.ap-body').innerHTML =
-      `<div class="alert alert-error" style="margin:16px">Fout bij laden: ${e.message}</div>`;
+    const resp = await fetch('/api/hevy/workout/' + encodeURIComponent(hevyId) + '/summary');
+    if (!resp.ok) throw new Error(resp.status === 404 ? 'Workout niet gevonden.' : 'HTTP ' + resp.status);
+    sm = await resp.json();
+  } catch (e) {
+    page.innerHTML = _wpShell('<div class="pl-head"><div>' + _wpBack() + '<h1 class="pl-title">Workout</h1>' +
+      '<div class="pl-sub">Laden mislukt: ' + _plEsc(e.message) + '</div></div></div>');
     return;
   }
 
-  const workoutName = summary.workoutName || 'Workout';
-  const workoutDate = summary.workoutDate ? fmtD(summary.workoutDate, true) : '';
-  const splitLabel  = summary.workoutDescription || 'Krachttraining';
+  const start = sm.workoutDate, end = sm.workoutEnd;
+  const when = [start ? fmtD(start, true) : '', start ? _wpTime(start) : '', 'Hevy'].filter(Boolean).join(' · ');
+  const desc = (sm.workoutDescription || '').trim();
+  const leg = sm.legLoad || {};
+  const exN = (sm.perExercise || []).filter(e => e.sets.length).length;
 
-  const kpi = (label, value, unit, sub) =>
-    `<div class="wp-kpi"><div class="pf-label">${label}</div>` +
-    `<div class="pf-tile__value">${value}${unit ? `<small>${unit}</small>` : ''}</div>` +
-    (sub ? `<div class="wp-kpi-sub">${sub}</div>` : '') + `</div>`;
-  const metricsHtml = [
-    kpi('Werksets', summary.workingSets),
-    kpi('Tonnage', summary.tonnage, 'kg'),
-    summary.durationMin ? kpi('Duur', summary.durationMin, 'min') : '',
-    summary.avgRPE != null ? kpi('Gem. RPE', String(summary.avgRPE).replace('.', ',')) : '',
-    summary.topE1rm ? kpi('Hoogste e1RM', summary.topE1rm.e1rm, 'kg', summary.topE1rm.exercise) : '',
+  const chips = [];
+  if (leg.lowRpeCoverage) chips.push('<span class="pf-chip pf-chip--warn">RPE op minder dan de helft van de beensets gelogd, beenbelasting gerekend met RPE 8</span>');
+
+  const tile = (lbl, term, val, unit, sub, note) => '<div class="pf-tile"><span class="pf-label">' +
+    (term ? PFTip.term(term, lbl, val + (unit ? ' ' + unit : ''), note) : lbl) + '</span>' +
+    '<div class="pf-tile__value">' + val + (unit ? '<small>' + unit + '</small>' : '') + '</div>' +
+    '<span class="pl-kpi-sub">' + sub + '</span></div>';
+
+  const legHas = leg.countedSets > 0;
+  const legSub = !legHas ? 'geen werksets op beenspieren'
+    : leg.loadClass === 'light' ? 'score ' + vdNl(leg.score, 1) + ' · geen fietsplafond'
+    : 'score ' + vdNl(leg.score, 1) + ' · ' + leg.z2Hours + ' u alleen Z2, tot ' + leg.freeHours + ' u max. Z3';
+  const kpis = [
+    tile('Duur', null, sm.durationMin != null ? vdNl(sm.durationMin) : '–', sm.durationMin != null ? 'min' : '',
+      start && end ? _wpTime(start) + ' tot ' + _wpTime(end) : 'geen eindtijd in Hevy'),
+    tile('Werksets', 'working_sets', vdNl(sm.workingSets), '',
+      exN + (exN === 1 ? ' oefening' : ' oefeningen') + (sm.warmupSets ? ' · ' + sm.warmupSets + ' warming-up' + (sm.warmupSets === 1 ? '' : 's') + ' niet meegeteld' : '')),
+    tile('Volume', 'workout_volume', vdNl(sm.tonnage), 'kg', 'gewicht × herhalingen van de werksets'),
+    tile('Gem. RPE', 'avg_rpe', sm.avgRPE != null ? vdNl(sm.avgRPE, 1) : '–', '',
+      sm.avgRPE != null ? 'gelogd op ' + sm.loggedRpeSets + ' van ' + sm.workingSets + ' werksets' : 'geen RPE gelogd in Hevy'),
+    tile('Beenbelasting', 'leg_load', legHas ? (WP_LEG_SHORT[leg.loadClass] || '–') : 'Geen', '', legSub, legHas ? leg.label : null),
   ].join('');
 
-  const exercisesHtml = (summary.perExercise || []).map(ex => {
-    const rows = ex.sets.map((s, i) => {
-      const e1rmCell = s.e1rm != null
-        ? (s.lowConfidence ? `<span class="ws-e1rm-low">~${s.e1rm} kg</span>` : `${s.e1rm} kg`)
-        : '–';
-      return `<tr>
-        <td>${i + 1}</td>
-        <td>${s.weight ? s.weight + ' kg' : '–'}</td>
-        <td>${s.reps || '–'}</td>
-        <td>${s.rpe != null ? s.rpe : '–'}</td>
-        <td>${e1rmCell}</td>
-      </tr>`;
-    }).join('');
-    const bestBadge = ex.bestE1rm
-      ? `<span class="pf-chip pf-chip--sm">e1RM ${ex.bestE1rm} kg</span>` : '';
-    return `
-      <div class="ws-exercise-block">
-        <div class="ws-exercise-name">${ex.name}${bestBadge}</div>
-        <table class="ws-set-table">
-          <thead><tr><th>Set</th><th>Gewicht</th><th>Herhalingen</th><th>RPE</th><th>e1RM</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>`;
-  }).join('') || '<div class="wp-empty">Geen oefeningen gevonden.</div>';
+  const exercisesHtml = (sm.perExercise || []).map(ex => {
+    const warm = (ex.warmups || []).map(s =>
+      '<tr class="wp-warm"><td>W</td><td>' + (s.weight ? _wpKg(s.weight) + ' kg' : '–') + '</td><td>' + (s.reps || '–') + '</td><td>warming-up</td></tr>').join('');
+    const work = ex.sets.map((s, i) =>
+      '<tr><td>' + (i + 1) + '</td><td>' + (s.weight ? _wpKg(s.weight) + ' kg' : '–') + '</td><td>' + (s.reps || '–') +
+      (WP_SET_TYPE[s.type] ? ' <span class="pf-chip pf-chip--sm">' + WP_SET_TYPE[s.type] + '</span>' : '') +
+      '</td><td>' + (s.rpe != null ? vdNl(s.rpe, s.rpe % 1 ? 1 : 0) : '–') + '</td></tr>').join('');
+    const n = ex.sets.length;
+    return '<div class="wp-ex" data-ex="' + _plEsc(ex.name) + '" tabindex="0"><div class="wp-ex-h"><b>' + _plEsc(ex.name) + '</b><span>' +
+      (n ? n + (n === 1 ? ' werkset' : ' werksets') : 'alleen warming-up') + '</span></div>' +
+      '<table class="wp-sets"><thead><tr><th scope="col">Set</th><th scope="col">Gewicht</th><th scope="col">Herhalingen</th><th scope="col">RPE</th></tr></thead>' +
+      '<tbody>' + warm + work + '</tbody></table></div>';
+  }).join('') || '<div class="pl-empty">Geen oefeningen gevonden.</div>';
 
-  const e1RMTrends = S.fullState?.strengthMetrics?.e1RMTrends || [];
-  const thisNames  = new Set((summary.perExercise || []).map(e => e.name));
-  const relevant   = e1RMTrends.filter(t => thisNames.has(t.exercise) && t.sessions.length >= 2);
-  const progressieHtml = relevant.length > 0
-    ? relevant.map(t => {
-        const last  = t.sessions[t.sessions.length - 1];
-        const prev  = t.sessions[t.sessions.length - 2];
-        const delta = Math.round((last.e1rm - prev.e1rm) * 10) / 10;
-        const sign  = delta > 0 ? '+' : delta < 0 ? '−' : '';
-        const tone  = delta > 0 ? 'ok' : delta < 0 ? 'bad' : '';
-        const recent = t.sessions.slice(-4);
-        const maxE   = Math.max(...recent.map(s => s.e1rm)) || 1;
-        const bars   = recent.map((s, i) => {
-          const h = Math.max(4, Math.round(s.e1rm / maxE * 40));
-          const lastBar = i === recent.length - 1;
-          return `<span class="wp-prog-bar${lastBar ? ' is-last' : ''}" style="height:${h}px" title="${s.date}: ${s.e1rm} kg"></span>`;
-        }).join('');
-        return `
-          <div class="ws-prog-block">
-            <div class="ws-prog-name">${t.exercise}</div>
-            <div class="ws-prog-row">
-              <div class="wp-prog-bars" role="img" aria-label="e1RM laatste ${recent.length} sessies">${bars}</div>
-              <div>
-                <div class="wp-prog-val">${last.e1rm}<small>kg</small></div>
-                <span class="pf-chip pf-chip--sm${tone ? ' pf-chip--' + tone : ''}">${sign}${Math.abs(delta)} kg vs vorige sessie</span>
-              </div>
-            </div>
-          </div>`;
-      }).join('')
-    : '<div class="wp-empty">Nog geen trenddata voor oefeningen in deze sessie.</div>';
+  page.innerHTML = _wpShell(
+    '<div class="pl-head">' +
+      '<div>' + _wpBack() +
+        '<div class="pl-date wp-when">' + _plEsc(when) + '</div>' +
+        '<h1 class="pl-title">' + _plEsc(sm.workoutName || 'Workout') + '</h1>' +
+        '<div class="pl-sub">' + (desc ? _plEsc(desc) : 'Krachttraining') + '</div>' +
+        (chips.length ? '<div class="pl-chips">' + chips.join('') + '</div>' : '') +
+      '</div>' +
+      '<div class="pf-tile pl-why"><div class="pf-label">Coach</div>' +
+        '<p id="ws-ai-content"><span class="pf-skel" style="height:18px;width:90%"></span></p>' +
+        '<small>AI · op basis van de cijfers van deze sessie</small></div>' +
+    '</div>' +
+    '<div class="pl-kpis wp-kpis">' + kpis + '</div>' +
+    '<div class="pl-grid">' +
+      '<div class="pl-main"><section class="pf-tile" aria-label="Oefeningen">' +
+        '<div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Oefeningen</h2><span>warming-ups gemarkeerd met W, tellen niet mee</span></div>' +
+        exercisesHtml + '</section>' +
+        '<section class="pf-tile" aria-label="Progressie"><div class="pl-tile-h"><h2 class="pf-tile__title">' +
+          PFTip.term('e1rm', 'Progressie') + '</h2><span>e1RM per sessie</span></div><div id="wpProgress"><span class="pf-skel" style="height:80px"></span></div></section>' +
+      '</div>' +
+      '<aside class="pl-rail wp-rail">' +
+        '<section class="pf-tile wp-muscles" aria-label="Spiergroepen"><div class="pl-tile-h"><h2 class="pf-tile__title">' +
+          PFTip.term('muscle_sets', 'Spiergroepen') + '</h2><span>werksets</span></div>' +
+          '<div id="wpBody" class="wp-body-map"></div><div id="wpRegions"></div></section>' +
+      '</aside>' +
+    '</div>');
 
-  page.innerHTML = `
-    <div class="wp-page">
-      <header class="wp-hero">
-        <button class="pf-pill-btn" onclick="renderActivityBack()">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-          Activiteiten
-        </button>
-        <div class="pf-label wp-when">${[workoutDate, 'Krachttraining', 'via Hevy'].filter(Boolean).join(' · ')}</div>
-        <h1 class="wp-title">${workoutName}</h1>
-        ${splitLabel && splitLabel !== 'Krachttraining' ? `<span class="pf-chip">${splitLabel}</span>` : ''}
-      </header>
-
-      <div class="pf-tile wp-kpis" role="list" aria-label="Kerncijfers">${metricsHtml}</div>
-
-      <div class="wp-body">
-        <div class="wp-main">
-          <section class="pf-tile wp-card" aria-label="Oefeningen">
-            <h2 class="pf-tile__title">Oefeningen</h2>
-            ${exercisesHtml}
-          </section>
-          <section class="pf-tile wp-card" aria-label="Spiergroepen">
-            <h2 class="pf-tile__title">Spiergroepen</h2>
-            <div id="ws-muscle-body" class="wp-empty">Wordt geladen...</div>
-          </section>
-        </div>
-        <aside class="wp-rail" aria-label="Samenvatting">
-          <section class="pf-tile wp-card" aria-label="Progressie">
-            <h2 class="pf-tile__title">Progressie</h2>
-            ${progressieHtml}
-          </section>
-          <section class="pf-tile pf-card--ink wp-card" aria-label="Coach-analyse">
-            <div class="pf-label">Coach-analyse</div>
-            <div id="ws-ai-content"><span class="wp-ai-wait">Analyseren...</span></div>
-          </section>
-        </aside>
-      </div>
-    </div>
-  `;
-
+  _wpRenderRegions(sm.muscleRegions);
+  _wpRenderBody(sm.muscleVolume);
+  _wpLink(sm);
+  _wpLoadProgress(sm);
   loadWorkoutAnalysis(hevyId);
-  loadWorkoutMuscles(hevyId);
+}
+
+// Werksets per spiergroep van deze sessie (engine.workoutMuscleRegionVolume),
+// zelfde markup en telling als de krachtkaart op Vandaag.
+function _wpRenderRegions(mr) {
+  const el = document.getElementById('wpRegions');
+  if (!el) return;
+  if (!mr || !mr.regions.some(r => r.sets > 0)) {
+    el.innerHTML = '<div class="pl-empty">Geen oefeningen met een spiergroep in Hevy.</div>' +
+      (mr && mr.unmapped.length ? '<p class="pl-note">Nog zonder spiergroep: ' + _plEsc(mr.unmapped.join(', ')) + '.</p>' : '');
+    return;
+  }
+  const fmt = v => vdNl(v, v % 1 ? 1 : 0);
+  const max = Math.max(...mr.regions.map(r => r.sets), 1);
+  el.innerHTML = mr.regions.map(r => {
+    const row = '<span class="vd-reg-l">' + r.label + '</span><span class="vd-t"><i style="width:' + (r.sets / max * 100) + '%"></i></span><span class="vd-v">' + (r.sets ? fmt(r.sets) : '–') + '</span>';
+    if (!r.exercises.length) return '<div class="vd-reg vd-reg--empty">' + row + '</div>';
+    return '<details class="vd-reg" data-region="' + r.key + '"><summary>' + row + '</summary><ul>' + r.exercises.map(e =>
+      '<li><span>' + _plEsc(e.title) + (e.role === 'secondary' ? ' <small>secundair</small>' : '') + '</span><b>' + e.workingSets + (e.workingSets === 1 ? ' set' : ' sets') +
+      (e.role === 'secondary' ? ' <small>telt ' + fmt(e.contribution) + '</small>' : '') + '</b></li>').join('') + '</ul></details>';
+  }).join('') +
+    '<p class="pl-note">Wijs een spiergroep of oefening aan om te zien wat bij elkaar hoort. Op de spiergroep van de oefening in Hevy; primair telt 1, secundair 0,5. Warming-ups tellen niet.' +
+    (mr.unmapped.length ? ' Nog zonder spiergroep: ' + _plEsc(mr.unmapped.join(', ')) + '.' : '') + '</p>';
+}
+
+// e1RM-reeks per oefening uit engine.computeStrengthTrends, tot en met de
+// datum van deze workout: waarde van deze sessie en verschil met de vorige.
+async function _wpLoadProgress(sm) {
+  const el = document.getElementById('wpProgress');
+  if (!el) return;
+  const day = (sm.workoutDate || '').slice(0, 10);
+  let series = [];
+  try { series = (await api('/api/charts/strength-trends')).e1rmSeries || []; } catch {}
+  const names = new Set((sm.perExercise || []).filter(e => e.sets.length).map(e => e.name));
+  const rows = series.filter(t => names.has(t.exercise)).map(t => {
+    const upto = t.sessions.filter(s => s.date <= day);
+    const last = upto[upto.length - 1];
+    return last && last.date === day && upto.length >= 2 ? { t, upto, last, prev: upto[upto.length - 2] } : null;
+  }).filter(Boolean);
+  const c = document.getElementById('wpProgress');
+  if (!c) return;
+  if (!rows.length) {
+    c.innerHTML = '<div class="pl-empty">Nog geen eerdere sessies om mee te vergelijken.</div>';
+    return;
+  }
+  c.innerHTML = rows.map(({ t, upto, last, prev }) => {
+    const delta = last.e1rm - prev.e1rm;
+    const tone = delta > 0 ? ' pf-chip--ok' : delta < 0 ? ' pf-chip--bad' : '';
+    const recent = upto.slice(-6);
+    const lo = Math.min(...recent.map(s => s.e1rm)) * 0.9, hi = Math.max(...recent.map(s => s.e1rm)) || 1;
+    const bars = recent.map((s, i) =>
+      '<span class="wp-prog-bar' + (i === recent.length - 1 ? ' is-last' : '') + '" style="height:' + Math.max(6, Math.round((s.e1rm - lo) / Math.max(1, hi - lo) * 36)) + 'px" title="' + _plDate(s.date) + ': ' + s.e1rm + ' kg"></span>').join('');
+    return '<div class="wp-prog"><div class="wp-prog-name">' + _plEsc(t.exercise) + '</div><div class="wp-prog-row">' +
+      '<div class="wp-prog-bars" role="img" aria-label="e1RM laatste ' + recent.length + ' sessies">' + bars + '</div>' +
+      '<div><div class="wp-prog-val">' + last.e1rm + '<small>kg</small></div>' +
+      '<span class="pf-chip pf-chip--sm' + tone + '">' + (delta > 0 ? '+' : delta < 0 ? '−' : '±') + Math.abs(delta) + ' kg tegen ' + _plDate(prev.date) + '</span></div></div></div>';
+  }).join('') + '<p class="pl-note">Beste set per sessie, Epley. Alleen oefeningen met een gemiddeld repbereik tot 12.</p>';
 }
 
 async function loadWorkoutAnalysis(hevyId) {
-  const container = document.getElementById('ws-ai-content');
-  if (!container) return;
-  container.innerHTML = '<span class="wp-ai-wait">Analyseren...</span>';
+  const set = html => { const c = document.getElementById('ws-ai-content'); if (c) c.innerHTML = html; };
   try {
-    const resp = await fetch('/api/hevy/workout/' + hevyId + '/analyse', {
+    const resp = await fetch('/api/hevy/workout/' + encodeURIComponent(hevyId) + '/analyse', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({})
     });
     const d = await resp.json();
-    const c = document.getElementById('ws-ai-content');
-    if (!c) return;
-    c.innerHTML = '<div class="wp-ai-text">' + (d.text || 'Analyse niet beschikbaar.') + '</div>';
-  } catch(e) {
-    const c = document.getElementById('ws-ai-content');
-    if (c) c.innerHTML = '<span class="wp-ai-wait">Fout bij laden.</span>';
-  }
-}
-
-// ── Muscle body visualization ──────────────────────────────────────────────
-
-const _WS_MUSCLE_NL = {
-  abdominals: 'Buikspieren', adductors: 'Adductoren', biceps: 'Biceps',
-  calves: 'Kuiten', chest: 'Borst', forearms: 'Onderarmen',
-  glutes: 'Bilspieren', hamstrings: 'Hamstrings', lats: 'Latissimus',
-  lower_back: 'Lage rug', quadriceps: 'Quadriceps', shoulders: 'Schouders',
-  triceps: 'Triceps', upper_back: 'Bovenrug'
-};
-
-// Hevy muscle label → body-highlighter slug(s)
-// Values are arrays; one label may light up multiple SVG regions.
-// SVG anatomy note: package "trapezius" draws the upper-back triangle,
-// "upper-back" draws the broad lateral slab (functionally the lats zone).
-const _WS_HEVY_TO_SLUG = {
-  chest:       ['chest'],
-  abdominals:  ['abs', 'obliques'],
-  biceps:      ['biceps'],
-  triceps:     ['triceps'],
-  shoulders:   ['deltoids'],
-  forearms:    ['forearm'],
-  quadriceps:  ['quadriceps'],
-  adductors:   ['adductors'],
-  calves:      ['calves'],
-  glutes:      ['gluteal'],
-  hamstrings:  ['hamstring'],
-  lower_back:  ['lower-back'],
-  upper_back:  ['trapezius'],
-  lats:        ['upper-back'],
-};
-
-// Inverse: slug → [hevy labels]
-const _WS_SLUG_TO_HEVY = {};
-Object.entries(_WS_HEVY_TO_SLUG).forEach(([hevy, slugs]) => {
-  slugs.forEach(slug => {
-    if (!_WS_SLUG_TO_HEVY[slug]) _WS_SLUG_TO_HEVY[slug] = [];
-    _WS_SLUG_TO_HEVY[slug].push(hevy);
-  });
-});
-
-// Dutch label for slug (used in panel title when a slug maps to multiple Hevy labels)
-const _WS_SLUG_NL = {
-  'chest':       'Borst',
-  'abs':         'Buikspieren',
-  'biceps':      'Biceps',
-  'calves':      'Kuiten',
-  'forearm':     'Onderarmen',
-  'gluteal':     'Bilspieren',
-  'hamstring':   'Hamstrings',
-  'quadriceps':  'Quadriceps',
-  'deltoids':    'Schouders',
-  'triceps':     'Triceps',
-  'lower-back':  'Lage rug',
-  'upper-back':  'Latissimus',
-  'trapezius':   'Bovenrug',
-  'obliques':    'Buikspieren',
-  'adductors':   'Adductoren',
-};
-
-async function loadWorkoutMuscles(hevyId) {
-  const container = document.getElementById('ws-muscle-body');
-  if (!container) return;
-
-  let data;
-  try {
-    const resp = await fetch('/api/hevy/workout/' + hevyId + '/muscles');
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    data = await resp.json();
+    set(d.text ? _plEsc(d.text) : '<span class="wp-ai-wait">Analyse niet beschikbaar.</span>');
   } catch (e) {
-    container.style.cssText = '';
-    container.innerHTML = '<span style="font-size:13px;color:var(--muted)">Spierdata niet beschikbaar.</span>';
-    return;
+    set('<span class="wp-ai-wait">Analyse niet beschikbaar.</span>');
   }
-
-  const dist     = data.distribution || {};
-  const byMuscle = data.byMuscle    || {};
-  const unmapped = data.unmapped    || [];
-  const maxVal   = Math.max(0.001, ...Object.values(dist));
-
-  container.style.cssText = '';
-  container.innerHTML =
-    '<div class="ws-mb-layout">' +
-      '<div class="ws-mb-svg-box">' + _buildMuscleSvg(dist, maxVal) + '</div>' +
-      '<div class="ws-mb-panel-box"><div id="ws-mb-panel" class="ws-mb-panel">' +
-        _buildMuscleDefault(dist, maxVal) +
-      '</div></div>' +
-    '</div>' +
-    (unmapped.length
-      ? '<p class="ws-mb-unmapped">Niet toegewezen aan een spiergroep: ' + unmapped.join(', ') + '</p>'
-      : '');
-
-  const svgEl = container.querySelector('svg');
-  if (!svgEl) return;
-
-  svgEl.addEventListener('click', function (e) {
-    const region     = e.target.closest('[data-muscle]');
-    const panel      = document.getElementById('ws-mb-panel');
-    const allRegions = svgEl.querySelectorAll('[data-muscle]');
-    if (!panel) return;
-
-    if (!region) {
-      allRegions.forEach(el => el.classList.remove('ws-mb-selected'));
-      panel.innerHTML = _buildMuscleDefault(dist, maxVal);
-      return;
-    }
-
-    const slug       = region.dataset.muscle;
-    const isSelected = region.classList.contains('ws-mb-selected');
-    allRegions.forEach(el => el.classList.remove('ws-mb-selected'));
-
-    if (!isSelected) {
-      svgEl.querySelectorAll('[data-muscle="' + slug + '"]')
-           .forEach(el => el.classList.add('ws-mb-selected'));
-      panel.innerHTML = _buildMuscleDetail(slug, dist, byMuscle);
-    } else {
-      panel.innerHTML = _buildMuscleDefault(dist, maxVal);
-    }
-  });
 }
 
-function _buildMuscleSvg(dist, maxVal) {
-  // Per-slug combined load (sum all Hevy labels that map to this slug)
-  function slugLoad(slug) {
-    const hevyLabels = _WS_SLUG_TO_HEVY[slug] || [];
-    return hevyLabels.reduce((sum, h) => sum + (dist[h] || 0), 0);
-  }
+// ── Spierkaart en koppeling oefening ↔ spiergroep ──────────────────────────
+// Kleur per spier uit engine.computeWorkoutMuscleVolume (gewogen werksets,
+// primair 1, secundair 0,5). SVG-paden uit react-native-body-highlighter.
+const _WS_HEVY_TO_SLUG = {
+  chest: ['chest'], abdominals: ['abs'], obliques: ['obliques'], biceps: ['biceps'], triceps: ['triceps'],
+  shoulders: ['deltoids'], forearms: ['forearm'], quadriceps: ['quadriceps'], adductors: ['adductors'],
+  abductors: ['gluteal'], calves: ['calves'], glutes: ['gluteal'], hamstrings: ['hamstring'],
+  lower_back: ['lower-back'], upper_back: ['trapezius'], traps: ['trapezius'], lats: ['upper-back'],
+};
+const _WS_NEUTRAL = new Set(['head', 'hair', 'neck', 'hands', 'feet', 'ankles', 'knees', 'tibialis']);
 
-  // Unmapped slugs (no Hevy label maps to them) render as neutral background
-  const NEUTRAL_SLUGS = new Set([
-    'head', 'hair', 'neck', 'hands', 'feet', 'ankles', 'knees', 'tibialis'
-  ]);
-
-  function pathAttrs(slug) {
-    if (NEUTRAL_SLUGS.has(slug)) {
-      return 'fill="var(--surface2)" stroke="var(--border)" stroke-width="0.8" style="cursor:default"';
-    }
-    const load = slugLoad(slug);
-    const f = load > 0 ? Math.min(1, load / maxVal) : 0;
-    if (f <= 0) {
-      return 'data-muscle="' + slug + '" class="ws-mb-region ws-mb-inactive" ' +
-        'fill="var(--border)" fill-opacity="1" stroke="var(--border2)" stroke-width="0.8"';
-    }
-    const fo = +(0.18 + f * 0.77).toFixed(2);
-    return 'data-muscle="' + slug + '" class="ws-mb-region ws-mb-active" ' +
-      'fill="var(--accent)" fill-opacity="' + fo + '" stroke="var(--accent2)" stroke-width="0.8"';
-  }
-
-  const bodyFront = (typeof window !== 'undefined' ? window.BODY_FRONT : []) || [];
-  const bodyBack  = (typeof window !== 'undefined' ? window.BODY_BACK  : []) || [];
-
+function _wpRenderBody(mv) {
+  const el = document.getElementById('wpBody');
+  if (!el) return;
+  const front = window.BODY_FRONT || [], back = window.BODY_BACK || [];
+  const dist = mv?.distribution || {};
+  if (!front.length || !Object.keys(dist).length) { el.hidden = true; return; }
+  const slugLoad = {};
+  for (const [m, v] of Object.entries(dist)) (_WS_HEVY_TO_SLUG[m] || []).forEach(sl => { slugLoad[sl] = (slugLoad[sl] || 0) + v; });
+  const max = Math.max(0.001, ...Object.values(slugLoad));
+  const attrs = slug => {
+    if (_WS_NEUTRAL.has(slug)) return 'class="wp-bm-base"';
+    const f = (slugLoad[slug] || 0) / max;
+    return 'data-slug="' + slug + '" class="wp-bm-m' + (f > 0 ? ' is-on' : '') + '"' + (f > 0 ? ' style="fill-opacity:' + (0.25 + f * 0.75).toFixed(2) + '"' : '');
+  };
   let paths = '';
-  bodyFront.forEach(muscle => {
-    const attrs = pathAttrs(muscle.slug);
-    muscle.paths.forEach(d => {
-      paths += '<path ' + attrs + ' d="' + d + '"/>';
-    });
-  });
-  bodyBack.forEach(muscle => {
-    const attrs = pathAttrs(muscle.slug);
-    muscle.paths.forEach(d => {
-      paths += '<path ' + attrs + ' d="' + d + '"/>';
-    });
-  });
-
-  return '<svg viewBox="0 0 1448 1448" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">' +
-    '<text x="362" y="28" text-anchor="middle" font-size="34" font-family="Inter,system-ui,sans-serif" font-weight="500" fill="var(--muted)">Voor</text>' +
-    '<text x="1086" y="28" text-anchor="middle" font-size="34" font-family="Inter,system-ui,sans-serif" font-weight="500" fill="var(--muted)">Achter</text>' +
-    paths +
-    '</svg>';
+  [...front, ...back].forEach(m => { const a = attrs(m.slug); m.paths.forEach(d => { paths += '<path ' + a + ' d="' + d + '"/>'; }); });
+  el.innerHTML = '<svg viewBox="0 40 1448 1408" role="img" aria-label="Belaste spieren, voor- en achterkant">' +
+    '<text x="362" y="80" text-anchor="middle">Voor</text><text x="1086" y="80" text-anchor="middle">Achter</text>' + paths + '</svg>';
 }
 
-function _buildMuscleDefault(dist, maxVal) {
-  const sorted = Object.entries(dist).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  if (!sorted.length) {
-    return '<p style="color:var(--muted);font-size:13px">Geen spierdata voor deze sessie.</p>';
-  }
-  return '<div class="ws-mb-ptitle">Meest belast</div>' +
-    sorted.map(([m, v], i) => {
-      const pct = Math.round(v / maxVal * 100);
-      return '<div class="ws-mb-top-item">' +
-        '<div class="ws-mb-top-hd">' +
-          '<span class="ws-mb-top-rank">' + (i + 1) + '</span>' +
-          '<span class="ws-mb-top-name">' + (_WS_MUSCLE_NL[m] || m) + '</span>' +
-          '<span class="ws-mb-top-val">' + v.toFixed(1) + '</span>' +
-        '</div>' +
-        '<div class="ws-mb-bar-wrap"><div class="ws-mb-bar-fill" style="width:' + pct + '%"></div></div>' +
-      '</div>';
-    }).join('') +
-    '<p class="ws-mb-hint">Klik een spierregio voor details</p>';
-}
-
-function _buildMuscleDetail(slug, dist, byMuscle) {
-  const hevyLabels = _WS_SLUG_TO_HEVY[slug] || [];
-  const title = _WS_SLUG_NL[slug] || slug;
-
-  // Combine all Hevy labels that map to this slug
-  const total = hevyLabels.reduce((s, h) => s + (dist[h] || 0), 0);
-
-  let sections = '';
-  hevyLabels.forEach((hevyLabel, idx) => {
-    const labelTotal = dist[hevyLabel] || 0;
-    if (!labelTotal && !(byMuscle[hevyLabel] || []).length) return;
-
-    const exs = [...(byMuscle[hevyLabel] || [])].sort((a, b) =>
-      a.role !== b.role ? (a.role === 'primary' ? -1 : 1) : b.workingSets - a.workingSets
-    );
-
-    // If the slug covers more than one Hevy label, show a sub-heading per label
-    if (hevyLabels.length > 1) {
-      const sepStyle = idx === 0 ? '' : 'border-top:1px solid var(--divider);margin-top:10px;padding-top:8px;';
-      sections += '<div class="ws-mb-role-hd" style="' + sepStyle + '">' +
-        (_WS_MUSCLE_NL[hevyLabel] || hevyLabel).toUpperCase() +
-        '<span style="font-weight:400;margin-left:4px;color:var(--muted)">(' + labelTotal.toFixed(1) + ' pts)</span>' +
-        '</div>';
-    }
-
-    let lastRole = null, firstRow = true;
-    sections += exs.map(ex => {
-      let hd = '';
-      if (ex.role !== lastRole) {
-        lastRole = ex.role;
-        const sep = firstRow ? '' : 'border-top:1px solid var(--divider);margin-top:8px;padding-top:6px;';
-        firstRow = false;
-        hd = '<div class="ws-mb-role-hd" style="' + sep + '">' + (ex.role === 'primary' ? 'Primair' : 'Secundair') + '</div>';
+// Koppelt oefeningen, kaartregio's en spiergroeprijen. Muis: aanwijzen licht op.
+// Tik of Enter: vastzetten, nogmaals tikken of ernaast tikken laat los.
+function _wpLink(sm) {
+  const root = document.querySelector('#activity-page .wp');
+  if (!root) return;
+  const byMuscle = sm.muscleVolume?.byMuscle || {};
+  const exSlugs = {}, slugEx = {}, regionEx = {}, exRegions = {};
+  for (const [m, list] of Object.entries(byMuscle)) {
+    for (const it of list) {
+      for (const sl of (_WS_HEVY_TO_SLUG[m] || [])) {
+        const cur = (exSlugs[it.exercise] ||= {});
+        if (cur[sl] !== 'primary') cur[sl] = it.role;
+        (slugEx[sl] ||= new Set()).add(it.exercise);
       }
-      return hd +
-        '<div class="ws-mb-ex-row">' +
-          '<span class="ws-mb-ex-name">' + ex.exercise + '</span>' +
-          '<span class="ws-mb-ex-meta">' + ex.workingSets + '× · ' + ex.contribution.toFixed(1) + ' pts</span>' +
-        '</div>';
-    }).join('');
-  });
+    }
+  }
+  (sm.muscleRegions?.regions || []).forEach(r => r.exercises.forEach(e => {
+    (regionEx[r.key] ||= new Set()).add(e.title);
+    (exRegions[e.title] ||= new Set()).add(r.key);
+  }));
 
-  return '<div class="ws-mb-ptitle">' + title + '</div>' +
-    '<div class="ws-mb-total">Gewogen sets: <strong>' + total.toFixed(1) + '</strong></div>' +
-    '<div class="ws-mb-ex-list">' + (sections || '<span style="color:var(--muted);font-size:12px">Geen oefeningen.</span>') + '</div>';
+  const clear = () => {
+    root.classList.remove('wp-linking');
+    root.querySelectorAll('.is-lit, .is-lit2').forEach(n => n.classList.remove('is-lit', 'is-lit2'));
+  };
+  const light = (exs, slugs, regions) => {
+    clear();
+    root.classList.add('wp-linking');
+    exs.forEach(t => root.querySelectorAll('.wp-ex').forEach(n => { if (n.dataset.ex === t) n.classList.add('is-lit'); }));
+    Object.entries(slugs).forEach(([sl, role]) => root.querySelectorAll('path[data-slug="' + sl + '"]').forEach(p => p.classList.add(role === 'primary' ? 'is-lit' : 'is-lit2')));
+    regions.forEach(k => root.querySelector('.vd-reg[data-region="' + k + '"]')?.classList.add('is-lit'));
+  };
+  const fromEx = t => light([t], exSlugs[t] || {}, [...(exRegions[t] || [])]);
+  const fromSlug = sl => {
+    const exs = [...(slugEx[sl] || [])];
+    light(exs, { [sl]: 'primary' }, [...new Set(exs.flatMap(t => [...(exRegions[t] || [])]))].filter(k => [...(regionEx[k] || [])].some(t => exs.includes(t))));
+  };
+  const fromRegion = k => {
+    const exs = [...(regionEx[k] || [])], slugs = {};
+    exs.forEach(t => Object.entries(exSlugs[t] || {}).forEach(([sl, role]) => { if (slugs[sl] !== 'primary') slugs[sl] = role; }));
+    light(exs, slugs, [k]);
+  };
+  const target = e => {
+    const ex = e.target.closest('.wp-ex'); if (ex) return () => fromEx(ex.dataset.ex);
+    const p = e.target.closest('path[data-slug].is-on'); if (p) return () => fromSlug(p.dataset.slug);
+    const r = e.target.closest('.vd-reg[data-region]'); if (r) return () => fromRegion(r.dataset.region);
+    return null;
+  };
+  let pinned = null;
+  root.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse' || pinned) return; const f = target(e); if (f) f(); });
+  root.addEventListener('pointerout', e => {
+    if (e.pointerType !== 'mouse' || pinned) return;
+    if (!e.relatedTarget || !target({ target: e.relatedTarget })) clear();
+  });
+  root.addEventListener('click', e => {
+    if (e.target.closest('summary') || e.target.closest('.pf-term')) return; // uitklappen en tooltips houden hun eigen gedrag
+    const node = e.target.closest('.wp-ex, path[data-slug].is-on');
+    if (!node || node === pinned) { pinned = null; clear(); return; }
+    pinned = node; target(e)();
+  });
+  root.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const ex = e.target.closest('.wp-ex'); if (!ex) return;
+    e.preventDefault();
+    if (pinned === ex) { pinned = null; clear(); } else { pinned = ex; fromEx(ex.dataset.ex); }
+  });
 }
 
 function renderActivityMmpChart(detail) {
