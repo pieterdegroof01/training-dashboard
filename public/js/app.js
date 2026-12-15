@@ -802,6 +802,9 @@ async function renderPlanningTab() {
   }
   const d = _plData;
   const rows = d.macrocycle || [];
+  // Een verlopen event telt niet meer: de planner negeert het ook (deriveMode, buildMacrocycle).
+  const ev = d.event && d.event.date >= d.today ? d.event : null;
+  const evPast = d.event && !ev ? d.event : null;
   const now = rows[0];
   const dow = new Date(d.today + 'T12:00:00Z').getUTCDay();
   const dayNames = ['zo','ma','di','wo','do','vr','za'];
@@ -809,8 +812,8 @@ async function renderPlanningTab() {
   // Kop
   document.getElementById('plDate').textContent = 'Planning · ' + dayNames[dow] + ' ' + _plDate(d.today, true);
   const modeLbl = PL_MODE[d.mode.mode] || d.mode.mode;
-  document.getElementById('plTitle').textContent = d.event && d.mode.mode === 'event'
-    ? 'Op weg naar ' + (d.event.name || 'je event')
+  document.getElementById('plTitle').textContent = ev && d.mode.mode === 'event'
+    ? 'Op weg naar ' + (ev.name || 'je event')
     : 'Doorlopend blok: ' + modeLbl.toLowerCase();
   document.getElementById('plSub').innerHTML = 'Planner volgt <b>' + _plEsc(modeLbl) + '</b> · ' +
     (d.mode.source === 'manual' ? 'zelf ingesteld' : 'automatisch gekozen, want ' + _plEsc(d.mode.reason));
@@ -818,6 +821,7 @@ async function renderPlanningTab() {
   // Chips alleen bij een waarschuwing; elk cijfer staat op één plek.
   const chips = [];
   if (now && now.is_deload) chips.push('<span class="pf-chip pf-chip--warn">Herstelweek: minder volume, geen hoge intensiteit</span>');
+  if (evPast) chips.push('<span class="pf-chip pf-chip--warn">Je event ligt achter je: stel een nieuw doel in</span>');
   document.getElementById('plChips').innerHTML = chips.join('');
 
   // Deze week: alleen planwaarden, geen AI
@@ -836,11 +840,12 @@ async function renderPlanningTab() {
 
   // Kerncijfers
   const last = (d.load.past || []).slice(-1)[0];
-  const weeksToEvent = d.event ? _plWeeksUntil(d.today, d.event.date) : null;
+  const weeksToEvent = ev ? _plWeeksUntil(d.today, ev.date) : null;
   const tile = (lbl, val, unit, sub) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
     (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + sub + '</span></div>';
   document.getElementById('plKpis').innerHTML = [
-    tile('Tot event', weeksToEvent ?? '–', weeksToEvent != null ? 'wk' : '', d.event ? 'inclusief deze week' : 'geen event ingesteld'),
+    ev ? tile('Tot event', weeksToEvent, 'wk', 'inclusief deze week')
+       : tile('Blok', rows.length, 'wk', 'doorlopend, zonder event'),
     tile('Doel deze week', now ? now.endurance_tss_target : '–', 'TSS', d.load.current.tss + ' gereden t/m ' + dayNames[dow] + (last ? ' · vorige week ' + last.tss : '')),
     tile('Fase', now ? PL_PHASE[now.phase][0] : '–', '', now ? 'blokweek ' + now.week_index + ' van ' + d.cadence : '–'),
     tile('Verdeling', now ? (PL_DIST[now.distribution_model] || now.distribution_model) : '–', '',
@@ -850,9 +855,10 @@ async function renderPlanningTab() {
   // Doelen
   const w = S.data?.goals?.weightTarget;
   let goals = '';
-  if (d.event) {
-    goals += '<div class="pl-goal"><span class="pl-prio">A</span><div><b>' + _plEsc(d.event.name || 'Event') + '</b><small>' +
-      _plEsc(_plDate(d.event.date, true)) + ' · event</small></div><span></span></div>';
+  if (ev || evPast) {
+    const e = ev || evPast;
+    goals += '<div class="pl-goal"><span class="pl-prio"' + (evPast ? ' style="background:var(--surface2);color:var(--muted)"' : '') + '>A</span><div><b>' + _plEsc(e.name || 'Event') + '</b><small>' +
+      _plEsc(_plDate(e.date, true)) + (evPast ? ' · verlopen, telt niet meer mee' : ' · event') + '</small></div><span></span></div>';
   } else {
     goals += '<div class="pl-empty">Geen event. De planner draait een doorlopend blok van 12 weken.</div>';
   }
@@ -866,14 +872,22 @@ async function renderPlanningTab() {
   const wc = S.data?.settings?.weekCapacity || {};
   document.getElementById('plCapHours').textContent = wc.hours ? String(wc.hours).replace('.', ',') + ' u' : 'niet ingesteld';
   document.getElementById('plCapStrength').textContent = wc.strengthSessions != null ? wc.strengthSessions : 'niet ingesteld';
-  const pref = wc.preferredDays || [];
+  // Per dag van deze week: ingevulde beschikbaarheid (invullen gebeurt nog op Week, M4c)
   const todayKey = PL_DAYS[(dow + 6) % 7][0];
-  document.getElementById('plCapDays').innerHTML = PL_DAYS.map(([k, l]) =>
-    '<div class="pl-day' + (pref.includes(k) ? '' : ' is-off') + (k === todayKey ? ' is-today' : '') + '">' + l +
-    '<b>' + (pref.includes(k) ? 'ja' : '–') + '</b></div>').join('');
+  const modCol = { cycling: '--accent2', running: '--chart-hr', strength: '--chart-cad' };
+  document.getElementById('plCapDays').innerHTML = PL_DAYS.map(([k, l], i) => {
+    const date = _plAddDays(d.monday, i);
+    const slots = (S.availabilitySlots || {})[date] || [];
+    const min = slots.reduce((t, sl) => t + (Number(sl.minutes) || 0), 0);
+    const mods = [...new Set(slots.flatMap(sl => sl.modalities || []))];
+    const past = date < d.today;
+    return '<div class="pl-day' + (!min ? ' is-off' : '') + (k === todayKey ? ' is-today' : '') + '"' + (past ? ' style="opacity:.5"' : '') + '>' + l +
+      '<b>' + (min || '–') + '</b>' + (min ? 'min' : (past ? 'voorbij' : 'vrij')) +
+      '<span class="pl-mods">' + mods.map(m => '<i style="background:var(' + (modCol[m] || '--muted') + ')"></i>').join('') + '</span></div>';
+  }).join('');
 
   // Grafiek: de fasebalk boven de staven is de legenda
-  document.getElementById('plChartSub').textContent = d.event ? 'doel-TSS per week tot je event' : 'doel-TSS per week, blok van 12 weken';
+  document.getElementById('plChartSub').textContent = ev ? 'doel-TSS per week tot je event' : 'doel-TSS per week, doorlopend blok';
   const svg = document.getElementById('plChart');
   drawPlanningChart(svg);
   if (!_plChartObs) { _plChartObs = new ResizeObserver(() => drawPlanningChart(svg)); _plChartObs.observe(svg); }
@@ -926,7 +940,7 @@ function drawPlanningChart(svg) {
     s += '<text x="' + (tx + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" style="fill:var(--text);font-weight:700">nu</text>';
   }
   // event
-  if (d.event) {
+  if (d.event && d.event.date >= d.today) {
     const i = all.findIndex(a => !a.past && a.w <= d.event.date && d.event.date < _plAddDays(a.w, 7));
     if (i >= 0) {
       const ex = left + (i + 1) * slot - 1, lbl = narrow ? 'A' : 'A · ' + (d.event.name || 'Event');

@@ -807,3 +807,5 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 }
 .pl .day-lbl { font: 500 var(--fs-label) var(--font-body); letter-spacing: 0; text-transform: none; color: var(--muted); margin: 10px 0 6px; }
 .pl .pattern-item { border: 0; background: var(--surface2); border-radius: var(--radius-cell); }
+.pl-mods { display: flex; justify-content: center; gap: 3px; min-height: 5px; margin-top: 4px; }
+.pl-mods i { width: 5px; height: 5px; border-radius: 50%; }
