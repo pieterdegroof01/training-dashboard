@@ -3005,7 +3005,7 @@ async function decideCoachProposal(id, besluit) {
       // Week, Planning en Vandaag lezen S.data en de engine-staat: meteen verversen.
       S.data.weekPlan = r.weekPlan;
       if (r.cyclingCeilings) S.data.cyclingCeilings = r.cyclingCeilings;
-      if (S.data.aiInsights) ['vandaag', 'week', 'weekplanning', 'voeding', 'activiteiten', 'integratie', 'trends', 'voorspelling'].forEach(k => delete S.data.aiInsights[k]);
+      if (S.data.aiInsights) ['vandaag_ai', 'voeding', 'activiteiten', 'trends'].forEach(k => delete S.data.aiInsights[k]);
       Promise.allSettled([loadUserData(), loadFullState(), loadAvailabilitySlots()]).then(() => {
         if (typeof renderWeekGrid === 'function') renderWeekGrid();
       });
@@ -3085,7 +3085,7 @@ function drawCoachChart(svg) {
 let currentTab = 'overview';
 
 const TAB_INSIGHTS = {
-  overview:    ['vandaag', 'integratie'],
+  overview:    ['vandaag'],
   activiteiten:['activiteiten'],
   nutrition:   ['voeding'],
   voortgang:   ['trends'],
@@ -3159,16 +3159,13 @@ function showTabFromUrl(name) {
 }
 
 async function loadInsight(page, force = false) {
+  if (page === 'vandaag') return loadVandaagCoach(force);
   const textEl = document.getElementById('insight-text-' + page);
   const metaEl = document.getElementById('insight-meta-' + page);
   if (!textEl) return;
   const cached = !force && S.data && S.data.aiInsights && S.data.aiInsights[page];
   if (cached && cached.text) {
-    if (page === 'vandaag' && cached.briefing) {
-      renderHeroBriefing(textEl, cached.briefing);
-    } else {
-      textEl.innerHTML = renderMarkdown(cached.text);
-    }
+    textEl.innerHTML = renderMarkdown(cached.text);
     if (metaEl) metaEl.textContent = 'Gecached · vernieuwen...';
   } else {
     textEl.innerHTML = '<div class="insight-loading">AI-inzicht laden...</div>';
@@ -3180,24 +3177,6 @@ async function loadInsight(page, force = false) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ force })
     });
-
-    // Vandaag: gestructureerde hero-briefing (kop + accent + body met accentwoorden)
-    if (page === 'vandaag') {
-      if (result.empty) {
-        textEl.textContent = result.text;
-        textEl.style.color = 'var(--muted)';
-      } else if (result.briefing) {
-        renderHeroBriefing(textEl, result.briefing);
-      } else {
-        textEl.textContent = result.text;
-        textEl.style.color = '';
-      }
-      if (metaEl && !result.empty) metaEl.textContent = result.cached
-        ? `Gecached · ${new Date(result.cachedAt).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})}`
-        : 'Zojuist gegenereerd';
-      if (!result.empty) S.insightLoaded[page] = true;
-      return;
-    }
 
     if (result.empty) {
       textEl.textContent = result.text;
@@ -3227,7 +3206,7 @@ async function loadInsight(page, force = false) {
 }
 
 // Zet een veilige markdown-subset om naar HTML. Escapet eerst alle HTML-tekens,
-// zodat AI-tekst nooit rauwe HTML/script kan injecteren (zelfde XSS-principe als renderHeroBriefing).
+// zodat AI-tekst nooit rauwe HTML/script kan injecteren (zelfde XSS-principe als renderVdCoach).
 function renderMarkdown(raw) {
   if (!raw) return '';
   const esc = String(raw)
@@ -3272,25 +3251,59 @@ function renderMarkdown(raw) {
   }
 }
 
-// Rendert de hero-briefing veilig: kop (Inter Tight) + kopAccent (serif italic), body met geaccentueerde fragmenten.
-// Gebruikt uitsluitend DOM-API's (createTextNode / span), nooit innerHTML met AI-tekst — geen XSS-vector.
-// Coachkaart op Vandaag: de body van de dagbriefing, met de accentfragmenten vet.
-// Alles via textContent/createElement, zodat AI-tekst nooit HTML kan injecteren.
-function renderHeroBriefing(el, b) {
-  el.style.color = '';
+// Coachkaart op Vandaag (AI-blok via aiBlock.js): kop plus vergelijking,
+// plaatsing en advies. Getallen tussen [[ ]] komen uit de engine en worden
+// benadrukt. Alles via textContent/createElement, zodat AI-tekst nooit HTML
+// kan injecteren.
+function vdCoachFacts(el, text) {
+  String(text || '').split(/(\[\[.+?\]\])/g).forEach(part => {
+    const m = part.match(/^\[\[(.+)\]\]$/);
+    if (m) { const b = document.createElement('b'); b.textContent = m[1]; el.appendChild(b); }
+    else if (part) el.appendChild(document.createTextNode(part));
+  });
+}
+
+function renderVdCoach(el, r) {
   el.textContent = '';
-  const body = String(b.body || [b.kop, b.kopAccent].filter(Boolean).join(' '));
-  const accents = Array.isArray(b.accents) ? b.accents.filter(a => a && body.includes(a)) : [];
-  let rest = body, guard = 0;
-  while (rest.length && guard++ < 200) {
-    let bestIdx = -1, bestAcc = null;
-    for (const a of accents) { const i = rest.indexOf(a); if (i !== -1 && (bestIdx === -1 || i < bestIdx)) { bestIdx = i; bestAcc = a; } }
-    if (bestIdx === -1) { el.appendChild(document.createTextNode(rest)); break; }
-    if (bestIdx > 0) el.appendChild(document.createTextNode(rest.slice(0, bestIdx)));
-    const strong = document.createElement('b');
-    strong.textContent = bestAcc;
-    el.appendChild(strong);
-    rest = rest.slice(bestIdx + bestAcc.length);
+  if (r.verdict) { const p = document.createElement('p'); p.textContent = r.verdict; el.appendChild(p); }
+  if (Array.isArray(r.sections) && r.sections.length) {
+    const box = document.createElement('div');
+    box.className = 'vd-secs';
+    r.sections.forEach(sec => {
+      const d = document.createElement('div');
+      const l = document.createElement('span'); l.textContent = sec.label;
+      const p = document.createElement('p'); vdCoachFacts(p, sec.text);
+      d.append(l, p); box.appendChild(d);
+    });
+    el.appendChild(box);
+  }
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'ap-coach-link'; btn.textContent = 'Verdiep in Coach →';
+  btn.onclick = () => { _coachReturnContext = { label: 'Vandaag', action: () => showTab('overview') }; showTab('analyse'); };
+  el.appendChild(btn);
+}
+
+async function loadVandaagCoach(force = false) {
+  const el = document.getElementById('insight-text-vandaag');
+  const metaEl = document.getElementById('insight-meta-vandaag');
+  if (!el) return;
+  const cached = !force && S.data?.aiInsights?.vandaag_ai;
+  if (cached && cached.sections) { renderVdCoach(el, cached); if (metaEl) metaEl.textContent = 'Gecached · vernieuwen...'; }
+  try {
+    const r = await api('/api/insights/vandaag', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force }) });
+    if (r.empty || !r.sections) {
+      el.innerHTML = '<p class="vd-empty"></p>';
+      el.firstChild.textContent = r.text || 'Geen coachtekst beschikbaar.';
+      if (metaEl) metaEl.textContent = '';
+      return;
+    }
+    renderVdCoach(el, r);
+    if (metaEl) metaEl.textContent = r.cached
+      ? 'Gecached · ' + new Date(r.cachedAt).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
+      : 'Zojuist gegenereerd';
+    S.insightLoaded.vandaag = true;
+  } catch (e) {
+    if (!cached) { el.innerHTML = '<p class="vd-empty"></p>'; el.firstChild.textContent = 'Coachkaart laden mislukt: ' + e.message; }
   }
 }
 

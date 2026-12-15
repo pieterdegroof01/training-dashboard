@@ -3915,6 +3915,167 @@ function activityPlacement(activity, weekPlan = {}, { enduranceDailyETL = {}, ac
   };
 }
 
+// ────────────────────────────────────────────────────────────────────────────
+// VANDAAG-COACHKAART (AI-blok): vorige keer dezelfde sessiesoort en plaatsing
+// ────────────────────────────────────────────────────────────────────────────
+// Rang van de werkzone; SS (sweetspot) ligt tussen Z3 en Z4.
+const _KIND_RANK = { Z1: 1, Z2: 2, Z3: 3, SS: 3.5, Z4: 4, Z5: 5, Z6: 6 };
+const _KIND_LABEL = { Z1: 'herstel', Z2: 'duur', Z3: 'tempo', SS: 'sweetspot', Z4: 'drempel', Z5: 'VO2max', Z6: 'herhaling' };
+
+// Soort van een geplande sessie: sport plus de zwaarste werkzone. Kracht op
+// routine of split. Geen soort voor rust, ongeplande sessies of sessies zonder blokken.
+function plannedSessionKind(s) {
+  if (!s || s.unplanned || s.type === 'rest') return null;
+  if (_isStrengthLike(s)) {
+    const k = s.hevyRoutineId || s.split || s.title;
+    return k ? { key: 'kracht:' + k, sport: 'kracht', label: 'kracht' + (s.split ? ' ' + s.split : ''), rank: null, plannedReps: null } : null;
+  }
+  if (s.type !== 'cycling' && s.type !== 'running') return null;
+  const work = (s.blokken || []).filter(b => b && b.type === 'work');
+  if (!work.length) return null;
+  const zk = b => (b._tssZone && _KIND_RANK[b._tssZone] ? b._tssZone : b.zone);
+  const main = work.reduce((a, b) => ((_KIND_RANK[zk(b)] || 0) > (_KIND_RANK[zk(a)] || 0) ? b : a), work[0]);
+  const z = zk(main);
+  if (!_KIND_RANK[z]) return null;
+  const rank = _KIND_RANK[z];
+  const plannedReps = rank >= 3 ? work.filter(b => (_KIND_RANK[zk(b)] || 0) >= 3).reduce((n, b) => n + (b.herhalingen > 1 ? b.herhalingen : 1), 0) : null;
+  const sport = s.type === 'cycling' ? 'fietsen' : 'hardlopen';
+  return { key: s.type + ':' + z, sport, label: _KIND_LABEL[z] + (s.type === 'cycling' ? 'rit' : 'loop'), rank, plannedReps };
+}
+
+// De laatste keer vóór beforeISO dat dezelfde sessiesoort op het plan stond en
+// beoordeeld is (uitgevoerd of gemist). Naleving volgt uit wat de matcher al
+// in week_plan schreef; hier wordt niets opnieuw gescoord.
+function previousPlannedSessionOfKind(session, weekPlan, beforeISO, { lookbackDays = 56 } = {}) {
+  const kind = plannedSessionKind(session);
+  if (!kind) return null;
+  const from = _addDaysISO(beforeISO, -lookbackDays);
+  const dates = Object.keys(weekPlan || {}).filter(d => d < beforeISO && d >= from).sort().reverse();
+  let count = 0, prev = null;
+  for (const date of dates) {
+    for (const s of (weekPlan[date] || [])) {
+      if (plannedSessionKind(s)?.key !== kind.key) continue;
+      if (!s.missed && s.completionScore === undefined) continue;
+      count++;
+      if (!prev) prev = { date, s };
+    }
+  }
+  if (!prev) return { kind, previous: null, countInWindow: 0, lookbackDays };
+  const { date, s } = prev;
+  const planned = Number(s.targetTSS || s.tss) || null;
+  const actual = Number(s.actualTSS) || null;
+  return {
+    kind, lookbackDays, countInWindow: count,
+    previous: {
+      date, missed: !!s.missed,
+      plannedTSS: planned, actualTSS: s.missed ? null : actual,
+      tssPct: !s.missed && planned && actual ? Math.round(actual / planned * 100) : null,
+      plannedMin: Number(s.duration) || null, actualMin: s.missed ? null : (Number(s.actualDuration) || null),
+      completionScore: s.missed ? null : (s.completionScore ?? null),
+      activityId: s.matchedActivityId ?? null, workoutId: s.matchedWorkoutId ?? null,
+    },
+  };
+}
+
+// Uitvoering van de werkblokken van één rit of loop (uit detectWorkIntervals):
+// aantal tegenover gepland en hoe het laatste blok zich verhoudt tot de
+// eerdere. Bij vermogen is een negatief getal terugval; bij hartslag is een
+// positief getal oplopende hartslag (drift) bij hetzelfde werk.
+function boutExecution(intervals, plannedReps = null) {
+  const bouts = intervals?.bouts || [];
+  if (!bouts.length) return null;
+  const key = intervals.basis === 'power' ? 'avgW' : 'avgHR';
+  const earlier = bouts.slice(0, -1).map(b => b[key]).filter(v => v != null);
+  const last = bouts[bouts.length - 1][key];
+  const mean = earlier.length ? earlier.reduce((a, v) => a + v, 0) / earlier.length : null;
+  return {
+    basis: intervals.basis, detected: bouts.length, planned: plannedReps || null,
+    allDone: plannedReps ? bouts.length >= plannedReps : null,
+    lastVsEarlierPct: mean && last != null ? Math.round((last / mean - 1) * 1000) / 10 : null,
+  };
+}
+
+// Geplande resterende duurbelasting deze week voor de TSB-projectie. Alleen
+// fietsen en alleen nog niet uitgevoerde sessies (zelfde regel als de
+// projectie in /api/state/full). skipDate: die dag niet meetellen.
+function plannedRemainingLoads(weekPlan, fromISO, toISO, { skipDate = null } = {}) {
+  const out = {};
+  for (const [date, sessions] of Object.entries(weekPlan || {})) {
+    if (date < fromISO || date > toISO || date === skipDate) continue;
+    for (const s of (sessions || [])) {
+      if (s.type !== 'cycling') continue;
+      if (s.matchedActivityId || s.completionScore !== undefined) continue;
+      const tss = s.targetTSS || s.tss;
+      if (tss) out[date] = (out[date] || 0) + tss;
+    }
+  }
+  return out;
+}
+
+// Plaatsing van vandaag in week en plan: TSB aan het eind van de week met en
+// zonder de geplande rit van vandaag, de eerstvolgende beendag met het
+// fietsplafond op de eerstvolgende rit daarna, en de eerstvolgende
+// sleutelsessie (tempo of zwaarder) met het plafond op die dag.
+function todayPlacement(weekPlan, todayISO, { enduranceDailyETL = {}, legEvents = [], horizonDays = 7 } = {}) {
+  const t = new Date(todayISO + 'T12:00:00Z');
+  const sunday = _addDaysISO(todayISO, 6 - ((t.getUTCDay() + 6) % 7));
+  const withPlan = projectWeekEndTSB(enduranceDailyETL, plannedRemainingLoads(weekPlan, todayISO, sunday), sunday);
+  const todayRide = (weekPlan?.[todayISO] || []).some(s => s && s.type === 'cycling' && !s.matchedActivityId && s.completionScore === undefined && (s.targetTSS || s.tss));
+  const without = todayRide ? projectWeekEndTSB(enduranceDailyETL, plannedRemainingLoads(weekPlan, todayISO, sunday, { skipDate: todayISO }), sunday) : null;
+  const r1 = v => (v == null ? null : Math.round(v * 10) / 10);
+
+  const upcoming = [];
+  for (let i = 0; i <= horizonDays; i++) {
+    const date = _addDaysISO(todayISO, i);
+    (weekPlan?.[date] || []).forEach(s => { if (s && !s.missed && s.completionScore === undefined) upcoming.push({ date, dayOffset: i, s }); });
+  }
+  const ceilingOn = (date, s) => cyclingCeilingForDate(date, legEvents, s.timeOfDay || null);
+
+  // Beendag die nog een plafond geeft of nog komt, en de eerste rit erna. Een
+  // beendag van vóór vandaag telt alleen als hij die rit nog begrenst.
+  const rideAfter = ev => upcoming.find(u => u.s.type === 'cycling' && _wallMsForDate(u.date, u.s.timeOfDay || null) > ev.startMs);
+  const legsEv = (legEvents || []).find(e => {
+    if (e.date >= todayISO) return true;
+    const r = rideAfter(e);
+    return r && cyclingCeilingFromEvent(e, _wallMsForDate(r.date, r.s.timeOfDay || null)).maxZone < 5;
+  });
+  let legs = null;
+  if (legsEv) {
+    const ride = rideAfter(legsEv);
+    const c = ride ? ceilingOn(ride.date, ride.s) : null;
+    const k = ride ? plannedSessionKind(ride.s) : null;
+    legs = {
+      date: legsEv.date, dayOffset: Math.round((new Date(legsEv.date + 'T12:00:00Z') - t) / 864e5),
+      loadClass: legsEv.loadClass, executed: legsEv.source !== 'plan_estimate' && legsEv.source !== 'plan_default',
+      nextRide: ride ? {
+        date: ride.date, dayOffset: ride.dayOffset, kind: k?.label || null,
+        maxZone: c.maxZone < 5 ? c.maxZone : null,
+        conflict: c.maxZone < 5 && k?.rank != null && Math.floor(k.rank) > c.maxZone,
+      } : null,
+    };
+  }
+
+  const key = upcoming.find(u => u.dayOffset > 0 && (u.s.type === 'cycling' || u.s.type === 'running') && (plannedSessionKind(u.s)?.rank || 0) >= 3);
+  let keySession = null;
+  if (key) {
+    const k = plannedSessionKind(key.s);
+    const c = key.s.type === 'cycling' ? ceilingOn(key.date, key.s) : null;
+    keySession = {
+      date: key.date, dayOffset: key.dayOffset, kind: k.label,
+      maxZone: c && c.maxZone < 5 ? c.maxZone : null,
+      conflict: !!(c && c.maxZone < 5 && Math.floor(k.rank) > c.maxZone),
+    };
+  }
+  return {
+    weekEnd: sunday,
+    tsbWeekEnd: r1(withPlan),
+    tsbWeekEndWithoutToday: r1(without),
+    todayEffect: withPlan != null && without != null ? r1(withPlan - without) : null,
+    legs, keySession,
+  };
+}
+
+
 // HARDLOOP-PACEZONES — verankerd op drempelsnelheid
 // ────────────────────────────────────────────────────────────────────────────
 // Twee tabellen met verschillende rollen; nooit door elkaar gebruiken.
@@ -4331,6 +4492,7 @@ module.exports = {
   detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve, computeRideAnalysis,
   activityTrendContext, weekLoadSoFar, adjacentActivities,
   similarActivities, activityPlacement, intensityBand, workBoutSummary, INTENSITY_BANDS,
+  plannedSessionKind, previousPlannedSessionOfKind, boutExecution, plannedRemainingLoads, todayPlacement,
   THRESHOLD_PEAKS_VERSION, lthrFor, computeThresholdPeaks, suggestThresholds,
   computeSleepMetrics,
   computeAerobicEfficiencyTrend,
