@@ -19,4 +19,22 @@ function activityLoads(activities, settings) {
   return out;
 }
 
-module.exports = { activityLoads };
+// Krachtkolommen voor de feed (werksets, volume, RPE, beenbelasting): alleen engine-uitkomsten per workout
+// (computeWorkoutStrengthSummary en computeLegLoad), niets nieuw gerekend.
+function strengthRows(workouts, templatesById) {
+  const out = new Map();
+  for (const w of workouts || []) {
+    if (w?.id == null) continue;
+    const sum = engine.computeWorkoutStrengthSummary(w);
+    const leg = engine.computeLegLoad(w, templatesById || {});
+    out.set(w.id, {
+      workingSets: sum.workingSets,
+      tonnage: sum.tonnage,
+      avgRPE: sum.avgRPE,
+      legLoadClass: leg.countedSets > 0 ? leg.loadClass : null,
+    });
+  }
+  return out;
+}
+
+module.exports = { activityLoads, strengthRows };

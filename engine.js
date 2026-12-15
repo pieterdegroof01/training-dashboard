@@ -640,7 +640,8 @@ function computeWorkoutStrengthSummary(workout) {
     let bestE1rm = 0;
 
     (ex.sets || []).forEach(s => {
-      const sType = s.set_type || 'normal';
+      // Hevy levert het settype als `type` (warmup, normal, failure, dropset); set_type bestaat niet
+      const sType = s.type || s.set_type || 'normal';
       if (!WORKING_SET_TYPES.has(sType)) return;
 
       workingSets++;
@@ -3012,6 +3013,69 @@ function computeWorkoutMuscleVolume(workout, templatesById) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
+// KRACHTVOLUME PER SPIERGROEP — werksets van de lopende week
+// ────────────────────────────────────────────────────────────────────────────
+// Volume als aantal werksets per spiergroep, op de Hevy-spier van het
+// oefeningstemplate (niet op naam): primair telt 1, secundair 0,5, zoals
+// computeWorkoutMuscleVolume. Warming-ups tellen niet. Telt een oefening via
+// primaire én secundaire spier in dezelfde regio, dan geldt het hoogste gewicht.
+const MUSCLE_REGIONS = Object.freeze([
+  Object.freeze({ key: 'chest',     label: 'Borst',     muscles: ['chest'] }),
+  Object.freeze({ key: 'back',      label: 'Rug',       muscles: ['lats', 'upper_back', 'lower_back', 'traps'] }),
+  Object.freeze({ key: 'shoulders', label: 'Schouders', muscles: ['shoulders'] }),
+  Object.freeze({ key: 'arms',      label: 'Armen',     muscles: ['biceps', 'triceps', 'forearms'] }),
+  Object.freeze({ key: 'legs',      label: 'Benen',     muscles: ['quadriceps', 'hamstrings', 'glutes', 'calves', 'adductors', 'abductors'] }),
+  Object.freeze({ key: 'core',      label: 'Core',      muscles: ['abdominals', 'obliques'] }),
+]);
+
+function _amsterdamDate(msOrIso) {
+  const d = new Date(msOrIso);
+  if (isNaN(d)) return null;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: LEGS_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+function weeklyMuscleRegionVolume(workouts, templatesById = {}, nowMs = Date.now()) {
+  const today = _amsterdamDate(nowMs);
+  const t = new Date(today + 'T12:00:00Z');
+  const monday = new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 86400000).toISOString().slice(0, 10);
+  const regionOf = {};
+  MUSCLE_REGIONS.forEach(r => r.muscles.forEach(m => { regionOf[m] = r.key; }));
+  const acc = Object.fromEntries(MUSCLE_REGIONS.map(r => [r.key, { sets: 0, exercises: {} }]));
+  const unmapped = [];
+  let sessions = 0;
+  for (const w of (workouts || [])) {
+    const day = _amsterdamDate(w.start_time);
+    if (!day || day < monday || day > today) continue;
+    sessions++;
+    for (const ex of (w.exercises || [])) {
+      const setCount = (ex.sets || []).filter(st => WORKING_SET_TYPES.has(st.type)).length;
+      if (!setCount) continue;
+      const tpl = templatesById[ex.exercise_template_id];
+      const title = ex.title || tpl?.title || 'Oefening';
+      if (!tpl) { if (!unmapped.includes(title)) unmapped.push(title); continue; }
+      const weightByRegion = {};
+      const put = (m, wgt) => { const r = regionOf[m]; if (r) weightByRegion[r] = Math.max(weightByRegion[r] || 0, wgt); };
+      put(tpl.primary, PRIMARY_WEIGHT);
+      (Array.isArray(tpl.secondary) ? tpl.secondary : []).forEach(m => put(m, SECONDARY_WEIGHT));
+      for (const [r, wgt] of Object.entries(weightByRegion)) {
+        acc[r].sets += setCount * wgt;
+        const e = acc[r].exercises[title] || (acc[r].exercises[title] = { title, workingSets: 0, contribution: 0, role: wgt === PRIMARY_WEIGHT ? 'primary' : 'secondary' });
+        e.workingSets += setCount;
+        e.contribution += setCount * wgt;
+        if (wgt === PRIMARY_WEIGHT) e.role = 'primary';
+      }
+    }
+  }
+  return {
+    weekStart: monday, sessions, unmapped,
+    regions: MUSCLE_REGIONS.map(r => ({
+      key: r.key, label: r.label, sets: acc[r.key].sets,
+      exercises: Object.values(acc[r.key].exercises).sort((a, b) => b.contribution - a.contribution),
+    })),
+  };
+}
+
+// ────────────────────────────────────────────────────────────────────────────
 // HARDLOPEN — grade-adjustment en NGP (Minetti 2002)
 // ────────────────────────────────────────────────────────────────────────────
 
@@ -3943,7 +4007,7 @@ module.exports = {
   computeWbal,
   powerProfileLevel, POWER_PROFILE_MALE, POWER_PROFILE_CATEGORIES, classifyRiderType,
   ENDURANCE_TYPES, STRENGTH_TYPES,
-  computeWorkoutMuscleVolume, PRIMARY_WEIGHT, SECONDARY_WEIGHT,
+  computeWorkoutMuscleVolume, PRIMARY_WEIGHT, SECONDARY_WEIGHT, weeklyMuscleRegionVolume, MUSCLE_REGIONS,
   computeWorkoutStrengthSummary,
   gradeAdjustFactor, computeNGP,
   computeRunningLoad, computeRunningEF, computeRunningDecoupling,

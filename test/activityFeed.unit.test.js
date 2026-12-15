@@ -27,3 +27,21 @@ test('activityLoads slaat activiteiten zonder datum over', () => {
   const loads = activityLoads([{ id: 9, type: 'Ride', moving_time: 600 }], {});
   assert.strictEqual(loads.size, 0);
 });
+
+// Hevy levert het settype als `type`; warming-ups tellen niet als werkset.
+test('strengthRows: werksets zonder warming-up, beenbelasting alleen bij beenwerk', () => {
+  const { strengthRows } = require('../activityFeed');
+  const set = (type, kg, reps, rpe) => ({ type, weight_kg: kg, reps, rpe });
+  const push = { id: 'a', title: 'Push anterior', start_time: '2026-12-01T18:00:00Z', end_time: '2026-12-01T19:00:00Z',
+    exercises: [{ title: 'Bench Press (Barbell)', sets: [set('warmup', 40, 10), set('normal', 100, 5, 8), set('normal', 100, 5, 9)] }] };
+  const legs = { id: 'b', title: 'Legs', start_time: '2026-12-02T18:00:00Z',
+    exercises: [{ title: 'Squat (Barbell)', sets: [set('warmup', 60, 8), set('normal', 140, 5, 8), set('normal', 140, 5, 8), set('failure', 140, 4)] }] };
+  const rows = strengthRows([push, legs], {});
+  assert.strictEqual(rows.get('a').workingSets, 2);
+  assert.strictEqual(rows.get('a').tonnage, 1000);
+  assert.strictEqual(rows.get('a').avgRPE, 8.5);
+  assert.strictEqual(rows.get('a').legLoadClass, null);
+  assert.strictEqual(rows.get('b').workingSets, 3);
+  assert.ok(rows.get('b').legLoadClass);
+  assert.strictEqual(rows.get('b').legLoadClass, engine.computeLegLoad(legs, {}).loadClass);
+});
