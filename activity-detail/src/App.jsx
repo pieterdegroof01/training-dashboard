@@ -30,6 +30,7 @@ export default function App() {
   const [aiText, setAiText] = useState(null)
   const [aiLoading, setAiLoading] = useState(true)
   const [aiVerdict, setAiVerdict] = useState(null)
+  const [aiSections, setAiSections] = useState(null)
 
   const id = extractActivityId()
   const demo    = import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo')
@@ -49,7 +50,12 @@ export default function App() {
           const { demoExtras } = await import('./_demoExtras.js')
           setActivity(transformApiResponse({ ...demoNoPowerApi, ...demoExtras.nopower }))
           setAiVerdict('Lange duurrit in plaats van de geplande sweet spot')
-          setAiText('Een gemiddelde van 171W over 139 minuten zonder intervalblokken laat zien dat dit een lange, gelijkmatige duurrit was in plaats van de geplande sweet spot. Met een TSB van -16,8 vóór de rit duwt deze prikkel je verder in vermoeidheid. Houd de komende 48 uur de benen los met een rustdag of maximaal een uur onder zone 2.')
+          setAiSections([
+            { key: 'vergelijking', label: 'Vergelijking', text: 'Tegenover je drie vorige duurritten van vergelijkbare lengte lag je hartslag [[6 bpm]] hoger bij een vergelijkbare intensiteit.' },
+            { key: 'plaatsing', label: 'Plaatsing in je week', text: 'Morgen staat een beendag gepland en overmorgen de sweet spot die je vandaag oversloeg, dus de week schuift naar achteren.' },
+            { key: 'advies', label: 'Advies', text: 'Houd de beendag licht en rij de sweet spot pas als de benen weer fris voelen.' },
+          ])
+          setAiText('Tegenover je drie vorige duurritten van vergelijkbare lengte lag je hartslag 6 bpm hoger bij een vergelijkbare intensiteit.')
           setAiLoading(false)
         })
         .catch(e => setError(e.message))
@@ -104,12 +110,13 @@ export default function App() {
       .then(data => {
         if (data?.text) setAiText(data.text)
         if (data?.verdict) setAiVerdict(data.verdict)
+        if (Array.isArray(data?.sections)) setAiSections(data.sections)
       })
       .catch(() => {})
       .finally(() => setAiLoading(false))
   }, [id, activity?.id])
 
-  const activityWithAi = activity ? { ...activity, ai: aiText, aiVerdict, aiLoading } : null
+  const activityWithAi = activity ? { ...activity, ai: aiText, aiSections, aiVerdict, aiLoading } : null
 
   useEffect(() => {
     if (activity?.name) document.title = `${activity.name} · PeakForm`

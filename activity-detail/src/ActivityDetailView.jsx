@@ -167,7 +167,7 @@ export function ActivityDetailView({ activity, onBack, homeHref, layout = 'deskt
     </AdSection>
   )
 
-  const aiCard = <AdAiCard text={d.ai} loading={d.aiLoading} activityId={d.id} />
+  const aiCard = <AdAiCard text={d.ai} sections={d.aiSections} loading={d.aiLoading} activityId={d.id} />
 
   // ── Inklapbare details ─────────────────────────────────────────────────────
   const blocks = d.planned?.blocks?.length > 0 && d.zones && (

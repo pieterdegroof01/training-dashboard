@@ -3746,6 +3746,158 @@ function adjacentActivities(activity, activities) {
   };
 }
 
+// ── Coachcontext activiteitdetail (AI-blok: vergelijking, plaatsing, advies) ──
+// Vergelijkbare sessies: zelfde sport, ongeveer dezelfde duur en dezelfde
+// intensiteitsband. De band volgt uit de belasting per uur, omgerekend naar een
+// equivalente IF (TSS/u = IF² × 100, canon "Training Stress Score en FTP") en
+// ingedeeld op de zonegrenzen uit canon "Trainingszones" (onder 56% herstel, tot
+// 76% duur, tot 91% tempo en sweetspot, daarboven drempel en hoger). Die grenzen
+// op de IF van een hele sessie toepassen, en de toleranties (30% duur, 90 dagen,
+// drie sessies), zijn een eigen keuze voor vergelijkbaarheid, geen canonregel.
+const SIMILAR_WINDOW_DAYS = 90;
+const SIMILAR_MAX = 3;
+const SIMILAR_DURATION_TOLERANCE = 0.3;
+const INTENSITY_BANDS = Object.freeze([
+  Object.freeze({ key: 'herstel', label: 'herstel', maxIF: 0.56 }),
+  Object.freeze({ key: 'duur',    label: 'duur',    maxIF: 0.76 }),
+  Object.freeze({ key: 'tempo',   label: 'tempo en sweetspot', maxIF: 0.91 }),
+  Object.freeze({ key: 'drempel', label: 'drempel en hoger', maxIF: Infinity }),
+]);
+
+function _equivalentIF(activity, settings) {
+  const durH = (activity?.moving_time || 0) / 3600;
+  if (durH < 0.25) return null;
+  const etl = computeETLForActivity(activity, settings).etl;
+  if (!(etl > 0)) return null;
+  return Math.sqrt(etl / durH / 100);
+}
+function intensityBand(activity, settings) {
+  const ifEq = _equivalentIF(activity, settings);
+  if (ifEq == null) return null;
+  return INTENSITY_BANDS.find(b => ifEq < b.maxIF) || INTENSITY_BANDS[INTENSITY_BANDS.length - 1];
+}
+
+// Werkblokken samengevat: aantal, totale werktijd en duurgewogen vermogen/hartslag.
+function workBoutSummary(intervals) {
+  const bouts = intervals?.bouts || [];
+  if (!bouts.length) return null;
+  const tot = bouts.reduce((s, b) => s + (b.durS || 0), 0);
+  const wavg = key => {
+    const xs = bouts.filter(b => b[key] != null && b.durS > 0);
+    const d = xs.reduce((s, b) => s + b.durS, 0);
+    return d > 0 ? Math.round(xs.reduce((s, b) => s + b[key] * b.durS, 0) / d) : null;
+  };
+  return { basis: intervals.basis, count: bouts.length, workMin: Math.round(tot / 60), avgW: wavg('avgW'), avgHR: wavg('avgHR') };
+}
+
+// De laatste (max. drie) vergelijkbare sessies vóór deze activiteit, met de
+// verschillen ten opzichte van hun gemiddelde. boutsById: optionele
+// werkblok-samenvattingen (workBoutSummary) per activiteit-id, uit de streamcache.
+function similarActivities(activity, activities, settings, { boutsById = {}, currentBouts = null } = {}) {
+  if (!activity?.start_date) return null;
+  const isRide = _isRideType(activity.type), isRun = _isRunType(activity.type);
+  if (!isRide && !isRun) return null;
+  const band = intensityBand(activity, settings);
+  if (!band) return { band: null, sessions: [], delta: null };
+  const t0 = new Date(activity.start_date).getTime();
+  const dur = activity.moving_time || 0;
+  const r2 = v => (v == null ? null : Math.round(v * 100) / 100);
+  const sameKind = a => (isRide ? _isRideType(a.type) : _isRunType(a.type));
+  const efFn = isRide ? _rideEF : _runEF;
+
+  const sessions = (activities || [])
+    .filter(a => {
+      if (!a?.start_date || String(a.id) === String(activity.id) || !sameKind(a)) return false;
+      const t = new Date(a.start_date).getTime();
+      if (!(t < t0 && t >= t0 - SIMILAR_WINDOW_DAYS * 864e5)) return false;
+      if (Math.abs((a.moving_time || 0) - dur) > dur * SIMILAR_DURATION_TOLERANCE) return false;
+      return intensityBand(a, settings)?.key === band.key;
+    })
+    .sort((a, b) => new Date(b.start_date) - new Date(a.start_date))
+    .slice(0, SIMILAR_MAX)
+    .map(a => ({
+      id: String(a.id), date: a.start_date.split('T')[0], name: a.name || null,
+      durationMin: Math.round((a.moving_time || 0) / 60),
+      ifEq: r2(_equivalentIF(a, settings)),
+      ef: r2(efFn(a)),
+      avgHR: a.average_heartrate ? Math.round(a.average_heartrate) : null,
+      load: computeETLForActivity(a, settings).etl,
+      bouts: boutsById[String(a.id)] || null,
+    }));
+  if (!sessions.length) return { band: band.label, sessions, delta: null };
+
+  const mean = xs => (xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : null);
+  const efNow = efFn(activity);
+  const efPrior = mean(sessions.map(s => s.ef).filter(v => v != null));
+  const hrPrior = mean(sessions.map(s => s.avgHR).filter(v => v != null));
+  const ifPrior = mean(sessions.map(s => s.ifEq).filter(v => v != null));
+  const ifNow = _equivalentIF(activity, settings);
+  const lastWithBouts = sessions.find(s => s.bouts);
+  const delta = {
+    efPct: efNow != null && efPrior ? Math.round((efNow / efPrior - 1) * 1000) / 10 : null,
+    avgHRBpm: activity.average_heartrate && hrPrior ? Math.round(activity.average_heartrate - hrPrior) : null,
+    ifEq: ifNow != null && ifPrior != null ? r2(ifNow - ifPrior) : null,
+    bouts: currentBouts && lastWithBouts && currentBouts.basis === lastWithBouts.bouts.basis ? {
+      vs: lastWithBouts.date, basis: currentBouts.basis,
+      countNow: currentBouts.count, countThen: lastWithBouts.bouts.count,
+      workMinThen: lastWithBouts.bouts.workMin,
+      avgWDelta: currentBouts.avgW != null && lastWithBouts.bouts.avgW != null ? currentBouts.avgW - lastWithBouts.bouts.avgW : null,
+      avgHRDelta: currentBouts.avgHR != null && lastWithBouts.bouts.avgHR != null ? currentBouts.avgHR - lastWithBouts.bouts.avgHR : null,
+    } : null,
+  };
+  return { band: band.label, sessions, delta };
+}
+
+// Plaatsing van een activiteit in het weekplan: geplande sessies in de twee
+// dagen erna (met beendag-markering) en wat er van de geplande duurbelasting
+// van die week resteert. Alleen voor activiteiten van de afgelopen week; voor
+// oudere ritten zegt het huidige plan niets.
+function activityPlacement(activity, weekPlan = {}, { enduranceDailyETL = {}, activities = [], nowMs = Date.now() } = {}) {
+  if (!activity?.start_date) return null;
+  const t0 = new Date(activity.start_date).getTime();
+  if (nowMs - t0 > PLAN_LOOKAHEAD_DAYS * 864e5) return { recent: false };
+  const day = _amsterdamDate(activity.start_date) || activity.start_date.split('T')[0];
+  const addDays = (iso, n) => new Date(new Date(iso + 'T12:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
+  const end48 = addDays(day, 2);
+  const t = new Date(day + 'T12:00:00Z');
+  const monday = addDays(day, -((t.getUTCDay() + 6) % 7));
+  const sunday = addDays(monday, 6);
+  const isEndurance = s => s && (s.type === 'cycling' || s.type === 'running');
+  const sid = String(activity.id);
+
+  const next48 = [];
+  let plannedWeek = 0, hasWeekPlan = false, remainingSessions = 0, remainingPlanned = 0;
+  for (const [date, list] of Object.entries(weekPlan || {})) {
+    if (!Array.isArray(list)) continue;
+    for (const s of list) {
+      if (!s || s.missed) continue;
+      if (date >= monday && date <= sunday && isEndurance(s)) {
+        hasWeekPlan = true;
+        plannedWeek += Number(s.targetTSS) || 0;
+      }
+      if (String(s.matchedActivityId) === sid) continue;
+      if (date > day && date <= sunday && isEndurance(s)) { remainingSessions++; remainingPlanned += Number(s.targetTSS) || 0; }
+      if (date > day && date <= end48) {
+        next48.push({
+          date, dayOffset: date === addDays(day, 1) ? 1 : 2,
+          type: s.type, title: s.title || s.split || null, timeOfDay: s.timeOfDay || null,
+          targetTSS: isEndurance(s) ? (Number(s.targetTSS) || null) : null,
+          durationMin: Number(s.duration) || null, legs: isLegsSession(s),
+        });
+      }
+    }
+  }
+  next48.sort((a, b) => a.date.localeCompare(b.date) || String(a.timeOfDay || '').localeCompare(String(b.timeOfDay || '')));
+  const done = weekLoadSoFar(enduranceDailyETL, activity.start_date, activities);
+  return {
+    recent: true, next48,
+    week: hasWeekPlan ? {
+      plannedTSS: Math.round(plannedWeek), doneTSS: done?.etl ?? null,
+      remainingPlannedTSS: Math.round(remainingPlanned), remainingSessions,
+    } : null,
+  };
+}
+
 // HARDLOOP-PACEZONES — verankerd op drempelsnelheid
 // ────────────────────────────────────────────────────────────────────────────
 // Twee tabellen met verschillende rollen; nooit door elkaar gebruiken.
@@ -4161,6 +4313,7 @@ module.exports = {
   DEFAULT_HR_MAX, HR_ZONE_LTHR_BOUNDS, hrZoneBounds, hrZoneOf, computeRideHrZones,
   detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve, computeRideAnalysis,
   activityTrendContext, weekLoadSoFar, adjacentActivities,
+  similarActivities, activityPlacement, intensityBand, workBoutSummary, INTENSITY_BANDS,
   THRESHOLD_PEAKS_VERSION, lthrFor, computeThresholdPeaks, suggestThresholds,
   computeSleepMetrics,
   computeAerobicEfficiencyTrend,
