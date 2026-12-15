@@ -23,7 +23,7 @@ import { AdIntervals } from './components/AdIntervals.jsx'
 import { AdHrMeanMax } from './components/AdHrMeanMax.jsx'
 import s from './ActivityDetailView.module.css'
 
-export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme = 'light' }) {
+export function ActivityDetailView({ activity, onBack, homeHref, layout = 'desktop', theme = 'light' }) {
   const d = activity
   const vi = d.derived.find((x) => x.l === 'VI')?.v
   const isRun = d.kind === 'run'
@@ -70,6 +70,11 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
           <button type="button" className={s.mapBack} onClick={onBack} aria-label="Terug naar activiteiten">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
           </button>
+        )}
+        {isPhone && homeHref && (
+          <a href={homeHref} className={s.mapHome} aria-label="Naar Vandaag">
+            <img src="/assets/logo.svg" alt="" width="44" height="44" />
+          </a>
         )}
       </div>
       {!isPhone && <AdElevationStrip altitude={d.altitudeRaw} hoverT={hoverT} />}
@@ -210,7 +215,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
       <div className={s.phone}>
         {mapHero}
         <div className={`${s.sheet} ${mapHero ? s.sheetOverMap : ''}`}>
-          <AdHero activity={d} onBack={mapHero ? undefined : onBack} layout="phone" />
+          <AdHero activity={d} onBack={mapHero ? undefined : onBack} homeHref={mapHero ? undefined : homeHref} layout="phone" />
           <AdKeyMetrics activity={d} layout="phone" />
         </div>
         <div className={s.phoneFeed}>
@@ -235,7 +240,7 @@ export function ActivityDetailView({ activity, onBack, layout = 'desktop', theme
   return (
     <div className={s.desktop}>
       <div className={s.heroRow}>
-        <div className={s.heroText}><AdHero activity={d} onBack={onBack} layout="desktop" /></div>
+        <div className={s.heroText}><AdHero activity={d} onBack={onBack} homeHref={homeHref} layout="desktop" /></div>
         {mapHero && <div ref={heroMapRef} className={s.heroMap}>{mapHero}</div>}
       </div>
       <AdKeyMetrics activity={d} layout="desktop" />
