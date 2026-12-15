@@ -366,9 +366,13 @@ function vdDrawProf() {
   const ymax = Math.max(110, ...p.blocks.map(pctOf)) * 1.08;
   const y = v => top + ch - v / ymax * ch;
   let s = '', x = 0;
+  const tips = [];
   [50, 100].forEach(g => { s += '<line x1="0" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '" style="stroke:var(--divider)" stroke-dasharray="2 4"/>'; });
   p.blocks.forEach(b => {
     const w = (b.duration || 0) / total * W, v = pctOf(b), yt = y(v), r = Math.min(5, Math.max(0, w / 2 - 1.5));
+    if (w > 0) tips.push({ x: x + w / 2, w, title: b.duration + ' min' + (b.zone ? ', ' + b.zone : ''),
+      rows: [b.wattMin ? { label: 'Vermogen', value: b.wattMin + ' tot ' + b.wattMax + ' W', color: '--z' + Math.max(1, Math.min(5, _zoneIdx(b.zone) + 1)) } : null,
+             b.label || b.name ? { label: 'Blok', value: b.label || b.name } : null] });
     const zi = Math.max(1, Math.min(5, _zoneIdx(b.zone) + 1));
     const x0 = x + 1.5, x1 = x + w - 1.5;
     if (x1 > x0) s += '<path d="M' + x0 + ',' + (top + ch) + 'V' + (yt + r) + 'Q' + x0 + ',' + yt + ' ' + (x0 + r) + ',' + yt + 'H' + (x1 - r) + 'Q' + x1 + ',' + yt + ' ' + x1 + ',' + (yt + r) + 'V' + (top + ch) + 'Z" style="fill:var(--z' + zi + ')" opacity="' + (b.work && zi >= 3 ? 1 : 0.45) + '"><title>' +
@@ -386,6 +390,7 @@ function vdDrawProf() {
   }
   s += '<text x="' + W + '" y="' + (H - 4) + '" text-anchor="end">' + total + '′</text>';
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H); svg.innerHTML = s;
+  if (window.PFChartTip) PFChartTip.attach(svg, { y0: top - 4, y1: top + ch, points: tips });
 }
 
 // KPI's, belasting en de weekstrook delen één engine-reeks
@@ -478,6 +483,11 @@ function vdDrawLoad() {
     s += '<text x="' + X(idx) + '" y="' + (H - 4) + '" text-anchor="' + (i === 0 ? 'start' : last ? 'end' : 'middle') + '"' + (last ? ' style="fill:var(--text);font-weight:700"' : '') + '>' + (last ? 'nu' : dd + ' ' + PL_MON[mm - 1]) + '</text>';
   }
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H); svg.innerHTML = s;
+  if (window.PFChartTip) PFChartTip.attach(svg, { y0: 0, y1: h1 + gap + h2, points: series.map((p, i) => ({ x: X(i), title: _plDate(p.date, true), rows: [
+    { label: 'Fitness (CTL)', value: vdNl(p.ctl, 1), color: '--accent', y: y1(p.ctl) },
+    { label: 'Vermoeidheid (ATL)', value: vdNl(p.atl, 1), color: '--chart-hr', y: y1(p.atl) },
+    { label: 'Vorm (TSB)', value: vdNl(p.tsb, 1), color: '--green', y: y2(p.tsb) },
+  ] })) });
 }
 
 function vdRenderDays(loadOf, monday, t) {
@@ -534,6 +544,13 @@ function vdRenderSleep(s) {
     });
     s += '<line x1="0" x2="' + W + '" y1="' + y(need) + '" y2="' + y(need) + '" style="stroke:var(--text)" opacity=".4" stroke-dasharray="4 4"/><text x="' + W + '" y="' + (y(need) - 5) + '" text-anchor="end">behoefte ' + vdNl(need, need % 1 ? 1 : 0) + ' u</text>';
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H); svg.innerHTML = s;
+    if (window.PFChartTip) PFChartTip.attach(svg, { slot, y0: top - 4, y1: top + ch, points: nights.map((n, i) => {
+      const has = n && n.hours != null;
+      return { x: i * slot + slot / 2, title: vdDayLbl(_shiftISO(_todayISO(), i - 6)), rows: [
+        { label: 'Slaap', value: has ? vdNl(n.hours, 1) + ' u' : 'niet gelogd', color: has ? (n.hours < need - 1 ? '--warn-ink' : '--accent') : null },
+        has && n.quality ? { label: 'Kwaliteit', value: n.quality + '/5' } : null,
+      ], note: 'Behoefte ' + vdNl(need, need % 1 ? 1 : 0) + ' u' };
+    }) });
   };
   draw();
   if (!_vd.sleepObs) { _vd.sleepObs = new ResizeObserver(() => { const sv = document.getElementById('vdSleepChart'); if (sv && sv._draw) sv._draw(); }); _vd.sleepObs.observe(el); }
@@ -1226,6 +1243,17 @@ function drawPlanningChart(svg) {
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   svg.setAttribute('height', H);
   svg.innerHTML = s;
+  // Grafiek-tooltip: per week de waarden zoals planner/engine ze leveren
+  if (window.PFChartTip) PFChartTip.attach(svg, { slot, y0: top - 4, y1: top + ch, points: all.map((a, i) => {
+    const rows = [];
+    if (a.past) rows.push({ label: 'Gereden', value: a.v + ' TSS', color: '--chart-alt' });
+    else {
+      rows.push({ label: 'Doel', value: a.v + ' TSS', color: PL_PHASE[a.p][1] });
+      if (i === ti && d.load.current.tss > 0) rows.push({ label: 'Gereden tot nu', value: d.load.current.tss + ' TSS', color: '--text' });
+    }
+    return { x: x(i) + bw / 2, title: 'Week van ' + _plDate(a.w, true), rows,
+      note: a.past ? null : PL_PHASE[a.p][0] + (a.dl ? ', herstelweek' : '') };
+  }) });
 }
 function _plAddDays(iso, n) { return new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
 
@@ -1515,6 +1543,13 @@ function _wkDrawChart(svg) {
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   svg.setAttribute('height', H);
   svg.innerHTML = s;
+  if (window.PFChartTip) PFChartTip.attach(svg, { slot, y0: top - 4, y1: top + ch, points: days.map((x, i) => ({
+    x: left + i * slot + slot / 2, title: _plDate(dates[i], true) + (dates[i] === t ? ' (vandaag)' : ''),
+    rows: [
+      { label: 'Gepland', value: x.p ? x.p + ' TSS' : '–', color: x.p ? '--accent2' : null },
+      { label: 'Gedaan', value: x.d ? x.d + ' TSS' : '–', color: x.d ? '--accent2' : null },
+      x.st ? { label: 'Kracht', value: x.st + ' ETL', color: '--chart-cad' } : null,
+    ] })) });
 }
 
 // Beschikbaarheid invullen staat hier tot hij naar Planning verhuist; zelfde
@@ -2417,6 +2452,11 @@ function nuDrawChart(svg) {
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + (H + 8));
   svg.setAttribute('height', H + 8);
   svg.innerHTML = s;
+  if (window.PFChartTip) PFChartTip.attach(svg, { slot, y0: top - 6, y1: top + laneH * 2 + gapL + 2, points: DATA.map((r, i) => {
+    const d = nuDt(r.date);
+    return { x: left + i * slot + slot / 2, title: d.wd + ' ' + d.d + ' ' + d.m,
+      rows: lanes.map(L => ({ label: L.lbl, value: r[L.k] ? L.fmt(r[L.k]) : 'niet gelogd', color: r[L.k] ? L.col : null })) };
+  }) });
 }
 
 // Na elke wijziging: dag, overzicht en recent opnieuw, en de rest van de site
@@ -3029,6 +3069,18 @@ function drawCoachChart(svg) {
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   svg.setAttribute('height', H);
   svg.innerHTML = s;
+  if (window.PFChartTip) {
+    const weeks = past.map((p, i) => ({ x: x(i) + bw / 2, title: 'Week van ' + _plDate(p.week_start, true),
+      rows: [{ label: 'Gereden', value: p.tss + ' TSS', color: '--chart-alt' }] }));
+    weeks.push({ x: x(ti) + bw / 2, title: 'Deze week', rows: [{ label: 'Gereden tot nu', value: cur.tss + ' TSS', color: '--text' }] });
+    const band = (d.optimalIsDefault ? 'Standaardband ' : 'Jouw optimum ') + opt.min + ' tot ' + opt.max;
+    const days = ser.map((p, i) => ({ x: lx(i), title: _plDate(p.date, true),
+      rows: [{ label: 'Vorm (TSB)', value: _coNum(p.tsb), color: '--accent', y: p.tsb == null ? null : ly(p.tsb) }], note: band }));
+    PFChartTip.attach(svg, { lanes: [
+      { y0: top, y1: top + barH, slot, points: weeks },
+      { y0: lt, y1: lt + laneH, maxDist: Math.max(8, (W - left - right) / Math.max(1, ser.length - 1)), points: days },
+    ] });
+  }
 }
 
 // ── Tabs ──────────────────────────────────────────────────────────────────────
@@ -3654,6 +3706,14 @@ function drawActivityChart(svg) {
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   svg.setAttribute('height', H);
   svg.innerHTML = s;
+  if (window.PFChartTip) PFChartTip.attach(svg, { slot, y0: top, y1: top + ch, points: d.map((w, i) => ({
+    x: x(i) + bw / 2, title: 'Week van ' + _acDayMon(w.mon) + (i === n - 1 ? ' (lopend)' : ''),
+    rows: [
+      { label: 'Fiets', value: fmtH(w.bike), color: AC_SPORT.bike[1] },
+      { label: 'Kracht', value: fmtH(w.gym), color: AC_SPORT.gym[1] },
+      { label: 'Lopen', value: fmtH(w.run), color: AC_SPORT.run[1] },
+      w.load != null ? { label: 'Belasting', value: w.load + ' TSS', color: '--text', y: yl(w.load) } : null,
+    ] })) });
 }
 function _acJumpToWeek(key) {
   const ageDays = (Date.now() - new Date(key + 'T00:00:00').getTime()) / 86400000;
@@ -4077,8 +4137,13 @@ function _vgMonths(f, xr) {
   });
   return s;
 }
-function _vgFinish(svg, f, s) { svg.setAttribute('viewBox', '0 0 ' + f.W + ' ' + f.H); svg.setAttribute('height', f.H); svg.innerHTML = s; }
+// tip: optionele grafiek-tooltip ({ points, slot, ... }, zie pf-charttip.js)
+function _vgFinish(svg, f, s, tip) {
+  svg.setAttribute('viewBox', '0 0 ' + f.W + ' ' + f.H); svg.setAttribute('height', f.H); svg.innerHTML = s;
+  if (window.PFChartTip) PFChartTip.attach(svg, tip ? Object.assign({ y0: f.top, y1: f.top + f.ch }, tip) : { points: [] });
+}
 function _vgEmpty(svg, txt, H = 120) {
+  if (window.PFChartTip) PFChartTip.attach(svg, { points: [] });
   const W = svg.clientWidth || 300;
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
   svg.innerHTML = '<text x="' + W / 2 + '" y="' + H / 2 + '" text-anchor="middle" style="font-size:13px;fill:var(--muted)">' + _plEsc(txt) + '</text>';
@@ -4122,7 +4187,10 @@ function _vgStacked(svg, rows, H, unit) {
     const dt = new Date(r.t), m = dt.getUTCMonth();
     if (m !== lastM && dt.getUTCDate() <= 7) { lastM = m; s += '<text x="' + (f.left + i * slot + 2).toFixed(1) + '" y="' + (H - 4) + '">' + PL_MON[m] + '</text>'; }
   });
-  _vgFinish(svg, f, s);
+  _vgFinish(svg, f, s, { slot, points: rows.map((r, i) => ({ x: f.left + i * slot + slot / 2, title: r.tipTitle,
+    rows: [r.tipTotal ? { label: 'Totaal', value: r.tipTotal } : null]
+      .concat(r.parts.filter(p => p[0] > 0).map(p => ({ label: p[2], value: unit ? unit(p[0]) : String(p[0]), color: p[1] }))),
+    note: r.tipNote })) });
 }
 
 // ── Segment Fiets ──
@@ -4213,7 +4281,14 @@ function _vgChartFtp(svg, ser) {
   });
   s += _vgEndDot(P[P.length - 1][0], P[P.length - 1][1], '--accent');
   s += _vgMonths(f, xr);
-  _vgFinish(svg, f, s);
+  const Cv = C.filter(c => c.cp != null);
+  _vgFinish(svg, f, s, { points: F.map((p, i) => {
+    const c = _vgAt(Cv, p.t, 7);
+    return { x: P[i][0], title: _plDate(p.date, true), rows: [
+      { label: 'FTP', value: p.ftp + ' W' + (p.wkg != null ? ' · ' + _vgNl(p.wkg, 2) + ' W/kg' : ''), color: '--accent', y: P[i][1] },
+      c ? { label: 'Critical power', value: Math.round(c.cp) + ' W' + (c.wPrime != null ? ' · W′ ' + _vgNl(c.wPrime / 1000, 1) + ' kJ' : ''), color: '--chart-speed', y: f.y(c.cp) } : null,
+    ], note: p.activityName ? 'Bepalende rit: ' + p.activityName : null };
+  }) });
 }
 
 function _vgChartMmp(svg, d) {
@@ -4239,7 +4314,14 @@ function _vgChartMmp(svg, d) {
     s += _vgHit(f.x(L(main.dur)), f.y(main.watts), r ? '--accent' : '--subtle', t, r?.activityId ? "navigateToActivity('" + _plEsc(r.activityId) + "')" : null);
   });
   [[5, '5s'], [60, '1m'], [300, '5m'], [1200, '20m'], [3600, '60m']].forEach(([du, l]) => { s += '<text x="' + f.x(L(du)).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + l + '</text>'; });
-  _vgFinish(svg, f, s);
+  const base = R.length ? R : Pv;
+  _vgFinish(svg, f, s, { points: base.map(b => {
+    const r = R.find(q => q.dur === b.dur), p = Pv.find(q => q.dur === b.dur);
+    return { x: f.x(L(b.dur)), title: formatDur(b.dur), rows: [
+      { label: 'Laatste 30 dagen', value: r ? r.watts + ' W' : '–', color: '--accent', y: r ? f.y(r.watts) : null },
+      { label: '31 tot 90 dagen', value: p ? p.watts + ' W' : '–', color: '--subtle', y: p ? f.y(p.watts) : null },
+    ], note: r?.name ? r.name + (r.date ? ', ' + _plDate(r.date.slice(0, 10)) : '') : null };
+  }) });
 }
 
 function _vgChartEf(svg) {
@@ -4253,7 +4335,10 @@ function _vgChartEf(svg) {
   ps.forEach(p => { s += '<circle cx="' + f.x(p.t).toFixed(1) + '" cy="' + f.y(p.ei).toFixed(1) + '" r="3" style="fill:var(--subtle)"><title>' + _plEsc(_plDate(p.date) + ': ' + _vgNl(p.ei, 2) + ' W/bpm' + (p.name ? ' · ' + p.name : '')) + '</title></circle>'; });
   s += '<path d="' + _vgPath(ps.map(p => [f.x(p.t), f.y(p.rollingEI)])) + '" fill="none" style="stroke:var(--accent)" stroke-width="2.2"/>';
   s += _vgMonths(f, xr);
-  _vgFinish(svg, f, s);
+  _vgFinish(svg, f, s, { points: ps.map(p => ({ x: f.x(p.t), title: _plDate(p.date, true), rows: [
+    { label: 'Rit', value: _vgNl(p.ei, 2) + ' W/bpm', color: '--subtle', y: f.y(p.ei) },
+    { label: '28-daags gemiddelde', value: _vgNl(p.rollingEI, 2) + ' W/bpm', color: '--accent', y: f.y(p.rollingEI) },
+  ], note: p.name || null })) });
 }
 
 function _vgChartWtSpark(svg, cd) {
@@ -4270,6 +4355,8 @@ function _vgChartWtSpark(svg, cd) {
   const l = ws[ws.length - 1];
   s += _vgEndDot(x(l.t), y(l.kg), '--accent');
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H); svg.innerHTML = s;
+  if (window.PFChartTip) PFChartTip.attach(svg, { points: ws.map(p => ({ x: x(p.t), title: _plDate(p.date, true),
+    rows: [{ label: 'Gewicht', value: _vgNl(p.kg, 1) + ' kg', color: '--accent', y: y(p.kg) }] })) });
 }
 
 // ── Segment Kracht ──
@@ -4288,8 +4375,9 @@ async function _vgKracht() {
   VG.charts.tonnage = svg => _vgStacked(svg, (d.muscleSeries || []).map(w => {
     const parts = VG_MUSCLE.map(([k, l, c]) => [w[k] || 0, c, l]);
     const tot = parts.reduce((a, p) => a + p[0], 0);
-    return { t: _vgMs(w.week), parts, title: 'Week van ' + _plDate(w.week) + ': ' + _vgThousands(tot) + ' kg' + parts.filter(p => p[0]).map(p => ' · ' + p[2] + ' ' + _vgThousands(p[0])).join('') };
-  }), 200);
+    return { t: _vgMs(w.week), parts, title: 'Week van ' + _plDate(w.week) + ': ' + _vgThousands(tot) + ' kg' + parts.filter(p => p[0]).map(p => ' · ' + p[2] + ' ' + _vgThousands(p[0])).join(''),
+      tipTitle: 'Week van ' + _plDate(w.week, true), tipTotal: _vgThousands(tot) + ' kg' };
+  }), 200, v => _vgThousands(v) + ' kg');
   document.getElementById('vgTonLegend').innerHTML = VG_MUSCLE.map(([, l, c]) => '<span><i style="background:var(' + c + ')"></i>' + l + '</span>').join('');
   const near = (d.e1rmSeries || []).filter(l => !l.enough && l.sessions.length);
   document.getElementById('vgE1rmNote').textContent = near.length
@@ -4353,7 +4441,11 @@ function _vgChartE1rm(svg, lifts) {
     s += _vgEndDot(P[P.length - 1][0], P[P.length - 1][1], col);
   });
   s += _vgMonths(f, xr);
-  _vgFinish(svg, f, s);
+  const dates = [...new Set(vis.flatMap(o => o.l.sessions.map(se => se.date)))].sort();
+  _vgFinish(svg, f, s, { points: dates.map(dt => ({ x: f.x(_vgMs(dt)), title: _plDate(dt, true),
+    rows: vis.map(({ l, i }) => { const se = l.sessions.find(q => q.date === dt);
+      return se ? { label: l.exercise, value: _vgNl(Math.round(se.e1rm)) + ' kg', color: VG_LIFT_COLS[i % VG_LIFT_COLS.length], y: f.y(se.e1rm) } : null; }),
+    note: 'Geschatte 1RM' })) });
 }
 
 // ── Segment Belasting ──
@@ -4386,8 +4478,9 @@ async function _vgBelasting() {
   VG.charts.pmc = svg => _vgChartPmc(svg, ser.load);
   VG.charts.volweek = svg => _vgStacked(svg, (cd?.weeklyVolume || []).slice(-26).map(w => {
     const parts = VG_DISC.map(([, k, l, c]) => [w[k] || 0, c, l]);
-    return { t: _vgMs(w.week), parts, title: 'Week van ' + _plDate(w.week) + ': ' + _vgNl(w.hours, 1) + ' u, ' + w.sessions + ' sessies' + parts.filter(p => p[0]).map(p => ' · ' + p[2] + ' ' + _vgNl(p[0], 1) + ' u').join('') };
-  }), 200);
+    return { t: _vgMs(w.week), parts, title: 'Week van ' + _plDate(w.week) + ': ' + _vgNl(w.hours, 1) + ' u, ' + w.sessions + ' sessies' + parts.filter(p => p[0]).map(p => ' · ' + p[2] + ' ' + _vgNl(p[0], 1) + ' u').join(''),
+      tipTitle: 'Week van ' + _plDate(w.week, true), tipTotal: _vgNl(w.hours, 1) + ' u', tipNote: w.sessions + (w.sessions === 1 ? ' sessie' : ' sessies') };
+  }), 200, v => _vgNl(v, 1) + ' u');
   _vgVolMonth(hs);
   vgSetVolView(VG.vol);
   _vgDraw('pmc');
@@ -4438,7 +4531,11 @@ function _vgChartPmc(svg, load) {
   });
   s += _vgEndDot(C[C.length - 1][0], C[C.length - 1][1], '--accent');
   s += _vgMonths(f, xr);
-  _vgFinish(svg, f, s);
+  _vgFinish(svg, f, s, { points: L.map((p, i) => ({ x: C[i][0], title: _plDate(p.date, true), rows: [
+    { label: 'Fitheid (CTL)', value: _vgNl(p.ctl, 1), color: '--accent', y: C[i][1] },
+    { label: 'Vermoeidheid (ATL)', value: _vgNl(p.atl, 1), color: '--chart-hr', y: A[i][1] },
+    { label: 'Vorm (TSB)', value: _vgNl(p.tsb, 1) },
+  ] })) });
 }
 
 // ── Segment Lichaam ──
@@ -4489,7 +4586,8 @@ function _vgChartWeight(svg, ws) {
   W.forEach((p, i) => { if (i % step === 0 || i === W.length - 1) s += _vgHit(P[i][0], P[i][1], '--accent', _plDate(p.date, true) + ': ' + _vgNl(p.kg, 1) + ' kg'); });
   s += _vgEndDot(P[P.length - 1][0], P[P.length - 1][1], '--accent');
   s += _vgMonths(f, xr);
-  _vgFinish(svg, f, s);
+  _vgFinish(svg, f, s, { points: W.map((p, i) => ({ x: P[i][0], title: _plDate(p.date, true),
+    rows: [{ label: 'Gewicht', value: _vgNl(p.kg, 1) + ' kg', color: '--accent', y: P[i][1] }] })) });
 }
 
 function _vgChartSleep(svg, ss) {
@@ -4504,13 +4602,22 @@ function _vgChartSleep(svg, ss) {
     const x0 = f.x(p.t) - bw / 2;
     s += '<path d="' + _vgBar(x0, bw, f.y(p.hours), f.y(0), 2) + '" style="fill:var(--accent)" opacity=".28"><title>' + _plEsc(_plDate(p.date) + ': ' + _vgNl(p.hours, 1) + ' u') + '</title></path>';
   });
-  const roll = ss.map((p, i) => {
+  const avg7 = ss.map(p => {
     const w = ss.filter(q => q.t <= p.t && q.t > p.t - 7 * VG_DAY && q.hours != null).map(q => q.hours);
-    return [f.x(p.t), w.length ? f.y(w.reduce((a, b) => a + b, 0) / w.length) : null];
+    return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null;
   });
+  const roll = ss.map((p, i) => [f.x(p.t), avg7[i] != null ? f.y(avg7[i]) : null]);
   s += '<path d="' + _vgPath(roll) + '" fill="none" style="stroke:var(--accent)" stroke-width="2.2"/>';
   s += _vgMonths(f, [start, end]);
-  _vgFinish(svg, f, s);
+  const pts = [];
+  ss.forEach((p, i) => {
+    if (p.t < start - VG_DAY) return;
+    pts.push({ x: f.x(p.t), title: _plDate(p.date, true), rows: [
+      { label: 'Slaap', value: p.hours != null ? _vgNl(p.hours, 1) + ' u' : 'niet gelogd', color: p.hours != null ? '--accent' : null },
+      roll[i][1] != null ? { label: 'Gemiddelde 7 nachten', value: _vgNl(avg7[i], 1) + ' u', color: '--accent', y: roll[i][1] } : null,
+    ] });
+  });
+  _vgFinish(svg, f, s, { slot, points: pts });
 }
 
 async function runMmpBatch() {

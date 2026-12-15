@@ -6,7 +6,9 @@
 // Reconstitution:   W'(t) = W'(t-1) + [W'0 − W'(t-1)] · (1 − e^(−dt/τ_w))
 //                   τ_w = 546 · e^(−0.01·(CP−P(t))) + 316     (Skiba 2015)
 
+import { useRef } from 'react'
 import s from './AdWbal.module.css'
+import { useChartTip } from './chartTip.js'
 
 export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h = 140 }) {
   const { cp, wPrime, wPrimeSE, source, series: wbalSeries } = wbalData
@@ -45,6 +47,15 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
   const aboveCP = maxPower > cp
 
   const xLabels = xLabelsProp || ['0', '30m', '1u', '1u30', '2u']
+  const svgRef = useRef(null)
+  const tipStep = Math.max(1, Math.ceil(series.length / 600))
+  const clock = (t) => { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = Math.round(t % 60); return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}` }
+  const tipPoints = []
+  for (let i = 0; i < pts.length; i += tipStep) {
+    tipPoints.push({ x: pts[i][0], title: wbalSeries[i].t != null ? clock(wbalSeries[i].t) : null,
+      rows: [{ label: "W'bal", value: `${(series[i] / 1000).toFixed(1)} kJ`, color: '--accent', y: pts[i][1] }] })
+  }
+  useChartTip(svgRef, { points: tipPoints, y0: pad.t, y1: pad.t + ch })
 
   return (
     <div>
@@ -64,6 +75,7 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
       </div>
 
       <svg
+        ref={svgRef}
         width="100%"
         viewBox={`0 0 ${w} ${h}`}
         className={s.svg}

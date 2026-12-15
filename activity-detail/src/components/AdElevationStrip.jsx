@@ -1,7 +1,21 @@
+import { useRef } from 'react'
+import { useChartTip } from './chartTip.js'
+
 // Hoogteprofiel onder de kaart, gesynchroniseerd met de hoverpositie van de
 // grafiek. Alleen tekenwerk: de waarden komen uit altitudeTimeline.
 export function AdElevationStrip({ altitude, hoverT, height = 56 }) {
-  if (!altitude || altitude.length < 2) return null
+  const svgRef = useRef(null)
+  const ok = altitude && altitude.length >= 2
+  const tEnd = ok ? (altitude[altitude.length - 1].t || 1) : 1
+  const tipStep = ok ? Math.max(1, Math.ceil(altitude.length / 500)) : 1
+  const clock = (t) => { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = Math.round(t % 60); return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}` }
+  const tipPoints = []
+  if (ok) for (let i = 0; i < altitude.length; i += tipStep) {
+    const p = altitude[i]
+    tipPoints.push({ x: (p.t / tEnd) * 1000, title: clock(p.t), rows: [{ label: 'Hoogte', value: `${Math.round(p.alt)} m`, color: '--accent' }] })
+  }
+  useChartTip(svgRef, { points: tipPoints, maxDist: 1000 })
+  if (!ok) return null
   const W = 1000
   const tMax = altitude[altitude.length - 1].t || 1
   const vals = altitude.map((p) => p.alt)
@@ -23,7 +37,7 @@ export function AdElevationStrip({ altitude, hoverT, height = 56 }) {
         <span className="pf-label">Hoogteprofiel</span>
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{Math.round(lo)} tot {Math.round(hi)} m</span>
       </div>
-      <svg width="100%" height={height} viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" role="img" aria-label={`Hoogteprofiel van ${Math.round(lo)} tot ${Math.round(hi)} meter`}>
+      <svg ref={svgRef} width="100%" height={height} viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" role="img" aria-label={`Hoogteprofiel van ${Math.round(lo)} tot ${Math.round(hi)} meter`}>
         <path d={area} fill="var(--accent-soft)" />
         <path d={line} fill="none" stroke="var(--accent)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
         {hx != null && <line x1={hx} x2={hx} y1="0" y2={height} stroke="var(--text)" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
