@@ -3028,7 +3028,7 @@ module.exports = {
   classifySessionFromHR,
   computeHrTSS,
   strengthContextForActivity,
-  HR_ZONE_LTHR_BOUNDS, hrZoneBounds, hrZoneOf, computeRideHrZones,
+  DEFAULT_HR_MAX, HR_ZONE_LTHR_BOUNDS, hrZoneBounds, hrZoneOf, computeRideHrZones,
   detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve,
   activityTrendContext, weekLoadSoFar, adjacentActivities,
   suggestLTHR,

@@ -3211,6 +3211,14 @@ app.get('/api/state/full', async (req, res) => {
       hasETLData: (Object.keys(enduranceDailyETL).length + Object.keys(strengthDailyETL).length) > 0,
       calibration: data.calibration || { factor: 1.0, count: 0, reliable: false },
       alertThresholds: settings.alerts || {},
+      // Drempels voor de Instellingen-tab: hartslagzonegrenzen (bpm) op LTHR per
+      // sport en de max hartslag waarmee de engine terugvalt. De frontend rekent
+      // ze niet zelf uit.
+      thresholds: {
+        hrZoneBounds: { ride: engine.hrZoneBounds(settings.lthr, 'ride'), run: engine.hrZoneBounds(settings.lthr, 'run') },
+        hrMax: settings.hrMax || engine.DEFAULT_HR_MAX,
+        hrMaxIsDefault: !settings.hrMax,
+      },
       sleepData: sleepData14
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
