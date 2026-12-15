@@ -2215,13 +2215,21 @@ function _coProposalHtml(m) {
     return '<div class="co-adj"><span class="co-adj-d">' + d + '</span><div>' + line + (w.reden ? '<small>' + _plEsc(w.reden) + '</small>' : '') + '</div></div>';
   }).join('');
   let foot;
+  const busy = _coChat.deciding === m.id;
+  const err = _coChat.propErr && _coChat.propErr.id === m.id
+    ? '<small class="co-err" role="alert">' + _plEsc(_coChat.propErr.text) + '</small>' : '';
   if (p.status === 'open') {
     foot = '<div class="co-prop-acts">' +
-      '<button type="button" class="pf-btn-soft pf-btn-soft--primary" disabled aria-describedby="coPropNote' + m.id + '">Toepassen</button>' +
-      '<button type="button" class="pf-btn-soft" onclick="decideCoachProposal(' + m.id + ',\'afwijzen\')">Niet doen</button></div>' +
-      '<small id="coPropNote' + m.id + '">Toepassen vanuit het gesprek komt in de volgende stap; dan rekent de planner je week opnieuw door. Tot die tijd pas je dit aan in Week.</small>';
+      '<button type="button" class="pf-btn-soft pf-btn-soft--primary"' + (busy ? ' disabled' : '') + ' onclick="decideCoachProposal(' + m.id + ',\'toepassen\')">' + (busy ? 'Bezig…' : 'Toepassen') + '</button>' +
+      '<button type="button" class="pf-btn-soft"' + (busy ? ' disabled' : '') + ' onclick="decideCoachProposal(' + m.id + ',\'afwijzen\')">Niet doen</button></div>' +
+      '<small>Bij Toepassen bouwt de planner de sessies opnieuw op, met het fietsplafond rond je beentraining. Vaste sessies blijven staan.</small>' + err;
+  } else if (p.status === 'toegepast') {
+    const notes = (p.toepassing?.notities || []).map(n => '<small>' + _plEsc(n) + '</small>').join('');
+    foot = '<div class="co-prop-acts"><span class="pf-chip pf-chip--sm pf-chip--ok">Toegepast</span>' +
+      (p.toepassing ? '<button type="button" class="pf-btn-text"' + (busy ? ' disabled' : '') + ' onclick="decideCoachProposal(' + m.id + ',\'ongedaan\')">Ongedaan maken</button>' : '') +
+      '</div>' + notes + err;
   } else {
-    foot = '<span class="pf-chip pf-chip--sm' + (p.status === 'toegepast' ? ' pf-chip--ok' : '') + '">' + (p.status === 'toegepast' ? 'Toegepast' : 'Niet gedaan') + '</span>';
+    foot = '<span class="pf-chip pf-chip--sm">' + (p.status === 'teruggedraaid' ? 'Ongedaan gemaakt' : 'Niet gedaan') + '</span>';
   }
   return '<div class="co-prop' + (p.status !== 'open' ? ' is-closed' : '') + '">' +
     '<div class="co-prop-h"><b>Voorstel voor je schema</b><span class="pf-chip pf-chip--sm pf-chip--info">' + n + (n === 1 ? ' wijziging' : ' wijzigingen') + '</span></div>' +
@@ -2314,14 +2322,28 @@ async function sendCoachMessage(ev, preset) {
 }
 
 async function decideCoachProposal(id, besluit) {
+  if (_coChat.deciding) return;
+  _coChat.deciding = id; _coChat.propErr = null;
+  renderCoachChat();
   try {
     const r = await api('/api/coach/proposal/' + id, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ besluit }),
     });
     if (r.message) _coChat.messages = _coChat.messages.map(m => m.id === id ? r.message : m);
     _coChat.error = null;
+    if (r.weekPlan && S.data) {
+      // Week, Planning en Vandaag lezen S.data en de engine-staat: meteen verversen.
+      S.data.weekPlan = r.weekPlan;
+      if (r.cyclingCeilings) S.data.cyclingCeilings = r.cyclingCeilings;
+      if (S.data.aiInsights) ['vandaag', 'week', 'weekplanning', 'voeding', 'activiteiten', 'integratie', 'trends', 'voorspelling'].forEach(k => delete S.data.aiInsights[k]);
+      Promise.allSettled([loadUserData(), loadFullState(), loadAvailabilitySlots()]).then(() => {
+        if (typeof renderWeekGrid === 'function') renderWeekGrid();
+      });
+    }
   } catch (e) {
-    _coChat.error = e.message;
+    _coChat.propErr = { id, text: e.message };
+  } finally {
+    _coChat.deciding = null;
   }
   renderCoachChat();
 }

@@ -14,12 +14,13 @@ const foodLog = require('./foodLog');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
+const { initSchema, migrateFixedSessions, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, updateCoachProposal, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo } = require('./planOverview');
 const coachReport = require('./coachReport');
 const coachChat = require('./coachChat');
+const coachApply = require('./coachApply');
 
 // ── Cache-busted index HTML ───────────────────────────────────────────────────
 const _fss = require('fs');
@@ -3382,24 +3383,113 @@ app.post('/api/coach/chat', async (req, res) => {
   }
 });
 
-// Besluit op een voorstelkaart. "afwijzen" zet de status op afgewezen.
-// "toepassen" is het contract voor M6c (server schrijft het weekplan en laat
-// de planner de week doorrekenen) en geeft tot dan 501.
+// Besluit op een voorstelkaart (M6c). "afwijzen" zet de status op afgewezen.
+// "toepassen" laadt de verse user, toetst elke wijziging tegen de momentopname
+// (wijkt die af, dan 409 met uitleg en verandert er niets), laat coachApply de
+// sessies met de plannerbouwers opnieuw opbouwen en het fietsplafond uit de
+// engine bewaken, en schrijft weekplan en beschikbaarheid weg. "ongedaan"
+// zet de geraakte dagen terug zolang ze sinds het toepassen niet veranderden.
+const COACH_PLAN_PAGES = ['vandaag', 'integratie', 'activiteiten', 'voeding', 'week', 'weekplanning', 'trends', 'voorspelling'];
+
+async function saveAvailabilityDay(userId, date, slots) {
+  const toStore = slots.map(s => ({ ...s, source: 'concrete' }));
+  await replaceAvailabilitySlotsForDate(userId, date, toStore);
+  // Zelfde dubbelschrijf-brug als POST /api/availability-slots.
+  const fresh = await getDefaultUser();
+  const wa = { ...(fresh.week_availability || {}) };
+  const mirror = slotsToLegacyDay(toStore);
+  if (mirror !== null) wa[date] = mirror; else delete wa[date];
+  await saveUserFields(userId, { week_availability: wa });
+}
+
+async function availabilityByDate(user, dates) {
+  if (!dates.length) return {};
+  const sorted = [...dates].sort();
+  const from = sorted[0], to = sorted[sorted.length - 1];
+  const view = mergeAvailabilityView(await getAvailabilitySlots(user.id, from, to), user.week_availability || {}, from, to);
+  const out = {};
+  for (const d of dates) out[d] = view.filter(s => s.slot_date === d).map(s => ({ minutes: s.minutes, modalities: s.modalities, time_of_day: s.time_of_day ?? null }));
+  return out;
+}
+
+async function writeCoachPlan(userId, weekPlan) {
+  const fresh = await getDefaultUser();
+  const insights = { ...(fresh.ai_insights || {}) };
+  COACH_PLAN_PAGES.forEach(k => { delete insights[k]; });
+  await saveUserFields(userId, { week_plan: weekPlan, ai_insights: insights });
+}
+
 app.post('/api/coach/proposal/:id', async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
     const besluit = req.body?.besluit;
-    if (!['toepassen', 'afwijzen'].includes(besluit)) return res.status(400).json({ error: 'besluit moet toepassen of afwijzen zijn' });
+    if (!['toepassen', 'afwijzen', 'ongedaan'].includes(besluit)) return res.status(400).json({ error: 'besluit moet toepassen, afwijzen of ongedaan zijn' });
     const user = await getDefaultUser();
     const msg = await getCoachMessage(user.id, id);
     if (!msg || !msg.proposal) return res.status(404).json({ error: 'voorstel niet gevonden' });
-    if (msg.proposal.status !== 'open') return res.status(409).json({ error: 'voorstel is al ' + msg.proposal.status, message: msg });
-    if (besluit === 'toepassen') return res.status(501).json({ error: 'Toepassen vanuit het gesprek komt in de volgende stap.' });
-    const updated = await setCoachProposalStatus(user.id, id, 'afgewezen');
+    const p = msg.proposal;
+    const todayISO = getISOWeekBounds().today;
+
+    if (besluit === 'ongedaan') {
+      if (p.status !== 'toegepast' || !p.toepassing) return res.status(409).json({ error: 'Alleen een toegepast voorstel kan ongedaan worden gemaakt.', message: msg });
+      const fresh = await getDefaultUser();
+      const undo = coachApply.undoApplication(fresh.week_plan || {}, p.toepassing, { todayISO });
+      if (undo.conflicts) {
+        return res.status(409).json({ error: 'Ongedaan maken kan niet meer: ' + undo.conflicts.map(c => c.reden).join(' ') + ' Pas het zo nodig aan in Week.', conflicts: undo.conflicts, message: msg });
+      }
+      const updated = await updateCoachProposal(user.id, id, 'toegepast', { ...p, status: 'teruggedraaid', teruggedraaid_op: new Date().toISOString() });
+      if (!updated) return res.status(409).json({ error: 'Voorstel is intussen al gewijzigd.' });
+      await writeCoachPlan(user.id, undo.weekPlan);
+      for (const [date, slots] of Object.entries(p.toepassing.beschikbaarheid_voor || {})) {
+        if (date >= todayISO) await saveAvailabilityDay(user.id, date, slots);
+      }
+      return res.json({ message: updated, weekPlan: undo.weekPlan, cyclingCeilings: engine.cyclingCeilingsForPlan(undo.weekPlan) });
+    }
+
+    if (p.status !== 'open') return res.status(409).json({ error: 'voorstel is al ' + p.status, message: msg });
+
+    if (besluit === 'afwijzen') {
+      const updated = await setCoachProposalStatus(user.id, id, 'afgewezen');
+      if (!updated) return res.status(409).json({ error: 'voorstel is al beslist' });
+      return res.json({ message: updated });
+    }
+
+    // Toepassen. Ankers zoals runWeekplanGeneration ze leest; de verse user
+    // direct ervoor levert het weekplan waartegen getoetst wordt.
+    const ctx = await loadCoachContext();
+    const fresh = await getDefaultUser();
+    const availDates = p.wijzigingen.filter(w => w.actie === 'beschikbaarheid').map(w => w.datum);
+    const slotsByDate = await availabilityByDate(fresh, availDates);
+    const result = coachApply.applyProposal(fresh.week_plan || {}, p, {
+      todayISO,
+      ftp: ctx.state.ftpInfo?.ftp || ctx.settings.ftp || 280,
+      thresholdPace: ctx.settings.thresholdPace,
+      messageId: id,
+      slotsByDate,
+    });
+    if (result.conflicts) {
+      return res.status(409).json({
+        error: 'Toepassen kan niet: ' + result.conflicts.map(c => c.reden).join(' ') + ' Vraag de coach om een nieuw voorstel.',
+        conflicts: result.conflicts, message: msg,
+      });
+    }
+    const toepassing = {
+      op: new Date().toISOString(),
+      voor: result.before, na: result.after, notities: result.notes,
+      beschikbaarheid_voor: Object.fromEntries(Object.keys(result.slots).map(d => [d, slotsByDate[d] || []])),
+    };
+    const updated = await updateCoachProposal(user.id, id, 'open', { ...p, status: 'toegepast', toepassing });
     if (!updated) return res.status(409).json({ error: 'voorstel is al beslist' });
-    res.json({ message: updated });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+    try {
+      await writeCoachPlan(user.id, result.weekPlan);
+      for (const [date, slots] of Object.entries(result.slots)) await saveAvailabilityDay(user.id, date, slots);
+    } catch (e) {
+      await updateCoachProposal(user.id, id, 'toegepast', p).catch(() => {});
+      throw e;
+    }
+    res.json({ message: updated, notes: result.notes, weekPlan: result.weekPlan, cyclingCeilings: engine.cyclingCeilingsForPlan(result.weekPlan) });
+  } catch (err) { console.error('coach proposal error:', err.message); res.status(500).json({ error: err.message }); }
 });
 
 // ── State endpoints ───────────────────────────────────────────────────────────
