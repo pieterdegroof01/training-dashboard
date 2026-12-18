@@ -1,0 +1,23 @@
+{
+  "toelichting": "Woordenlijst van het toepassingsgebied. De assen kiezen welke regels gelden; de modifierfactoren verschuiven een parameter binnen zijn band. Waarden volgen de namen in engine.js. Een as die in een regel ontbreekt betekent: alle waarden.",
+  "assen": {
+    "discipline": ["fiets", "loop", "kracht"],
+    "niveau": ["novice", "intermediate", "advanced", "elite"],
+    "urenbudget": ["low", "moderate", "high"],
+    "doeltype": [
+      "base", "ftp", "vo2max", "fatloss", "maintenance",
+      "short_steady", "threshold_steady", "variable", "long_steady",
+      "run_short", "run_threshold", "run_long"
+    ]
+  },
+  "modifierfactoren": {
+    "leeftijd": null,
+    "geslacht_cyclus": null,
+    "trainingsleeftijd": null,
+    "blessurehistorie": null,
+    "energiebeschikbaarheid": null,
+    "slaap_stress": null,
+    "omgeving": null,
+    "meetmiddelen": null
+  }
+}

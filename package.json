@@ -8,6 +8,8 @@
     "dev": "nodemon server.js",
     "build": "cd activity-detail && npm ci --include=dev && npm run build",
     "test": "node --test",
+    "canon:gen": "node canonRegister.js --write",
+    "canon:check": "node canonRegister.js --check",
     "test:watch": "node --test --watch"
   },
   "dependencies": {
