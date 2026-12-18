@@ -837,71 +837,68 @@
   <div id="tab-analyse" class="section hidden">
    <div class="pl co" id="coRoot">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="coDate">Coach</div>
-        <h1 class="pl-title" id="coTitle">Coach</h1>
-        <div class="pl-sub" id="coSub">Weekprioriteit van de coach</div>
+        <h1 class="pf-verdict" id="coTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="coChips"></div>
       </div>
-    </div>
+    </header>
 
-    <div class="pl-kpis" id="coKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
-
-    <div class="pl-grid">
-      <div class="pl-main">
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Belasting en vorm</h2><span>duurbelasting per week, vorm per dag</span></div>
+    <!-- Bento (G6): hoofdkolom (belasting, weekrapport als ankerglas, gesprek) en rail.
+         Op smal scherm vallen beide kolommen weg (display: contents) en bepaalt order
+         de telefoonvolgorde: rapport, aanpassingen, gesprek, grafiek, rest. -->
+    <div class="co-bento">
+      <div class="co-col">
+        <section class="pf-tile co-b-load">
+          <div class="pl-tile-h"><h2 class="pf-label">Belasting en vorm</h2><div class="vd-loadk" id="coKpis"></div></div>
           <svg class="pl-chart" id="coChart" role="img" aria-label="Staafgrafiek met de duurbelasting per week over 8 weken en deze week, met daaronder de vorm (TSB) per dag en je optimum"></svg>
-          <p class="pl-note">De tegels hierboven zijn de legenda. Alles in deze grafiek is berekend door de engine.</p>
+          <p class="pl-note">Grijs zijn de vorige weken, de groene band is het optimum voor je vorm. Alles in deze kaart is berekend door de engine.</p>
         </section>
 
-        <section class="pf-tile" aria-labelledby="coReportH">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="coReportH">Coach</h2><span id="coReportMeta"></span></div>
+        <section class="pf-tile pf-card--ink co-report co-b-report" aria-labelledby="coReportH">
+          <div class="pl-tile-h"><h2 class="pf-label" id="coReportH">Weekrapport</h2><small id="coReportMeta"></small></div>
+          <p class="co-prio" id="coPrio" data-quote-source="Coach-rapport"></p>
           <div id="coReport" data-quote-source="Coach-rapport"><span class="pf-skel" style="height:56px"></span></div>
-          <!-- Gesprek (M6b): vraag of notitie, coach antwoordt en kan een schemawijziging voorstellen -->
-          <div class="co-chat" id="coChat" aria-labelledby="coChatH">
-            <div class="co-chat-h">
-              <div class="co-chat-title"><h3 id="coChatH">Gesprek</h3><span id="coConvMeta"></span></div>
-              <div class="co-chat-acts">
-                <button type="button" class="pf-btn-text" id="coArchiveBtn" aria-expanded="false" aria-controls="coArchive" onclick="toggleCoachArchive()">Eerdere gesprekken</button>
-                <button type="button" class="pf-btn-soft" id="coNewBtn" onclick="newCoachConversation()">Nieuw gesprek</button>
-              </div>
+        </section>
+
+        <!-- Gesprek (M6b): vraag of notitie, coach antwoordt en kan een schemawijziging voorstellen -->
+        <section class="pf-tile co-chat co-b-chat" id="coChat" aria-labelledby="coChatH">
+          <div class="co-chat-h">
+            <div class="co-chat-title"><h2 class="pf-label" id="coChatH">Gesprek</h2><span id="coConvMeta"></span></div>
+            <div class="co-chat-acts">
+              <button type="button" class="pf-btn-text" id="coArchiveBtn" aria-expanded="false" aria-controls="coArchive" onclick="toggleCoachArchive()">Eerdere gesprekken</button>
+              <button type="button" class="pf-btn-soft" id="coNewBtn" onclick="newCoachConversation()">Nieuw gesprek</button>
             </div>
-            <div class="co-archive hidden" id="coArchive" role="region" aria-label="Eerdere gesprekken"></div>
-            <div class="co-ctx hidden" id="coCtx"></div>
-            <div class="co-log" id="coLog" data-quote-source="Gesprek" role="log" aria-live="polite" aria-label="Gesprek met de coach"></div>
-            <div class="co-starters" id="coStarters"></div>
-            <div class="pf-quote hidden" id="coQuote"></div>
-            <form class="co-composer" id="coComposer" onsubmit="sendCoachMessage(event)">
-              <textarea id="coInput" rows="1" aria-label="Vraag of notitie voor de coach" placeholder="Vraag iets of vertel hoe het gaat"></textarea>
-              <button type="submit" class="pf-btn-soft pf-btn-soft--primary" id="coSend">Stuur</button>
-            </form>
           </div>
+          <div class="co-archive hidden" id="coArchive" role="region" aria-label="Eerdere gesprekken"></div>
+          <div class="co-ctx hidden" id="coCtx"></div>
+          <div class="co-log" id="coLog" data-quote-source="Gesprek" role="log" aria-live="polite" aria-label="Gesprek met de coach"></div>
+          <div class="co-starters" id="coStarters"></div>
+          <div class="pf-quote hidden" id="coQuote"></div>
+          <form class="co-composer" id="coComposer" onsubmit="sendCoachMessage(event)">
+            <textarea id="coInput" rows="1" aria-label="Vraag of notitie voor de coach" placeholder="Vraag iets of vertel hoe het gaat"></textarea>
+            <button type="submit" class="pf-btn-soft pf-btn-soft--primary" id="coSend">Stuur</button>
+          </form>
         </section>
       </div>
 
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Engine past je week aan</h2><span>uit je weekplan</span></div>
+      <aside class="co-rail">
+        <section class="pf-tile co-b-adj">
+          <div class="pl-tile-h"><h2 class="pf-label">Engine past je week aan</h2><span>uit je weekplan</span></div>
           <div id="coAdj"></div>
         </section>
         <!-- Geheugen (M6i): feiten uit eerdere gesprekken, door de atleet aan te passen -->
-        <section class="pf-tile" id="coMemTile" aria-labelledby="coMemH">
-          <div class="pl-tile-h"><h2 class="pf-tile__title" id="coMemH">Wat de coach onthoudt</h2><span id="coMemCount"></span></div>
+        <section class="pf-tile co-b-mem" id="coMemTile" aria-labelledby="coMemH">
+          <div class="pl-tile-h"><h2 class="pf-label" id="coMemH">Wat de coach onthoudt</h2><span id="coMemCount"></span></div>
           <div id="coMem"><span class="pf-skel" style="height:40px"></span></div>
         </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Wat de coach leest</h2></div>
+        <section class="pf-tile co-b-src">
+          <div class="pl-tile-h"><h2 class="pf-label">Wat de coach leest</h2></div>
           <div id="coSources"></div>
         </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Literatuur</h2><span id="litCount"></span></div>
+        <section class="pf-tile co-b-lit">
+          <div class="pl-tile-h"><h2 class="pf-label">Literatuur</h2><span id="litCount"></span></div>
           <div id="litList"><p class="pl-note">Geen literatuur toegevoegd.</p></div>
           <div class="pl-acts"><button type="button" class="pf-btn-soft" id="btnLitAdd" aria-expanded="false" aria-controls="litAdd" onclick="toggleLitAdd()">Bron toevoegen</button></div>
           <div class="pl-edit hidden" id="litAdd">
@@ -998,6 +995,7 @@
 <script src="/js/compliance.js"></script>
 <script src="/js/last-activity.js"></script>
 <script src="/js/goal-form.js"></script>
+<script src="/js/load-order.js"></script>
 <script src="/js/pf-charttip.js"></script>
 <script src="/js/app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>

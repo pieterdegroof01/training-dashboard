@@ -435,9 +435,9 @@ th {
     var rows = [];
 
     rows.push({
-      label: 'Strava refresh token geconfigureerd',
-      value: strava.refreshTokenConfigured ? 'Ja' : 'Nee',
-      level: strava.refreshTokenConfigured ? 'goed' : 'fout'
+      label: 'Strava refresh token',
+      value: strava.refreshTokenInDb ? 'In database' : (strava.refreshTokenConfigured ? 'Alleen env' : 'Nee'),
+      level: strava.refreshTokenInDb ? 'goed' : (strava.refreshTokenConfigured ? 'let-op' : 'fout')
     });
 
     rows.push({

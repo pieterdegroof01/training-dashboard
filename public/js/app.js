@@ -34,7 +34,12 @@ async function syncAll() {
   const brandMark = document.querySelector('.pf-brand .pf-mark');
   if (brandMark && window.PFMark) PFMark.loop(brandMark);
   try {
-    await Promise.allSettled([loadAthlete(), loadRecentActs(), loadHevy(), loadUserData(), loadHistSummary(), loadLiterature(), loadAvailabilitySlots(), loadFullState()]);
+    // Hevy eerst ophalen, daarna pas de engine-staat rekenen (public/js/load-order.js).
+    await PFLoadOrder.loadSources({
+      others: [loadAthlete, loadRecentActs, loadUserData, loadHistSummary, loadLiterature, loadAvailabilitySlots],
+      hevy: loadHevy,
+      state: loadFullState,
+    });
     renderGreeting();
     renderWeekGrid(); // re-render now that availabilitySlots is guaranteed loaded
     renderActivitiesTab();
@@ -2801,7 +2806,7 @@ async function renderCoachTab() {
   try {
     _coData = await api('/api/coach');
   } catch (e) {
-    document.getElementById('coSub').textContent = 'Coachgegevens konden niet geladen worden.';
+    document.getElementById('coTitle').textContent = 'Coachgegevens konden niet geladen worden.';
     console.error('[coach]', e);
     return;
   }
@@ -2810,28 +2815,33 @@ async function renderCoachTab() {
   const dayNames = ['zo','ma','di','wo','do','vr','za'];
   document.getElementById('coDate').textContent = 'Coach · ' + dayNames[dow] + ' ' + _plDate(d.today, true);
 
-  // Chips alleen bij een waarschuwing
+  // Oordeelkop (G6): één zin uit de engine, geen AI. De weekprioriteit van de
+  // AI staat als eerste regel in het weekrapport, niet in de kop.
+  coRenderVerdict(d);
+
+  // Chips alleen bij een waarschuwing die de kop nog niet noemt
   const chips = [];
   const or = d.overreaching || {};
   if (or.level && or.level !== 'none') {
     const why = (or.flags || []).map(f => f.replace(/\s*\([^)]*\)\s*$/, '').replace(/-(\d)/g, '−$1')).join(' · ');
     chips.push('<span class="pf-chip pf-chip--warn"><span class="co-dot" aria-hidden="true"></span>Overreaching ' + _plEsc(CO_OR[or.level] || or.level) + (why ? ': ' + _plEsc(why) : '') + '</span>');
+    if (d.acwrStatus === 'spike') chips.push('<span class="pf-chip pf-chip--bad">ACWR boven de spikegrens</span>');
   }
-  if (d.acwrStatus === 'spike') chips.push('<span class="pf-chip pf-chip--bad">ACWR boven de spikegrens</span>');
   document.getElementById('coChips').innerHTML = chips.join('');
 
-  // Tegels: tegelijk de legenda van de grafiek
+  // Legenda in de kop van Belasting en vorm (geen losse KPI-rij): elk cijfer één keer
   const sw = col => '<i class="co-sw" style="background:var(' + col + ')"></i>';
-  const tile = (lbl, val, unit, sub) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
-    (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + sub + '</span></div>';
+  const term = (key, lbl, val) => window.PFTip ? PFTip.term(key, lbl, val) : lbl;
+  const k = (lbl, val, sub) => '<span class="vd-k"><span class="vd-k-l">' + lbl + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>';
   const opt = d.optimalTSB || { min: -10, max: 5 };
   const dist = d.distribution;
   document.getElementById('coKpis').innerHTML = [
-    tile(sw('--text') + 'Belasting deze week', d.load?.current?.tss ?? '–', 'TSS', 't/m ' + dayNames[dow] + ' · grijs zijn de vorige weken'),
-    tile(sw('--accent') + 'Vorm (TSB)', _coNum(d.tsb), '', '<i class="co-sw co-sw--band"></i>' + (d.optimalIsDefault ? 'standaardband ' : 'jouw optimum ') + _coNum(opt.min) + ' tot ' + (opt.max > 0 ? '+' : '') + _coNum(opt.max)),
-    tile('ACWR', _coNum(d.acwr, 2), '', (d.acwrStatus ? CO_ACWR[d.acwrStatus] + ' · ' : '') + 'optimaal 0,8–' + _coNum(d.acwrBand?.warn ?? 1.3, 1)),
-    tile('Verdeling, ' + (dist ? dist.weeks : 8) + ' weken', dist ? (CO_MODEL[dist.model] || dist.model) : '–', '',
-      dist ? 'laag ' + dist.lowPct + ' · midden ' + dist.midPct + ' · hoog ' + dist.highPct + ' %' : 'nog te weinig duurtraining'),
+    k(sw('--text') + 'Deze week', d.load?.current?.tss ?? '–', 'TSS t/m ' + dayNames[dow]),
+    k(sw('--accent') + term('tsb', 'Vorm', _coNum(d.tsb)), _coNum(d.tsb),
+      '<i class="co-sw co-sw--band"></i>' + (d.optimalIsDefault ? 'standaard ' : 'optimum ') + _coNum(opt.min) + ' tot ' + (opt.max > 0 ? '+' : '') + _coNum(opt.max)),
+    k(term('acwr', 'ACWR', _coNum(d.acwr, 2)), _coNum(d.acwr, 2), d.acwrStatus ? CO_ACWR[d.acwrStatus] : ''),
+    k('Verdeling ' + (dist ? dist.weeks : 8) + ' wk', dist ? (CO_MODEL[dist.model] || dist.model) : '–',
+      dist ? 'laag ' + dist.lowPct + ' · midden ' + dist.midPct + ' · hoog ' + dist.highPct + ' %' : 'te weinig duurtraining'),
   ].join('');
 
   // Rail: aanpassingen van de engine
@@ -2862,6 +2872,38 @@ async function renderCoachTab() {
   loadCoachMemory();
 }
 
+// Oordeelkop (G6). Zwaar: het belangrijkste signaal van de engine (overreaching,
+// ACWR-spike, aanpassingen in je weekplan, anders je vorm ten opzichte van je
+// optimum). Licht: wat de zware zin nog niet zegt, zonder getallen; die staan
+// één keer in de legenda van Belasting en vorm.
+function coRenderVerdict(d) {
+  const or = d.overreaching || {};
+  const opt = d.optimalTSB || { min: -10, max: 5 };
+  const n = (d.adjustments || []).length;
+  const words = ['Geen', 'één', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven'];
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  let form = d.tsb == null ? null
+    : d.tsb < opt.min ? 'je bent vermoeider dan je optimum'
+    : d.tsb > opt.max ? 'je bent frisser dan je optimum'
+    : 'je vorm zit in je optimum';
+  let heavy;
+  if (or.level && or.level !== 'none') heavy = 'Je lichaam geeft signalen van overreaching';
+  else if (d.acwrStatus === 'spike') heavy = 'Je belasting stijgt sneller dan je gewend bent';
+  else if (n) heavy = 'De engine past ' + (words[n] || n) + (n === 1 ? ' sessie' : ' sessies') + ' van je week aan';
+  else if (form) { heavy = cap(form); form = null; }
+  else heavy = 'Nog te weinig training voor een oordeel';
+  const light = [];
+  if (form) light.push(form);
+  const rel = { laag: 'ligt onder', normaal: 'ligt in lijn met', verhoogd: 'ligt boven' }[d.acwrStatus];
+  if (rel && d.acwr) {
+    const t = window.PFTip ? PFTip.term('acwr', 'chronische niveau', _coNum(d.acwr, 2)) : 'chronische niveau';
+    light.push('je belasting ' + rel + ' je ' + t);
+  }
+  if (!n && !(or.level && or.level !== 'none') && d.acwrStatus !== 'spike') light.push('je weekplan blijft zoals het is');
+  const lt = light.length ? cap(light.slice(0, 2).join(', ')) + '.' : '';
+  document.getElementById('coTitle').innerHTML = _plEsc(heavy) + '.' + (lt ? ' <span class="pf-verdict__light">' + lt + '</span>' : '');
+}
+
 function _coRich(text, cls = 'co-fact') {
   return _plEsc(text).replace(/\[\[(.+?)\]\]/g, '<span class="' + cls + '">$1</span>');
 }
@@ -2869,13 +2911,14 @@ function _coRich(text, cls = 'co-fact') {
 function renderCoachReport(report, ts, reason, stale) {
   const box = document.getElementById('coReport');
   const meta = document.getElementById('coReportMeta');
+  const prio = document.getElementById('coPrio');
   if (!report) {
-    document.getElementById('coTitle').textContent = 'Coach';
+    prio.textContent = '';
     box.innerHTML = _coGenerating || stale ? '<div class="co-gen"><span class="pf-skel" style="height:18px;width:70%"></span><span class="pf-skel" style="height:18px;width:90%"></span><span class="pf-skel" style="height:18px;width:60%"></span><span class="pl-note">De coach schrijft je weekrapport…</span></div>' : '';
     meta.textContent = '';
     return;
   }
-  document.getElementById('coTitle').textContent = report.prioriteit;
+  prio.innerHTML = _coRich(report.prioriteit || '');
   const when = ts ? new Date(ts) : null;
   const dayNames = ['zo','ma','di','wo','do','vr','za'];
   meta.textContent = stale ? 'wordt bijgewerkt…'
