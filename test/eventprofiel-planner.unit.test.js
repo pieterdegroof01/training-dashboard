@@ -50,9 +50,24 @@ describe('EP4 regressie: zonder event_profile', () => {
     // weken (loop-A-doel, piek, taper en raceweek) wordt pyramidal
     // polarized; in de planneruitvoer verandert alleen het label
     // distribution_model op de voorschriften, sessies en TSS bit-gelijk.
+    // Bewust bijgewerkt 2026-12-18 (M6l-vervolgfix): fiets- en loopsessies
+    // dragen hun plannertype als sessionType, zodat sessietype-koppelingen
+    // in het coachgeheugen op een onderwerp matchen. Zonder dat veld is de
+    // uitvoer bit-gelijk aan de vorige hash (07c9cc5e...); het veld staat op
+    // alle 2712 fiets- en loopsessies en is gelijk aan session_type van het
+    // voorschrift.
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), '07c9cc5ee8d9a2d00bf2fc9b46e6d82a8055890969303c351205b06a6d3610d8');
+    assert.equal(sha(out), '5f74828a19c322f5e80a040c293093c6109050b82b3c40b6ab97ab3da4659c90');
+    const withoutType = JSON.parse(JSON.stringify(out, (k, v) => (k === 'sessionType' ? undefined : v)));
+    assert.equal(sha(withoutType), '07c9cc5ee8d9a2d00bf2fc9b46e6d82a8055890969303c351205b06a6d3610d8');
+    for (const res of out) {
+      for (const p of res.prescriptions || []) {
+        if (p.modality === 'strength') continue;
+        const same = (res.sessions[p.prescribed_date] || []).filter(x => x.type === p.modality);
+        if (same.length === 1) assert.equal(same[0].sessionType, p.session_type);
+      }
+    }
   });
 
   test('tijdrit-profiel (drempel en constant) plant exact hetzelfde als geen profiel', () => {
