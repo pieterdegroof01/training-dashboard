@@ -12,8 +12,9 @@ domein dat nog op `gepland` staat valt tot zijn omzetting onder de oude canontek
 niveau, urenbudget, doeltype) die bepalen welke regels gelden, en de modifier-
 factoren (leeftijd, geslacht en cyclus, trainingsleeftijd, blessurehistorie,
 energiebeschikbaarheid, slaap en stress, omgeving, meetmiddelen) die een parameter
-binnen zijn band verschuiven. Waarden volgen de namen in engine.js. Een factor met
-`null` heeft nog geen vastgestelde waardenlijst; die komt met de dekkingsmatrix.
+binnen zijn band verschuiven. Waarden volgen de namen in engine.js. Een factor zonder
+waardenlijst faalt de test. `as_definities` en `modifier_definities`
+leggen vast wat een waarde betekent en wat de standaardwaarde van een factor is.
 
 `domeinen.json` is de domeinketen in volgorde van omzetting, met per domein prefix,
 bestand en status (`gepland`, `in_omzetting`, `omgezet`). `bibliografie.json` bevat
@@ -57,10 +58,53 @@ afleiding rust is nooit hard (besluit Pieter, optie b). Veiligheidsgrenzen krijg
 geen uitzondering: met zwak bewijs worden ze `standaard` of `advies`, met een
 `atleetmelding` op niveau `waarschuwing` (besluit Pieter, 18 december 2026).
 
+## Dekkingsmatrix
+
+`dekkingsmatrix.json` vertaalt het ontwerpprincipe dat elk type hybride atleet een
+onderbouwde aanpak krijgt. Een cel is een combinatie van discipline, niveau,
+urenbudget en doeltype: 432 cellen. De prioriteit van een discipline (primair,
+secundair, ondersteunend) is geen vijfde as maar volgt uit het doeltype en staat
+onder `rollen`. `DEKKING.md` is de leesversie; de generator schrijft hem.
+
+Per domein heeft elke cel minstens één vraag, of het domein staat voor die cel
+onder `niet_van_toepassing` met een reden. Een vraag heeft de volgende velden.
+
+| Veld | Inhoud |
+|---|---|
+| `id` | `V-PREFIX-NN`, prefix = domein. |
+| `vraag` | De vraag in één zin. |
+| `pico` | `{ p, i, c, o }`: populatie, ingreep, vergelijking, uitkomst. De zoekvraag voor het bewijswerk van het domein. |
+| `toepassing` | Welke cellen de vraag raakt, in dezelfde vorm als bij een regel. |
+| `onderscheid` | De assen waarop het antwoord naar verwachting verschilt. Een regel die de vraag vult hoort daar per waarde iets over te zeggen of uit te leggen waarom niet. |
+| `regels` | De regel-ID's die de vraag beantwoorden. Leeg zolang het domein niet is omgezet. |
+| `leeg` | Lijst terugvallen `{ toepassing?, soort, gedrag, canon_sectie?, engine? }` voor de cellen die geen regel dekt. `soort` is `canon` (oude canontekst plus engine), `engine` (de engine beslist zonder canonregel: stil standaardgedrag) of `geen` (de engine beslist niets). |
+
+Een cel van een vraag moet door een regel uit `regels` gedekt zijn (het
+toepassingsgebied van de regel bevat de cel) of door een terugval in `leeg`.
+Daarmee is elke cel gevuld of expliciet leeg, en verdwijnt een terugval pas als
+een regel zijn cellen overneemt.
+
+`modifiers.vragen` bevat per factor de modifiervragen (`M-XXX-NN`) met `waarden`,
+`domeinen`, `doel_vragen` (de vragen waarvan de factor het antwoord verschuift),
+een eigen PICO en `regels` of `leeg`. Elke combinatie van factor en domein heeft
+een modifiervraag of staat onder `modifiers.niet_van_toepassing` met een reden. De
+modifiervraag is de enige plek waar staat welke vraag een factor raakt.
+
+`ontbrekende_aswaarden` zijn atleetsituaties die geen eigen waarde op een as
+hebben en stil op een andere cel terugvallen. `voorgestelde_factoren` zijn
+kandidaten voor een negende en volgende modifierfactor. Beide zijn beslispunten.
+
+`beslissingen.json` is de inventaris van wat engine.js en planner.js nu
+beslissen (`B-PREFIX-NN`): de beslissing, de waarde nu, de engine-verwijzing, de
+onderbouwing (`canon`, `literatuur_in_code`, `coachingpraktijk`, `afleiding`,
+`eigen_keuze`, `geen`), de canonsectie, de assen en factoren waarop de code nu
+vertakt, en de vragen die de beslissing moeten onderbouwen.
+
 ## Generator en controles
 
-`npm run canon:gen` toetst het register en schrijft `canonConstants.generated.js`
-in de repo-root. Dat bestand wordt meegecommit en nooit met de hand gewijzigd.
+`npm run canon:gen` toetst het register en de matrix en schrijft
+`canonConstants.generated.js` in de repo-root en `docs/canon/DEKKING.md`. Beide
+worden meegecommit en nooit met de hand gewijzigd.
 engine.js laadt het als `CANON`; een constante die verhuist wordt in engine.js
 `const { TAPER_LOAD_FACTOR } = CANON;` in plaats van een getypt getal.
 `npm run canon:check` toetst zonder te schrijven.
@@ -75,6 +119,16 @@ engine-verwijzing of geen test heeft die het ID noemt; een adviesregel geen
 atleetmelding heeft; een modifier buiten de band van zijn doel valt; of
 `canonConstants.generated.js` afwijkt van wat de generator nu maakt.
 
+`test/canondekking.unit.test.js` faalt als: een cel voor een domein geen vraag heeft
+en niet op niet van toepassing staat, of allebei; een vraag voor een cel niet
+gevuld en niet expliciet leeg is; een vraag geen volledige PICO heeft; een
+terugval geen gedrag heeft of naar een canonsectie of engine-naam wijst die niet
+bestaat; een beslissing geen vraag heeft of naar verdwenen code wijst; een vraag
+geen beslissing heeft terwijl de terugval zegt dat de engine wel beslist; een
+modifierfactor geen waardenlijst heeft; een combinatie van factor en domein geen
+modifiervraag en geen reden heeft; een actieve regel bij geen enkele vraag staat;
+of `DEKKING.md` afwijkt van wat de generator nu maakt.
+
 Code verwijst naar een regel met de markering `canon:TAP-02` in commentaar. De test
 zoekt die markering in alle .js-bestanden in de root, public/js en
 activity-detail/src en faalt als het ID niet bestaat of vervallen is. Een kaal
@@ -82,10 +136,13 @@ activity-detail/src en faalt als het ID niet bestaat of vervallen is. Een kaal
 
 ## Een domein omzetten
 
-Zet het domein in domeinen.json op `in_omzetting`, maak `regels/<PREFIX>.json`,
+Zet het domein in domeinen.json op `in_omzetting`, maak `regels/<PREFIX>.json`
+met de vragen van het domein uit de dekkingsmatrix als zoekvragen,
 voeg bronnen toe aan de bibliografie, verplaats de constanten uit engine.js naar
 parameters met `constante`, draai `npm run canon:gen` en vervang de getypte
 waarden in engine.js door de destructurering uit `CANON`. Elk verschil tussen
 register en huidig engine-gedrag wordt een besluitlogregel in PROGRESS.md, geen
-stille aanpassing. Daarna de uitlegsecties van de Trainingstheorie herschrijven met
+stille aanpassing. Zet elk regel-ID bij zijn vraag in dekkingsmatrix.json onder
+`regels`, verwijder de terugvallen die daarmee vervallen en werk beslissingen.json
+bij. Daarna de uitlegsecties van de Trainingstheorie herschrijven met
 verwijzingen naar de regel-ID's en het domein op `omgezet` zetten.
