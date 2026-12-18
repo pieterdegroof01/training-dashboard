@@ -90,6 +90,33 @@ const COACH_DATA_SQL = `
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS settings_proposal JSONB;
 `;
 
+// Synclog van de bronnen (B1): elke Strava-sync, Hevy-ophaling, gewichtimport
+// en handmatige invoer schrijft één regel. Basis voor GET /api/bronnen (B2).
+// integration_tokens bewaart het nieuwste Strava refresh token, zodat een
+// geroteerd token een redeploy overleeft (env is alleen de eerste terugval).
+const SOURCE_EVENTS_SQL = `
+    CREATE TABLE IF NOT EXISTS source_events (
+      id          BIGSERIAL PRIMARY KEY,
+      user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      source      TEXT NOT NULL CHECK (source IN ('strava','hevy','gewicht','slaap','voeding')),
+      kind        TEXT NOT NULL CHECK (kind IN ('webhook','sync','ophalen','import','handmatig')),
+      occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      ok          BOOLEAN NOT NULL,
+      item_count  INTEGER,
+      error       TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_source_events_user ON source_events (user_id, source, occurred_at);
+    CREATE TABLE IF NOT EXISTS integration_tokens (
+      provider      TEXT PRIMARY KEY,
+      refresh_token TEXT NOT NULL,
+      updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+`;
+
+const SOURCE_EVENT_SOURCES = Object.freeze(['strava', 'hevy', 'gewicht', 'slaap', 'voeding']);
+const SOURCE_EVENT_KINDS = Object.freeze(['webhook', 'sync', 'ophalen', 'import', 'handmatig']);
+const SOURCE_EVENTS_RETENTION_DAYS = 180;
+
 async function initSchema() {
   if (!pool) {
     console.warn('DB: geen DATABASE_URL geconfigureerd — schema-initialisatie overgeslagen');
@@ -410,6 +437,7 @@ ${GOALS_SQL}
 ${COACH_CONVERSATIONS_SQL}
 ${COACH_MEMORY_SQL}
 ${COACH_DATA_SQL}
+${SOURCE_EVENTS_SQL}
   `);
 }
 
@@ -1714,6 +1742,53 @@ async function integrationStats(userId) {
   };
 }
 
+// ── Synclog bronnen (B1) ─────────────────────────────────────────────────────
+// Foutreden wordt ingekort; er gaan alleen foutmeldingen in, nooit tokens of
+// request-headers. Regels ouder dan SOURCE_EVENTS_RETENTION_DAYS gaan weg.
+async function recordSourceEvent(userId, { source, kind, ok, count = null, error = null }, now = new Date()) {
+  if (!SOURCE_EVENT_SOURCES.includes(source)) throw new Error(`onbekende bron: ${source}`);
+  if (!SOURCE_EVENT_KINDS.includes(kind)) throw new Error(`onbekende soort: ${kind}`);
+  const n = Number.isInteger(count) && count >= 0 ? count : null;
+  const reason = ok ? null : String(error || 'onbekende fout').slice(0, 300);
+  const { rows } = await query(
+    `INSERT INTO source_events (user_id, source, kind, occurred_at, ok, item_count, error)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING id, source, kind, occurred_at, ok, item_count, error`,
+    [userId, source, kind, now.toISOString(), !!ok, n, reason]
+  );
+  const cutoff = new Date(now.getTime() - SOURCE_EVENTS_RETENTION_DAYS * 86400000).toISOString();
+  await query(`DELETE FROM source_events WHERE user_id = $1 AND occurred_at < $2`, [userId, cutoff]);
+  return rows[0];
+}
+
+async function listSourceEvents(userId, { since = null, limit = 500 } = {}) {
+  const params = [userId];
+  let where = 'user_id = $1';
+  if (since) { params.push(since); where += ` AND occurred_at >= $${params.length}`; }
+  params.push(Math.min(Math.max(1, limit | 0), 5000));
+  const { rows } = await query(
+    `SELECT id, source, kind, occurred_at, ok, item_count, error
+     FROM source_events WHERE ${where}
+     ORDER BY occurred_at DESC, id DESC LIMIT $${params.length}`,
+    params
+  );
+  return rows;
+}
+
+async function getIntegrationToken(provider) {
+  const { rows } = await query(`SELECT refresh_token FROM integration_tokens WHERE provider = $1`, [provider]);
+  return rows[0]?.refresh_token || null;
+}
+
+async function saveIntegrationToken(provider, refreshToken) {
+  if (!refreshToken) return;
+  await query(
+    `INSERT INTO integration_tokens (provider, refresh_token, updated_at) VALUES ($1, $2, now())
+     ON CONFLICT (provider) DO UPDATE SET refresh_token = EXCLUDED.refresh_token, updated_at = now()`,
+    [provider, refreshToken]
+  );
+}
+
 module.exports = {
   migrateFixedSessions,
   pool, query, initSchema,
@@ -1741,4 +1816,6 @@ module.exports = {
   listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, COACH_MEMORY_SQL,
   COACH_CONVERSATIONS_SQL, GOALS_SQL, _setPoolForTest,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
+  recordSourceEvent, listSourceEvents, getIntegrationToken, saveIntegrationToken,
+  SOURCE_EVENTS_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS,
 };
