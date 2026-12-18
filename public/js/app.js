@@ -2245,7 +2245,7 @@ const NU_KOOKBOEK_URL = 'https://kookboek-robin-en-pieter.up.railway.app';
 const NU_PF_MEALS = ['breakfast', 'snack', 'lunch', 'bedtime'];
 const NU_DAY = ['zo','ma','di','wo','do','vr','za'];
 const NU_COL = { kcal: '--chart-speed', protein: '--z4', carbs: '--chart-cad', fat: '--chart-hr' };
-const _nu = { date: null, day: null, overview: null, recent: [], range: 14, sel: null, chartObs: null, sheet: null, searchSeq: 0, stateTimer: null };
+const _nu = { date: null, day: null, overview: null, why: '', recent: [], range: 14, sel: null, chartObs: null, sheet: null, searchSeq: 0, stateTimer: null };
 
 const nuNl = (v, dec = 0) => (v == null || !Number.isFinite(Number(v))) ? '–'
   : Number(v).toLocaleString('nl-NL', { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -2273,7 +2273,7 @@ async function renderNutritionTab() {
 
 async function nuLoadOverview() {
   try { _nu.overview = await api('/api/nutrition/overview'); }
-  catch (e) { console.error('[voeding] overview', e); document.getElementById('nuWhy').innerHTML = '<div class="pf-label">Laatste 7 dagen</div><p>Overzicht kon niet geladen worden.</p>'; return; }
+  catch (e) { console.error('[voeding] overview', e); _nu.why = 'Het overzicht van de laatste 7 dagen kon niet geladen worden.'; nuRenderTitle(); return; }
   const ser = _nu.overview.series;
   if (!_nu.sel || !ser.some(r => r.date === _nu.sel)) _nu.sel = ([...ser].reverse().find(r => r.kcal) || ser[ser.length - 1]).date;
   nuRenderWhy(); nuRenderScore(); nuRenderSel();
@@ -2294,7 +2294,7 @@ async function nuLoadOverview() {
 async function nuLoadDay() {
   const date = nuDateOf();
   try { _nu.day = await api('/api/food-log?date=' + date); }
-  catch (e) { console.error('[voeding] dag', e); document.getElementById('nuMeals').innerHTML = '<p class="pl-empty">De dag kon niet geladen worden: ' + _plEsc(e.message) + '</p>'; return; }
+  catch (e) { console.error('[voeding] dag', e); _nu.dayTitle = 'De dag kon niet geladen worden'; nuRenderTitle(); document.getElementById('nuMeals').innerHTML = '<p class="pl-empty">De dag kon niet geladen worden: ' + _plEsc(e.message) + '</p>'; return; }
   if (date !== nuDateOf()) return;
   nuRenderMeals(); nuRenderKpis(); nuRenderHead();
 }
@@ -2340,13 +2340,17 @@ function nuRenderHead() {
     const open = d.meals.slice(last + 1).find(m => m.key !== 'dinner' && !by(m.key).length);
     title = open ? open.label + ' nog open' + (dinnerPlanned ? ', diner staat klaar' : '') : 'Alles gelogd' + (dinnerPlanned ? ', diner staat klaar' : '');
   }
-  document.getElementById('nuTitle').textContent = title;
-  const list = ms => ms.map((m, i) => (i ? (i === ms.length - 1 ? ' en ' : ', ') : '') + (i ? m.label.toLowerCase() : m.label)).join('');
-  const kb = planned.some(m => by(m.key).some(e => e.status === 'gepland' && e.source === 'kookboek'));
-  const parts = [];
-  if (eaten.length) parts.push(list(eaten) + ' <b>gegeten</b>');
-  if (planned.length) parts.push((parts.length ? list(planned).toLowerCase() : list(planned)) + ' <b>gepland</b>' + (kb ? ' uit je kookboek' : ''));
-  document.getElementById('nuSub').innerHTML = parts.length ? parts.join(', ') : 'Zoek een product of kies er een uit Recent.';
+  _nu.dayTitle = title;
+  nuRenderTitle();
+}
+
+// Oordeelkop (G5): zwaar de stand van de dag, licht het 7-dagenoordeel uit de
+// engine (nutritionSummary). Geen AI; de maaltijden zelf staan in de dagkaart.
+function nuRenderTitle() {
+  const heavy = _nu.dayTitle || (_nu.day === null ? '' : 'Voeding');
+  if (!heavy) return;
+  const h = /[.!?]$/.test(heavy) ? heavy : heavy + '.';
+  document.getElementById('nuTitle').innerHTML = _plEsc(h) + (_nu.why ? ' <span class="pf-verdict__light">' + _plEsc(_nu.why) + '</span>' : '');
 }
 
 function nuRenderWhy() {
@@ -2357,23 +2361,18 @@ function nuRenderWhy() {
   else if (t && t.proteinG != null && s.avgKcal != null) {
     const dk = t.kcal - s.avgKcal;
     p = dk > 0 ? 'Per dag ' + nuNl(dk) + ' kcal onder je doel' : dk < 0 ? 'Per dag ' + nuNl(-dk) + ' kcal boven je doel' : 'Precies op je kcal-doel';
-    const short = [], over = [];
-    [['eiwit', s.avgProtein, t.proteinG], ['koolhydraten', s.avgCarbs, t.carbsG], ['vet', s.avgFat, t.fatG]].forEach(([n, a, g]) => {
-      if (a == null || g == null) return;
-      if (g - a >= 5) short.push(nuNl(g - a) + ' g ' + n); else if (a - g >= 5) over.push(nuNl(a - g) + ' g ' + n);
-    });
-    const j = arr => arr.length > 1 ? arr.slice(0, -1).join(', ') + ' en ' + arr[arr.length - 1] : arr[0];
-    const bits = [];
-    if (short.length) bits.push(j(short) + ' te weinig');
-    if (over.length) bits.push(j(over) + ' te veel');
-    p += bits.length ? ': ' + bits.join(', ') + '.' : ', macro\'s binnen 5 g van hun doel.';
+    // Kop houdt het kort: kcal plus eiwit (het macrodoel dat readiness weegt);
+    // koolhydraten en vet staan per dag in de dagtotalen.
+    const dp = t.proteinG - s.avgProtein;
+    p += s.avgProtein == null ? '.' : dp >= 5 ? ', ' + nuNl(dp) + ' g eiwit te weinig.' : dp <= -5 ? ', ' + nuNl(-dp) + ' g eiwit boven je doel.' : ', eiwit op doel.';
   } else {
     p = 'Gemiddeld ' + nuNl(s.avgKcal) + ' kcal en ' + nuNl(s.avgProtein) + ' g eiwit per dag' +
       (s.proteinPerKg != null ? ' (' + nuNl(s.proteinPerKg, 1) + ' g/kg)' : '') + '. ' +
       (!t ? 'Stel een kcal-doel in bij Doelen voor een oordeel.' : 'Zonder weging is er geen eiwitdoel.');
   }
-  document.getElementById('nuWhy').innerHTML = '<div class="pf-label">Laatste 7 dagen</div><p>' + _plEsc(p) + '</p><small>' + s.daysLogged +
-    ' van 7 dagen gelogd · berekend door de engine, niet door de AI</small>';
+  _nu.why = s.daysLogged ? 'Laatste 7 dagen: ' + p.charAt(0).toLowerCase() + p.slice(1) : p;
+  document.getElementById('nuLogged').textContent = s.daysLogged + ' van 7 dagen gelogd';
+  nuRenderTitle();
   const chips = [];
   if (t && t.feasible === false) chips.push('<span class="pf-chip pf-chip--warn">Eiwit en vet passen niet in je kcal-doel</span>');
   document.getElementById('nuChips').innerHTML = chips.join('');
@@ -2393,7 +2392,7 @@ function nuRenderKpis() {
       (target ? '<div class="nu-ticks"><span style="left:' + pct(target) + '%">doel</span></div>' : '<div class="nu-ticks"></div>');
     const sub = (p ? '+' + nuNl(p) + ' gepland' : 'niets gepland') + ' · ' +
       (target ? 'nog ' + nuNl(Math.max(0, target - e - p)) + ' ' + unit : 'geen doel ingesteld');
-    return '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + nuNl(e) + '<small>' + unit + '</small></div>' + meter + '<span class="pl-kpi-sub">' + sub + '</span></div>';
+    return '<div class="pf-inset nu-tot"><span class="nu-tot-l">' + lbl + '</span><b>' + nuNl(e) + '<small>' + unit + '</small></b>' + meter + '<span class="nu-tot-s">' + sub + '</span></div>';
   };
   document.getElementById('nuKpis').innerHTML =
     tile('Energie', 'kcal', 'kcal', t?.kcal) + tile('Eiwit', 'protein', 'g', t?.proteinG) +
@@ -2429,7 +2428,7 @@ function nuRenderMeals() {
       ? (items.some(e => e.source === 'kookboek' && e.status === 'gepland') ? '<span class="pf-chip pf-chip--sm pf-chip--info">gepland in kookboek</span>' : '') +
         '<a class="pf-btn-text nu-link" href="' + NU_KOOKBOEK_URL + '" target="_blank" rel="noopener">Openen in kookboek</a>'
       : '<button type="button" class="pf-btn-text" onclick="nuOpenAdd(\'' + m.key + '\', this)">Product toevoegen</button>';
-    return '<div class="nu-meal"><div class="nu-meal-h"><b>' + _plEsc(m.label) + '</b><span>' + (m.time || '') + '</span><span class="nu-meal-k">' + mk + '</span></div>' + rows + '<div class="nu-meal-a">' + acts + '</div></div>';
+    return '<div class="pf-inset nu-meal"><div class="nu-meal-h"><b>' + _plEsc(m.label) + '</b><span>' + (m.time || '') + '</span><span class="nu-meal-k">' + mk + '</span></div>' + rows + '<div class="nu-meal-a">' + acts + '</div></div>';
   }).join('');
 }
 
