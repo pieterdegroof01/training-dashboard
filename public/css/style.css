@@ -1552,3 +1552,5 @@ a.ac-row:hover { background: var(--glass-inset); }
 }
 /* Placeholder op smalle schermen op één regel (de textarea groeit pas bij typen) */
 .co-composer textarea:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Sync-knop in de kop: icoon op de tekstlijn */
+.btn .ico-sm { vertical-align: -2px; }
