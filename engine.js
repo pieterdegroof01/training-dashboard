@@ -2,6 +2,11 @@
 // engine.js — Deterministische rekenlaag voor het training dashboard
 // ════════════════════════════════════════════════════════════════════════════
 
+// Constanten uit het regelregister (docs/canon/), gegenereerd door
+// canonRegister.js. Domeinen verhuizen hun constanten hierheen bij omzetting;
+// tot dan geldt de waarde in deze file en citeert commentaar de oude canon.
+const CANON = require('./canonConstants.generated');
+
 const ATL_TAU = 7;
 const CTL_TAU = 42;
 const DEFAULT_FTP = 280;
