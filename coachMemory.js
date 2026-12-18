@@ -12,6 +12,8 @@
 const CATEGORIES = ['blessure', 'voorkeur', 'afspraak', 'gevoel', 'doel'];
 const CATEGORY_LABEL = { blessure: 'Blessure', voorkeur: 'Voorkeur', afspraak: 'Afspraak', gevoel: 'Gevoel', doel: 'Doel' };
 const OPS = ['toevoegen', 'bijwerken', 'schrappen'];
+// Zelfde lijst als LINK_KINDS verderop (M6k); hier nodig voor het extractieschema.
+const LINK_KINDS_SCHEMA = ['oefening', 'spiergroep', 'sessietype', 'sport', 'weekdag', 'doel', 'gesprek', 'punt'];
 const FACT_MIN = 3;
 const FACT_MAX = 200;
 const MAX_OPS = 3;        // per coachbeurt
@@ -50,6 +52,17 @@ const EXTRACTION_SCHEMA = {
           id: { type: 'integer', description: 'Bij bijwerken en schrappen: id uit het huidige geheugen.' },
           feit: { type: 'string', description: 'Bij toevoegen en bijwerken: het volledige feit.' },
           categorie: { type: 'string', enum: CATEGORIES },
+          koppelingen: {
+            type: 'array',
+            description: 'Bij toevoegen en bijwerken: waar het feit bij hoort, alleen doelen uit de lijst GELDIGE KOPPELINGEN. Bij bijwerken vervangt dit de bestaande koppelingen; weglaten = ongewijzigd.',
+            items: {
+              type: 'object',
+              properties: { soort: { type: 'string', enum: LINK_KINDS_SCHEMA }, doel: { type: 'string' } },
+              required: ['soort', 'doel'],
+              additionalProperties: false,
+            },
+          },
+          verloopt: { type: 'string', description: 'Alleen bij een tijdgebonden feit: laatste dag dat het geldt, JJJJ-MM-DD.' },
         },
         required: ['op'],
         additionalProperties: false,
@@ -75,14 +88,46 @@ Operaties:
 - toevoegen: nieuw feit, met feit en categorie, zonder id.
 - bijwerken: een bestaand feit (id uit de lijst) is veranderd of preciezer geworden; geef id, het volledige nieuwe feit en de categorie.
 - schrappen: een bestaand feit klopt niet meer (bv. blessure is over); geef alleen het id.
-Voeg niets toe dat al in de lijst staat. Schrijf elk feit als één korte zin in de derde persoon, in het Nederlands. Hoogstens ${MAX_OPS} operaties.`;
+Voeg niets toe dat al in de lijst staat. Schrijf elk feit als één korte zin in de derde persoon, in het Nederlands. Hoogstens ${MAX_OPS} operaties.
+
+Koppelingen: geef bij toevoegen en bijwerken aan waar het feit bij hoort, zodat de coach het terugziet als het gesprek over die oefening, spiergroep, sessie, sport, weekdag of dat doel gaat. Gebruik alleen doelen die letterlijk in GELDIGE KOPPELINGEN staan (de code vóór het =-teken), nooit zelf bedachte. Koppel ruim maar terecht: een knieklacht bij squats hoort bij de oefening squat, de spiergroep quadriceps en het sessietype kracht benen. Koppel aan het huidige gesprek als het feit daar is ontstaan. Een punt kan wijzen naar een ander punt uit het geheugen (soort punt, doel = id) als ze samenhangen.
+Vervaldatum (verloopt): alleen bij een feit dat vanzelf ophoudt, zoals een drukke periode tot een datum of een tijdelijke klacht met een einde dat de atleet noemt. Anders weglaten.`;
 
 // De gebruikersinhoud van de extractie-aanroep.
-function extractionInput(memories, userText, coachText) {
+// Met links (M6l): { targets, conversationId, topicKeys, todayISO } voegt de
+// geldige koppeldoelen toe, met de doelen van het onderwerp als hint.
+const MAX_TARGETS_PER_KIND = 150;
+function extractionInput(memories, userText, coachText, links = null) {
   const list = (memories || []).length
-    ? memories.map(m => `[${m.id}] (${m.category}) ${m.fact}`).join('\n')
+    ? memories.map(m => {
+      const extra = [
+        (m.links || []).length ? 'koppelingen: ' + m.links.map(l => l.kind + ':' + l.target).join(', ') : null,
+        m.expires_at ? 'verloopt ' + String(m.expires_at).slice(0, 10) : null,
+      ].filter(Boolean).join('; ');
+      return `[${m.id}] (${m.category}) ${m.fact}${links && extra ? ' {' + extra + '}' : ''}`;
+    }).join('\n')
     : '(nog leeg)';
-  return `HUIDIG GEHEUGEN\n${list}\n\nLAATSTE BEURT\nAtleet: ${String(userText || '').trim()}\nCoach: ${String(coachText || '').trim()}\n\nWelke operaties zijn nodig?`;
+  let out = `HUIDIG GEHEUGEN\n${list}\n\nLAATSTE BEURT\nAtleet: ${String(userText || '').trim()}\nCoach: ${String(coachText || '').trim()}`;
+  if (links?.targets) out += '\n\n' + linkTargetsForPrompt(links);
+  return out + '\n\nWelke operaties zijn nodig?';
+}
+
+// Geldige koppeldoelen als tekst. Gesprek: alleen het huidige; punt: de ids
+// uit HUIDIG GEHEUGEN.
+function linkTargetsForPrompt({ targets, conversationId = null, topicKeys = null, todayISO = null }) {
+  const lines = [];
+  for (const kind of LINK_KINDS) {
+    if (kind === 'punt') continue;
+    let entries = [...(targets[kind] || new Map())];
+    if (kind === 'gesprek') entries = entries.filter(([t]) => conversationId != null && t === String(conversationId));
+    if (!entries.length) continue;
+    lines.push(`${kind}: ` + entries.slice(0, MAX_TARGETS_PER_KIND).map(([t, l]) => `${t}=${l}`).join('; '));
+  }
+  lines.push('punt: een id uit HUIDIG GEHEUGEN');
+  let out = `GELDIGE KOPPELINGEN (soort: code=naam)\n${lines.join('\n')}`;
+  if (topicKeys?.size) out += `\nOnderwerp van dit gesprek: ${[...topicKeys].map(k => k.replace('|', ':')).join(', ')}`;
+  if (todayISO) out += `\nVandaag: ${todayISO}`;
+  return out;
 }
 
 // Modeltekst naar ruwe operaties. Tolerant voor codeblokken eromheen; bij
@@ -102,7 +147,40 @@ function parseExtraction(text) {
 // Toetst ruwe operaties tegen het huidige geheugen. Geeft { ops, rejected };
 // ops zijn klaar om uit te voeren: { op:'toevoegen', fact, category } |
 // { op:'bijwerken', id, fact, category, before } | { op:'schrappen', id, before }.
-function validateOps(raw, memories) {
+// Met opts.targets (M6l) gaan koppelingen en vervaldatum mee: elke koppeling
+// los door validateLinks en de vervaldatum door validateExpiry. Een ongeldige
+// koppeling of datum valt weg (staat in rejected); het feit zelf blijft.
+// op.links / op.expires_at ontbreken = ongewijzigd laten (bijwerken).
+function linksAndExpiry(r, opts, memoryId, rejected) {
+  const out = {};
+  if (!opts?.targets) return out;
+  if (Array.isArray(r.koppelingen)) {
+    const links = [];
+    for (const k of r.koppelingen) {
+      const v = validateLinks([{ kind: k?.soort, target: k?.doel }], opts.targets, memoryId);
+      if (v.error) { rejected.push({ op: r, reden: v.error }); continue; }
+      const l = v.links[0];
+      if (links.some(x => x.kind === l.kind && x.target === l.target)) continue;
+      if (links.length >= MAX_LINKS) { rejected.push({ op: r, reden: `meer dan ${MAX_LINKS} koppelingen` }); break; }
+      links.push(l);
+    }
+    out.links = links;
+  }
+  if (r.verloopt != null && r.verloopt !== '') {
+    const e = validateExpiry(r.verloopt, opts.todayISO);
+    if (e.error) rejected.push({ op: r, reden: e.error });
+    else out.expires_at = e.expires_at;
+  }
+  return out;
+}
+
+const sameLinks = (a, b) => {
+  const key = l => l.kind + '|' + l.target;
+  const A = (a || []).map(key).sort(), B = (b || []).map(key).sort();
+  return A.length === B.length && A.every((x, i) => x === B[i]);
+};
+
+function validateOps(raw, memories, opts = null) {
   const byId = new Map((memories || []).map(m => [Number(m.id), m]));
   const ops = [], rejected = [];
   const touched = new Set();
@@ -117,7 +195,7 @@ function validateOps(raw, memories) {
       if (dup) { rejected.push({ op: r, reden: 'staat al in het geheugen' }); continue; }
       if (count >= MAX_FACTS) { rejected.push({ op: r, reden: 'geheugen vol' }); continue; }
       count++;
-      ops.push({ op, fact: v.fact, category: v.category });
+      ops.push({ op, fact: v.fact, category: v.category, ...linksAndExpiry(r, opts, null, rejected) });
       continue;
     }
     const id = Number(r.id);
@@ -131,9 +209,12 @@ function validateOps(raw, memories) {
     }
     const v = validateFact(r.feit, r.categorie || cur.category);
     if (v.error) { rejected.push({ op: r, reden: v.error }); continue; }
-    if (sameFact(v.fact, cur.fact) && v.category === cur.category) { rejected.push({ op: r, reden: 'niets veranderd' }); continue; }
+    const extra = linksAndExpiry(r, opts, id, rejected);
+    if (extra.links && sameLinks(extra.links, cur.links)) delete extra.links;
+    if (extra.expires_at !== undefined && extra.expires_at === (cur.expires_at ? String(cur.expires_at).slice(0, 10) : null)) delete extra.expires_at;
+    if (sameFact(v.fact, cur.fact) && v.category === cur.category && !extra.links && extra.expires_at === undefined) { rejected.push({ op: r, reden: 'niets veranderd' }); continue; }
     touched.add(id);
-    ops.push({ op, id, fact: v.fact, category: v.category, before: cur.fact });
+    ops.push({ op, id, fact: v.fact, category: v.category, before: cur.fact, ...extra });
   }
   return { ops, rejected };
 }
@@ -142,7 +223,9 @@ function validateOps(raw, memories) {
 function notesFromOps(ops) {
   return (ops || []).map(o => (o.op === 'schrappen'
     ? { op: o.op, fact: o.before }
-    : { op: o.op, fact: o.fact, category: o.category }));
+    : { op: o.op, fact: o.fact, category: o.category,
+      ...(o.links?.length ? { links: o.links.map(l => l.label) } : {}),
+      ...(o.expires_at ? { expires_at: o.expires_at } : {}) }));
 }
 
 // ── Koppelingen en vervaldatum (M6k) ─────────────────────────────────────────
@@ -151,7 +234,7 @@ function notesFromOps(ops) {
 // koppeldoel komt uit een vaste lijst of bestaat in de database; vrije
 // trefwoorden bestaan niet. linkTargets bouwt de geldige doelen uit wat de
 // server ophaalt, validateLinks toetst er een voorstel tegen.
-const LINK_KINDS = ['oefening', 'spiergroep', 'sessietype', 'sport', 'weekdag', 'doel', 'gesprek', 'punt'];
+const LINK_KINDS = LINK_KINDS_SCHEMA;
 const MAX_LINKS = 12;     // per feit
 
 // Spiergroepen zoals de Hevy-API ze levert (primary_muscle_group). Wat in
@@ -256,19 +339,65 @@ function activeMemories(memories, todayISO) {
   return (memories || []).filter(m => !isExpired(m, todayISO));
 }
 
+// ── Onderwerp van het gesprek (M6l) ─────────────────────────────────────────
+// Welke koppeldoelen bij het onderwerp horen, als Set 'soort|doel'. Een
+// activiteit geeft sport en weekdag; een krachtsessie ook de Hevy-oefeningen
+// en spiergroepen van die dag; een geplande krachtsessie die dag het
+// sessietype (split). Fiets- en loopsessies in het weekplan bewaren hun
+// plannertype niet, dus daar geen sessietype. Het gesprek zelf telt altijd.
+const ACTIVITY_SPORT = {
+  Ride: 'cycling', VirtualRide: 'cycling', GravelRide: 'cycling', MountainBikeRide: 'cycling', EBikeRide: 'cycling',
+  Run: 'running', TrailRun: 'running', VirtualRun: 'running', WeightTraining: 'strength',
+};
+const WEEKDAY_KEYS = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+
+function topicKeys({ activity = null, hevyWorkouts = [], templatesById = {}, weekPlan = {}, conversationId = null } = {}) {
+  const keys = new Set();
+  if (conversationId != null) keys.add('gesprek|' + conversationId);
+  if (!activity) return keys;
+  const date = String(activity.start_date_local || activity.start_date || '').slice(0, 10);
+  const sport = ACTIVITY_SPORT[activity.type];
+  if (sport) keys.add('sport|' + sport);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) keys.add('weekdag|' + WEEKDAY_KEYS[new Date(date + 'T12:00:00Z').getUTCDay()]);
+  if (sport === 'strength' && date) {
+    for (const w of hevyWorkouts || []) {
+      if (String(w?.start_time || '').slice(0, 10) !== date) continue;
+      for (const ex of w.exercises || []) {
+        const id = ex?.exercise_template_id;
+        if (!id) continue;
+        keys.add('oefening|' + id);
+        const t = templatesById?.[id];
+        for (const g of [t?.primary, ...(Array.isArray(t?.secondary) ? t.secondary : [])]) if (g) keys.add('spiergroep|' + g);
+      }
+    }
+    for (const s of weekPlan?.[date] || []) {
+      if (s?.type === 'strength' && s.split && SESSION_TYPES['strength:' + s.split]) keys.add('sessietype|strength:' + s.split);
+    }
+  }
+  return keys;
+}
+
+const linkedTo = (m, keys) => (m.links || []).some(l => keys.has(l.kind + '|' + l.target));
+
 // Blok voor de systeemprompt van elk gesprek. Verlopen punten (M6k) gaan
-// niet mee; zonder todayISO filtert er niets.
-function memoryForPrompt(memories, todayISO = null) {
+// niet mee; zonder todayISO filtert er niets. Met keys (M6l, topicKeys)
+// komen de punten die aan het onderwerp gekoppeld zijn eerst, apart.
+function memoryForPrompt(memories, todayISO = null, keys = null) {
   const active = todayISO ? activeMemories(memories, todayISO) : (memories || []);
   if (!active.length) return '';
-  const lines = active.map(m => {
+  const line = m => {
     const d = m.updated_at ? new Date(m.updated_at).toISOString().slice(0, 10) : null;
     const tot = m.expires_at ? `, geldt t/m ${String(m.expires_at).slice(0, 10)}` : '';
     return `- ${CATEGORY_LABEL[m.category] || m.category}: ${m.fact}${d ? ` (${d}${tot})` : (tot ? ` (${tot.slice(2)})` : '')}`;
-  });
-  return `WAT JE ONTHOUDT UIT EERDERE GESPREKKEN
-Dit zijn eigen woorden en afspraken van de atleet; hij ziet en beheert deze lijst. Houd er rekening mee waar het ertoe doet, maar som ze niet op en noem ze niet als het niet relevant is. Het zijn geen berekende waarden: cijfers over belasting en vorm komen alleen uit het engine-blok.
-${lines.join('\n')}`;
+  };
+  const head = `WAT JE ONTHOUDT UIT EERDERE GESPREKKEN
+Dit zijn eigen woorden en afspraken van de atleet; hij ziet en beheert deze lijst. Houd er rekening mee waar het ertoe doet, maar som ze niet op en noem ze niet als het niet relevant is. Het zijn geen berekende waarden: cijfers over belasting en vorm komen alleen uit het engine-blok.`;
+  const linked = keys?.size ? active.filter(m => linkedTo(m, keys)) : [];
+  if (!linked.length) return `${head}\n${active.map(line).join('\n')}`;
+  const rest = active.filter(m => !linkedTo(m, keys));
+  return `${head}
+Hoort bij het onderwerp van dit gesprek (weeg deze het eerst mee):
+${linked.map(line).join('\n')}${rest.length ? `\nOverig:\n${rest.map(line).join('\n')}` : ''}`;
 }
 
 module.exports = {
@@ -277,4 +406,5 @@ module.exports = {
   validateFact, extractionInput, parseExtraction, validateOps, notesFromOps, memoryForPrompt,
   LINK_KINDS, MAX_LINKS, MUSCLE_GROUPS, SPORTS, SESSION_TYPES, WEEKDAYS, EXPIRY_MAX_DAYS,
   linkTargets, validateLinks, validateExpiry, isExpired, activeMemories,
+  linkTargetsForPrompt, topicKeys, ACTIVITY_SPORT,
 };

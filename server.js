@@ -3159,7 +3159,7 @@ function coachActivityFacts(a, activities, settings, aiInsights) {
   return { facts, analysis: analysis?.text || null };
 }
 
-function buildCoachChatSystem(ctx, topic, topicFacts, athlete, memories = []) {
+function buildCoachChatSystem(ctx, topic, topicFacts, athlete, memories = [], memoryKeys = null) {
   const { user, settings, weekPlan, state, today } = ctx;
   const em = state.enduranceMetrics || {}, sm = state.strengthMetrics;
   const goals = user.goals || {};
@@ -3208,11 +3208,19 @@ Aanpassingen van de engine deze week: ${adj.length ? adj.map(a => `${a.date} ${a
 
 WEEKRAPPORT DAT DE ATLEET AL HEEFT GELEZEN
 ${report ? report.prioriteit + '\n' + report.secties.map(x => x.titel + ': ' + x.samenvatting).join('\n') : 'Nog geen rapport.'}
-${coachMemory.activeMemories(memories, today).length ? '\n' + coachMemory.memoryForPrompt(memories, today) + '\n' : ''}${topic ? `
+${coachMemory.activeMemories(memories, today).length ? '\n' + coachMemory.memoryForPrompt(memories, today, memoryKeys) + '\n' : ''}${topic ? `
 ONDERWERP VAN HET GESPREK: ${topic.label}
 Berekende waarden van deze activiteit: ${JSON.stringify(topicFacts?.facts || {})}
 ${topicFacts?.analysis ? 'Eerdere korte analyse op de activiteitpagina: ' + topicFacts.analysis : ''}
 Begin bij deze activiteit, tenzij de atleet iets anders vraagt.` : ''}`;
+}
+
+// Koppeldoelen van het onderwerp (M6l): activiteit (sport, weekdag, Hevy-oefeningen
+// en spiergroepen van die dag, geplande krachtsplit) en het gesprek zelf.
+function coachMemoryTopicKeys(ctx, activityId, conversationId) {
+  const id = Number(activityId);
+  const activity = Number.isFinite(id) && id > 0 ? (ctx.activities || []).find(x => Number(x.id) === id) || null : null;
+  return coachMemory.topicKeys({ activity, hevyWorkouts: ctx.hevyWorkouts, templatesById: ctx.templatesById, weekPlan: ctx.weekPlan, conversationId });
 }
 
 // Data voor de alleen-lezen coachtools: alles uit loadCoachContext (DB), activiteitfeiten via de engine.
@@ -3295,7 +3303,11 @@ app.post('/api/coach/chat', async (req, res) => {
     });
     const messages = coachChat.historyToMessages([...history, userMsg], 21);
     const memories = await listCoachMemory(ctx.user.id);
-    const system = buildCoachChatSystem(ctx, topic, facts, req.body?.athlete, memories);
+    // M6l: punten gekoppeld aan het onderwerp eerst. Zonder meegestuurd
+    // onderwerp telt de laatste activiteit uit dit gesprek (alleen voor het geheugen).
+    const topicActivityId = topic?.id ?? [...history].reverse().find(m => m.activity_id)?.activity_id ?? null;
+    const memoryKeys = coachMemoryTopicKeys(ctx, topicActivityId, conversation.id);
+    const system = buildCoachChatSystem(ctx, topic, facts, req.body?.athlete, memories, memoryKeys);
     const tools = [coachChat.PROPOSAL_TOOL, coachData.DATA_TOOL, coachData.SETTINGS_TOOL, ...coachTools.READ_TOOLS];
     // M6j: metingen die de atleet noemt direct vastleggen (bon met Ongedaan
     // maken), instellingen en doelen als kaart met Toepassen/Niet doen.
@@ -3355,12 +3367,12 @@ app.post('/api/coach/chat', async (req, res) => {
 // structured output bepaalt toevoegen/bijwerken/schrappen; coachMemory toetst
 // elke operatie en de melding komt op het bericht (memory_notes). Al verwerkt
 // = de bewaarde melding terug, zonder nieuwe aanroep.
-async function extractCoachMemory({ memories, userText, coachText }) {
+async function extractCoachMemory({ memories, userText, coachText, links = null }) {
   const r = await axios.post('https://api.anthropic.com/v1/messages', {
     model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 400,
     system: coachMemory.EXTRACTION_SYSTEM,
     output_config: { format: { type: 'json_schema', schema: coachMemory.EXTRACTION_SCHEMA } },
-    messages: [{ role: 'user', content: coachMemory.extractionInput(memories, userText, coachText) }],
+    messages: [{ role: 'user', content: coachMemory.extractionInput(memories, userText, coachText, links) }],
   }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });
   return coachMemory.parseExtraction(anthropicText(r.data));
 }
@@ -3378,9 +3390,20 @@ app.post('/api/coach/chat/:id/memory', async (req, res) => {
     const idx = convo.findIndex(m => m.id === id);
     const userMsg = idx > 0 ? [...convo.slice(0, idx)].reverse().find(m => m.role === 'user') : null;
     // Verlopen punten (M6k) doen niet mee: niet in de extractie, niet bijwerken.
-    const memories = coachMemory.activeMemories(await listCoachMemory(user.id), getISOWeekBounds().today);
-    const raw = await extractCoachMemory({ memories, userText: userMsg?.content || '', coachText: msg.content });
-    const { ops, rejected } = coachMemory.validateOps(raw, memories);
+    const today = getISOWeekBounds().today;
+    const all = await listCoachMemory(user.id);
+    const memories = coachMemory.activeMemories(all, today);
+    // M6l: koppelingen voorstellen uit de geldige doelen; het onderwerp
+    // (activiteit van het atletenbericht) als hint.
+    const targets = await coachMemoryLinkTargets(user.id, all);
+    let topicKeys = coachMemory.topicKeys({ conversationId: msg.conversation_id });
+    if (userMsg?.activity_id) {
+      const [activities, hevyWorkouts, templatesById] = await Promise.all([getActivitiesLite(user.id), getHevyWorkouts(user.id), getExerciseTemplates(user.id)]);
+      topicKeys = coachMemoryTopicKeys({ activities, hevyWorkouts, templatesById, weekPlan: user.week_plan || {} }, userMsg.activity_id, msg.conversation_id);
+    }
+    const links = { targets, conversationId: msg.conversation_id, topicKeys, todayISO: today };
+    const raw = await extractCoachMemory({ memories, userText: userMsg?.content || '', coachText: msg.content, links });
+    const { ops, rejected } = coachMemory.validateOps(raw, memories, { targets, todayISO: today });
     if (rejected.length) console.warn('coach geheugen: operaties geweigerd', JSON.stringify(rejected));
     const notes = await applyCoachMemoryOps(user.id, ops, { conversationId: msg.conversation_id, messageId: id, notesFrom: coachMemory.notesFromOps });
     res.json({ notes, memory: await listCoachMemory(user.id) });
