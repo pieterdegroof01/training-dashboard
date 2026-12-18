@@ -2944,6 +2944,8 @@ async function sendCoachMessage(ev, preset) {
   const optimistic = { id: 'tmp', role: 'user', content: text, quote, activity_id: _coChat.topic?.id ?? null, activity_label: _coChat.topic?.label ?? null };
   _coChat.messages = [..._coChat.messages, optimistic];
   _coChat.sending = true; _coChat.error = null;
+  // Het citaat hoort bij dit bericht: direct uit het invoerveld, terug bij een fout.
+  if (_coChat.quote === quote) _coChat.quote = null;
   if (!preset) { input.value = ''; input.style.height = 'auto'; }
   renderCoachChat();
   try {
@@ -2955,10 +2957,10 @@ async function sendCoachMessage(ev, preset) {
       }),
     });
     _coChat.messages = _coChat.messages.filter(m => m !== optimistic).concat(r.messages || []);
-    if (_coChat.quote === quote) _coChat.quote = null;
   } catch (e) {
     _coChat.messages = _coChat.messages.filter(m => m !== optimistic);
     _coChat.error = e.message;
+    if (!_coChat.quote) _coChat.quote = quote;
     if (!preset) input.value = text;
   } finally {
     _coChat.sending = false;
