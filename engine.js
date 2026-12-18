@@ -4704,7 +4704,7 @@ module.exports = {
   detectPlateau, detectOverreaching, STRENGTH_PLATEAU_REL,
   readinessScore,
   nutritionReadiness, NUTRITION_READINESS, nutritionWindow,
-  nutritionSummary,
+  nutritionSummary, summarizeNutrition,
   macroTargets,
   foodEntryNutrients, foodLogDayTotals, nutritionWithFoodLog,
   buildPersonalResponseModel,

@@ -23,6 +23,7 @@ const coachReport = require('./coachReport');
 const aiBlock = require('./aiBlock');
 const { sessionCompliance } = require('./public/js/compliance.js');
 const coachChat = require('./coachChat');
+const coachTools = require('./coachTools');
 const coachApply = require('./coachApply');
 
 // ── Cache-busted index HTML ───────────────────────────────────────────────────
@@ -2925,7 +2926,7 @@ async function loadCoachContext() {
     lastActivity: lastActivity ? { id: lastActivity.id, type: lastActivity.type, start_date: lastActivity.start_date } : null,
     lastHevyDate, alerts: settings.alerts,
   });
-  return { user, activities, hevyWorkouts, templatesById, goalEvents, weight, nutrition, settings, weekPlan, state, monday, sunday, today, lastActivity, fp };
+  return { user, activities, hevyWorkouts, templatesById, goalEvents, weight, nutrition, sleep, settings, weekPlan, state, monday, sunday, today, lastActivity, fp };
 }
 
 // Contextobject voor het weekrapport (AI5): alleen engine-uitkomsten. Wat al in
@@ -3128,17 +3129,21 @@ function buildCoachChatSystem(ctx, topic, topicFacts, athlete) {
   const report = user.ai_insights?.coach_report?.report;
   const opt = state.personalModel?.optimalTSB || { min: -10, max: 5 };
   const dn = new Date(today + 'T12:00:00Z').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const strengthCore = coachTools.strengthCore(ctx.hevyWorkouts || [], today);
+  const sleepCore = coachTools.sleepCore(ctx.sleep || {}, state.sleepMetrics, today);
 
   return `Je bent de vaste personal trainer van ${athlete?.firstname || 'Pieter'}, een time-crunched hybride atleet (fietsen, hardlopen, kracht) in een cut. Je kent de atleet en de data. Je schrijft zoals een goede trainer in een berichtje: warm maar direct, in je-vorm, Nederlands.
 
 HOE JE ANTWOORDT
 - Kort: twee tot vijf zinnen. Begin met het antwoord of je oordeel, daarna in één zin het waarom (mechanisme). Geen opsommingen, kopjes, markdown of emoji.
-- Gebruik alleen getallen uit de context hieronder; zet ze tussen [[ en ]], bijv. [[TSB −14]]. Reken of schat niets zelf (geen TSS, watt, zones, CTL). Staat iets niet in de context, zeg dat eerlijk.
+- Gebruik alleen getallen uit de context hieronder of uit toolresultaten; zet ze tussen [[ en ]], bijv. [[TSB −14]]. Reken of schat niets zelf (geen TSS, watt, zones, CTL, gemiddelden, e1RM, tonnage of trends). Staat iets niet in de context en kun je het niet ophalen, zeg dat eerlijk.
 - Mis je subjectieve informatie die je antwoord verandert (hoe voelden de benen, slaap, pijn, tijd), stel dan precies één gerichte vraag terug in plaats van te gokken.
 - Meldt de atleet pijn of een blessure: neem het serieus, vraag waar en hoe erg, en verwijs bij scherpe of aanhoudende pijn naar een fysiotherapeut of arts.
 - Raakt de vraag of situatie het schema (minder tijd, moe, ziek, pijn, een sessie zwaarder of lichter), stel dan een concrete wijziging voor met de tool ${coachChat.PROPOSAL_TOOL.name} en zeg in je tekst kort wat je voorstelt; de atleet beslist zelf met Toepassen of Niet doen. Doe niet alsof iets al is aangepast.
 - Kies alleen uit de acties van de tool: verplaatsen, inkorten, intensiteit_verlagen, schrappen, beschikbaarheid. Verwijs naar sessies met datum en het nummer tussen [ ] uit het weekplan. Plan niets zwaarders dan het fietsplafond na een beendag en zet kracht vóór duur op dezelfde dag.
 - ATL, CTL en TSB gaan alleen over duurtraining; kracht beoordeel je apart.
+- Je kunt zelf data ophalen met haal_krachtoefening, haal_activiteiten, haal_slaap en haal_voeding. Bestaat de data, haal hem dan op in plaats van de atleet ernaar te vragen. Vraag alleen naar wat niet gemeten wordt (gevoel, pijn, tijd, plannen).
+- Noem bij een krachtvraag de concrete sets uit KRACHT (gewicht × reps @ RPE) als dat je antwoord onderbouwt, ook als de atleet er niet om vroeg. Een RPE van null betekent: niet gelogd.
 - Begint een bericht met [Citaat uit ...], dan reageert de atleet op die tekst uit de app. Ga in op wat de atleet erover vraagt. Getallen in het citaat komen uit de engine of het rapport: neem ze over zoals ze er staan en reken ze niet opnieuw uit.
 
 WETENSCHAPPELIJK KADER (canon: docs/PeakForm_Trainingstheorie.md)
@@ -3158,6 +3163,12 @@ BEREKEND DOOR DE ENGINE
 - Gewicht: ${state.currentWeight ?? 'onbekend'} kg, doel ${goals.weightTarget || 'geen'}
 - Doel: ${goals.primary || 'geen'}${goals.timeline ? ' (' + goals.timeline + ')' : ''}
 
+KRACHT: WERKSETS LAATSTE 2 SESSIES PER OEFENING (Hevy, laatste 4 weken; e1rm = engine, Epley op de beste werkset)
+${strengthCore.length ? JSON.stringify(strengthCore) : 'Geen krachtsessies in de laatste 4 weken.'}
+
+SLAAP LAATSTE 7 DAGEN (uren, kwaliteit 1-5; engine = behoefte, schuld, nachtscore)
+${sleepCore.nachten.length || sleepCore.engine ? JSON.stringify(sleepCore) : 'Geen slaap gelogd.'}
+
 WEEKPLAN (vandaag t/m ${end}, sessienummers tussen [ ])
 ${coachChat.planForPrompt(weekPlan, today) || 'Geen sessies gepland.'}
 Fietsplafond na beendag (engine): ${ceilingTxt || 'geen beperking'}
@@ -3170,6 +3181,15 @@ ONDERWERP VAN HET GESPREK: ${topic.label}
 Berekende waarden van deze activiteit: ${JSON.stringify(topicFacts?.facts || {})}
 ${topicFacts?.analysis ? 'Eerdere korte analyse op de activiteitpagina: ' + topicFacts.analysis : ''}
 Begin bij deze activiteit, tenzij de atleet iets anders vraagt.` : ''}`;
+}
+
+// Data voor de alleen-lezen coachtools: alles uit loadCoachContext (DB), activiteitfeiten via de engine.
+function coachToolData(ctx) {
+  return {
+    hevyWorkouts: ctx.hevyWorkouts || [], activities: ctx.activities || [], sleepMap: ctx.sleep || {},
+    nutrition: ctx.nutrition || {}, weightKg: ctx.state.currentWeight ?? null, todayISO: ctx.today,
+    activityFacts: a => coachActivityFacts(a, ctx.activities, ctx.settings, null).facts,
+  };
 }
 
 function coachTopicFor(ctx, activityId) {
@@ -3218,13 +3238,19 @@ app.post('/api/coach/chat', async (req, res) => {
       role: 'user', content: message, activity_id: topic?.id ?? null, activity_label: topic?.label ?? null, quote,
     });
     const messages = coachChat.historyToMessages([...history, userMsg], 21);
-    const resp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 1200,
-      system: buildCoachChatSystem(ctx, topic, facts, req.body?.athlete),
-      tools: [coachChat.PROPOSAL_TOOL],
-      messages,
-    }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } });
-    const { text, toolInput } = coachChat.parseChatResponse(resp.data);
+      const system = buildCoachChatSystem(ctx, topic, facts, req.body?.athlete);
+    const tools = [coachChat.PROPOSAL_TOOL, ...coachTools.READ_TOOLS];
+    // Tool-loop (M6f): alleen-lezen tools lezen uit de DB-context, nooit uit de Hevy-API.
+    const { text, toolInput, calls } = await coachTools.runToolLoop({
+      messages, proposalToolName: coachChat.PROPOSAL_TOOL.name,
+      data: coachToolData(ctx),
+      callModel: async (convo, { final }) => (await axios.post('https://api.anthropic.com/v1/messages', {
+        model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 1200,
+        system, tools, ...(final ? { tool_choice: { type: 'none' } } : {}),
+        messages: convo,
+      }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } })).data,
+    });
+    if (calls.length) console.log('coach chat: opgevraagd', calls.map(c => c.name + (c.fout ? ' (fout: ' + c.fout + ')' : '')).join(', '));
     let proposal = null, rejected = [];
     if (toolInput) ({ proposal, rejected } = coachChat.validateProposal(toolInput, { weekPlan: ctx.weekPlan, todayISO: ctx.today }));
     if (rejected.length) console.warn('coach chat: voorstel deels afgewezen', JSON.stringify(rejected));
