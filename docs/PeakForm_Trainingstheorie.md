@@ -150,6 +150,36 @@ Een gewichtsdoel heeft een eigen datum, los van de prestatiedoelen. PeakForm rek
 
 ---
 
+## Specificiteit per eventtype
+
+Een doel is meer dan een datum. Een criterium van zestig minuten en een tijdrit van zestig minuten duren even lang, maar vragen een ander energiesysteem: de tijdrit is een constante inspanning net onder of rond de drempel, het criterium is stochastisch, met herhaalde korte versnellingen boven critical power en een sprint aan het eind na zwaar werk. Etxebarria et al. (2019) lieten zien dat voorafgaande stochastische inspanning het sprintvermogen aan het eind van een koers aantoonbaar verlaagt; wie voor een criterium traint, moet dus herhaald boven de drempel werken én daarna nog kunnen sprinten. Het specificiteitsprincipe uit de sectie "Periodisering: fasen, mesocycli en de 3:1 structuur" (de build- en piekperiode gaan steeds meer op het event lijken) vraagt daarom om een beschrijving van het event, niet alleen van de datum.
+
+Andere trainingsplatforms lossen dit verschillend op. TrainerRoad laat een discipline kiezen (tijdrit, criterium, wegwedstrijd, klimkoers, granfondo, gravel, mountainbike), omdat een discipline ook het inspanningspatroon vastlegt. JOIN vraagt afstand en hoogtemeters, Runna afstand en een hoogteprofiel. Geen van hen stuurt op duur alleen. PeakForm beschrijft een doel daarom op vijf assen, allemaal optioneel, met een snelkeuze die ze invult en die de atleet daarna kan aanpassen.
+
+**Verwachte duur** in minuten is de hoofdas. Bij hardlopen volgt hij uit afstand en doeltijd. **Hoogtemeters** (fiets) of het hoogteprofiel en de afdaling (lopen) voegen klimwerk toe; bij lopen weegt vooral de afdaling, om de redenen uit de sectie "Excentrische belasting en spierschade". Het **inspanningspatroon** is constant (tijdrit, klimtocht, solo) of wisselend (criterium, wegwedstrijd, cross). Het **aantal dagen** onderscheidt een eendaagse van een meerdaagse of etappekoers, die in de opbouw back-to-back-dagen vraagt. De **ondergrond** is weg, gravel of MTB bij fietsen en weg of trail bij lopen; gravel, MTB en trail voegen wisselend werk en techniek toe. Snelkeuzes zijn bij fietsen proloog, tijdrit, klimtijdrit, criterium, wegwedstrijd en granfondo of klimtocht, bij lopen 5 km, 10 km, halve marathon, marathon en trail. Een doel zonder deze velden houdt het bestaande gedrag: het plan voor een vlakke tijdrit rond de drempel.
+
+Voor fietsen volgen daaruit vier profielen. **Kort en constant** (korter dan acht minuten, de proloog) legt in de build drempel en VO2max neer en in de piek korte maximale inspanningen van dertig seconden tot twee minuten en starts. **Drempel en constant** (acht tot negentig minuten: tijdrit en klimtijdrit) is het bestaande gedrag: sweetspot en drempel in de build, racetempo op tijdritvermogen in de piek; een klimtijdrit krijgt daarbij klimblokken op lage cadans. **Wisselend** (criterium, wegwedstrijd) legt in de build over-unders en VO2max neer en in de piek herhaalde korte versnellingen zoals 30/30 en 40/20 met een sprint aan het eind van de sessie; groepsritten tellen als racesimulatie en de lange rit blijft een Z2-basisrit zonder groei naar de eventduur. **Lang** (meer dan drie uur of veel hoogtemeters, zoals een granfondo of klimtocht) legt in de build tempo en sweetspot in lange blokken neer (3x20, 2x30 minuten), laat de lange rit groeien richting de eventduur met tempoblokken laat in de rit, en sluit de piek af met racesimulaties met klimblokken op doelvermogen en geoefende fueling; VO2max krijgt minder ruimte.
+
+Voor hardlopen bepaalt de duur het profiel en voegt het hoogteprofiel heuvelwerk toe, in lijn met de afstands-as uit de sectie "Intensiteitsverdeling en periodisering per atleetsituatie". Bij 5 en 10 km ligt het accent in de piek op VO2max- en critical-speed-intervallen, bij de halve marathon op drempel en tempo, bij de marathon en trail op de lange duurloop met fueling. Trail en afdaling krijgen gericht heuvel- en afdaalwerk: het repeated bout effect maakt geleidelijke gewenning aan afdalen zelf de bescherming, dus afdalen wordt opgebouwd en niet vermeden.
+
+De taper blijft voor elk A-doel twee weken, zoals in de sectie "Tapering: de kunst van het aftapereren": de meta-analyse van Bosquet et al. (2007) geldt voor duursportevents in het algemeen, niet alleen voor de tijdrit.
+
+### Lange rit, lange loop en het urenbudget
+
+Durability, het vermogen om prestatie vast te houden na lange inspanning, is een eigen prestatiebepaler die een standaard FTP- of VO2max-test niet meet (Maunder et al., 2021). Voor een lang event is lange specifieke duur in de opbouw dus terecht. De vaak genoemde lengte van de langste rit, zestig tot vijfenzeventig procent van de eventduur, is coachingpraktijk en geen uitkomst van gerandomiseerd onderzoek; PeakForm hanteert die als zachte richtlijn, niet als harde eis.
+
+Het urenbudget blijft hard, want dat is de echte beschikbaarheid van een time-crunched atleet. Bij een lang doel krijgt de lange rit een groter deel van dat budget, van 35 naar hoogstens ongeveer 50 procent van de weektijd; de doordeweekse sessies worden korter en intensiever. Is de langste beschikbare dag te kort voor de benodigde lange rit, dan meldt PeakForm dat in plaats van de rit stil in te korten.
+
+Bij hardlopen begrenst de blessurelogica uit de sectie "Hardloopvolume en blessurepreventie" de groei: de sprong van één sessie ten opzichte van de langste loop in de laatste dertig dagen voorspelt blessures beter dan het weektotaal. De lange duurloop groeit daarom met hoogstens ongeveer tien procent ten opzichte van de langste loop van de afgelopen dertig dagen, ook als het doel een langere loop rechtvaardigt.
+
+### Kracht en spierbehoud bij een lang doel
+
+Kracht hoeft in de aanloop naar een event niet weg. Rønnestad et al. (2010) lieten bij goed getrainde fietsers zien dat één krachtsessie per week in het wedstrijdseizoen de krachtwinst behield en het vermogen over veertig minuten en het maximale aerobe vermogen nog verbeterde. Voor spiermassa vonden Spiering et al. (2021) dat kracht en spiermassa bij jongere volwassenen tot ongeveer 32 weken behouden blijven met één sessie per week en één set per oefening, mits de relatieve belasting gelijk blijft, en Bickel et al. (2011) dat een derde van het oorspronkelijke trainingsvolume bij jongeren de hypertrofie behield en zelfs nog groei gaf. De kanttekening is dat die studies geen hoog duurvolume en geen energietekort hadden. Tijdens de opbouw naar een lang doel horen daarom een eiwitinname van 1,6 tot 2,2 g per kg (zie de sectie "Macrodoelen bij concurrent training") en geen groot energietekort.
+
+PeakForm vertaalt dat naar een minimum: bij een lang doel krijgt de atleet vanaf de buildperiode minstens één zware full-body sessie per week, met alle grote spiergroepen, één tot drie werksets per oefening en een zware relatieve belasting (RPE 7 tot 9), en twee sessies als het urenbudget dat toelaat. Het beenvolume is in die periode het laagst, en een niet-lichte beensessie valt nooit binnen 48 uur vóór de lange rit, om de redenen uit de sectie "Beenbelasting uit krachttraining en het fietsplafond". Intensiteit is de variabele die blijft; volume en frequentie geven mee. Buiten de laatste acht tot twaalf weken voor een lang doel, en bij korte, drempel- of wisselende doelen, blijft het krachtschema zoals het is.
+
+---
+
 ## Concurrent training: fietsen en krachttraining combineren
 
 Het interferentie-effect is het fenomeen waarbij gelijktijdige kracht- en duurtraining tot suboptimale aanpassingen leidt vergeleken met uitsluitend kracht- of uitsluitend duurtraining. Het werd voor het eerst experimenteel beschreven door Hickson in 1980 en is sindsdien uitgebreid onderzocht.
@@ -463,3 +493,11 @@ Plotkin, D. et al. (2022). Progressive overload without progressing load? The ef
 Ralston, G.W. et al. (2017). The effect of weekly set volume on strength gain: a meta-analysis. *Sports Medicine*, 47(12), 2585-2601.
 
 Schoenfeld, B.J., Ogborn, D. & Krieger, J.W. (2017). Dose-response relationship between weekly resistance training volume and increases in muscle mass: a systematic review and meta-analysis. *Journal of Sports Sciences*, 35(11), 1073-1082.
+
+Etxebarria, N., Ingham, S.A., Ferguson, R.A., Bentley, D.J., Pyne, D.B. (2019). Sprinting after having sprinted: prior high-intensity stochastic cycling impairs the winning strike for gold. *Frontiers in Physiology*, 10, 100.
+
+Maunder, E., Seiler, S., Mildenhall, M.J., Kilding, A.E., Plews, D.J. (2021). The importance of 'durability' in the physiological profiling of endurance athletes. *Sports Medicine*, 51, 1619-1628.
+
+Rønnestad, B.R., Hansen, E.A., Raastad, T. (2010). In-season strength maintenance training increases well-trained cyclists' performance. *European Journal of Applied Physiology*, 110, 1269-1282.
+
+Bickel, C.S., Cross, J.M., Bamman, M.M. (2011). Exercise dosing to retain resistance training adaptations in young and older adults. *Medicine & Science in Sports & Exercise*, 43(7), 1177-1187.

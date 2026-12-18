@@ -1588,17 +1588,74 @@ const EVENT_DAY_RULES = Object.freeze({
 });
 const NO_EVENT_CONSTRAINT = Object.freeze({ maxZone: 5, reason: 'no_restriction', blocked: false });
 
+// Eventprofiel (stap 2 van 5): optionele velden die het soort doel beschrijven.
+// Canon: docs/PeakForm_Trainingstheorie.md, sectie "Specificiteit per eventtype".
+// Leeg = huidig gedrag. Snelkeuze en ondergrond hangen af van de sport.
+const EVENT_PROFILE_PRESETS = Object.freeze({
+  cycling: Object.freeze(['prologue', 'time_trial', 'hill_climb_tt', 'criterium', 'road_race', 'gran_fondo']),
+  running: Object.freeze(['5k', '10k', 'half_marathon', 'marathon', 'trail']),
+});
+const EVENT_PROFILE_SURFACES = Object.freeze({
+  cycling: Object.freeze(['road', 'gravel', 'mtb']),
+  running: Object.freeze(['road', 'trail']),
+});
+const EVENT_EFFORT_PATTERNS = Object.freeze(['steady', 'variable']);
+const EVENT_PROFILE_FIELDS = Object.freeze(['duration_min', 'elevation_m', 'effort_pattern', 'days', 'surface', 'preset']);
+const EVENT_PROFILE_LIMITS = Object.freeze({
+  duration_min: [1, 2880],   // 1 min tot 48 u (ultra/meerdaags per dag ruim)
+  elevation_m:  [0, 20000],  // hoogtemeters (fiets) of hoogteprofiel (lopen)
+  days:         [1, 30],     // eendaags tot grote ronde
+});
+
+// Puur. Valideert de eventprofielvelden van één doel. Ontbrekend, null of ''
+// is leeg (null). Geeft { profile, errors }: profile heeft alle zes sleutels,
+// errors is een lijst Nederlandse meldingen voor ongeldige invoer.
+function validateEventProfile(input, sport) {
+  const sp = sport === 'running' ? 'running' : 'cycling';
+  const src = input || {};
+  const profile = {};
+  const errors = [];
+  const empty = v => v === undefined || v === null || v === '';
+  for (const f of ['duration_min', 'elevation_m', 'days']) {
+    const v = src[f];
+    if (empty(v)) { profile[f] = null; continue; }
+    const n = Number(v);
+    const [lo, hi] = EVENT_PROFILE_LIMITS[f];
+    if (!Number.isInteger(n) || n < lo || n > hi) { errors.push(`${f} moet een geheel getal van ${lo} tot ${hi} zijn`); profile[f] = null; }
+    else profile[f] = n;
+  }
+  const pick = (f, allowed) => {
+    const v = src[f];
+    if (empty(v)) { profile[f] = null; return; }
+    const t = String(v).trim().toLowerCase();
+    if (!allowed.includes(t)) { errors.push(`${f} moet een van ${allowed.join(', ')} zijn`); profile[f] = null; }
+    else profile[f] = t;
+  };
+  pick('effort_pattern', EVENT_EFFORT_PATTERNS);
+  pick('surface', EVENT_PROFILE_SURFACES[sp]);
+  pick('preset', EVENT_PROFILE_PRESETS[sp]);
+  return { profile, errors };
+}
+
 // Puur. Valideert en sorteert doelen { id?, name, date, priority, sport }.
 // Ongeldige datum of prioriteit valt weg; sport is fiets tenzij hardlopen.
+// Geldige eventprofielvelden gaan mee, alleen als ze gevuld zijn, zodat een
+// doel zonder profiel exact hetzelfde object blijft als voorheen.
 function normalizeGoalEvents(list) {
   return (Array.isArray(list) ? list : [])
-    .map(e => ({
-      id: e && e.id != null ? e.id : null,
-      name: String((e && e.name) || '').trim().slice(0, 80),
-      date: String((e && e.date) || '').slice(0, 10),
-      priority: String((e && e.priority) || '').toUpperCase(),
-      sport: e && e.sport === 'running' ? 'running' : 'cycling',
-    }))
+    .map(e => {
+      const sport = e && e.sport === 'running' ? 'running' : 'cycling';
+      const out = {
+        id: e && e.id != null ? e.id : null,
+        name: String((e && e.name) || '').trim().slice(0, 80),
+        date: String((e && e.date) || '').slice(0, 10),
+        priority: String((e && e.priority) || '').toUpperCase(),
+        sport,
+      };
+      const { profile } = validateEventProfile(e, sport);
+      for (const f of EVENT_PROFILE_FIELDS) if (profile[f] != null) out[f] = profile[f];
+      return out;
+    })
     .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.date) && !isNaN(_isoToUTCms(e.date)) && EVENT_PRIORITIES.includes(e.priority))
     .sort((a, b) => a.date.localeCompare(b.date) || a.priority.localeCompare(b.priority));
 }
@@ -4714,7 +4771,7 @@ module.exports = {
   cyclingCeilingFromEvent, cyclingCeilingAt, cyclingCeilingForDate, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
   EVENT_PRIORITIES, B_EVENT_WEEK_FACTOR, A_EVENT_MIN_SPACING_WEEKS, NO_EVENT_CONSTRAINT,
-  normalizeGoalEvents, eventDayConstraintForDate, mergeDayConstraint, goalEventWarnings,
+  normalizeGoalEvents, validateEventProfile, EVENT_PROFILE_FIELDS, EVENT_PROFILE_PRESETS, EVENT_PROFILE_SURFACES, EVENT_EFFORT_PATTERNS, eventDayConstraintForDate, mergeDayConstraint, goalEventWarnings,
   goalEventsFrom, effectiveGoals,
   ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   deriveLevel, clampProfileParams, selectPeriodizationProfile, deriveMode,

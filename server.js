@@ -4469,6 +4469,11 @@ function parseGoalEvent(body) {
   const [e] = engine.normalizeGoalEvents([body || {}]);
   return e || null;
 }
+// Eventprofiel: ongeldige waarden geven een 400 in plaats van stil te verdwijnen.
+function goalEventProfileErrors(body) {
+  const sport = body && body.sport === 'running' ? 'running' : 'cycling';
+  return engine.validateEventProfile(body || {}, sport).errors;
+}
 
 app.get('/api/goal-events', async (req, res) => {
   try {
@@ -4481,6 +4486,8 @@ app.post('/api/goal-events', async (req, res) => {
   try {
     const e = parseGoalEvent(req.body);
     if (!e) return res.status(400).json({ error: 'Kies een datum en een prioriteit A, B of C' });
+    const profileErrors = goalEventProfileErrors(req.body);
+    if (profileErrors.length) return res.status(400).json({ error: 'Ongeldig eventprofiel: ' + profileErrors.join('; ') });
     const user = await getDefaultUser();
     await insertGoalEvent(user.id, e);
     res.json(await goalEventsResponse(user.id));
@@ -4492,8 +4499,11 @@ app.put('/api/goal-events/:id', async (req, res) => {
     const id = Number(req.params.id);
     const e = parseGoalEvent(req.body);
     if (!Number.isInteger(id) || !e) return res.status(400).json({ error: 'Kies een datum en een prioriteit A, B of C' });
+    const profileErrors = goalEventProfileErrors(req.body);
+    if (profileErrors.length) return res.status(400).json({ error: 'Ongeldig eventprofiel: ' + profileErrors.join('; ') });
     const user = await getDefaultUser();
-    if (!(await updateGoalEvent(user.id, id, e))) return res.status(404).json({ error: 'Doel niet gevonden' });
+    const profileKeys = engine.EVENT_PROFILE_FIELDS.filter(k => req.body && Object.prototype.hasOwnProperty.call(req.body, k));
+    if (!(await updateGoalEvent(user.id, id, e, profileKeys))) return res.status(404).json({ error: 'Doel niet gevonden' });
     res.json(await goalEventsResponse(user.id));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

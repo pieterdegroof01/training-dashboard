@@ -19,6 +19,35 @@ async function query(text, params) {
   return pool.query(text, params);
 }
 
+// goals-tabel (C8) plus eventprofiel. Los zodat de test exact dezelfde
+// migratie draait als initSchema (idempotent: IF NOT EXISTS).
+const GOALS_SQL = `
+    CREATE TABLE IF NOT EXISTS goals (
+      id            BIGSERIAL PRIMARY KEY,
+      user_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      goal_type     TEXT NOT NULL,
+      weight        SMALLINT NOT NULL DEFAULT 2 CHECK (weight BETWEEN 1 AND 3),
+      target_date   DATE,
+      target_value  REAL,
+      baseline_value REAL,
+      metric        TEXT,
+      status        TEXT NOT NULL DEFAULT 'active',
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+      notes         TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_goals_user_status ON goals (user_id, status);
+    -- C8: doelen met A/B/C-prioriteit (weight 3/2/1), naam en sport.
+    ALTER TABLE goals ADD COLUMN IF NOT EXISTS name TEXT;
+    ALTER TABLE goals ADD COLUMN IF NOT EXISTS sport TEXT;
+    -- Eventprofiel: optioneel; leeg = huidig gedrag (canon "Specificiteit per eventtype").
+    ALTER TABLE goals ADD COLUMN IF NOT EXISTS duration_min   INTEGER;
+    ALTER TABLE goals ADD COLUMN IF NOT EXISTS elevation_m    INTEGER;
+    ALTER TABLE goals ADD COLUMN IF NOT EXISTS effort_pattern TEXT;
+    ALTER TABLE goals ADD COLUMN IF NOT EXISTS days           SMALLINT;
+    ALTER TABLE goals ADD COLUMN IF NOT EXISTS surface        TEXT;
+    ALTER TABLE goals ADD COLUMN IF NOT EXISTS preset         TEXT;
+`;
+
 // Gesprekken (M6h): elk coachbericht hoort bij één gesprek. Los van weken;
 // de atleet start er op elk moment een nieuw en kan oude voortzetten.
 // Berichten van vóór M6h krijgen er bij het opstarten een per week
@@ -277,24 +306,7 @@ async function initSchema() {
       updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
     );
 
-    CREATE TABLE IF NOT EXISTS goals (
-      id            BIGSERIAL PRIMARY KEY,
-      user_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      goal_type     TEXT NOT NULL,
-      weight        SMALLINT NOT NULL DEFAULT 2 CHECK (weight BETWEEN 1 AND 3),
-      target_date   DATE,
-      target_value  REAL,
-      baseline_value REAL,
-      metric        TEXT,
-      status        TEXT NOT NULL DEFAULT 'active',
-      created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-      notes         TEXT
-    );
-    CREATE INDEX IF NOT EXISTS idx_goals_user_status ON goals (user_id, status);
-    -- C8: doelen met A/B/C-prioriteit (weight 3/2/1), naam en sport.
-    ALTER TABLE goals ADD COLUMN IF NOT EXISTS name TEXT;
-    ALTER TABLE goals ADD COLUMN IF NOT EXISTS sport TEXT;
-
+${GOALS_SQL}
     CREATE TABLE IF NOT EXISTS availability_slots (
       id          BIGSERIAL PRIMARY KEY,
       user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1133,32 +1145,46 @@ async function setGoalStatus(goalId, status) {
 const PRIORITY_WEIGHT = { A: 3, B: 2, C: 1 };
 const WEIGHT_PRIORITY = { 3: 'A', 2: 'B', 1: 'C' };
 
+const PROFILE_COLS = ['duration_min', 'elevation_m', 'effort_pattern', 'days', 'surface', 'preset'];
+const profileArgs = e => PROFILE_COLS.map(c => (e && e[c] != null ? e[c] : null));
+
 async function getGoalEvents(userId) {
   const { rows } = await query(
-    `SELECT id, name, to_char(target_date, 'YYYY-MM-DD') AS date, weight, sport
+    `SELECT id, name, to_char(target_date, 'YYYY-MM-DD') AS date, weight, sport,
+            duration_min, elevation_m, effort_pattern, days, surface, preset
        FROM goals
       WHERE user_id = $1 AND goal_type = 'event' AND status = 'active' AND target_date IS NOT NULL
       ORDER BY target_date, weight DESC, id`,
     [userId]
   );
   return rows.map(r => ({ id: Number(r.id), name: r.name || '', date: r.date,
-    priority: WEIGHT_PRIORITY[r.weight] || 'B', sport: r.sport === 'running' ? 'running' : 'cycling' }));
+    priority: WEIGHT_PRIORITY[r.weight] || 'B', sport: r.sport === 'running' ? 'running' : 'cycling',
+    duration_min: r.duration_min ?? null, elevation_m: r.elevation_m ?? null,
+    effort_pattern: r.effort_pattern ?? null, days: r.days ?? null,
+    surface: r.surface ?? null, preset: r.preset ?? null }));
 }
 
 async function insertGoalEvent(userId, e) {
   const { rows } = await query(
-    `INSERT INTO goals (user_id, goal_type, weight, target_date, name, sport, status)
-     VALUES ($1, 'event', $2, $3, $4, $5, 'active') RETURNING id`,
-    [userId, PRIORITY_WEIGHT[e.priority], e.date, e.name || '', e.sport || 'cycling']
+    `INSERT INTO goals (user_id, goal_type, weight, target_date, name, sport, status,
+                        duration_min, elevation_m, effort_pattern, days, surface, preset)
+     VALUES ($1, 'event', $2, $3, $4, $5, 'active', $6, $7, $8, $9, $10, $11) RETURNING id`,
+    [userId, PRIORITY_WEIGHT[e.priority], e.date, e.name || '', e.sport || 'cycling', ...profileArgs(e)]
   );
   return Number(rows[0].id);
 }
 
-async function updateGoalEvent(userId, id, e) {
+// profileKeys: welke eventprofielvelden de aanroeper meestuurt. Alleen die
+// worden gezet (null wist); ontbrekende blijven staan, zodat een oudere client
+// die alleen naam, datum, prioriteit en sport stuurt het profiel niet wist.
+async function updateGoalEvent(userId, id, e, profileKeys = PROFILE_COLS) {
+  const cols = PROFILE_COLS.filter(c => profileKeys.includes(c));
+  const sets = cols.map((c, i) => ', ' + c + ' = $' + (7 + i)).join('');
   const { rowCount } = await query(
-    `UPDATE goals SET weight = $3, target_date = $4, name = $5, sport = $6
+    `UPDATE goals SET weight = $3, target_date = $4, name = $5, sport = $6${sets}
       WHERE id = $2 AND user_id = $1 AND goal_type = 'event' AND status = 'active'`,
-    [userId, id, PRIORITY_WEIGHT[e.priority], e.date, e.name || '', e.sport || 'cycling']
+    [userId, id, PRIORITY_WEIGHT[e.priority], e.date, e.name || '', e.sport || 'cycling',
+     ...cols.map(c => (e && e[c] != null ? e[c] : null))]
   );
   return rowCount > 0;
 }
@@ -1663,6 +1689,6 @@ module.exports = {
   getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, updateCoachProposal,
   createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations,
   listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, COACH_MEMORY_SQL,
-  COACH_CONVERSATIONS_SQL, _setPoolForTest,
+  COACH_CONVERSATIONS_SQL, GOALS_SQL, _setPoolForTest,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
 };
