@@ -80,6 +80,7 @@ async function loadHevy() {
     return;
   }
   renderHevy();
+  vdRenderRecent(); // Hevy kan na Strava binnenkomen: tegel Recent opnieuw opbouwen
   try { renderHevyProgression(); } catch(e) {
     const el = document.getElementById('hevyProgression'); if (el) el.innerHTML = '<div class="alert alert-info">Progressieanalyse niet beschikbaar.</div>';
   }
@@ -604,20 +605,72 @@ function vdRenderGoal(s) {
   document.getElementById('vdGoal').innerHTML = html || '<div class="pl-empty">Geen event of doelgewicht ingesteld.</div>';
 }
 
+// Tegel Recent: bovenaan de laatste activiteit groot (route uit Strava
+// summary_polyline als statische SVG, één kleur, geen kaarttegels), de rest
+// compact eronder. Is de laatste een Hevy-workout, dan staan de laatste rit of
+// loop én de workout groot. Alle cijfers komen uit de feed (Strava-summary plus
+// etl/tssSource van de server, Hevy plus feed uit de engine); hier niets rekenen.
+const VD_ROUTE_W = 160, VD_ROUTE_H = 132;
+function vdRouteSvg(a, col) {
+  const g = window.PFLastActivity && PFLastActivity.routeGeometry(a.map && a.map.summary_polyline, VD_ROUTE_W, VD_ROUTE_H, 12);
+  if (!g) return '';
+  const dot = (p, cls) => '<path class="' + cls + '" d="M' + p[0] + ' ' + p[1] + 'h0"/>';
+  return '<svg class="vd-last-map" viewBox="0 0 ' + VD_ROUTE_W + ' ' + VD_ROUTE_H + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style="color:var(' + col + ')">' +
+    '<path class="vd-route" d="' + g.d + '"/>' + dot(g.start, 'vd-route-dot') + '</svg>';
+}
+function vdStat(v, l) { return '<span class="vd-stat"><b>' + v + '</b><small>' + l + '</small></span>'; }
+function vdLastStrava(it) {
+  const a = it.a, sport = _acSportOf(it), col = AC_SPORT[sport][1];
+  const run = _acIsRun(a), ride = _acIsRide(a);
+  const stats = [vdStat(_acDur(a.moving_time), 'duur')];
+  if (a.distance > 0) stats.push(vdStat(vdNl(a.distance / 1000, 1) + ' km', 'afstand'));
+  if (run && a.distance > 0 && a.moving_time) {
+    const sec = a.moving_time / (a.distance / 1000);
+    stats.push(vdStat(Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0') + ' /km', 'tempo'));
+  }
+  if (ride && a.device_watts && a.weighted_average_watts) stats.push(vdStat(Math.round(a.weighted_average_watts) + ' W', 'NP'));
+  if (a.has_heartrate !== false && a.average_heartrate) stats.push(vdStat(Math.round(a.average_heartrate) + ' bpm', 'gem. hartslag'));
+  if (a.total_elevation_gain > 0) stats.push(vdStat(vdNl(a.total_elevation_gain) + ' m', 'hoogtemeters'));
+  stats.push(vdStat(a.etl != null ? String(a.etl) : '–', a.tssSource === 'rtss' ? 'rTSS' : 'TSS' + (a.etl != null && AC_SRC[a.tssSource] ? ', ' + AC_SRC[a.tssSource] : '')));
+  const route = vdRouteSvg(a, col);
+  const src = (a.device_name ? _plEsc(a.device_name) + ' via ' : '') + 'Strava';
+  const lbl = ride ? 'Laatste rit' : run ? 'Laatste loop' : 'Laatste activiteit';
+  const href = AC_LINK_TYPES.has(a.type) ? '/activity/' + a.id : null;
+  return vdLastBlock(href, lbl, route, sport, col, a.name || 'Activiteit', vdDayLbl((a.start_date_local || a.start_date || '').slice(0, 10)) + ' · ' + src, stats);
+}
+function vdLastGym(it) {
+  const w = it.w, f = w.feed || {}, col = AC_SPORT.gym[1];
+  const dur = _hevyDurMin(w), n = (w.exercises || []).length, sets = f.workingSets ?? _hevySetCount(w);
+  const stats = [vdStat(dur ? _acDur(dur * 60) : '–', 'duur'), vdStat(n || '–', 'oefeningen'), vdStat(sets || '–', 'werksets'),
+    vdStat(f.tonnage ? Math.round(f.tonnage).toLocaleString('nl-NL') + ' kg' : '–', 'volume')];
+  const href = w.id ? '/workout/' + encodeURIComponent(w.id) : null;
+  return vdLastBlock(href, 'Laatste krachttraining', '', 'gym', col, _acGymName(w), vdDayLbl((w.start_time || '').slice(0, 10)) + ' · Hevy', stats);
+}
+function vdLastBlock(href, lbl, route, sport, col, name, meta, stats) {
+  const tag = href ? 'a' : 'div';
+  const ico = '<span class="vd-last-ico" style="color:var(' + col + ');background:color-mix(in srgb,var(' + col + ') 14%,transparent)">' + PF_SPORT_ICONS[sport] + '</span>';
+  return '<' + tag + ' class="vd-last' + (route ? ' has-route' : '') + '"' + (href ? ' href="' + href + '"' : '') + '>' +
+    (route ? '<span class="vd-last-media">' + route + '</span>' : '') +
+    '<span class="vd-last-b"><span class="vd-last-h">' + (route ? '' : ico) + '<span><span class="vd-last-l">' + lbl + '</span><b>' + _plEsc(name) + '</b><small>' + meta + '</small></span></span>' +
+    '<span class="vd-stats">' + stats.join('') + '</span></span></' + tag + '>';
+}
+function vdRecentRow(it) {
+  if (it.kind === 'gym') {
+    const w = it.w, dur = _hevyDurMin(w), n = (w.exercises || []).length;
+    return '<a class="pl-fix vd-recent" href="/workout/' + encodeURIComponent(w.id || '') + '"><span class="pl-fix-d">' + PF_SPORT_ICONS.gym + '</span><div><b>' + _plEsc(_acGymName(w)) + '</b><small>' +
+      vdDayLbl((w.start_time || '').slice(0, 10)) + ' · Hevy</small></div><span class="vd-r">' + (dur ? _acDur(dur * 60) : '–') + (n ? '<small>' + n + ' oef.</small>' : '') + '</span></a>';
+  }
+  const a = it.a, km = a.distance > 0 ? vdNl(a.distance / 1000, 1) + ' km' : _acDur(a.moving_time);
+  return '<a class="pl-fix vd-recent" href="/activity/' + a.id + '"><span class="pl-fix-d">' + PF_SPORT_ICONS[_acSportOf(it)] + '</span><div><b>' + _plEsc(a.name || 'Activiteit') + '</b><small>' +
+    vdDayLbl((a.start_date_local || a.start_date || '').slice(0, 10)) + ' · Strava</small></div><span class="vd-r">' + km + (a.distance > 0 ? '<small>' + _acDur(a.moving_time) + '</small>' : '') + '</span></a>';
+}
 function vdRenderRecent() {
   const el = document.getElementById('recentActs');
-  if (!el || typeof _unifiedFeed !== 'function') return;
-  const items = _unifiedFeed().slice(0, 3);
-  el.innerHTML = items.length ? items.map(it => {
-    if (it.kind === 'gym') {
-      const w = it.w, dur = _hevyDurMin(w), n = (w.exercises || []).length;
-      return '<a class="pl-fix vd-recent" href="/workout/' + encodeURIComponent(w.id || '') + '"><span class="pl-fix-d">' + PF_SPORT_ICONS.gym + '</span><div><b>' + _plEsc(_acGymName(w)) + '</b><small>' +
-        vdDayLbl((w.start_time || '').slice(0, 10)) + ' · Hevy</small></div><span class="vd-r">' + (dur ? dur + ' min' : '–') + (n ? '<small>' + n + ' oef.</small>' : '') + '</span></a>';
-    }
-    const a = it.a, km = a.distance > 0 ? vdNl(a.distance / 1000, 1) + ' km' : fmtT(a.moving_time);
-    return '<a class="pl-fix vd-recent" href="/activity/' + a.id + '"><span class="pl-fix-d">' + PF_SPORT_ICONS[_acSportOf(it)] + '</span><div><b>' + _plEsc(a.name || 'Activiteit') + '</b><small>' +
-      vdDayLbl((a.start_date_local || a.start_date || '').slice(0, 10)) + '</small></div><span class="vd-r">' + km + (a.distance > 0 ? '<small>' + fmtT(a.moving_time) + '</small>' : '') + '</span></a>';
-  }).join('') : '<div class="pl-empty">Nog geen activiteiten.</div>';
+  if (!el || typeof _unifiedFeed !== 'function' || !window.PFLastActivity) return;
+  const { featured, compact } = PFLastActivity.pickLatest(_unifiedFeed(), 2);
+  if (!featured.length) { el.innerHTML = '<div class="pl-empty">Nog geen activiteiten.</div>'; return; }
+  el.innerHTML = featured.map(it => it.kind === 'gym' ? vdLastGym(it) : vdLastStrava(it)).join('') +
+    (compact.length ? '<div class="vd-recent-more">' + compact.map(vdRecentRow).join('') + '</div>' : '');
 }
 
 // ── Loggen (sheet): slaap, gewicht, notitie ──
