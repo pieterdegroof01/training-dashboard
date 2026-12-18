@@ -90,6 +90,7 @@
         <div class="pl-date" id="vdDate">Vandaag</div>
         <h1 class="pf-verdict" id="vdTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="vdChips"></div>
+        <div id="vdBron"></div>
       </div>
       <div class="vd-acts">
         <button type="button" class="pf-btn-soft" id="vdLogBtn" onclick="openVdLog(this)" aria-haspopup="dialog" aria-controls="vdSheet">+ Loggen</button>
@@ -745,11 +746,6 @@
 
       <aside class="pl-rail">
         <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Bronnen</h2></div>
-          <div id="sourcesStatus"></div>
-        </section>
-
-        <section class="pf-tile">
           <div class="pl-tile-h"><h2 class="pf-tile__title">Kalibratie</h2><span>TSS uit suffer score</span></div>
           <div id="calibrationInfo"><span class="pl-note">Nog niet berekend</span></div>
           <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="recalibrate()" id="btnRecalibrate">Opnieuw berekenen</button></div>
@@ -769,6 +765,26 @@
         </section>
       </aside>
     </div>
+
+    <!-- Bronnen (B3): status per bron uit GET /api/bronnen; Vandaag linkt hierheen -->
+    <section class="pf-tile st-bron" id="bronnen" aria-labelledby="stBronTitle">
+      <div class="st-bron-h">
+        <div>
+          <h2 class="pf-tile__title" id="stBronTitle">Bronnen</h2>
+          <p class="st-bron-v" id="stBronVerdict"><span class="pf-skel" style="height:18px;width:60%"></span></p>
+        </div>
+        <button type="button" class="pf-btn-soft pf-btn-soft--primary" id="stBronSyncAll" onclick="syncBronnen(null, this)">Alles synchroniseren</button>
+      </div>
+      <div id="stBronMsg" class="hidden" role="status"></div>
+      <div class="st-bron-grid">
+        <div class="st-bron-cards" id="stBronCards"></div>
+        <aside class="st-bron-log" aria-labelledby="stBronLogTitle">
+          <h3 class="st-h3" id="stBronLogTitle">Gebeurtenissen</h3>
+          <ul id="stBronLog"></ul>
+          <p class="pl-note">Laatste 30 dagen, alleen fouten en nieuwe data. Een fout blijft staan tot de volgende geslaagde poging.</p>
+        </aside>
+      </div>
+    </section>
 
     <div class="st-scrim" id="stScrim" onclick="closeStSheet()"></div>
     <aside class="st-sheet" id="stSheet" role="dialog" aria-modal="true" aria-labelledby="stSheetTitle">
@@ -987,6 +1003,7 @@
 <script src="/js/last-activity.js"></script>
 <script src="/js/goal-form.js"></script>
 <script src="/js/load-order.js"></script>
+<script src="/js/bronnen-view.js"></script>
 <script src="/js/pf-charttip.js"></script>
 <script src="/js/app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>

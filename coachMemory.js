@@ -343,8 +343,9 @@ function activeMemories(memories, todayISO) {
 // Welke koppeldoelen bij het onderwerp horen, als Set 'soort|doel'. Een
 // activiteit geeft sport en weekdag; een krachtsessie ook de Hevy-oefeningen
 // en spiergroepen van die dag; een geplande krachtsessie die dag het
-// sessietype (split). Fiets- en loopsessies in het weekplan bewaren hun
-// plannertype niet, dus daar geen sessietype. Het gesprek zelf telt altijd.
+// sessietype (split). Een geplande fiets- of loopsessie die dag van dezelfde
+// sport geeft haar plannertype (sessionType, M6l-vervolgfix); oudere weekplannen
+// zonder dat veld geven geen sessietype. Het gesprek zelf telt altijd.
 const ACTIVITY_SPORT = {
   Ride: 'cycling', VirtualRide: 'cycling', GravelRide: 'cycling', MountainBikeRide: 'cycling', EBikeRide: 'cycling',
   Run: 'running', TrailRun: 'running', VirtualRun: 'running', WeightTraining: 'strength',
@@ -370,8 +371,12 @@ function topicKeys({ activity = null, hevyWorkouts = [], templatesById = {}, wee
         for (const g of [t?.primary, ...(Array.isArray(t?.secondary) ? t.secondary : [])]) if (g) keys.add('spiergroep|' + g);
       }
     }
+  }
+  if (sport && date) {
     for (const s of weekPlan?.[date] || []) {
-      if (s?.type === 'strength' && s.split && SESSION_TYPES['strength:' + s.split]) keys.add('sessietype|strength:' + s.split);
+      if (s?.type !== sport) continue;
+      const key = sport + ':' + (sport === 'strength' ? s.split : s.sessionType);
+      if (SESSION_TYPES[key]) keys.add('sessietype|' + key);
     }
   }
   return keys;

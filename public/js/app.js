@@ -40,6 +40,7 @@ async function syncAll() {
       first: [loadHevy, loadRecentActs],
       state: loadFullState,
     });
+    loadBronnen(); // na de bronnen, zodat hun ophaling in de synclog staat
     renderGreeting();
     renderWeekGrid(); // re-render now that availabilitySlots is guaranteed loaded
     renderActivitiesTab();
@@ -6868,19 +6869,119 @@ function toggleTheme() {
   if (typeof Chart !== 'undefined' && S._chartsLoaded) { S._chartsLoaded = false; if (currentTab === 'voortgang') { S._chartsLoaded = true; loadCharts(); } }
 }
 
-function renderSourcesStatus() {
-  const el = document.getElementById('sourcesStatus');
+// ── Bronnen (B3) ──────────────────────────────────────────────────────────────
+// Status per bron komt uit GET /api/bronnen (bronnen.js op de server rekent
+// versheid en gevolg); public/js/bronnen-view.js maakt er zinnen van.
+async function loadBronnen() {
+  try {
+    S.bronnen = await api('/api/bronnen');
+  } catch (e) {
+    S.bronnen = { fout: e.message };
+  }
+  renderBronnen();
+  renderVdBron();
+}
+
+function renderVdBron() {
+  const el = document.getElementById('vdBron');
   if (!el) return;
-  const stravaOk = !!(S.athlete && S.athlete.firstname);
-  const lastSync = S.lastSync ? fmtD(S.lastSync, true) : (S.recentActs && S.recentActs.length ? 'gesynchroniseerd' : 'onbekend');
-  const hevyN = S.hevyWorkouts?.length || 0;
-  const ok = '<span class="pf-chip pf-chip--sm pf-chip--ok">verbonden</span>';
-  const sources = [
-    { d: 'St', name: 'Strava', detail: stravaOk ? 'laatste sync ' + lastSync : 'profiel niet bereikbaar, activiteiten mogelijk wel gesynchroniseerd', chip: stravaOk ? ok : '<span class="pf-chip pf-chip--sm pf-chip--warn">controleren</span>' },
-    { d: 'He', name: 'Hevy', detail: hevyN ? hevyN + ' workouts' : 'geen data', chip: hevyN ? ok : '<span class="pf-chip pf-chip--sm">geen data</span>' },
-    { d: 'Vo', name: 'Voeding', detail: 'handmatig of Yazio-upload', chip: '<span class="pf-chip pf-chip--sm">handmatig</span>' },
-  ];
-  el.innerHTML = sources.map(s => `<div class="st-src"><span class="st-src-d" aria-hidden="true">${s.d}</span><div>${s.name}<small>${_plEsc(s.detail)}</small></div>${s.chip}</div>`).join('');
+  const st = PFBronnen.vandaagStatus(S.bronnen?.bronnen);
+  if (!st) { el.innerHTML = ''; return; }
+  el.innerHTML = st.probleem
+    ? `<a class="pf-chip pf-chip--${st.toon} vd-bron is-bad" href="/instellingen#bronnen" onclick="return openBronnen()"><i></i>${_plEsc(st.tekst)}<span aria-hidden="true">›</span></a>`
+    : `<a class="vd-bron" href="/instellingen#bronnen" onclick="return openBronnen()">${_plEsc(st.tekst)}</a>`;
+}
+
+function openBronnen() {
+  showTab('instellingen');
+  const el = document.getElementById('bronnen');
+  if (el) {
+    el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    el.setAttribute('tabindex', '-1');
+    el.focus({ preventScroll: true });
+  }
+  return false;
+}
+
+function renderBronnen() {
+  const cards = document.getElementById('stBronCards');
+  if (!cards) return;
+  const data = S.bronnen;
+  const verdict = document.getElementById('stBronVerdict');
+  if (!data) return;
+  if (data.fout) {
+    verdict.textContent = 'Bronnenstatus niet geladen: ' + data.fout;
+    cards.innerHTML = '';
+    document.getElementById('stBronLog').innerHTML = '';
+    return;
+  }
+  const now = Date.parse(data.berekendOp) || Date.now();
+  const W = v => PFBronnen.wanneer(v, now);
+  const o = PFBronnen.oordeel(data.bronnen);
+  verdict.innerHTML = `<b class="is-${o.toon}">${_plEsc(o.titel)}</b> ${_plEsc(o.sub)}`;
+  const row = (k, v) => v ? `<div class="st-bron-row"><span>${k}</span><span>${_plEsc(v)}</span></div>` : '';
+  const actie = b => {
+    if (b.synchroniseerbaar) return `<button type="button" class="pf-btn-soft" onclick="syncBronnen('${b.id}', this)">${b.laatsteFout?.actueel ? 'Opnieuw proberen' : 'Nu synchroniseren'}</button>`;
+    if (b.id === 'gewicht') return `<button type="button" class="pf-btn-soft" onclick="document.getElementById('weightFileIn').click()">CSV importeren</button>`;
+    if (b.id === 'slaap') return `<button type="button" class="pf-btn-soft" onclick="showTab('overview')">Naar Vandaag</button>`;
+    if (b.id === 'voeding') return `<button type="button" class="pf-btn-soft" onclick="showTab('nutrition')">Naar Voeding</button>`;
+    return '';
+  };
+  cards.innerHTML = data.bronnen.map(b => {
+    const c = PFBronnen.chip(b);
+    const binnen = W(b.laatstBinnen) || W(b.nieuwsteData);
+    const dagVan = t => (t || '').replace(/ \d\d:\d\d$/, '');
+    const nieuwste = b.nieuwsteData && b.laatstBinnen && dagVan(W(b.nieuwsteData)) !== dagVan(binnen) ? 'Nieuwste data: ' + W(b.nieuwsteData) : '';
+    const fout = b.laatsteFout
+      ? (b.laatsteFout.actueel
+        ? `<div class="st-bron-err"><b>${_plEsc(W(b.laatsteFout.tijd) || '')}</b> ${_plEsc(b.laatsteFout.melding || 'Onbekende fout')}</div>`
+        : row('Laatste fout', (W(b.laatsteFout.tijd) || '') + ', daarna gelukt'))
+      : '';
+    const reden = b.reden && !b.laatsteFout?.actueel ? `<div class="st-bron-err">${_plEsc(b.reden)}</div>` : '';
+    const minder = b.minderBetrouwbaar?.length
+      ? `<div class="st-bron-risk"><b>Minder betrouwbaar: ${_plEsc(b.minderBetrouwbaar.join(', '))}</b>${b.gevolg ? ' ' + _plEsc(b.gevolg) : ''}</div>` : '';
+    const a = actie(b);
+    return `<article class="st-bron-card${b.status === 'verouderd' ? ' is-warn' : ''}">
+      <div class="st-bron-card-h"><h3>${_plEsc(b.label)}</h3><span class="pf-chip pf-chip--sm${c.toon ? ' pf-chip--' + c.toon : ''}">${c.tekst}</span></div>
+      <div class="st-bron-when"><span class="pf-label">Laatst binnen</span><b>${_plEsc(binnen || 'Nog niets')}</b>${nieuwste ? `<small>${_plEsc(nieuwste)}</small>` : ''}</div>
+      ${reden}${fout}
+      <div class="st-bron-rows">${row('Manier', b.manier)}${row('Levert', b.levert)}${row('Voedt', (b.voedt || []).join(', '))}</div>
+      ${minder}
+      ${a ? `<div class="st-bron-act">${a}</div>` : ''}
+    </article>`;
+  }).join('');
+  const evs = PFBronnen.relevant(data.gebeurtenissen);
+  document.getElementById('stBronLog').innerHTML = evs.length
+    ? evs.map(e => `<li class="${e.ok ? '' : 'is-bad'}"><span>${_plEsc((W(e.occurred_at) || '') + ' · ' + (PFBronnen.BRON[e.source] || e.source))}</span>${_plEsc(PFBronnen.gebeurtenis(e))}</li>`).join('')
+    : '<li class="st-bron-empty">Geen fouten of nieuwe data in de laatste 30 dagen.</li>';
+}
+
+// Nu synchroniseren: één bron (strava, hevy) of alles. Het verzoek geeft het
+// bijgewerkte overzicht terug; bij nieuwe data rekent de pagina opnieuw.
+async function syncBronnen(bron, btn) {
+  const msg = document.getElementById('stBronMsg');
+  const btns = document.querySelectorAll('#bronnen button[onclick^="syncBronnen"]');
+  btns.forEach(b => { b.disabled = true; });
+  if (btn) { btn.dataset.orig ??= btn.textContent; btn.textContent = 'Bezig…'; }
+  msg.className = 'hidden';
+  try {
+    const r = await api('/api/bronnen/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bron ? { bron } : {}) });
+    S.bronnen = { bronnen: r.bronnen, gebeurtenissen: r.gebeurtenissen, berekendOp: r.berekendOp };
+    const res = Object.entries(r.resultaat || {});
+    const nieuw = res.reduce((n, [, v]) => n + (v.ok ? (v.nieuw || 0) : 0), 0);
+    const fouten = res.filter(([, v]) => !v.ok).map(([k, v]) => (PFBronnen.BRON[k] || k) + ': ' + v.fout);
+    msg.className = fouten.length ? 'alert alert-error' : 'alert alert-success';
+    msg.textContent = fouten.length ? 'Mislukt. ' + fouten.join(' · ') : (nieuw ? nieuw + ' nieuw binnengehaald.' : 'Gesynchroniseerd, niets nieuws.');
+    renderBronnen();
+    renderVdBron();
+    if (nieuw) await syncAll();
+  } catch (e) {
+    msg.className = 'alert alert-error';
+    msg.textContent = 'Synchroniseren mislukt: ' + e.message;
+  } finally {
+    btns.forEach(b => { b.disabled = false; });
+    if (btn && btn.isConnected && btn.dataset.orig) btn.textContent = btn.dataset.orig;
+  }
 }
 
 // ── Instellingen-tab (M8) ─────────────────────────────────────────────────────
@@ -6907,7 +7008,7 @@ function _stBand(t, sub, bounds, min, max, fmt, foot, off) {
 
 function renderInstellingenTab() {
   if (!document.getElementById('stTitle')) return;
-  renderSourcesStatus();
+  renderBronnen();
   const cfg = S.data?.settings || {};
   const fs = S.fullState || {};
   const th = fs.thresholds || {};
@@ -7151,4 +7252,5 @@ if (_activityPageMatch) {
   }
   pfRunSplash(syncAll());
   showTabFromUrl(tabFromPath(location.pathname) || 'overview');
+  if (location.hash === '#bronnen' && currentTab === 'instellingen') openBronnen();
 }
