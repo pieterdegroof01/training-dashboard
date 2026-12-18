@@ -34,7 +34,12 @@ async function syncAll() {
   const brandMark = document.querySelector('.pf-brand .pf-mark');
   if (brandMark && window.PFMark) PFMark.loop(brandMark);
   try {
-    await Promise.allSettled([loadAthlete(), loadRecentActs(), loadHevy(), loadUserData(), loadHistSummary(), loadLiterature(), loadAvailabilitySlots(), loadFullState()]);
+    // Hevy eerst ophalen, daarna pas de engine-staat rekenen (public/js/load-order.js).
+    await PFLoadOrder.loadSources({
+      others: [loadAthlete, loadRecentActs, loadUserData, loadHistSummary, loadLiterature, loadAvailabilitySlots],
+      hevy: loadHevy,
+      state: loadFullState,
+    });
     renderGreeting();
     renderWeekGrid(); // re-render now that availabilitySlots is guaranteed loaded
     renderActivitiesTab();
