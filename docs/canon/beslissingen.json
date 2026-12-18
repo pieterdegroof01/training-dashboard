@@ -14,6 +14,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-01"
+      ],
+      "regels": [
+        "PER-01"
       ]
     },
     {
@@ -33,6 +36,10 @@
       "vragen": [
         "V-PER-02",
         "M-LFT-01"
+      ],
+      "regels": [
+        "PER-02",
+        "PER-03"
       ]
     },
     {
@@ -48,6 +55,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-03"
+      ],
+      "regels": [
+        "PER-04"
       ]
     },
     {
@@ -64,6 +74,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-03"
+      ],
+      "regels": [
+        "PER-05"
       ]
     },
     {
@@ -80,6 +93,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-04"
+      ],
+      "regels": [
+        "PER-06"
       ]
     },
     {
@@ -99,6 +115,10 @@
       "vragen": [
         "V-PER-04",
         "M-LFT-01"
+      ],
+      "regels": [
+        "PER-07",
+        "PER-08"
       ]
     },
     {
@@ -116,6 +136,9 @@
       ],
       "vragen": [
         "V-PER-05"
+      ],
+      "regels": [
+        "PER-09"
       ]
     },
     {
@@ -133,6 +156,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-06"
+      ],
+      "regels": [
+        "PER-10"
       ]
     },
     {
@@ -148,6 +174,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-04"
+      ],
+      "regels": [
+        "PER-06"
       ]
     },
     {
@@ -166,6 +195,9 @@
       ],
       "vragen": [
         "V-PER-07"
+      ],
+      "regels": [
+        "PER-11"
       ]
     },
     {
@@ -184,6 +216,9 @@
       ],
       "vragen": [
         "V-PER-08"
+      ],
+      "regels": [
+        "PER-12"
       ]
     },
     {
@@ -200,6 +235,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-08"
+      ],
+      "regels": [
+        "PER-13"
       ]
     },
     {
@@ -216,6 +254,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-09"
+      ],
+      "regels": [
+        "PER-14"
       ]
     },
     {
@@ -235,6 +276,9 @@
       ],
       "vragen": [
         "V-PER-10"
+      ],
+      "regels": [
+        "PER-15"
       ]
     },
     {
@@ -253,6 +297,10 @@
       "vragen": [
         "V-PER-10",
         "V-PER-08"
+      ],
+      "regels": [
+        "PER-15",
+        "PER-12"
       ]
     },
     {
@@ -269,6 +317,10 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-11"
+      ],
+      "regels": [
+        "PER-16",
+        "PER-17"
       ]
     },
     {
@@ -287,6 +339,9 @@
       ],
       "vragen": [
         "V-PER-12"
+      ],
+      "regels": [
+        "PER-18"
       ]
     },
     {
@@ -317,6 +372,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-13"
+      ],
+      "regels": [
+        "PER-19"
       ]
     },
     {
@@ -333,6 +391,10 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-14"
+      ],
+      "regels": [
+        "PER-20",
+        "PER-21"
       ]
     },
     {
@@ -350,6 +412,9 @@
       ],
       "vragen": [
         "V-PER-15"
+      ],
+      "regels": [
+        "PER-22"
       ]
     },
     {
@@ -366,6 +431,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-16"
+      ],
+      "regels": [
+        "PER-23"
       ]
     },
     {
@@ -383,6 +451,9 @@
       ],
       "vragen": [
         "V-PER-17"
+      ],
+      "regels": [
+        "PER-24"
       ]
     },
     {
@@ -399,6 +470,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-18"
+      ],
+      "regels": [
+        "PER-25"
       ]
     },
     {
@@ -414,6 +488,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-19"
+      ],
+      "regels": [
+        "PER-26"
       ]
     },
     {
@@ -430,6 +507,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-PER-17"
+      ],
+      "regels": [
+        "PER-24"
       ]
     },
     {

@@ -6,12 +6,12 @@ Niet met de hand wijzigen: pas de bronbestanden aan en draai `npm run canon:gen`
 ## Stand
 
 De vier assen spannen 432 cellen op (3 × discipline, 4 × niveau, 3 × urenbudget, 12 × doeltype).
-Per domein is elke cel gevuld, expliciet leeg met een terugval, of niet van toepassing: 0 gevuld, 3648 leeg, 672 niet van toepassing.
-De inventaris telt 100 beslissingen, de matrix 90 vragen en 27 modifiervragen.
+Per domein is elke cel gevuld, expliciet leeg met een terugval, of niet van toepassing: 144 gevuld, 3504 leeg, 672 niet van toepassing.
+De inventaris telt 100 beslissingen, de matrix 90 vragen en 31 modifiervragen.
 
 | Domein | Status | Beslissingen | Vragen | Gevuld | Leeg: canon | Leeg: alleen engine | Leeg: engine beslist niets | Cellen gevuld | Cellen leeg | Cellen n.v.t. |
 |---|---|---|---|---|---|---|---|---|---|---|
-| PER Periodisering: fasen, blokweek, herstel, opbouw | gepland | 26 | 19 | 0 | 9 | 12 | 2 | 0 | 432 | 0 |
+| PER Periodisering: fasen, blokweek, herstel, opbouw | omgezet | 26 | 19 | 19 | 0 | 0 | 0 | 144 | 288 | 0 |
 | TAP Taper | gepland | 6 | 6 | 0 | 6 | 0 | 0 | 0 | 252 | 180 |
 | EVT Eventspecificiteit en piekfase | gepland | 16 | 10 | 0 | 7 | 4 | 0 | 0 | 372 | 60 |
 | BEL Belasting: TSS, CTL/ATL/TSB, ACWR | gepland | 10 | 10 | 0 | 5 | 5 | 0 | 0 | 432 | 0 |
@@ -30,42 +30,42 @@ Elke regel is een groep van 12 cellen (niveau × urenbudget). Per domein het aan
 
 | Doeltype | Discipline | Rol | PER | TAP | EVT | BEL | ZON | INT | KRA | LOP | VOE | HER |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| base | fiets | primair | 17 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| base | loop | secundair | 17 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
-| base | kracht | ondersteunend | 8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| ftp | fiets | primair | 17 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| ftp | loop | secundair | 17 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
-| ftp | kracht | ondersteunend | 8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| vo2max | fiets | primair | 17 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| vo2max | loop | secundair | 17 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
-| vo2max | kracht | ondersteunend | 8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| fatloss | fiets | primair | 17 | - | 1 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| fatloss | loop | secundair | 17 | - | 1 | 9 | 5 | 4 | - | 8 | 6 | 7 |
-| fatloss | kracht | ondersteunend | 8 | - | - | 7 | 1 | 5 | 7 | - | 5 | 7 |
-| maintenance | fiets | primair | 18 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| maintenance | loop | secundair | 18 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
-| maintenance | kracht | ondersteunend | 9 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| short_steady | fiets | primair | 14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| short_steady | loop | secundair | 14 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
-| short_steady | kracht | ondersteunend | 7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| threshold_steady | fiets | primair | 14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| threshold_steady | loop | secundair | 14 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
-| threshold_steady | kracht | ondersteunend | 7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| variable | fiets | primair | 14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| variable | loop | secundair | 14 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
-| variable | kracht | ondersteunend | 7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| long_steady | fiets | primair | 14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| long_steady | loop | secundair | 14 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
-| long_steady | kracht | ondersteunend | 7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| run_short | fiets | secundair | 14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| run_short | loop | primair | 14 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
-| run_short | kracht | ondersteunend | 7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| run_threshold | fiets | secundair | 14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| run_threshold | loop | primair | 14 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
-| run_threshold | kracht | ondersteunend | 7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| run_long | fiets | secundair | 14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| run_long | loop | primair | 14 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
-| run_long | kracht | ondersteunend | 7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
+| base | fiets | primair | 17/17 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
+| base | loop | secundair | 17/17 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
+| base | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
+| ftp | fiets | primair | 17/17 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
+| ftp | loop | secundair | 17/17 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
+| ftp | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
+| vo2max | fiets | primair | 17/17 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
+| vo2max | loop | secundair | 17/17 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
+| vo2max | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
+| fatloss | fiets | primair | 17/17 | - | 1 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| fatloss | loop | secundair | 17/17 | - | 1 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| fatloss | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 5 | 7 |
+| maintenance | fiets | primair | 18/18 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
+| maintenance | loop | secundair | 18/18 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
+| maintenance | kracht | ondersteunend | 9/9 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
+| short_steady | fiets | primair | 14/14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| short_steady | loop | secundair | 14/14 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| short_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
+| threshold_steady | fiets | primair | 14/14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| threshold_steady | loop | secundair | 14/14 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| threshold_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
+| variable | fiets | primair | 14/14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| variable | loop | secundair | 14/14 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| variable | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
+| long_steady | fiets | primair | 14/14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| long_steady | loop | secundair | 14/14 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| long_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
+| run_short | fiets | secundair | 14/14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| run_short | loop | primair | 14/14 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
+| run_short | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
+| run_threshold | fiets | secundair | 14/14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| run_threshold | loop | primair | 14/14 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
+| run_threshold | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
+| run_long | fiets | secundair | 14/14 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| run_long | loop | primair | 14/14 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
+| run_long | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
 
 ## Vragen per domein
 
@@ -78,138 +78,135 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Populatie: Duursporters die naar een A-doel toewerken, naast kracht en een tweede duursport. Ingreep: Faseduur afgestemd op eventduur, niveau en beschikbare weken. Vergelijking: Vaste grenzen op 8, 4 en 2 weken voor iedereen. Uitkomst: Prestatie op het event, behoud van aerobe basis.
 - Cellen: discipline: fiets, loop; doeltype: short_steady, threshold_steady, variable, long_steady, run_short, run_threshold, run_long. Onderscheid: niveau, doeltype. Modifiers: leeftijd, trainingsleeftijd.
 - Beslissingen nu: B-PER-01.
-- Leeg, terugval canon: Vaste grenzen voor elke atleet en elk event: base meer dan 8 weken, build 5 tot 8, piek 3 en 4. Bron: canon "Periodisering: fasen, mesocycli en de 3:1 structuur", engine.phaseForWeeksToEvent.
+- Regels: PER-01.
 
 **V-PER-02** Na hoeveel belastingsweken volgt een herstelweek?
 
 - Populatie: Hybride atleten in opbouw, per niveau en urenbudget. Ingreep: Verhouding 2 om 1 of flexibel op herstelsignalen. Vergelijking: Vaste verhouding 3 om 1. Uitkomst: Prestatieontwikkeling, overbelasting, uitval.
 - Cellen: alle cellen. Onderscheid: niveau, urenbudget. Modifiers: leeftijd, geslacht_cyclus, trainingsleeftijd, slaap_stress.
 - Beslissingen nu: B-PER-02.
-- Leeg, terugval canon: 3 om 1 voor iedereen, 2 om 1 vanaf 50 jaar. Niveau en urenbudget spelen geen rol. Bron: canon "Periodisering: fasen, mesocycli en de 3:1 structuur", engine.computeMacrocycle.
+- Regels: PER-02.
 
 **V-PER-03** Hoeveel en welke training bevat een herstelweek?
 
 - Populatie: Hybride atleten aan het eind van een belastingsblok. Ingreep: Volumereductie met behoud van enige intensiteit. Vergelijking: Reductie naar 60 procent met alleen lage intensiteit. Uitkomst: Herstel van vermoeidheid, behoud van fitheid.
-- Cellen: alle cellen. Onderscheid: niveau, urenbudget. Modifiers: leeftijd, slaap_stress.
+- Cellen: alle cellen. Onderscheid: niveau, urenbudget. Modifiers: leeftijd, slaap_stress, ziekte.
 - Beslissingen nu: B-PER-03, B-PER-04.
-- Leeg, terugval canon: 60 procent van de normale weekbelasting, alles in de lage band, geen harde sessie. Kracht en lopen dalen niet mee. Bron: canon "Periodisering: fasen, mesocycli en de 3:1 structuur", engine.RECOVERY_LOAD_FACTOR, engine.weekDistribution.
+- Regels: PER-04, PER-05.
 
 **V-PER-04** Hoe snel mag de belasting per week stijgen?
 
 - Populatie: Duursporters in opbouw, per niveau en discipline. Ingreep: Opbouwtempo per niveau, fase en discipline. Vergelijking: Een vaste stijging van 5 tot 8 CTL-punten per week. Uitkomst: Fitheidswinst, blessures, niet-functionele overreaching.
-- Cellen: discipline: fiets, loop. Onderscheid: discipline, niveau, urenbudget. Modifiers: leeftijd, geslacht_cyclus, trainingsleeftijd, blessurehistorie, energiebeschikbaarheid.
+- Cellen: discipline: fiets, loop. Onderscheid: discipline, niveau, urenbudget. Modifiers: leeftijd, geslacht_cyclus, trainingsleeftijd, blessurehistorie, energiebeschikbaarheid, terugkeer_na_onderbreking.
 - Beslissingen nu: B-PER-05, B-PER-06, B-PER-09.
-- Leeg (discipline: fiets), terugval canon: Base 6, build 6 (7 in de tabel, maar begrensd op 6), piek 4 CTL-punten per week; hoogstens 4 voor novice en masters; ondergrens 50 TSS. Bron: canon "Periodisering: fasen, mesocycli en de 3:1 structuur", engine.PHASE_RAMP_CTL, engine.computeMacrocycle.
-- Leeg (discipline: loop), terugval engine: Geen eigen opbouwregel in CTL: lopen deelt het weekdoel met fietsen en wordt alleen begrensd door 10 procent groei in loopminuten. Bron: planner.RUN_WEEK_GROWTH_CAP.
+- Regels: PER-06, PER-07.
+- Terugval buiten de regels (discipline: loop), terugval engine: Geen eigen opbouwregel in CTL: lopen deelt het weekdoel met fietsen en wordt alleen begrensd door 10 procent groei in loopminuten. Bron: planner.RUN_WEEK_GROWTH_CAP.
 
 **V-PER-05** Hoort het opbouwtempo te verschillen per doeltype?
 
 - Populatie: Atleten zonder event met een doel op FTP, VO2max, vetverlies of onderhoud. Ingreep: Lager opbouwtempo bij een intensiteitsgericht doel of energietekort. Vergelijking: Hetzelfde opbouwtempo als bij een eventdoel. Uitkomst: Doelrealisatie zonder overbelasting.
 - Cellen: discipline: fiets, loop; doeltype: base, ftp, vo2max, fatloss, maintenance. Onderscheid: doeltype. Modifiers: energiebeschikbaarheid.
 - Beslissingen nu: B-PER-07.
-- Leeg, terugval engine: Vermenigvuldigers 1,0 (base), 0,9 (ftp), 0,85 (vo2max), 0,8 (fatloss) en 0 (maintenance), zonder bron. Bron: engine.GOAL_PROFILES.
+- Regels: PER-09.
 
 **V-PER-06** Hoe periodiseer je zonder event?
 
 - Populatie: Atleten zonder wedstrijddoel. Ingreep: Afwisselende blokken met een eigen nadruk (basis, drempel, VO2max). Vergelijking: Een doorlopend blok in dezelfde fase. Uitkomst: Langetermijnontwikkeling van FTP, VO2max en kracht.
 - Cellen: doeltype: base, ftp, vo2max, fatloss, maintenance. Onderscheid: niveau, urenbudget, doeltype. Modifiers: trainingsleeftijd.
 - Beslissingen nu: B-PER-08.
-- Leeg, terugval engine: Doorlopend blok van 12 weken dat altijd fase build heet, met 3 om 1. Er is geen basisfase en geen blokwissel. Bron: engine.ROLLING_BLOCK_WEEKS, engine.computeMacrocycle.
+- Regels: PER-10.
 
 **V-PER-07** Hoe begrenst het urenbudget het weekdoel?
 
 - Populatie: Atleten met een vast aantal trainingsuren. Ingreep: Weekdoel begrensd op wat in de uren past, met de intensiteit van het gekozen model. Vergelijking: Weekdoel alleen uit CTL-opbouw. Uitkomst: Haalbaarheid van het plan, naleving.
 - Cellen: discipline: fiets, loop. Onderscheid: urenbudget, discipline. Modifiers: geen.
 - Beslissingen nu: B-PER-10.
-- Leeg, terugval canon: Uren maal gewogen IF-kwadraat van de fietszones. Het budget telt als fietsuren; uren voor lopen en kracht worden er niet van afgetrokken. Bron: canon "Lange rit, lange loop en het urenbudget", engine.hoursTSSCap.
+- Regels: PER-11.
 
 **V-PER-08** Hoe bepaal je het niveau van een atleet per discipline?
 
 - Populatie: Hybride atleten met een verschillende achtergrond per discipline. Ingreep: Niveau per discipline uit belasting, prestatie en trainingsleeftijd. Vergelijking: Niveau uit de CTL van het fietsen alleen. Uitkomst: Juiste indeling voor opbouwtempo en intensiteitsverdeling.
 - Cellen: alle cellen. Onderscheid: discipline. Modifiers: trainingsleeftijd, meetmiddelen.
 - Beslissingen nu: B-PER-11, B-PER-12, B-PER-15.
-- Leeg (discipline: fiets), terugval canon: CTL-grenzen 40, 70 en 100; novice bij minder dan 84 dagen PMC-historie. Bron: canon "Intensiteitsverdeling en periodisering per atleetsituatie", engine.LEVEL_CTL_BOUNDS, engine.deriveLevel.
-- Leeg (discipline: loop), terugval engine: Loopgrenzen 20, 40 en 60 als eigen synthese; bij een loop-A-doel rekent de macrocyclus het niveau met de loop-CTL tegen deze grenzen, zonder loop-CTL met het fietsniveau. Bron: canon "Intensiteitsverdeling en periodisering per atleetsituatie", engine.LEVEL_CTL_BOUNDS, engine.computeMacrocycle.
-- Leeg (discipline: kracht), terugval geen: Kracht heeft geen niveau. Een beginner en een gevorderde krijgen dezelfde krachtregels.
+- Regels: PER-12, PER-13.
+- Terugval buiten de regels (discipline: kracht), terugval geen: Kracht heeft geen niveau. Een beginner en een gevorderde krijgen dezelfde krachtregels.
 
 **V-PER-09** Waar liggen de grenzen tussen laag, gemiddeld en hoog urenbudget?
 
 - Populatie: Hybride atleten met 3 tot meer dan 20 trainingsuren per week. Ingreep: Grenzen op het punt waar het optimale verdelingsmodel verandert, per discipline. Vergelijking: Grenzen op 6 en 12 uur voor alle disciplines samen. Uitkomst: Prestatieontwikkeling per uur training.
 - Cellen: alle cellen. Onderscheid: discipline. Modifiers: geen.
 - Beslissingen nu: B-PER-13.
-- Leeg, terugval canon: Laag onder 6 uur, gemiddeld 6 tot 12, hoog vanaf 12, gemeten op het totale budget. De canontekst noemt voor laag 4 tot 6 uur; onder 4 uur bestaat geen eigen aanpak. Bron: canon "Intensiteitsverdeling en periodisering per atleetsituatie", engine.selectPeriodizationProfile, engine.clampProfileParams.
+- Regels: PER-14.
 
 **V-PER-10** Welk verdelingsmodel past bij welke atleetsituatie?
 
 - Populatie: Duursporters per discipline, niveau, urenbudget en fase. Ingreep: Polarized, pyramidaal of drempelgericht. Vergelijking: De andere twee modellen. Uitkomst: VO2max, drempelvermogen of drempeltempo, tijdritprestatie.
 - Cellen: discipline: fiets, loop. Onderscheid: discipline, niveau, urenbudget, doeltype. Modifiers: leeftijd, trainingsleeftijd.
 - Beslissingen nu: B-PER-14, B-PER-15.
-- Leeg (discipline: fiets), terugval canon: Novice pyramidaal; laag budget sweetspot, gemiddeld pyramidaal, hoog pyramidaal in base en daarna polarized. Bron: canon "Intensiteitsverdeling en periodisering per atleetsituatie", engine.selectPeriodizationProfile.
-- Leeg (discipline: loop), terugval canon: Eigen loopkeuze (novice pyramidaal, laag budget polarized, gemiddeld pyramidaal en polarized in de piek, hoog pyramidaal in base en daarna polarized); de macrocyclus gebruikt die bij een loop-A-doel. Bron: canon "Intensiteitsverdeling en periodisering per atleetsituatie", engine.computeMacrocycle.
+- Regels: PER-15.
 
 **V-PER-11** Welke verdeling over de drie banden hoort bij elk model en elke fase?
 
 - Populatie: Duursporters die een model volgen. Ingreep: Verdeling per fase en per model. Vergelijking: Een vaste verdeling per model. Uitkomst: Trainingsrespons, naleving.
 - Cellen: discipline: fiets, loop. Onderscheid: niveau, urenbudget. Modifiers: geen.
 - Beslissingen nu: B-PER-16, B-PER-18.
-- Leeg, terugval canon: Polarized 80/5/15 en sweetspot 55/35/10 zonder faseverschil; pyramidaal 80/15/5, 75/20/5 en 65/20/15. De verdeling wordt op TSS toegepast, niet op tijd of sessies. Bron: canon "Trainingsintensiteitsverdeling", engine.DIST_BASE, engine.PYRAMIDAL_PHASE_DIST.
+- Regels: PER-16, PER-17.
 
 **V-PER-12** Hoe verschuift de verdeling bij een doel zonder event?
 
 - Populatie: Atleten met een doel op basis, FTP, VO2max of vetverlies. Ingreep: Meer werk in de band die het doel traint. Vergelijking: De standaardverdeling van het model. Uitkomst: Verbetering van de doelgrootheid.
 - Cellen: discipline: fiets, loop; doeltype: base, ftp, vo2max, fatloss, maintenance. Onderscheid: doeltype, urenbudget. Modifiers: geen.
 - Beslissingen nu: B-PER-17.
-- Leeg, terugval engine: Vaste verschuivingen per doeltype (ftp +15 midden, vo2max +10 hoog), zonder bron. Bron: engine.GOAL_PROFILES, engine.weekDistribution.
+- Regels: PER-18.
 
 **V-PER-13** Welk doel geldt als de atleet er geen kiest?
 
 - Populatie: Atleten zonder expliciete doelkeuze. Ingreep: Afleiding uit event, gewicht en trainingshistorie. Vergelijking: Altijd basisopbouw. Uitkomst: Passend plan zonder invoer.
 - Cellen: alle cellen. Onderscheid: geen. Modifiers: energiebeschikbaarheid, meetmiddelen.
 - Beslissingen nu: B-PER-19.
-- Leeg, terugval engine: Event wint, daarna vetverlies bij meer dan 1 kg boven het streefgewicht, anders base. Altijd een fietsdoel. Bron: engine.deriveMode, planner.goalModality.
+- Regels: PER-19.
 
 **V-PER-14** Hoeveel training houdt fitheid vast?
 
 - Populatie: Getrainde hybride atleten in een onderhoudsperiode. Ingreep: Verlaagd volume met behoud van intensiteit. Vergelijking: Normaal volume. Uitkomst: Behoud van VO2max, drempel en kracht.
 - Cellen: doeltype: maintenance. Onderscheid: discipline, niveau. Modifiers: leeftijd, trainingsleeftijd.
 - Beslissingen nu: B-PER-20.
-- Leeg (discipline: fiets), terugval engine: 2 tot 3 fietssessies, geen opbouw, harde sessie sweetspot. Bron: engine.GOAL_PROFILES, planner.resolveHitType.
-- Leeg (discipline: loop, kracht), terugval geen: Geen onderhoudsregel voor lopen en kracht: de gewone sessietabel geldt. Bron: planner.SESSION_TABLE.
+- Regels: PER-20, PER-21.
 
 **V-PER-15** Welke kwaliteitssessie hoort bij welk doeltype en welke fase?
 
 - Populatie: Duursporters per doeltype. Ingreep: Sessietype afgestemd op de beperkende factor. Vergelijking: Drempelwerk als standaard. Uitkomst: Verbetering van de doelgrootheid.
 - Cellen: discipline: fiets, loop; doeltype: base, ftp, vo2max, fatloss, maintenance. Onderscheid: doeltype, niveau, discipline. Modifiers: trainingsleeftijd.
 - Beslissingen nu: B-PER-21.
-- Leeg, terugval engine: ftp drempel, vo2max VO2max, maintenance sweetspot, base en fatloss geen harde sessie. Lopen volgt de fietskeuze. Bron: planner.resolveHitType.
+- Regels: PER-22.
 
 **V-PER-16** Hoeveel harde sessies per week en hoeveel tijd ertussen?
 
 - Populatie: Hybride atleten die ook zware kracht doen. Ingreep: Aantal harde duursessies per niveau en budget, zware kracht meegeteld. Vergelijking: Hoogstens 3 met 48 uur ertussen. Uitkomst: Prestatie, herstel, naleving.
 - Cellen: discipline: fiets, loop. Onderscheid: niveau, urenbudget. Modifiers: leeftijd, geslacht_cyclus, slaap_stress.
 - Beslissingen nu: B-PER-22.
-- Leeg, terugval engine: Hoogstens 3 per week, 48 uur ertussen, aantal uit het hoge aandeel gedeeld door 70 TSS. Zware krachtsessies tellen niet mee als harde sessie. Bron: planner.solveWeek, athleteParams.POPULATION_PRIORS.
+- Regels: PER-23.
 
 **V-PER-17** Hoe verdeel je sessies over fietsen, lopen en kracht per hoofddoel?
 
 - Populatie: Hybride atleten met een hoofddiscipline en twee nevendisciplines. Ingreep: Sessieverdeling per hoofddoel, urenbudget en fase. Vergelijking: Vaste tabel van 4, 2 en 1. Uitkomst: Vooruitgang in de hoofddiscipline, behoud in de andere.
-- Cellen: alle cellen. Onderscheid: discipline, urenbudget, doeltype. Modifiers: trainingsleeftijd, blessurehistorie, energiebeschikbaarheid.
+- Cellen: alle cellen. Onderscheid: discipline, urenbudget, doeltype. Modifiers: trainingsleeftijd, blessurehistorie, energiebeschikbaarheid, materiaal_en_faciliteiten.
 - Beslissingen nu: B-PER-23, B-PER-26.
-- Leeg, terugval engine: Vaste tabel: hoofddiscipline 4 sessies, kracht 2 (1 vanaf de piek), tweede duursport 1. Het urenbudget verandert de aantallen niet. Kracht of lopen als hoofddoel zonder event is niet te kiezen. Bron: planner.SESSION_TABLE, planner.goalsToGoalSet.
+- Regels: PER-24.
 
 **V-PER-18** Welk doel krijgt voorrang als doelen botsen?
 
 - Populatie: Hybride atleten met een kracht- en een duurdoel. Ingreep: Fasevolgorde: kracht in de basisfase, uithouding daarna. Vergelijking: Gelijke nadruk het hele jaar. Uitkomst: Vooruitgang op beide doelen.
 - Cellen: alle cellen. Onderscheid: doeltype. Modifiers: geen.
 - Beslissingen nu: B-PER-24.
-- Leeg, terugval engine: Een doel binnen 4 weken wint; bij gelijk gewicht kracht in base en uithouding daarna. Bron: planner.resolveGoalPriority.
+- Regels: PER-25.
 
 **V-PER-19** Hoe verdeel je de weekbelasting over de dagen?
 
 - Populatie: Atleten met vaste beschikbare dagen. Ingreep: Afwisseling van zware en lichte dagen. Vergelijking: Evenredige verdeling over de beschikbare tijd. Uitkomst: Herstel tussen sessies, monotony.
 - Cellen: discipline: fiets, loop. Onderscheid: urenbudget. Modifiers: slaap_stress.
 - Beslissingen nu: B-PER-25.
-- Leeg, terugval engine: Langste dag 35 procent, andere dagen hoogstens 20 procent van het resterende weekdoel. Bron: planner.solveWeek.
+- Regels: PER-26.
 
 ### TAP Taper
 
@@ -334,7 +331,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 **V-BEL-01** Welke tijdconstanten beschrijven fitheid en vermoeidheid?
 
 - Populatie: Duursporters, per discipline en niveau. Ingreep: Tijdconstanten per discipline of individueel geschat. Vergelijking: Vaste 42 en 7 dagen. Uitkomst: Voorspelling van prestatie en vermoeidheid.
-- Cellen: alle cellen. Onderscheid: discipline, niveau. Modifiers: leeftijd.
+- Cellen: alle cellen. Onderscheid: discipline, niveau. Modifiers: leeftijd, terugkeer_na_onderbreking.
 - Beslissingen nu: B-BEL-01.
 - Leeg, terugval canon: 42 en 7 dagen voor elke discipline. Modelconventie, geen bewijsclaim. Bron: canon "Het Fitness-Vermoeidheidsmodel", engine.CTL_TAU, engine.ATL_TAU.
 
@@ -348,7 +345,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 **V-BEL-03** Welke bron gebruik je als de beste meting ontbreekt?
 
 - Populatie: Duursporters zonder vermogensmeter of drempeltempo. Ingreep: Hartslag tegen LTHR, daarna een schatting. Vergelijking: Sessie weglaten. Uitkomst: Volledige en onvertekende belastingsreeks.
-- Cellen: discipline: fiets, loop. Onderscheid: discipline. Modifiers: omgeving, meetmiddelen.
+- Cellen: discipline: fiets, loop. Onderscheid: discipline. Modifiers: omgeving, meetmiddelen, medicatie.
 - Beslissingen nu: B-BEL-03.
 - Leeg, terugval canon: Vermogen, dan hartslag tegen LTHR, dan suffer score, dan een vaste waarde per uur. De terugvalbronnen tellen even zwaar mee als gemeten vermogen. Bron: canon "Training Stress Score en FTP", engine.computeETLForActivity, engine.computeHrTSS.
 
@@ -414,7 +411,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 **V-ZON-02** Welke hartslagzones gelden en waarop veranker je ze?
 
 - Populatie: Duursporters zonder vermogen of tempo, per discipline. Ingreep: Zones op LTHR per discipline. Vergelijking: Zones op HRmax. Uitkomst: Juiste intensiteit per sessie.
-- Cellen: discipline: fiets, loop. Onderscheid: discipline. Modifiers: leeftijd, geslacht_cyclus, omgeving, meetmiddelen.
+- Cellen: discipline: fiets, loop. Onderscheid: discipline. Modifiers: leeftijd, geslacht_cyclus, omgeving, meetmiddelen, medicatie.
 - Beslissingen nu: B-ZON-02.
 - Leeg, terugval canon: Op LTHR per discipline (Friel); zonder LTHR op HRmax; zonder hartslag op suffer score per uur. Bron: canon "Hartslagzones op LTHR voor het fietsen", engine.HR_ZONE_LTHR_BOUNDS, engine.activityZoneClassification.
 
@@ -539,14 +536,14 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 **V-KRA-04** Hoe verhoog je de belasting van sessie tot sessie?
 
 - Populatie: Krachtsporters, per niveau. Ingreep: Dubbele progressie op herhalingen en gewicht. Vergelijking: Vaste gewichtsstappen of percentages. Uitkomst: Krachttoename, naleving.
-- Cellen: discipline: kracht. Onderscheid: niveau. Modifiers: leeftijd, trainingsleeftijd.
+- Cellen: discipline: kracht. Onderscheid: niveau. Modifiers: leeftijd, trainingsleeftijd, terugkeer_na_onderbreking, materiaal_en_faciliteiten.
 - Beslissingen nu: B-KRA-04.
 - Leeg, terugval canon: Een herhaling erbij, vanaf 12 herhalingen een gewichtsstap; stilstand na drie gelijke topsets. Bron: canon "Weekvolume per spiergroep en progressie per sessie", engine.workoutCoachContext.
 
 **V-KRA-05** Welke indeling van krachtsessies past bij welke frequentie?
 
 - Populatie: Hybride atleten met 1 tot 4 krachtsessies per week. Ingreep: Full body bij lage frequentie, split bij hoge. Vergelijking: Push, pull, benen bij elke frequentie. Uitkomst: Prikkelfrequentie per spiergroep, herstel.
-- Cellen: discipline: kracht. Onderscheid: urenbudget, doeltype. Modifiers: trainingsleeftijd, blessurehistorie.
+- Cellen: discipline: kracht. Onderscheid: urenbudget, doeltype. Modifiers: trainingsleeftijd, blessurehistorie, materiaal_en_faciliteiten.
 - Beslissingen nu: B-KRA-05.
 - Leeg, terugval engine: Benen eerst, dan push en pull; bij 2 sessies dus benen en push, pull vervalt. Full body alleen bij een lang doel. Bron: planner.selectStrengthSplits, planner.STRENGTH_SPLIT_ORDER.
 
@@ -576,7 +573,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 **V-LOP-02** Hoe snel mag het weekvolume lopen stijgen?
 
 - Populatie: Lopers, per niveau en loophistorie. Ingreep: Stijging afgestemd op huidig volume en historie. Vergelijking: Tien procent per week. Uitkomst: Loopblessures.
-- Cellen: discipline: loop. Onderscheid: niveau, doeltype. Modifiers: leeftijd, geslacht_cyclus, trainingsleeftijd, blessurehistorie, energiebeschikbaarheid.
+- Cellen: discipline: loop. Onderscheid: niveau, doeltype. Modifiers: leeftijd, geslacht_cyclus, trainingsleeftijd, blessurehistorie, energiebeschikbaarheid, terugkeer_na_onderbreking.
 - Beslissingen nu: B-LOP-02.
 - Leeg, terugval canon: Hoogstens 10 procent meer loopminuten dan vorige week, voor elk niveau. Bron: canon "Hardloopvolume en blessurepreventie", planner.RUN_WEEK_GROWTH_CAP.
 
@@ -706,7 +703,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 **V-HER-05** Hoe pas je de training aan bij lage readiness?
 
 - Populatie: Hybride atleten met een geplande sessie en lage readiness. Ingreep: Intensiteit of volume verlagen, of de sessie verplaatsen. Vergelijking: Het plan uitvoeren. Uitkomst: Trainingskwaliteit, overbelasting.
-- Cellen: alle cellen. Onderscheid: niveau, discipline. Modifiers: leeftijd, slaap_stress.
+- Cellen: alle cellen. Onderscheid: niveau, discipline. Modifiers: leeftijd, slaap_stress, ziekte.
 - Beslissingen nu: B-HER-05, B-HER-08.
 - Leeg, terugval engine: Onder 50: fiets hoogstens 60 minuten herstel, kracht naar minimaal volume. Lopen heeft geen regel. De knop voor een TSB-ondergrens wordt niet gelezen. Bron: engine.adaptiveWeekAdjustments.
 
@@ -745,12 +742,16 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 | slaap_stress | normaal, slaaptekort_acuut, slaaptekort_chronisch, hoge_levensstress, ploegendienst_jetlag | SLS-01 SLS-02 | n.v.t. | n.v.t. | SLS-01 | n.v.t. | SLS-02 | n.v.t. | n.v.t. | n.v.t. | SLS-01 SLS-02 |
 | omgeving | gematigd, hitte, kou, hoogte_boven_1500m, indoor, heuvelachtig_terrein | n.v.t. | n.v.t. | OMG-01 OMG-02 OMG-03 | OMG-01 OMG-03 | OMG-01 OMG-02 OMG-03 | OMG-03 | n.v.t. | OMG-01 OMG-03 | OMG-01 | n.v.t. |
 | meetmiddelen | vermogensmeter, alleen_hartslag, geen_hartslag_geen_vermogen, drempeltempo_bekend, geen_drempeltempo, hrv_beschikbaar, slaaptracking, kracht_rpe_gelogd, weging_voeding_gelogd | MTM-01 MTM-02 | n.v.t. | n.v.t. | MTM-01 MTM-03 | MTM-01 MTM-02 MTM-03 | MTM-03 | MTM-03 | MTM-01 MTM-02 | MTM-04 | MTM-04 |
+| terugkeer_na_onderbreking | geen, pauze_2_tot_4_weken, pauze_1_tot_3_maanden, pauze_boven_3_maanden | TNO-01 | n.v.t. | n.v.t. | TNO-01 | n.v.t. | n.v.t. | TNO-01 | TNO-01 | n.v.t. | n.v.t. |
+| ziekte | gezond, klachten_boven_de_nek, klachten_onder_de_nek_of_koorts, herstellend_na_ziekte | ZKT-01 | n.v.t. | n.v.t. | n.v.t. | n.v.t. | n.v.t. | n.v.t. | n.v.t. | n.v.t. | ZKT-01 |
+| medicatie | geen, hartslagverlagend, overig_prestatie_of_herstel | n.v.t. | n.v.t. | n.v.t. | MED-01 | MED-01 | n.v.t. | n.v.t. | n.v.t. | n.v.t. | n.v.t. |
+| materiaal_en_faciliteiten | volledig, geen_zware_gewichten, geen_krachtmateriaal, geen_indoor_trainer | MAT-01 | n.v.t. | n.v.t. | n.v.t. | n.v.t. | n.v.t. | MAT-01 | n.v.t. | n.v.t. | n.v.t. |
 
 **M-LFT-01** (leeftijd: masters_40_49, masters_50_59, masters_60_plus) Hebben masters meer herstel nodig tussen blokken en een lager opbouwtempo?
 
 - Populatie: Duursporters vanaf 40 jaar. Ingreep: Kortere blokken en langzamere opbouw. Vergelijking: Dezelfde opbouw als jongere atleten. Uitkomst: Prestatie, overbelasting, blessures.
 - Verschuift: V-PER-02, V-PER-03, V-PER-04, V-TAP-01, V-TAP-06, V-PER-01, V-PER-14, V-TAP-05.
-- Leeg, terugval engine: Vanaf 50 jaar 2 om 1 en hoogstens 4 CTL-punten per week. Geen tussenstap op 40 of 60; taper en herstel na een event zijn gelijk. Bron: engine.computeMacrocycle.
+- Regels: PER-03, PER-08.
 
 **M-LFT-02** (leeftijd: masters_40_49, masters_50_59, masters_60_plus) Verandert de intensiteitsverdeling en het aantal harde sessies bij masters?
 
@@ -908,6 +909,30 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 - Verschuift: V-HER-01, V-HER-03, V-HER-08, V-VOE-05.
 - Leeg, terugval engine: Ontbrekende slaap en voeding tellen neutraal (10 van 20 en 4 van 8 punten); HRV wordt niet gebruikt. Bron: engine.readinessScore, engine.nutritionReadiness.
 
+**M-TNO-01** (terugkeer_na_onderbreking: pauze_2_tot_4_weken, pauze_1_tot_3_maanden, pauze_boven_3_maanden) Hoe bouw je op na een onderbreking, en vanaf welke belasting begin je?
+
+- Populatie: Hybride atleten die hervatten na twee weken of langer zonder training. Ingreep: Startbelasting en opbouwtempo afgestemd op de duur van de pauze en het niveau ervoor. Vergelijking: Doorrekenen op de gedaalde CTL met het gewone opbouwtempo. Uitkomst: Tijd tot het oude niveau, blessures bij hervatten.
+- Verschuift: V-PER-04, V-BEL-01, V-KRA-04, V-LOP-02.
+- Leeg, terugval engine: Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht en lopen hervatten op de oude zwaarte en de groeigrens van 10 procent. Bron: engine.computeMacrocycle.
+
+**M-ZKT-01** (ziekte: klachten_boven_de_nek, klachten_onder_de_nek_of_koorts, herstellend_na_ziekte) Wanneer train je door bij ziekte, wanneer niet, en hoe hervat je daarna?
+
+- Populatie: Hybride atleten met een acute infectie of in de eerste weken erna. Ingreep: Rust of alleen lichte training afhankelijk van de klachten, met een stapsgewijze terugkeer. Vergelijking: Het geplande schema volgen. Uitkomst: Duur van de ziekte, complicaties, verloren trainingsdagen.
+- Verschuift: V-PER-03, V-HER-05.
+- Leeg, terugval geen: Geen invoer voor ziekte en geen regel. Hoort als advies met een waarschuwing, niet als planregel.
+
+**M-MED-01** (medicatie: hartslagverlagend, overig_prestatie_of_herstel) Hoe bepaal je zones en belasting als medicatie de hartslag of belastbaarheid verandert?
+
+- Populatie: Hybride atleten die hartslagverlagende of andere prestatiebeïnvloedende middelen gebruiken. Ingreep: Zones en belasting op vermogen, tempo of ervaren inspanning in plaats van hartslag. Vergelijking: Hartslagzones en hartslagbelasting zonder correctie. Uitkomst: Juistheid van de intensiteit en van de berekende belasting.
+- Verschuift: V-ZON-02, V-BEL-03.
+- Leeg, terugval geen: Geen invoer voor medicatie; hartslagzones en hartslagbelasting worden ongecorrigeerd gebruikt.
+
+**M-MAT-01** (materiaal_en_faciliteiten: geen_zware_gewichten, geen_krachtmateriaal, geen_indoor_trainer) Welke sessies vervang je als zware gewichten, krachtmateriaal of een trainer ontbreken?
+
+- Populatie: Hybride atleten zonder sportschool, zonder zware gewichten of zonder indoor trainer. Ingreep: Vervangende sessies met het beschikbare materiaal (lichte gewichten tot dicht bij falen, eigen gewicht, buitenritten). Vergelijking: Het standaardplan dat volledig materiaal veronderstelt. Uitkomst: Krachtbehoud en krachtwinst, uitvoerbaarheid van intervalsessies.
+- Verschuift: V-PER-17, V-KRA-04, V-KRA-05.
+- Leeg, terugval geen: Geen invoer voor materiaal; het plan veronderstelt een volledige sportschool en vrije keuze tussen binnen en buiten fietsen.
+
 Niet van toepassing:
 
 - geslacht_cyclus × TAP: Geen aanwijzing dat de taper per geslacht verschilt; herbeoordelen bij nieuw bewijs.
@@ -934,6 +959,36 @@ Niet van toepassing:
 - omgeving × HER: Hitte werkt via de gemeten belasting (M-OMG-01), niet via een eigen herstelregel.
 - meetmiddelen × TAP: De taper hangt niet af van meetmiddelen.
 - meetmiddelen × EVT: Eventspecificiteit hangt niet af van meetmiddelen; sessies zonder wattdoel staan in M-MTM-02.
+- terugkeer_na_onderbreking × TAP: Een onderbreking verandert de startbelasting en het opbouwtempo; dit domein volgt daaruit en krijgt geen eigen terugkeerregel. Herbeoordelen als een regel hier het tegendeel laat zien.
+- terugkeer_na_onderbreking × EVT: Een onderbreking verandert de startbelasting en het opbouwtempo; dit domein volgt daaruit en krijgt geen eigen terugkeerregel. Herbeoordelen als een regel hier het tegendeel laat zien.
+- terugkeer_na_onderbreking × ZON: Een onderbreking verandert de startbelasting en het opbouwtempo; dit domein volgt daaruit en krijgt geen eigen terugkeerregel. Herbeoordelen als een regel hier het tegendeel laat zien.
+- terugkeer_na_onderbreking × INT: Een onderbreking verandert de startbelasting en het opbouwtempo; dit domein volgt daaruit en krijgt geen eigen terugkeerregel. Herbeoordelen als een regel hier het tegendeel laat zien.
+- terugkeer_na_onderbreking × VOE: Een onderbreking verandert de startbelasting en het opbouwtempo; dit domein volgt daaruit en krijgt geen eigen terugkeerregel. Herbeoordelen als een regel hier het tegendeel laat zien.
+- terugkeer_na_onderbreking × HER: Een onderbreking verandert de startbelasting en het opbouwtempo; dit domein volgt daaruit en krijgt geen eigen terugkeerregel. Herbeoordelen als een regel hier het tegendeel laat zien.
+- ziekte × TAP: Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door.
+- ziekte × EVT: Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door.
+- ziekte × BEL: Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door.
+- ziekte × ZON: Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door.
+- ziekte × INT: Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door.
+- ziekte × KRA: Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door.
+- ziekte × LOP: Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door.
+- ziekte × VOE: Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door.
+- medicatie × PER: Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan.
+- medicatie × TAP: Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan.
+- medicatie × EVT: Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan.
+- medicatie × INT: Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan.
+- medicatie × KRA: Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan.
+- medicatie × LOP: Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan.
+- medicatie × VOE: Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan.
+- medicatie × HER: Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan.
+- materiaal_en_faciliteiten × TAP: Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af.
+- materiaal_en_faciliteiten × EVT: Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af.
+- materiaal_en_faciliteiten × BEL: Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af.
+- materiaal_en_faciliteiten × ZON: Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af.
+- materiaal_en_faciliteiten × INT: Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af.
+- materiaal_en_faciliteiten × LOP: Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af.
+- materiaal_en_faciliteiten × VOE: Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af.
+- materiaal_en_faciliteiten × HER: Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af.
 
 ## Niet van toepassing per cel
 
@@ -965,10 +1020,6 @@ Atleetsituaties die geen eigen waarde op een as hebben en dus stil op een andere
 
 Voorgestelde extra modifierfactoren, nog niet in assen.json:
 
-- terugkeer_na_onderbreking: Opbouw na ziekte, vakantie of een pauze van meer dan twee weken; nu rekent de engine door op de gedaalde CTL zonder eigen terugkeerregel.
-- ziekte: Trainen bij en na ziekte (boven of onder de nek); nu geen invoer en geen regel.
-- medicatie: Middelen die de hartslag veranderen (bètablokkers) maken hartslagzones en hartslagbelasting onbruikbaar.
-- materiaal_en_faciliteiten: Geen toegang tot zware gewichten of een trainer verandert welke sessies mogelijk zijn.
 
 ## Beslissingen die de engine nu neemt
 

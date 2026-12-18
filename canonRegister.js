@@ -38,9 +38,11 @@ const DOMAIN_STATUSES = ['gepland', 'in_omzetting', 'omgezet'];
 
 // Bronsoorten. Wetenschappelijk = DOI verplicht. Synthese = draagt op zichzelf
 // een harde regel; losse studies alleen met twee of meer.
+// Een narratieve review is wetenschappelijk (DOI verplicht) maar geen synthese
+// en geen losse studie: hij draagt nooit op zichzelf een harde regel.
 const SOURCE_KINDS = ['meta_analyse', 'systematische_review', 'position_stand', 'rct',
-  'observationeel', 'praktijkbeschrijving', 'coachingpraktijk'];
-const SCIENTIFIC_KINDS = new Set(['meta_analyse', 'systematische_review', 'position_stand', 'rct', 'observationeel']);
+  'observationeel', 'narratieve_review', 'praktijkbeschrijving', 'coachingpraktijk'];
+const SCIENTIFIC_KINDS = new Set(['meta_analyse', 'systematische_review', 'position_stand', 'rct', 'observationeel', 'narratieve_review']);
 const SYNTHESIS_KINDS = new Set(['meta_analyse', 'systematische_review', 'position_stand']);
 const PRIMARY_KINDS = new Set(['rct', 'observationeel']);
 

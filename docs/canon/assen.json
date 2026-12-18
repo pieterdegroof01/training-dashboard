@@ -36,7 +36,11 @@
     "energiebeschikbaarheid": ["energiebalans", "gepland_tekort_matig", "gepland_tekort_fors", "lage_ea_signalen", "overschot_massa_opbouw"],
     "slaap_stress": ["normaal", "slaaptekort_acuut", "slaaptekort_chronisch", "hoge_levensstress", "ploegendienst_jetlag"],
     "omgeving": ["gematigd", "hitte", "kou", "hoogte_boven_1500m", "indoor", "heuvelachtig_terrein"],
-    "meetmiddelen": ["vermogensmeter", "alleen_hartslag", "geen_hartslag_geen_vermogen", "drempeltempo_bekend", "geen_drempeltempo", "hrv_beschikbaar", "slaaptracking", "kracht_rpe_gelogd", "weging_voeding_gelogd"]
+    "meetmiddelen": ["vermogensmeter", "alleen_hartslag", "geen_hartslag_geen_vermogen", "drempeltempo_bekend", "geen_drempeltempo", "hrv_beschikbaar", "slaaptracking", "kracht_rpe_gelogd", "weging_voeding_gelogd"],
+    "terugkeer_na_onderbreking": ["geen", "pauze_2_tot_4_weken", "pauze_1_tot_3_maanden", "pauze_boven_3_maanden"],
+    "ziekte": ["gezond", "klachten_boven_de_nek", "klachten_onder_de_nek_of_koorts", "herstellend_na_ziekte"],
+    "medicatie": ["geen", "hartslagverlagend", "overig_prestatie_of_herstel"],
+    "materiaal_en_faciliteiten": ["volledig", "geen_zware_gewichten", "geen_krachtmateriaal", "geen_indoor_trainer"]
   },
   "modifier_definities": {
     "leeftijd": { "betekenis": "Kalenderleeftijd. De engine kent alleen de grens van 50 jaar.", "standaard": "volwassen_18_39" },
@@ -46,6 +50,10 @@
     "energiebeschikbaarheid": { "betekenis": "Energiebalans en gewichtsdoel, inclusief signalen van lage energiebeschikbaarheid.", "standaard": "energiebalans" },
     "slaap_stress": { "betekenis": "Slaap en belasting buiten de sport.", "standaard": "normaal" },
     "omgeving": { "betekenis": "Omstandigheden waarin getraind of gepresteerd wordt. Waarden sluiten elkaar niet uit.", "standaard": "gematigd" },
-    "meetmiddelen": { "betekenis": "Welke metingen beschikbaar zijn. Waarden sluiten elkaar niet uit; een waarde beschrijft een situatie waarvoor een regel kan gelden.", "standaard": "vermogensmeter" }
+    "meetmiddelen": { "betekenis": "Welke metingen beschikbaar zijn. Waarden sluiten elkaar niet uit; een waarde beschrijft een situatie waarvoor een regel kan gelden.", "standaard": "vermogensmeter" },
+    "terugkeer_na_onderbreking": { "betekenis": "Hervatten na een pauze van twee weken of langer door ziekte, blessure, vakantie of drukte. De engine rekent nu door op de gedaalde CTL zonder eigen terugkeerregel.", "standaard": "geen" },
+    "ziekte": { "betekenis": "Acute ziekte en de eerste periode erna. Boven de nek: verkoudheid zonder koorts; onder de nek: koorts, borstklachten, maag en darm.", "standaard": "gezond" },
+    "medicatie": { "betekenis": "Middelen die hartslag, belastbaarheid of herstel veranderen. Hartslagverlagende middelen (bètablokkers) maken hartslagzones en hartslagbelasting onbruikbaar.", "standaard": "geen" },
+    "materiaal_en_faciliteiten": { "betekenis": "Welk materiaal beschikbaar is. Waarden sluiten elkaar niet uit; zonder zware gewichten of trainer vallen bepaalde sessies af.", "standaard": "volledig" }
   }
 }

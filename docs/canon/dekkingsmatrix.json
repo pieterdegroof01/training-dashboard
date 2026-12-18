@@ -92,17 +92,10 @@
         "niveau",
         "doeltype"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Vaste grenzen voor elke atleet en elk event: base meer dan 8 weken, build 5 tot 8, piek 3 en 4.",
-          "canon_sectie": "Periodisering: fasen, mesocycli en de 3:1 structuur",
-          "engine": [
-            "engine.phaseForWeeksToEvent"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-01"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-02",
@@ -118,17 +111,10 @@
         "niveau",
         "urenbudget"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "3 om 1 voor iedereen, 2 om 1 vanaf 50 jaar. Niveau en urenbudget spelen geen rol.",
-          "canon_sectie": "Periodisering: fasen, mesocycli en de 3:1 structuur",
-          "engine": [
-            "engine.computeMacrocycle"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-02"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-03",
@@ -144,18 +130,11 @@
         "niveau",
         "urenbudget"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "60 procent van de normale weekbelasting, alles in de lage band, geen harde sessie. Kracht en lopen dalen niet mee.",
-          "canon_sectie": "Periodisering: fasen, mesocycli en de 3:1 structuur",
-          "engine": [
-            "engine.RECOVERY_LOAD_FACTOR",
-            "engine.weekDistribution"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-04",
+        "PER-05"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-04",
@@ -178,22 +157,11 @@
         "niveau",
         "urenbudget"
       ],
-      "regels": [],
+      "regels": [
+        "PER-06",
+        "PER-07"
+      ],
       "leeg": [
-        {
-          "toepassing": {
-            "discipline": [
-              "fiets"
-            ]
-          },
-          "soort": "canon",
-          "gedrag": "Base 6, build 6 (7 in de tabel, maar begrensd op 6), piek 4 CTL-punten per week; hoogstens 4 voor novice en masters; ondergrens 50 TSS.",
-          "canon_sectie": "Periodisering: fasen, mesocycli en de 3:1 structuur",
-          "engine": [
-            "engine.PHASE_RAMP_CTL",
-            "engine.computeMacrocycle"
-          ]
-        },
         {
           "toepassing": {
             "discipline": [
@@ -234,16 +202,10 @@
       "onderscheid": [
         "doeltype"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "engine",
-          "gedrag": "Vermenigvuldigers 1,0 (base), 0,9 (ftp), 0,85 (vo2max), 0,8 (fatloss) en 0 (maintenance), zonder bron.",
-          "engine": [
-            "engine.GOAL_PROFILES"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-09"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-06",
@@ -269,17 +231,10 @@
         "urenbudget",
         "doeltype"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "engine",
-          "gedrag": "Doorlopend blok van 12 weken dat altijd fase build heet, met 3 om 1. Er is geen basisfase en geen blokwissel.",
-          "engine": [
-            "engine.ROLLING_BLOCK_WEEKS",
-            "engine.computeMacrocycle"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-10"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-07",
@@ -301,17 +256,10 @@
         "urenbudget",
         "discipline"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Uren maal gewogen IF-kwadraat van de fietszones. Het budget telt als fietsuren; uren voor lopen en kracht worden er niet van afgetrokken.",
-          "canon_sectie": "Lange rit, lange loop en het urenbudget",
-          "engine": [
-            "engine.hoursTSSCap"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-11"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-08",
@@ -326,36 +274,11 @@
       "onderscheid": [
         "discipline"
       ],
-      "regels": [],
+      "regels": [
+        "PER-12",
+        "PER-13"
+      ],
       "leeg": [
-        {
-          "toepassing": {
-            "discipline": [
-              "fiets"
-            ]
-          },
-          "soort": "canon",
-          "gedrag": "CTL-grenzen 40, 70 en 100; novice bij minder dan 84 dagen PMC-historie.",
-          "canon_sectie": "Intensiteitsverdeling en periodisering per atleetsituatie",
-          "engine": [
-            "engine.LEVEL_CTL_BOUNDS",
-            "engine.deriveLevel"
-          ]
-        },
-        {
-          "toepassing": {
-            "discipline": [
-              "loop"
-            ]
-          },
-          "soort": "engine",
-          "gedrag": "Loopgrenzen 20, 40 en 60 als eigen synthese; bij een loop-A-doel rekent de macrocyclus het niveau met de loop-CTL tegen deze grenzen, zonder loop-CTL met het fietsniveau.",
-          "canon_sectie": "Intensiteitsverdeling en periodisering per atleetsituatie",
-          "engine": [
-            "engine.LEVEL_CTL_BOUNDS",
-            "engine.computeMacrocycle"
-          ]
-        },
         {
           "toepassing": {
             "discipline": [
@@ -380,18 +303,10 @@
       "onderscheid": [
         "discipline"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Laag onder 6 uur, gemiddeld 6 tot 12, hoog vanaf 12, gemeten op het totale budget. De canontekst noemt voor laag 4 tot 6 uur; onder 4 uur bestaat geen eigen aanpak.",
-          "canon_sectie": "Intensiteitsverdeling en periodisering per atleetsituatie",
-          "engine": [
-            "engine.selectPeriodizationProfile",
-            "engine.clampProfileParams"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-14"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-10",
@@ -415,35 +330,10 @@
         "urenbudget",
         "doeltype"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "toepassing": {
-            "discipline": [
-              "fiets"
-            ]
-          },
-          "soort": "canon",
-          "gedrag": "Novice pyramidaal; laag budget sweetspot, gemiddeld pyramidaal, hoog pyramidaal in base en daarna polarized.",
-          "canon_sectie": "Intensiteitsverdeling en periodisering per atleetsituatie",
-          "engine": [
-            "engine.selectPeriodizationProfile"
-          ]
-        },
-        {
-          "toepassing": {
-            "discipline": [
-              "loop"
-            ]
-          },
-          "soort": "canon",
-          "gedrag": "Eigen loopkeuze (novice pyramidaal, laag budget polarized, gemiddeld pyramidaal en polarized in de piek, hoog pyramidaal in base en daarna polarized); de macrocyclus gebruikt die bij een loop-A-doel.",
-          "canon_sectie": "Intensiteitsverdeling en periodisering per atleetsituatie",
-          "engine": [
-            "engine.computeMacrocycle"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-15"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-11",
@@ -465,18 +355,11 @@
         "niveau",
         "urenbudget"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Polarized 80/5/15 en sweetspot 55/35/10 zonder faseverschil; pyramidaal 80/15/5, 75/20/5 en 65/20/15. De verdeling wordt op TSS toegepast, niet op tijd of sessies.",
-          "canon_sectie": "Trainingsintensiteitsverdeling",
-          "engine": [
-            "engine.DIST_BASE",
-            "engine.PYRAMIDAL_PHASE_DIST"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-16",
+        "PER-17"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-12",
@@ -505,17 +388,10 @@
         "doeltype",
         "urenbudget"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "engine",
-          "gedrag": "Vaste verschuivingen per doeltype (ftp +15 midden, vo2max +10 hoog), zonder bron.",
-          "engine": [
-            "engine.GOAL_PROFILES",
-            "engine.weekDistribution"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-18"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-13",
@@ -528,17 +404,10 @@
         "o": "Passend plan zonder invoer"
       },
       "onderscheid": [],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "engine",
-          "gedrag": "Event wint, daarna vetverlies bij meer dan 1 kg boven het streefgewicht, anders base. Altijd een fietsdoel.",
-          "engine": [
-            "engine.deriveMode",
-            "planner.goalModality"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-19"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-14",
@@ -559,35 +428,11 @@
         "discipline",
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "toepassing": {
-            "discipline": [
-              "fiets"
-            ]
-          },
-          "soort": "engine",
-          "gedrag": "2 tot 3 fietssessies, geen opbouw, harde sessie sweetspot.",
-          "engine": [
-            "engine.GOAL_PROFILES",
-            "planner.resolveHitType"
-          ]
-        },
-        {
-          "toepassing": {
-            "discipline": [
-              "loop",
-              "kracht"
-            ]
-          },
-          "soort": "geen",
-          "gedrag": "Geen onderhoudsregel voor lopen en kracht: de gewone sessietabel geldt.",
-          "engine": [
-            "planner.SESSION_TABLE"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-20",
+        "PER-21"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-15",
@@ -617,16 +462,10 @@
         "niveau",
         "discipline"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "engine",
-          "gedrag": "ftp drempel, vo2max VO2max, maintenance sweetspot, base en fatloss geen harde sessie. Lopen volgt de fietskeuze.",
-          "engine": [
-            "planner.resolveHitType"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-22"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-16",
@@ -648,17 +487,10 @@
         "niveau",
         "urenbudget"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "engine",
-          "gedrag": "Hoogstens 3 per week, 48 uur ertussen, aantal uit het hoge aandeel gedeeld door 70 TSS. Zware krachtsessies tellen niet mee als harde sessie.",
-          "engine": [
-            "planner.solveWeek",
-            "athleteParams.POPULATION_PRIORS"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-23"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-17",
@@ -675,17 +507,10 @@
         "urenbudget",
         "doeltype"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "engine",
-          "gedrag": "Vaste tabel: hoofddiscipline 4 sessies, kracht 2 (1 vanaf de piek), tweede duursport 1. Het urenbudget verandert de aantallen niet. Kracht of lopen als hoofddoel zonder event is niet te kiezen.",
-          "engine": [
-            "planner.SESSION_TABLE",
-            "planner.goalsToGoalSet"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-24"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-18",
@@ -700,16 +525,10 @@
       "onderscheid": [
         "doeltype"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "engine",
-          "gedrag": "Een doel binnen 4 weken wint; bij gelijk gewicht kracht in base en uithouding daarna.",
-          "engine": [
-            "planner.resolveGoalPriority"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-25"
+      ],
+      "leeg": []
     },
     {
       "id": "V-PER-19",
@@ -730,16 +549,10 @@
       "onderscheid": [
         "urenbudget"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "engine",
-          "gedrag": "Langste dag 35 procent, andere dagen hoogstens 20 procent van het resterende weekdoel.",
-          "engine": [
-            "planner.solveWeek"
-          ]
-        }
-      ]
+      "regels": [
+        "PER-26"
+      ],
+      "leeg": []
     },
     {
       "id": "V-TAP-01",
@@ -3162,7 +2975,10 @@
           "V-PER-14",
           "V-TAP-05"
         ],
-        "regels": [],
+        "regels": [
+          "PER-03",
+          "PER-08"
+        ],
         "leeg": {
           "soort": "engine",
           "gedrag": "Vanaf 50 jaar 2 om 1 en hoogstens 4 CTL-punten per week. Geen tussenstap op 40 of 60; taper en herstel na een event zijn gelijk.",
@@ -4083,6 +3899,129 @@
             "engine.nutritionReadiness"
           ]
         }
+      },
+      {
+        "id": "M-TNO-01",
+        "factor": "terugkeer_na_onderbreking",
+        "waarden": [
+          "pauze_2_tot_4_weken",
+          "pauze_1_tot_3_maanden",
+          "pauze_boven_3_maanden"
+        ],
+        "vraag": "Hoe bouw je op na een onderbreking, en vanaf welke belasting begin je?",
+        "pico": {
+          "p": "Hybride atleten die hervatten na twee weken of langer zonder training",
+          "i": "Startbelasting en opbouwtempo afgestemd op de duur van de pauze en het niveau ervoor",
+          "c": "Doorrekenen op de gedaalde CTL met het gewone opbouwtempo",
+          "o": "Tijd tot het oude niveau, blessures bij hervatten"
+        },
+        "domeinen": [
+          "PER",
+          "BEL",
+          "KRA",
+          "LOP"
+        ],
+        "doel_vragen": [
+          "V-PER-04",
+          "V-BEL-01",
+          "V-KRA-04",
+          "V-LOP-02"
+        ],
+        "regels": [],
+        "leeg": {
+          "soort": "engine",
+          "gedrag": "Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht en lopen hervatten op de oude zwaarte en de groeigrens van 10 procent.",
+          "engine": [
+            "engine.computeMacrocycle"
+          ]
+        }
+      },
+      {
+        "id": "M-ZKT-01",
+        "factor": "ziekte",
+        "waarden": [
+          "klachten_boven_de_nek",
+          "klachten_onder_de_nek_of_koorts",
+          "herstellend_na_ziekte"
+        ],
+        "vraag": "Wanneer train je door bij ziekte, wanneer niet, en hoe hervat je daarna?",
+        "pico": {
+          "p": "Hybride atleten met een acute infectie of in de eerste weken erna",
+          "i": "Rust of alleen lichte training afhankelijk van de klachten, met een stapsgewijze terugkeer",
+          "c": "Het geplande schema volgen",
+          "o": "Duur van de ziekte, complicaties, verloren trainingsdagen"
+        },
+        "domeinen": [
+          "PER",
+          "HER"
+        ],
+        "doel_vragen": [
+          "V-PER-03",
+          "V-HER-05"
+        ],
+        "regels": [],
+        "leeg": {
+          "soort": "geen",
+          "gedrag": "Geen invoer voor ziekte en geen regel. Hoort als advies met een waarschuwing, niet als planregel."
+        }
+      },
+      {
+        "id": "M-MED-01",
+        "factor": "medicatie",
+        "waarden": [
+          "hartslagverlagend",
+          "overig_prestatie_of_herstel"
+        ],
+        "vraag": "Hoe bepaal je zones en belasting als medicatie de hartslag of belastbaarheid verandert?",
+        "pico": {
+          "p": "Hybride atleten die hartslagverlagende of andere prestatiebeïnvloedende middelen gebruiken",
+          "i": "Zones en belasting op vermogen, tempo of ervaren inspanning in plaats van hartslag",
+          "c": "Hartslagzones en hartslagbelasting zonder correctie",
+          "o": "Juistheid van de intensiteit en van de berekende belasting"
+        },
+        "domeinen": [
+          "ZON",
+          "BEL"
+        ],
+        "doel_vragen": [
+          "V-ZON-02",
+          "V-BEL-03"
+        ],
+        "regels": [],
+        "leeg": {
+          "soort": "geen",
+          "gedrag": "Geen invoer voor medicatie; hartslagzones en hartslagbelasting worden ongecorrigeerd gebruikt."
+        }
+      },
+      {
+        "id": "M-MAT-01",
+        "factor": "materiaal_en_faciliteiten",
+        "waarden": [
+          "geen_zware_gewichten",
+          "geen_krachtmateriaal",
+          "geen_indoor_trainer"
+        ],
+        "vraag": "Welke sessies vervang je als zware gewichten, krachtmateriaal of een trainer ontbreken?",
+        "pico": {
+          "p": "Hybride atleten zonder sportschool, zonder zware gewichten of zonder indoor trainer",
+          "i": "Vervangende sessies met het beschikbare materiaal (lichte gewichten tot dicht bij falen, eigen gewicht, buitenritten)",
+          "c": "Het standaardplan dat volledig materiaal veronderstelt",
+          "o": "Krachtbehoud en krachtwinst, uitvoerbaarheid van intervalsessies"
+        },
+        "domeinen": [
+          "PER",
+          "KRA"
+        ],
+        "doel_vragen": [
+          "V-PER-17",
+          "V-KRA-04",
+          "V-KRA-05"
+        ],
+        "regels": [],
+        "leeg": {
+          "soort": "geen",
+          "gedrag": "Geen invoer voor materiaal; het plan veronderstelt een volledige sportschool en vrije keuze tussen binnen en buiten fietsen."
+        }
       }
     ],
     "niet_van_toepassing": [
@@ -4205,6 +4144,156 @@
         "factor": "meetmiddelen",
         "domein": "EVT",
         "reden": "Eventspecificiteit hangt niet af van meetmiddelen; sessies zonder wattdoel staan in M-MTM-02."
+      },
+      {
+        "factor": "terugkeer_na_onderbreking",
+        "domein": "TAP",
+        "reden": "Een onderbreking verandert de startbelasting en het opbouwtempo; dit domein volgt daaruit en krijgt geen eigen terugkeerregel. Herbeoordelen als een regel hier het tegendeel laat zien."
+      },
+      {
+        "factor": "terugkeer_na_onderbreking",
+        "domein": "EVT",
+        "reden": "Een onderbreking verandert de startbelasting en het opbouwtempo; dit domein volgt daaruit en krijgt geen eigen terugkeerregel. Herbeoordelen als een regel hier het tegendeel laat zien."
+      },
+      {
+        "factor": "terugkeer_na_onderbreking",
+        "domein": "ZON",
+        "reden": "Een onderbreking verandert de startbelasting en het opbouwtempo; dit domein volgt daaruit en krijgt geen eigen terugkeerregel. Herbeoordelen als een regel hier het tegendeel laat zien."
+      },
+      {
+        "factor": "terugkeer_na_onderbreking",
+        "domein": "INT",
+        "reden": "Een onderbreking verandert de startbelasting en het opbouwtempo; dit domein volgt daaruit en krijgt geen eigen terugkeerregel. Herbeoordelen als een regel hier het tegendeel laat zien."
+      },
+      {
+        "factor": "terugkeer_na_onderbreking",
+        "domein": "VOE",
+        "reden": "Een onderbreking verandert de startbelasting en het opbouwtempo; dit domein volgt daaruit en krijgt geen eigen terugkeerregel. Herbeoordelen als een regel hier het tegendeel laat zien."
+      },
+      {
+        "factor": "terugkeer_na_onderbreking",
+        "domein": "HER",
+        "reden": "Een onderbreking verandert de startbelasting en het opbouwtempo; dit domein volgt daaruit en krijgt geen eigen terugkeerregel. Herbeoordelen als een regel hier het tegendeel laat zien."
+      },
+      {
+        "factor": "ziekte",
+        "domein": "TAP",
+        "reden": "Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door."
+      },
+      {
+        "factor": "ziekte",
+        "domein": "EVT",
+        "reden": "Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door."
+      },
+      {
+        "factor": "ziekte",
+        "domein": "BEL",
+        "reden": "Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door."
+      },
+      {
+        "factor": "ziekte",
+        "domein": "ZON",
+        "reden": "Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door."
+      },
+      {
+        "factor": "ziekte",
+        "domein": "INT",
+        "reden": "Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door."
+      },
+      {
+        "factor": "ziekte",
+        "domein": "KRA",
+        "reden": "Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door."
+      },
+      {
+        "factor": "ziekte",
+        "domein": "LOP",
+        "reden": "Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door."
+      },
+      {
+        "factor": "ziekte",
+        "domein": "VOE",
+        "reden": "Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door."
+      },
+      {
+        "factor": "medicatie",
+        "domein": "PER",
+        "reden": "Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan."
+      },
+      {
+        "factor": "medicatie",
+        "domein": "TAP",
+        "reden": "Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan."
+      },
+      {
+        "factor": "medicatie",
+        "domein": "EVT",
+        "reden": "Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan."
+      },
+      {
+        "factor": "medicatie",
+        "domein": "INT",
+        "reden": "Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan."
+      },
+      {
+        "factor": "medicatie",
+        "domein": "KRA",
+        "reden": "Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan."
+      },
+      {
+        "factor": "medicatie",
+        "domein": "LOP",
+        "reden": "Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan."
+      },
+      {
+        "factor": "medicatie",
+        "domein": "VOE",
+        "reden": "Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan."
+      },
+      {
+        "factor": "medicatie",
+        "domein": "HER",
+        "reden": "Medicatie raakt de meting van intensiteit en belasting (zones en belastingsmodel); dit domein rekent met de uitkomst daarvan."
+      },
+      {
+        "factor": "materiaal_en_faciliteiten",
+        "domein": "TAP",
+        "reden": "Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af."
+      },
+      {
+        "factor": "materiaal_en_faciliteiten",
+        "domein": "EVT",
+        "reden": "Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af."
+      },
+      {
+        "factor": "materiaal_en_faciliteiten",
+        "domein": "BEL",
+        "reden": "Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af."
+      },
+      {
+        "factor": "materiaal_en_faciliteiten",
+        "domein": "ZON",
+        "reden": "Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af."
+      },
+      {
+        "factor": "materiaal_en_faciliteiten",
+        "domein": "INT",
+        "reden": "Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af."
+      },
+      {
+        "factor": "materiaal_en_faciliteiten",
+        "domein": "LOP",
+        "reden": "Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af."
+      },
+      {
+        "factor": "materiaal_en_faciliteiten",
+        "domein": "VOE",
+        "reden": "Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af."
+      },
+      {
+        "factor": "materiaal_en_faciliteiten",
+        "domein": "HER",
+        "reden": "Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af."
       }
     ]
   },
@@ -4339,22 +4428,5 @@
       "vraag": "V-PER-07"
     }
   ],
-  "voorgestelde_factoren": [
-    {
-      "factor": "terugkeer_na_onderbreking",
-      "reden": "Opbouw na ziekte, vakantie of een pauze van meer dan twee weken; nu rekent de engine door op de gedaalde CTL zonder eigen terugkeerregel."
-    },
-    {
-      "factor": "ziekte",
-      "reden": "Trainen bij en na ziekte (boven of onder de nek); nu geen invoer en geen regel."
-    },
-    {
-      "factor": "medicatie",
-      "reden": "Middelen die de hartslag veranderen (bètablokkers) maken hartslagzones en hartslagbelasting onbruikbaar."
-    },
-    {
-      "factor": "materiaal_en_faciliteiten",
-      "reden": "Geen toegang tot zware gewichten of een trainer verandert welke sessies mogelijk zijn."
-    }
-  ]
+  "voorgestelde_factoren": []
 }

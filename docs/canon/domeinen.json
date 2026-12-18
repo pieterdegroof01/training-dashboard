@@ -1,7 +1,7 @@
 {
   "toelichting": "Domeinketen van het regelregister, in volgorde van omzetting. Status: gepland (oude canontekst geldt nog), in_omzetting of omgezet. Alleen domeinen die niet op gepland staan worden geladen; hun bestand moet dan bestaan.",
   "domeinen": [
-    { "prefix": "PER",  "naam": "Periodisering: fasen, blokweek, herstel, opbouw", "bestand": "regels/PER.json",  "status": "gepland" },
+    { "prefix": "PER",  "naam": "Periodisering: fasen, blokweek, herstel, opbouw", "bestand": "regels/PER.json",  "status": "omgezet" },
     { "prefix": "TAP",  "naam": "Taper",                                          "bestand": "regels/TAP.json",  "status": "gepland" },
     { "prefix": "EVT",  "naam": "Eventspecificiteit en piekfase",                 "bestand": "regels/EVT.json",  "status": "gepland" },
     { "prefix": "BEL",  "naam": "Belasting: TSS, CTL/ATL/TSB, ACWR",              "bestand": "regels/BEL.json",  "status": "gepland" },

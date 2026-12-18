@@ -45,9 +45,14 @@ vorm `{ "domein": "TAP", "regels": [ ... ] }`.
 | `herbeoordeling` | nee | Wat een herbeoordeling uitlokt (nieuwe meta-analyse, afwijkende uitkomsten). |
 
 Bronnen in bibliografie.json hebben `soort`, `titel`, `jaar` en een DOI, ISBN of URL.
-De soorten `meta_analyse`, `systematische_review`, `position_stand`, `rct` en
-`observationeel` vereisen een DOI. `praktijkbeschrijving` en `coachingpraktijk`
-hebben dat niet nodig.
+De soorten `meta_analyse`, `systematische_review`, `position_stand`, `rct`,
+`observationeel` en `narratieve_review` vereisen een DOI. `praktijkbeschrijving` en
+`coachingpraktijk` hebben dat niet nodig. Een narratieve review telt niet als
+synthese en niet als losse studie: hij kan een regel onderbouwen maar draagt nooit
+een harde regel. Een bron met `doi_gecontroleerd: false` bestaat aantoonbaar
+(titel, tijdschrift en jaar zijn nagelopen), maar de DOI zelf is nog niet op een
+uitgevers- of PubMed-pagina gezien en moet bij de volgende beoordeling worden
+bevestigd.
 
 ## Wanneer is een regel hard
 

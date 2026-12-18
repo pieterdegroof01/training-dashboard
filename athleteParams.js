@@ -8,9 +8,13 @@
 
 // Atleet-variabele scalars die de leerlaag personaliseert. Universele constanten
 // (zoneverdelingen, taperpercentages) horen NIET hier maar in de planner zelf.
+// Periodiseringspriors komen uit het regelregister (docs/canon/regels/PER.json):
+// canon:PER-02 canon:PER-06 canon:PER-14 canon:PER-23
+const CANON = require('./canonConstants.generated');
+
 const POPULATION_PRIORS = {
-  rampCapCtlPerWeek: 6,
-  loadWeeksBeforeRecovery: 3,
+  rampCapCtlPerWeek: CANON.RAMP_CAP_CTL_PER_WEEK,
+  loadWeeksBeforeRecovery: CANON.LOAD_WEEKS_BEFORE_RECOVERY,
   ctlTimeConstantDays: 42,
   atlTimeConstantDays: 7,
   minTsbForQuality: -25,
@@ -25,10 +29,10 @@ const POPULATION_PRIORS = {
   minHoursRunToLegs:          6,   // harde fysiologische ondergrens
   preferredHoursRunToLegs:   24,
   eimdRecoveryHours:         48,   // na loop met eccentricFlag, vóór zware legs
-  maxHitSessionsPerWeek: 3,
-  minHoursBetweenHit: 48,
-  timeBudgetHighMinHours: 12,
-  timeBudgetModerateMinHours: 6,
+  maxHitSessionsPerWeek: CANON.MAX_HIT_SESSIONS_PER_WEEK,
+  minHoursBetweenHit: CANON.MIN_HOURS_BETWEEN_HIT,
+  timeBudgetHighMinHours: CANON.TIME_BUDGET_HIGH_MIN_HOURS,
+  timeBudgetModerateMinHours: CANON.TIME_BUDGET_MODERATE_MIN_HOURS,
 };
 
 // Shrinkage: blended = prior + (learned - prior) * w, met w = n / (n + K).

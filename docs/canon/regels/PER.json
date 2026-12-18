@@ -1,0 +1,1102 @@
+{
+  "domein": "PER",
+  "regels": [
+    {
+      "id": "PER-01",
+      "status": "actief",
+      "regel": "Met een A-doel is de fase base bij meer dan 8 weken tot het event, build in week 5 tot en met 8 en piek in week 3 en 4; de laatste twee weken zijn taper en raceweek (domein TAP).",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ],
+        "doeltype": [
+          "short_steady",
+          "threshold_steady",
+          "variable",
+          "long_steady",
+          "run_short",
+          "run_threshold",
+          "run_long"
+        ]
+      },
+      "parameters": {
+        "buildMaxWeeksToEvent": {
+          "waarde": 8,
+          "eenheid": "weken tot het event",
+          "band": [
+            6,
+            12
+          ],
+          "constante": "BUILD_MAX_WEEKS_TO_EVENT"
+        },
+        "peakMaxWeeksToEvent": {
+          "waarde": 4,
+          "eenheid": "weken tot het event",
+          "band": [
+            3,
+            6
+          ],
+          "constante": "PEAK_MAX_WEEKS_TO_EVENT"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "molmen2019",
+        "kiely2012",
+        "gonzalezrave2022"
+      ],
+      "engine": [
+        "engine.phaseForWeeksToEvent"
+      ],
+      "toelichting": "Geen meta-analyse onderbouwt een bepaalde lengte van base, build of piek; de grenzen zijn coachingconventie (Friel). Blokperiodisering geeft in korte studies van lage kwaliteit een klein voordeel op VO2max en Wmax (Mølmen 2019), omgekeerde periodisering is niet beter (González-Ravé 2022), en Kiely 2012 laat zien dat vaste sjablonen op onbewezen aannames rusten. De grenzen verschillen nu niet per niveau of doeltype; alleen de taper is goed gekwantificeerd.",
+      "herbeoordeling": "Een vergelijkende studie naar faseduur bij amateurs, of het besluit om faseduur per eventprofiel te laten verschillen.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-02",
+      "status": "actief",
+      "regel": "Na drie belastingsweken volgt een herstelweek.",
+      "parameters": {
+        "loadWeeksBeforeRecovery": {
+          "waarde": 3,
+          "eenheid": "belastingsweken",
+          "band": [
+            2,
+            4
+          ],
+          "constante": "LOAD_WEEKS_BEFORE_RECOVERY"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "zeer_laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "meeusen2013",
+        "bell2023",
+        "rogerson2024",
+        "foster1998"
+      ],
+      "engine": [
+        "athleteParams.POPULATION_PRIORS",
+        "engine.computeMacrocycle"
+      ],
+      "toelichting": "Er is geen direct bewijs bij duursporters voor 3 om 1 tegenover 2 om 1 of een andere verhouding. De overtrainingsconsensus (Meeusen 2013) vraagt om afwisseling van belasting en herstel zonder een verhouding te noemen; in krachtsport ligt de praktijk op een deload om de 4 tot 6 weken (Bell 2023, Rogerson 2024). De monitoringliteratuur steunt individuele signalen boven een kalenderregel; daarom is de waarde een prior die de leerlaag binnen 2 tot 4 weken mag verschuiven. Niveau en urenbudget veranderen de verhouding nu niet.",
+      "herbeoordeling": "Een gecontroleerde studie naar herstelweekfrequentie bij duursporters.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-03",
+      "status": "actief",
+      "regel": "Vanaf 50 jaar volgt de herstelweek na twee belastingsweken.",
+      "modifier": {
+        "factor": "leeftijd",
+        "waarden": [
+          "masters_50_59",
+          "masters_60_plus"
+        ],
+        "doel": "PER-02.loadWeeksBeforeRecovery"
+      },
+      "parameters": {
+        "loadWeeksBeforeRecovery": {
+          "waarde": 2,
+          "eenheid": "belastingsweken"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "zeer_laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "borges2016"
+      ],
+      "engine": [
+        "engine.computeMacrocycle"
+      ],
+      "toelichting": "Trager herstel bij masters is plausibel maar zwak onderbouwd; Borges 2016 stelt dat het leeftijdseffect kleiner is dan vaak aangenomen en dat inactiviteit het beeld vertekent. Er is geen systematische review over herstel of opbouwtempo bij masters. De grens van 50 jaar is een keuze; tussen 40 en 49 verandert er niets.",
+      "herbeoordeling": "Een systematische review over herstel bij masters, of herstelsignalen van de atleet zelf die de leerlaag kan gebruiken.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-04",
+      "status": "actief",
+      "regel": "In een herstelweek is de weekbelasting 60 procent van de normale belasting (CTL maal 7).",
+      "parameters": {
+        "recoveryLoadFactor": {
+          "waarde": 0.6,
+          "eenheid": "fractie van CTL maal 7",
+          "band": [
+            0.4,
+            0.7
+          ],
+          "constante": "RECOVERY_LOAD_FACTOR"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "bosquet2007",
+        "wang2023",
+        "bell2023"
+      ],
+      "engine": [
+        "engine.RECOVERY_LOAD_FACTOR",
+        "engine.computeMacrocycle"
+      ],
+      "toelichting": "Afgeleid uit de taperliteratuur, niet uit studies naar herstelweken: een volumereductie van 41 tot 60 procent bij behouden intensiteit geeft het grootste effect (Bosquet 2007, Wang 2023), en de deload-consensus in krachtsport verlaagt eveneens het volume (Bell 2023). 60 procent resterend ligt aan de milde kant van die band. De reductie geldt nu alleen voor de duurbelasting; kracht daalt niet mee.",
+      "herbeoordeling": "Een studie die herstelweken zelf vergelijkt, of het besluit om kracht in de herstelweek mee te laten dalen.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-05",
+      "status": "actief",
+      "regel": "Een herstelweek bevat alleen werk in de lage band en geen harde sessie.",
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "bosquet2007",
+        "hickson1985",
+        "bell2023",
+        "mujika2000"
+      ],
+      "engine": [
+        "engine.weekDistribution"
+      ],
+      "toelichting": "Productkeuze die afwijkt van de richting van het bewijs. De taper-meta-analyse (Bosquet 2007), de onderhoudsstudies (Hickson 1985) en de deload-consensus (Bell 2023) wijzen alle op volume verlagen en intensiteit behouden. Eén week zonder intensiteit kost aantoonbaar weinig (verlies treedt op bij weken onvoldoende prikkel, Mujika 2000), maar een korte intensiteitsprikkel in de herstelweek sluit beter aan op de literatuur. Vastgelegd als verschil in PROGRESS.md.",
+      "herbeoordeling": "Besluit over een korte intensiteitsprikkel in de herstelweek.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-06",
+      "status": "actief",
+      "regel": "De duurbelasting stijgt per belastingsweek met 6 CTL-punten in base, 7 in build en 4 in de piek, met een plafond van 6 punten per week en een ondergrens van 50 TSS voor het weekdoel.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "parameters": {
+        "phaseRampCtl": {
+          "waarde": {
+            "base": 6,
+            "build": 7,
+            "peak": 4
+          },
+          "eenheid": "CTL-punten per week per fase",
+          "constante": "PHASE_RAMP_CTL"
+        },
+        "rampCapCtlPerWeek": {
+          "waarde": 6,
+          "eenheid": "CTL-punten per week",
+          "band": [
+            3,
+            8
+          ],
+          "constante": "RAMP_CAP_CTL_PER_WEEK"
+        },
+        "weekTargetFloorTss": {
+          "waarde": 50,
+          "eenheid": "TSS per week",
+          "band": [
+            0,
+            100
+          ],
+          "constante": "WEEK_TARGET_FLOOR_TSS"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "zeer_laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "coggan_pmc",
+        "allen2019",
+        "soligard2016",
+        "schwellnus2016"
+      ],
+      "engine": [
+        "engine.PHASE_RAMP_CTL",
+        "engine.computeMacrocycle",
+        "athleteParams.POPULATION_PRIORS"
+      ],
+      "atleetmelding": {
+        "niveau": "waarschuwing",
+        "tekst": "Je belasting stijgt sneller dan 6 CTL-punten per week. Dat is een ervaringsgrens, geen harde wet, maar houd een stijging daarboven niet langer dan een paar weken vol."
+      },
+      "toelichting": "Geen enkele drempel voor opbouwtempo is gevalideerd. Coggan noemt een stijging boven 5 tot 7 TSS per dag per week gedurende vier weken of langer als vaak gevolgd door ziekte of overreaching; Friel noemt 5 tot 8 uit eigen ervaring. De IOC-consensus (Soligard 2016, Schwellnus 2016) beveelt kleine, individuele stappen aan zonder getal. De waarde voor build (7) ligt boven het plafond (6) en wordt in de praktijk dus 6; dat verschil staat in PROGRESS.md. De ondergrens van 50 TSS is een productkeuze. Lopen heeft geen eigen opbouwregel in CTL en valt onder het domein LOP.",
+      "herbeoordeling": "Een cohortstudie naar belastingstoename en uitval bij fietsers, of data uit de leerlaag over welke opbouw de atleet verdraagt.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-07",
+      "status": "actief",
+      "regel": "Een beginner bouwt op met hoogstens 4 CTL-punten per week.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ],
+        "niveau": [
+          "novice"
+        ]
+      },
+      "parameters": {
+        "rampCapCtlPerWeek": {
+          "waarde": 4,
+          "eenheid": "CTL-punten per week",
+          "band": [
+            3,
+            8
+          ],
+          "constante": "NOVICE_RAMP_CAP_CTL_PER_WEEK"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "soligard2016"
+      ],
+      "engine": [
+        "engine.computeMacrocycle"
+      ],
+      "voorrang": [
+        {
+          "boven": "PER-06",
+          "reden": "De lagere grens voor beginners gaat voor het algemene plafond."
+        }
+      ],
+      "toelichting": "Voorzichtigheidskeuze zonder eigen bewijs: de consensus vraagt kleinere stappen bij een lage chronische belasting, maar noemt geen getal.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-08",
+      "status": "actief",
+      "regel": "Vanaf 50 jaar is het opbouwplafond 4 CTL-punten per week.",
+      "modifier": {
+        "factor": "leeftijd",
+        "waarden": [
+          "masters_50_59",
+          "masters_60_plus"
+        ],
+        "doel": "PER-06.rampCapCtlPerWeek"
+      },
+      "parameters": {
+        "rampCapCtlPerWeek": {
+          "waarde": 4,
+          "eenheid": "CTL-punten per week"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "zeer_laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "borges2016"
+      ],
+      "engine": [
+        "engine.computeMacrocycle"
+      ],
+      "toelichting": "Zelfde onderbouwing en zelfde zwakte als PER-03: plausibel, niet aangetoond.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-09",
+      "status": "actief",
+      "regel": "Zonder event schaalt het opbouwtempo met het doeltype: base 1,0, ftp 0,9, vo2max 0,85, fatloss 0,8 en maintenance 0.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance"
+        ]
+      },
+      "parameters": {
+        "goalRampMultiplier": {
+          "waarde": {
+            "event": 1,
+            "base": 1,
+            "ftp": 0.9,
+            "vo2max": 0.85,
+            "fatloss": 0.8,
+            "maintenance": 0
+          },
+          "eenheid": "vermenigvuldiger op het opbouwtempo per doeltype",
+          "constante": "GOAL_RAMP_MULTIPLIER"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "mountjoy2023",
+        "gallant2025"
+      ],
+      "engine": [
+        "engine.GOAL_PROFILES",
+        "engine.computeMacrocycle"
+      ],
+      "toelichting": "De vermenigvuldigers zijn productkeuzes: geen studie vergelijkt opbouwtempo per doeltype. Alleen de richting bij fatloss heeft indirecte steun: lage energiebeschikbaarheid verslechtert de trainingsrespons en verhoogt ziekte- en botstressrisico (Mountjoy 2023, Gallant 2025). De redenering bij ftp en vo2max is dat meer intensiteit minder volumegroei toelaat. Maintenance op 0 is een definitie van het doel.",
+      "herbeoordeling": "Een studie naar belastingsopbouw tijdens een energietekort.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-10",
+      "status": "actief",
+      "regel": "Zonder A-doel loopt een doorlopend blok van 12 weken vooruit in de fase build, met dezelfde blokweek als bij een event.",
+      "toepassing": {
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance"
+        ]
+      },
+      "parameters": {
+        "rollingBlockWeeks": {
+          "waarde": 12,
+          "eenheid": "weken",
+          "band": [
+            8,
+            16
+          ],
+          "constante": "ROLLING_BLOCK_WEEKS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "kiely2012",
+        "molmen2019",
+        "afonso2019"
+      ],
+      "engine": [
+        "engine.ROLLING_BLOCK_WEEKS",
+        "engine.computeMacrocycle"
+      ],
+      "toelichting": "Er zijn geen studies naar periodiseren zonder event. Kiely 2012 pleit voor responsief plannen in plaats van vaste sjablonen; Afonso 2019 laat zien dat het bewijs voor periodiseren boven gevarieerd niet-periodiseren ontbreekt. Het blok heet altijd build: er is geen basisfase en geen wissel van nadruk tussen blokken, zodat een pyramidaal profiel altijd de buildverdeling krijgt. Dat staat als verschil in PROGRESS.md.",
+      "herbeoordeling": "Besluit over blokwissel (nadruk per blok) voor doelen zonder event.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-11",
+      "status": "actief",
+      "regel": "Het weekdoel is hoogstens het urenbudget maal de gewogen IF in het kwadraat van de streefverdeling maal 100.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "type": "afleiding",
+      "zekerheid": "hoog",
+      "sterkte": "standaard",
+      "bronnen": [
+        "allen2019",
+        "coggan_pmc"
+      ],
+      "engine": [
+        "engine.hoursTSSCap"
+      ],
+      "toelichting": "Rekenkundig gevolg van de definitie TSS = uren maal IF kwadraat maal 100 (Allen en Coggan): zes uur op een gemiddelde IF van 0,75 is ongeveer 340 TSS. De zekerheid betreft de rekensom, niet de aanname dat het hele budget fietsuren zijn: uren voor lopen en kracht worden er nu niet van afgetrokken, wat het plafond voor een hybride atleet te hoog maakt. Dat verschil staat in PROGRESS.md. De IF per zone hoort bij het domein ZON.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-12",
+      "status": "actief",
+      "regel": "Het niveau volgt uit de CTL van de discipline: fiets onder 40 novice, tot en met 70 intermediate, tot en met 100 advanced, daarboven elite; lopen 20, 40 en 60.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "levelCtlBounds": {
+          "waarde": {
+            "cycling": {
+              "novice": 40,
+              "intermediate": 70,
+              "advanced": 100
+            },
+            "running": {
+              "novice": 20,
+              "intermediate": 40,
+              "advanced": 60
+            }
+          },
+          "eenheid": "CTL-grenzen per discipline",
+          "constante": "LEVEL_CTL_BOUNDS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "mckay2022",
+        "depauw2013"
+      ],
+      "engine": [
+        "engine.LEVEL_CTL_BOUNDS",
+        "engine.deriveLevel"
+      ],
+      "toelichting": "De gangbare indelingen (McKay 2022: zes niveaus op trainingsvolume en prestatie; De Pauw 2013: fietsers op VO2max, piekvermogen en trainingsstatus) zijn bedoeld om onderzoeksgroepen te beschrijven en zijn niet gevalideerd om belasting voor te schrijven. CTL-grenzen zijn een eigen keuze; de loopgrenzen zijn een eigen synthese. CTL meet volume maal intensiteit en niet prestatie: een getalenteerde atleet met weinig uren wordt te laag ingedeeld. Kracht heeft geen niveau.",
+      "herbeoordeling": "Besluit over een niveaudefinitie op prestatie (W/kg, drempeltempo) of een krachtniveau.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-13",
+      "status": "actief",
+      "regel": "Met minder dan 84 dagen trainingshistorie geldt het niveau novice, ongeacht de gemeten CTL.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "levelMinHistoryDays": {
+          "waarde": 84,
+          "eenheid": "dagen",
+          "band": [
+            42,
+            126
+          ],
+          "constante": "LEVEL_MIN_HISTORY_DAYS"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "coggan_pmc",
+        "busso2003"
+      ],
+      "engine": [
+        "engine.LEVEL_MIN_HISTORY_DAYS",
+        "engine.deriveLevel"
+      ],
+      "toelichting": "Afgeleid uit de tijdconstante van 42 dagen: een exponentieel gewogen gemiddelde bereikt na 42 dagen 63 procent, na 84 dagen 86 procent en na 126 dagen 95 procent van zijn eindwaarde. Geen studie legt een minimale historie vast. 84 dagen is twee tijdconstanten; de veilige aanname bij te weinig data is beginner.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-14",
+      "status": "actief",
+      "regel": "Het urenbudget is laag onder 6 uur per week, gemiddeld van 6 tot 12 uur en hoog vanaf 12 uur, gemeten over alle disciplines samen.",
+      "parameters": {
+        "timeBudgetModerateMinHours": {
+          "waarde": 6,
+          "eenheid": "uur per week",
+          "band": [
+            4,
+            8
+          ],
+          "constante": "TIME_BUDGET_MODERATE_MIN_HOURS"
+        },
+        "timeBudgetHighMinHours": {
+          "waarde": 12,
+          "eenheid": "uur per week",
+          "band": [
+            10,
+            15
+          ],
+          "constante": "TIME_BUDGET_HIGH_MIN_HOURS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "engine": [
+        "athleteParams.POPULATION_PRIORS",
+        "engine.selectPeriodizationProfile",
+        "engine.clampProfileParams"
+      ],
+      "toelichting": "Er is geen bewijs voor urenklassen; de grenzen zijn een ontwerpconventie. De ondergrenzen van de banden (4 en 10 uur) zijn de bodem waar de leerlaag niet onder mag. Onder 4 uur bestaat geen eigen aanpak. De grens geldt op het totale budget, terwijl de verdelingsmodellen in de literatuur per discipline zijn onderzocht.",
+      "herbeoordeling": "Besluit over een urenbudget per discipline.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-15",
+      "status": "actief",
+      "regel": "Het verdelingsmodel volgt uit niveau, discipline, urenbudget en fase: beginner pyramidaal; lopen als tweede sport pyramidaal; fiets bij laag budget sweetspot, gemiddeld pyramidaal, hoog pyramidaal in base en daarna polarized; lopen bij laag budget polarized, gemiddeld pyramidaal en polarized in de piek, hoog pyramidaal in base en daarna polarized.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "type": "bewijs",
+      "zekerheid": "zeer_laag",
+      "directheid": {
+        "oordeel": "laag",
+        "toelichting": "De studies vergelijken modellen binnen één discipline bij jonge, getrainde atleten over 6 tot 16 weken. Geen studie betreft atleten die fietsen, lopen en kracht combineren, en geen gecontroleerde studie betreft fietsers onder 6 uur per week."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "rosenblat2025",
+        "oliveira2024",
+        "rosenblat2019",
+        "stoggl2014",
+        "neal2013",
+        "munoz2014",
+        "festa2020",
+        "kenneally2018",
+        "filipas2022"
+      ],
+      "engine": [
+        "engine.selectPeriodizationProfile"
+      ],
+      "toelichting": "Polarized is niet algemeen beter. De meta-analyse op individuele deelnemers (Rosenblat 2025) vindt geen verschil tussen polarized en pyramidaal op VO2max of tijdrit, maar wel een niveau-effect: wedstrijdatleten winnen meer met polarized, recreanten met pyramidaal. Oliveira 2024 vindt het voordeel van polarized alleen bij hoog getrainden en interventies korter dan 12 weken. Dat steunt pyramidaal voor beginners en gemiddeld budget, en polarized pas bij hoog budget. Drie takken hebben geen of tegengesteld bewijs en staan als verschil in PROGRESS.md: sweetspot voor fietsers met laag budget (geen gecontroleerde studie; Neal 2013 vond bij 6 tot 7,5 uur per week juist meer winst met polarized dan met drempelwerk), polarized voor lopers met laag budget (Muñoz 2014 was niet significant; Festa 2020 vond gelijke winst met minder tijd bij drempelgericht) en polarized na de basisfase ongeacht niveau. De volgorde pyramidaal en daarna polarized rust op één studie bij goed getrainde lopers (Filipas 2022), met verschillen binnen de meetfout.",
+      "herbeoordeling": "Een gecontroleerde studie bij fietsers onder 6 uur per week, of een nieuwe netwerk-meta-analyse.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-16",
+      "status": "actief",
+      "regel": "De streefverdeling over de banden laag, midden en hoog is 80/5/15 voor polarized, 75/20/5 voor pyramidaal en 55/35/10 voor sweetspot, toegepast op de belasting (TSS) van de week.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "distBase": {
+          "waarde": {
+            "polarized": {
+              "low": 0.8,
+              "mid": 0.05,
+              "high": 0.15
+            },
+            "pyramidal": {
+              "low": 0.75,
+              "mid": 0.2,
+              "high": 0.05
+            },
+            "sweetspot": {
+              "low": 0.55,
+              "mid": 0.35,
+              "high": 0.1
+            }
+          },
+          "eenheid": "aandeel van de weekbelasting per band",
+          "constante": "DIST_BASE"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "laag",
+        "toelichting": "De percentages komen uit observaties bij elite duursporters met 10 tot 13 sessies per week en zijn geteld in sessies of tijd, niet in TSS. Voor sweetspot bestaat geen gepubliceerde verdeling."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "seiler2006",
+        "seiler2010",
+        "stoggl2015",
+        "sylta2014",
+        "neal2013"
+      ],
+      "engine": [
+        "engine.DIST_BASE",
+        "engine.weekDistribution"
+      ],
+      "toelichting": "Polarized ligt in de literatuur rond 75 tot 80 procent laag, hoogstens 5 midden en 15 tot 20 hoog (Seiler 2006, Stöggl 2015); pyramidaal heeft geen vaste getallen maar een aflopende volgorde; drempelgericht heeft 35 tot 50 procent in het midden (Neal 2013: 57/43/0). De getallen hangen sterk af van de telmethode: dezelfde training geeft 87/11/2 op sessiedoel en 96/3/1 op tijd in zone (Sylta 2014). De engine past de percentages toe op TSS, een derde methode die in geen studie is gebruikt en die het hoge aandeel in minuten kleiner maakt dan het getal suggereert. De canontekst noemde de percentages tijd. Dat verschil staat in PROGRESS.md.",
+      "herbeoordeling": "Besluit over de telmethode (tijd, sessies of TSS) voor de streefverdeling.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-17",
+      "status": "actief",
+      "regel": "Het pyramidale profiel verschuift per fase: base 80/15/5, build 75/20/5, piek 65/20/15.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "pyramidalPhaseDist": {
+          "waarde": {
+            "base": {
+              "low": 0.8,
+              "mid": 0.15,
+              "high": 0.05
+            },
+            "build": {
+              "low": 0.75,
+              "mid": 0.2,
+              "high": 0.05
+            },
+            "peak": {
+              "low": 0.65,
+              "mid": 0.2,
+              "high": 0.15
+            }
+          },
+          "eenheid": "aandeel van de weekbelasting per band per fase",
+          "constante": "PYRAMIDAL_PHASE_DIST"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "stoggl2015",
+        "kenneally2018",
+        "filipas2022"
+      ],
+      "engine": [
+        "engine.PYRAMIDAL_PHASE_DIST",
+        "engine.weekDistribution"
+      ],
+      "toelichting": "De richting heeft steun: de voorbereiding is overwegend pyramidaal met veel lage intensiteit en de verdeling polariseert richting wedstrijd (Stöggl 2015, Kenneally 2018). De getallen per fase zijn een eigen invulling. Polarized en sweetspot hebben geen faseverschil.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-18",
+      "status": "actief",
+      "regel": "Zonder event verschuift het doeltype de verdeling: base 5 punten naar laag, ftp 15 punten naar midden, vo2max 10 punten naar hoog, fatloss 8 punten naar laag.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance"
+        ]
+      },
+      "parameters": {
+        "goalDistShift": {
+          "waarde": {
+            "event": {
+              "low": 0,
+              "mid": 0,
+              "high": 0
+            },
+            "base": {
+              "low": 0.05,
+              "mid": 0,
+              "high": -0.05
+            },
+            "ftp": {
+              "low": -0.1,
+              "mid": 0.15,
+              "high": -0.05
+            },
+            "vo2max": {
+              "low": -0.05,
+              "mid": -0.05,
+              "high": 0.1
+            },
+            "fatloss": {
+              "low": 0.08,
+              "mid": -0.05,
+              "high": -0.03
+            },
+            "maintenance": {
+              "low": 0,
+              "mid": 0,
+              "high": 0
+            }
+          },
+          "eenheid": "verschuiving van het aandeel per band per doeltype",
+          "constante": "GOAL_DIST_SHIFT"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "wen2019",
+        "milanovic2015",
+        "oliveira2024"
+      ],
+      "engine": [
+        "engine.GOAL_PROFILES",
+        "engine.weekDistribution"
+      ],
+      "toelichting": "De grootte van de verschuivingen is een productkeuze. De richting bij vo2max heeft steun: intervallen van minstens 2 minuten met minstens 15 minuten werk geven de grootste VO2max-winst (Wen 2019, Milanović 2015, bij volwassenen in het algemeen). Voor drempelvermogen liet geen verdeling een gepoold voordeel zien (Oliveira 2024), dus de verschuiving bij ftp rust op specificiteit, niet op bewijs. Bij fatloss gaat intensiteit omlaag terwijl het bewijs voor behoud bij minder volume juist intensiteit vooropstelt; zie PER-22.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-19",
+      "status": "actief",
+      "regel": "Kiest de atleet geen doel, dan geldt een toekomstig event, anders vetverlies bij meer dan 1 kg boven het streefgewicht, anders basisopbouw.",
+      "parameters": {
+        "fatlossTriggerKg": {
+          "waarde": 1,
+          "eenheid": "kg boven het streefgewicht",
+          "band": [
+            0.5,
+            3
+          ],
+          "constante": "FATLOSS_TRIGGER_KG"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "bull2020"
+      ],
+      "engine": [
+        "engine.deriveMode"
+      ],
+      "toelichting": "Productkeuze. De enige literatuuranker voor een doel zonder invoer zijn de beweegrichtlijnen (WHO 2020: 150 tot 300 minuten matig of 75 tot 150 minuten intensief per week plus kracht op minstens twee dagen), waar basisopbouw met twee krachtsessies bij aansluit. Het afgeleide doel is altijd een fietsdoel.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-20",
+      "status": "actief",
+      "regel": "In onderhoud groeit de belasting niet en traint de atleet 2 tot 3 fietssessies per week met behoud van intensiteit.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ],
+        "doeltype": [
+          "maintenance"
+        ]
+      },
+      "parameters": {
+        "maintenanceMinSessions": {
+          "waarde": 2,
+          "eenheid": "sessies per week",
+          "band": [
+            2,
+            3
+          ],
+          "constante": "MAINTENANCE_MIN_SESSIONS"
+        },
+        "maintenanceMaxSessions": {
+          "waarde": 3,
+          "eenheid": "sessies per week",
+          "band": [
+            2,
+            4
+          ],
+          "constante": "MAINTENANCE_MAX_SESSIONS"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "De onderliggende studies zijn klein en oud en betreffen recent getrainde niet-atleten in één discipline; de auteurs noemen de gegevens voor atleten onvoldoende."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "spiering2021",
+        "hickson1985",
+        "barbieri2024"
+      ],
+      "engine": [
+        "engine.GOAL_PROFILES"
+      ],
+      "toelichting": "Duurprestatie blijft tot ongeveer 15 weken behouden met twee sessies per week of met een derde tot twee derde minder volume, mits de intensiteit behouden blijft (Spiering 2021); een derde minder intensiteit kostte 21 procent van het duurvermogen (Hickson 1985). Zonder training daalt VO2max 5 tot 7 procent in twee weken (Barbieri 2024). De harde sessie in onderhoud is nu sweetspot; het bewijs vraagt behoud van de intensiteit waarop getraind werd, wat voor een atleet die VO2max-werk deed hoger ligt. Zie PER-22.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-21",
+      "status": "actief",
+      "regel": "In onderhoud blijft kracht behouden met één sessie per week op dezelfde zwaarte, en lopen met twee sessies per week op dezelfde intensiteit.",
+      "toepassing": {
+        "discipline": [
+          "loop",
+          "kracht"
+        ],
+        "doeltype": [
+          "maintenance"
+        ]
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Kracht: één studie bij goed getrainde fietsers (zes per groep) en studies bij de algemene bevolking; lopen: afgeleid uit fiets- en loopbandstudies bij recent getrainden."
+      },
+      "sterkte": "advies",
+      "bronnen": [
+        "spiering2021",
+        "ronnestad2010"
+      ],
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "In een onderhoudsperiode houd je kracht vast met één sessie per week en lopen met twee, zolang je de zwaarte en het tempo niet verlaagt. Vanaf ongeveer 60 jaar zijn twee krachtsessies nodig."
+      },
+      "toelichting": "Kracht en spieromvang blijven tot 32 weken behouden met één sessie per week en één set per oefening op dezelfde belasting; ouderen hebben twee sessies nodig (Spiering 2021). Eén zware krachtsessie per week hield bij fietsers de winst uit de voorbereiding 13 weken vast (Rønnestad 2010). De engine past de sessietabel in onderhoud niet aan; daarom is dit een advies en geen planregel.",
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-22",
+      "status": "actief",
+      "regel": "De harde sessie volgt uit het doeltype: ftp drempel, vo2max VO2max, maintenance sweetspot; base en fatloss krijgen geen harde sessie.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance"
+        ]
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "wen2019",
+        "ronnestad2015",
+        "oliveira2024",
+        "spiering2021",
+        "hickson1985"
+      ],
+      "engine": [
+        "planner.resolveHitType",
+        "engine.GOAL_PROFILES"
+      ],
+      "toelichting": "Drempelwerk voor ftp en VO2max-intervallen voor vo2max volgen uit specificiteit; voor VO2max is er steun (Wen 2019; bij fietsers 30/15 boven lange intervallen, Rønnestad 2015), voor drempelvermogen niet (Oliveira 2024). Twee keuzes botsen met de richting van het bewijs en staan in PROGRESS.md. Fatloss krijgt geen harde sessie, terwijl bij minder volume juist intensiteit het behoud draagt (Spiering 2021, Hickson 1985); het veld protectIntensity bestaat maar wordt nergens gelezen. Base krijgt geen harde sessie, terwijl elk verdelingsmodel het hele jaar een klein aandeel hoge intensiteit bevat. Er is geen studie gevonden naar intensiteit tijdens een energietekort. Lopen volgt de fietskeuze.",
+      "herbeoordeling": "Besluit over een harde sessie bij base en fatloss.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-23",
+      "status": "actief",
+      "regel": "Een week bevat hoogstens 3 harde sessies met minstens 48 uur ertussen; het aantal volgt uit het hoge aandeel van het weekdoel gedeeld door 70 TSS, en is 2 in onderhoud.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "maxHitSessionsPerWeek": {
+          "waarde": 3,
+          "eenheid": "sessies per week",
+          "band": [
+            1,
+            3
+          ],
+          "constante": "MAX_HIT_SESSIONS_PER_WEEK"
+        },
+        "minHoursBetweenHit": {
+          "waarde": 48,
+          "eenheid": "uur",
+          "band": [
+            24,
+            72
+          ],
+          "constante": "MIN_HOURS_BETWEEN_HIT"
+        },
+        "hitSessionTss": {
+          "waarde": 70,
+          "eenheid": "TSS per harde sessie",
+          "band": [
+            50,
+            100
+          ],
+          "constante": "HIT_SESSION_TSS"
+        },
+        "maintenanceHitSessions": {
+          "waarde": 2,
+          "eenheid": "sessies per week",
+          "band": [
+            1,
+            2
+          ],
+          "constante": "MAINTENANCE_HIT_SESSIONS"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Studies bij lopers en skiërs in één discipline; zware beentraining telt in geen enkele studie mee als harde sessie, terwijl ze bij een hybride atleet wel herstel vraagt."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "lenk2025",
+        "seiler2010",
+        "tonnessen2020",
+        "billat1999",
+        "stanley2013"
+      ],
+      "engine": [
+        "athleteParams.POPULATION_PRIORS",
+        "planner.solveWeek"
+      ],
+      "toelichting": "Twee harde sessies per week is de best onderbouwde dosis: twee en drie geven beide meer dan één, zonder duidelijk verschil (Lenk 2025, verkennend); meer harde sessies geven bij goed getrainden geen overtuigende winst (Seiler 2010) en drie VO2max-sessies gaven bij Billat 1999 geen extra winst boven één maar wel tekenen van overbelasting. Minder en langere sessies waren bij gelijk volume beter dan meer en kortere (Tønnessen 2020). Het plafond van 3 is dus de bovenrand, niet het doel. De 48 uur rust op het herstel van de parasympathische activiteit na intensief werk (Stanley 2013, narratief). De 70 TSS per sessie is een rekenwaarde zonder bron. Zware krachtsessies tellen niet mee; zie het domein INT.",
+      "herbeoordeling": "Besluit om het standaardplafond naar 2 te verlagen, of een studie naar hersteltijd tussen harde sessies bij amateurs.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-24",
+      "status": "actief",
+      "regel": "De hoofddiscipline krijgt 4 sessies per week, kracht 2 in base en build en 1 vanaf de piek, de tweede duursport 1; bij kracht als hoofddoel 3 kracht, 2 fiets en 1 loop.",
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "ronnestad2010",
+        "blagrove2018",
+        "schoenfeld2016",
+        "spiering2021"
+      ],
+      "engine": [
+        "planner.SESSION_TABLE"
+      ],
+      "toelichting": "De krachtaantallen hebben steun: twee sessies bouwen op en één houdt vast in de wedstrijdfase (Rønnestad 2010; Blagrove 2018 beveelt 2 tot 3 aan; Schoenfeld 2016: elke spiergroep minstens twee keer per week). Dat één duursessie in de tweede sport iets vasthoudt is niet aangetoond: Spiering 2021 vindt behoud bij twee sessies. De verdeling 4 om 1 tussen eerste en tweede duursport is door geen bron getoetst. Het urenbudget verandert de aantallen niet, en kracht of lopen als hoofddoel zonder event is niet te kiezen; beide staan in PROGRESS.md. De krachtfrequentie per fase wordt in het domein KRA uitgewerkt.",
+      "herbeoordeling": "Besluit over sessieaantallen per urenbudget en over een tweede sessie in de tweede duursport.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-25",
+      "status": "actief",
+      "regel": "Een doel met een datum binnen 4 weken krijgt voorrang; bij gelijk gewicht gaat kracht voor in de basisfase en uithouding daarna.",
+      "parameters": {
+        "goalPriorityWindowDays": {
+          "waarde": 28,
+          "eenheid": "dagen",
+          "band": [
+            14,
+            56
+          ],
+          "constante": "GOAL_PRIORITY_WINDOW_DAYS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "schumann2022",
+        "petre2021",
+        "ronnestad2014",
+        "ronnestad2010"
+      ],
+      "engine": [
+        "planner.resolveGoalPriority"
+      ],
+      "toelichting": "Interferentie is klein en specifiek: maximale kracht en spiergroei lijden gemiddeld niet onder duurtraining (Schumann 2022), explosieve kracht wel (SMD -0,28) en kracht bij getrainden ook (ES -0,35; -0,66 in dezelfde sessie, Petré 2021). Dat steunt het scheiden van sessies, niet rechtstreeks de volgorde kracht in base en uithouding richting het event; die volgt uit Rønnestad 2010 en periodiseringslogica. Het venster van 4 weken is een keuze.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-26",
+      "status": "actief",
+      "regel": "De langste trainingsdag krijgt 35 procent van het resterende weekdoel en elke andere dag hoogstens 20 procent.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "longestDayLoadShare": {
+          "waarde": 0.35,
+          "eenheid": "fractie van het weekdoel",
+          "band": [
+            0.25,
+            0.45
+          ],
+          "constante": "LONGEST_DAY_LOAD_SHARE"
+        },
+        "otherDayMaxLoadShare": {
+          "waarde": 0.2,
+          "eenheid": "fractie van het weekdoel",
+          "band": [
+            0.15,
+            0.3
+          ],
+          "constante": "OTHER_DAY_MAX_LOAD_SHARE"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "foster1998",
+        "schwellnus2016"
+      ],
+      "engine": [
+        "planner.solveWeek"
+      ],
+      "toelichting": "Productkeuze. Het principe erachter, afwisseling tussen zware en lichte dagen, heeft beperkte steun: hoge monotonie en strain gingen bij 25 atleten vooraf aan ziekte (Foster 1998), maar de IOC-consensus noemt het bewijs voor monotonie gemengd (Schwellnus 2016). De percentages zelf zijn niet onderzocht.",
+      "tests": [
+        "test/canonper.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-18"
+    }
+  ]
+}

@@ -8,6 +8,11 @@ const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRun
         phaseForWeeksToEvent, weekDistribution,
         isLegsSession, legLoadHistory, legLoadEvents, estimatePlannedLegLoad,
         cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING, EVENT_PROFILES } = require('./engine');
+// Periodiseringsconstanten uit het regelregister (docs/canon/regels/PER.json):
+// harde sessies (canon:PER-23) en dagverdeling (canon:PER-26). Niet hier
+// wijzigen: pas het register aan en draai `npm run canon:gen`.
+const { MIN_HOURS_BETWEEN_HIT, MAINTENANCE_HIT_SESSIONS, HIT_SESSION_TSS,
+        LONGEST_DAY_LOAD_SHARE, OTHER_DAY_MAX_LOAD_SHARE, GOAL_PRIORITY_WINDOW_DAYS } = require('./canonConstants.generated');
 // Sinds C5j zijn fase, blokweek, herstelweek, taper, weekdoel en verdeling
 // engine-uitvoer (computeTrainingPlan/computeMacrocycle). De planner verdeelt
 // die cijfers alleen nog over sessies.
@@ -552,6 +557,7 @@ function selectSpreadDays(eligibleDays, count, minDaysBetween) {
   return selected;
 }
 
+// canon:PER-22
 function resolveHitType(mode, phase) {
   const hit = GOAL_PROFILES[mode].hit;
   if (hit === 'phase')     return (phase === 'peak' || phase === 'race_week') ? 'vo2max' : 'threshold';
@@ -698,15 +704,15 @@ function buildPlan(input, params) {
   const volumeLimited = weeklyTSSAim > maxFeasible;
 
   // 8a. HIT-dagen
-  const minDaysBetweenHIT = (minHoursBetweenHit || 48) / 24;
+  const minDaysBetweenHIT = (minHoursBetweenHit || MIN_HOURS_BETWEEN_HIT) / 24;
   let hitCount = 0;
 
   if (!isRecoveryWeek) {
     if (mode === 'maintenance') {
-      hitCount = Math.min(2, maxHitSessionsPerWeek);
+      hitCount = Math.min(MAINTENANCE_HIT_SESSIONS, maxHitSessionsPerWeek); // canon:PER-23
     } else if (hitType !== null) {
       hitCount = Math.min(
-        Math.max(1, Math.round(weeklyTSSTarget * distribution.high / 70)),
+        Math.max(1, Math.round(weeklyTSSTarget * distribution.high / HIT_SESSION_TSS)),
         maxHitSessionsPerWeek
       );
     }
@@ -719,7 +725,7 @@ function buildPlan(input, params) {
   // 8b. Langste niet-HIT-dag → endurance
   const nonHitDays = sortedDays.filter(d => !hitDateSet.has(d.date));
   const longestDay = nonHitDays.reduce((best, d) => (!best || d.maxDuration > best.maxDuration) ? d : best, null);
-  const longestDayTSS = longestDay ? Math.round(weeklyTSSTarget * 0.35) : 0;
+  const longestDayTSS = longestDay ? Math.round(weeklyTSSTarget * LONGEST_DAY_LOAD_SHARE) : 0;
 
   // 8c & 8d. Overige TSS proportioneel verdelen
   const otherNonHit = longestDay ? nonHitDays.filter(d => d.date !== longestDay.date) : [];
@@ -740,7 +746,7 @@ function buildPlan(input, params) {
     dayAssignment[d.date] = hitType || 'endurance';
     const prop = d.maxDuration / totalOtherDur;
     const feasible = Math.round((d.maxDuration / 60) * ZONE_IF['Z' + Math.min(d.maxZone, 4)] ** 2 * 100);
-    const tss = Math.min(Math.round(remainingTSS * prop), feasible, Math.round(weeklyTSSTarget * 0.20));
+    const tss = Math.min(Math.round(remainingTSS * prop), feasible, Math.round(weeklyTSSTarget * OTHER_DAY_MAX_LOAD_SHARE));
     dayTargetTSS[d.date] = Math.max(20, tss);
   }
 
@@ -768,7 +774,7 @@ function buildPlan(input, params) {
     const tssIfKey = sType === 'sweetspot' ? 'SS' : sType === 'tempo' ? 'Z3' : 'Z2';
     const ifv = ZONE_IF[tssIfKey];
     const feasible = Math.round((d.maxDuration / 60) * ifv * ifv * 100);
-    const tss = Math.min(Math.round(remainingTSS * prop), feasible, Math.round(weeklyTSSTarget * 0.20));
+    const tss = Math.min(Math.round(remainingTSS * prop), feasible, Math.round(weeklyTSSTarget * OTHER_DAY_MAX_LOAD_SHARE));
     dayTargetTSS[d.date] = Math.max(15, tss);
   }
 
@@ -985,6 +991,7 @@ function phaseForGoal(goal, weekStartISO) {
 // kracht-dominant kiest 3 uit 3-4 (ondergrens, PPL-herstelbaarheid). De
 // hardloop-dominante tabel staat niet expliciet in sectie 5 ("etc.") en is
 // naar analogie met de fiets-tabel geëxtrapoleerd.
+// canon:PER-24
 const SESSION_TABLE = {
   cycling:  (phase) => ({ cycling: 4, strength: (phase === 'base' || phase === 'build') ? 2 : 1, running: 1 }),
   strength: ()      => ({ strength: 3, cycling: 2, running: 1 }),
@@ -1001,7 +1008,7 @@ function resolveGoalPriority(goalSet, weekStartISO, nowMs) {
   // los van weight.
   const windowed = active.filter(g => g.target_date &&
     daysBetweenUTC(weekStartISO, g.target_date) >= 0 &&
-    daysBetweenUTC(weekStartISO, g.target_date) <= 28);
+    daysBetweenUTC(weekStartISO, g.target_date) <= GOAL_PRIORITY_WINDOW_DAYS); // canon:PER-25
   const pool = windowed.length ? windowed : active;
 
   // Regel 2: hoogste weight wint. Bij gelijk weight: fase-sequencing
@@ -1807,7 +1814,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const epHits = epBike ? (ep.hit_types || []) : (ttHits || []);
   if (hitType !== null && epHits.length) hitType = epHits[0];
   const hitMinZone = (epBike || ttHits) && hitType ? (HIT_MIN_ZONE[hitType] || 4) : (hitType === 'vo2max' ? 5 : 4);
-  const minDaysBetweenHIT = (params.minHoursBetweenHit || 48) / 24;
+  const minDaysBetweenHIT = (params.minHoursBetweenHit || MIN_HOURS_BETWEEN_HIT) / 24;
 
   const cyclingDays = remainingCyclingSlots
     .map(s => ({ date: s.slot_date, maxDuration: s.minutes, maxZone: s.maxZone, timeOfDay: s.time_of_day }))
@@ -1818,7 +1825,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     if (dominantType === 'maintenance') {
       hitCount = Math.min(2, params.maxHitSessionsPerWeek);
     } else if (hitType !== null) {
-      hitCount = Math.min(Math.max(1, Math.round(restTSS * distribution.high / 70)), params.maxHitSessionsPerWeek);
+      hitCount = Math.min(Math.max(1, Math.round(restTSS * distribution.high / HIT_SESSION_TSS)), params.maxHitSessionsPerWeek);
     }
     // C8: een wedstrijd is de harde sessie van die dag; hij vervangt er één.
     hitCount = Math.max(0, hitCount - raceDates.length);
@@ -1833,7 +1840,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const nonHitDays = cyclingDays.filter(d => !hitDateSet.has(d.date));
   const longestDay = (longBikeDate && nonHitDays.find(d => d.date === longBikeDate))
     || nonHitDays.reduce((best, d) => (!best || d.maxDuration > best.maxDuration) ? d : best, null);
-  let longestDayTSS = longestDay ? Math.round(restTSS * 0.35) : 0;
+  let longestDayTSS = longestDay ? Math.round(restTSS * LONGEST_DAY_LOAD_SHARE) : 0;
   let longType = 'endurance';
   if (longestDay && epBike && epLong) {
     // EP4: aandeel van het weekbudget uit de engine (35% of 50%), en bij een
@@ -1882,7 +1889,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     dayAssignment[d.date] = alt || hitType || 'endurance';
     const prop = d.maxDuration / totalOtherDur;
     const feasible = Math.round((d.maxDuration / 60) * ZONE_IF['Z' + Math.min(d.maxZone, 4)] ** 2 * 100);
-    const tss = Math.min(Math.round(remainingRestTSS * prop), feasible, Math.round(restTSS * 0.20));
+    const tss = Math.min(Math.round(remainingRestTSS * prop), feasible, Math.round(restTSS * OTHER_DAY_MAX_LOAD_SHARE));
     dayTargetTSS[d.date] = Math.max(20, tss);
   }
 
@@ -1909,7 +1916,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     const tssIfKey = sType === 'sweetspot' ? 'SS' : sType === 'tempo' ? 'Z3' : 'Z2';
     const ifv = ZONE_IF[tssIfKey];
     const feasible = Math.round((d.maxDuration / 60) * ifv * ifv * 100);
-    const tss = Math.min(Math.round(remainingRestTSS * prop), feasible, Math.round(restTSS * 0.20));
+    const tss = Math.min(Math.round(remainingRestTSS * prop), feasible, Math.round(restTSS * OTHER_DAY_MAX_LOAD_SHARE));
     dayTargetTSS[d.date] = Math.max(15, tss);
   }
 
@@ -2238,6 +2245,7 @@ function describeFixedSessions(fixedSessions) {
 
 module.exports = {
   buildPlan, zoneWatts, blockTSS, deriveMode,
+  resolveHitType, SESSION_TABLE,
   calcSessionTSS, calcSessionDuration, calcBlockTSS, calcBlockDuration,
   DIST_BASE, ZONE_IF, GOAL_PROFILES,
   dateToUTCms, daysBetweenUTC, getMondayOf, computePlanWindow,

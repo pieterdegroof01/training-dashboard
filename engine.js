@@ -1374,37 +1374,52 @@ const ZONE_IF = { Z1: 0.50, Z2: 0.65, Z3: 0.83, Z4: 0.98, Z5: 1.12, SS: 0.90 };
 
 // ─── Doel-profielen ───────────────────────────────────────────────────────────
 
+// Periodiseringsconstanten uit het regelregister (docs/canon/regels/PER.json).
+// Niet hier wijzigen: pas het register aan en draai `npm run canon:gen`.
+const {
+  GOAL_RAMP_MULTIPLIER, GOAL_DIST_SHIFT, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
+  ROLLING_BLOCK_WEEKS, PHASE_RAMP_CTL, RAMP_CAP_CTL_PER_WEEK, NOVICE_RAMP_CAP_CTL_PER_WEEK,
+  WEEK_TARGET_FLOOR_TSS, RECOVERY_LOAD_FACTOR, PYRAMIDAL_PHASE_DIST,
+  BUILD_MAX_WEEKS_TO_EVENT, PEAK_MAX_WEEKS_TO_EVENT, FATLOSS_TRIGGER_KG,
+  MAINTENANCE_MIN_SESSIONS, MAINTENANCE_MAX_SESSIONS, CANON_REGELS,
+} = CANON;
+// Modifiers leveren geen eigen constante: masters (vanaf 50 jaar) lezen hun
+// waarde uit de regel zelf. canon:PER-03 canon:PER-08
+const MASTERS_LOAD_WEEKS = CANON_REGELS['PER-03'].parameters.loadWeeksBeforeRecovery.waarde;
+const MASTERS_RAMP_CAP_CTL_PER_WEEK = CANON_REGELS['PER-08'].parameters.rampCapCtlPerWeek.waarde;
+// Bodem waar de leerlaag de urenbudgetgrenzen niet onder mag schuiven: de
+// ondergrens van de band. canon:PER-14
+const TIME_BUDGET_FLOORS = {
+  moderate: CANON_REGELS['PER-14'].parameters.timeBudgetModerateMinHours.band[0],
+  high: CANON_REGELS['PER-14'].parameters.timeBudgetHighMinHours.band[0],
+};
+
+// Opbouwtempo en verschuiving van de verdeling per doeltype komen uit het
+// register (canon:PER-09 canon:PER-18); hit, deficitVolumeFactor en
+// protectIntensity zijn nog geen registerparameters. canon:PER-20 canon:PER-22
+const _goal = (key, rest) => ({ rampMultiplier: GOAL_RAMP_MULTIPLIER[key], distShift: { ...GOAL_DIST_SHIFT[key] }, ...rest });
 const GOAL_PROFILES = {
-  event:       { rampMultiplier: 1.0,  distShift: { low:  0,     mid:  0,     high:  0     }, hit: 'phase'     },
-  base:        { rampMultiplier: 1.0,  distShift: { low: +0.05,  mid:  0,     high: -0.05  }, hit: 'low'       },
-  ftp:         { rampMultiplier: 0.9,  distShift: { low: -0.10,  mid: +0.15,  high: -0.05  }, hit: 'threshold' },
-  vo2max:      { rampMultiplier: 0.85, distShift: { low: -0.05,  mid: -0.05,  high: +0.10  }, hit: 'vo2max'    },
-  fatloss:     { rampMultiplier: 0.8,  distShift: { low: +0.08,  mid: -0.05,  high: -0.03  }, hit: 'low', deficitVolumeFactor: 0.85, protectIntensity: true },
-  maintenance: { rampMultiplier: 0.0,  distShift: { low:  0,     mid:  0,     high:  0     }, hit: 'hold', minSessions: 2, maxSessions: 3 },
+  event:       _goal('event',       { hit: 'phase' }),
+  base:        _goal('base',        { hit: 'low' }),
+  ftp:         _goal('ftp',         { hit: 'threshold' }),
+  vo2max:      _goal('vo2max',      { hit: 'vo2max' }),
+  fatloss:     _goal('fatloss',     { hit: 'low', deficitVolumeFactor: 0.85, protectIntensity: true }),
+  maintenance: _goal('maintenance', { hit: 'hold', minSessions: MAINTENANCE_MIN_SESSIONS, maxSessions: MAINTENANCE_MAX_SESSIONS }),
 };
+// DIST_BASE (streefverdeling per model) komt uit het register. canon:PER-16
 
-const DIST_BASE = {
-  polarized:  { low: 0.80, mid: 0.05, high: 0.15 },
-  pyramidal:  { low: 0.75, mid: 0.20, high: 0.05 },
-  sweetspot:  { low: 0.55, mid: 0.35, high: 0.10 },
-};
+// ─── Periodisering per atleetsituatie (R7, canon:PER-12 canon:PER-15) ────────
 
-// ─── Periodisering per atleetsituatie (R7, canon sectie 217) ─────────────────
-
-const LEVEL_CTL_BOUNDS = {
-  cycling: { novice: 40, intermediate: 70, advanced: 100 },
-  running: { novice: 20, intermediate: 40, advanced: 60 },
-};
+// LEVEL_CTL_BOUNDS komt uit het register (canon:PER-12).
 // cycling: bestaande niveaudrempels, ongewijzigd overgenomen.
 // running: afgeleide synthese, GEEN gepubliceerde tabel. Geijkt op
 // rTSS-equivalenten: rCTL 40 ≈ 280 rTSS/week ≈ 4-5u lopen rond drempel-IF.
 // Zelfde status als RUN_ZONE_IF (zie R1-besluitlog).
 
-const LEVEL_MIN_HISTORY_DAYS = 84;
-// 2× ctlTimeConstantDays (42). Onder deze historielengte is CTL nog niet
-// verzadigd en is 'novice' de veilige aanname, ongeacht de gemeten waarde.
-// Canon sectie 217: voor een beginner is de verdeling ondergeschikt aan
-// consistentie en geleidelijke volumeopbouw.
+// LEVEL_MIN_HISTORY_DAYS (canon:PER-13) is 2× ctlTimeConstantDays (42). Onder
+// deze historielengte is CTL nog niet verzadigd en is 'novice' de veilige
+// aanname, ongeacht de gemeten waarde. Voor een beginner is de verdeling
+// ondergeschikt aan consistentie en geleidelijke volumeopbouw.
 
 // Lengte van de PMC-historie in dagen. computeLoadMetrics levert history als
 // object { datum: {...} }; een array telt ook. Zonder historie null, zodat
@@ -1424,9 +1439,9 @@ function deriveLevel({ ctl, historyDays = null }, discipline = 'cycling') {
 // Puur, muteert params niet. Analoog aan clampInterferenceParams (R4-precedent):
 // de leerlaag mag deze knoppen verschuiven, maar niet onder de canon-bodem.
 function clampProfileParams(params) {
-  const timeBudgetHighMinHours = Math.max(10, params.timeBudgetHighMinHours);
+  const timeBudgetHighMinHours = Math.max(TIME_BUDGET_FLOORS.high, params.timeBudgetHighMinHours);
   const timeBudgetModerateMinHours = Math.min(
-    Math.max(4, params.timeBudgetModerateMinHours),
+    Math.max(TIME_BUDGET_FLOORS.moderate, params.timeBudgetModerateMinHours),
     timeBudgetHighMinHours - 1e-9
   );
   return { ...params, timeBudgetHighMinHours, timeBudgetModerateMinHours };
@@ -1493,7 +1508,7 @@ function deriveMode(goals, currentWeight, nowMs = Date.now()) {
     const m = String(goals.weightTarget).match(/[\d.]+/);
     if (m) {
       const target = parseFloat(m[0]);
-      if (!isNaN(target) && currentWeight - target > 1) return 'fatloss';
+      if (!isNaN(target) && currentWeight - target > FATLOSS_TRIGGER_KG) return 'fatloss'; // canon:PER-19
     }
   }
   return 'base';
@@ -1518,44 +1533,39 @@ function _daysBetweenISO(a, b) {
 // Ankerweek voor de blokteller zonder toekomstig event. Een maandag; elke
 // maandag ligt er een veelvoud van 7 dagen vanaf, dus de teller is stabiel.
 const PLAN_ORIGIN_MONDAY = '2024-01-01';
-const ROLLING_BLOCK_WEEKS = 12; // midden van het 8-12 wekenbereik voor een doorlopend blok
+// ROLLING_BLOCK_WEEKS (doorlopend blok zonder A-doel) komt uit het register.
+// canon:PER-10
 
-// CTL-opbouw per belastingsweek per fase: canon "Periodisering..." noemt 5-8
-// CTL-punten per week als duurzaam; base 6, build 7, peak 4 (volume neemt af,
-// intensiteit blijft). params.rampCapCtlPerWeek is de bovengrens (leerlaag).
-const PHASE_RAMP_CTL = { base: 6, build: 7, peak: 4 };
+// PHASE_RAMP_CTL, de CTL-opbouw per belastingsweek per fase, komt uit het
+// register (canon:PER-06). params.rampCapCtlPerWeek is de bovengrens (leerlaag).
 
-// Weekdoel als fractie van normaal (CTL × 7). Herstelweek 60%; taper T-2 50%
-// en raceweek T-1 30% conform canon "Tapering": volume in één stap omlaag,
-// intensiteit ongemoeid.
-const RECOVERY_LOAD_FACTOR  = 0.60;
+// Weekdoel als fractie van normaal (CTL × 7). Herstelweek: RECOVERY_LOAD_FACTOR
+// uit het register (canon:PER-04); taper T-2 50% en raceweek T-1 30% conform
+// canon "Tapering": volume in één stap omlaag, intensiteit ongemoeid.
 const TAPER_LOAD_FACTOR     = 0.50;
 const RACE_WEEK_LOAD_FACTOR = 0.30;
 const TAPER_WEEKS = 2; // T-2 taper + T-1 raceweek
 
-// Canon "Trainingsintensiteitsverdeling": streefverdeling per fase voor het
-// pyramidale profiel. Polarized en sweetspot volgen DIST_BASE.
-const PYRAMIDAL_PHASE_DIST = {
-  base:  { low: 0.80, mid: 0.15, high: 0.05 },
-  build: { low: 0.75, mid: 0.20, high: 0.05 },
-  peak:  { low: 0.65, mid: 0.20, high: 0.15 },
-};
+// PYRAMIDAL_PHASE_DIST, de streefverdeling per fase voor het pyramidale
+// profiel, komt uit het register (canon:PER-17). Polarized en sweetspot volgen
+// DIST_BASE.
 
 // Fase op weken tot het event, waarbij 1 de week is waarin het event valt.
-// Grenzen uit canon "Periodisering...": base > 8, build 4-8, peak 2-4, en de
+// Grenzen uit het register (canon:PER-01): base boven BUILD_MAX_WEEKS_TO_EVENT,
+// build tot en met die grens, piek tot en met PEAK_MAX_WEEKS_TO_EVENT, en de
 // laatste twee weken taper (T-2) en raceweek (T-1).
 function phaseForWeeksToEvent(weeksToEvent) {
   if (weeksToEvent <= 1) return 'race_week';
   if (weeksToEvent <= 2) return 'taper';
-  if (weeksToEvent <= 4) return 'peak';
-  if (weeksToEvent <= 8) return 'build';
+  if (weeksToEvent <= PEAK_MAX_WEEKS_TO_EVENT) return 'peak';
+  if (weeksToEvent <= BUILD_MAX_WEEKS_TO_EVENT) return 'build';
   return 'base';
 }
 
 // Puur. Streefverdeling van de week: basisverdeling van het profiel, verschoven
 // met de distShift van het doeltype, genormaliseerd. Herstelweek is 100% laag.
 // Taper en raceweek erven de piekverdeling: de taper verlaagt volume, niet
-// intensiteit.
+// intensiteit. canon:PER-05
 function weekDistribution(distributionModel, phase, goalType, isDeload, eventShift = null) {
   if (isDeload) return { low: 1, mid: 0, high: 0 };
   const effPhase = (phase === 'taper' || phase === 'race_week') ? 'peak' : phase;
@@ -1937,7 +1947,7 @@ function goalEventWarnings(events, todayISO) {
 
 // Puur. Hoeveel TSS past er maximaal in het urenbudget bij deze verdeling
 // (TSS/u = IF² × 100; laag Z2, mid sweetspot, hoog Z4). Zonder urenbudget
-// geen plafond.
+// geen plafond. canon:PER-11
 function hoursTSSCap(weeklyHours, distribution) {
   if (!(weeklyHours > 0)) return null;
   const if2 = distribution.low * ZONE_IF.Z2 ** 2 + distribution.mid * ZONE_IF.SS ** 2 + distribution.high * ZONE_IF.Z4 ** 2;
@@ -1970,10 +1980,10 @@ function computeMacrocycle(input) {
   const params = { ...POPULATION_PRIORS, ...paramsIn };
   const todayISO = new Date(nowMs).toISOString().slice(0, 10);
   const monday0 = _mondayOfISO(todayISO);
-  const loadWeeks = masters ? 2 : (Math.round(params.loadWeeksBeforeRecovery) || 3);
+  const loadWeeks = masters ? MASTERS_LOAD_WEEKS : (Math.round(params.loadWeeksBeforeRecovery) || POPULATION_PRIORS.loadWeeksBeforeRecovery); // canon:PER-02
   const cadence = loadWeeks + 1;
   const tau = params.ctlTimeConstantDays || CTL_TAU;
-  const rampCapParam = typeof params.rampCapCtlPerWeek === 'number' ? params.rampCapCtlPerWeek : 6;
+  const rampCapParam = typeof params.rampCapCtlPerWeek === 'number' ? params.rampCapCtlPerWeek : RAMP_CAP_CTL_PER_WEEK;
   const profile = GOAL_PROFILES[goalType === 'composition' ? 'fatloss' : goalType] || GOAL_PROFILES.base;
 
   // C8: doelen met prioriteit. eventDate/lastEventDate (één event, legacy)
@@ -2057,19 +2067,21 @@ function computeMacrocycle(input) {
     else if (isDeload)              aim = ctlProj * 7 * RECOVERY_LOAD_FACTOR;
     else {
       let rampCap = rampCapParam;
-      if (level === 'novice' || masters) rampCap = Math.min(rampCap, 4);
+      // canon:PER-07 (beginner) en canon:PER-08 (masters)
+      if (level === 'novice') rampCap = Math.min(rampCap, NOVICE_RAMP_CAP_CTL_PER_WEEK);
+      if (masters) rampCap = Math.min(rampCap, MASTERS_RAMP_CAP_CTL_PER_WEEK);
       const ramp = Math.min(PHASE_RAMP_CTL[phase] ?? rampCap, rampCap) * profile.rampMultiplier;
       aim = (ctlProj + ramp) * 7;
       if (profile.deficitVolumeFactor) aim *= profile.deficitVolumeFactor;
     }
-    aim = Math.max(50, Math.round(aim));
+    aim = Math.max(WEEK_TARGET_FLOOR_TSS, Math.round(aim));
     const cap = hoursTSSCap(weeklyHours, distribution);
-    let target = cap != null ? Math.max(50, Math.min(aim, cap)) : aim;
+    let target = cap != null ? Math.max(WEEK_TARGET_FLOOR_TSS, Math.min(aim, cap)) : aim;
     const cappedByHours = target < aim;
     // B-mini-taper: alleen in een gewone belastingsweek. In herstel, taper of
     // raceweek ligt het weekdoel al lager; de lagere van de twee wint.
     const bReduced = hasB && !inTaper && !isDeload;
-    if (bReduced) target = Math.max(50, Math.round(target * B_EVENT_WEEK_FACTOR));
+    if (bReduced) target = Math.max(WEEK_TARGET_FLOOR_TSS, Math.round(target * B_EVENT_WEEK_FACTOR));
 
     const eventDays = {};
     for (let d = 0; d < 7; d++) {
@@ -5036,6 +5048,7 @@ module.exports = {
   ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   deriveLevel, historyDaysOf, clampProfileParams, selectPeriodizationProfile, deriveMode,
   PLAN_ORIGIN_MONDAY, ROLLING_BLOCK_WEEKS,
+  PHASE_RAMP_CTL, RECOVERY_LOAD_FACTOR, PYRAMIDAL_PHASE_DIST,
   computeFullState,
   isUnreliablePower,
   classifySession,
