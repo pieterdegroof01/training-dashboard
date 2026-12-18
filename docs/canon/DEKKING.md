@@ -128,8 +128,8 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Populatie: Hybride atleten met een verschillende achtergrond per discipline. Ingreep: Niveau per discipline uit belasting, prestatie en trainingsleeftijd. Vergelijking: Niveau uit de CTL van het fietsen alleen. Uitkomst: Juiste indeling voor opbouwtempo en intensiteitsverdeling.
 - Cellen: alle cellen. Onderscheid: discipline. Modifiers: trainingsleeftijd, meetmiddelen.
 - Beslissingen nu: B-PER-11, B-PER-12, B-PER-15.
-- Leeg (discipline: fiets), terugval canon: CTL-grenzen 40, 70 en 100; novice bij minder dan 84 dagen historie. De historielengte wordt in productie niet aangeleverd (zie besluitlog), dus die regel werkt nu niet. Bron: canon "Intensiteitsverdeling en periodisering per atleetsituatie", engine.LEVEL_CTL_BOUNDS, engine.deriveLevel.
-- Leeg (discipline: loop), terugval engine: Loopgrenzen 20, 40 en 60 bestaan als eigen synthese, maar de macrocyclus gebruikt altijd het fietsniveau. Bron: canon "Intensiteitsverdeling en periodisering per atleetsituatie", engine.LEVEL_CTL_BOUNDS, engine.computeMacrocycle.
+- Leeg (discipline: fiets), terugval canon: CTL-grenzen 40, 70 en 100; novice bij minder dan 84 dagen PMC-historie. Bron: canon "Intensiteitsverdeling en periodisering per atleetsituatie", engine.LEVEL_CTL_BOUNDS, engine.deriveLevel.
+- Leeg (discipline: loop), terugval engine: Loopgrenzen 20, 40 en 60 als eigen synthese; bij een loop-A-doel rekent de macrocyclus het niveau met de loop-CTL tegen deze grenzen, zonder loop-CTL met het fietsniveau. Bron: canon "Intensiteitsverdeling en periodisering per atleetsituatie", engine.LEVEL_CTL_BOUNDS, engine.computeMacrocycle.
 - Leeg (discipline: kracht), terugval geen: Kracht heeft geen niveau. Een beginner en een gevorderde krijgen dezelfde krachtregels.
 
 **V-PER-09** Waar liggen de grenzen tussen laag, gemiddeld en hoog urenbudget?
@@ -145,7 +145,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Cellen: discipline: fiets, loop. Onderscheid: discipline, niveau, urenbudget, doeltype. Modifiers: leeftijd, trainingsleeftijd.
 - Beslissingen nu: B-PER-14, B-PER-15.
 - Leeg (discipline: fiets), terugval canon: Novice pyramidaal; laag budget sweetspot, gemiddeld pyramidaal, hoog pyramidaal in base en daarna polarized. Bron: canon "Intensiteitsverdeling en periodisering per atleetsituatie", engine.selectPeriodizationProfile.
-- Leeg (discipline: loop), terugval canon: De canon en de functie kennen een eigen loopkeuze (laag budget polarized, gemiddeld pyramidaal), maar de macrocyclus roept alleen de fietskeuze aan. Een loper krijgt dus het fietsmodel. Bron: canon "Intensiteitsverdeling en periodisering per atleetsituatie", engine.computeMacrocycle.
+- Leeg (discipline: loop), terugval canon: Eigen loopkeuze (novice pyramidaal, laag budget polarized, gemiddeld pyramidaal en polarized in de piek, hoog pyramidaal in base en daarna polarized); de macrocyclus gebruikt die bij een loop-A-doel. Bron: canon "Intensiteitsverdeling en periodisering per atleetsituatie", engine.computeMacrocycle.
 
 **V-PER-11** Welke verdeling over de drie banden hoort bij elk model en elke fase?
 
@@ -810,7 +810,7 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 
 - Populatie: Getrainde atleten die een nieuwe discipline starten (fietser die gaat lopen, loper die gaat fietsen). Ingreep: Opbouw op de belastbaarheid van de nieuwe discipline. Vergelijking: Opbouw op de algemene fitheid. Uitkomst: Blessures, vooruitgang in de nieuwe discipline.
 - Verschuift: V-PER-04, V-PER-08, V-PER-10, V-LOP-02, V-LOP-03, V-LOP-05, V-INT-05.
-- Leeg, terugval geen: Niveau komt alleen uit de fiets-CTL; een sterke fietser die begint met lopen krijgt geen beginnersopbouw voor lopen, behalve via de groeigrens van 10 procent.
+- Leeg, terugval geen: Bij een loop-A-doel komt het niveau uit de loop-CTL, dus een sterke fietser die begint met lopen krijgt daar het beginnersniveau; zonder loopdoel komt het niveau uit de fiets-CTL en remt alleen de groeigrens van 10 procent het loopvolume.
 
 **M-TRL-02** (trainingsleeftijd: onder_1_jaar, 1_tot_3_jaar, 3_tot_10_jaar, boven_10_jaar) Verandert het krachtvolume, de progressie en de interferentie met trainingsjaren in kracht?
 
@@ -988,7 +988,7 @@ Voorgestelde extra modifierfactoren, nog niet in assen.json:
 | B-PER-12 | Te korte historie telt als beginner. | minder dan 84 dagen historie geeft novice | afleiding: "Intensiteitsverdeling en periodisering per atleetsituatie" | niets | V-PER-08 |
 | B-PER-13 | Grenzen van het urenbudget. | laag onder 6 uur, gemiddeld 6 tot 12 uur, hoog vanaf 12 uur; de leerlaag mag niet onder 4 en 10 uur | eigen_keuze: "Intensiteitsverdeling en periodisering per atleetsituatie" | niets | V-PER-09 |
 | B-PER-14 | Keuze van het verdelingsmodel per atleetsituatie. | novice pyramidaal; lopen als tweede sport pyramidaal; fiets laag budget sweetspot, gemiddeld pyramidaal, hoog pyramidaal in base en anders polarized; lopen laag budget polarized, gemiddeld pyramidaal en polarized in de piek | canon: "Intensiteitsverdeling en periodisering per atleetsituatie" | discipline, niveau, urenbudget | V-PER-10 |
-| B-PER-15 | De macrocyclus rekent niveau en verdelingsmodel altijd met de discipline fiets. | ook bij een loopdoel; de looptakken van selectPeriodizationProfile worden door de macrocyclus niet aangeroepen | geen | niets | V-PER-10, V-PER-08 |
+| B-PER-15 | De macrocyclus rekent niveau en verdelingsmodel in de discipline van het anker-A-doel. | lopen bij een loop-A-doel met doeltype event (niveau op de loop-CTL tegen de loopgrenzen, zonder loop-CTL het fietsniveau), anders fiets | eigen_keuze | discipline | V-PER-10, V-PER-08 |
 | B-PER-16 | Streefverdeling per model. | polarized 80/5/15; pyramidaal base 80/15/5, build 75/20/5, piek 65/20/15; sweetspot 55/35/10 | canon: "Trainingsintensiteitsverdeling" | niets | V-PER-11 |
 | B-PER-17 | Verschuiving van de verdeling per doeltype. | base +5 laag; ftp +15 midden; vo2max +10 hoog; fatloss +8 laag | eigen_keuze | doeltype | V-PER-12 |
 | B-PER-18 | Classificatie van de gereden verdeling. | polarized bij hoog vanaf 12 procent, midden onder 20 en laag vanaf 65; threshold-heavy bij midden vanaf 25 of midden plus hoog vanaf 40 | eigen_keuze: "Trainingsintensiteitsverdeling" | niets | V-PER-11 |

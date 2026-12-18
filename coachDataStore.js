@@ -17,10 +17,16 @@ async function loadSettingsAndGoals(db, userId) {
 // coachbericht. Dubbele vastlegging van gewicht of slaap op dezelfde dag in één
 // beurt overschrijft de waarde maar houdt de oorspronkelijke oude waarde, zodat
 // Ongedaan maken terugzet naar wat er vóór het gesprek stond.
-function createRecorder({ db, userId, todayISO }) {
+// onRecorded(soort) wordt na elke geslaagde vastlegging aangeroepen (synclog,
+// B2); een fout daarin laat de vastlegging niet falen.
+function createRecorder({ db, userId, todayISO, onRecorded = null }) {
   const entries = [];
   let settingsProposal = null;
   const nextId = () => 'd' + (entries.length + 1);
+  const logged = async (soort) => {
+    if (typeof onRecorded !== 'function') return;
+    try { await onRecorded(soort); } catch (e) { console.warn('synclog coach:', e.message); }
+  };
 
   async function record(input) {
     const v = coachData.validateMeasurement(input, { todayISO });
@@ -40,6 +46,7 @@ function createRecorder({ db, userId, todayISO }) {
       }
       const e = coachData.makeEntry(prev ? prev.id : nextId(), m.soort, m.datum, nieuw, oud);
       if (prev) entries[entries.indexOf(prev)] = e; else entries.push(e);
+      await logged(m.soort);
       return coachData.toolResultFor(e);
     }
 
@@ -56,6 +63,7 @@ function createRecorder({ db, userId, todayISO }) {
       { product: { name: entry.product.name, brand: entry.product.brand, key: entry.product.key, portionLabel: entry.product.portionLabel }, quantity: entry.quantity, unit: entry.unit, meal: entry.meal },
       null, { food_log_id: saved.id });
     entries.push(e);
+    await logged('voeding');
     return coachData.toolResultFor(e);
   }
 

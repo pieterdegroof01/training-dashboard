@@ -240,14 +240,16 @@
     {
       "id": "B-PER-15",
       "domein": "PER",
-      "beslissing": "De macrocyclus rekent niveau en verdelingsmodel altijd met de discipline fiets.",
-      "waarde_nu": "ook bij een loopdoel; de looptakken van selectPeriodizationProfile worden door de macrocyclus niet aangeroepen",
+      "beslissing": "De macrocyclus rekent niveau en verdelingsmodel in de discipline van het anker-A-doel.",
+      "waarde_nu": "lopen bij een loop-A-doel met doeltype event (niveau op de loop-CTL tegen de loopgrenzen, zonder loop-CTL het fietsniveau), anders fiets",
       "engine": [
         "engine.computeMacrocycle"
       ],
-      "onderbouwing": "geen",
+      "onderbouwing": "eigen_keuze",
       "canon_sectie": null,
-      "varieert_nu_op": [],
+      "varieert_nu_op": [
+        "discipline"
+      ],
       "vragen": [
         "V-PER-10",
         "V-PER-08"
