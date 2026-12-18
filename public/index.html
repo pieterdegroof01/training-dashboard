@@ -229,31 +229,20 @@
   <div id="tab-nutrition" class="section hidden">
    <div class="pl nu" id="nuRoot">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="nuDate">Voeding</div>
-        <h1 class="pl-title" id="nuTitle">Voeding</h1>
-        <div class="pl-sub" id="nuSub">Dag laden…</div>
+        <h1 class="pf-verdict" id="nuTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="nuChips"></div>
       </div>
-      <div class="pf-tile pl-why" id="nuWhy">
-        <div class="pf-label">Laatste 7 dagen</div>
-        <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
-      </div>
-    </div>
+    </header>
 
-    <div class="pl-kpis" id="nuKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
-    <p class="pl-note nu-kpi-note" id="nuKpiNote"></p>
-
-    <div class="pl-grid">
-      <div class="pl-main">
-        <section class="pf-tile" id="nuDayCard">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="nuDayTitle">Vandaag</h2>
+    <!-- Bento (G5): hoofdkolom (dag, verloop) en rail. Op smal scherm vallen beide
+         kolommen weg (display: contents) en bepaalt order de telefoonvolgorde. -->
+    <div class="nu-bento">
+      <div class="nu-col">
+        <section class="pf-tile nu-b-day" id="nuDayCard">
+          <div class="pl-tile-h"><h2 class="pf-label" id="nuDayTitle">Vandaag</h2>
             <span class="nu-day-acts"><button type="button" class="pf-btn-text hidden" id="nuBackToday" onclick="nuSetDate(null)">Naar vandaag</button><button type="button" class="pf-btn-text" id="btnEditMeals" aria-expanded="false" aria-controls="nuMealEdit" onclick="toggleMealEdit()">Tijden wijzigen</button></span></div>
           <div class="pl-edit hidden" id="nuMealEdit">
             <h3 class="st-h3">Weekdag</h3>
@@ -274,42 +263,47 @@
             </div>
             <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveSettingsMeals()" id="btnSaveMeals">Opslaan</button><button type="button" class="pf-btn-text" onclick="toggleMealEdit(false)">Annuleren</button></div>
           </div>
-          <div id="nuMeals"><span class="pf-skel" style="height:180px"></span></div>
+          <div class="nu-tots" id="nuKpis">
+            <div class="pf-inset nu-tot"><span class="pf-skel" style="height:56px"></span></div>
+            <div class="pf-inset nu-tot"><span class="pf-skel" style="height:56px"></span></div>
+            <div class="pf-inset nu-tot"><span class="pf-skel" style="height:56px"></span></div>
+            <div class="pf-inset nu-tot"><span class="pf-skel" style="height:56px"></span></div>
+          </div>
+          <p class="pl-note nu-kpi-note" id="nuKpiNote"></p>
+          <div class="nu-meals" id="nuMeals"><span class="pf-skel" style="height:180px"></span></div>
         </section>
 
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Verloop</h2>
+        <section class="pf-tile nu-b-trend">
+          <div class="pl-tile-h"><h2 class="pf-label">Verloop</h2>
             <div class="nu-seg" role="group" aria-label="Periode"><button type="button" data-r="14" aria-pressed="true">14 dagen</button><button type="button" data-r="30" aria-pressed="false">30 dagen</button><button type="button" data-r="60" aria-pressed="false">60 dagen</button></div></div>
           <svg class="pl-chart" id="nuChart" role="img" aria-label="Staafgrafiek: calorieën en eiwit per dag, met doellijnen en niet-gelogde dagen"></svg>
-          <div class="pl-legend"><span><i class="nu-lg-dim"></i>Buiten het venster van 7 dagen</span><span><i class="nu-lg-gap"></i>Niet gelogd</span></div>
+          <div class="pl-legend"><span><i class="nu-lg-dim"></i>Buiten het venster van 7 dagen</span><span><i class="nu-lg-gap"></i>Niet gelogd</span><span class="nu-logged" id="nuLogged"></span></div>
           <div id="nuSel"></div>
           <p class="pl-note">Gestippeld: je doel en de ondergrens uit de readiness-score. Tik op een dag om hem te openen.</p>
         </section>
       </div>
 
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Toevoegen</h2></div>
+      <div class="nu-rail">
+        <section class="pf-tile nu-b-add">
+          <div class="pl-tile-h"><h2 class="pf-label">Toevoegen</h2></div>
           <div class="pl-acts" style="margin-top:4px"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="nuOpenAdd(null, this)">Zoeken</button><button type="button" class="pf-btn-soft" disabled aria-describedby="nuScanNote">Scannen</button></div>
           <p class="pl-note" id="nuScanNote">Scannen volgt met de productcatalogus.</p>
           <div class="nu-sub-h">Recent</div>
           <div id="nuRecent"><p class="pl-note" style="margin:0">Laden…</p></div>
         </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Diner deze week</h2><span>uit je kookboek</span></div>
-          <div class="nu-fix nu-gap-row"><div>Nog geen koppeling<small>Je weekplanning uit het kookboek verschijnt hier zodra de koppeling er is.</small></div></div>
+        <section class="pf-tile pf-card--ink nu-coach nu-b-coach">
+          <div class="pl-tile-h"><h2 class="pf-label">Coach</h2><small><span id="insight-meta-voeding"></span><span class="nu-coach-sep"> · </span><button type="button" class="pf-btn-text nu-coach-btn" onclick="loadInsight('voeding',true)">Opnieuw</button></small></div>
+          <div class="nu-coach-t" id="insight-text-voeding" aria-live="polite"><div class="insight-loading">AI-inzicht laden...</div></div>
         </section>
-        <section class="pf-tile" id="nuScore">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Zo telt voeding mee</h2><span>max 8 punten</span></div>
+        <section class="pf-tile nu-b-score" id="nuScore">
+          <div class="pl-tile-h"><h2 class="pf-label">Zo telt voeding mee</h2><span>max 8 punten</span></div>
           <div id="nuScoreBody"></div>
         </section>
-        <section class="pf-tile nu-coach">
-          <div class="pf-label">Coach</div>
-          <div class="nu-coach-t" id="insight-text-voeding"><div class="insight-loading">AI-inzicht laden...</div></div>
-          <small id="insight-meta-voeding"></small>
-          <div><button type="button" class="pf-btn-text" onclick="loadInsight('voeding',true)">Opnieuw genereren</button></div>
+        <section class="pf-tile nu-b-dinner">
+          <div class="pl-tile-h"><h2 class="pf-label">Diner deze week</h2><span>uit je kookboek</span></div>
+          <div class="nu-fix nu-gap-row"><div>Nog geen koppeling<small>Je weekplanning uit het kookboek verschijnt hier zodra de koppeling er is.</small></div></div>
         </section>
-      </aside>
+      </div>
     </div>
 
     <div class="st-scrim" id="nuScrim" onclick="nuCloseSheet()"></div>

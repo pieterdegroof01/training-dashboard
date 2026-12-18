@@ -947,7 +947,6 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
 .nu .pl-edit .fg label, .co .pl-edit .fg label { font: 600 13px/1.35 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--text); }
 
 /* ═══ Voeding-tab (M7): opbouw .pl-*, dag per maaltijd, invoerpaneel ═══ */
-.nu-kpi-note { margin: -4px 4px 0; }
 .nu-day-acts { display: inline-flex; gap: 4px; }
 .nu-day-acts .pf-btn-text { min-height: 32px; }
 .nu-seg { display: inline-flex; background: var(--surface2); border-radius: var(--radius-pill); padding: 3px; }
@@ -959,8 +958,6 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
 .nu-meter i { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); opacity: .55; border-radius: 1px; }
 .nu-ticks { position: relative; height: 16px; font-size: 11px; color: var(--subtle); }
 .nu-ticks span { position: absolute; white-space: nowrap; transform: translateX(-50%); }
-.nu-meal { padding: 12px 0; }
-.nu-meal + .nu-meal { border-top: 1px solid var(--divider); }
 .nu-meal-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
 .nu-meal-h b { font: 600 16px var(--font-tight); color: var(--text); }
 .nu-meal-h span { font-size: var(--fs-small); color: var(--subtle); }
@@ -997,11 +994,6 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
 .nu-hit > b { color: var(--green); }
 .nu-sum { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--divider); font-size: 14px; color: var(--muted); }
 .nu-sum b { font: 600 22px var(--font-tight); color: var(--text); font-variant-numeric: tabular-nums; }
-.nu-coach .pf-label { color: var(--accent); font-weight: 600; }
-.nu-coach-t { margin-top: 6px; font: 500 16px/1.45 var(--font-tight); letter-spacing: -0.2px; color: var(--text); }
-.nu-coach-t p { margin: 0 0 8px; }
-.nu-coach > small { display: block; color: var(--subtle); font-size: 12px; margin-top: 8px; }
-.nu-coach .pf-btn-text { padding: 0; }
 .nu-sheet-sec { display: grid; gap: 14px; align-content: start; }
 .nu-sheet-sec .pl-acts { position: sticky; bottom: -24px; padding: 12px 0; margin-top: 0; background: var(--surface); }
 .nu-sheet .fg label, .nu-flabel { font: 600 13px/1.35 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--text); }
@@ -1426,4 +1418,71 @@ a.ac-row:hover { background: var(--glass-inset); }
   .ac .vd-loadk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; width: 100%; }
   .ac .vd-k { flex-wrap: wrap; gap: 0 6px; }
   .ac .vd-k b, .ac .vd-k small { white-space: nowrap; }
+}
+
+/* ═══ Voeding in de glasstijl (G5): oordeelkop plus bento ═══
+   Kop deelt .vd-head met Vandaag, Week en Activiteiten. De vier dagtotalen staan als
+   insets boven de maaltijden in de dagkaart (geen losse KPI-rij), maaltijdblokken zijn
+   .pf-inset, coach als ankerglas, segmentknoppen en het toevoegpaneel op glas. */
+.nu { gap: 20px; }
+.nu-bento { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.nu-col, .nu-rail { display: contents; }
+.nu-bento .pf-tile { padding: 22px 24px; min-width: 0; }
+.nu-b-day { order: 1; } .nu-b-add { order: 2; } .nu-b-trend { order: 3; }
+.nu-b-coach { order: 4; } .nu-b-score { order: 5; } .nu-b-dinner { order: 6; }
+.nu .pl-tile-h { align-items: center; margin-bottom: 10px; }
+.nu .pl-tile-h h2 { margin: 0; }
+.nu .pl-tile-h > span:not(.nu-day-acts), .nu .pl-tile-h > small { font-size: 12px; color: var(--muted); }
+/* Dagtotalen: vier insets met meter (gegeten vol, gepland licht, doelstreep) */
+.nu-tots { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nu-tot { display: flex; flex-direction: column; padding: 12px 14px; }
+.nu-tot-l { font-size: 12px; color: var(--muted); }
+.nu-tot > b { margin-top: 2px; font: 600 22px/1.1 var(--font-tight); letter-spacing: -0.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+.nu-tot > b small { margin-left: 3px; font: 500 12px var(--font-body); letter-spacing: 0; color: var(--muted); }
+.nu-tot .nu-meter { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.nu-tot-s { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.nu-kpi-note { margin: 8px 2px 14px; }
+/* Maaltijdblokken als inset; rijen hoveren met een lichte tint binnen de inset */
+.nu-meals { display: grid; gap: 8px; }
+.nu-meal { padding: 10px 14px 6px; }
+.nu-item:hover { background: var(--glass-inset); }
+.nu-item.is-ro:hover, .nu-item.is-empty:hover { background: none; }
+.nu-hist { border-bottom: 0; padding: 0 2px 4px; }
+.nu-d { background: var(--glass-inset); }
+/* Segmentknoppen op glas, actief als lichte glaspil (zoals G4) */
+.nu-seg { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.nu-seg button[aria-pressed="true"] { background: var(--glass-bg-solid); box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 8px rgba(0, 0, 0, .12); }
+.nu-logged { margin-left: auto; color: var(--muted); }
+/* Waarschuwingschip in de kop op een dichte ondergrond (AA op elke plek van de scène) */
+.nu .pl-chips .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+/* Coach als ankerglas, tekst in de inkt-tinten (zoals G4) */
+.nu-coach { display: flex; flex-direction: column; }
+.nu-coach .pl-tile-h > small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; color: var(--ink-card-accent); }
+#insight-meta-voeding:empty + .nu-coach-sep { display: none; }
+.nu-coach .nu-coach-btn { min-height: 32px; padding: 0; font-size: 12px; color: var(--ink-card-text); text-decoration: underline; text-underline-offset: 3px; }
+.nu-coach-t { font: 400 14px/1.6 var(--font-body); color: var(--ink-card-text); }
+.nu-coach-t p { margin: 0 0 8px; }
+.nu-coach-t > p:first-child { font: 600 19px/1.35 var(--font-tight); letter-spacing: -0.2px; }
+.nu-coach-t p:last-child { margin-bottom: 0; }
+.nu-coach-t strong, .nu-coach-t b { font-weight: 600; color: var(--ink-card-accent); }
+.nu-coach-t .insight-loading { color: var(--ink-card-text); }
+/* loadInsight zet bij een fout inline --muted; op het ankerglas haalt dat geen AA */
+.nu-coach .nu-coach-t[style*="--muted"] { color: var(--ink-card-accent) !important; }
+/* Geplande regels: geen opacity meer (zakte op glas onder AA), wel zachtere tekst plus het label gepland */
+.nu-item.is-planned { opacity: 1; }
+.nu-item.is-planned b, .nu-item.is-planned .nu-iv { color: var(--text-soft); }
+.nu-coach .nu-coach-btn:focus-visible { outline: 2px solid var(--ink-card-text); outline-offset: 2px; }
+/* Toevoegpaneel op glas: bijna dicht glas met blur; sticky knoppenbalk in dezelfde tint */
+.nu-sheet { background: var(--glass-bg-solid); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-left: 1px solid var(--glass-border); box-shadow: inset 1px 0 0 var(--glass-highlight), var(--glass-shadow); }
+.nu-sheet-sec .pl-acts { background: var(--glass-bg-solid); }
+.nu-res:hover { background: var(--glass-inset); }
+@container (min-width: 720px) {
+  .nu-tots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (min-width: 1060px) {
+  .nu-bento { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); align-items: start; }
+  .nu-col, .nu-rail { display: grid; gap: 16px; min-width: 0; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .nu-sheet, .nu-sheet-sec .pl-acts { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
