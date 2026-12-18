@@ -1,0 +1,1647 @@
+{
+  "toelichting": "Inventaris van de beslissingen die engine.js en planner.js nu nemen: constanten en vertakkingen met een trainingswetenschappelijke lading. Stand: staging 7158757, 18 december 2026. Elke beslissing wijst naar de vraag of vragen in dekkingsmatrix.json die hem moeten onderbouwen. onderbouwing: canon (oude canontekst), literatuur_in_code (bron alleen in commentaar), coachingpraktijk, afleiding, eigen_keuze of geen. varieert_nu_op: de assen en modifierfactoren waarop de code nu vertakt. Een domein dat wordt omgezet werkt deze lijst bij en vervangt de verwijzing door regel-ID’s.",
+  "beslissingen": [
+    {
+      "id": "B-PER-01",
+      "domein": "PER",
+      "beslissing": "Fase volgt uit het aantal weken tot het A-doel.",
+      "waarde_nu": "base meer dan 8 weken, build week 5 tot 8, piek week 3 en 4, taper week 2, raceweek week 1",
+      "engine": [
+        "engine.phaseForWeeksToEvent"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Periodisering: fasen, mesocycli en de 3:1 structuur",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-01"
+      ]
+    },
+    {
+      "id": "B-PER-02",
+      "domein": "PER",
+      "beslissing": "Aantal belastingsweken voor een herstelweek.",
+      "waarde_nu": "3 belastingsweken en 1 herstelweek; 2 en 1 vanaf 50 jaar",
+      "engine": [
+        "athleteParams.POPULATION_PRIORS",
+        "engine.computeMacrocycle"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Periodisering: fasen, mesocycli en de 3:1 structuur",
+      "varieert_nu_op": [
+        "leeftijd"
+      ],
+      "vragen": [
+        "V-PER-02",
+        "M-LFT-01"
+      ]
+    },
+    {
+      "id": "B-PER-03",
+      "domein": "PER",
+      "beslissing": "Weekbelasting in een herstelweek als fractie van CTL maal 7.",
+      "waarde_nu": "0,60",
+      "engine": [
+        "engine.RECOVERY_LOAD_FACTOR"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Periodisering: fasen, mesocycli en de 3:1 structuur",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-03"
+      ]
+    },
+    {
+      "id": "B-PER-04",
+      "domein": "PER",
+      "beslissing": "Een herstelweek bevat alleen werk in de lage band.",
+      "waarde_nu": "100 procent laag, geen harde sessie",
+      "engine": [
+        "engine.weekDistribution",
+        "engine.eventProfileForWeek"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-03"
+      ]
+    },
+    {
+      "id": "B-PER-05",
+      "domein": "PER",
+      "beslissing": "CTL-opbouw per belastingsweek per fase.",
+      "waarde_nu": "base 6, build 7, piek 4 punten; begrensd door rampCapCtlPerWeek 6, waardoor build in de praktijk 6 is",
+      "engine": [
+        "engine.PHASE_RAMP_CTL",
+        "athleteParams.POPULATION_PRIORS"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Periodisering: fasen, mesocycli en de 3:1 structuur",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-04"
+      ]
+    },
+    {
+      "id": "B-PER-06",
+      "domein": "PER",
+      "beslissing": "Lagere opbouwgrens voor beginners en masters.",
+      "waarde_nu": "hoogstens 4 CTL-punten per week bij niveau novice of leeftijd vanaf 50",
+      "engine": [
+        "engine.computeMacrocycle"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [
+        "niveau",
+        "leeftijd"
+      ],
+      "vragen": [
+        "V-PER-04",
+        "M-LFT-01"
+      ]
+    },
+    {
+      "id": "B-PER-07",
+      "domein": "PER",
+      "beslissing": "Opbouwtempo per doeltype als vermenigvuldiger.",
+      "waarde_nu": "event 1,0; base 1,0; ftp 0,9; vo2max 0,85; fatloss 0,8; maintenance 0",
+      "engine": [
+        "engine.GOAL_PROFILES"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [
+        "doeltype"
+      ],
+      "vragen": [
+        "V-PER-05"
+      ]
+    },
+    {
+      "id": "B-PER-08",
+      "domein": "PER",
+      "beslissing": "Zonder A-doel loopt een doorlopend blok in fase build.",
+      "waarde_nu": "12 weken vooruit, altijd fase build, blokteller vanaf een vast anker",
+      "engine": [
+        "engine.ROLLING_BLOCK_WEEKS",
+        "engine.PLAN_ORIGIN_MONDAY",
+        "engine.computeMacrocycle"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-06"
+      ]
+    },
+    {
+      "id": "B-PER-09",
+      "domein": "PER",
+      "beslissing": "Ondergrens van het weekdoel.",
+      "waarde_nu": "50 TSS",
+      "engine": [
+        "engine.computeMacrocycle"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-04"
+      ]
+    },
+    {
+      "id": "B-PER-10",
+      "domein": "PER",
+      "beslissing": "Het urenbudget begrenst het weekdoel.",
+      "waarde_nu": "uren maal gewogen IF-kwadraat (Z2, sweetspot, Z4) maal 100",
+      "engine": [
+        "engine.hoursTSSCap",
+        "engine.ZONE_IF"
+      ],
+      "onderbouwing": "afleiding",
+      "canon_sectie": "Lange rit, lange loop en het urenbudget",
+      "varieert_nu_op": [
+        "urenbudget"
+      ],
+      "vragen": [
+        "V-PER-07"
+      ]
+    },
+    {
+      "id": "B-PER-11",
+      "domein": "PER",
+      "beslissing": "Niveau volgt uit CTL.",
+      "waarde_nu": "fiets 40, 70, 100; lopen 20, 40, 60 (eigen synthese); kracht heeft geen niveau",
+      "engine": [
+        "engine.LEVEL_CTL_BOUNDS",
+        "engine.deriveLevel"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Intensiteitsverdeling en periodisering per atleetsituatie",
+      "varieert_nu_op": [
+        "discipline"
+      ],
+      "vragen": [
+        "V-PER-08"
+      ]
+    },
+    {
+      "id": "B-PER-12",
+      "domein": "PER",
+      "beslissing": "Te korte historie telt als beginner.",
+      "waarde_nu": "minder dan 84 dagen historie geeft novice",
+      "engine": [
+        "engine.LEVEL_MIN_HISTORY_DAYS",
+        "engine.deriveLevel"
+      ],
+      "onderbouwing": "afleiding",
+      "canon_sectie": "Intensiteitsverdeling en periodisering per atleetsituatie",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-08"
+      ]
+    },
+    {
+      "id": "B-PER-13",
+      "domein": "PER",
+      "beslissing": "Grenzen van het urenbudget.",
+      "waarde_nu": "laag onder 6 uur, gemiddeld 6 tot 12 uur, hoog vanaf 12 uur; de leerlaag mag niet onder 4 en 10 uur",
+      "engine": [
+        "athleteParams.POPULATION_PRIORS",
+        "engine.clampProfileParams"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Intensiteitsverdeling en periodisering per atleetsituatie",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-09"
+      ]
+    },
+    {
+      "id": "B-PER-14",
+      "domein": "PER",
+      "beslissing": "Keuze van het verdelingsmodel per atleetsituatie.",
+      "waarde_nu": "novice pyramidaal; lopen als tweede sport pyramidaal; fiets laag budget sweetspot, gemiddeld pyramidaal, hoog pyramidaal in base en anders polarized; lopen laag budget polarized, gemiddeld pyramidaal en polarized in de piek",
+      "engine": [
+        "engine.selectPeriodizationProfile"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Intensiteitsverdeling en periodisering per atleetsituatie",
+      "varieert_nu_op": [
+        "discipline",
+        "niveau",
+        "urenbudget"
+      ],
+      "vragen": [
+        "V-PER-10"
+      ]
+    },
+    {
+      "id": "B-PER-15",
+      "domein": "PER",
+      "beslissing": "De macrocyclus rekent niveau en verdelingsmodel altijd met de discipline fiets.",
+      "waarde_nu": "ook bij een loopdoel; de looptakken van selectPeriodizationProfile worden door de macrocyclus niet aangeroepen",
+      "engine": [
+        "engine.computeMacrocycle"
+      ],
+      "onderbouwing": "geen",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-10",
+        "V-PER-08"
+      ]
+    },
+    {
+      "id": "B-PER-16",
+      "domein": "PER",
+      "beslissing": "Streefverdeling per model.",
+      "waarde_nu": "polarized 80/5/15; pyramidaal base 80/15/5, build 75/20/5, piek 65/20/15; sweetspot 55/35/10",
+      "engine": [
+        "engine.DIST_BASE",
+        "engine.PYRAMIDAL_PHASE_DIST"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Trainingsintensiteitsverdeling",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-11"
+      ]
+    },
+    {
+      "id": "B-PER-17",
+      "domein": "PER",
+      "beslissing": "Verschuiving van de verdeling per doeltype.",
+      "waarde_nu": "base +5 laag; ftp +15 midden; vo2max +10 hoog; fatloss +8 laag",
+      "engine": [
+        "engine.GOAL_PROFILES",
+        "engine.weekDistribution"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [
+        "doeltype"
+      ],
+      "vragen": [
+        "V-PER-12"
+      ]
+    },
+    {
+      "id": "B-PER-18",
+      "domein": "PER",
+      "beslissing": "Classificatie van de gereden verdeling.",
+      "waarde_nu": "polarized bij hoog vanaf 12 procent, midden onder 20 en laag vanaf 65; threshold-heavy bij midden vanaf 25 of midden plus hoog vanaf 40",
+      "engine": [
+        "engine.classifyTrainingModel"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Trainingsintensiteitsverdeling",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-11"
+      ]
+    },
+    {
+      "id": "B-PER-19",
+      "domein": "PER",
+      "beslissing": "Afleiding van de doelmodus.",
+      "waarde_nu": "toekomstig event wint; anders fatloss bij meer dan 1 kg boven het streefgewicht; anders base",
+      "engine": [
+        "engine.deriveMode"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-13"
+      ]
+    },
+    {
+      "id": "B-PER-20",
+      "domein": "PER",
+      "beslissing": "Onderhoudsmodus.",
+      "waarde_nu": "geen opbouw, 2 tot 3 sessies, harde sessie sweetspot",
+      "engine": [
+        "engine.GOAL_PROFILES",
+        "planner.resolveHitType"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-14"
+      ]
+    },
+    {
+      "id": "B-PER-21",
+      "domein": "PER",
+      "beslissing": "Soort harde sessie per doeltype zonder eventprofiel.",
+      "waarde_nu": "event drempel en VO2max in piek en raceweek; ftp drempel; vo2max VO2max; maintenance sweetspot; base en fatloss geen harde sessie",
+      "engine": [
+        "planner.resolveHitType"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [
+        "doeltype"
+      ],
+      "vragen": [
+        "V-PER-15"
+      ]
+    },
+    {
+      "id": "B-PER-22",
+      "domein": "PER",
+      "beslissing": "Aantal en spreiding van harde sessies.",
+      "waarde_nu": "hoogstens 3 per week, minstens 48 uur ertussen; aantal uit het hoge aandeel van het weekdoel gedeeld door 70 TSS; 2 bij sweetspot",
+      "engine": [
+        "athleteParams.POPULATION_PRIORS",
+        "planner.solveWeek"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-16"
+      ]
+    },
+    {
+      "id": "B-PER-23",
+      "domein": "PER",
+      "beslissing": "Sessieaantallen per dominante modaliteit.",
+      "waarde_nu": "fiets dominant 4 fiets, 2 kracht (1 vanaf de piek), 1 loop; loop dominant gespiegeld; kracht dominant 3 kracht, 2 fiets, 1 loop",
+      "engine": [
+        "planner.SESSION_TABLE"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [
+        "discipline"
+      ],
+      "vragen": [
+        "V-PER-17"
+      ]
+    },
+    {
+      "id": "B-PER-24",
+      "domein": "PER",
+      "beslissing": "Voorrang tussen doelen.",
+      "waarde_nu": "doel binnen 4 weken wint; bij gelijk gewicht kracht in de basisfase, uithouding daarna",
+      "engine": [
+        "planner.resolveGoalPriority",
+        "planner.MODALITY_ORDER"
+      ],
+      "onderbouwing": "literatuur_in_code",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-18"
+      ]
+    },
+    {
+      "id": "B-PER-25",
+      "domein": "PER",
+      "beslissing": "Verdeling van het weekdoel over de dagen.",
+      "waarde_nu": "langste dag 35 procent van het resterende weekdoel; elke andere dag hoogstens 20 procent; ondergrens 15 tot 20 TSS",
+      "engine": [
+        "planner.solveWeek"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-19"
+      ]
+    },
+    {
+      "id": "B-PER-26",
+      "domein": "PER",
+      "beslissing": "Kracht- en loopdoelen zonder event zijn niet bereikbaar.",
+      "waarde_nu": "de planner kent de typen strength en running, maar de doelomzetting levert alleen event, composition, base, ftp, vo2max en maintenance",
+      "engine": [
+        "planner.goalsToGoalSet",
+        "planner.goalModality"
+      ],
+      "onderbouwing": "geen",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-PER-17"
+      ]
+    },
+    {
+      "id": "B-TAP-01",
+      "domein": "TAP",
+      "beslissing": "Duur van de taper.",
+      "waarde_nu": "2 weken: taperweek en raceweek",
+      "engine": [
+        "engine.TAPER_WEEKS",
+        "engine.phaseForWeeksToEvent"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Tapering: de kunst van het aftapereren",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-TAP-01"
+      ]
+    },
+    {
+      "id": "B-TAP-02",
+      "domein": "TAP",
+      "beslissing": "Volumereductie in de taper.",
+      "waarde_nu": "taperweek 0,50 en raceweek 0,30 van CTL maal 7, in stappen",
+      "engine": [
+        "engine.TAPER_LOAD_FACTOR",
+        "engine.RACE_WEEK_LOAD_FACTOR"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Tapering: de kunst van het aftapereren",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-TAP-02"
+      ]
+    },
+    {
+      "id": "B-TAP-03",
+      "domein": "TAP",
+      "beslissing": "Intensiteit in de taper.",
+      "waarde_nu": "taper en raceweek erven de verdeling en het model van de piekfase",
+      "engine": [
+        "engine.weekDistribution",
+        "engine.selectPeriodizationProfile"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Tapering: de kunst van het aftapereren",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-TAP-03"
+      ]
+    },
+    {
+      "id": "B-TAP-04",
+      "domein": "TAP",
+      "beslissing": "Geen herstelweek direct voor de taper.",
+      "waarde_nu": "blokweken tellen terug vanaf de start van de taper",
+      "engine": [
+        "engine.computeMacrocycle"
+      ],
+      "onderbouwing": "afleiding",
+      "canon_sectie": "Tapering: de kunst van het aftapereren",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-TAP-04"
+      ]
+    },
+    {
+      "id": "B-TAP-05",
+      "domein": "TAP",
+      "beslissing": "Frequentie van kracht en lopen in de taper.",
+      "waarde_nu": "aantal krachtsessies en loopminuten maal 0,8",
+      "engine": [
+        "planner.buildMacrocycle"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Tapering: de kunst van het aftapereren",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-TAP-05"
+      ]
+    },
+    {
+      "id": "B-TAP-06",
+      "domein": "TAP",
+      "beslissing": "Week na een A-doel.",
+      "waarde_nu": "altijd een herstelweek, nooit twee herstelweken op rij",
+      "engine": [
+        "engine.computeMacrocycle"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Meerdere doelen: A-, B- en C-prioriteit",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-TAP-06"
+      ]
+    },
+    {
+      "id": "B-EVT-01",
+      "domein": "EVT",
+      "beslissing": "Dagregels rond A-, B- en C-doelen.",
+      "waarde_nu": "A: dag geblokkeerd; B: twee dagen ervoor en een dag erna hoogstens Z2; C: dag ervoor hoogstens Z2",
+      "engine": [
+        "engine.EVENT_DAY_RULES",
+        "engine.eventDayConstraintForDate"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Meerdere doelen: A-, B- en C-prioriteit",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-EVT-01"
+      ]
+    },
+    {
+      "id": "B-EVT-02",
+      "domein": "EVT",
+      "beslissing": "Weekdoel in de week van een B-doel.",
+      "waarde_nu": "maal 0,80",
+      "engine": [
+        "engine.B_EVENT_WEEK_FACTOR"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Meerdere doelen: A-, B- en C-prioriteit",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-EVT-01"
+      ]
+    },
+    {
+      "id": "B-EVT-03",
+      "domein": "EVT",
+      "beslissing": "Minimale afstand tussen A-doelen.",
+      "waarde_nu": "12 weken, alleen een waarschuwing",
+      "engine": [
+        "engine.A_EVENT_MIN_SPACING_WEEKS",
+        "engine.goalEventWarnings"
+      ],
+      "onderbouwing": "coachingpraktijk",
+      "canon_sectie": "Meerdere doelen: A-, B- en C-prioriteit",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-EVT-02"
+      ]
+    },
+    {
+      "id": "B-EVT-04",
+      "domein": "EVT",
+      "beslissing": "Grenzen waarmee het eventprofiel wordt afgeleid.",
+      "waarde_nu": "fiets korter dan 8 min kort; langer dan 180 min of vanaf 2000 hoogtemeters lang; lopen tot 60 min kort, tot 150 min drempel, daarboven lang",
+      "engine": [
+        "engine.EVENT_PROFILE_BOUNDS",
+        "engine.deriveEventProfile"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Specificiteit per eventtype",
+      "varieert_nu_op": [
+        "discipline"
+      ],
+      "vragen": [
+        "V-EVT-03"
+      ]
+    },
+    {
+      "id": "B-EVT-05",
+      "domein": "EVT",
+      "beslissing": "Een constant fietsdoel van 90 tot 180 minuten heeft geen eigen profiel.",
+      "waarde_nu": "valt onder drempel en constant",
+      "engine": [
+        "engine.deriveEventProfile"
+      ],
+      "onderbouwing": "geen",
+      "canon_sectie": "Specificiteit per eventtype",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-EVT-03"
+      ]
+    },
+    {
+      "id": "B-EVT-06",
+      "domein": "EVT",
+      "beslissing": "Een event zonder profielvelden.",
+      "waarde_nu": "geen afgeleid profiel; een fietsdoel krijgt het tijdritplan van drempel en constant; bij lopen met een deels gevuld profiel halve marathon",
+      "engine": [
+        "engine.deriveEventProfile",
+        "planner.solveWeek"
+      ],
+      "onderbouwing": "geen",
+      "canon_sectie": "Specificiteit per eventtype",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-EVT-03"
+      ]
+    },
+    {
+      "id": "B-EVT-07",
+      "domein": "EVT",
+      "beslissing": "Het eventprofiel geldt alleen bij doeltype event en alleen voor het anker-A-doel.",
+      "waarde_nu": "B- en C-doelen en expliciete modi (ftp, vo2max) negeren het profiel",
+      "engine": [
+        "engine.computeMacrocycle"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [
+        "doeltype"
+      ],
+      "vragen": [
+        "V-EVT-03"
+      ]
+    },
+    {
+      "id": "B-EVT-08",
+      "domein": "EVT",
+      "beslissing": "Harde sessies per eventprofiel en fase.",
+      "waarde_nu": "zeven profielen, per fase een geordende lijst sessiesleutels",
+      "engine": [
+        "engine.EVENT_PROFILES",
+        "engine.eventProfileForWeek"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Specificiteit per eventtype",
+      "varieert_nu_op": [
+        "doeltype"
+      ],
+      "vragen": [
+        "V-EVT-04"
+      ]
+    },
+    {
+      "id": "B-EVT-09",
+      "domein": "EVT",
+      "beslissing": "Verschuiving van de verdeling per eventprofiel.",
+      "waarde_nu": "kort en wisselend +5 hoog; lang +5 midden en 5 minder hoog; marathon +3 laag",
+      "engine": [
+        "engine.EVENT_PROFILES"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Specificiteit per eventtype",
+      "varieert_nu_op": [
+        "doeltype"
+      ],
+      "vragen": [
+        "V-EVT-05"
+      ]
+    },
+    {
+      "id": "B-EVT-10",
+      "domein": "EVT",
+      "beslissing": "Aandeel en groei van de lange sessie.",
+      "waarde_nu": "35 procent van de week, 50 procent bij een lang profiel; groeit daar naar 60 tot 75 procent van de eventduur",
+      "engine": [
+        "engine.LONG_SESSION_EVENT_FRACTION",
+        "engine.EVENT_PROFILES",
+        "planner.longSessionMinutes"
+      ],
+      "onderbouwing": "coachingpraktijk",
+      "canon_sectie": "Lange rit, lange loop en het urenbudget",
+      "varieert_nu_op": [
+        "doeltype"
+      ],
+      "vragen": [
+        "V-EVT-06"
+      ]
+    },
+    {
+      "id": "B-EVT-11",
+      "domein": "EVT",
+      "beslissing": "Tempoblokken laat in de lange rit.",
+      "waarde_nu": "2 maal 15 minuten Z3 met 5 minuten Z2 in de laatste 40 minuten",
+      "engine": [
+        "planner.LONG_TEMPO_REPS",
+        "planner.buildLongTempoBlocks"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Specificiteit per eventtype",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-EVT-06"
+      ]
+    },
+    {
+      "id": "B-EVT-12",
+      "domein": "EVT",
+      "beslissing": "Kracht bij een lang doel.",
+      "waarde_nu": "vanaf build 1 full-body sessie, 2 als het budget niet laag is; 1 tot 3 sets, RPE 7 tot 9; geen zware benen binnen 48 uur voor de lange sessie",
+      "engine": [
+        "engine.eventProfileForWeek",
+        "engine.LONG_GOAL_LEGS_FREE_HOURS"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Kracht en spierbehoud bij een lang doel",
+      "varieert_nu_op": [
+        "urenbudget",
+        "doeltype"
+      ],
+      "vragen": [
+        "V-EVT-07"
+      ]
+    },
+    {
+      "id": "B-EVT-13",
+      "domein": "EVT",
+      "beslissing": "Opbouw van de fietssessies.",
+      "waarde_nu": "vaste werk- en hersteltijden per sessietype (bijvoorbeeld drempel 12 om 5 minuten, VO2max 4 om 4); het aantal herhalingen volgt uit TSS en duur",
+      "engine": [
+        "planner.buildSessionBlocks",
+        "planner.buildIntervalBlocks"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-EVT-08"
+      ]
+    },
+    {
+      "id": "B-EVT-14",
+      "domein": "EVT",
+      "beslissing": "Opbouw van de loopsessies.",
+      "waarde_nu": "vaste werk- en hersteltijden per sessietype (bijvoorbeeld drempel 10 om 2 minuten, VO2max 4 om 3)",
+      "engine": [
+        "planner.buildRunSessionBlocks",
+        "planner.buildRunIntervalBlocks"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-EVT-08"
+      ]
+    },
+    {
+      "id": "B-EVT-15",
+      "domein": "EVT",
+      "beslissing": "Belasting die een wedstrijddag van het weekbudget vrijhoudt.",
+      "waarde_nu": "70 TSS, ongeacht eventduur",
+      "engine": [
+        "planner.EVENT_DAY_TSS_RESERVE"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-EVT-09"
+      ]
+    },
+    {
+      "id": "B-EVT-16",
+      "domein": "EVT",
+      "beslissing": "Meerdaagse doelen, klimwerk, afdalen en technisch terrein.",
+      "waarde_nu": "vlaggen back_to_back vanaf 2 dagen, climbing vanaf 1000 hoogtemeters, hills vanaf 300; in build en piek klimblokken op 60 tot 70 rpm, een tweede dag van 75 procent van de lange rit, heuvelwerk, en afdalen 5, 10 en 15 minuten per fase",
+      "engine": [
+        "engine.eventWorkForWeek",
+        "engine.CLIMB_BLOCK_CADENCE_RPM",
+        "engine.BACK_TO_BACK_SECOND_DAY_FRACTION",
+        "engine.DOWNHILL_MIN_BY_PHASE",
+        "engine.EVENT_PROFILE_BOUNDS"
+      ],
+      "onderbouwing": "coachingpraktijk",
+      "canon_sectie": "Specificiteit per eventtype",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-EVT-10"
+      ]
+    },
+    {
+      "id": "B-BEL-01",
+      "domein": "BEL",
+      "beslissing": "Tijdconstanten van het belastingsmodel.",
+      "waarde_nu": "CTL 42 dagen, ATL 7 dagen, exponentieel gewogen",
+      "engine": [
+        "engine.CTL_TAU",
+        "engine.ATL_TAU",
+        "engine.computeLoadMetrics"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Het Fitness-Vermoeidheidsmodel",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-BEL-01"
+      ]
+    },
+    {
+      "id": "B-BEL-02",
+      "domein": "BEL",
+      "beslissing": "Belasting van een rit.",
+      "waarde_nu": "IF-kwadraat maal uren maal 100, begrensd op 400 per activiteit",
+      "engine": [
+        "engine.computeETLForActivity"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Training Stress Score en FTP",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-BEL-02"
+      ]
+    },
+    {
+      "id": "B-BEL-03",
+      "domein": "BEL",
+      "beslissing": "Volgorde van belastingsbronnen.",
+      "waarde_nu": "gemeten vermogen, dan hartslag tegen LTHR, dan suffer score, dan 50 per uur",
+      "engine": [
+        "engine.computeETLForActivity",
+        "engine.computeHrTSS",
+        "engine.computeCalibrationFactor"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Training Stress Score en FTP",
+      "varieert_nu_op": [
+        "meetmiddelen"
+      ],
+      "vragen": [
+        "V-BEL-03",
+        "M-MTM-01"
+      ]
+    },
+    {
+      "id": "B-BEL-04",
+      "domein": "BEL",
+      "beslissing": "Vaste belasting per uur voor activiteiten zonder meetdata.",
+      "waarde_nu": "zwemmen 65, hike 35, wandelen 20, kracht 45, overig 40",
+      "engine": [
+        "engine.computeETLForActivity"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-BEL-04"
+      ]
+    },
+    {
+      "id": "B-BEL-05",
+      "domein": "BEL",
+      "beslissing": "Belasting van een krachtsessie.",
+      "waarde_nu": "RPE maal duur maal volume-, spiergroep-, compound- en intensiteitsfactor gedeeld door 10, begrensd op 250",
+      "engine": [
+        "engine.computeETLForHevyWorkout"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-BEL-05"
+      ]
+    },
+    {
+      "id": "B-BEL-06",
+      "domein": "BEL",
+      "beslissing": "Welke belasting telt in welke reeks.",
+      "waarde_nu": "fietsen en lopen delen de duurreeks; kracht staat in een eigen reeks en telt niet in TSB, ACWR en monotony",
+      "engine": [
+        "engine.buildDailyETLSeries",
+        "engine.readinessScore"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-BEL-06"
+      ]
+    },
+    {
+      "id": "B-BEL-07",
+      "domein": "BEL",
+      "beslissing": "ACWR en zijn grenzen.",
+      "waarde_nu": "ATL gedeeld door CTL; waarschuwing boven 1,3 en kritiek boven 1,5",
+      "engine": [
+        "engine.computeLoadMetrics",
+        "engine.detectOverreaching"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Het Fitness-Vermoeidheidsmodel",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-BEL-07"
+      ]
+    },
+    {
+      "id": "B-BEL-08",
+      "domein": "BEL",
+      "beslissing": "Monotony en strain.",
+      "waarde_nu": "gemiddelde gedeeld door spreiding over 7 dagen; vlag boven 2,5; strain boven 6000",
+      "engine": [
+        "engine.computeLoadMetrics",
+        "engine.detectOverreaching"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-BEL-08"
+      ]
+    },
+    {
+      "id": "B-BEL-09",
+      "domein": "BEL",
+      "beslissing": "TSB-grenzen.",
+      "waarde_nu": "waarschuwing onder -20, kritiek onder -30, chronisch bij 7 van 14 dagen onder -20",
+      "engine": [
+        "engine.detectOverreaching"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Het Fitness-Vermoeidheidsmodel",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-BEL-09"
+      ]
+    },
+    {
+      "id": "B-BEL-10",
+      "domein": "BEL",
+      "beslissing": "Geplande belasting per zone.",
+      "waarde_nu": "fiets IF 0,50, 0,65, 0,83, 0,98, 1,12 en sweetspot 0,90; lopen 0,70 tot 1,20 (eigen synthese)",
+      "engine": [
+        "engine.ZONE_IF",
+        "engine.RUN_ZONE_IF"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [
+        "discipline"
+      ],
+      "vragen": [
+        "V-BEL-10"
+      ]
+    },
+    {
+      "id": "B-ZON-01",
+      "domein": "ZON",
+      "beslissing": "Vermogenszones op FTP.",
+      "waarde_nu": "grenzen 55, 75, 90 en 105 procent; sweetspot 88 tot 94",
+      "engine": [
+        "planner.zoneWatts",
+        "engine.activityZoneClassification"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Trainingszones",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-ZON-01"
+      ]
+    },
+    {
+      "id": "B-ZON-02",
+      "domein": "ZON",
+      "beslissing": "Hartslagzones.",
+      "waarde_nu": "op LTHR: fiets 81, 90, 94, 100 procent en lopen 85, 90, 95, 100; zonder LTHR op HRmax 68, 83, 90, 95; zonder hartslag op suffer score per uur",
+      "engine": [
+        "engine.HR_ZONE_LTHR_BOUNDS",
+        "engine.activityZoneClassification"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Hartslagzones op LTHR voor het fietsen",
+      "varieert_nu_op": [
+        "discipline",
+        "meetmiddelen"
+      ],
+      "vragen": [
+        "V-ZON-02",
+        "M-MTM-01"
+      ]
+    },
+    {
+      "id": "B-ZON-03",
+      "domein": "ZON",
+      "beslissing": "Loopzones op drempelsnelheid.",
+      "waarde_nu": "grenzen 72, 83, 95, 102 en 114 procent, zes zones",
+      "engine": [
+        "engine.RUN_ZONE_BOUNDS",
+        "engine.runZoneFromSpeedRatio"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Hardloopzones en de koppeling met de fietsanalyse",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-ZON-03"
+      ]
+    },
+    {
+      "id": "B-ZON-04",
+      "domein": "ZON",
+      "beslissing": "Vertaling naar drie banden.",
+      "waarde_nu": "Z1 en Z2 laag, Z3 midden, Z4 en hoger hoog, gelijk voor fiets en lopen",
+      "engine": [
+        "engine.zoneToCategory"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Trainingsintensiteitsverdeling",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-ZON-04"
+      ]
+    },
+    {
+      "id": "B-ZON-05",
+      "domein": "ZON",
+      "beslissing": "Standaardwaarden zonder instelling.",
+      "waarde_nu": "FTP 280 watt en HRmax 197 voor de belastingsberekening; de planner schrijft zonder FTP geen watt voor",
+      "engine": [
+        "engine.DEFAULT_FTP",
+        "engine.DEFAULT_HR_MAX"
+      ],
+      "onderbouwing": "geen",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-ZON-05",
+        "M-MTM-02"
+      ]
+    },
+    {
+      "id": "B-ZON-06",
+      "domein": "ZON",
+      "beslissing": "Schatting van FTP, LTHR en drempeltempo uit data.",
+      "waarde_nu": "FTP rollend over 60 dagen uit ritten vanaf 20 minuten; drempelsuggesties over 60 dagen met een dode band van 2",
+      "engine": [
+        "engine.rollingFtp",
+        "engine.THR",
+        "engine.suggestThresholds"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Drempelsuggesties uit trainingsdata",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-ZON-06"
+      ]
+    },
+    {
+      "id": "B-ZON-07",
+      "domein": "ZON",
+      "beslissing": "Critical power en W'.",
+      "waarde_nu": "tweeparametermodel op de beste 3, 5, 8 en 12 minuten uit 90 dagen",
+      "engine": [
+        "engine.computeCriticalPower",
+        "engine.computeWbal"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "W'bal en Critical Power",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-ZON-07"
+      ]
+    },
+    {
+      "id": "B-ZON-08",
+      "domein": "ZON",
+      "beslissing": "Vermogensprofiel tegen normtabel.",
+      "waarde_nu": "alleen de mannentabel, watt per kilo op 5 s, 1 min, 5 min en 20 min",
+      "engine": [
+        "engine.POWER_PROFILE_MALE",
+        "engine.powerProfileLevel"
+      ],
+      "onderbouwing": "literatuur_in_code",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-ZON-08",
+        "M-GSL-03"
+      ]
+    },
+    {
+      "id": "B-INT-01",
+      "domein": "INT",
+      "beslissing": "Interferentiegewicht per modaliteit.",
+      "waarde_nu": "fiets 1,0; lopen 1,75 binnen de band 1,5 tot 2,0",
+      "engine": [
+        "planner.MODALITY_INTERFERENCE",
+        "planner.modalityInterferenceWeight",
+        "athleteParams.POPULATION_PRIORS"
+      ],
+      "onderbouwing": "literatuur_in_code",
+      "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
+      "varieert_nu_op": [
+        "discipline"
+      ],
+      "vragen": [
+        "V-INT-01"
+      ]
+    },
+    {
+      "id": "B-INT-02",
+      "domein": "INT",
+      "beslissing": "Tijd tussen lopen en een beensessie.",
+      "waarde_nu": "minstens 6 uur, voorkeur 24 uur, 48 uur na een loop met excentrische belasting",
+      "engine": [
+        "planner.requiredSeparationHours",
+        "planner.clampInterferenceParams"
+      ],
+      "onderbouwing": "literatuur_in_code",
+      "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-INT-02"
+      ]
+    },
+    {
+      "id": "B-INT-03",
+      "domein": "INT",
+      "beslissing": "Beenbelastingsscore van een krachtsessie.",
+      "waarde_nu": "werksets maal spiergewicht maal oefeningsklasse (0,4 tot 1,5) maal RPE-factor (0,5 tot 1,4); geplande sessie zonder historie 14 of 7",
+      "engine": [
+        "engine.computeLegLoad",
+        "engine.LEG_MUSCLE_WEIGHT",
+        "engine.LEG_EXERCISE_CLASSES",
+        "engine.legRpeFactor",
+        "engine.PLANNED_LEGS_DEFAULT_SCORE"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Beenbelasting uit krachttraining en het fietsplafond",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-INT-03"
+      ]
+    },
+    {
+      "id": "B-INT-04",
+      "domein": "INT",
+      "beslissing": "Fietsplafond na een beensessie.",
+      "waarde_nu": "matig vanaf score 4: 24 uur Z2 en tot 48 uur Z3; zwaar vanaf 10: 48 en 72 uur; zeer zwaar vanaf 18: 48 en 96 uur",
+      "engine": [
+        "engine.LEG_LOAD_CLASSES",
+        "engine.cyclingCeilingFromEvent"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Beenbelasting uit krachttraining en het fietsplafond",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-INT-04"
+      ]
+    },
+    {
+      "id": "B-INT-05",
+      "domein": "INT",
+      "beslissing": "Fietsen voor een beensessie.",
+      "waarde_nu": "binnen 6 uur ervoor hoogstens Z2",
+      "engine": [
+        "engine.LEGS_PRE_SEPARATION_HOURS"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-INT-02"
+      ]
+    },
+    {
+      "id": "B-INT-06",
+      "domein": "INT",
+      "beslissing": "Vlag voor excentrische belasting bij lopen.",
+      "waarde_nu": "meer dan 250 dalingsmeters of meer dan 25 procent van de tijd in Z4 en Z5",
+      "engine": [
+        "engine.computeEccentricLoad"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Excentrische belasting en spierschade",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-INT-05"
+      ]
+    },
+    {
+      "id": "B-INT-07",
+      "domein": "INT",
+      "beslissing": "Aantal beensessies per week.",
+      "waarde_nu": "1, of 2 als kracht dominant is; de beensessie wordt als eerste geplaatst",
+      "engine": [
+        "planner.selectStrengthSplits",
+        "planner.solveWeek"
+      ],
+      "onderbouwing": "literatuur_in_code",
+      "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-INT-06"
+      ]
+    },
+    {
+      "id": "B-KRA-01",
+      "domein": "KRA",
+      "beslissing": "Schatting van de e1RM.",
+      "waarde_nu": "Epley: gewicht maal (1 plus herhalingen gedeeld door 30)",
+      "engine": [
+        "engine.computeWorkoutStrengthSummary",
+        "engine.computeStrengthTrends"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "e1RM en krachtprogressie",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-KRA-01"
+      ]
+    },
+    {
+      "id": "B-KRA-02",
+      "domein": "KRA",
+      "beslissing": "Meetruis en plateau.",
+      "waarde_nu": "verschil kleiner dan 4,2 procent is ruis; plateau als de e1RM over 3 maanden binnen die ruis blijft",
+      "engine": [
+        "engine.STRENGTH_PLATEAU_REL",
+        "engine.E1RM_NOISE_FRACTION",
+        "engine.detectPlateau"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "e1RM en krachtprogressie",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-KRA-02"
+      ]
+    },
+    {
+      "id": "B-KRA-03",
+      "domein": "KRA",
+      "beslissing": "Weekvolume per spiergroep.",
+      "waarde_nu": "richtwaarde 10 werksets; primaire spier telt 1, secundaire 0,5; warming-up telt niet",
+      "engine": [
+        "engine.MUSCLE_SETS_WEEK_TARGET",
+        "engine.PRIMARY_WEIGHT",
+        "engine.SECONDARY_WEIGHT",
+        "engine.WORKING_SET_TYPES"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Weekvolume per spiergroep en progressie per sessie",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-KRA-03"
+      ]
+    },
+    {
+      "id": "B-KRA-04",
+      "domein": "KRA",
+      "beslissing": "Progressie per sessie.",
+      "waarde_nu": "een herhaling erbij; vanaf 12 herhalingen de kleinste gewichtsstap (2,5 kg vanaf 20 kg, anders 1 kg); drie keer dezelfde topset is stilstand",
+      "engine": [
+        "engine.REP_CEILING_FOR_LOAD_STEP",
+        "engine.STALL_SESSIONS",
+        "engine.workoutCoachContext"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Weekvolume per spiergroep en progressie per sessie",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-KRA-04"
+      ]
+    },
+    {
+      "id": "B-KRA-05",
+      "domein": "KRA",
+      "beslissing": "Indeling van krachtsessies.",
+      "waarde_nu": "push, pull, benen in vaste volgorde; full body bij een lang doel; 60 minuten per sessie",
+      "engine": [
+        "planner.STRENGTH_SPLIT_ORDER",
+        "planner.STRENGTH_SESSION_MIN",
+        "planner.buildStrengthSession"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-KRA-05"
+      ]
+    },
+    {
+      "id": "B-KRA-06",
+      "domein": "KRA",
+      "beslissing": "Krachtfrequentie naast duursport.",
+      "waarde_nu": "2 sessies in base en build, 1 vanaf de piek; 3 als kracht dominant is",
+      "engine": [
+        "planner.SESSION_TABLE"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-KRA-06"
+      ]
+    },
+    {
+      "id": "B-KRA-07",
+      "domein": "KRA",
+      "beslissing": "RPE als er niets gelogd is.",
+      "waarde_nu": "7,5 voor de belasting, 8 voor de beenbelasting",
+      "engine": [
+        "engine.computeETLForHevyWorkout",
+        "engine.computeLegLoad"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [
+        "meetmiddelen"
+      ],
+      "vragen": [
+        "V-KRA-07",
+        "M-MTM-03"
+      ]
+    },
+    {
+      "id": "B-LOP-01",
+      "domein": "LOP",
+      "beslissing": "Belasting van een loop.",
+      "waarde_nu": "rTSS uit snelheid tegen drempeltempo; anders hartslag tegen LTHR; anders TRIMP maal 1,2; anders 90 per uur",
+      "engine": [
+        "engine.computeRunningLoad",
+        "engine.computeNGP",
+        "engine.gradeAdjustFactor"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Hardloopbelasting: rTSS, NGP en decoupling",
+      "varieert_nu_op": [
+        "meetmiddelen"
+      ],
+      "vragen": [
+        "V-LOP-01"
+      ]
+    },
+    {
+      "id": "B-LOP-02",
+      "domein": "LOP",
+      "beslissing": "Groei van het weekvolume lopen.",
+      "waarde_nu": "hoogstens 10 procent meer loopminuten dan vorige week",
+      "engine": [
+        "planner.RUN_WEEK_GROWTH_CAP"
+      ],
+      "onderbouwing": "coachingpraktijk",
+      "canon_sectie": "Hardloopvolume en blessurepreventie",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-LOP-02"
+      ]
+    },
+    {
+      "id": "B-LOP-03",
+      "domein": "LOP",
+      "beslissing": "Sprong in de langste loop.",
+      "waarde_nu": "tegen de langste loop van 30 dagen: klein boven 10, matig boven 30, groot boven 100 procent; de lange loop wordt op 10 procent groei begrensd",
+      "engine": [
+        "engine.RUN_SPIKE_BAND",
+        "engine.classifyRunSpike",
+        "engine.RUN_LONG_MAX_GROWTH"
+      ],
+      "onderbouwing": "literatuur_in_code",
+      "canon_sectie": "Hardloopvolume en blessurepreventie",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-LOP-03"
+      ]
+    },
+    {
+      "id": "B-LOP-04",
+      "domein": "LOP",
+      "beslissing": "ACWR op loopbelasting.",
+      "waarde_nu": "laag onder 0,80, waarschuwing boven 1,30, hoog boven 1,50; pas vanaf loop-CTL 5",
+      "engine": [
+        "engine.RUN_ACWR_BAND",
+        "engine.computeRunAcwr"
+      ],
+      "onderbouwing": "literatuur_in_code",
+      "canon_sectie": "Hardloopvolume en blessurepreventie",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-LOP-04"
+      ]
+    },
+    {
+      "id": "B-LOP-05",
+      "domein": "LOP",
+      "beslissing": "Loopvolume als tweede sport.",
+      "waarde_nu": "1 sessie van 45 minuten per week",
+      "engine": [
+        "planner.SESSION_TABLE",
+        "planner.RUNNING_SESSION_MIN"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-LOP-05"
+      ]
+    },
+    {
+      "id": "B-LOP-06",
+      "domein": "LOP",
+      "beslissing": "Geen loopsessies zonder drempeltempo.",
+      "waarde_nu": "de planner plaatst geen loopsessie als het drempeltempo ontbreekt; een loopsessie duurt minstens 20 minuten",
+      "engine": [
+        "planner.solveWeek"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Hardlopen: het intensiteitsanker",
+      "varieert_nu_op": [
+        "meetmiddelen"
+      ],
+      "vragen": [
+        "V-LOP-06",
+        "M-MTM-02"
+      ]
+    },
+    {
+      "id": "B-LOP-07",
+      "domein": "LOP",
+      "beslissing": "Plaats van de kwaliteitsloop.",
+      "waarde_nu": "minstens 2 dagen van de lange loop",
+      "engine": [
+        "planner.solveWeek"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-LOP-07"
+      ]
+    },
+    {
+      "id": "B-LOP-08",
+      "domein": "LOP",
+      "beslissing": "Aerobe ontkoppeling en efficiency bij lopen.",
+      "waarde_nu": "meter per minuut per hartslag; ontkoppeling tussen eerste en tweede helft",
+      "engine": [
+        "engine.computeRunningEF",
+        "engine.computeRunningDecoupling"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Hardloopbelasting: rTSS, NGP en decoupling",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-LOP-08"
+      ]
+    },
+    {
+      "id": "B-VOE-01",
+      "domein": "VOE",
+      "beslissing": "Macrodoelen per dag.",
+      "waarde_nu": "eiwit 2,0 g per kg, vet 25 procent van de energie, koolhydraten de rest",
+      "engine": [
+        "engine.MACRO_PROTEIN_G_PER_KG",
+        "engine.MACRO_FAT_PCT",
+        "engine.macroTargets"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Macrodoelen bij concurrent training",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-VOE-01",
+        "V-VOE-02"
+      ]
+    },
+    {
+      "id": "B-VOE-02",
+      "domein": "VOE",
+      "beslissing": "Energiedoel.",
+      "waarde_nu": "door de atleet zelf ingesteld; de engine berekent geen energiebehoefte en geen energiebeschikbaarheid",
+      "engine": [
+        "engine.macroTargets"
+      ],
+      "onderbouwing": "geen",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-VOE-03"
+      ]
+    },
+    {
+      "id": "B-VOE-03",
+      "domein": "VOE",
+      "beslissing": "Trainen bij een energietekort.",
+      "waarde_nu": "modus fatloss bij meer dan 1 kg boven het streefgewicht: volume maal 0,85, opbouw maal 0,8, geen harde sessies, verdeling +8 laag",
+      "engine": [
+        "engine.GOAL_PROFILES",
+        "engine.deriveMode"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [
+        "doeltype"
+      ],
+      "vragen": [
+        "V-VOE-04"
+      ]
+    },
+    {
+      "id": "B-VOE-04",
+      "domein": "VOE",
+      "beslissing": "Voeding in de readiness.",
+      "waarde_nu": "eiwit vanaf 2,0 g per kg 5 punten en vanaf 1,6 3 punten; energie vanaf 1800 kcal 5 en vanaf 1500 3 punten, als absolute grenzen; neutraal bij minder dan 3 gelogde dagen",
+      "engine": [
+        "engine.NUTRITION_READINESS",
+        "engine.nutritionReadiness",
+        "engine.NUTRITION_WINDOW_DAYS"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Readiness Score",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-VOE-05"
+      ]
+    },
+    {
+      "id": "B-HER-01",
+      "domein": "HER",
+      "beslissing": "Opbouw van de readiness-score.",
+      "waarde_nu": "TSB 28, ACWR 16, monotony 12, belastingshelling 8, voeding 8, krachtherstel 8, slaap 20 punten; grenzen 80, 65, 50 en 35",
+      "engine": [
+        "engine.readinessScore"
+      ],
+      "onderbouwing": "canon",
+      "canon_sectie": "Readiness Score",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-HER-01"
+      ]
+    },
+    {
+      "id": "B-HER-02",
+      "domein": "HER",
+      "beslissing": "Optimaal TSB-venster.",
+      "waarde_nu": "-10 tot +5; vanaf 20 ritten met vermogen het venster rond de beste ritten",
+      "engine": [
+        "engine.buildPersonalResponseModel"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Readiness Score",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-HER-02"
+      ]
+    },
+    {
+      "id": "B-HER-03",
+      "domein": "HER",
+      "beslissing": "Slaapbehoefte, slaapschuld en nachtscore.",
+      "waarde_nu": "behoefte 8 uur of het gemiddelde van de drie langste nachten; schuld over 14 nachten; score 60 procent duur en 40 procent kwaliteit",
+      "engine": [
+        "engine.computeSleepMetrics"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Readiness Score",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-HER-03"
+      ]
+    },
+    {
+      "id": "B-HER-04",
+      "domein": "HER",
+      "beslissing": "Niveaus van overbelasting.",
+      "waarde_nu": "aantal vlaggen uit TSB, ACWR, monotony en strain: 1 licht, 2 matig, 3 ernstig",
+      "engine": [
+        "engine.detectOverreaching"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-HER-04"
+      ]
+    },
+    {
+      "id": "B-HER-05",
+      "domein": "HER",
+      "beslissing": "Aanpassing van de week bij lage readiness of overbelasting.",
+      "waarde_nu": "readiness onder 50: fiets hoogstens 60 minuten herstel, kracht naar minimaal volume; overbelasting: herstelrit en geen beensessie",
+      "engine": [
+        "engine.adaptiveWeekAdjustments"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-HER-05"
+      ]
+    },
+    {
+      "id": "B-HER-06",
+      "domein": "HER",
+      "beslissing": "Krachtherstel in de readiness.",
+      "waarde_nu": "dagen sinds de laatste onderlichaamsessie (1, 2, 3) en weekvolume tegen het gemiddelde (1,2 en 1,5)",
+      "engine": [
+        "engine.readinessScore"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": "Readiness Score",
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-HER-06"
+      ]
+    },
+    {
+      "id": "B-HER-07",
+      "domein": "HER",
+      "beslissing": "Plateau in duurprestaties.",
+      "waarde_nu": "top-NP minder dan 5 watt of toptempo minder dan 0,05 min per km veranderd over 3 maanden bij gelijke of stijgende belasting",
+      "engine": [
+        "engine.detectPlateau"
+      ],
+      "onderbouwing": "eigen_keuze",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-HER-07"
+      ]
+    },
+    {
+      "id": "B-HER-08",
+      "domein": "HER",
+      "beslissing": "Ondergrens van TSB voor een kwaliteitssessie.",
+      "waarde_nu": "knop minTsbForQuality -25 bestaat, maar geen enkele functie leest hem",
+      "engine": [
+        "athleteParams.POPULATION_PRIORS"
+      ],
+      "onderbouwing": "geen",
+      "canon_sectie": null,
+      "varieert_nu_op": [],
+      "vragen": [
+        "V-HER-05"
+      ]
+    }
+  ]
+}
