@@ -1542,14 +1542,16 @@ function phaseForWeeksToEvent(weeksToEvent) {
 // met de distShift van het doeltype, genormaliseerd. Herstelweek is 100% laag.
 // Taper en raceweek erven de piekverdeling: de taper verlaagt volume, niet
 // intensiteit.
-function weekDistribution(distributionModel, phase, goalType, isDeload) {
+function weekDistribution(distributionModel, phase, goalType, isDeload, eventShift = null) {
   if (isDeload) return { low: 1, mid: 0, high: 0 };
   const effPhase = (phase === 'taper' || phase === 'race_week') ? 'peak' : phase;
   const base = distributionModel === 'pyramidal'
     ? (PYRAMIDAL_PHASE_DIST[effPhase] || PYRAMIDAL_PHASE_DIST.build)
     : (DIST_BASE[distributionModel] || DIST_BASE.pyramidal);
   const profile = GOAL_PROFILES[goalType === 'composition' ? 'fatloss' : goalType] || GOAL_PROFILES.base;
-  const shift = profile.distShift;
+  // EP3: het eventprofiel telt op bij de distShift van het doeltype.
+  const es = eventShift || { low: 0, mid: 0, high: 0 };
+  const shift = { low: profile.distShift.low + es.low, mid: profile.distShift.mid + es.mid, high: profile.distShift.high + es.high };
   const raw = {
     low:  Math.max(0, Math.min(1, base.low  + shift.low)),
     mid:  Math.max(0, Math.min(1, base.mid  + shift.mid)),
@@ -1658,6 +1660,191 @@ function normalizeGoalEvents(list) {
     })
     .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.date) && !isNaN(_isoToUTCms(e.date)) && EVENT_PRIORITIES.includes(e.priority))
     .sort((a, b) => a.date.localeCompare(b.date) || a.priority.localeCompare(b.priority));
+}
+
+// ─── Eventprofiel in de engine (EP3) ─────────────────────────────────────────
+// Canon docs/PeakForm_Trainingstheorie.md, sectie "Specificiteit per
+// eventtype" en de subsecties "Lange rit, lange loop en het urenbudget" en
+// "Kracht en spierbehoud bij een lang doel". Uit de doelvelden van het
+// A-doel volgt deterministisch één profiel. Een doel zonder profielvelden
+// geeft null: dan blijft alles exact zoals het was (vlakke tijdrit rond de
+// drempel). Het profiel stuurt hier alleen de streefverdeling; harde sessie,
+// lange rit/loop en kracht zijn uitvoer voor de planner (EP4).
+//
+// hit_types per fase: geordend, de eerste is de belangrijkste harde sessie.
+// Taper en raceweek volgen het bestaande patroon van planner.resolveHitType
+// (taper als build, raceweek als piek).
+// Sessiesleutels die nieuw zijn voor de planner: anaerobic (30 s-2 min
+// maximaal plus starts), over_under, surges (30/30, 40/20 met slotsprint),
+// tempo_blocks (3x20, 2x30 tempo/sweetspot), race_sim (racesimulatie met
+// klimblokken en fueling), critical_speed (lopen, 5-10 km).
+const EVENT_PROFILES = Object.freeze({
+  // Fiets, korter dan 8 min (proloog).
+  short_steady: Object.freeze({
+    sport: 'cycling', label: 'Kort en constant',
+    distShift: Object.freeze({ low: -0.05, mid: 0, high: +0.05 }),
+    hit: Object.freeze({ base: ['threshold'], build: ['threshold', 'vo2max'], peak: ['anaerobic', 'vo2max'], taper: ['threshold', 'vo2max'], race_week: ['anaerobic'] }),
+    longShare: 0.35, longGrowsToEvent: false,
+  }),
+  // Fiets, 8-90 min constant (tijdrit, klimtijdrit): het bestaande gedrag.
+  threshold_steady: Object.freeze({
+    sport: 'cycling', label: 'Drempel en constant',
+    distShift: Object.freeze({ low: 0, mid: 0, high: 0 }),
+    hit: Object.freeze({ base: ['threshold'], build: ['threshold'], peak: ['vo2max'], taper: ['threshold'], race_week: ['vo2max'] }),
+    longShare: 0.35, longGrowsToEvent: false,
+  }),
+  // Fiets, wisselend (criterium, wegwedstrijd). Lange rit blijft Z2-basis.
+  variable: Object.freeze({
+    sport: 'cycling', label: 'Wisselend',
+    distShift: Object.freeze({ low: -0.05, mid: 0, high: +0.05 }),
+    hit: Object.freeze({ base: ['threshold'], build: ['over_under', 'vo2max'], peak: ['surges', 'vo2max'], taper: ['over_under'], race_week: ['surges'] }),
+    longShare: 0.35, longGrowsToEvent: false,
+  }),
+  // Fiets, > 3 u of veel hoogtemeters (granfondo, klimtocht). Minder VO2max.
+  long_steady: Object.freeze({
+    sport: 'cycling', label: 'Lang',
+    distShift: Object.freeze({ low: 0, mid: +0.05, high: -0.05 }),
+    hit: Object.freeze({ base: ['threshold'], build: ['tempo_blocks', 'sweetspot'], peak: ['race_sim', 'tempo_blocks'], taper: ['tempo_blocks'], race_week: ['race_sim'] }),
+    longShare: 0.50, longGrowsToEvent: true, strength: true,
+  }),
+  // Lopen, tot 60 min (5-10 km): VO2max en critical speed in de piek.
+  run_short: Object.freeze({
+    sport: 'running', label: '5-10 km',
+    distShift: Object.freeze({ low: -0.05, mid: 0, high: +0.05 }),
+    hit: Object.freeze({ base: ['threshold'], build: ['threshold', 'vo2max'], peak: ['critical_speed', 'vo2max'], taper: ['threshold'], race_week: ['critical_speed'] }),
+    longShare: 0.35, longGrowsToEvent: false,
+  }),
+  // Lopen, 60-150 min (halve marathon): drempel en tempo als kern.
+  run_threshold: Object.freeze({
+    sport: 'running', label: 'Halve marathon',
+    distShift: Object.freeze({ low: -0.05, mid: +0.05, high: 0 }),
+    hit: Object.freeze({ base: ['threshold'], build: ['threshold', 'tempo_blocks'], peak: ['threshold', 'vo2max'], taper: ['threshold'], race_week: ['threshold'] }),
+    longShare: 0.35, longGrowsToEvent: false,
+  }),
+  // Lopen, > 150 min (marathon, trail): lange duurloop met fueling als kern.
+  run_long: Object.freeze({
+    sport: 'running', label: 'Marathon en trail',
+    distShift: Object.freeze({ low: +0.03, mid: 0, high: -0.03 }),
+    hit: Object.freeze({ base: ['threshold'], build: ['tempo_blocks', 'threshold'], peak: ['race_sim', 'threshold'], taper: ['tempo_blocks'], race_week: ['race_sim'] }),
+    longShare: 0.50, longGrowsToEvent: true, strength: true,
+  }),
+});
+
+// Grenzen. Duurgrenzen fiets en de 3 u-grens uit de canon; de overige zijn
+// expliciete schattingen (canon noemt "veel hoogtemeters" en "hoogteprofiel"
+// zonder getal) en daarmee knoppen, geen literatuurwaarden.
+const EVENT_PROFILE_BOUNDS = Object.freeze({
+  shortMaxMin: 8,             // canon: korter dan acht minuten
+  longMinMin: 180,            // canon: meer dan drie uur
+  longMinElevationM: 2000,    // schatting: granfondo/klimtocht-niveau
+  climbingMinElevationM: 1000,// schatting: klimwerk in de opbouw
+  runShortMaxMin: 60,         // schatting: 10 km voor de meeste recreanten < 60 min
+  runThresholdMaxMin: 150,    // schatting: halve marathon tot 2,5 u
+  runHillsMinElevationM: 300, // schatting: glooiend tot heuvelachtig parcours
+});
+// Lange rit/loop: zachte richtlijn 60-75% van de eventduur (coachingpraktijk).
+const LONG_SESSION_EVENT_FRACTION = Object.freeze([0.60, 0.75]);
+// Lopen: lange duurloop hoogstens ~10% langer dan de langste loop in 30 dagen.
+const RUN_LONG_MAX_GROWTH = 0.10;
+const LONG_GOAL_LEGS_FREE_HOURS = 48;
+
+// Snelkeuze vult ontbrekende velden; expliciete velden winnen.
+const PRESET_DEFAULTS = Object.freeze({
+  prologue:      { key: 'short_steady' },
+  time_trial:    { key: 'threshold_steady' },
+  hill_climb_tt: { key: 'threshold_steady', climbing: true },
+  criterium:     { key: 'variable' },
+  road_race:     { key: 'variable' },
+  gran_fondo:    { key: 'long_steady' },
+  '5k':          { key: 'run_short' },
+  '10k':         { key: 'run_short' },
+  half_marathon: { key: 'run_threshold' },
+  marathon:      { key: 'run_long' },
+  trail:         { key: 'run_long', hills: true },
+});
+
+// Puur. Profielsleutel en vlaggen uit de doelvelden van één event, of null
+// als geen enkel profielveld gevuld is.
+function deriveEventProfile(event) {
+  if (!event) return null;
+  const sport = event.sport === 'running' ? 'running' : 'cycling';
+  const { profile: f } = validateEventProfile(event, sport);
+  if (EVENT_PROFILE_FIELDS.every(k => f[k] == null)) return null;
+  const B = EVENT_PROFILE_BOUNDS;
+  const preset = f.preset ? PRESET_DEFAULTS[f.preset] : null;
+  const dur = f.duration_min;
+  const elev = f.elevation_m;
+  let key, basis;
+
+  if (sport === 'running') {
+    // Canon: bij lopen bepaalt de duur het profiel.
+    if (dur != null) {
+      key = dur <= B.runShortMaxMin ? 'run_short' : dur <= B.runThresholdMaxMin ? 'run_threshold' : 'run_long';
+      basis = 'duration';
+    } else if (preset) { key = preset.key; basis = 'preset'; }
+    else { key = 'run_threshold'; basis = 'default'; }
+  } else {
+    const variable = f.effort_pattern ? f.effort_pattern === 'variable'
+      : preset ? preset.key === 'variable'
+      : (f.surface === 'gravel' || f.surface === 'mtb');
+    if ((dur != null && dur > B.longMinMin) || (elev != null && elev >= B.longMinElevationM)) {
+      key = 'long_steady'; basis = dur != null && dur > B.longMinMin ? 'duration' : 'elevation';
+    } else if (variable) {
+      key = 'variable'; basis = f.effort_pattern ? 'effort_pattern' : preset ? 'preset' : 'surface';
+    } else if (dur != null) {
+      // 90-180 min constant heeft geen eigen profiel in de canon: drempel en constant.
+      key = dur < B.shortMaxMin ? 'short_steady' : 'threshold_steady';
+      basis = 'duration';
+    } else if (preset) { key = preset.key; basis = 'preset'; }
+    else { key = 'threshold_steady'; basis = 'default'; }
+  }
+
+  const flags = {
+    climbing: sport === 'cycling' && (!!(preset && preset.climbing) || (elev != null && elev >= B.climbingMinElevationM)),
+    hills: sport === 'running' && (!!(preset && preset.hills) || f.surface === 'trail' || (elev != null && elev >= B.runHillsMinElevationM)),
+    downhill: false,
+    back_to_back: (f.days || 1) >= 2,
+    technical: f.surface === 'gravel' || f.surface === 'mtb' || f.surface === 'trail' || f.preset === 'trail',
+  };
+  // Canon "Excentrische belasting en spierschade": afdalen opbouwen, niet vermijden.
+  flags.downhill = flags.hills;
+  return { key, sport, basis, duration_min: dur, flags };
+}
+
+// Puur. Wat het profiel in één week betekent voor de planner (EP4).
+// timeBudget uit selectPeriodizationProfile: bij 'low' één full-body sessie,
+// anders twee (canon: "twee sessies als het urenbudget dat toelaat").
+function eventProfileForWeek(derived, phase, isDeload, timeBudget) {
+  const p = EVENT_PROFILES[derived.key];
+  const hitTypes = isDeload ? [] : [...(p.hit[phase] || p.hit.build)];
+  const dur = derived.duration_min;
+  const longTarget = p.longGrowsToEvent && dur != null
+    ? [Math.round(dur * LONG_SESSION_EVENT_FRACTION[0]), Math.round(dur * LONG_SESSION_EVENT_FRACTION[1])]
+    : null;
+  const strengthActive = !!p.strength && phase !== 'base';
+  return {
+    key: derived.key,
+    label: p.label,
+    sport: derived.sport,
+    basis: derived.basis,
+    hit_types: hitTypes,
+    long_session: {
+      share_of_week: p.longShare,
+      grows_to_event: p.longGrowsToEvent,
+      target_min: longTarget,
+      max_growth_vs_longest_30d: derived.sport === 'running' ? RUN_LONG_MAX_GROWTH : null,
+      back_to_back: derived.flags.back_to_back,
+    },
+    strength: strengthActive ? {
+      full_body_min: 1,
+      full_body_target: timeBudget === 'low' ? 1 : 2,
+      sets_per_exercise: [1, 3],
+      rpe: [7, 9],
+      legs_volume: 'lowest',
+      no_heavy_legs_hours_before_long: LONG_GOAL_LEGS_FREE_HOURS,
+    } : null,
+    flags: { ...derived.flags },
+  };
 }
 
 // Puur. Dagbeperking door doelen op of rond dateISO. blocked: de wedstrijddag
@@ -1795,7 +1982,15 @@ function computeMacrocycle(input) {
     const level = deriveLevel({ ctl: ctlProj, historyDays }, 'cycling');
     const prof = selectPeriodizationProfile(
       { weeklyHours: weeklyHours || 0, level, discipline: 'cycling', phase }, params);
-    const distribution = weekDistribution(prof.distributionModel, phase, goalType, isDeload);
+    // EP3: eventprofiel van het anker-A-doel, alleen als het doeltype 'event'
+    // is (een expliciete modus zoals ftp wint). Zonder profielvelden null en
+    // blijft de rij exact zoals voorheen.
+    const anchorEvent = anchorDate && goalType === 'event'
+      ? events.find(e => e.priority === 'A' && e.date === anchorDate) : null;
+    const derived = deriveEventProfile(anchorEvent);
+    const evProfile = derived ? EVENT_PROFILES[derived.key] : null;
+    const distribution = weekDistribution(prof.distributionModel, phase, goalType, isDeload,
+      evProfile ? evProfile.distShift : null);
 
     let aim;
     if (phase === 'race_week')      aim = ctlProj * 7 * RACE_WEEK_LOAD_FACTOR;
@@ -1843,6 +2038,7 @@ function computeMacrocycle(input) {
       time_budget: prof.timeBudget,
       level,
       rationale: prof.rationale,
+      ...(derived ? { event_profile: eventProfileForWeek(derived, phase, isDeload, prof.timeBudget) } : {}),
     });
 
     // CTL-projectie voor de volgende rij met het echte PMC-model (EWMA):
@@ -4771,7 +4967,7 @@ module.exports = {
   cyclingCeilingFromEvent, cyclingCeilingAt, cyclingCeilingForDate, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
   EVENT_PRIORITIES, B_EVENT_WEEK_FACTOR, A_EVENT_MIN_SPACING_WEEKS, NO_EVENT_CONSTRAINT,
-  normalizeGoalEvents, validateEventProfile, EVENT_PROFILE_FIELDS, EVENT_PROFILE_PRESETS, EVENT_PROFILE_SURFACES, EVENT_EFFORT_PATTERNS, eventDayConstraintForDate, mergeDayConstraint, goalEventWarnings,
+  normalizeGoalEvents, validateEventProfile, deriveEventProfile, eventProfileForWeek, EVENT_PROFILES, EVENT_PROFILE_BOUNDS, EVENT_PROFILE_FIELDS, EVENT_PROFILE_PRESETS, EVENT_PROFILE_SURFACES, EVENT_EFFORT_PATTERNS, eventDayConstraintForDate, mergeDayConstraint, goalEventWarnings,
   goalEventsFrom, effectiveGoals,
   ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   deriveLevel, clampProfileParams, selectPeriodizationProfile, deriveMode,
