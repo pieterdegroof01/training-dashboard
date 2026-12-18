@@ -48,9 +48,13 @@ function splitSentences(text) {
   return String(text || '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[^\s])/).filter(Boolean);
 }
 
+const BARE_NUMS_RE = /(?<![\p{L}\d.,])\d+(?:[.,]\d+)?/gu;
+
 // Controleert één tekst zin voor zin. allowed: Set van canonieke getallen uit de
 // context. shown: Set van getallen die al in tegels op dezelfde pagina staan.
-function verifyText(text, allowed, shown = new Set()) {
+// checkBare (coachgesprek): een los getal buiten [[ ]] laat de zin niet
+// automatisch vallen maar wordt net zo tegen allowed getoetst.
+function verifyText(text, allowed, shown = new Set(), { checkBare = false } = {}) {
   const kept = [], dropped = [];
   for (const sentence of splitSentences(text)) {
     let ok = true;
@@ -60,7 +64,9 @@ function verifyText(text, allowed, shown = new Set()) {
       }
       if (!ok) break;
     }
-    if (ok && BARE_NUM_RE.test(sentence.replace(/\[\[.+?\]\]/g, ''))) ok = false;
+    const outside = sentence.replace(/\[\[.+?\]\]/g, '');
+    if (ok && checkBare) ok = (outside.match(BARE_NUMS_RE) || []).map(canonNumber).every(n => n != null && allowed.has(n) && !shown.has(n));
+    else if (ok && BARE_NUM_RE.test(outside)) ok = false;
     if (ok && /\[\[|\]\]/.test(sentence.replace(/\[\[.+?\]\]/g, ''))) ok = false;
     (ok ? kept : dropped).push(sentence);
   }

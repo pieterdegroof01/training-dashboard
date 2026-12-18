@@ -262,7 +262,9 @@ async function runToolLoop({ messages, callModel, data, proposalToolName, maxRou
     const proposal = blocks.find(b => b.type === 'tool_use' && b.name === proposalToolName);
     const reads = blocks.filter(b => b.type === 'tool_use' && READ_TOOL_NAMES.has(b.name));
     if (final || proposal || !reads.length) {
-      return { text: text || texts.join('\n\n'), toolInput: proposal ? proposal.input : null, calls, rounds: round };
+      // trace: de tool-rondes van deze beurt (assistant tool_use + user tool_result),
+      // zodat het gesprek ze bij een volgende vraag kan terugspelen.
+      return { text: text || texts.join('\n\n'), toolInput: proposal ? proposal.input : null, calls, rounds: round, trace: convo.slice(messages.length) };
     }
     convo.push({ role: 'assistant', content: blocks });
     convo.push({

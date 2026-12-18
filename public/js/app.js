@@ -2744,8 +2744,8 @@ async function renderCoachTab() {
   loadCoachChat();
 }
 
-function _coRich(text) {
-  return _plEsc(text).replace(/\[\[(.+?)\]\]/g, '<span class="co-fact">$1</span>');
+function _coRich(text, cls = 'co-fact') {
+  return _plEsc(text).replace(/\[\[(.+?)\]\]/g, '<span class="' + cls + '">$1</span>');
 }
 
 function renderCoachReport(report, ts, reason, stale) {
@@ -2833,7 +2833,7 @@ function clearCoachTopic() {
 
 function _coParas(text) {
   return String(text || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
-    .map(p => '<p>' + _coRich(p).replace(/\n/g, '<br>') + '</p>').join('');
+    .map(p => '<p>' + _coRich(p, 'co-chat-num').replace(/\n/g, '<br>') + '</p>').join('');
 }
 
 function _coProposalHtml(m) {

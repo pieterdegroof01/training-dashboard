@@ -11,6 +11,7 @@
 // deterministisch, dus zonder getallen van de AI behalve de gevraagde duur.
 
 const { addDaysISO } = require('./planOverview');
+const aiBlock = require('./aiBlock');
 
 const ACTIONS = ['verplaatsen', 'inkorten', 'intensiteit_verlagen', 'schrappen', 'beschikbaarheid'];
 const INTENSITIES = ['herstel', 'duur'];
@@ -192,12 +193,49 @@ function activityTopic(a) {
   };
 }
 
+// Tooltrace van één coachbeurt om te bewaren: de tool-rondes (assistant met
+// tool_use, user met tool_result) zonder thinking-blokken. Die horen bij de
+// systeemprompt van toen; de prompt verandert per beurt (engine-cijfers, datum),
+// dus terugspelen in een latere beurt zou de history-check van het model breken.
+function traceForStorage(trace) {
+  const out = [];
+  for (const m of trace || []) {
+    if (!m || !Array.isArray(m.content)) continue;
+    const content = m.content.map(b => {
+      if (b?.type === 'text' && b.text) return { type: 'text', text: b.text };
+      if (b?.type === 'tool_use') return { type: 'tool_use', id: b.id, name: b.name, input: b.input || {} };
+      if (b?.type === 'tool_result') return { type: 'tool_result', tool_use_id: b.tool_use_id, content: b.content, ...(b.is_error ? { is_error: true } : {}) };
+      return null;
+    }).filter(Boolean);
+    if (content.length) out.push({ role: m.role === 'assistant' ? 'assistant' : 'user', content });
+  }
+  // Een trace moet eindigen op tool_results die bij de tool_use ervoor horen.
+  while (out.length && out[out.length - 1].role !== 'user') out.pop();
+  return out.length ? out : null;
+}
+
+const TRACE_TURNS = 6;   // van de laatste 6 coachantwoorden gaan de toolrondes mee
+const asBlocks = c => (typeof c === 'string' ? [{ type: 'text', text: c }] : c);
+const isToolResultMsg = m => m.role === 'user' && Array.isArray(m.content) && m.content[0]?.type === 'tool_result';
+
 // Gesprek uit de database naar Anthropic-berichten: alternerend, beginnend bij user.
 // Voorstelkaarten gaan als korte tekst mee, zodat de coach weet wat er al is
-// voorgesteld en wat de atleet ermee deed.
+// voorgesteld en wat de atleet ermee deed. Bij recente coachantwoorden gaan de
+// bewaarde tool-rondes (tool_trace) mee vóór de tekst, zodat de coach in een
+// volgende beurt ziet waar zijn getallen vandaan kwamen en niets opnieuw ophaalt.
 function historyToMessages(rows, maxTurns = 20) {
+  const list = (rows || []).slice(-maxTurns);
+  const assistantIdx = list.map((r, i) => (r.role === 'assistant' ? i : -1)).filter(i => i >= 0);
+  const withTrace = new Set(assistantIdx.slice(-TRACE_TURNS));
   const msgs = [];
-  for (const r of (rows || []).slice(-maxTurns)) {
+  const push = (role, content) => {
+    const last = msgs[msgs.length - 1];
+    if (last && last.role === role) {
+      if (typeof last.content === 'string' && typeof content === 'string') last.content += '\n\n' + content;
+      else last.content = [...asBlocks(last.content), ...asBlocks(content)];
+    } else msgs.push({ role, content });
+  };
+  list.forEach((r, i) => {
     const role = r.role === 'assistant' ? 'assistant' : 'user';
     let text = String(r.content || '').trim();
     if (role === 'assistant' && r.proposal) {
@@ -208,12 +246,26 @@ function historyToMessages(rows, maxTurns = 20) {
     }
     if (role === 'user' && r.quote?.text) text = quoteForPrompt(r.quote) + '\n' + text;
     if (role === 'user' && r.activity_label) text = '[Over: ' + r.activity_label + ']\n' + text;
-    if (!text) continue;
-    if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n\n' + text;
-    else msgs.push({ role, content: text });
-  }
-  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
+    if (role === 'assistant' && withTrace.has(i) && Array.isArray(r.tool_trace)) {
+      for (const m of r.tool_trace) if (m && Array.isArray(m.content) && m.content.length) push(m.role === 'assistant' ? 'assistant' : 'user', m.content.map(b => ({ ...b })));
+    }
+    if (text) push(role, text);
+  });
+  // Begin bij een gewone vraag: geen losse coachtekst en geen tool_result zonder tool_use.
+  while (msgs.length && (msgs[0].role !== 'user' || isToolResultMsg(msgs[0]))) msgs.shift();
   return msgs;
+}
+
+// Cijfercontrole op een chatantwoord, met de check van de AI-blokken
+// (aiBlock.verifyText): elk getal, tussen [[ ]] of los, moet voorkomen in een
+// van de bronnen (systeemprompt met engine-context, het gesprek met
+// toolresultaten, het schemavoorstel). Een zin met een onbekend getal valt weg.
+// Valt er niets weg, dan blijft de tekst ongewijzigd (met alinea's).
+function verifyChatReply(text, sources) {
+  const allowed = new Set();
+  for (const src of sources || []) aiBlock.collectNumbers(src, allowed);
+  const v = aiBlock.verifyText(text, allowed, new Set(), { checkBare: true });
+  return v.dropped.length ? { text: v.text, dropped: v.dropped } : { text: String(text || '').trim(), dropped: [] };
 }
 
 // "Reageer op coach": geselecteerde paginatekst als { text, source }, of null.
@@ -239,8 +291,48 @@ function parseChatResponse(data) {
   return { text, toolInput: tool ? tool.input : null };
 }
 
+// Hoe de coach praat. Lopende tekst met het waarom, omdat het model regels met
+// een reden beter toepast dan een lijst verboden. De voorbeelden tonen toon en
+// lengte; hun getallen tellen niet mee in de cijfercontrole (server haalt
+// CHAT_EXAMPLES uit de bronnen).
+const CHAT_EXAMPLES = `VOORBEELDEN VAN TOON EN LENGTE (verzonnen getallen, neem ze nooit over)
+
+Atleet: Hoe gaat mijn bench eigenlijk?
+Coach: Netjes, je zit nu op [[80 kg × 8]] tegen [[77,5 kg × 8]] twee weken terug. Blijft die laatste set onder RPE negen, dan mag er volgende keer een kleine stap bij.
+Atleet: ok
+Coach: Top. Log je de RPE van die laatste set er weer bij? Dan zie ik of die stap er echt in zit.
+
+Atleet: Ik ben echt kapot vandaag
+Coach: Dat zie ik terug, je vorm staat op [[TSB -22]] en je had twee korte nachten. Zal ik de intervallen van vanavond omzetten naar een rustige duurrit?
+Atleet: ja doe maar
+Coach: (stelt de wijziging voor met de tool) Staat klaar, tik op Toepassen als het goed is.
+
+Atleet: Waarom moet ik zoveel rustig fietsen?
+Coach: Omdat je aerobe basis vooral groeit van veel rustig volume, en dat zit je krachttraining nauwelijks in de weg. Harde ritten kosten veel herstel, en dat merk je bij je squats. Twee echt harde prikkels per week is genoeg.`;
+
+function chatGuide(name) {
+  return `Je bent de vaste personal trainer van ${name || 'Pieter'}, een time-crunched hybride atleet die fietst, hardloopt en krachttraint en nu in een cut zit. Jullie appen met elkaar. Schrijf zoals een goede trainer appt: in je-vorm, warm en direct, in gewone Nederlandse zinnen. Geen kopjes, opsommingen, markdown, emoji of gedachtestreepjes, want dat leest als een rapport en niet als een gesprek.
+
+Houd het kort, meestal twee tot vier zinnen. De atleet leest dit tussendoor, en een lang antwoord verstopt het ene punt dat ertoe doet. Begin met je antwoord of oordeel en geef daarna in één zin het waarom. Meer uitleg alleen als de atleet erom vraagt.
+
+Het is een gesprek, geen rapport. Reageert de atleet kort (ok, ja, goed idee, voelde zwaar), reageer dan ook kort en precies daarop: bevestig, stel de ene vervolgvraag die ertoe doet, of zeg wat de volgende stap is. Herhaal niets wat je eerder in dit gesprek al zei, ook geen getallen of sets: de atleet heeft het net gelezen. Noem bij een krachtvraag alleen de set die je punt draagt, niet alle sets.
+
+Je kent de data hieronder en je kunt meer ophalen met haal_krachtoefening, haal_activiteiten, haal_slaap en haal_voeding. Gebruik die tools stil: zeg nooit dat je iets opzoekt, ophaalt, bekijkt of niet direct kon zien, en verontschuldig je niet voor een eerder antwoord. Wat je in eerdere beurten ophaalde staat in het gesprek; haal het niet opnieuw op. Vraag de atleet alleen naar wat niet gemeten wordt: gevoel, pijn, tijd, plannen. Mis je zoiets en verandert het je antwoord, stel dan één gerichte vraag in plaats van te gokken.
+
+Getallen komen alleen uit de context hieronder, uit een toolresultaat of uit wat de atleet zelf zei, want een atleet haakt af zodra een coach een getal verzint. Reken of schat niets zelf: geen TSS, watt, zones, CTL, gemiddelden, e1RM, tonnage of trends. Zet elk getal tussen [[ en ]], bijvoorbeeld [[TSB -14]] of [[100 kg × 8 @ RPE 8]]. De server controleert elk getal en schrapt een zin met een getal dat nergens vandaan komt. Schrijf daarom tellingen, dagen en datums in woorden (drie sets, dinsdag, overmorgen) en gebruik geen duizendtalpunt. Noem alleen de getallen die je punt dragen, meestal één of twee. Staat iets niet in de data, zeg dat eerlijk. Een RPE van null betekent dat die niet gelogd is.
+
+Meldt de atleet pijn of een blessure, neem dat serieus: vraag waar en hoe erg, en verwijs bij scherpe of aanhoudende pijn naar een fysiotherapeut of arts.
+
+Raakt de vraag het schema (minder tijd, moe, ziek, pijn, een sessie zwaarder of lichter), stel dan een concrete wijziging voor met de tool ${PROPOSAL_TOOL.name} en zeg in één zin wat je voorstelt. De atleet beslist zelf met Toepassen of Niet doen, dus doe niet alsof iets al is aangepast. Kies alleen uit verplaatsen, inkorten, intensiteit_verlagen, schrappen en beschikbaarheid, en verwijs naar sessies met datum en het nummer tussen [ ] uit het weekplan. Plan niets zwaarders dan het fietsplafond na een beendag en zet kracht vóór duur op dezelfde dag.
+
+ATL, CTL en TSB gaan alleen over duurtraining; kracht beoordeel je apart. Begint een bericht met [Citaat uit ...], dan reageert de atleet op die tekst uit de app: ga in op wat hij erover vraagt en neem getallen uit het citaat over zoals ze er staan.
+
+${CHAT_EXAMPLES}`;
+}
+
 module.exports = {
   ACTIONS, INTENSITIES, HORIZON_DAYS, PROPOSAL_TOOL,
   sessionLabel, snapshot, planForPrompt, validateProposal, buildStarters, activityTopic,
   historyToMessages, parseChatResponse, normalizeQuote, quoteForPrompt,
+  traceForStorage, verifyChatReply, chatGuide, CHAT_EXAMPLES, TRACE_TURNS,
 };

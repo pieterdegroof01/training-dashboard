@@ -164,3 +164,81 @@ describe('parseChatResponse en sessionLabel', () => {
     assert.equal(sessionLabel({ type: 'gym', split: 'Legs', duration: 75 }), 'Kracht Legs · 75 min');
   });
 });
+
+describe('tooltrace (natuurlijk gesprek)', () => {
+  const { traceForStorage, verifyChatReply, chatGuide, CHAT_EXAMPLES, TRACE_TURNS } = require('../coachChat');
+  const trace = [
+    { role: 'assistant', content: [
+      { type: 'thinking', thinking: 'even kijken', signature: 'sig' },
+      { type: 'text', text: 'Ik haal je bench op.' },
+      { type: 'tool_use', id: 'tu1', name: 'haal_krachtoefening', input: { oefening: 'Bench' }, extra: 'weg' },
+    ] },
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu1', content: '{"sessies":[{"kg":82.5,"reps":6,"rpe":9}]}' }] },
+  ];
+
+  test('traceForStorage houdt tool_use en tool_result, laat thinking weg', () => {
+    const t = traceForStorage(trace);
+    assert.equal(t.length, 2);
+    assert.deepStrictEqual(t[0].content.map(b => b.type), ['text', 'tool_use']);
+    assert.deepStrictEqual(t[0].content[1], { type: 'tool_use', id: 'tu1', name: 'haal_krachtoefening', input: { oefening: 'Bench' } });
+    assert.equal(t[1].content[0].tool_use_id, 'tu1');
+    assert.equal(traceForStorage([]), null);
+    assert.equal(traceForStorage(null), null);
+    // eindigt een trace op een assistent zonder resultaat, dan valt die weg
+    assert.equal(traceForStorage([trace[0]]), null);
+  });
+
+  test('historyToMessages speelt de tooltrace terug vóór het antwoord', () => {
+    const msgs = historyToMessages([
+      { role: 'user', content: 'Hoe gaat bench?' },
+      { role: 'assistant', content: 'Je zit op [[82,5 kg × 6]].', tool_trace: traceForStorage(trace) },
+      { role: 'user', content: 'ok' },
+    ]);
+    assert.deepStrictEqual(msgs.map(m => m.role), ['user', 'assistant', 'user', 'assistant', 'user']);
+    assert.equal(msgs[1].content.find(b => b.type === 'tool_use').id, 'tu1');
+    assert.equal(msgs[2].content[0].type, 'tool_result');
+    assert.equal(msgs[2].content[0].tool_use_id, 'tu1');
+    assert.equal(msgs[3].content, 'Je zit op [[82,5 kg × 6]].');
+    assert.equal(msgs[4].content, 'ok');
+    assert.ok(!JSON.stringify(msgs).includes('thinking'));
+  });
+
+  test('alleen de laatste coachantwoorden krijgen hun trace; nooit beginnen met een tool_result', () => {
+    const rows = [];
+    for (let i = 0; i < TRACE_TURNS + 2; i++) {
+      rows.push({ role: 'user', content: 'vraag ' + i });
+      rows.push({ role: 'assistant', content: 'antwoord ' + i, tool_trace: traceForStorage(trace) });
+    }
+    const msgs = historyToMessages(rows, 100);
+    assert.equal(msgs.filter(m => Array.isArray(m.content) && m.content[0].type === 'tool_result').length, TRACE_TURNS);
+    // afgekapte geschiedenis die midden in een trace zou beginnen
+    const cut = historyToMessages([{ role: 'assistant', content: 'x', tool_trace: traceForStorage(trace) }, { role: 'user', content: 'en nu?' }]);
+    assert.equal(cut.length, 1);
+    assert.equal(cut[0].content, 'en nu?');
+  });
+
+  test('verifyChatReply: getallen uit context, toolresultaat of voorstel blijven, verzonnen getal valt weg', () => {
+    const system = 'Duur: ATL 61 · CTL 58 · TSB -14';
+    const messages = historyToMessages([{ role: 'user', content: 'Ik heb maar 45 minuten' }]);
+    const text = 'Je vorm staat op [[TSB -14]] en je bench op [[82,5 kg × 6]]. Ik kort de rit in naar 50 min. Je FTP is [[301 W]].';
+    const r = verifyChatReply(text, [system, messages, trace, { wijzigingen: [{ duur_min: 50 }] }]);
+    assert.deepStrictEqual(r.dropped, ['Je FTP is [[301 W]].']);
+    assert.ok(r.text.includes('[[82,5 kg × 6]]'));
+    assert.ok(r.text.includes('50 min'));
+    // los getal buiten [[ ]] wordt ook getoetst
+    assert.equal(verifyChatReply('Doe 7 sets.', [system]).dropped.length, 1);
+    assert.equal(verifyChatReply('Je zat op 45 minuten.', [messages]).dropped.length, 0);
+    // zonder weggevallen zinnen blijft de tekst inclusief alinea's ongewijzigd
+    assert.equal(verifyChatReply('Goed.\n\nRust morgen.', []).text, 'Goed.\n\nRust morgen.');
+  });
+
+  test('systeemprompt: voorbeelden, geen meta-praat, geen ongevraagde sets', () => {
+    const g = chatGuide('Pieter');
+    assert.ok(g.includes(CHAT_EXAMPLES));
+    assert.equal((CHAT_EXAMPLES.match(/^Atleet:/gm) || []).length, 5);
+    assert.ok(/zeg nooit dat je iets opzoekt/.test(g));
+    assert.ok(/Herhaal niets/.test(g));
+    assert.ok(!/ook als de atleet er niet om vroeg/.test(g));
+    assert.ok(!g.includes('—'));
+  });
+});

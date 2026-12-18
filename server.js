@@ -3132,19 +3132,7 @@ function buildCoachChatSystem(ctx, topic, topicFacts, athlete) {
   const strengthCore = coachTools.strengthCore(ctx.hevyWorkouts || [], today);
   const sleepCore = coachTools.sleepCore(ctx.sleep || {}, state.sleepMetrics, today);
 
-  return `Je bent de vaste personal trainer van ${athlete?.firstname || 'Pieter'}, een time-crunched hybride atleet (fietsen, hardlopen, kracht) in een cut. Je kent de atleet en de data. Je schrijft zoals een goede trainer in een berichtje: warm maar direct, in je-vorm, Nederlands.
-
-HOE JE ANTWOORDT
-- Kort: twee tot vijf zinnen. Begin met het antwoord of je oordeel, daarna in één zin het waarom (mechanisme). Geen opsommingen, kopjes, markdown of emoji.
-- Gebruik alleen getallen uit de context hieronder of uit toolresultaten; zet ze tussen [[ en ]], bijv. [[TSB −14]]. Reken of schat niets zelf (geen TSS, watt, zones, CTL, gemiddelden, e1RM, tonnage of trends). Staat iets niet in de context en kun je het niet ophalen, zeg dat eerlijk.
-- Mis je subjectieve informatie die je antwoord verandert (hoe voelden de benen, slaap, pijn, tijd), stel dan precies één gerichte vraag terug in plaats van te gokken.
-- Meldt de atleet pijn of een blessure: neem het serieus, vraag waar en hoe erg, en verwijs bij scherpe of aanhoudende pijn naar een fysiotherapeut of arts.
-- Raakt de vraag of situatie het schema (minder tijd, moe, ziek, pijn, een sessie zwaarder of lichter), stel dan een concrete wijziging voor met de tool ${coachChat.PROPOSAL_TOOL.name} en zeg in je tekst kort wat je voorstelt; de atleet beslist zelf met Toepassen of Niet doen. Doe niet alsof iets al is aangepast.
-- Kies alleen uit de acties van de tool: verplaatsen, inkorten, intensiteit_verlagen, schrappen, beschikbaarheid. Verwijs naar sessies met datum en het nummer tussen [ ] uit het weekplan. Plan niets zwaarders dan het fietsplafond na een beendag en zet kracht vóór duur op dezelfde dag.
-- ATL, CTL en TSB gaan alleen over duurtraining; kracht beoordeel je apart.
-- Je kunt zelf data ophalen met haal_krachtoefening, haal_activiteiten, haal_slaap en haal_voeding. Bestaat de data, haal hem dan op in plaats van de atleet ernaar te vragen. Vraag alleen naar wat niet gemeten wordt (gevoel, pijn, tijd, plannen).
-- Noem bij een krachtvraag de concrete sets uit KRACHT (gewicht × reps @ RPE) als dat je antwoord onderbouwt, ook als de atleet er niet om vroeg. Een RPE van null betekent: niet gelogd.
-- Begint een bericht met [Citaat uit ...], dan reageert de atleet op die tekst uit de app. Ga in op wat de atleet erover vraagt. Getallen in het citaat komen uit de engine of het rapport: neem ze over zoals ze er staan en reken ze niet opnieuw uit.
+  return `${coachChat.chatGuide(athlete?.firstname)}
 
 WETENSCHAPPELIJK KADER (canon: docs/PeakForm_Trainingstheorie.md)
 Banister: TSB = CTL − ATL. ACWR optimaal 0,8–1,3 (Gabbett 2016), boven 1,5 verhoogd blessurerisico. Monotony boven 2,0 = te weinig variatie (Foster 1998). Gepolariseerd ~80% laag (Seiler 2010). Concurrent training: duurvolume is de sterkste interferentiebron (Wilson 2012), kracht vóór duur met minimaal 6 uur herstel. Cut: eiwit 2,3–3,1 g/kg (Helms 2014).
@@ -3233,19 +3221,19 @@ app.post('/api/coach/chat', async (req, res) => {
     const ctx = await loadCoachContext();
     const { topic, facts } = coachTopicFor(ctx, req.body?.activityId);
     const quote = coachChat.normalizeQuote(req.body?.quote);
-    const history = await getCoachMessages(ctx.user.id, { limit: 20 });
+    const history = await getCoachMessages(ctx.user.id, { limit: 20, withTrace: true });
     const userMsg = await insertCoachMessage(ctx.user.id, {
       role: 'user', content: message, activity_id: topic?.id ?? null, activity_label: topic?.label ?? null, quote,
     });
     const messages = coachChat.historyToMessages([...history, userMsg], 21);
-      const system = buildCoachChatSystem(ctx, topic, facts, req.body?.athlete);
+    const system = buildCoachChatSystem(ctx, topic, facts, req.body?.athlete);
     const tools = [coachChat.PROPOSAL_TOOL, ...coachTools.READ_TOOLS];
     // Tool-loop (M6f): alleen-lezen tools lezen uit de DB-context, nooit uit de Hevy-API.
-    const { text, toolInput, calls } = await coachTools.runToolLoop({
+    const { text, toolInput, calls, trace } = await coachTools.runToolLoop({
       messages, proposalToolName: coachChat.PROPOSAL_TOOL.name,
       data: coachToolData(ctx),
       callModel: async (convo, { final }) => (await axios.post('https://api.anthropic.com/v1/messages', {
-        model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 1200,
+        model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 500,
         system, tools, ...(final ? { tool_choice: { type: 'none' } } : {}),
         messages: convo,
       }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } })).data,
@@ -3254,10 +3242,15 @@ app.post('/api/coach/chat', async (req, res) => {
     let proposal = null, rejected = [];
     if (toolInput) ({ proposal, rejected } = coachChat.validateProposal(toolInput, { weekPlan: ctx.weekPlan, todayISO: ctx.today }));
     if (rejected.length) console.warn('coach chat: voorstel deels afgewezen', JSON.stringify(rejected));
-    let content = text;
+    // Cijfercontrole zoals bij de AI-blokken: elk getal moet uit de engine-context,
+    // het gesprek (incl. toolresultaten van nu en eerder) of het voorstel komen.
+    const checked = coachChat.verifyChatReply(text, [system.replace(coachChat.CHAT_EXAMPLES, ''), messages, trace, toolInput]);
+    if (checked.dropped.length) console.warn(`coach chat: ${checked.dropped.length} zin(nen) weggelaten wegens onbekende getallen`, JSON.stringify(checked.dropped));
+    let content = checked.text;
+    if (!content && text) content = 'Daar wil ik je geen verkeerd getal op geven. Kun je je vraag iets specifieker stellen?';
     if (!content) content = proposal ? 'Dit stel ik voor:' : 'Daar heb ik geen goed antwoord op. Kun je je vraag anders stellen?';
     if (toolInput && !proposal) content += (content ? '\n\n' : '') + 'Mijn voorstel paste niet op je huidige weekplan, dus ik laat je schema zoals het is.';
-    const coachMsg = await insertCoachMessage(ctx.user.id, { role: 'assistant', content, proposal });
+    const coachMsg = await insertCoachMessage(ctx.user.id, { role: 'assistant', content, proposal, tool_trace: coachChat.traceForStorage(trace) });
     res.json({ messages: [userMsg, coachMsg], rejected });
   } catch (err) {
     console.error('coach chat error:', err.response?.data || err.message);

@@ -347,6 +347,9 @@ async function initSchema() {
     -- "Reageer op coach": tekst die de atleet op een pagina selecteerde, als
     -- { text, source }. Losse context bij het bericht, geen berekende waarde.
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS quote JSONB;
+    -- Tool-rondes van een coachantwoord (tool_use + tool_result, zonder
+    -- thinking), zodat een volgende beurt ziet waar de getallen vandaan kwamen.
+    ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS tool_trace JSONB;
   `);
 }
 
@@ -1344,18 +1347,20 @@ function mapCoachMessage(r) {
     activity_label: r.activity_label || null,
     proposal: r.proposal || null,
     quote: r.quote || null,
+    ...(r.tool_trace !== undefined ? { tool_trace: r.tool_trace || null } : {}),
     created_at: r.created_at,
   };
 }
 const COACH_MSG_COLS = 'id, role, content, activity_id, activity_label, proposal, quote, created_at';
 
 // De laatste `limit` berichten, oudste eerst; met since alleen vanaf dat tijdstip.
-async function getCoachMessages(userId, { since = null, limit = 60 } = {}) {
+// withTrace: ook de bewaarde tool-rondes (alleen voor de modelaanroep, niet voor de frontend).
+async function getCoachMessages(userId, { since = null, limit = 60, withTrace = false } = {}) {
   const params = [userId, Math.min(200, Math.max(1, limit))];
   let where = 'user_id = $1';
   if (since) { params.push(since); where += ' AND created_at >= $3'; }
   const { rows } = await query(
-    `SELECT * FROM (SELECT ${COACH_MSG_COLS} FROM coach_messages WHERE ${where}
+    `SELECT * FROM (SELECT ${COACH_MSG_COLS}${withTrace ? ', tool_trace' : ''} FROM coach_messages WHERE ${where}
        ORDER BY created_at DESC, id DESC LIMIT $2) t ORDER BY created_at ASC, id ASC`,
     params
   );
@@ -1364,9 +1369,9 @@ async function getCoachMessages(userId, { since = null, limit = 60 } = {}) {
 
 async function insertCoachMessage(userId, m) {
   const { rows } = await query(
-    `INSERT INTO coach_messages (user_id, role, content, activity_id, activity_label, proposal, quote)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${COACH_MSG_COLS}`,
-    [userId, m.role, m.content, m.activity_id ?? null, m.activity_label ?? null, m.proposal ? JSON.stringify(m.proposal) : null, m.quote ? JSON.stringify(m.quote) : null]
+    `INSERT INTO coach_messages (user_id, role, content, activity_id, activity_label, proposal, quote, tool_trace)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${COACH_MSG_COLS}`,
+    [userId, m.role, m.content, m.activity_id ?? null, m.activity_label ?? null, m.proposal ? JSON.stringify(m.proposal) : null, m.quote ? JSON.stringify(m.quote) : null, m.tool_trace ? JSON.stringify(m.tool_trace) : null]
   );
   return mapCoachMessage(rows[0]);
 }

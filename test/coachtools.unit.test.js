@@ -103,6 +103,9 @@ describe('runToolLoop', () => {
     const result = seen[1].convo[2].content[0];
     assert.equal(result.tool_use_id, 't1');
     assert.equal(JSON.parse(result.content).sessies.length, 12);
+    // trace: de tool-ronde van deze beurt om te bewaren en terug te spelen
+    assert.deepStrictEqual(r.trace.map(m => m.role), ['assistant', 'user']);
+    assert.equal(r.trace[1].content[0].tool_use_id, 't1');
   });
   test('voorstel-tool sluit de loop af', async () => {
     const r = await runToolLoop({ messages: [], data, proposalToolName: 'stel_schemawijziging_voor',
