@@ -34,7 +34,11 @@ describe('regressie: doelen zonder profielvelden', () => {
       computeMacrocycle({ eventDate: '2027-04-18', nowMs: NOW, ctl, weeklyHours: h, goalType: 'event', masters: ctl === 90 }),
       computeMacrocycle({ nowMs: NOW, ctl, weeklyHours: h }),
       computeMacrocycle({ events: ev, nowMs: NOW, ctl, weeklyHours: h, goalType: 'ftp' }));
-    const hash = crypto.createHash('sha256').update(JSON.stringify(out)).digest('hex');
+    // CAN01-fix 2 voegt per rij discipline toe; zonder dat veld moet alles
+    // bit-gelijk blijven, en in deze fietsscenario's is het altijd fiets.
+    out.forEach(m => m.rows.forEach(r => assert.strictEqual(r.discipline, 'cycling')));
+    const hash = crypto.createHash('sha256')
+      .update(JSON.stringify(out, (k, v) => (k === 'discipline' ? undefined : v))).digest('hex');
     assert.strictEqual(hash, '7728233508bbfc442267302fadb38f89d5756b0f8c6b0b0d3efd8e7c6e91f528');
   });
 

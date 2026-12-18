@@ -1406,6 +1406,15 @@ const LEVEL_MIN_HISTORY_DAYS = 84;
 // Canon sectie 217: voor een beginner is de verdeling ondergeschikt aan
 // consistentie en geleidelijke volumeopbouw.
 
+// Lengte van de PMC-historie in dagen. computeLoadMetrics levert history als
+// object { datum: {...} }; een array telt ook. Zonder historie null, zodat
+// deriveLevel dan alleen op CTL beslist (zelfde gedrag als zonder gegevens).
+function historyDaysOf(history) {
+  if (Array.isArray(history)) return history.length;
+  if (history && typeof history === 'object') return Object.keys(history).length;
+  return null;
+}
+
 function deriveLevel({ ctl, historyDays = null }, discipline = 'cycling') {
   if (historyDays !== null && historyDays < LEVEL_MIN_HISTORY_DAYS) return 'novice';
   const b = LEVEL_CTL_BOUNDS[discipline] || LEVEL_CTL_BOUNDS.cycling;
@@ -1953,7 +1962,7 @@ function hoursTSSCap(weeklyHours, distribution) {
 // in de tijd altijd 1, 2, 3, herstel.
 function computeMacrocycle(input) {
   const {
-    eventDate = null, nowMs = Date.now(), ctl = 0, historyDays = null,
+    eventDate = null, nowMs = Date.now(), ctl = 0, historyDays = null, runningCtl = null,
     weeklyHours = null, masters = false, goalType = 'base', lastEventDate = null,
     events: eventsIn = [], params: paramsIn = {},
   } = input || {};
@@ -2019,14 +2028,24 @@ function computeMacrocycle(input) {
     const weekEvents = events.filter(e => e.date >= weekStart && e.date <= weekEnd);
     const hasB = weekEvents.some(e => e.priority === 'B');
 
-    const level = deriveLevel({ ctl: ctlProj, historyDays }, 'cycling');
-    const prof = selectPeriodizationProfile(
-      { weeklyHours: weeklyHours || 0, level, discipline: 'cycling', phase }, params);
     // EP3: eventprofiel van het anker-A-doel, alleen als het doeltype 'event'
     // is (een expliciete modus zoals ftp wint). Zonder profielvelden null en
     // blijft de rij exact zoals voorheen.
     const anchorEvent = anchorDate && goalType === 'event'
       ? events.find(e => e.priority === 'A' && e.date === anchorDate) : null;
+    // Niveau en verdelingsmodel in de discipline van het anker-A-doel: lopen
+    // bij een loopdoel, anders fiets. Het loopniveau gebruikt de loop-CTL
+    // tegen de loopgrenzen van LEVEL_CTL_BOUNDS, meegeschaald met de
+    // geprojecteerde duur-CTL (aandeel lopen blijft gelijk). Zonder loop-CTL
+    // is het loopniveau onbekend: dan blijft het niveau de duur-CTL tegen de
+    // fietsgrenzen (het oude gedrag), want de duur-CTL tegen de lagere
+    // loopgrenzen zou het niveau overschatten.
+    const discipline = anchorEvent && anchorEvent.sport === 'running' ? 'running' : 'cycling';
+    const level = discipline === 'running' && typeof runningCtl === 'number'
+      ? deriveLevel({ ctl: ctl > 0 ? runningCtl * ctlProj / ctl : runningCtl, historyDays }, 'running')
+      : deriveLevel({ ctl: ctlProj, historyDays }, 'cycling');
+    const prof = selectPeriodizationProfile(
+      { weeklyHours: weeklyHours || 0, level, discipline, phase }, params);
     const derived = deriveEventProfile(anchorEvent);
     const evProfile = derived ? EVENT_PROFILES[derived.key] : null;
     const distribution = weekDistribution(prof.distributionModel, phase, goalType, isDeload,
@@ -2077,6 +2096,7 @@ function computeMacrocycle(input) {
       distribution,
       time_budget: prof.timeBudget,
       level,
+      discipline,
       rationale: prof.rationale,
       ...(derived ? { event_profile: eventProfileForWeek(derived, phase, isDeload, prof.timeBudget) } : {}),
     });
@@ -2420,7 +2440,8 @@ function computeTrainingPlan(data, state) {
   const masters = !!params.masters || (settings.age || 0) >= 50;
   const macro = computeMacrocycle({
     events,
-    nowMs, ctl, historyDays: metrics.history?.length ?? null,
+    nowMs, ctl, historyDays: historyDaysOf(metrics.history),
+    runningCtl: typeof state?.runningCtl === 'number' ? state.runningCtl : null,
     weeklyHours, masters, goalType, params,
   });
   const now = macro.rows[0];
@@ -3140,7 +3161,10 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
     nutritionSummary: nutrition7d,
     sleepMetrics,
     aerobicEfficiencyTrend: computeAerobicEfficiencyTrend(activities, settings),
-    trainingPlan: computeTrainingPlan(data, { metrics: enduranceMetrics, currentWeight, settings, nowMs })
+    trainingPlan: computeTrainingPlan(data, {
+      metrics: enduranceMetrics, currentWeight, settings, nowMs,
+      runningCtl: computeLoadMetrics(runningDailyETL).ctl,
+    })
   };
 }
 
@@ -5010,7 +5034,7 @@ module.exports = {
   normalizeGoalEvents, validateEventProfile, deriveEventProfile, eventProfileForWeek, eventWorkForWeek, EVENT_PROFILES, EVENT_PROFILE_BOUNDS, EVENT_PROFILE_FIELDS, EVENT_PROFILE_PRESETS, EVENT_PROFILE_SURFACES, EVENT_EFFORT_PATTERNS, eventDayConstraintForDate, mergeDayConstraint, goalEventWarnings,
   goalEventsFrom, effectiveGoals,
   ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
-  deriveLevel, clampProfileParams, selectPeriodizationProfile, deriveMode,
+  deriveLevel, historyDaysOf, clampProfileParams, selectPeriodizationProfile, deriveMode,
   PLAN_ORIGIN_MONDAY, ROLLING_BLOCK_WEEKS,
   computeFullState,
   isUnreliablePower,
