@@ -15,7 +15,7 @@ const { activityLoads, strengthRows } = require('./activityFeed');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan } = require('./planOverview');
@@ -3168,7 +3168,7 @@ Aanpassingen van de engine deze week: ${adj.length ? adj.map(a => `${a.date} ${a
 
 WEEKRAPPORT DAT DE ATLEET AL HEEFT GELEZEN
 ${report ? report.prioriteit + '\n' + report.secties.map(x => x.titel + ': ' + x.samenvatting).join('\n') : 'Nog geen rapport.'}
-${memories.length ? '\n' + coachMemory.memoryForPrompt(memories) + '\n' : ''}${topic ? `
+${coachMemory.activeMemories(memories, today).length ? '\n' + coachMemory.memoryForPrompt(memories, today) + '\n' : ''}${topic ? `
 ONDERWERP VAN HET GESPREK: ${topic.label}
 Berekende waarden van deze activiteit: ${JSON.stringify(topicFacts?.facts || {})}
 ${topicFacts?.analysis ? 'Eerdere korte analyse op de activiteitpagina: ' + topicFacts.analysis : ''}
@@ -3333,7 +3333,8 @@ app.post('/api/coach/chat/:id/memory', async (req, res) => {
     const convo = msg.conversation_id ? await getCoachMessages(user.id, { conversationId: msg.conversation_id, limit: 200 }) : [];
     const idx = convo.findIndex(m => m.id === id);
     const userMsg = idx > 0 ? [...convo.slice(0, idx)].reverse().find(m => m.role === 'user') : null;
-    const memories = await listCoachMemory(user.id);
+    // Verlopen punten (M6k) doen niet mee: niet in de extractie, niet bijwerken.
+    const memories = coachMemory.activeMemories(await listCoachMemory(user.id), getISOWeekBounds().today);
     const raw = await extractCoachMemory({ memories, userText: userMsg?.content || '', coachText: msg.content });
     const { ops, rejected } = coachMemory.validateOps(raw, memories);
     if (rejected.length) console.warn('coach geheugen: operaties geweigerd', JSON.stringify(rejected));
@@ -3345,24 +3346,80 @@ app.post('/api/coach/chat/:id/memory', async (req, res) => {
   }
 });
 
+// Geldige koppeldoelen (M6k) uit de database: Hevy-oefeningen, actieve
+// doelen, gesprekken en de punten zelf; vaste lijsten komen uit coachMemory.
+async function coachMemoryLinkTargets(userId, memories) {
+  const [templatesById, goalEvents, conversations] = await Promise.all([
+    getExerciseTemplates(userId), getGoalEvents(userId), listCoachConversations(userId, { limit: 500 }),
+  ]);
+  return coachMemory.linkTargets({ templatesById, goalEvents, conversations, memories });
+}
+
+// Lijst voor de frontend: koppelingen met label, verlopen punten gemarkeerd.
+function presentCoachMemory(memories, targets, todayISO) {
+  return memories.map(m => ({
+    ...m,
+    expired: coachMemory.isExpired(m, todayISO),
+    links: (m.links || []).map(l => ({ ...l, label: targets[l.kind]?.get(l.target) ?? null })),
+  }));
+}
+
 // De lijst "Wat de coach onthoudt": lezen, aanpassen, verwijderen.
 app.get('/api/coach/memory', async (req, res) => {
   try {
     const user = await getDefaultUser();
-    res.json({ memory: await listCoachMemory(user.id), categories: coachMemory.CATEGORIES });
+    const memories = await listCoachMemory(user.id);
+    const targets = await coachMemoryLinkTargets(user.id, memories);
+    res.json({ memory: presentCoachMemory(memories, targets, getISOWeekBounds().today), categories: coachMemory.CATEGORIES, link_kinds: coachMemory.LINK_KINDS });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Alle geldige koppeldoelen per soort, als [{ target, label }].
+app.get('/api/coach/memory/targets', async (req, res) => {
+  try {
+    const user = await getDefaultUser();
+    const targets = await coachMemoryLinkTargets(user.id, await listCoachMemory(user.id));
+    res.json({ targets: Object.fromEntries(Object.entries(targets).map(([k, map]) => [k, [...map].map(([target, label]) => ({ target, label }))])) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Feit en categorie (samen) en/of vervaldatum (M6k: expires_at, null wist).
 app.patch('/api/coach/memory/:id', async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
-    const v = coachMemory.validateFact(req.body?.fact, req.body?.category);
-    if (v.error) return res.status(400).json({ error: v.error });
+    const body = req.body || {};
+    const hasFact = body.fact !== undefined || body.category !== undefined;
+    const hasExpiry = Object.prototype.hasOwnProperty.call(body, 'expires_at');
+    if (!hasFact && !hasExpiry) return res.status(400).json({ error: 'niets om aan te passen' });
+    const v = hasFact ? coachMemory.validateFact(body.fact, body.category) : null;
+    if (v?.error) return res.status(400).json({ error: v.error });
+    const e = hasExpiry ? coachMemory.validateExpiry(body.expires_at, getISOWeekBounds().today) : null;
+    if (e?.error) return res.status(400).json({ error: e.error });
     const user = await getDefaultUser();
-    const row = await updateCoachMemory(user.id, id, { fact: v.fact, category: v.category });
+    let row = null;
+    if (v) row = await updateCoachMemory(user.id, id, { fact: v.fact, category: v.category });
+    if (e && (!v || row)) row = await setCoachMemoryExpiry(user.id, id, e.expires_at);
     if (!row) return res.status(404).json({ error: 'feit niet gevonden' });
     res.json({ fact: row });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Koppelingen van één punt vervangen (M6k). Body { links: [{ kind, target }] };
+// elk doel moet bestaan, anders 400 en blijft alles zoals het was.
+app.put('/api/coach/memory/:id/links', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
+    const user = await getDefaultUser();
+    const memories = await listCoachMemory(user.id);
+    if (!memories.some(m => m.id === id)) return res.status(404).json({ error: 'feit niet gevonden' });
+    const targets = await coachMemoryLinkTargets(user.id, memories);
+    const v = coachMemory.validateLinks(req.body?.links, targets, id);
+    if (v.error) return res.status(400).json({ error: v.error });
+    const saved = await setCoachMemoryLinks(user.id, id, v.links);
+    if (!saved) return res.status(404).json({ error: 'feit niet gevonden' });
+    res.json({ links: saved.map(l => ({ ...l, label: targets[l.kind]?.get(l.target) ?? null })) });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
