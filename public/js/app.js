@@ -3440,6 +3440,7 @@ function renderCoachMemory() {
   }
   if (_coMem.error) html += '<p class="co-err" role="alert">' + _plEsc(_coMem.error) + '</p>';
   box.innerHTML = html;
+  if (currentTab === 'geheugen') renderMemoryPage();
 }
 
 function editCoachMemory(id) {
@@ -3478,6 +3479,366 @@ async function deleteCoachMemory(id) {
     _coMem.busy = null;
     renderCoachMemory();
   }
+}
+
+// ── Coach › Geheugen (M6m) ──────────────────────────────────────────────────
+// Subpagina met links de kaart (overzicht en filter) en rechts de volledige
+// lijst; het geselecteerde punt staat onder de kaart en is daar te bewerken:
+// tekst en soort, koppelingen (PUT /links, server toetst tegen vaste lijsten),
+// vervaldatum, vergeten. Deelt _coMem met de rail op de Coach-tab.
+const GH_KIND_LABEL = { oefening: 'Oefening', spiergroep: 'Spiergroep', sessietype: 'Sessietype', sport: 'Sport', weekdag: 'Weekdag', doel: 'Doel', gesprek: 'Gesprek', punt: 'Ander punt' };
+let _gh = { targets: null, sel: null, filter: null, editing: false, confirmDel: false, addKind: 'oefening', busy: false, error: null, loading: false };
+
+function openCoachMemoryPage() { showTab('geheugen'); window.scrollTo(0, 0); }
+
+function _ghDate(iso) {
+  if (!iso) return '';
+  const d = new Date(String(iso).length <= 10 ? iso + 'T12:00:00' : iso);
+  return isNaN(d) ? '' : d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }).replace('.', '');
+}
+function _ghTodayISO() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function _ghConvLabel(id) {
+  const hit = (_gh.targets?.gesprek || []).find(t => String(t.target) === String(id));
+  return hit ? hit.label : 'Gesprek ' + id;
+}
+function _ghItem(id) { return (_coMem.items || []).find(f => f.id === id) || null; }
+
+async function renderMemoryPage(reload) {
+  if (reload && !_gh.loading) {
+    _gh.loading = true;
+    const [, t] = await Promise.all([
+      loadCoachMemory(),
+      api('/api/coach/memory/targets').catch(e => { _gh.error = e.message; return null; }),
+    ]);
+    if (t && t.targets) _gh.targets = t.targets;
+    _gh.loading = false;
+  }
+  const items = _coMem.items;
+  if (!document.getElementById('ghTitle')) return;
+  if (items === null) return;
+  if (_gh.sel?.type === 'pt' && !_ghItem(_gh.sel.id)) _gh.sel = null;
+  _ghRenderHead(items);
+  _ghRenderMap(items);
+  _ghRenderDetail();
+  _ghRenderList(items);
+}
+
+function _ghRenderHead(items) {
+  const n = items.length;
+  const exp = items.filter(f => f.expired).length;
+  const linked = items.filter(f => (f.links || []).length).length;
+  const injuries = items.filter(f => f.category === 'blessure' && !f.expired).length;
+  let heavy, light;
+  if (!n) {
+    heavy = 'De coach onthoudt nog niets';
+    light = 'Vertel hem in het gesprek over blessures, voorkeuren of afspraken; hier zie en beheer je wat hij onthoudt.';
+  } else {
+    heavy = n + (n === 1 ? ' ding dat de coach onthoudt' : ' dingen die de coach onthoudt');
+    if (exp) light = exp === 1 ? 'Eén is verlopen en telt niet meer mee.' : exp + ' zijn verlopen en tellen niet meer mee.';
+    else if (injuries) light = injuries === 1 ? 'Eén blessurepunt, dat hij meeneemt bij elke sessie die eraan gekoppeld is.' : injuries + ' blessurepunten, die hij meeneemt bij de sessies die eraan gekoppeld zijn.';
+    else if (linked) light = linked + ' gekoppeld aan oefeningen, sessies of doelen.';
+    else light = 'Nog niets gekoppeld aan oefeningen of sessies.';
+  }
+  document.getElementById('ghTitle').innerHTML = _plEsc(heavy) + '. <span class="pf-verdict__light">' + _plEsc(light) + '</span>';
+  const chips = [];
+  if (exp) chips.push('<span class="pf-chip pf-chip--warn">' + exp + ' verlopen</span>');
+  const dated = items.filter(f => f.expires_at && !f.expired).length;
+  if (dated) chips.push('<span class="pf-chip">' + dated + ' met vervaldatum</span>');
+  if (n) chips.push('<span class="pf-chip">' + linked + ' van ' + n + ' gekoppeld</span>');
+  document.getElementById('ghChips').innerHTML = chips.join('');
+}
+
+// Welke kaartknopen horen bij de huidige selectie (voor oplichten en dimmen).
+function _ghFocus(items, lay) {
+  const sel = _gh.sel;
+  if (!sel) return null;
+  const on = new Set();
+  if (sel.type === 'cat') {
+    on.add('cat:' + sel.key);
+    items.filter(f => f.category === sel.key).forEach(f => on.add('pt:' + f.id));
+  } else if (sel.type === 'tg') {
+    on.add('tg:' + sel.key);
+    const t = lay.targets.find(x => x.key === sel.key);
+    (t ? t.ids : []).forEach(id => on.add('pt:' + id));
+  } else if (sel.type === 'pt') {
+    on.add('pt:' + sel.id);
+    for (const e of lay.edges) {
+      if (e.from === 'pt:' + sel.id) on.add(e.to);
+      if (e.to === 'pt:' + sel.id) on.add(e.from);
+    }
+  }
+  return on;
+}
+
+function _ghRenderMap(items) {
+  const svg = document.getElementById('ghMap');
+  const narrow = (svg.parentElement?.clientWidth || 800) < 560;
+  const lay = PFMemoryMap.layout(items, { size: narrow ? 'narrow' : 'wide', categories: _coMem.categories, catLabel: k => CO_MEM_LABEL[k] || k, convLabel: _ghConvLabel });
+  svg.setAttribute('viewBox', '0 0 ' + lay.W + ' ' + lay.H);
+  svg.classList.toggle('is-narrow', narrow);
+  const pos = new Map();
+  lay.cats.forEach(c => pos.set('cat:' + c.key, c));
+  lay.points.forEach(p => pos.set('pt:' + p.id, p));
+  lay.targets.forEach(t => pos.set('tg:' + t.key, t));
+  const on = _ghFocus(items, lay);
+  const st = id => on ? (on.has(id) ? ' is-on' : ' is-dim') : '';
+  let edges = '', nodes = '';
+  for (const e of lay.edges) {
+    const a = pos.get(e.from), b = pos.get(e.to);
+    if (!a || !b) continue;
+    const hot = on && on.has(e.from) && on.has(e.to) && (_gh.sel.type !== 'pt' || e.from === 'pt:' + _gh.sel.id || e.to === 'pt:' + _gh.sel.id || e.type === 'cat');
+    const cls = 'gh-e gh-e--' + e.type + (on ? (hot ? ' is-on' : ' is-dim') : '');
+    if (e.type === 'punt') {
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - 30;
+      edges += '<path class="' + cls + '" d="M' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) + ' Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + b.x.toFixed(1) + ' ' + b.y.toFixed(1) + '"/>';
+    } else {
+      edges += '<line class="' + cls + '" x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '"/>';
+    }
+  }
+  for (const t of lay.targets) {
+    const id = 'tg:' + t.key;
+    const kind = GH_KIND_LABEL[t.kind] || t.kind;
+    nodes += '<g class="gh-n gh-n-tg gh-n-tg--' + (t.kind === 'gesprek' ? 'conv' : 'link') + st(id) + '" tabindex="0" role="button" data-sel="' + _plEsc(id) + '" aria-pressed="' + (_gh.sel?.type === 'tg' && _gh.sel.key === t.key) + '" aria-label="' + _plEsc(kind + ': ' + t.label + ', ' + t.count + (t.count === 1 ? ' punt' : ' punten')) + '">' +
+      '<title>' + _plEsc(kind + ': ' + t.label) + '</title>' +
+      '<rect x="' + (t.x - t.w / 2).toFixed(1) + '" y="' + (t.y - 13).toFixed(1) + '" width="' + t.w + '" height="26" rx="13"/>' +
+      '<text x="' + t.x.toFixed(1) + '" y="' + (t.y + 4).toFixed(1) + '" text-anchor="middle">' + _plEsc(t.short) + '</text></g>';
+  }
+  for (const c of lay.cats) {
+    const id = 'cat:' + c.key;
+    nodes += '<g class="gh-n gh-n-cat' + (c.count ? '' : ' is-empty') + st(id) + '" tabindex="0" role="button" data-sel="' + id + '" aria-pressed="' + (_gh.sel?.type === 'cat' && _gh.sel.key === c.key) + '" aria-label="' + _plEsc(c.label + ', ' + c.count + (c.count === 1 ? ' punt' : ' punten') + '; filter de lijst') + '">' +
+      '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="33"/>' +
+      '<text x="' + c.x.toFixed(1) + '" y="' + (c.y - 1).toFixed(1) + '" text-anchor="middle">' + _plEsc(c.label) + '</text>' +
+      '<text class="gh-n-cnt" x="' + c.x.toFixed(1) + '" y="' + (c.y + 13).toFixed(1) + '" text-anchor="middle">' + c.count + '</text></g>';
+  }
+  for (const p of lay.points) {
+    const id = 'pt:' + p.id;
+    const f = _ghItem(p.id);
+    nodes += '<g class="gh-n gh-n-pt' + (p.expired ? ' is-exp' : '') + st(id) + '" tabindex="0" role="button" data-sel="' + id + '" aria-pressed="' + (_gh.sel?.type === 'pt' && _gh.sel.id === p.id) + '" aria-label="' + _plEsc((f?.fact || '') + (p.expired ? ' (verlopen)' : '')) + '">' +
+      '<title>' + _plEsc((f?.fact || '') + (p.expired ? ' (verlopen)' : '')) + '</title>' +
+      '<circle class="gh-hit" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="14"/>' +
+      '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (_gh.sel?.type === 'pt' && _gh.sel.id === p.id ? 9 : 7) + '"/></g>';
+  }
+  svg.innerHTML = '<g class="gh-edges">' + edges + '</g>' + nodes;
+  const note = document.getElementById('ghMapNote');
+  note.textContent = lay.hidden ? 'Nog ' + lay.hidden + (lay.hidden === 1 ? ' koppeling staat' : ' koppelingen staan') + ' niet op de kaart om hem leesbaar te houden; je ziet ze bij het punt zelf.' : '';
+  note.classList.toggle('hidden', !lay.hidden);
+  if (!svg._ghBound) {
+    svg._ghBound = true;
+    new ResizeObserver(() => {
+      const n = (svg.parentElement?.clientWidth || 800) < 560;
+      if (n !== svg.classList.contains('is-narrow') && currentTab === 'geheugen') _ghRenderMap(_coMem.items || []);
+    }).observe(svg.parentElement);
+    const pick = el => {
+      const g = el.closest('[data-sel]');
+      if (!g) return;
+      const v = g.getAttribute('data-sel');
+      const kind = v.slice(0, v.indexOf(':')), key = v.slice(v.indexOf(':') + 1);
+      ghSelect(kind === 'pt' ? { type: 'pt', id: Number(key) } : { type: kind, key }, { focusMap: v });
+    };
+    svg.addEventListener('click', e => pick(e.target));
+    svg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e.target); } });
+  }
+}
+
+// Selecteren: categorie of koppeling filtert de lijst; een punt opent het in het detail.
+// Nogmaals klikken op hetzelfde heft de selectie op.
+function ghSelect(sel, opts = {}) {
+  const same = _gh.sel && sel && _gh.sel.type === sel.type && (sel.type === 'pt' ? _gh.sel.id === sel.id : _gh.sel.key === sel.key);
+  if (same && !opts.keep) sel = null;
+  _gh.sel = sel;
+  _gh.editing = false; _gh.confirmDel = false; _gh.error = null;
+  if (!sel) _gh.filter = null;
+  else if (sel.type !== 'pt') _gh.filter = sel;
+  renderMemoryPage();
+  if (opts.focusMap) document.querySelector('#ghMap [data-sel="' + CSS.escape(opts.focusMap) + '"]')?.focus();
+  if (opts.toDetail) {
+    const d = document.getElementById('ghDetail');
+    if (d && window.innerWidth < 1060) d.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    d?.focus({ preventScroll: true });
+  }
+}
+
+function _ghRenderDetail() {
+  const box = document.getElementById('ghDetail');
+  const f = _gh.sel?.type === 'pt' ? _ghItem(_gh.sel.id) : null;
+  if (!f) {
+    const n = (_coMem.items || []).length;
+    box.innerHTML = '<div class="pl-tile-h"><h2 class="pf-label" id="ghDetailH">Geselecteerd punt</h2></div>' +
+      '<p class="pl-note">' + (n ? 'Kies een punt in de kaart of de lijst om het te bewerken, te koppelen of een vervaldatum te geven.' : 'Zodra de coach iets onthoudt uit een gesprek, verschijnt het hier.') + '</p>';
+    return;
+  }
+  const cat = CO_MEM_LABEL[f.category] || f.category;
+  let html = '<div class="pl-tile-h"><h2 class="pf-label" id="ghDetailH">Geselecteerd punt · ' + _plEsc(cat) + '</h2>' +
+    (f.expired ? '<span class="pf-chip pf-chip--warn pf-chip--sm">Verlopen</span>' : '') + '</div>';
+  html += '<div class="gh-det">';
+  // Linkerkolom: tekst, bron, bewerken en vergeten
+  html += '<div class="gh-det-main">';
+  if (_gh.editing) {
+    const opts = _coMem.categories.map(c => '<option value="' + c + '"' + (c === f.category ? ' selected' : '') + '>' + _plEsc(CO_MEM_LABEL[c] || c) + '</option>').join('');
+    html += '<form class="gh-edit" onsubmit="ghSaveFact(event,' + f.id + ')">' +
+      '<label class="gh-lbl" for="ghFact">Wat de coach onthoudt</label>' +
+      '<textarea id="ghFact" rows="3" maxlength="200">' + _plEsc(f.fact) + '</textarea>' +
+      '<div class="gh-row"><label class="gh-lbl" for="ghCat">Soort</label><select id="ghCat">' + opts + '</select></div>' +
+      '<div class="gh-row"><button type="submit" class="pf-btn-soft pf-btn-soft--primary"' + (_gh.busy ? ' disabled' : '') + '>Opslaan</button>' +
+      '<button type="button" class="pf-btn-text" onclick="ghEdit(false)">Annuleren</button></div></form>';
+  } else {
+    html += '<p class="gh-fact' + (f.expired ? ' is-exp' : '') + '">' + _plEsc(f.fact) + '</p>';
+    const src = f.source_conversation_id != null ? ' uit <b>' + _plEsc(_ghConvLabel(f.source_conversation_id)) + '</b>' : '';
+    const upd = f.updated_at && _ghDate(f.updated_at) !== _ghDate(f.created_at) ? ' Bijgewerkt op ' + _ghDate(f.updated_at) + '.' : '';
+    html += '<p class="gh-meta">Onthouden op ' + _ghDate(f.created_at) + src + '.' + upd + '</p>';
+    html += '<div class="gh-row">';
+    html += '<button type="button" class="pf-btn-soft" onclick="ghEdit(true)">Bewerken</button>';
+    html += _gh.confirmDel
+      ? '<span class="gh-confirm" role="group" aria-label="Bevestig vergeten"><span>Echt vergeten? Dit kan niet terug.</span><button type="button" class="pf-btn-soft gh-btn-bad"' + (_gh.busy ? ' disabled' : '') + ' onclick="ghForget(' + f.id + ')">Ja, vergeten</button><button type="button" class="pf-btn-text" onclick="ghConfirmForget(false)">Nee</button></span>'
+      : '<button type="button" class="pf-btn-soft" onclick="ghConfirmForget(true)">Vergeten</button>';
+    html += '</div>';
+  }
+  html += '</div>';
+
+  // Rechterkolom: vervaldatum en koppelingen
+  html += '<div class="gh-det-side">';
+  html += '<h3 class="gh-h3">Vervaldatum</h3>';
+  let expTxt;
+  if (!f.expires_at) expTxt = 'Blijft staan tot je het zelf vergeet.';
+  else if (f.expired) expTxt = 'Verlopen op ' + _ghDate(f.expires_at) + '. De coach gebruikt dit punt niet meer; wis de datum of zet een nieuwe om het terug te halen.';
+  else expTxt = 'Geldt tot en met ' + _ghDate(f.expires_at) + ', daarna laat de coach het los.';
+  html += '<p class="gh-meta">' + expTxt + '</p>';
+  html += '<form class="gh-row" onsubmit="ghSaveExpiry(event,' + f.id + ')"><label class="sr-only" for="ghExp">Vervaldatum</label>' +
+    '<input type="date" id="ghExp" min="' + _ghTodayISO() + '" value="' + _plEsc(f.expired ? '' : (f.expires_at || '')) + '">' +
+    '<button type="submit" class="pf-btn-soft"' + (_gh.busy ? ' disabled' : '') + '>Zet datum</button>' +
+    (f.expires_at ? '<button type="button" class="pf-btn-text" onclick="ghClearExpiry(' + f.id + ')">Wissen</button>' : '') + '</form>';
+
+  html += '<h3 class="gh-h3">Koppelingen</h3>';
+  const links = f.links || [];
+  if (links.length) {
+    html += '<ul class="gh-links">' + links.map((l, i) => {
+      const label = l.label || (l.kind === 'punt' ? (_ghItem(Number(l.target))?.fact || 'punt ' + l.target) : l.target);
+      return '<li><span class="gh-link-k">' + _plEsc(GH_KIND_LABEL[l.kind] || l.kind) + '</span><span class="gh-link-l">' + _plEsc(label) + '</span>' +
+        '<button type="button" class="gh-x" onclick="ghRemoveLink(' + f.id + ',' + i + ')" aria-label="Koppeling weghalen: ' + _plEsc(label) + '"' + (_gh.busy ? ' disabled' : '') + '><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>';
+    }).join('') + '</ul>';
+  } else {
+    html += '<p class="gh-meta">Nog nergens aan gekoppeld. Een koppeling zorgt dat de coach dit punt naar voren haalt bij die oefening, sessie, dag of dat doel.</p>';
+  }
+  if (_gh.targets) {
+    const kinds = Object.keys(GH_KIND_LABEL).filter(k => (_gh.targets[k] || []).length);
+    if (!kinds.includes(_gh.addKind)) _gh.addKind = kinds[0] || 'oefening';
+    const have = new Set(links.map(l => l.kind + '|' + l.target));
+    const opts = (_gh.targets[_gh.addKind] || []).filter(t => !have.has(_gh.addKind + '|' + t.target) && !(_gh.addKind === 'punt' && String(t.target) === String(f.id)))
+      .slice().sort((a, b) => String(a.label).localeCompare(String(b.label), 'nl'));
+    html += '<form class="gh-row gh-add" onsubmit="ghAddLink(event,' + f.id + ')">' +
+      '<label class="sr-only" for="ghAddKind">Soort koppeling</label><select id="ghAddKind" onchange="_gh.addKind=this.value;_ghRenderDetail()">' +
+      kinds.map(k => '<option value="' + k + '"' + (k === _gh.addKind ? ' selected' : '') + '>' + GH_KIND_LABEL[k] + '</option>').join('') + '</select>' +
+      '<label class="sr-only" for="ghAddTarget">Koppelen aan</label><select id="ghAddTarget"' + (opts.length ? '' : ' disabled') + '>' +
+      (opts.length ? opts.map(t => '<option value="' + _plEsc(t.target) + '">' + _plEsc(String(t.label).length > 60 ? String(t.label).slice(0, 59) + '…' : t.label) + '</option>').join('') : '<option>Niets meer te koppelen</option>') + '</select>' +
+      '<button type="submit" class="pf-btn-soft"' + (opts.length && !_gh.busy && links.length < 12 ? '' : ' disabled') + '>Koppel</button></form>';
+    if (links.length >= 12) html += '<p class="gh-meta">Maximaal 12 koppelingen per punt.</p>';
+  }
+  html += '</div></div>';
+  if (_gh.error) html += '<p class="co-err" role="alert">' + _plEsc(_gh.error) + '</p>';
+  box.innerHTML = html;
+}
+
+function _ghRenderList(items) {
+  const box = document.getElementById('ghList');
+  document.getElementById('ghListCount').textContent = items.length ? items.length + (items.length === 1 ? ' punt' : ' punten') : '';
+  const flt = _gh.filter;
+  let shown = items;
+  let fltLabel = '';
+  if (flt?.type === 'cat') { shown = items.filter(f => f.category === flt.key); fltLabel = CO_MEM_LABEL[flt.key] || flt.key; }
+  if (flt?.type === 'tg') {
+    const [kind, target] = [flt.key.slice(0, flt.key.indexOf('|')), flt.key.slice(flt.key.indexOf('|') + 1)];
+    shown = items.filter(f => (f.links || []).some(l => l.kind === kind && String(l.target) === target) || (kind === 'gesprek' && String(f.source_conversation_id) === target));
+    const lbl = (_gh.targets?.[kind] || []).find(t => String(t.target) === target)?.label || (kind === 'gesprek' ? _ghConvLabel(target) : target);
+    fltLabel = (GH_KIND_LABEL[kind] || kind) + ': ' + lbl;
+  }
+  document.getElementById('ghFilter').innerHTML = flt
+    ? '<div class="gh-filter"><span>Gefilterd op <b>' + _plEsc(fltLabel) + '</b></span><button type="button" class="pf-btn-text" onclick="ghSelect(null)">Toon alles</button></div>' : '';
+  if (!items.length) {
+    box.innerHTML = '<p class="pl-note">Nog niets. Vertel de coach over blessures, voorkeuren of afspraken en hij onthoudt ze voor volgende gesprekken.</p>';
+    return;
+  }
+  const groups = _coMem.categories.map(c => ({ c, rows: shown.filter(f => f.category === c) })).filter(g => g.rows.length);
+  box.innerHTML = groups.map(g => {
+    const isCat = _gh.sel?.type === 'cat' && _gh.sel.key === g.c;
+    return '<div class="gh-grp' + (isCat ? ' is-on' : '') + '"><div class="gh-grp-h"><h3>' + _plEsc(CO_MEM_LABEL[g.c] || g.c) + '</h3><span>' + g.rows.length + '</span></div><ul>' +
+      g.rows.map(f => {
+        const on = _gh.sel?.type === 'pt' && _gh.sel.id === f.id;
+        const meta = [];
+        if (f.expired) meta.push('<span class="pf-chip pf-chip--warn pf-chip--sm">Verlopen</span>');
+        else if (f.expires_at) meta.push('<span>tot ' + _ghDate(f.expires_at) + '</span>');
+        if ((f.links || []).length) meta.push('<span>' + f.links.length + (f.links.length === 1 ? ' koppeling' : ' koppelingen') + '</span>');
+        return '<li><button type="button" class="gh-item' + (on ? ' is-on' : '') + (f.expired ? ' is-exp' : '') + '" aria-pressed="' + on + '" onclick="ghSelect({type:\'pt\',id:' + f.id + '},{keep:true,toDetail:true})">' +
+          '<span class="gh-item-t">' + _plEsc(f.fact) + '</span>' +
+          '<span class="gh-item-m"><span>' + _ghDate(f.updated_at || f.created_at) + '</span>' + meta.join('') + '</span></button></li>';
+      }).join('') + '</ul></div>';
+  }).join('') || '<p class="pl-note">Geen punten bij dit filter.</p>';
+}
+
+function ghEdit(on) { _gh.editing = !!on; _gh.error = null; _ghRenderDetail(); if (on) document.getElementById('ghFact')?.focus(); }
+function ghConfirmForget(on) { _gh.confirmDel = !!on; _ghRenderDetail(); }
+
+function _ghReplace(row) {
+  if (!row) return;
+  _coMem.items = _coMem.items.map(f => (f.id === row.id ? { ...f, ...row, links: row.links || f.links, expired: !!(row.expires_at && row.expires_at < _ghTodayISO()) } : f));
+}
+
+async function _ghRun(fn) {
+  _gh.busy = true; _gh.error = null; _ghRenderDetail();
+  try { await fn(); } catch (e) { _gh.error = e.message; }
+  _gh.busy = false;
+  renderCoachMemory();
+}
+
+function ghSaveFact(ev, id) {
+  ev.preventDefault();
+  const fact = document.getElementById('ghFact').value, category = document.getElementById('ghCat').value;
+  return _ghRun(async () => {
+    const r = await api('/api/coach/memory/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fact, category }) });
+    _ghReplace(r.fact); _gh.editing = false;
+  });
+}
+
+function _ghPatchExpiry(id, value) {
+  return _ghRun(async () => {
+    const r = await api('/api/coach/memory/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expires_at: value }) });
+    _ghReplace(r.fact);
+  });
+}
+function ghSaveExpiry(ev, id) {
+  ev.preventDefault();
+  const v = document.getElementById('ghExp').value;
+  if (!v) { _gh.error = 'Kies eerst een datum, of gebruik Wissen.'; _ghRenderDetail(); return; }
+  return _ghPatchExpiry(id, v);
+}
+function ghClearExpiry(id) { return _ghPatchExpiry(id, null); }
+
+function _ghPutLinks(id, links) {
+  return _ghRun(async () => {
+    const r = await api('/api/coach/memory/' + id + '/links', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ links: links.map(l => ({ kind: l.kind, target: l.target })) }) });
+    _coMem.items = _coMem.items.map(f => (f.id === id ? { ...f, links: r.links || [] } : f));
+  });
+}
+function ghAddLink(ev, id) {
+  ev.preventDefault();
+  const f = _ghItem(id);
+  const target = document.getElementById('ghAddTarget').value;
+  if (!f || !target) return;
+  return _ghPutLinks(id, [...(f.links || []), { kind: _gh.addKind, target }]);
+}
+function ghRemoveLink(id, i) {
+  const f = _ghItem(id);
+  if (!f) return;
+  return _ghPutLinks(id, (f.links || []).filter((_, j) => j !== i));
+}
+
+function ghForget(id) {
+  return _ghRun(async () => {
+    await api('/api/coach/memory/' + id, { method: 'DELETE' });
+    // Koppelingen van andere punten naar dit punt verdwijnen in de database mee (ON DELETE CASCADE).
+    _coMem.items = _coMem.items.filter(f => f.id !== id).map(f => ({ ...f, links: (f.links || []).filter(l => !(l.kind === 'punt' && Number(l.target) === id)) }));
+    _gh.sel = null; _gh.confirmDel = false;
+    if (_gh.targets?.punt) _gh.targets.punt = _gh.targets.punt.filter(t => Number(t.target) !== id);
+  });
 }
 
 // "Reageer op coach" (pf-quote.js): geselecteerde tekst gaat als citaat mee
@@ -3606,11 +3967,13 @@ const TAB_INSIGHTS = {
 
 const TAB_SLUGS = {
   overview: '', week: 'week', activiteiten: 'activiteiten', nutrition: 'voeding',
-  analyse: 'coach', planning: 'doelen', voortgang: 'voortgang', instellingen: 'instellingen'
+  analyse: 'coach', planning: 'doelen', voortgang: 'voortgang', instellingen: 'instellingen',
+  geheugen: 'coach/geheugen'
 };
 const TAB_TITLES = {
   overview: 'Vandaag', week: 'Week', activiteiten: 'Activiteiten', nutrition: 'Voeding',
-  analyse: 'Coach', planning: 'Doelen', voortgang: 'Voortgang', instellingen: 'Instellingen'
+  analyse: 'Coach', planning: 'Doelen', voortgang: 'Voortgang', instellingen: 'Instellingen',
+  geheugen: 'Coachgeheugen'
 };
 const SLUG_TABS = { ...Object.fromEntries(Object.entries(TAB_SLUGS).map(([k, v]) => [v, k])), trends: 'voortgang' }; // oude /trends-links blijven werken
 function tabPath(name) { return '/' + (TAB_SLUGS[name] || ''); }
@@ -3627,7 +3990,7 @@ function showTab(name, btn) {
   document.querySelectorAll('.nav-item, .nav-item-small, .nav-sm, .bn-item').forEach(el=>el.classList.remove('active'));
   document.getElementById('tab-'+name).classList.remove('hidden');
   // Sync actief-status op tabnaam zodat sidebar EN bottom-nav correct oplichten
-  document.querySelectorAll('[data-tab="'+name+'"]').forEach(el=>el.classList.add('active'));
+  document.querySelectorAll('[data-tab="'+(name === 'geheugen' ? 'analyse' : name)+'"]').forEach(el=>el.classList.add('active'));
   currentTab = name;
   const _p = tabPath(name);
   if (!_suppressUrlPush && location.pathname !== _p) history.pushState(null, '', _p);
@@ -3638,6 +4001,7 @@ function showTab(name, btn) {
   if (name === 'planning') renderPlanningTab();
   if (name === 'analyse') renderCoachTab();
   if (name === 'nutrition') renderNutritionTab();
+  if (name === 'geheugen') renderMemoryPage(true);
   if (name !== 'analyse') {
     _coachReturnContext = null;
     _coTopicId = null;

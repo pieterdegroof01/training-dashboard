@@ -895,6 +895,7 @@
         <!-- Geheugen (M6i): feiten uit eerdere gesprekken, door de atleet aan te passen -->
         <section class="pf-tile co-b-mem" id="coMemTile" aria-labelledby="coMemH">
           <div class="pl-tile-h"><h2 class="pf-label" id="coMemH">Wat de coach onthoudt</h2><span id="coMemCount"></span></div>
+          <div class="pl-acts co-mem-open"><button type="button" class="pf-btn-soft" onclick="openCoachMemoryPage()">Open geheugen en kaart</button></div>
           <div id="coMem"><span class="pf-skel" style="height:40px"></span></div>
         </section>
         <section class="pf-tile co-b-src">
@@ -923,6 +924,44 @@
           </div>
         </section>
       </aside>
+    </div>
+   </div>
+  </div>
+
+  <!-- Coach > Geheugen (M6m): kaart van de koppelingen naast de bewerkbare lijst -->
+  <div id="tab-geheugen" class="section hidden">
+   <div class="pl co gh" id="ghRoot">
+    <header class="vd-head">
+      <div class="vd-head-t">
+        <div class="pl-date"><button type="button" class="pf-btn-text gh-crumb" onclick="showTab('analyse')">Coach</button> · Geheugen</div>
+        <h1 class="pf-verdict" id="ghTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
+        <div class="pl-chips" id="ghChips"></div>
+      </div>
+      <div class="vd-acts">
+        <button type="button" class="pf-btn-soft" onclick="showTab('analyse')">Naar gesprek</button>
+      </div>
+    </header>
+
+    <!-- Volgorde in de DOM is de telefoonvolgorde: kaart, geselecteerd punt, lijst -->
+    <div class="gh-bento">
+      <section class="pf-tile gh-b-map" aria-labelledby="ghMapH">
+        <div class="pl-tile-h"><h2 class="pf-label" id="ghMapH">Kaart van het geheugen</h2><span>Klik een categorie, punt of koppeling</span></div>
+        <svg class="gh-map" id="ghMap" viewBox="0 0 760 520" role="group" aria-label="Kaart: onthouden punten per categorie en waar ze aan gekoppeld zijn"></svg>
+        <div class="gh-legend" aria-hidden="true">
+          <span><i class="gh-lg-cat"></i>Categorie</span>
+          <span><i class="gh-lg-pt"></i>Onthouden punt</span>
+          <span><i class="gh-lg-exp"></i>Verlopen</span>
+          <span><i class="gh-lg-tg"></i>Koppeling (oefening, sessietype, doel, ...)</span>
+          <span><i class="gh-lg-src"></i>Gesprek waar het uit komt</span>
+        </div>
+        <p class="pl-note" id="ghMapNote"></p>
+      </section>
+      <section class="pf-tile gh-b-detail" id="ghDetail" aria-labelledby="ghDetailH" tabindex="-1"></section>
+      <section class="pf-tile gh-b-list" aria-labelledby="ghListH">
+        <div class="pl-tile-h"><h2 class="pf-label" id="ghListH">Alles wat de coach onthoudt</h2><span id="ghListCount"></span></div>
+        <div id="ghFilter"></div>
+        <div id="ghList"><span class="pf-skel" style="height:120px"></span></div>
+      </section>
     </div>
    </div>
   </div>
@@ -1001,6 +1040,7 @@
 <script src="/js/goal-form.js"></script>
 <script src="/js/load-order.js"></script>
 <script src="/js/pf-charttip.js"></script>
+<script src="/js/memory-map.js"></script>
 <script src="/js/app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 
