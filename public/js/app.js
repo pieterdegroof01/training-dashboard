@@ -4084,10 +4084,10 @@ function renderActivityFeed() {
   el.innerHTML = html;
 }
 
-// Kop en kerncijfers: laatste zeven dagen. Belasting is duurbelasting uit de engine
-// (enduranceMetrics.weeklyLoad, dezelfde reeks als ACWR en TSB), zonder kracht.
-// Uitleg-tooltip (U12): term uit glossary.js, de waarde komt uit engine.js
-const _acTerm = (key, lbl, val) => '<button type="button" class="pf-term" data-term="' + key + '" data-term-value="' + val + '" aria-expanded="false">' + lbl + '</button> ' + val;
+// Oordeelkop en legenda (G4): laatste zeven dagen. Belasting is duurbelasting uit de
+// engine (enduranceMetrics.weeklyLoad, dezelfde reeks als ACWR en TSB), zonder kracht.
+// Geen AI: zwaar = aantal sessies, licht = ACWR-band. De uren per sport staan als
+// legenda in de kop van Volume per week, elk cijfer één keer.
 function renderActKpis() {
   const cut = _last7Cut();
   const acts = (S.recentActs || []).filter(a => new Date(a.start_date).getTime() >= cut);
@@ -4095,35 +4095,31 @@ function renderActKpis() {
   const em = S.fullState?.enduranceMetrics || S.fullState?.metrics || null;
   const rides = acts.filter(_acIsRide), runs = acts.filter(_acIsRun);
   const sum = (arr, f) => arr.reduce((t, x) => t + (f(x) || 0), 0);
-  const n = acts.length + gym.length;
+  const n = rides.length + runs.length + gym.length + acts.filter(a => !_acIsRide(a) && !_acIsRun(a)).length;
   const words = ['Geen', 'Eén', 'Twee', 'Drie', 'Vier', 'Vijf', 'Zes', 'Zeven', 'Acht', 'Negen', 'Tien'];
   const dayNames = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
   const now = new Date();
   const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerHTML = v; };
   setTxt('acDate', 'Activiteiten · ' + dayNames[now.getDay()] + ' ' + now.getDate() + ' ' + PL_MON[now.getMonth()] + ' ' + now.getFullYear());
-  setTxt('acTitle', (words[n] || n) + (n === 1 ? ' sessie' : ' sessies') + ' in zeven dagen');
-  let sub = 'Strava en Hevy samen, de laatste zeven dagen.';
+  const heavy = (words[n] || n) + (n === 1 ? ' sessie' : ' sessies') + ' in zeven dagen.';
+  let light = 'Strava en Hevy samen.';
   if (em && em.acwr) {
-    sub = em.acwr > 1.3 ? 'Je belasting ligt <b>boven je chronische niveau</b>.'
-      : em.acwr < 0.8 ? 'Je belasting ligt <b>onder je chronische niveau</b>.'
-      : 'Je belasting ligt <b>in lijn met je chronische niveau</b>.';
+    const term = window.PFTip ? PFTip.term('acwr', 'ACWR ' + _acNl(em.acwr, 2), _acNl(em.acwr, 2)) : 'ACWR ' + _acNl(em.acwr, 2);
+    light = (em.acwr > 1.3 ? 'Je belasting ligt boven je chronische niveau'
+      : em.acwr < 0.8 ? 'Je belasting ligt onder je chronische niveau'
+      : 'Je belasting ligt in lijn met je chronische niveau') + ', ' + term + '.';
   }
-  setTxt('acSub', sub);
-  const tile = (sw, lbl, val, unit, s) => '<div class="pf-tile"><span class="pf-label">' + sw + lbl + '</span><div class="pf-tile__value">' + val +
-    (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + s + '</span></div>';
+  setTxt('acTitle', _plEsc(heavy) + ' <span class="pf-verdict__light">' + light + '</span>');
+  const dur = sec => { const m = Math.round(sec / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + 'u' + String(m % 60).padStart(2, '0'); };
+  const k = (sw, lbl, val, sub) => '<span class="vd-k"><span class="vd-k-l">' + sw + lbl + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>';
   const dot = c => '<i class="ac-sw" style="background:var(' + c + ')"></i>';
-  const dur = sec => { const m = Math.round(sec / 60); return m < 60 ? [m, 'min'] : [Math.floor(m / 60) + 'u' + String(m % 60).padStart(2, '0'), '']; };
-  const [rv, ru] = dur(sum(rides, a => a.moving_time));
-  const [gv, gu] = dur(sum(gym, w => (_hevyDurMin(w) || 0) * 60));
-  const [nv, nu] = dur(sum(runs, a => a.moving_time));
   const km = arr => _acNl(sum(arr, a => a.distance) / 1000, 0) + ' km';
-  document.getElementById('acKpis').innerHTML = [
-    tile('<i class="ac-sw ac-sw--ln"></i>', 'Belasting 7 dagen', em && em.weeklyLoad != null ? em.weeklyLoad : '–', em && em.weeklyLoad != null ? 'TSS' : '',
-      em ? _acTerm('acwr', 'ACWR', _acNl(em.acwr || 0, 2)) + ' · ' + _acTerm('tsb', 'TSB', (em.tsb < 0 ? '−' : '') + _acNl(Math.abs(em.tsb || 0), 1)) + ' · duur, zonder kracht' : 'nog niet berekend'),
-    tile(dot(AC_SPORT.bike[1]), 'Fiets', rides.length ? rv : '–', rides.length ? ru : '', rides.length + (rides.length === 1 ? ' rit' : ' ritten') + (rides.length ? ' · ' + km(rides) : '')),
-    tile(dot(AC_SPORT.gym[1]), 'Kracht', gym.length ? gv : '–', gym.length ? gu : '', gym.length + (gym.length === 1 ? ' sessie' : ' sessies') + (gym.length ? ' · ' + sum(gym, w => w.feed?.workingSets ?? _hevySetCount(w)) + ' werksets' : '')),
-    tile(dot(AC_SPORT.run[1]), 'Lopen', runs.length ? nv : '–', runs.length ? nu : '', runs.length + (runs.length === 1 ? ' loop' : ' lopen') + (runs.length ? ' · ' + _acNl(sum(runs, a => a.distance) / 1000, 1) + ' km' : '')),
-  ].join('');
+  const kp = [];
+  if (rides.length) kp.push(k(dot(AC_SPORT.bike[1]), 'Fiets', dur(sum(rides, a => a.moving_time)), km(rides)));
+  if (gym.length) kp.push(k(dot(AC_SPORT.gym[1]), 'Kracht', dur(sum(gym, w => (_hevyDurMin(w) || 0) * 60)), sum(gym, w => w.feed?.workingSets ?? _hevySetCount(w)) + ' werksets'));
+  if (runs.length) kp.push(k(dot(AC_SPORT.run[1]), 'Lopen', dur(sum(runs, a => a.moving_time)), _acNl(sum(runs, a => a.distance) / 1000, 1) + ' km'));
+  if (em && em.weeklyLoad != null) kp.push(k('<i class="ac-sw ac-sw--ln"></i>', window.PFTip ? PFTip.term('tss', 'Belasting', em.weeklyLoad + ' TSS') : 'Belasting', em.weeklyLoad, 'TSS'));
+  document.getElementById('acKpis').innerHTML = kp.join('') || '<span class="vd-k">Geen sessies in zeven dagen</span>';
 }
 
 // Volume per week: uren per sport (Strava en Hevy) en de duurbelasting per week
