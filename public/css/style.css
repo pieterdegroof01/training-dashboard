@@ -1092,11 +1092,6 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
   .wp-page { padding: 16px 14px 110px; }
 }
 /* ═══ Activiteiten-tab (M2): logboek. Opbouw via .pl-*, filters via .vg-segs. ═══ */
-.ac-why-text { margin-top: 6px; font: 500 15px/1.5 var(--font-body); color: var(--text); }
-.ac-why-text p { margin: 0 0 6px; }
-.ac-why-text p:last-child { margin-bottom: 0; }
-.ac-why-text .insight-loading { color: var(--subtle); font-size: var(--fs-small); }
-.ac-why small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
 .ac-why-sep:first-child, #insight-meta-activiteiten:empty + .ac-why-sep { display: none; }
 .ac-why-btn { min-height: 32px; padding: 0; font-size: 12px; }
 .ac-sw { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; vertical-align: 1px; }
@@ -1142,15 +1137,13 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 }
 @media (prefers-reduced-motion: no-preference) { .ac-row { transition: background .15s; } }
 .ac .ac-search input, .ac .ac-search input:focus, .ac .ac-search input:focus-visible { padding: 0; border: 0; background: none; box-shadow: none; outline: 0; }
-.ac-why .ap-coach-link { min-height: 36px; margin-top: 10px; padding: 0 14px; border: 0; border-radius: var(--radius-pill); background: var(--surface2); color: var(--text); font: 600 13px var(--font-body); }
-.ac-why .ap-coach-link:hover { background: var(--bg-alt); }
 
 /* ═══ Vandaag (M1): moderne opzet van Planning ═══ */
 .vd-secs { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .vd-secs span { display: block; font: 600 12px var(--font-body); color: var(--muted); }
-.vd-coach .vd-secs p, .ac-why .vd-secs p { margin: 2px 0 0; font: 400 15px/1.55 var(--font-body); letter-spacing: 0; color: var(--text); }
-.vd-coach .vd-secs b, .ac-why .vd-secs b { font-weight: 600; color: var(--accent); }
-.vd-coach .vd-empty, .ac-why .vd-empty { font: 400 15px/1.55 var(--font-body); color: var(--muted); }
+.vd-coach .vd-secs p { margin: 2px 0 0; font: 400 15px/1.55 var(--font-body); letter-spacing: 0; color: var(--text); }
+.vd-coach .vd-secs b { font-weight: 600; color: var(--accent); }
+.vd-coach .vd-empty { font: 400 15px/1.55 var(--font-body); color: var(--muted); }
 .vd-coach .ap-coach-link { min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--accent); font: 600 14px var(--font-body); cursor: pointer; }
 .vd-tile span { font-size: 12px; color: var(--muted); }
 .vd-tile b { display: block; font: 600 22px/1.1 var(--font-tight); letter-spacing: -0.5px; color: var(--text); font-variant-numeric: tabular-nums; }
@@ -1349,4 +1342,59 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 }
 @container (min-width: 1060px) {
   .wk-bento:has(.wk-b-why.hidden) .wk-b-load { grid-column: 1 / -1; }
+}
+
+/* ═══ Activiteiten in de glasstijl (G4): oordeelkop plus bento ═══
+   Kop deelt .vd-head met Vandaag en Week; uren per sport als legenda in de kop van
+   Volume per week (.vd-k); coach als ankerglas; filterbalk en zoekveld als glasinset. */
+.ac { gap: 20px; }
+.ac-bento { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.ac-bento > .pf-tile { padding: 22px 24px; }
+.ac .pl-tile-h { align-items: center; margin-bottom: 10px; }
+.ac .pl-tile-h h2 { margin: 0; }
+.ac .pl-tile-h > span, .ac .pl-tile-h > small { font-size: 12px; color: var(--muted); }
+.ac .vd-k-l { display: inline-flex; align-items: center; }
+.ac .vd-k .ac-sw { margin-right: 6px; }
+/* Coach als ankerglas: tekst in de inkt-tinten, ook in het lichte thema */
+.ac-coach { display: flex; flex-direction: column; }
+.ac-coach .pl-tile-h > small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; color: var(--ink-card-accent); }
+.ac-coach .ac-why-btn { min-height: 32px; color: var(--ink-card-text); text-decoration: underline; text-underline-offset: 3px; }
+.ac-coach #insight-text-activiteiten > p:first-child { margin: 0; font: 600 19px/1.35 var(--font-tight); letter-spacing: -0.2px; color: var(--ink-card-text); }
+.ac-coach .vd-secs { margin-top: 14px; }
+.ac-coach .vd-secs span { color: var(--ink-card-accent); }
+.ac-coach .vd-secs p { margin: 2px 0 0; font: 400 14px/1.6 var(--font-body); color: var(--ink-card-text); }
+.ac-coach .vd-secs b { font-weight: 600; color: var(--ink-card-accent); }
+.ac-coach .vd-empty, .ac-coach .insight-loading { font: 400 14px/1.55 var(--font-body); color: var(--ink-card-text); }
+.ac-coach .ap-coach-link { align-self: flex-start; min-height: 44px; margin-top: 16px; padding: 0 18px; border: 0; border-radius: var(--radius-pill); background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); color: var(--ink-card-text); font: 600 14px var(--font-body); cursor: pointer; }
+.ac-coach .ap-coach-link:hover { background: rgba(255, 255, 255, .2); }
+.ac-coach .ap-coach-link:focus-visible, .ac-coach .ac-why-btn:focus-visible { outline: 2px solid var(--ink-card-text); outline-offset: 2px; }
+.ac-coach .pf-skel { opacity: .4; }
+/* Filterbalk en zoekveld als glasinset; actieve segment als lichte glaspil */
+.ac .ac-search { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); color: var(--muted); }
+.ac .vg-segs { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.ac .vg-seg[aria-pressed="true"] { background: var(--glass-bg-solid); box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 8px rgba(0, 0, 0, .12); }
+/* Logboekrijen: hover als glastint, weekkop met scheidingslijn */
+.ac .ac-wk { border-bottom: 1px solid var(--divider); padding-bottom: 8px; margin-bottom: 4px; }
+a.ac-row:hover { background: var(--glass-inset); }
+.ac-best-d { background: var(--glass-inset); color: var(--text-soft); }
+/* Plan-chips op een dichte ondergrond, zodat rood en oranje op elke plek van de scène AA halen (zoals G3) */
+.ac-row .pf-chip { background: linear-gradient(var(--surface2), var(--surface2)), var(--surface); }
+.ac-row .pf-chip--ok { background: linear-gradient(var(--ok-soft), var(--ok-soft)), var(--surface); }
+.ac-row .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.ac-row .pf-chip--bad { background: linear-gradient(var(--bad-soft), var(--bad-soft)), var(--surface); }
+@container (min-width: 720px) {
+  .ac-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ac-b-vol, .ac-b-log { grid-column: span 2; }
+}
+@container (min-width: 1060px) {
+  .ac-bento { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ac-b-vol { grid-column: 1 / span 3; grid-row: 1; }
+  .ac-b-coach { grid-column: 4; grid-row: 1; }
+  .ac-b-log { grid-column: 1 / span 3; grid-row: 2; }
+  .ac-b-best { grid-column: 4; grid-row: 2; align-self: start; }
+}
+@container (max-width: 480px) {
+  .ac .vd-loadk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; width: 100%; }
+  .ac .vd-k { flex-wrap: wrap; gap: 0 6px; }
+  .ac .vd-k b, .ac .vd-k small { white-space: nowrap; }
 }
