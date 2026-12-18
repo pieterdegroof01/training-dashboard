@@ -384,27 +384,19 @@
    </div>
   </div>
 
-  <!-- VOORTGANG (M5: moderne opzet, eerst het antwoord op "word ik fitter?") -->
+  <!-- VOORTGANG (G8: glasstijl, oordeelkop zonder AI; kerncijfers als legenda in de kop van hun grafiek) -->
   <div id="tab-voortgang" class="section hidden">
    <div class="pl vg">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="vgDate">Voortgang</div>
-        <h1 class="pl-title" id="vgTitle">Voortgang</h1>
-        <div class="pl-sub" id="vgSub">Gegevens laden…</div>
+        <h1 class="pf-verdict" id="vgTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="vgChips"></div>
       </div>
       <!-- Prognosekaart (CTL volgens plan) komt in stap 3 zodra de engine projectCTL levert -->
       <div class="pf-tile pl-why hidden" id="vgWhy"></div>
-    </div>
-
-    <div class="pl-kpis" id="vgKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
+    </header>
 
     <div class="vg-segs" role="group" aria-label="Segment" id="vgSegs">
       <button type="button" class="vg-seg" data-seg="fiets" aria-pressed="true" onclick="switchTrendSeg('fiets')">Fiets</button>
@@ -418,6 +410,7 @@
       <div class="pl-main">
         <section class="pf-tile">
           <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">FTP-verloop</h2><span>FTP per week, met CP. Klik op een punt voor de rit die de FTP bepaalde.</span></div><div class="vg-segs vg-segs--sm" data-period="ftp"></div></div>
+          <div class="vd-loadk vg-k" id="vgFtpK"></div>
           <svg class="pl-chart" data-vg="ftp" role="img" aria-label="Lijngrafiek met je FTP per week en je critical power"></svg>
         </section>
         <div class="vg-two">
@@ -443,13 +436,7 @@
           <div class="pl-tile-h"><h2 class="pf-tile__title">Vermogensprofiel</h2><span>all-time, met W/kg</span></div>
           <div id="vgProfile"><span class="pf-skel" style="height:120px"></span></div>
         </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Gewicht</h2><span>basis voor W/kg</span></div>
-          <div class="vg-trend" id="vgWtTrend"></div>
-          <svg class="pl-chart" data-vg="wtspark" role="img" aria-label="Gewicht over de laatste 90 dagen"></svg>
-          <p class="pl-note">Volledige grafiek onder Lichaam. Loggen via Vandaag.</p>
-        </section>
-        <section class="pf-tile vg-coach">
+        <section class="pf-tile pf-card--ink vg-coach">
           <div class="pf-label">Trendanalyse</div>
           <div class="vg-coach-body"><div id="insight-text-trends"><div class="insight-loading">AI-inzicht laden...</div></div></div>
           <small>Tekst door de AI, cijfers door de engine<span class="vg-coach-meta" id="insight-meta-trends"></span></small>
@@ -492,8 +479,8 @@
       <div class="pl-main">
         <section class="pf-tile">
           <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Fitheid, vermoeidheid en vorm</h2><span>CTL en ATL per dag, alleen duurtraining</span></div><div class="vg-segs vg-segs--sm" data-period="pmc"></div></div>
+          <div class="vd-loadk vg-k" id="vgPmcK"></div>
           <svg class="pl-chart" data-vg="pmc" role="img" aria-label="Lijngrafiek met je fitheid (CTL) en vermoeidheid (ATL)"></svg>
-          <div class="pl-legend"><span><i style="background:var(--chart-hr)"></i>Vermoeidheid (ATL)</span></div>
         </section>
         <section class="pf-tile">
           <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Volume per discipline</h2><span>uren, verdeeld over fiets, loop, kracht en overig</span></div>
@@ -509,7 +496,7 @@
       </div>
       <aside class="pl-rail">
         <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Deze week</h2><span>afgelopen 7 dagen</span></div>
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Monotony en strain</h2><span>afgelopen 7 dagen</span></div>
           <div id="vgWeekLoad"></div>
         </section>
         <section class="pf-tile">
@@ -521,30 +508,21 @@
       </aside>
     </div>
 
-    <!-- Lichaam -->
-    <div class="pl-grid vg-pane hidden" data-seg="lichaam">
+    <!-- Lichaam: geen rail meer, de stand staat als legenda in de kop van elke grafiek -->
+    <div class="pl-grid vg-pane vg-one hidden" data-seg="lichaam">
       <div class="pl-main">
         <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Gewicht</h2><span>per weging</span></div><div class="vg-segs vg-segs--sm" data-period="wt"></div></div>
+          <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Gewicht</h2><span>per weging, loggen via Vandaag</span></div><div class="vg-segs vg-segs--sm" data-period="wt"></div></div>
+          <div class="vd-loadk vg-k" id="vgWtK"></div>
           <svg class="pl-chart" data-vg="wt" role="img" aria-label="Lijngrafiek met je gewicht over tijd"></svg>
         </section>
         <section class="pf-tile">
           <div class="pl-tile-h"><h2 class="pf-tile__title">Slaap</h2><span>uren per nacht, met 7-daags gemiddelde, laatste 90 dagen</span></div>
+          <div class="vd-loadk vg-k" id="vgSleepK"></div>
           <svg class="pl-chart" data-vg="sleep" role="img" aria-label="Staven met slaapuren per nacht en een lijn met het 7-daags gemiddelde"></svg>
-          <p class="pl-note">De band markeert 7 tot 9 uur, de aanbevolen slaapduur bij concurrent training.</p>
+          <p class="pl-note">De band markeert 7 tot 9 uur, de aanbevolen slaapduur bij concurrent training. Loggen via Vandaag.</p>
         </section>
       </div>
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Gewicht nu</h2><span>laatste weging</span></div>
-          <div id="vgBody"></div>
-        </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Slaap gemiddeld</h2><span>gelogde nachten</span></div>
-          <div id="vgSleepSum"></div>
-          <p class="pl-note">Loggen via Vandaag.</p>
-        </section>
-      </aside>
     </div>
 
    </div>
@@ -911,6 +889,7 @@
         <!-- Geheugen (M6i): feiten uit eerdere gesprekken, door de atleet aan te passen -->
         <section class="pf-tile co-b-mem" id="coMemTile" aria-labelledby="coMemH">
           <div class="pl-tile-h"><h2 class="pf-label" id="coMemH">Wat de coach onthoudt</h2><span id="coMemCount"></span></div>
+          <div class="pl-acts co-mem-open"><button type="button" class="pf-btn-soft" onclick="openCoachMemoryPage()">Open geheugen en kaart</button></div>
           <div id="coMem"><span class="pf-skel" style="height:40px"></span></div>
         </section>
         <section class="pf-tile co-b-src">
@@ -939,6 +918,44 @@
           </div>
         </section>
       </aside>
+    </div>
+   </div>
+  </div>
+
+  <!-- Coach > Geheugen (M6m): kaart van de koppelingen naast de bewerkbare lijst -->
+  <div id="tab-geheugen" class="section hidden">
+   <div class="pl co gh" id="ghRoot">
+    <header class="vd-head">
+      <div class="vd-head-t">
+        <div class="pl-date"><button type="button" class="pf-btn-text gh-crumb" onclick="showTab('analyse')">Coach</button> · Geheugen</div>
+        <h1 class="pf-verdict" id="ghTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
+        <div class="pl-chips" id="ghChips"></div>
+      </div>
+      <div class="vd-acts">
+        <button type="button" class="pf-btn-soft" onclick="showTab('analyse')">Naar gesprek</button>
+      </div>
+    </header>
+
+    <!-- Volgorde in de DOM is de telefoonvolgorde: kaart, geselecteerd punt, lijst -->
+    <div class="gh-bento">
+      <section class="pf-tile gh-b-map" aria-labelledby="ghMapH">
+        <div class="pl-tile-h"><h2 class="pf-label" id="ghMapH">Kaart van het geheugen</h2><span>Klik een categorie, punt of koppeling</span></div>
+        <svg class="gh-map" id="ghMap" viewBox="0 0 760 520" role="group" aria-label="Kaart: onthouden punten per categorie en waar ze aan gekoppeld zijn"></svg>
+        <div class="gh-legend" aria-hidden="true">
+          <span><i class="gh-lg-cat"></i>Categorie</span>
+          <span><i class="gh-lg-pt"></i>Onthouden punt</span>
+          <span><i class="gh-lg-exp"></i>Verlopen</span>
+          <span><i class="gh-lg-tg"></i>Koppeling (oefening, sessietype, doel, ...)</span>
+          <span><i class="gh-lg-src"></i>Gesprek waar het uit komt</span>
+        </div>
+        <p class="pl-note" id="ghMapNote"></p>
+      </section>
+      <section class="pf-tile gh-b-detail" id="ghDetail" aria-labelledby="ghDetailH" tabindex="-1"></section>
+      <section class="pf-tile gh-b-list" aria-labelledby="ghListH">
+        <div class="pl-tile-h"><h2 class="pf-label" id="ghListH">Alles wat de coach onthoudt</h2><span id="ghListCount"></span></div>
+        <div id="ghFilter"></div>
+        <div id="ghList"><span class="pf-skel" style="height:120px"></span></div>
+      </section>
     </div>
    </div>
   </div>
@@ -1007,6 +1024,15 @@
   </div>
 </div>
 
+<!-- Tabbalk telefoon: vóór de scripts, zodat showTab() bij het laden de knoppen al vindt -->
+<nav class="bottom-nav">
+  <button class="bn-item" data-tab="overview" onclick="showTab('overview')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="bn-lbl">Vandaag</span></button>
+  <button class="bn-item" data-tab="week" onclick="showTab('week')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><span class="bn-lbl">Week</span></button>
+  <button class="bn-item" data-tab="activiteiten" onclick="showTab('activiteiten')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg><span class="bn-lbl">Activiteiten</span></button>
+  <button class="bn-item" data-tab="nutrition" onclick="showTab('nutrition')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span class="bn-lbl">Voeding</span></button>
+  <button class="bn-item" data-tab="analyse" onclick="showTab('analyse')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><span class="bn-lbl">Coach</span></button>
+  <button class="bn-item" data-tab="voortgang" onclick="showTab('voortgang')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg><span class="bn-lbl">Voortgang</span></button>
+</nav>
 <script src="/js/bodymap-data.js"></script>
 <script src="/js/pf-mark.js"></script>
 <script src="/js/glossary.js"></script>
@@ -1018,17 +1044,10 @@
 <script src="/js/load-order.js"></script>
 <script src="/js/bronnen-view.js"></script>
 <script src="/js/pf-charttip.js"></script>
+<script src="/js/memory-map.js"></script>
 <script src="/js/app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 
-<nav class="bottom-nav">
-  <button class="bn-item active" data-tab="overview" onclick="showTab('overview')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="bn-lbl">Vandaag</span></button>
-  <button class="bn-item" data-tab="week" onclick="showTab('week')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><span class="bn-lbl">Week</span></button>
-  <button class="bn-item" data-tab="activiteiten" onclick="showTab('activiteiten')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg><span class="bn-lbl">Activiteiten</span></button>
-  <button class="bn-item" data-tab="nutrition" onclick="showTab('nutrition')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span class="bn-lbl">Voeding</span></button>
-  <button class="bn-item" data-tab="analyse" onclick="showTab('analyse')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><span class="bn-lbl">Coach</span></button>
-  <button class="bn-item" data-tab="voortgang" onclick="showTab('voortgang')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg><span class="bn-lbl">Voortgang</span></button>
-</nav>
 </body>
 </html>
 

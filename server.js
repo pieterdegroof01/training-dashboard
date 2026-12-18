@@ -224,7 +224,7 @@ app.post('/api/waitlist', async (req, res) => {
     res.json({ ok: true });
   }
 });
-const TAB_ROUTES = ['week', 'activiteiten', 'voeding', 'coach', 'doelen', 'voortgang', 'trends', 'instellingen'];
+const TAB_ROUTES = ['week', 'activiteiten', 'voeding', 'coach', 'coach/geheugen', 'doelen', 'voortgang', 'trends', 'instellingen'];
 TAB_ROUTES.forEach(slug => {
   app.get('/' + slug, (req, res) => res.type('html').send(INDEX_HTML));
 });

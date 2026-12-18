@@ -510,6 +510,7 @@ function buildSession(date, sessionType, targetTSS, maxDur, ftp) {
   return {
     date,
     type: 'cycling',
+    sessionType,
     aiGenerated: true,
     source: 'planner',
     title: sessionTitle(sessionType, blokken),
@@ -535,6 +536,7 @@ function buildRunSession(date, sessionType, targetTSS, maxDur, thresholdPace) {
   return {
     date,
     type: 'running',
+    sessionType,
     aiGenerated: true,
     source: 'planner',
     title: runSessionTitle(sessionType, blokken),

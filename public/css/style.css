@@ -946,7 +946,9 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
 .vg-lift small { display: block; font: 400 12px var(--font-body); color: var(--muted); }
 .vg-lift b { font: 600 17px var(--font-tight); font-variant-numeric: tabular-nums; }
 .vg-lift b small { display: inline; margin-left: 3px; font-size: 12px; }
-.vg-lift[aria-pressed="false"] { opacity: .45; }
+.vg-lift[aria-pressed="false"] { color: var(--text-soft); font-weight: 500; }
+.vg-lift[aria-pressed="false"] i { background: transparent !important; box-shadow: inset 0 0 0 2px var(--subtle); }
+.vg-lift[aria-pressed="false"] b { color: var(--text-soft); }
 .vg-lift:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .vg-grens { font-weight: 400; color: var(--subtle); }
 .vg-wkm { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
@@ -1334,7 +1336,7 @@ a.vd-last:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .vd-reg li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0 3px 8px; font-size: var(--fs-small); color: var(--muted); }
 .vd-reg li b { font-weight: 600; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .vd-reg li small { font-size: 11px; color: var(--subtle); font-weight: 400; }
-.co-mem-item .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.co-mem-item .sr-only, .gh .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* ═══ Week in de glasstijl (G3): oordeelkop plus bento ═══
    Kop en knoppen delen .vd-head/.vd-acts met Vandaag; legenda in de kaartkop via .vd-k. */
@@ -1708,3 +1710,143 @@ a.ac-row:hover { background: var(--glass-inset); }
 }
 /* Sync-knop in de kop: icoon op de tekstlijn */
 .btn .ico-sm { vertical-align: -2px; }
+
+/* ═══ Coach › Geheugen (M6m): kaart naast de lijst ═══
+   Kop deelt .vd-head met de andere tabs. Kaart en geselecteerd punt links, de
+   volledige lijst rechts; op smal scherm kaart, punt, lijst onder elkaar.
+   Kleuren alleen uit tokens; identiteit via labels, niet via kleur. */
+.co-mem-open { margin: 4px 0 10px; }
+.gh-crumb { min-height: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.gh-bento { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.gh-bento .pf-tile { padding: 22px 24px; min-width: 0; }
+.gh-bento .pl-tile-h { flex-wrap: wrap; gap: 4px 12px; }
+.gh-b-detail:focus { outline: none; }
+@container (min-width: 1060px) {
+  .gh-bento { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
+  .gh-b-map { grid-column: 1; grid-row: 1; }
+  .gh-b-detail { grid-column: 1; grid-row: 2; }
+  .gh-b-list { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
+}
+/* Kaart */
+.gh-map { display: block; width: 100%; height: auto; font-family: var(--font-body); }
+.gh-e { fill: none; stroke: var(--border2); stroke-width: 1; transition: opacity .15s; }
+.gh-e--cat { stroke: var(--divider); stroke-width: 1.2; }
+.gh-e--link { stroke: var(--accent); stroke-opacity: .55; stroke-dasharray: 4 4; stroke-width: 1.3; }
+.gh-e--bron { stroke: var(--border2); }
+.gh-e--punt { stroke: var(--accent); stroke-width: 1.6; }
+.gh-e.is-on { stroke: var(--accent); stroke-opacity: 1; stroke-width: 1.8; }
+.gh-e.is-dim { opacity: .25; }
+.gh-n { cursor: pointer; transition: opacity .15s; }
+.gh-n:focus { outline: none; }
+.gh-n:focus-visible circle:not(.gh-hit), .gh-n:focus-visible rect { stroke: var(--accent); stroke-width: 3; }
+.gh-n.is-dim { opacity: .35; }
+.gh-n text { font-size: 12px; fill: var(--text); pointer-events: none; }
+.gh-n-cat circle { fill: var(--surface); stroke: var(--border2); stroke-width: 1.5; }
+.gh-n-cat text { font-weight: 600; }
+.gh-n-cat .gh-n-cnt { font-size: 11px; font-weight: 500; fill: var(--muted); }
+.gh-n-cat.is-empty text { fill: var(--muted); }
+.gh-n-cat.is-on circle, .gh-n-cat:hover circle { fill: var(--accent); stroke: var(--accent); }
+.gh-n-cat.is-on text, .gh-n-cat:hover text { fill: var(--text-inv); }
+.gh-n-pt .gh-hit { fill: transparent; stroke: none; }
+.gh-n-pt circle:not(.gh-hit) { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.gh-n-pt.is-exp circle:not(.gh-hit) { fill: var(--surface); stroke: var(--muted); stroke-dasharray: 2.5 2; stroke-width: 1.5; }
+.gh-n-pt:hover circle:not(.gh-hit) { stroke: var(--text); }
+.gh-n-pt[aria-pressed="true"] circle:not(.gh-hit) { stroke: var(--text); stroke-width: 2.5; }
+.gh-n-tg rect { fill: var(--surface); stroke: var(--accent); stroke-dasharray: 4 3; stroke-width: 1.2; }
+.gh-n-tg--conv rect { stroke: var(--border2); stroke-dasharray: none; rx: 7; }
+.gh-n-tg text { font-size: 11.5px; }
+.gh-n-tg.is-on rect, .gh-n-tg:hover rect { stroke: var(--accent); stroke-dasharray: none; stroke-width: 1.8; }
+.gh-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.gh-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.gh-legend i { display: inline-block; flex: none; }
+.gh-lg-cat { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--border2); background: var(--surface); }
+.gh-lg-pt { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.gh-lg-exp { width: 9px; height: 9px; border-radius: 50%; border: 1.5px dashed var(--muted); }
+.gh-lg-tg { width: 20px; height: 11px; border-radius: 6px; border: 1px dashed var(--accent); }
+.gh-lg-src { width: 20px; height: 11px; border-radius: 4px; border: 1px solid var(--border2); }
+#ghMapNote { margin: 6px 0 0; }
+/* Geselecteerd punt */
+.gh-det { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 760px) {
+  .gh-det { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; }
+  .gh-det-side { border-left: 1px solid var(--divider); padding-left: 28px; }
+}
+.gh-fact { margin: 2px 0 0; font: 600 22px/1.3 var(--font-tight); letter-spacing: -0.2px; color: var(--text); overflow-wrap: anywhere; }
+.gh-fact.is-exp { color: var(--text-soft); text-decoration: line-through; text-decoration-thickness: 1px; }
+.gh-meta { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-soft); }
+.gh-meta b { font-weight: 600; color: var(--text); }
+.gh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.gh-h3 { margin: 0; font-size: var(--fs-small); font-weight: 600; color: var(--muted); }
+.gh-h3 + .gh-meta { margin-top: 4px; }
+.gh-det-side .gh-h3:not(:first-child) { margin-top: 20px; }
+.gh-lbl { font-size: var(--fs-small); color: var(--muted); }
+.gh-edit { display: grid; gap: 6px; }
+.gh-edit textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; font-size: 15px; }
+.gh-edit .gh-row { margin-top: 6px; }
+.gh-b-detail input[type="date"], .gh-b-detail select { min-height: 40px; max-width: 100%; }
+.gh-add select:last-of-type { flex: 1 1 160px; min-width: 0; }
+.gh-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--text); }
+.gh-btn-bad { color: var(--red); }
+.gh-links { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.gh-links li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 2px 2px 10px; border-radius: var(--radius-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); font-size: 13px; max-width: 100%; }
+.gh-link-k { color: var(--muted); font-size: 11px; }
+.gh-link-l { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.gh-x { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.gh-x:hover { background: var(--bg-alt); color: var(--text); }
+.gh-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Lijst */
+.gh-filter { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; padding: 6px 6px 6px 12px; border-radius: var(--radius-chip); background: var(--glass-inset); font-size: 13px; color: var(--text-soft); }
+.gh-filter b { color: var(--text); font-weight: 600; }
+.gh-grp { padding: 8px 12px 4px; margin: 0 -12px; border-radius: 16px; }
+.gh-grp.is-on { background: var(--glass-inset); }
+.gh-grp + .gh-grp { margin-top: 6px; }
+.gh-grp-h { display: flex; justify-content: space-between; align-items: baseline; }
+.gh-grp-h h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+.gh-grp.is-on .gh-grp-h h3 { color: var(--accent); }
+.gh-grp-h span { font-size: 12px; color: var(--muted); }
+.gh-grp ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.gh-grp li + li { border-top: 1px solid var(--divider); }
+.gh-item { display: grid; gap: 4px; width: 100%; min-height: 44px; margin: 0; padding: 9px 8px; border: 0; border-radius: 10px; background: transparent; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.gh-item:hover { background: var(--glass-inset); }
+.gh-item.is-on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.gh-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gh-item-t { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.gh-item.is-exp .gh-item-t { color: var(--text-soft); text-decoration: line-through; text-decoration-thickness: 1px; }
+.gh-item-m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 11px; color: var(--muted); }
+.gh-item-m .pf-chip, .gh-b-detail .pl-tile-h .pf-chip { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.gh-map.is-narrow .gh-n text { font-size: 13px; }
+.gh-map.is-narrow .gh-n-tg text { font-size: 13px; }
+.gh-map.is-narrow .gh-n-cat .gh-n-cnt { font-size: 12px; }
+/* ═══ Voortgang in de glasstijl (G8): oordeelkop plus glastegels per segment ═══
+   Kop deelt .vd-head met de andere tabs; de losse KPI-rij is opgeheven, de stand
+   staat als legenda (.vd-k) in de kop van de grafiek waar hij bij hoort. Segmentknoppen
+   en tinten binnen een kaart als glasinset (nooit glas op glas); tokens.css en
+   components.css ongewijzigd. */
+.vg { gap: 20px; }
+.vg .pl-grid, .vg .pl-main, .vg .pl-rail, .vg .vg-two { gap: 16px; }
+.vg .pl-grid .pf-tile { padding: 22px 24px; min-width: 0; }
+.vg .pl-tile-h { margin-bottom: 10px; }
+.vg .pl-tile-h h2 { margin: 0; }
+.vg .pl-chips .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.vg-k { margin: -2px 0 12px; }
+.vg-k:empty { display: none; }
+.vg .vd-k-l { display: inline-flex; align-items: center; }
+.vg .vd-k-l .pf-term { color: var(--muted); }
+/* Segmentknoppen op glas, actief segment als lichte glaspil (zoals G4) */
+.vg .vg-segs { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.vg .vg-seg[aria-pressed="true"] { background: var(--glass-bg-solid); box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 8px rgba(0, 0, 0, .12); }
+/* Tinten binnen een glaskaart */
+.vg .vg-lvl { background: var(--glass-inset); }
+.vg .vg-wkm div { background: var(--glass-inset); color: var(--text-soft); }
+.vg .vg-wkm .is-now { background: var(--text); color: var(--bg); }
+.vg button.vg-prof:hover { background: var(--glass-inset); }
+.vg .pf-chip--sm { background: linear-gradient(var(--surface2), var(--surface2)), var(--surface); }
+/* Trendanalyse (AI-tekst) als ankerglas */
+.vg-coach.pf-card--ink .pf-btn-text { min-height: 32px; color: var(--ink-card-text); text-decoration: underline; text-underline-offset: 3px; }
+.vg-coach.pf-card--ink .pf-btn-text:focus-visible { outline: 2px solid var(--ink-card-text); outline-offset: 2px; }
+/* Lichaam: twee grafieken, geen rail */
+.vg .vg-one { grid-template-columns: minmax(0, 1fr); }
+@container (max-width: 480px) {
+  .vg .vg-k { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+  .vg .vd-k { flex-wrap: wrap; gap: 0 6px; }
+}
