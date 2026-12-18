@@ -4574,38 +4574,53 @@ function vgOpenCoach() {
   showTab('analyse');
 }
 
-// ── Kop en kerncijfers ──
+// ── Kop en legenda's (G8) ──
+// Oordeelkop zonder AI: zwaar het FTP-oordeel over 90 dagen (drempel 2%, mockup M5),
+// licht de verandering van FTP en fitheid (CTL over zes weken). De stand zelf staat
+// als legenda in de kop van de grafiek waar hij bij hoort, elk cijfer één keer.
+// TSB en ACWR staan hier niet: die toont Vandaag al.
 async function vgRenderHead() {
   const fs = S.fullState;
   const now = new Date();
+  const titleEl = document.getElementById('vgTitle');
   document.getElementById('vgDate').textContent = 'Voortgang · ' + now.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   let ser = null;
   try { ser = await _vgSeries(); } catch (e) {
-    document.getElementById('vgSub').textContent = 'Voortgang kon niet geladen worden: ' + e.message;
+    titleEl.textContent = 'Voortgang kon niet geladen worden. ';
+    titleEl.insertAdjacentHTML('beforeend', '<span class="pf-verdict__light">' + _plEsc(e.message) + '</span>');
     return;
   }
-  if (!fs) { document.getElementById('vgSub').textContent = 'Gegevens laden…'; return; }
+  if (!fs) return;
 
-  // Titel: FTP-verandering over 90 dagen, drempel 2% (mockup M5).
   const ftpNow = fs.ftpInfo?.ftp ?? null;
   const ref = _vgAt(ser.ftp, Date.now() - 90 * VG_DAY);
   const dFtp = ftpNow != null && ref ? ftpNow - ref.ftp : null;
   const refMon = ref ? PL_MON[new Date(ref.t).getUTCMonth()] : '';
   const mon = { jan:'januari', feb:'februari', mrt:'maart', apr:'april', mei:'mei', jun:'juni', jul:'juli', aug:'augustus', sep:'september', okt:'oktober', nov:'november', dec:'december' }[refMon] || refMon;
-  let title, sub;
+  const em = fs.enduranceMetrics || {};
+  const ctl6 = _vgAt(ser.load, Date.now() - 42 * VG_DAY, 2);
+  const term = (k, lbl, v) => window.PFTip ? PFTip.term(k, lbl, v) : lbl;
+  let heavy;
+  const light = [];
   if (ftpNow == null) {
-    title = 'Geen recente FTP-meting';
-    sub = 'Geen rit met vermogensmeter in de afgelopen 60 dagen, dus er is geen FTP-verloop om op te beoordelen.';
+    heavy = 'Geen recente FTP-meting.';
+    light.push('Geen rit met vermogensmeter in de afgelopen 60 dagen');
   } else if (dFtp == null) {
-    title = 'Nog te kort gemeten';
-    sub = 'Er is nog geen FTP van 90 dagen geleden om mee te vergelijken.';
+    heavy = 'Nog te kort gemeten.';
+    light.push('Er is nog geen FTP van 90 dagen geleden om mee te vergelijken');
   } else {
     const pct = dFtp / ref.ftp * 100;
-    title = pct > 2 ? 'Fitter dan in ' + mon : pct < -2 ? 'Minder fit dan in ' + mon : 'Stabiel sinds ' + mon;
-    sub = 'Op basis van je FTP over de laatste 90 dagen';
+    heavy = (pct > 2 ? 'Fitter dan in ' + mon : pct < -2 ? 'Minder fit dan in ' + mon : 'Stabiel sinds ' + mon) + '.';
+    light.push(term('ftp', 'FTP', ftpNow + ' W') + ' ' + _vgSigned(Math.round(dFtp)) + ' W in 90 dagen');
   }
-  document.getElementById('vgTitle').textContent = title;
-  document.getElementById('vgSub').textContent = sub;
+  if (em.ctl != null && ctl6) {
+    const dc = Math.round(em.ctl - ctl6.ctl);
+    light.push('fitheid (' + term('ctl', 'CTL', _vgNl(Math.round(em.ctl))) + ') ' + (dc ? _vgSigned(dc) + ' in zes weken' : 'gelijk over zes weken'));
+  }
+  // Met FTP-verschil één zin ("FTP +8 W in 90 dagen, fitheid ..."), anders twee zinnen.
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const lt = dFtp != null ? light.join(', ') : light.map(cap).join('. ');
+  titleEl.innerHTML = _plEsc(heavy) + ' <span class="pf-verdict__light">' + cap(lt) + '.</span>';
 
   // Chips alleen bij een waarschuwing.
   const chips = [];
@@ -4627,25 +4642,23 @@ async function vgRenderHead() {
   }
   document.getElementById('vgChips').innerHTML = chips.join('');
 
-  // Kerncijfers; de stip is de legenda van de lijn in de grafiek eronder.
-  const dot = col => '<i class="vg-dot-lbl" style="background:var(' + col + ')"></i>';
-  const tile = (lbl, val, unit, subTxt) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
-    (unit && val !== '–' ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + subTxt + '</span></div>';
+  // Legenda FTP-verloop: de stip is de kleur van de lijn in de grafiek.
   const kg = fs.currentWeight;
-  const ftpVal = ftpNow ?? (S.data?.settings?.ftp || 280);
-  const ftpSub = ftpNow == null ? 'terugval · ingesteld'
-    : [kg ? _vgNl(ftpVal / kg, 2) + ' W/kg' : null, dFtp != null ? _vgSigned(Math.round(dFtp)) + ' W in 90 d' : null].filter(Boolean).join(' · ') || 'beste 20 min × 0,95';
   const cpLast = [...ser.cp].reverse().find(p => p.cp != null);
-  const cpSub = cpLast ? (cpLast.wPrime != null ? 'W′ ' + _vgNl(cpLast.wPrime / 1000, 1) + ' kJ · ' : '') + '90-daagse fit' : 'te weinig MMP-data voor een fit';
-  const em = fs.enduranceMetrics || {};
-  const ctl6 = _vgAt(ser.load, Date.now() - 42 * VG_DAY, 2);
-  const tsbWarn = S.data?.settings?.alerts?.tsbWarn ?? -20;
-  document.getElementById('vgKpis').innerHTML = [
-    tile(dot('--accent') + 'FTP', ftpVal, 'W', ftpSub),
-    tile(dot('--chart-speed') + 'Critical power', cpLast ? Math.round(cpLast.cp) : '–', 'W', cpSub),
-    tile(dot('--accent') + 'Fitheid (CTL)', em.ctl != null ? Math.round(em.ctl) : '–', '', ctl6 && em.ctl != null ? _vgSigned(Math.round(em.ctl - ctl6.ctl)) + ' in 6 weken' : 'chronische belasting, 42 dagen'),
-    tile('Vorm (TSB)', em.tsb != null ? _vgNl(Math.round(em.tsb)) : '–', '', 'jouw alarmgrens ligt op ' + _vgNl(tsbWarn)),
+  const ftpVal = ftpNow ?? (S.data?.settings?.ftp || null);
+  document.getElementById('vgFtpK').innerHTML = [
+    ftpVal != null ? _vgK('--accent', 'FTP', ftpVal, ftpNow == null ? 'W, ingesteld' : 'W' + (kg ? ' · ' + _vgNl(ftpVal / kg, 2) + ' W/kg' : '')) : '',
+    cpLast ? _vgK('--chart-speed', 'Critical power', Math.round(cpLast.cp), 'W' + (cpLast.wPrime != null ? ' · W′ ' + _vgNl(cpLast.wPrime / 1000, 1) + ' kJ' : '')) : '',
   ].join('');
+  // Legenda belasting: stand van vandaag, de verandering staat in de kop.
+  document.getElementById('vgPmcK').innerHTML = em.ctl == null ? '' : [
+    _vgK('--accent', term('ctl', 'Fitheid', _vgNl(Math.round(em.ctl))), Math.round(em.ctl), 'CTL'),
+    em.atl != null ? _vgK('--chart-hr', term('atl', 'Vermoeidheid', _vgNl(Math.round(em.atl))), Math.round(em.atl), 'ATL') : '',
+  ].join('');
+}
+// Eén legenda-item: stip in de lijnkleur, label, waarde, eenheid.
+function _vgK(col, lbl, val, unit) {
+  return '<span class="vd-k"><span class="vd-k-l">' + (col ? '<i class="vg-dot-lbl" style="background:var(' + col + ')"></i>' : '') + lbl + '</span><b>' + val + '</b>' + (unit ? '<small>' + unit + '</small>' : '') + '</span>';
 }
 
 // ── Grafiekhulpjes ──
@@ -4754,22 +4767,20 @@ function _vgStacked(svg, rows, H, unit) {
 // ── Segment Fiets ──
 async function _vgFiets() {
   _vgCoach();
-  const [ser, mmp, prof, cd] = await Promise.all([
+  const [ser, mmp, prof] = await Promise.all([
     _vgSeries(),
     _vgGet('mmp', '/api/state/mmp-curve').catch(() => null),
     _vgGet('prof', '/api/state/power-profile').catch(() => null),
-    _vgGet('cd', '/api/charts/data?days=9999').catch(() => null),
   ]);
   VG.charts.ftp = svg => _vgChartFtp(svg, ser);
   VG.charts.mmp = svg => _vgChartMmp(svg, mmp);
   VG.charts.ef = svg => _vgChartEf(svg);
-  VG.charts.wtspark = svg => _vgChartWtSpark(svg, cd);
-  ['ftp', 'mmp', 'ef', 'wtspark'].forEach(_vgDraw);
+  ['ftp', 'mmp', 'ef'].forEach(_vgDraw);
 
   // MMP berekenen blijft beschikbaar; de uitleg alleen als er nog niets is.
   const emptyTxt = document.getElementById('vgMmpEmptyText');
   const hasMmp = mmp && (mmp.recentCount || mmp.previousCount);
-  emptyTxt.textContent = hasMmp ? '' : 'Nog geen vermogenscurve. Bereken de MMP voor je ritten met vermogensmeter (' + (mmp?.totalActivities ?? 0) + ' in cache).';
+  emptyTxt.textContent = hasMmp ? '' : 'Bereken de MMP voor je ritten met vermogensmeter (' + (mmp?.totalActivities ?? 0) + ' in cache).';
   emptyTxt.classList.toggle('hidden', !!hasMmp);
   document.getElementById('vgMmpEmpty').classList.remove('hidden');
 
@@ -4803,13 +4814,6 @@ async function _vgFiets() {
     : rows + '<div class="pl-row" style="margin-top:4px"><span>Rennertype</span><b' + (rt?.description ? ' title="' + _plEsc(rt.description) + '"' : '') + '>' + _plEsc(rt?.type || 'nog onbekend') + '</b></div>' +
       '<p class="pl-note">Niveau 0 tot 8 volgens Coggan, op je beste W/kg van de laatste 12 maanden.</p>';
 
-  // Gewicht in de rail: basis voor elke W/kg
-  const ws = (cd?.weightSeries || []).map(p => ({ ...p, t: _vgMs(p.date) }));
-  const kg = S.fullState?.currentWeight ?? ws[ws.length - 1]?.kg ?? null;
-  const ref = _vgAt(ws, Date.now() - 90 * VG_DAY, 30);
-  document.getElementById('vgWtTrend').innerHTML = kg != null
-    ? '<b>' + _vgNl(kg, 1) + '<small>kg</small></b><span>' + (ref ? _vgSigned(+(kg - ref.kg).toFixed(1), 1) + ' kg in 90 dagen' : 'te weinig wegingen voor een trend') + '</span>'
-    : '<span>Nog geen weging</span>';
 }
 
 function _vgCoach() {
@@ -4897,24 +4901,6 @@ function _vgChartEf(svg) {
     { label: 'Rit', value: _vgNl(p.ei, 2) + ' W/bpm', color: '--subtle', y: f.y(p.ei) },
     { label: '28-daags gemiddelde', value: _vgNl(p.rollingEI, 2) + ' W/bpm', color: '--accent', y: f.y(p.rollingEI) },
   ], note: p.name || null })) });
-}
-
-function _vgChartWtSpark(svg, cd) {
-  const cut = Date.now() - 90 * VG_DAY;
-  const ws = (cd?.weightSeries || []).map(p => ({ ...p, t: _vgMs(p.date) })).filter(p => p.t >= cut);
-  if (ws.length < 2) { svg.setAttribute('height', 0); svg.innerHTML = ''; return; }
-  const H = 64, W = svg.clientWidth;
-  const lo = Math.min(...ws.map(p => p.kg)), hi = Math.max(...ws.map(p => p.kg));
-  const xr = [ws[0].t, ws[ws.length - 1].t];
-  const x = t => 4 + (xr[1] === xr[0] ? 0 : (t - xr[0]) / (xr[1] - xr[0])) * (W - 8);
-  const y = v => 6 + (hi === lo ? 0.5 : (hi - v) / (hi - lo)) * (H - 12);
-  let s = '<path d="' + _vgPath(ws.map(p => [x(p.t), y(p.kg)])) + '" fill="none" style="stroke:var(--accent)" stroke-width="2"/>';
-  ws.forEach(p => { s += '<circle cx="' + x(p.t).toFixed(1) + '" cy="' + y(p.kg).toFixed(1) + '" r="7" fill="transparent"><title>' + _plEsc(_plDate(p.date) + ': ' + _vgNl(p.kg, 1) + ' kg') + '</title></circle>'; });
-  const l = ws[ws.length - 1];
-  s += _vgEndDot(x(l.t), y(l.kg), '--accent');
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H); svg.innerHTML = s;
-  if (window.PFChartTip) PFChartTip.attach(svg, { points: ws.map(p => ({ x: x(p.t), title: _plDate(p.date, true),
-    rows: [{ label: 'Gewicht', value: _vgNl(p.kg, 1) + ' kg', color: '--accent', y: y(p.kg) }] })) });
 }
 
 // ── Segment Kracht ──
@@ -5014,8 +5000,7 @@ async function _vgBelasting() {
   const grens = v => ' <span class="vg-grens">grens ' + _vgNl(v, 1) + '</span>';
   document.getElementById('vgWeekLoad').innerHTML = em.monotony == null ? '<p class="pl-note">Nog geen belastingsdata.</p>' :
     '<div class="pl-row"><span>Monotony</span><b>' + _vgNl(em.monotony, 1) + grens(al.monotonyWarn ?? 2.0) + '</b></div>' +
-    '<div class="pl-row"><span>Strain</span><b>' + _vgThousands(em.strain || 0) + '</b></div>' +
-    '<div class="pl-row"><span>ACWR</span><b>' + _vgNl(em.acwr, 2) + grens(al.acwrWarn ?? 1.3) + '</b></div>';
+    '<div class="pl-row"><span>Strain</span><b>' + _vgThousands(em.strain || 0) + '</b></div>';
 
   // Trainingsmodel per week (engine weeklyZoneBreakdown, zelfde classificatie als Week)
   const zb = (fs.zoneBreakdown || []).slice(-6);
@@ -5107,13 +5092,14 @@ async function _vgLichaam() {
   VG.charts.wt = svg => _vgChartWeight(svg, ws);
   VG.charts.sleep = svg => _vgChartSleep(svg, ss);
 
+  // Stand als legenda in de kop van elke grafiek (G8), geen aparte rail.
   const kg = S.fullState?.currentWeight ?? ws[ws.length - 1]?.kg ?? null;
   const last = ws[ws.length - 1];
   const r30 = _vgAt(ws, Date.now() - 30 * VG_DAY, 14);
-  document.getElementById('vgBody').innerHTML = kg == null ? '<p class="pl-note">Nog geen weging. Loggen via Vandaag.</p>' :
-    '<div class="vg-trend"><b>' + _vgNl(kg, 1) + '<small>kg</small></b></div>' +
-    '<div class="pl-row"><span>In 30 dagen</span><b>' + (r30 ? _vgSigned(+(kg - r30.kg).toFixed(1), 1) + ' kg' : 'te weinig wegingen') + '</b></div>' +
-    (last ? '<div class="pl-row"><span>Laatste weging</span><b>' + _plDate(last.date, true) + '</b></div>' : '');
+  document.getElementById('vgWtK').innerHTML = kg == null ? '<span class="vd-k">Nog geen weging</span>' :
+    _vgK('--accent', 'Nu', _vgNl(kg, 1), 'kg') +
+    _vgK('', 'In 30 dagen', r30 ? _vgSigned(+(kg - r30.kg).toFixed(1), 1) : '–', r30 ? 'kg' : 'te weinig wegingen') +
+    (last ? _vgK('', 'Laatste weging', _plDate(last.date, true), '') : '');
 
   const avg = days => {
     const c = Date.now() - days * VG_DAY;
@@ -5122,10 +5108,10 @@ async function _vgLichaam() {
   };
   const a7 = avg(7), a30 = avg(30);
   const fmtH = h => { const u = Math.floor(h), m = Math.round((h - u) * 60); return m === 60 ? (u + 1) + ' u' : u + ' u ' + String(m).padStart(2, '0'); };
-  document.getElementById('vgSleepSum').innerHTML = !ss.length ? '<p class="pl-note">Nog geen slaap gelogd.</p>' :
-    '<div class="pl-row"><span>Afgelopen 7 nachten</span><b>' + (a7 ? fmtH(a7.v) : '–') + '</b></div>' +
-    '<div class="pl-row"><span>Afgelopen 30 nachten</span><b>' + (a30 ? fmtH(a30.v) : '–') + '</b></div>' +
-    '<div class="pl-row"><span>Gelogd</span><b>' + (a30 ? a30.n : 0) + ' van 30 nachten</b></div>';
+  document.getElementById('vgSleepK').innerHTML = !ss.length ? '<span class="vd-k">Nog geen slaap gelogd</span>' :
+    _vgK('', '7 nachten', a7 ? fmtH(a7.v) : '–', 'gemiddeld') +
+    _vgK('', '30 nachten', a30 ? fmtH(a30.v) : '–', 'gemiddeld') +
+    _vgK('', 'Gelogd', a30 ? a30.n : 0, 'van 30 nachten');
   ['wt', 'sleep'].forEach(_vgDraw);
 }
 
@@ -7142,6 +7128,8 @@ function pfRunSplash(syncPromise) {
 // ── Init ──────────────────────────────────────────────────────────────────────
 const _activityPageMatch = window.location.pathname.match(/^\/activity\/(\d+)$/);
 const _workoutPageMatch  = window.location.pathname.match(/^\/workout\/([0-9a-zA-Z-]+)$/);
+// Detailpagina's horen bij het logboek: de tabbalk licht Activiteiten op.
+if (_activityPageMatch || _workoutPageMatch) document.querySelectorAll('.bn-item[data-tab="activiteiten"]').forEach(el => el.classList.add('active'));
 if (_activityPageMatch) {
   loadUserData(); // load settings (needed for zone colors etc.)
   renderActivityPage(_activityPageMatch[1]);

@@ -903,7 +903,9 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
 .vg-lift small { display: block; font: 400 12px var(--font-body); color: var(--muted); }
 .vg-lift b { font: 600 17px var(--font-tight); font-variant-numeric: tabular-nums; }
 .vg-lift b small { display: inline; margin-left: 3px; font-size: 12px; }
-.vg-lift[aria-pressed="false"] { opacity: .45; }
+.vg-lift[aria-pressed="false"] { color: var(--text-soft); font-weight: 500; }
+.vg-lift[aria-pressed="false"] i { background: transparent !important; box-shadow: inset 0 0 0 2px var(--subtle); }
+.vg-lift[aria-pressed="false"] b { color: var(--text-soft); }
 .vg-lift:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .vg-grens { font-weight: 400; color: var(--subtle); }
 .vg-wkm { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
@@ -1665,3 +1667,37 @@ a.ac-row:hover { background: var(--glass-inset); }
 }
 /* Sync-knop in de kop: icoon op de tekstlijn */
 .btn .ico-sm { vertical-align: -2px; }
+
+/* ═══ Voortgang in de glasstijl (G8): oordeelkop plus glastegels per segment ═══
+   Kop deelt .vd-head met de andere tabs; de losse KPI-rij is opgeheven, de stand
+   staat als legenda (.vd-k) in de kop van de grafiek waar hij bij hoort. Segmentknoppen
+   en tinten binnen een kaart als glasinset (nooit glas op glas); tokens.css en
+   components.css ongewijzigd. */
+.vg { gap: 20px; }
+.vg .pl-grid, .vg .pl-main, .vg .pl-rail, .vg .vg-two { gap: 16px; }
+.vg .pl-grid .pf-tile { padding: 22px 24px; min-width: 0; }
+.vg .pl-tile-h { margin-bottom: 10px; }
+.vg .pl-tile-h h2 { margin: 0; }
+.vg .pl-chips .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.vg-k { margin: -2px 0 12px; }
+.vg-k:empty { display: none; }
+.vg .vd-k-l { display: inline-flex; align-items: center; }
+.vg .vd-k-l .pf-term { color: var(--muted); }
+/* Segmentknoppen op glas, actief segment als lichte glaspil (zoals G4) */
+.vg .vg-segs { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.vg .vg-seg[aria-pressed="true"] { background: var(--glass-bg-solid); box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 8px rgba(0, 0, 0, .12); }
+/* Tinten binnen een glaskaart */
+.vg .vg-lvl { background: var(--glass-inset); }
+.vg .vg-wkm div { background: var(--glass-inset); color: var(--text-soft); }
+.vg .vg-wkm .is-now { background: var(--text); color: var(--bg); }
+.vg button.vg-prof:hover { background: var(--glass-inset); }
+.vg .pf-chip--sm { background: linear-gradient(var(--surface2), var(--surface2)), var(--surface); }
+/* Trendanalyse (AI-tekst) als ankerglas */
+.vg-coach.pf-card--ink .pf-btn-text { min-height: 32px; color: var(--ink-card-text); text-decoration: underline; text-underline-offset: 3px; }
+.vg-coach.pf-card--ink .pf-btn-text:focus-visible { outline: 2px solid var(--ink-card-text); outline-offset: 2px; }
+/* Lichaam: twee grafieken, geen rail */
+.vg .vg-one { grid-template-columns: minmax(0, 1fr); }
+@container (max-width: 480px) {
+  .vg .vg-k { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+  .vg .vd-k { flex-wrap: wrap; gap: 0 6px; }
+}
