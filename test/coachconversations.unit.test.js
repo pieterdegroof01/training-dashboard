@@ -17,7 +17,7 @@ async function freshDb() {
       id BIGSERIAL PRIMARY KEY,
       user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       role TEXT NOT NULL, content TEXT NOT NULL,
-      activity_id BIGINT, activity_label TEXT, proposal JSONB, quote JSONB, tool_trace JSONB,
+      activity_id BIGINT, activity_label TEXT, proposal JSONB, quote JSONB, tool_trace JSONB, memory_notes JSONB,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     ${db.COACH_CONVERSATIONS_SQL}

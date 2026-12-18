@@ -36,6 +36,23 @@ const COACH_CONVERSATIONS_SQL = `
     CREATE INDEX IF NOT EXISTS idx_coach_messages_conversation ON coach_messages (conversation_id, created_at);
 `;
 
+// Geheugen van de coach (M6i): korte feiten over de atleet uit eerdere
+// gesprekken (coachMemory.js toetst ze). memory_notes op een coachbericht is
+// wat er na die beurt onthouden, bijgewerkt of vergeten werd ("Onthouden: …").
+const COACH_MEMORY_SQL = `
+    CREATE TABLE IF NOT EXISTS coach_memory (
+      id                     BIGSERIAL PRIMARY KEY,
+      user_id                BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      fact                   TEXT NOT NULL,
+      category               TEXT NOT NULL CHECK (category IN ('blessure','voorkeur','afspraak','gevoel','doel')),
+      source_conversation_id BIGINT REFERENCES coach_conversations(id) ON DELETE SET NULL,
+      created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_coach_memory_user ON coach_memory (user_id, updated_at);
+    ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS memory_notes JSONB;
+`;
+
 async function initSchema() {
   if (!pool) {
     console.warn('DB: geen DATABASE_URL geconfigureerd — schema-initialisatie overgeslagen');
@@ -371,6 +388,7 @@ async function initSchema() {
     -- thinking), zodat een volgende beurt ziet waar de getallen vandaan kwamen.
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS tool_trace JSONB;
 ${COACH_CONVERSATIONS_SQL}
+${COACH_MEMORY_SQL}
   `);
 }
 
@@ -1369,11 +1387,12 @@ function mapCoachMessage(r) {
     activity_label: r.activity_label || null,
     proposal: r.proposal || null,
     quote: r.quote || null,
+    memory_notes: r.memory_notes ?? null,
     ...(r.tool_trace !== undefined ? { tool_trace: r.tool_trace || null } : {}),
     created_at: r.created_at,
   };
 }
-const COACH_MSG_COLS = 'id, role, content, conversation_id, activity_id, activity_label, proposal, quote, created_at';
+const COACH_MSG_COLS = 'id, role, content, conversation_id, activity_id, activity_label, proposal, quote, memory_notes, created_at';
 
 // De laatste `limit` berichten, oudste eerst. Met conversationId alleen dat
 // gesprek (M6h); zonder alle berichten van de gebruiker.
@@ -1493,6 +1512,61 @@ async function updateCoachProposal(userId, id, expectedStatus, proposal) {
   return rows[0] ? mapCoachMessage(rows[0]) : null;
 }
 
+// ── Geheugen van de coach (M6i) ─────────────────────────────────────────────
+function mapCoachMemory(r) {
+  return {
+    id: Number(r.id), fact: r.fact, category: r.category,
+    source_conversation_id: r.source_conversation_id == null ? null : Number(r.source_conversation_id),
+    created_at: r.created_at, updated_at: r.updated_at,
+  };
+}
+const COACH_MEM_COLS = 'id, fact, category, source_conversation_id, created_at, updated_at';
+
+// Alle feiten, oudste eerst (stabiele volgorde in prompt en lijst).
+async function listCoachMemory(userId) {
+  const { rows } = await query(`SELECT ${COACH_MEM_COLS} FROM coach_memory WHERE user_id = $1 ORDER BY created_at ASC, id ASC`, [userId]);
+  return rows.map(mapCoachMemory);
+}
+
+async function addCoachMemory(userId, { fact, category, conversationId = null }) {
+  const { rows } = await query(
+    `INSERT INTO coach_memory (user_id, fact, category, source_conversation_id) VALUES ($1, $2, $3, $4) RETURNING ${COACH_MEM_COLS}`,
+    [userId, fact, category, conversationId]
+  );
+  return mapCoachMemory(rows[0]);
+}
+
+// Geeft null als het feit niet (meer) bestaat.
+async function updateCoachMemory(userId, id, { fact, category, conversationId }) {
+  const { rows } = await query(
+    `UPDATE coach_memory SET fact = $3, category = $4, updated_at = now()${conversationId !== undefined ? ', source_conversation_id = $5' : ''}
+      WHERE user_id = $1 AND id = $2 RETURNING ${COACH_MEM_COLS}`,
+    conversationId !== undefined ? [userId, id, fact, category, conversationId] : [userId, id, fact, category]
+  );
+  return rows[0] ? mapCoachMemory(rows[0]) : null;
+}
+
+async function deleteCoachMemory(userId, id) {
+  const { rows } = await query('DELETE FROM coach_memory WHERE user_id = $1 AND id = $2 RETURNING id', [userId, id]);
+  return rows.length > 0;
+}
+
+// Voert gevalideerde operaties uit (coachMemory.validateOps) en zet de
+// melding op het coachbericht. Een feit dat intussen verdween wordt overgeslagen.
+async function applyCoachMemoryOps(userId, ops, { conversationId = null, messageId, notesFrom }) {
+  const done = [];
+  for (const o of ops) {
+    if (o.op === 'toevoegen') { await addCoachMemory(userId, { fact: o.fact, category: o.category, conversationId }); done.push(o); }
+    else if (o.op === 'bijwerken') { if (await updateCoachMemory(userId, o.id, { fact: o.fact, category: o.category, conversationId })) done.push(o); }
+    else if (o.op === 'schrappen') { if (await deleteCoachMemory(userId, o.id)) done.push(o); }
+  }
+  const notes = notesFrom(done);
+  if (messageId != null) {
+    await query('UPDATE coach_messages SET memory_notes = $3::jsonb WHERE user_id = $1 AND id = $2', [userId, messageId, JSON.stringify(notes)]);
+  }
+  return notes;
+}
+
 async function countWaitlist() {
   const { rows } = await query('SELECT COUNT(*) FROM waitlist', []);
   return parseInt(rows[0].count, 10);
@@ -1588,6 +1662,7 @@ module.exports = {
   replaceProjections, getProjections,
   getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, updateCoachProposal,
   createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations,
+  listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, COACH_MEMORY_SQL,
   COACH_CONVERSATIONS_SQL, _setPoolForTest,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
 };

@@ -15,7 +15,7 @@ const { activityLoads, strengthRows } = require('./activityFeed');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan } = require('./planOverview');
@@ -24,6 +24,7 @@ const aiBlock = require('./aiBlock');
 const { sessionCompliance } = require('./public/js/compliance.js');
 const coachChat = require('./coachChat');
 const coachTools = require('./coachTools');
+const coachMemory = require('./coachMemory');
 const coachApply = require('./coachApply');
 
 // ── Cache-busted index HTML ───────────────────────────────────────────────────
@@ -3115,7 +3116,7 @@ function coachActivityFacts(a, activities, settings, aiInsights) {
   return { facts, analysis: analysis?.text || null };
 }
 
-function buildCoachChatSystem(ctx, topic, topicFacts, athlete) {
+function buildCoachChatSystem(ctx, topic, topicFacts, athlete, memories = []) {
   const { user, settings, weekPlan, state, today } = ctx;
   const em = state.enduranceMetrics || {}, sm = state.strengthMetrics;
   const goals = user.goals || {};
@@ -3164,7 +3165,7 @@ Aanpassingen van de engine deze week: ${adj.length ? adj.map(a => `${a.date} ${a
 
 WEEKRAPPORT DAT DE ATLEET AL HEEFT GELEZEN
 ${report ? report.prioriteit + '\n' + report.secties.map(x => x.titel + ': ' + x.samenvatting).join('\n') : 'Nog geen rapport.'}
-${topic ? `
+${memories.length ? '\n' + coachMemory.memoryForPrompt(memories) + '\n' : ''}${topic ? `
 ONDERWERP VAN HET GESPREK: ${topic.label}
 Berekende waarden van deze activiteit: ${JSON.stringify(topicFacts?.facts || {})}
 ${topicFacts?.analysis ? 'Eerdere korte analyse op de activiteitpagina: ' + topicFacts.analysis : ''}
@@ -3250,7 +3251,8 @@ app.post('/api/coach/chat', async (req, res) => {
       conversation_id: conversation.id, role: 'user', content: message, activity_id: topic?.id ?? null, activity_label: topic?.label ?? null, quote,
     });
     const messages = coachChat.historyToMessages([...history, userMsg], 21);
-    const system = buildCoachChatSystem(ctx, topic, facts, req.body?.athlete);
+    const memories = await listCoachMemory(ctx.user.id);
+    const system = buildCoachChatSystem(ctx, topic, facts, req.body?.athlete, memories);
     const tools = [coachChat.PROPOSAL_TOOL, ...coachTools.READ_TOOLS];
     // Tool-loop (M6f): alleen-lezen tools lezen uit de DB-context, nooit uit de Hevy-API.
     const { text, toolInput, calls, trace } = await coachTools.runToolLoop({
@@ -3281,6 +3283,76 @@ app.post('/api/coach/chat', async (req, res) => {
     // Het atletenbericht staat al in het gesprek; de frontend blijft daarin.
     res.status(500).json({ error: 'De coach kon niet antwoorden: ' + (err.response?.data?.error?.message || err.message), conversation });
   }
+});
+
+// Geheugen (M6i). Na een coachantwoord vraagt de frontend dit aan, zodat het
+// antwoord zelf niet op de extractie wacht. Eén korte AI-aanroep met
+// structured output bepaalt toevoegen/bijwerken/schrappen; coachMemory toetst
+// elke operatie en de melding komt op het bericht (memory_notes). Al verwerkt
+// = de bewaarde melding terug, zonder nieuwe aanroep.
+async function extractCoachMemory({ memories, userText, coachText }) {
+  const r = await axios.post('https://api.anthropic.com/v1/messages', {
+    model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 400,
+    system: coachMemory.EXTRACTION_SYSTEM,
+    output_config: { format: { type: 'json_schema', schema: coachMemory.EXTRACTION_SCHEMA } },
+    messages: [{ role: 'user', content: coachMemory.extractionInput(memories, userText, coachText) }],
+  }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });
+  return coachMemory.parseExtraction(anthropicText(r.data));
+}
+
+app.post('/api/coach/chat/:id/memory', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
+    const user = await getDefaultUser();
+    const msg = await getCoachMessage(user.id, id);
+    if (!msg || msg.role !== 'assistant') return res.status(404).json({ error: 'coachbericht niet gevonden' });
+    if (Array.isArray(msg.memory_notes)) return res.json({ notes: msg.memory_notes, memory: await listCoachMemory(user.id) });
+    const convo = msg.conversation_id ? await getCoachMessages(user.id, { conversationId: msg.conversation_id, limit: 200 }) : [];
+    const idx = convo.findIndex(m => m.id === id);
+    const userMsg = idx > 0 ? [...convo.slice(0, idx)].reverse().find(m => m.role === 'user') : null;
+    const memories = await listCoachMemory(user.id);
+    const raw = await extractCoachMemory({ memories, userText: userMsg?.content || '', coachText: msg.content });
+    const { ops, rejected } = coachMemory.validateOps(raw, memories);
+    if (rejected.length) console.warn('coach geheugen: operaties geweigerd', JSON.stringify(rejected));
+    const notes = await applyCoachMemoryOps(user.id, ops, { conversationId: msg.conversation_id, messageId: id, notesFrom: coachMemory.notesFromOps });
+    res.json({ notes, memory: await listCoachMemory(user.id) });
+  } catch (err) {
+    console.error('coach geheugen error:', err.response?.data || err.message);
+    res.status(500).json({ error: 'Onthouden mislukt: ' + (err.response?.data?.error?.message || err.message) });
+  }
+});
+
+// De lijst "Wat de coach onthoudt": lezen, aanpassen, verwijderen.
+app.get('/api/coach/memory', async (req, res) => {
+  try {
+    const user = await getDefaultUser();
+    res.json({ memory: await listCoachMemory(user.id), categories: coachMemory.CATEGORIES });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.patch('/api/coach/memory/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
+    const v = coachMemory.validateFact(req.body?.fact, req.body?.category);
+    if (v.error) return res.status(400).json({ error: v.error });
+    const user = await getDefaultUser();
+    const row = await updateCoachMemory(user.id, id, { fact: v.fact, category: v.category });
+    if (!row) return res.status(404).json({ error: 'feit niet gevonden' });
+    res.json({ fact: row });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.delete('/api/coach/memory/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
+    const user = await getDefaultUser();
+    if (!(await deleteCoachMemory(user.id, id))) return res.status(404).json({ error: 'feit niet gevonden' });
+    res.json({ ok: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // Besluit op een voorstelkaart (M6c). "afwijzen" zet de status op afgewezen.

@@ -2742,6 +2742,7 @@ async function renderCoachTab() {
     document.getElementById('coReport').innerHTML = '<p class="pl-empty">Geen Anthropic-sleutel ingesteld. De berekende cijfers hierboven werken wel.</p>';
   }
   loadCoachChat();
+  loadCoachMemory();
 }
 
 function _coRich(text, cls = 'co-fact') {
@@ -2984,6 +2985,7 @@ function renderCoachChat() {
     } else {
       html += '<div class="co-msg co">' + _coParas(m.content) + '</div>';
       if (m.proposal) html += _coProposalHtml(m);
+      html += _coMemNoteHtml(m);
     }
   }
   if (c.sending) html += '<div class="co-msg co co-typing" aria-label="De coach typt"><i></i><i></i><i></i></div>';
@@ -3041,6 +3043,8 @@ async function sendCoachMessage(ev, preset) {
     });
     _coChat.messages = _coChat.messages.filter(m => m !== optimistic).concat(r.messages || []);
     if (r.conversation) { _coChat.conversation = r.conversation; _coChat.fresh = false; _coChat.archive = null; }
+    const coachMsg = (r.messages || []).find(m => m.role === 'assistant');
+    if (coachMsg) rememberFromCoachMessage(coachMsg.id);
   } catch (e) {
     _coChat.messages = _coChat.messages.filter(m => m !== optimistic);
     // Het bericht kan al in een (nieuw) gesprek staan: daar blijven bij opnieuw proberen.
@@ -3052,6 +3056,132 @@ async function sendCoachMessage(ev, preset) {
     _coChat.sending = false;
     renderCoachChat();
     input.focus();
+  }
+}
+
+// ── Geheugen van de coach (M6i) ─────────────────────────────────────────────
+// Na elk coachantwoord vraagt de tab de server om te bepalen wat er te
+// onthouden valt (POST /api/coach/chat/:id/memory). Het antwoord wacht daar
+// niet op; de melding "Onthouden: …" verschijnt eronder zodra het klaar is.
+// De lijst in de rail is de volledige inhoud van het geheugen, aan te passen
+// en te verwijderen. Alleen woorden van de atleet, nooit engine-cijfers.
+let _coMem = { items: null, categories: ['blessure', 'voorkeur', 'afspraak', 'gevoel', 'doel'], editing: null, error: null, busy: null };
+const CO_MEM_LABEL = { blessure: 'Blessure', voorkeur: 'Voorkeur', afspraak: 'Afspraak', gevoel: 'Gevoel', doel: 'Doel' };
+
+async function loadCoachMemory() {
+  try {
+    const r = await api('/api/coach/memory');
+    _coMem.items = r.memory || [];
+    if (r.categories) _coMem.categories = r.categories;
+    _coMem.error = null;
+  } catch (e) {
+    _coMem.error = e.message;
+    if (!_coMem.items) _coMem.items = [];
+  }
+  renderCoachMemory();
+}
+
+async function rememberFromCoachMessage(id) {
+  try {
+    const r = await api('/api/coach/chat/' + id + '/memory', { method: 'POST' });
+    const m = _coChat.messages.find(x => x.id === id);
+    if (m) m.memory_notes = r.notes || [];
+    if (r.memory) { _coMem.items = r.memory; renderCoachMemory(); }
+    if (r.notes && r.notes.length) renderCoachChat();
+  } catch (e) {
+    console.warn('[coach geheugen]', e.message);
+  }
+}
+
+function _coMemNoteHtml(m) {
+  const notes = Array.isArray(m.memory_notes) ? m.memory_notes : [];
+  if (!notes.length) return '';
+  const add = notes.filter(n => n.op !== 'schrappen').map(n => n.fact);
+  const del = notes.filter(n => n.op === 'schrappen').map(n => n.fact);
+  const parts = [];
+  if (add.length) parts.push('<b>Onthouden:</b> ' + add.map(_plEsc).join('; '));
+  if (del.length) parts.push('<b>Vergeten:</b> ' + del.map(_plEsc).join('; '));
+  return '<div class="co-mem-note"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6c0 2.2 1.2 3.6 2.4 4.8.8.8 1.6 1.7 1.6 3.2h4c0-1.5.8-2.4 1.6-3.2C16.8 12.6 18 11.2 18 9a6 6 0 0 0-6-6zM10 21h4"/></svg>' +
+    '<span>' + parts.join(' · ') + '</span>' +
+    '<button type="button" class="pf-btn-text" onclick="focusCoachMemory()">Bekijk</button></div>';
+}
+
+function focusCoachMemory() {
+  const t = document.getElementById('coMemTile');
+  if (!t) return;
+  t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  t.querySelector('h2')?.setAttribute('tabindex', '-1');
+  t.querySelector('h2')?.focus({ preventScroll: true });
+}
+
+function renderCoachMemory() {
+  const box = document.getElementById('coMem');
+  if (!box) return;
+  const items = _coMem.items;
+  const count = document.getElementById('coMemCount');
+  if (count) count.textContent = items && items.length ? items.length + (items.length === 1 ? ' punt' : ' punten') : '';
+  if (items === null) { box.innerHTML = '<span class="pf-skel" style="height:40px"></span>'; return; }
+  let html = '';
+  if (!items.length) {
+    html = '<p class="pl-note">Nog niets. Vertel de coach over blessures, voorkeuren of afspraken en hij onthoudt ze voor volgende gesprekken. Je ziet altijd wat hij onthoudt en kunt het hier aanpassen.</p>';
+  } else {
+    html = '<ul class="co-mem-list">' + items.map(f => {
+      if (_coMem.editing === f.id) {
+        const opts = _coMem.categories.map(c => '<option value="' + c + '"' + (c === f.category ? ' selected' : '') + '>' + (CO_MEM_LABEL[c] || c) + '</option>').join('');
+        return '<li class="co-mem-item is-edit"><form onsubmit="saveCoachMemory(event,' + f.id + ')">' +
+          '<label class="sr-only" for="coMemFact' + f.id + '">Wat de coach onthoudt</label>' +
+          '<textarea id="coMemFact' + f.id + '" rows="2" maxlength="200">' + _plEsc(f.fact) + '</textarea>' +
+          '<div class="co-mem-edit-row"><label class="sr-only" for="coMemCat' + f.id + '">Soort</label><select id="coMemCat' + f.id + '">' + opts + '</select>' +
+          '<button type="submit" class="pf-btn-soft pf-btn-soft--primary"' + (_coMem.busy === f.id ? ' disabled' : '') + '>Opslaan</button>' +
+          '<button type="button" class="pf-btn-text" onclick="editCoachMemory(null)">Annuleren</button></div></form></li>';
+      }
+      return '<li class="co-mem-item"><span class="pf-chip pf-chip--sm">' + _plEsc(CO_MEM_LABEL[f.category] || f.category) + '</span>' +
+        '<p>' + _plEsc(f.fact) + '</p>' +
+        '<div class="co-mem-acts">' +
+        '<button type="button" class="pf-btn-text" onclick="editCoachMemory(' + f.id + ')" aria-label="Pas aan: ' + _plEsc(f.fact) + '">Aanpassen</button>' +
+        '<button type="button" class="pf-btn-text"' + (_coMem.busy === f.id ? ' disabled' : '') + ' onclick="deleteCoachMemory(' + f.id + ')" aria-label="Verwijder: ' + _plEsc(f.fact) + '">Verwijderen</button>' +
+        '</div></li>';
+    }).join('') + '</ul>';
+  }
+  if (_coMem.error) html += '<p class="co-err" role="alert">' + _plEsc(_coMem.error) + '</p>';
+  box.innerHTML = html;
+}
+
+function editCoachMemory(id) {
+  _coMem.editing = id; _coMem.error = null;
+  renderCoachMemory();
+  if (id != null) document.getElementById('coMemFact' + id)?.focus();
+}
+
+async function saveCoachMemory(ev, id) {
+  ev.preventDefault();
+  const fact = document.getElementById('coMemFact' + id).value;
+  const category = document.getElementById('coMemCat' + id).value;
+  _coMem.busy = id;
+  try {
+    const r = await api('/api/coach/memory/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fact, category }) });
+    _coMem.items = _coMem.items.map(f => (f.id === id ? r.fact : f));
+    _coMem.editing = null; _coMem.error = null;
+  } catch (e) {
+    _coMem.error = e.message;
+  } finally {
+    _coMem.busy = null;
+    renderCoachMemory();
+  }
+}
+
+async function deleteCoachMemory(id) {
+  _coMem.busy = id;
+  renderCoachMemory();
+  try {
+    await api('/api/coach/memory/' + id, { method: 'DELETE' });
+    _coMem.items = _coMem.items.filter(f => f.id !== id);
+    _coMem.error = null;
+  } catch (e) {
+    _coMem.error = e.message;
+  } finally {
+    _coMem.busy = null;
+    renderCoachMemory();
   }
 }
 
