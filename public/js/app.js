@@ -1402,66 +1402,67 @@ function renderWeekGrid() {
   document.getElementById('wkNow').disabled = off === 0;
   document.getElementById('wkDaysTitle').textContent = off === 0 ? 'Deze week' : off < 0 ? 'Die week' : 'Geplande week';
 
-  let title, sub;
+  // Oordeelkop (G3): één zin, zwaar het oordeel over plan tegen gedaan, licht
+  // de toelichting. Alles deterministisch uit de compliance per sessie.
+  const past = off < 0;
+  let heavy, light;
   if (!total) {
-    title = 'Geen sessies';
-    sub = off < 0 ? 'In deze week stond niets in het plan.' : 'Er staat nog niets in het plan. Vul je beschikbaarheid in en laat de planner de week maken.';
+    heavy = past ? 'In deze week stond niets in het plan.' : 'Er staat nog niets in het plan.';
+    light = past ? '' : 'Vul je beschikbaarheid in en laat de planner de week maken.';
   } else if (!executed && !cnt.missed) {
-    title = off > 0 ? 'Gepland' : 'Nog niets gedaan';
-    sub = total + (total === 1 ? ' sessie' : ' sessies') + ' gepland.';
+    heavy = off > 0 ? 'Deze week staat klaar.' : 'Nog niets gedaan deze week.';
+    light = total + (total === 1 ? ' sessie' : ' sessies') + ' gepland.';
   } else {
-    title = cnt.bad ? 'Niet op plan' : cnt.warn ? 'Grotendeels op plan' : 'Op plan';
+    heavy = cnt.bad ? (past ? 'Die week liep niet volgens plan.' : 'Deze week wijkt af van het plan.')
+      : cnt.warn ? (past ? 'Die week liep grotendeels op plan.' : 'Deze week loopt grotendeels op plan.')
+      : (past ? 'Die week liep op plan.' : 'Deze week loopt op plan.');
     const parts = [];
-    if (executed) parts.push(cnt.ok + ' van ' + executed + ' uitgevoerde sessies binnen 20% van het plan');
+    if (executed) parts.push(cnt.ok + ' van ' + executed + (executed === 1 ? ' sessie' : ' sessies') + ' binnen 20% van het plan');
     if (cnt.missed) parts.push(cnt.missed + ' gemist');
-    sub = parts.join(', ') + '.' + (cnt.plan ? ' Nog ' + cnt.plan + (cnt.plan === 1 ? ' sessie' : ' sessies') + ' te gaan.' : '');
+    if (cnt.plan) parts.push('nog ' + cnt.plan + ' te gaan');
+    light = parts.join(', ') + '.';
   }
-  if (cnt.plan) sub += conflicts ? '' : ' Geen fietssessie botst met je krachttraining.';
-  document.getElementById('wkTitle').textContent = title;
-  document.getElementById('wkSub').textContent = sub;
+  document.getElementById('wkTitle').innerHTML = _plEsc(heavy) + (light ? ' <span class="pf-verdict__light">' + _plEsc(light.trim()) + '</span>' : '');
   // Chips alleen bij een waarschuwing
   document.getElementById('wkChips').innerHTML = conflicts
     ? '<span class="pf-chip pf-chip--warn">' + conflicts + (conflicts === 1 ? ' fietssessie gaat' : ' fietssessies gaan') + ' boven het plafond rond je beendag</span>' : '';
 
-  // Waarom deze week: onderbouwing van de engine, geen AI
+  // Waarom deze week: onderbouwing van de engine, geen AI. Als ankerglas,
+  // samen met de vorm die zondag volgt als je het plan afmaakt.
+  const fs = S.fullState || {};
+  const m = fs.enduranceMetrics || fs.metrics || {};
+  const tsb = off === 0 && typeof m.projectedWeekEndTSB === 'number' ? Math.round(m.projectedWeekEndTSB) : null;
+  const tsbBand = tsb == null ? '' : tsb >= 5 ? 'fris' : tsb >= -10 ? 'productief' : tsb >= -25 ? 'opbouw' : 'overbelast';
+  const tsbTxt = tsb == null ? null : (tsb > 0 ? '+' : tsb < 0 ? '−' : '') + Math.abs(tsb);
   const why = document.getElementById('wkWhy');
-  why.classList.toggle('hidden', !row);
-  if (row) {
-    let txt = _plEsc(row.rationale || '');
-    if (row.is_deload) txt += ' Herstelweek: minder volume en geen hoge intensiteit, zodat de opbouw van de vorige weken landt.';
-    else if (row.phase === 'taper' || row.phase === 'race_week') txt += ' Taper: het volume gaat omlaag, de intensiteit blijft.';
-    if (row.capped_by_hours) txt += ' Je urenbudget begrenst het weekdoel.';
-    why.innerHTML = '<div class="pf-label">Waarom deze week</div><p>' + txt + '</p><small>Onderbouwing van de planner, niet van de AI</small>';
+  why.classList.toggle('hidden', !row && tsb == null);
+  if (row || tsb != null) {
+    let txt = row ? _plEsc(row.rationale || '') : '';
+    if (row && row.is_deload) txt += ' Herstelweek: minder volume en geen hoge intensiteit, zodat de opbouw van de vorige weken landt.';
+    else if (row && (row.phase === 'taper' || row.phase === 'race_week')) txt += ' Taper: het volume gaat omlaag, de intensiteit blijft.';
+    if (row && row.capped_by_hours) txt += ' Je urenbudget begrenst het weekdoel.';
+    why.innerHTML = '<div class="pl-tile-h"><h2 class="pf-label">Waarom deze week</h2><small>planner, geen AI</small></div>' +
+      (txt ? '<p class="wk-why-t">' + txt + '</p>' : '') +
+      (tsb != null ? '<div class="wk-why-f"><span>' + PFTip.term('tsb', 'Vorm zondag', tsbTxt, tsbBand) + '</span><b>' + tsbTxt + '</b><small>' + tsbBand + ', als je het plan afmaakt</small></div>' : '');
   }
 
-  // Kerncijfers
-  const fs = S.fullState || {};
-  const tile = (lbl, val, unit, subTxt) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
-    (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + subTxt + '</span></div>';
-  const m = fs.enduranceMetrics || fs.metrics || {};
-  const tsb = off === 0 && typeof m.projectedWeekEndTSB === 'number' ? m.projectedWeekEndTSB : null;
-  const tsbBand = tsb == null ? '' : tsb >= 5 ? 'fris' : tsb >= -10 ? 'productief' : tsb >= -25 ? 'opbouw' : 'overbelast';
+  // Kerncijfers als legenda in de kop van Belasting per dag (G3): de kleur
+  // van het getal is de staaf. Week-TSS staat in de kop van de dagen.
   const zb = (fs.zoneBreakdown || []).find(z => z.week === dates[0]) || null;
   const sm = fs.strengthMetrics;
-  let strVal = '–', strUnit = '', strSub = off === 0 ? 'geen krachtdata' : 'alleen voor de lopende week';
+  const nl1 = v => String(Math.round(v / 100) / 10).replace('.', ',');
+  const k = (lbl, val, col, sub) => '<span class="vd-k"><span class="vd-k-l">' + lbl + '</span><b' + (col ? ' style="color:var(' + col + ')"' : '') + '>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>';
+  const kp = [k(PFTip.term('weekly_tss_target', 'Gedaan', Math.round(doneTSS), null), Math.round(doneTSS), '--accent2', 'van ' + Math.round(planTSS) + ' TSS gepland' + (endPlanned ? ' · ' + endDone + ' van ' + endPlanned + ' duursessies' : ''))];
   if (off === 0 && sm) {
-    strVal = String(Math.round((sm.weeklyLoad || 0) / 100) / 10).replace('.', ',');
-    strUnit = 't';
     const g = sm.muscleGroups || {};
-    const split = [['push', g.push], ['pull', g.pull], ['legs', g.lower_body]]
-      .filter(([, v]) => v && v.weeklyLoad > 0)
-      .map(([l, v]) => l + ' ' + String(Math.round(v.weeklyLoad / 100) / 10).replace('.', ','));
-    strSub = (split.length ? split.join(' · ') + ' · ' : '') + (sm.trend || 'stabiel') + ' tegen dezelfde dagen vorige weken';
+    const split = [['push', g.push], ['pull', g.pull], ['legs', g.lower_body]].filter(([, v]) => v && v.weeklyLoad > 0).map(([l, v]) => l + ' ' + nl1(v.weeklyLoad));
+    kp.push(k(PFTip.term('strength_trend', 'Kracht', nl1(sm.weeklyLoad || 0) + ' t', sm.trend || 'stabiel'), nl1(sm.weeklyLoad || 0), '--chart-cad', 't' + (split.length ? ' · ' + split.join(' · ') : '')));
   }
-  document.getElementById('wkKpis').innerHTML = [
-    tile(PFTip.term('weekly_tss_target', 'Duurbelasting'), Math.round(doneTSS), 'van ' + Math.round(planTSS) + ' TSS',
-      endPlanned ? endDone + ' van ' + endPlanned + ' duursessies gedaan' : 'geen duursessies gepland'),
-    tile(PFTip.term('tsb', 'Vorm zondag', tsb == null ? null : tsb, tsbBand), tsb == null ? '–' : (tsb > 0 ? '+' + tsb : String(tsb).replace('-', '−')), tsb == null ? '' : 'TSB',
-      tsb == null ? 'alleen voor de lopende week' : tsbBand + ', als je het plan afmaakt'),
-    row ? tile(PFTip.term('week_model', 'Verdeling'), PL_DIST[row.distribution_model] || row.distribution_model, '', 'doel van de planner voor deze week')
-        : tile(PFTip.term('week_model', 'Verdeling'), zb ? (WK_MODEL_LBL[zb.model] || 'Gemengd') : '–', '', zb ? 'zoals gereden' : 'geen duurtraining'),
-    tile(PFTip.term('strength_trend', 'Kracht'), strVal, strUnit, strSub),
-  ].join('');
+  document.getElementById('wkKpis').innerHTML = kp.join('');
+  document.getElementById('wkDaysSub').textContent = 'tik op een sessie voor details';
+  // Verdeling: doel van de planner, of zoals gereden als er geen plan is
+  const model = row ? (PL_DIST[row.distribution_model] || row.distribution_model) : zb ? (WK_MODEL_LBL[zb.model] || 'Gemengd') : null;
+  document.getElementById('wkIntSub').innerHTML = model ? PFTip.term('week_model', model) + (row ? ', doel' : ', gereden') : 'laag / midden / hoog';
 
   // De week
   document.getElementById('weekGrid').innerHTML = dates.map((date, i) => {

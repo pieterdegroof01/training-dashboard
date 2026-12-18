@@ -335,76 +335,66 @@
   <div id="tab-week" class="section hidden">
    <div class="pl wk">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="wkDate">Week</div>
-        <h1 class="pl-title" id="wkTitle">Week</h1>
-        <div class="pl-sub" id="wkSub">Week laden…</div>
+        <h1 class="pf-verdict" id="wkTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="wkChips"></div>
-        <div class="pl-acts">
-          <button type="button" class="pf-btn-soft" onclick="changeWeek(-1)" aria-label="Vorige week">Vorige</button>
-          <button type="button" class="pf-btn-soft" id="wkNow" onclick="changeWeek(0)">Deze week</button>
-          <button type="button" class="pf-btn-soft" onclick="changeWeek(1)" aria-label="Volgende week">Volgende</button>
-          <button type="button" class="pf-btn-text" onclick="openAddSessionChooser()">Sessie toevoegen</button>
+      </div>
+      <div class="vd-acts">
+        <button type="button" class="pf-btn-soft" onclick="openAddSessionChooser()">+ Sessie</button>
+        <button type="button" class="pf-btn-soft" onclick="changeWeek(-1)" aria-label="Vorige week">Vorige</button>
+        <button type="button" class="pf-btn-soft" id="wkNow" onclick="changeWeek(0)">Deze week</button>
+        <button type="button" class="pf-btn-soft" onclick="changeWeek(1)" aria-label="Volgende week">Volgende</button>
+      </div>
+    </header>
+
+    <!-- Bento (G3): volgorde in de DOM is de telefoonvolgorde; op breed scherm zet de grid ze op hun plek -->
+    <div class="wk-bento">
+      <section class="pf-tile wk-b-days">
+        <div class="pl-tile-h"><h2 class="pf-label" id="wkDaysTitle">Deze week</h2><span id="wkDaysSub"></span></div>
+        <div class="wk-days" id="weekGrid"></div>
+        <div class="pl-legend">
+          <span><i style="background:var(--green)"></i>Binnen 20% van plan</span>
+          <span><i style="background:var(--warn-ink)"></i>21 tot 50% afwijking</span>
+          <span><i style="background:var(--red)"></i>Meer dan 50% of gemist</span>
+          <span><i style="background:var(--accent2)"></i>Fiets</span><span><i style="background:var(--chart-hr)"></i>Loop</span><span><i style="background:var(--chart-cad)"></i>Kracht</span>
         </div>
-      </div>
-      <div class="pf-tile pl-why" id="wkWhy">
-        <div class="pf-label">Waarom deze week</div>
+      </section>
+
+      <section class="pf-tile pf-card--ink wk-why wk-b-why" id="wkWhy">
+        <div class="pl-tile-h"><h2 class="pf-label">Waarom deze week</h2></div>
         <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
-      </div>
-    </div>
+      </section>
 
-    <div class="pl-kpis" id="wkKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
+      <section class="pf-tile wk-b-load">
+        <div class="pl-tile-h"><h2 class="pf-label">Belasting per dag</h2><div class="vd-loadk" id="wkKpis"></div></div>
+        <svg class="pl-chart" id="wkChart" role="img" aria-label="Staafgrafiek: geplande en gedane duur-TSS per dag, met kracht-ETL ernaast"></svg>
+        <p class="pl-note">Duur in TSS, kracht in ETL op een eigen schaal. Lichte staaf is gepland.</p>
+      </section>
 
-    <section class="pf-tile">
-      <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="wkDaysTitle">Deze week</h2><span>tik op een sessie voor details</span></div>
-      <div class="wk-days" id="weekGrid"></div>
-      <div class="pl-legend">
-        <span><i style="background:var(--green)"></i>Binnen 20% van plan</span>
-        <span><i style="background:var(--warn-ink)"></i>21 tot 50% afwijking</span>
-        <span><i style="background:var(--red)"></i>Meer dan 50% of gemist</span>
-        <span><i style="background:var(--accent2)"></i>Fiets</span><span><i style="background:var(--chart-hr)"></i>Loop</span><span><i style="background:var(--chart-cad)"></i>Kracht</span>
-      </div>
-    </section>
+      <section class="pf-tile wk-b-int">
+        <div class="pl-tile-h"><h2 class="pf-label"><button type="button" class="pf-term" data-term="training_model" aria-expanded="false">Intensiteit</button></h2><span id="wkIntSub">laag / midden / hoog</span></div>
+        <div class="wk-int" id="wkInt"></div>
+        <div class="pl-legend"><span><i style="background:var(--chart-speed)"></i>Laag (Z1-Z2)</span><span><i style="background:var(--chart-cad)"></i>Midden (Z3)</span><span><i style="background:var(--chart-hr)"></i>Hoog (Z4-Z5)</span></div>
+        <p class="pl-note">Doel uit de periodisering, gepland uit de blokken van je fietssessies, gereden per activiteit op de dominante zone (fiets en loop).</p>
+      </section>
 
-    <div class="pl-grid">
-      <div class="pl-main">
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Belasting per dag</h2><span>duur in TSS, kracht in ETL op eigen schaal</span></div>
-          <svg class="pl-chart" id="wkChart" role="img" aria-label="Staafgrafiek: geplande en gedane duur-TSS per dag, met kracht-ETL ernaast"></svg>
-          <div class="pl-legend"><span><i style="background:var(--accent2)"></i>Gedaan</span><span><i style="background:var(--accent2);opacity:.35"></i>Gepland</span><span><i style="background:var(--chart-cad)"></i>Kracht (ETL)</span></div>
-        </section>
-      </div>
+      <section class="pf-tile wk-b-ceil">
+        <div class="pl-tile-h"><h2 class="pf-label"><button type="button" class="pf-term" data-term="interference" aria-expanded="false">Fietsplafond</button></h2><span>rond beendagen en doelen</span></div>
+        <div class="pl-days" id="wkCeil"></div>
+        <div id="wkCeilWhy"></div>
+      </section>
 
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title"><button type="button" class="pf-term" data-term="interference" aria-expanded="false">Fietsplafond</button></h2><span>rond beendagen en doelen</span></div>
-          <div class="pl-days" id="wkCeil"></div>
-          <div id="wkCeilWhy"></div>
-        </section>
-
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title"><button type="button" class="pf-term" data-term="training_model" aria-expanded="false">Intensiteit</button></h2><span>laag / midden / hoog</span></div>
-          <div class="wk-int" id="wkInt"></div>
-          <div class="pl-legend"><span><i style="background:var(--chart-speed)"></i>Laag (Z1-Z2)</span><span><i style="background:var(--chart-cad)"></i>Midden (Z3)</span><span><i style="background:var(--chart-hr)"></i>Hoog (Z4-Z5)</span></div>
-          <p class="pl-note">Doel uit de periodisering, gepland uit de blokken van je fietssessies, gereden per activiteit op de dominante zone (fiets en loop).</p>
-        </section>
-
-        <section class="pf-tile" id="wkAvailTile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Beschikbaarheid</h2><span>per dag, vanaf vandaag</span></div>
-          <div class="pl-acts" style="margin-top:0"><button type="button" class="pf-btn-soft" onclick="togglePlEdit('wkAvailEdit', this)" aria-expanded="false" aria-controls="wkAvailEdit">Wijzigen</button></div>
-          <div class="pl-edit hidden" id="wkAvailEdit">
-            <div id="wkAvail"></div>
-            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnGenCycling" onclick="generateCyclingPlan()">Plan opnieuw maken</button></div>
-            <p class="pl-note" id="wkGenMsg">De planner plant de rest van deze week opnieuw rond je beschikbaarheid en vaste sessies.</p>
-          </div>
-        </section>
-      </aside>
+      <section class="pf-tile wk-b-avail" id="wkAvailTile">
+        <div class="pl-tile-h"><h2 class="pf-label">Beschikbaarheid</h2><button type="button" class="pf-btn-soft" onclick="togglePlEdit('wkAvailEdit', this)" aria-expanded="false" aria-controls="wkAvailEdit">Wijzigen</button></div>
+        <p class="pl-note" style="margin:0">Per dag, vanaf vandaag. De planner plant de rest van de week rond je beschikbaarheid en vaste sessies.</p>
+        <div class="pl-edit hidden" id="wkAvailEdit">
+          <div id="wkAvail"></div>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnGenCycling" onclick="generateCyclingPlan()">Plan opnieuw maken</button></div>
+          <p class="pl-note" id="wkGenMsg">De planner plant de rest van deze week opnieuw rond je beschikbaarheid en vaste sessies.</p>
+        </div>
+      </section>
     </div>
 
    </div>
