@@ -85,76 +85,69 @@
   <div id="tab-overview" class="section">
    <div class="pl vd">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="vdDate">Vandaag</div>
-        <h1 class="pl-title" id="vdTitle">Vandaag</h1>
-        <div class="pl-sub" id="vdSub"><span class="pf-skel" style="height:18px;width:70%"></span></div>
+        <h1 class="pf-verdict" id="vdTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="vdChips"></div>
-        <div class="pl-acts">
-          <button type="button" class="pf-btn-soft" id="vdLogBtn" onclick="openVdLog(this)" aria-haspopup="dialog" aria-controls="vdSheet">+ Loggen</button>
-          <button type="button" class="pf-btn-text" onclick="showTab('week')">Weekplan</button>
-        </div>
       </div>
-      <div class="pf-tile pl-why vd-coach">
-        <div class="pf-label">Coach</div>
+      <div class="vd-acts">
+        <button type="button" class="pf-btn-soft" id="vdLogBtn" onclick="openVdLog(this)" aria-haspopup="dialog" aria-controls="vdSheet">+ Loggen</button>
+        <button type="button" class="pf-btn-soft" onclick="showTab('week')">Weekplan</button>
+      </div>
+    </header>
+
+    <!-- Bento (G2): volgorde in de DOM is de telefoonvolgorde; op breed scherm zet de grid ze op hun plek -->
+    <div class="vd-bento">
+      <section class="pf-tile vd-b-ses">
+        <div class="vd-ses-h">
+          <h2 class="pf-label" id="vdSesTitle">Sessie van vandaag</h2>
+          <div class="vd-ses-name" id="vdSesName"><span class="pf-skel" style="height:26px;width:60%"></span></div>
+        </div>
+        <div id="vdSession"><span class="pf-skel" style="height:150px"></span></div>
+        <div id="vdNext"></div>
+      </section>
+
+      <section class="pf-tile pf-card--ink vd-coach vd-b-coach">
+        <div class="pl-tile-h"><h2 class="pf-label">Coach</h2><small id="insight-meta-vandaag">vergelijking, plaatsing en advies</small></div>
         <div id="insight-text-vandaag" aria-live="polite"><p><span class="pf-skel" style="height:18px;width:90%"></span></p></div>
-        <small>AI · <span id="insight-meta-vandaag">vergelijking, plaatsing en advies</span></small>
-      </div>
-    </div>
+      </section>
 
-    <div class="pl-kpis" id="vdKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
+      <section class="pf-tile vd-b-ready">
+        <div class="pl-tile-h"><h2 class="pf-label"><button type="button" class="pf-term" data-term="readiness" aria-expanded="false">Readiness</button></h2><span>7 onderdelen</span></div>
+        <div id="vdReady"></div>
+      </section>
 
-    <div class="pl-grid">
-      <div class="pl-main">
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="vdSesTitle">Sessie van vandaag</h2><span id="vdSesSub"></span></div>
-          <div id="vdSession"><span class="pf-skel" style="height:150px"></span></div>
-          <div id="vdNext"></div>
-        </section>
+      <section class="pf-tile vd-b-load">
+        <div class="pl-tile-h"><h2 class="pf-label">Belasting, 56 dagen</h2><div class="vd-loadk" id="vdKpis"></div></div>
+        <svg class="pl-chart" id="vdLoad" role="img" aria-label="Fitness, vermoeidheid en vorm over 56 dagen"></svg>
+      </section>
 
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Belasting</h2><span>56 dagen · fitness, vermoeidheid en vorm</span></div>
-          <svg class="pl-chart" id="vdLoad" role="img" aria-label="Fitness, vermoeidheid en vorm over 56 dagen"></svg>
-          <div class="pl-legend"><span><i style="background:var(--accent)"></i>Fitness (CTL)</span><span><i style="background:var(--chart-hr)"></i>Vermoeidheid (ATL)</span><span><i style="background:var(--green)"></i>Vorm (TSB)</span><span><i style="background:var(--bad-soft)"></i>Vermoeid, onder −20</span></div>
-        </section>
+      <section class="pf-tile vd-b-week">
+        <div class="pl-tile-h"><h2 class="pf-label">Deze week</h2><span id="vdWeekTss"></span></div>
+        <div class="pl-days" id="vdDays"></div>
+        <p class="pl-note">Groot getal gepland, klein getal gereden. Groen: binnen 20% van gepland. Kracht telt niet mee in TSS.</p>
+      </section>
 
-        <div class="vd-wk2">
-          <section class="pf-tile">
-            <div class="pl-tile-h"><h2 class="pf-tile__title">Deze week</h2><span>duur-TSS per dag</span></div>
-            <div class="pl-days" id="vdDays"></div>
-            <p class="pl-note">Groot getal gepland, klein getal gereden. Groen: binnen 20% van gepland. Kracht telt niet mee in TSS.</p>
-          </section>
-          <section class="pf-tile">
-            <div class="pl-tile-h"><h2 class="pf-tile__title">Slaap</h2><span>7 nachten</span></div>
-            <div id="vdSleep"></div>
-          </section>
-        </div>
-      </div>
+      <section class="pf-tile vd-b-sleep">
+        <div class="pl-tile-h"><h2 class="pf-label">Slaap</h2><span id="vdSleepSub">7 nachten</span></div>
+        <div id="vdSleep"></div>
+      </section>
 
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title"><button type="button" class="pf-term" data-term="readiness" aria-expanded="false">Readiness</button></h2><span>7 onderdelen</span></div>
-          <div id="vdReady"></div>
-        </section>
-        <section class="pf-tile" id="vdStrengthTile" hidden>
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Kracht</h2><span id="vdStrengthSub"></span></div>
-          <div id="vdStrength"></div>
-        </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Doel</h2><button type="button" class="pf-btn-text vd-link" onclick="showTab('planning')">Doelen</button></div>
-          <div id="vdGoal"></div>
-        </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Recent</h2><button type="button" class="pf-btn-text vd-link" onclick="showTab('activiteiten')">Alle</button></div>
-          <div id="recentActs"></div>
-        </section>
-      </aside>
+      <section class="pf-tile vd-b-goal">
+        <div class="pl-tile-h"><h2 class="pf-label">Doel</h2><button type="button" class="pf-btn-text vd-link" onclick="showTab('planning')">Doelen</button></div>
+        <div id="vdGoal"></div>
+      </section>
+
+      <section class="pf-tile vd-b-wide" id="vdStrengthTile" hidden>
+        <div class="pl-tile-h"><h2 class="pf-label">Kracht</h2><span id="vdStrengthSub"></span></div>
+        <div id="vdStrength"></div>
+      </section>
+
+      <section class="pf-tile vd-b-wide">
+        <div class="pl-tile-h"><h2 class="pf-label">Recent</h2><button type="button" class="pf-btn-text vd-link" onclick="showTab('activiteiten')">Alle</button></div>
+        <div id="recentActs"></div>
+      </section>
     </div>
 
     <p class="pl-note vd-sync"><span id="syncInfo">Volledige history nog niet gesynchroniseerd</span> <button type="button" class="pf-btn-text" id="btnSyncAll" onclick="syncFullHistory()">Sync alle activiteiten</button></p>

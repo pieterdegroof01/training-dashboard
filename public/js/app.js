@@ -276,14 +276,19 @@ function vdRenderHead(s) {
   document.getElementById('vdDate').textContent = 'Vandaag · ' + vdDayLbl(t) + ' ' + d.getFullYear();
   const sessions = (S.data?.weekPlan || {})[t] || [];
   const ses = sessions[0];
-  document.getElementById('vdTitle').textContent = ses ? vdSesTitle(ses) : 'Rustdag';
+  // Oordeelkop (G2): één zin, zwaar het oordeel, licht de toelichting. Alles
+  // deterministisch uit readiness, overreaching en adaptivePlan van de engine.
   const r = s.readiness || {};
-  let sub = PFTip.term('readiness', 'Readiness', r.total, r.interpretation) + ' <b>' + (r.total ?? '–') + ' · ' + _plEsc(r.interpretation || '–') + '</b>';
+  const ovl = (s.overreaching || {}).level;
   const adj = ((s.adaptivePlan || {})[t] || [])[0];
-  if (!ses) sub += ' · geen sessie gepland';
-  else if (adj && adj.suggestion) sub += ' · de engine past de sessie aan: <b title="' + _plEsc(adj.reason || '') + '">' + _plEsc(VD_SUGG[adj.suggestion] || adj.suggestion) + '</b>';
-  else sub += ' · de engine laat de sessie <b>ongewijzigd</b>';
-  document.getElementById('vdSub').innerHTML = sub;
+  const heavy = ovl === 'severe' || ovl === 'moderate' ? 'Je lichaam vraagt om herstel.'
+    : ({ uitgerust: 'Je bent uitgerust.', goed: 'Herstel ligt op schema.', matig: 'Herstel loopt wat achter.',
+         vermoeid: 'Je bent vermoeid.', overbelast: 'Je bent overbelast.' })[r.interpretation] || 'Vandaag.';
+  let light = PFTip.term('readiness', 'Readiness', r.total, r.interpretation) + ' is ' + _plEsc(r.interpretation || 'nog niet berekend');
+  if (!ses) light += ' en er staat geen sessie gepland.';
+  else if (adj && adj.suggestion) light += '. De engine adviseert voor ' + _plEsc(vdSesTitle(ses).toLowerCase()) + ': <span title="' + _plEsc(adj.reason || '') + '">' + _plEsc(VD_SUGG[adj.suggestion] || adj.suggestion) + '</span>.';
+  else light += ' en ' + _plEsc(vdSesTitle(ses).toLowerCase()) + ' gaat ongewijzigd door.';
+  document.getElementById('vdTitle').innerHTML = _plEsc(heavy) + ' <span class="pf-verdict__light">' + light + '</span>';
 
   // Chips alleen bij een waarschuwing
   const chips = [];
@@ -320,23 +325,23 @@ function vdRenderSession(s) {
   const sessions = plan[t] || [];
   const ses = sessions[0];
   const box = document.getElementById('vdSession');
-  const subEl = document.getElementById('vdSesSub');
+  const nameEl = document.getElementById('vdSesName');
   const ftp = Number(S.data?.settings?.ftp) || null;
   if (!ses) {
-    subEl.textContent = '';
+    nameEl.textContent = 'Rustdag';
     box.innerHTML = '<div class="pl-empty">Geen sessie gepland. Herstel telt ook als training.</div>';
   } else {
-    subEl.textContent = [vdSesKind(ses), ses.time || null].filter(Boolean).join(' · ');
+    const meta = [vdSesKind(ses), ses.time || null, vdSesDur(ses) ? vdSesDur(ses) + ' min' : null].filter(Boolean).join(' · ');
+    nameEl.innerHTML = _plEsc(vdSesTitle(ses)) + ' <span>· ' + _plEsc(meta) + '</span>';
     const blocks = vdExpandBlocks(ses);
     const tiles = [];
     const main = (ses.blokken || []).find(b => b.type === 'work' && b.wattMin && _zoneIdx(b.zone) >= 2) || null;
     if (main) tiles.push(['Doel', Math.round((main.wattMin + main.wattMax) / 2), 'W']);
     if (vdSesTSS(ses)) tiles.push(['TSS', vdSesTSS(ses), '']);
-    if (vdSesDur(ses)) tiles.push(['Duur', vdSesDur(ses), 'min']);
     const workMin = blocks.filter(b => b.work && _zoneIdx(b.zone) >= 2).reduce((a, b) => a + (b.duration || 0), 0);
     if (workMin) tiles.push(['Werk', workMin, 'min']);
     box.innerHTML = (blocks.length ? '<svg class="pl-chart" id="vdProf" role="img" aria-label="Opbouw van de sessie per blok"></svg>' : '') +
-      (tiles.length ? '<div class="vd-tiles">' + tiles.map(([l, v, u]) => '<div class="vd-tile"><span>' + l + '</span><b>' + v + (u ? '<small>' + u + '</small>' : '') + '</b></div>').join('') + '</div>' : '');
+      (tiles.length ? '<div class="vd-tiles">' + tiles.map(([l, v, u]) => '<div class="vd-tile pf-inset"><span>' + l + '</span><b>' + v + (u ? '<small>' + u + '</small>' : '') + '</b></div>').join('') + '</div>' : '');
     _vd.prof = { blocks, ftp: ses.type === 'cycling' ? ftp : null, running: ses.type === 'running' };
   }
   // Hierna: overige sessies van vandaag en de eerstvolgende twee dagen met een sessie
@@ -385,7 +390,7 @@ function vdDrawProf() {
   const step = total > 120 ? 30 : 15;
   for (let m = 0; m <= total; m += step) {
     if (narrow && m % (step * 2) && m !== 0) continue;
-    if (total - m < step / 2 && m !== 0 && m !== total) continue;
+    if (m === total || (total - m < step / 2 && m !== 0)) continue;
     s += '<text x="' + (m / total * W) + '" y="' + (H - 4) + '" text-anchor="' + (m === 0 ? 'start' : 'middle') + '">' + m + '′</text>';
   }
   s += '<text x="' + W + '" y="' + (H - 4) + '" text-anchor="end">' + total + '′</text>';
@@ -407,47 +412,29 @@ function vdRenderLoadParts() {
   const target = s.trainingPlan?.weeklyTSSTarget || null;
   const thr = s.alertThresholds || {};
   const tsbWarn = thr.tsbWarn ?? -20, acwrWarn = thr.acwrWarn ?? 1.3, acwrCrit = thr.acwrCrit ?? 1.5;
-  const tile = (lbl, tip, val, unit, mid, sub, note) => '<div class="pf-tile vd-kpi"><span class="pf-label">' + (tip ? PFTip.term(tip, lbl, val, note) : lbl) + '</span><div class="pf-tile__value">' + val +
-    (unit ? '<small>' + unit + '</small>' : '') + '</div>' + mid + '<span class="pl-kpi-sub">' + sub + '</span></div>';
   const pct = target ? Math.round(done / target * 100) : null;
   const tsb = cur.tsb, ctl = cur.ctl, atl = cur.atl, acwr = cur.acwr;
   const c28 = series.length > 28 ? series[series.length - 29].ctl : null;
   const tsbLbl = tsb == null ? '' : tsb < tsbWarn ? 'vermoeid' : tsb > 10 ? 'uitgerust' : 'optimaal';
   const acwrLbl = acwr == null ? '' : acwr < 0.8 ? 'weinig prikkel' : acwr <= acwrWarn ? 'optimaal' : acwr <= acwrCrit ? 'verhoogd' : 'spike';
-  const lo = 0.5, hi = 1.8, at = v => Math.max(0, Math.min(100, (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * 100));
+  // Kerncijfers als legenda van de grafiek (G2): de kleur van het getal is de lijn.
+  const k = (tip, lbl, val, col, note, sub) => '<span class="vd-k"><span class="vd-k-l">' + PFTip.term(tip, lbl, val, note) + '</span><b' + (col ? ' style="color:var(' + col + ')"' : '') + '>' + val + '</b>' +
+    (sub ? '<small>' + sub + '</small>' : '') + '</span>';
   document.getElementById('vdKpis').innerHTML = [
-    tile('Week', 'weekly_tss_target', vdNl(done), target ? '/ ' + vdNl(target) + ' TSS' : 'TSS',
-      '<div class="vd-seg"><u style="width:' + Math.min(100, pct || 0) + '%"></u></div>',
-      target ? pct + '% van het weekdoel · t/m ' + ['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'][new Date(t + 'T12:00:00').getDay()] : 'geen weekdoel van de planner'),
-    tile('Vorm · TSB', 'tsb', vdSigned(tsb), '', '<svg class="vd-spark" data-k="tsb" height="32" aria-hidden="true"></svg>',
-      tsbLbl + ' · vermoeid onder ' + vdSigned(tsbWarn), tsbLbl),
-    tile('Fitness · CTL', 'ctl', vdNl(ctl), '', '<svg class="vd-spark" data-k="ctl" height="32" aria-hidden="true"></svg>',
-      (c28 != null ? vdSigned(Math.round(ctl - c28)) + ' in 28 dagen · ' : '') + 'ATL ' + vdNl(atl)),
-    tile('ACWR', 'acwr', acwr != null ? vdNl(acwr, 2) : '–', '',
-      '<div class="vd-band"><i style="flex:' + (0.8 - lo) + ';background:var(--accent-soft)"></i><i style="flex:' + (acwrWarn - 0.8) + ';background:var(--ok-soft)"></i><i style="flex:' + (acwrCrit - acwrWarn) + ';background:var(--warn-soft)"></i><i style="flex:' + (hi - acwrCrit) + ';background:var(--bad-soft)"></i>' +
-        (acwr != null ? '<em style="left:calc(' + at(acwr) + '% - 2px)"></em>' : '') + '</div>',
-      acwrLbl + ' · band 0,8 tot ' + vdNl(acwrWarn, 1), acwrLbl),
+    k('ctl', 'Fitness', vdNl(ctl), '--accent', null, c28 != null ? vdSigned(Math.round(ctl - c28)) + ' in 28 d' : ''),
+    k('atl', 'Vermoeidheid', vdNl(atl), '--chart-hr', null, ''),
+    k('tsb', 'Vorm', vdSigned(tsb), '--green', tsbLbl, tsbLbl),
+    k('acwr', 'ACWR', acwr != null ? vdNl(acwr, 2) : '–', null, acwrLbl, acwrLbl),
   ].join('');
-  document.querySelectorAll('#vdKpis .vd-spark').forEach(vdDrawSpark);
+  document.getElementById('vdWeekTss').innerHTML = '<b class="vd-wk-n">' + vdNl(done) + '</b> ' +
+    PFTip.term('weekly_tss_target', target ? 'van ' + vdNl(target) + ' TSS' : 'TSS, geen weekdoel', vdNl(done), pct != null ? pct + '%' : null) +
+    (pct != null ? ' · ' + pct + '%' : '');
   vdDrawLoad();
   vdRenderDays(loadOf, monday, t);
   if (!_vd.obs) {
-    _vd.obs = new ResizeObserver(() => { vdDrawProf(); vdDrawLoad(); document.querySelectorAll('#vdKpis .vd-spark').forEach(vdDrawSpark); });
-    ['vdLoad', 'vdKpis', 'vdSession'].forEach(id => { const el = document.getElementById(id); if (el) _vd.obs.observe(el); });
+    _vd.obs = new ResizeObserver(() => { vdDrawProf(); vdDrawLoad(); });
+    ['vdLoad', 'vdSession'].forEach(id => { const el = document.getElementById(id); if (el) _vd.obs.observe(el); });
   }
-}
-
-function vdDrawSpark(svg) {
-  const series = (_vd.series && _vd.series.series) || [];
-  const W = svg.clientWidth, H = 32;
-  if (!W || series.length < 2) { svg.innerHTML = ''; return; }
-  const k = svg.dataset.k, d = series.slice(-28).map(p => p[k]);
-  const lo = Math.min(...d) - 1, hi = Math.max(...d) + 1, y = v => H - 2 - (v - lo) / (hi - lo) * (H - 4);
-  const col = k === 'tsb' ? 'var(--green)' : 'var(--accent)';
-  const path = d.map((v, i) => (i ? 'L' : 'M') + (i * (W - 4) / (d.length - 1)).toFixed(1) + ',' + y(v).toFixed(1)).join('');
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-  svg.innerHTML = '<path d="' + path + 'L' + (W - 4) + ',' + H + 'L0,' + H + 'Z" style="fill:' + col + '" opacity=".12"/><path d="' + path + '" fill="none" style="stroke:' + col +
-    '" stroke-width="2" stroke-linejoin="round"/><circle cx="' + (W - 4) + '" cy="' + y(d[d.length - 1]) + '" r="3" style="fill:' + col + '"/>';
 }
 
 function vdDrawLoad() {
@@ -455,8 +442,8 @@ function vdDrawLoad() {
   const series = (_vd.series && _vd.series.series) || [];
   if (!svg || !svg.clientWidth) return;
   if (series.length < 2) { svg.setAttribute('height', 0); svg.innerHTML = ''; return; }
-  const W = svg.clientWidth, narrow = W < 520, H = narrow ? 250 : 300;
-  const left = 28, cw = W - left - 6, h1 = narrow ? 140 : 180, gap = 14, h2 = H - h1 - gap - 22;
+  const W = svg.clientWidth, narrow = W < 520, H = narrow ? 230 : 250;
+  const left = 28, cw = W - left - 6, h1 = narrow ? 125 : 140, gap = 14, h2 = H - h1 - gap - 22;
   const ctl = series.map(p => p.ctl), atl = series.map(p => p.atl), tsb = series.map(p => p.tsb);
   const vmax = Math.max(...ctl, ...atl), vmin = Math.min(...ctl, ...atl);
   const st = vmax - vmin > 60 ? 20 : 10;
@@ -520,14 +507,16 @@ function vdRenderSleep(s) {
   const last = nights[nights.length - 1];
   const debtLbl = { optimal: 'optimaal', low: 'laag', moderate: 'matig', high: 'hoog' };
   const debtCol = sm && (sm.debtCategory === 'moderate' || sm.debtCategory === 'high') ? ' style="color:var(--warn-ink)"' : '';
-  el.innerHTML = '<svg class="pl-chart" id="vdSleepChart" role="img" aria-label="Slaap per nacht, laatste 7 nachten, behoefte ' + vdNl(need, 1) + ' uur"></svg>' +
-    '<div class="pl-row"><span>Vannacht</span><b>' + (last && last.hours != null ? vdNl(last.hours, last.hours % 1 ? 1 : 0) + ' u' + (last.quality ? ' · kwaliteit ' + last.quality + '/5' : '') : 'niet gelogd') + '</b></div>' +
+  const lastTxt = last && last.hours != null ? '<b>' + vdNl(last.hours, last.hours % 1 ? 1 : 0) + '</b><span> u vannacht' + (last.quality ? ' · kwaliteit ' + last.quality + '/5' : '') + '</span>' : '<span>Vannacht niet gelogd</span>';
+  document.getElementById('vdSleepSub').textContent = 'behoefte ' + vdNl(need, need % 1 ? 1 : 0) + ' u';
+  el.innerHTML = '<div class="vd-big">' + lastTxt + '</div>' +
+    '<svg class="pl-chart" id="vdSleepChart" role="img" aria-label="Slaap per nacht, laatste 7 nachten, behoefte ' + vdNl(need, 1) + ' uur"></svg>' +
     (sm ? '<div class="pl-row"><span>' + PFTip.term('sleep_debt', 'Slaapschuld 14 d', vdNl(sm.sleepDebt, 1) + ' u', debtLbl[sm.debtCategory]) + '</span><b' + debtCol + '>' +
       vdNl(sm.sleepDebt, 1) + ' u · ' + debtLbl[sm.debtCategory] + '</b></div>' + (sm.reliable ? '' : '<p class="pl-note">Behoefte staat op 8 uur tot er tien nachten gelogd zijn.</p>') : '');
   const svg = document.getElementById('vdSleepChart');
   const draw = () => {
     const W = svg.clientWidth; if (!W) return;
-    const H = 96, top = 14, ch = H - top - 18, ymax = Math.max(10, need + 1, ...nights.map(n => (n && n.hours) || 0));
+    const H = 120, top = 14, ch = H - top - 18, ymax = Math.max(10, need + 1, ...nights.map(n => (n && n.hours) || 0));
     const y = h => top + ch - h / ymax * ch, slot = W / 7, bw = slot * 0.6;
     let s = '';
     nights.forEach((n, i) => {
@@ -542,7 +531,7 @@ function vdRenderSleep(s) {
       }
       s += '<text x="' + (x + bw / 2) + '" y="' + (H - 3) + '" text-anchor="middle">' + VD_WD[new Date(date + 'T12:00:00').getDay()] + '</text>';
     });
-    s += '<line x1="0" x2="' + W + '" y1="' + y(need) + '" y2="' + y(need) + '" style="stroke:var(--text)" opacity=".4" stroke-dasharray="4 4"/><text x="' + W + '" y="' + (y(need) - 5) + '" text-anchor="end">behoefte ' + vdNl(need, need % 1 ? 1 : 0) + ' u</text>';
+    s += '<line x1="0" x2="' + W + '" y1="' + y(need) + '" y2="' + y(need) + '" style="stroke:var(--text)" opacity=".4" stroke-dasharray="4 4"/>';
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H); svg.innerHTML = s;
     if (window.PFChartTip) PFChartTip.attach(svg, { slot, y0: top - 4, y1: top + ch, points: nights.map((n, i) => {
       const has = n && n.hours != null;
@@ -564,15 +553,17 @@ function vdRenderReady(s) {
   const parts = VD_PARTS.map(([k, n, m, g]) => ({ k, n, m, g, v: Math.max(0, Math.min(m, b[k] || 0)) }));
   const worst = parts.reduce((a, p) => (p.m - p.v) > (a.m - a.v) ? p : a, parts[0]);
   const flag = p => p === worst && (p.m - p.v) / p.m > 0.25;
-  // Eén doorlopende boog voor het totaal; de verdeling staat in de staven eronder.
+  // Eén doorlopende boog voor het totaal (G2: ring als held van de kaart, getal
+  // erin; de oordeelkop noemt alleen het woord); de verdeling in de staven.
   const total = parts.reduce((a, p) => a + p.v, 0);
-  const size = 104, r = size / 2 - 8, C = 2 * Math.PI * r;
-  const ring = '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" style="stroke:var(--surface2)" stroke-width="10"/>' +
-    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" style="stroke:var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + (C * Math.min(100, total) / 100) + ' ' + C + '"><title>Readiness ' + total + ' van 100</title></circle>';
+  const size = 168, r = size / 2 - 14, C = 2 * Math.PI * r;
+  const ring = '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" class="vd-ring-track" stroke-width="12"/>' +
+    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" style="stroke:var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (C * Math.min(100, total) / 100) + ' ' + C + '"/>';
   const lost = worst.m - worst.v;
-  el.innerHTML = '<div class="vd-ring"><svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="Readiness ' + total + ' van 100" style="transform:rotate(-90deg)">' + ring + '</svg>' +
-    '<div><b>' + (lost > 0 ? _plEsc(worst.n) + ' kost de meeste punten' : 'Alle onderdelen op maximaal') + '</b><small>' + (lost > 0 ? 'mist ' + lost + ' van de ' + worst.m + ' punten' : '') + '</small></div></div>' +
-    '<div class="vd-bars">' + parts.map(p => '<span>' + (p.g ? PFTip.term(p.g, p.n) : p.n) + '</span><span class="vd-t"><i style="width:' + (p.v / p.m * 100) + '%' + (flag(p) ? ';background:var(--warn-ink)' : '') + '"></i></span><span class="vd-v">' + p.v + '/' + p.m + '</span>').join('') + '</div>';
+  el.innerHTML = '<div class="vd-ring"><svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true">' + ring + '</svg>' +
+    '<div class="vd-ring-c" role="img" aria-label="Readiness ' + total + ' van 100, ' + _plEsc(s.readiness?.interpretation || '') + '"><b>' + total + '</b><span>' + _plEsc(s.readiness?.interpretation || '') + '</span></div></div>' +
+    '<div class="vd-bars">' + parts.map(p => '<span>' + (p.g ? PFTip.term(p.g, p.n) : p.n) + '</span><span class="vd-t"><i style="width:' + (p.v / p.m * 100) + '%' + (flag(p) ? ';background:var(--warn-ink)' : '') + '"></i></span><span class="vd-v">' + p.v + '/' + p.m + '</span>').join('') + '</div>' +
+    '<p class="vd-ready-note">' + (lost > 0 ? _plEsc(worst.n) + ' kost de meeste punten: ' + worst.v + ' van ' + worst.m + '.' : 'Alle onderdelen op maximaal.') + '</p>';
 }
 
 // Werksets per spiergroep deze week (engine.weeklyMuscleRegionVolume): op de
