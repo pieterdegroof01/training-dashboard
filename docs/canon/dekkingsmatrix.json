@@ -335,7 +335,7 @@
             ]
           },
           "soort": "canon",
-          "gedrag": "CTL-grenzen 40, 70 en 100; novice bij minder dan 84 dagen historie. De historielengte wordt in productie niet aangeleverd (zie besluitlog), dus die regel werkt nu niet.",
+          "gedrag": "CTL-grenzen 40, 70 en 100; novice bij minder dan 84 dagen PMC-historie.",
           "canon_sectie": "Intensiteitsverdeling en periodisering per atleetsituatie",
           "engine": [
             "engine.LEVEL_CTL_BOUNDS",
@@ -349,7 +349,7 @@
             ]
           },
           "soort": "engine",
-          "gedrag": "Loopgrenzen 20, 40 en 60 bestaan als eigen synthese, maar de macrocyclus gebruikt altijd het fietsniveau.",
+          "gedrag": "Loopgrenzen 20, 40 en 60 als eigen synthese; bij een loop-A-doel rekent de macrocyclus het niveau met de loop-CTL tegen deze grenzen, zonder loop-CTL met het fietsniveau.",
           "canon_sectie": "Intensiteitsverdeling en periodisering per atleetsituatie",
           "engine": [
             "engine.LEVEL_CTL_BOUNDS",
@@ -437,7 +437,7 @@
             ]
           },
           "soort": "canon",
-          "gedrag": "De canon en de functie kennen een eigen loopkeuze (laag budget polarized, gemiddeld pyramidaal), maar de macrocyclus roept alleen de fietskeuze aan. Een loper krijgt dus het fietsmodel.",
+          "gedrag": "Eigen loopkeuze (novice pyramidaal, laag budget polarized, gemiddeld pyramidaal en polarized in de piek, hoog pyramidaal in base en daarna polarized); de macrocyclus gebruikt die bij een loop-A-doel.",
           "canon_sectie": "Intensiteitsverdeling en periodisering per atleetsituatie",
           "engine": [
             "engine.computeMacrocycle"
@@ -3512,7 +3512,7 @@
         "regels": [],
         "leeg": {
           "soort": "geen",
-          "gedrag": "Niveau komt alleen uit de fiets-CTL; een sterke fietser die begint met lopen krijgt geen beginnersopbouw voor lopen, behalve via de groeigrens van 10 procent."
+          "gedrag": "Bij een loop-A-doel komt het niveau uit de loop-CTL, dus een sterke fietser die begint met lopen krijgt daar het beginnersniveau; zonder loopdoel komt het niveau uit de fiets-CTL en remt alleen de groeigrens van 10 procent het loopvolume."
         }
       },
       {

@@ -80,6 +80,26 @@ const COACH_MEMORY_SQL = `
     );
     CREATE INDEX IF NOT EXISTS idx_coach_memory_user ON coach_memory (user_id, updated_at);
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS memory_notes JSONB;
+    -- M6k: tijdgebonden punten verlopen vanzelf (niet meer in de prompt).
+    ALTER TABLE coach_memory ADD COLUMN IF NOT EXISTS expires_at DATE;
+    -- M6k: koppelingen van een punt naar bestaande PeakForm-objecten. Soorten
+    -- uit een vaste lijst (oefening, spiergroep, sessietype, sport, weekdag)
+    -- staan in target_key; doel, gesprek en ander punt hebben een echte
+    -- verwijzing, zodat de koppeling verdwijnt als het doel verdwijnt.
+    -- coachMemory.validateLinks toetst elk doel vóór het hier komt.
+    CREATE TABLE IF NOT EXISTS coach_memory_links (
+      id                     BIGSERIAL PRIMARY KEY,
+      user_id                BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      memory_id              BIGINT NOT NULL REFERENCES coach_memory(id) ON DELETE CASCADE,
+      kind                   TEXT NOT NULL CHECK (kind IN ('oefening','spiergroep','sessietype','sport','weekdag','doel','gesprek','punt')),
+      target_key             TEXT,
+      target_goal_id         BIGINT REFERENCES goals(id) ON DELETE CASCADE,
+      target_conversation_id BIGINT REFERENCES coach_conversations(id) ON DELETE CASCADE,
+      target_memory_id       BIGINT REFERENCES coach_memory(id) ON DELETE CASCADE,
+      created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_coach_memory_links_memory ON coach_memory_links (memory_id);
+    CREATE INDEX IF NOT EXISTS idx_coach_memory_links_user_kind ON coach_memory_links (user_id, kind, target_key);
 `;
 
 // Gegevens uit het gesprek (M6j): data_log = bon van wat de coach direct
@@ -1638,15 +1658,67 @@ function mapCoachMemory(r) {
   return {
     id: Number(r.id), fact: r.fact, category: r.category,
     source_conversation_id: r.source_conversation_id == null ? null : Number(r.source_conversation_id),
+    expires_at: r.expires_at ?? null,
     created_at: r.created_at, updated_at: r.updated_at,
   };
 }
-const COACH_MEM_COLS = 'id, fact, category, source_conversation_id, created_at, updated_at';
+const COACH_MEM_COLS = "id, fact, category, source_conversation_id, to_char(expires_at, 'YYYY-MM-DD') AS expires_at, created_at, updated_at";
 
-// Alle feiten, oudste eerst (stabiele volgorde in prompt en lijst).
+// Alle feiten, oudste eerst (stabiele volgorde in prompt en lijst), elk met
+// zijn koppelingen ({ kind, target }; labels zet coachMemory erbij).
 async function listCoachMemory(userId) {
   const { rows } = await query(`SELECT ${COACH_MEM_COLS} FROM coach_memory WHERE user_id = $1 ORDER BY created_at ASC, id ASC`, [userId]);
-  return rows.map(mapCoachMemory);
+  const links = await listCoachMemoryLinks(userId);
+  return rows.map(r => ({ ...mapCoachMemory(r), links: links.get(Number(r.id)) || [] }));
+}
+
+// ── Koppelingen en vervaldatum (M6k) ────────────────────────────────────────
+const LINK_FK_COLUMN = { doel: 'target_goal_id', gesprek: 'target_conversation_id', punt: 'target_memory_id' };
+
+// Map memory_id -> [{ kind, target }] in invoegvolgorde.
+async function listCoachMemoryLinks(userId) {
+  const { rows } = await query(
+    `SELECT memory_id, kind, target_key, target_goal_id, target_conversation_id, target_memory_id
+       FROM coach_memory_links WHERE user_id = $1 ORDER BY id ASC`, [userId]);
+  const out = new Map();
+  for (const r of rows) {
+    const col = LINK_FK_COLUMN[r.kind];
+    const target = col ? r[col] : r.target_key;
+    if (target == null) continue;
+    const id = Number(r.memory_id);
+    if (!out.has(id)) out.set(id, []);
+    out.get(id).push({ kind: r.kind, target: String(target) });
+  }
+  return out;
+}
+
+// Vervangt alle koppelingen van één feit door links (al getoetst door
+// coachMemory.validateLinks). Geeft null als het feit niet bestaat.
+async function setCoachMemoryLinks(userId, memoryId, links) {
+  const { rows } = await query('SELECT id FROM coach_memory WHERE user_id = $1 AND id = $2', [userId, memoryId]);
+  if (!rows.length) return null;
+  await query('DELETE FROM coach_memory_links WHERE user_id = $1 AND memory_id = $2', [userId, memoryId]);
+  for (const l of links) {
+    const col = LINK_FK_COLUMN[l.kind];
+    await query(
+      `INSERT INTO coach_memory_links (user_id, memory_id, kind, target_key, target_goal_id, target_conversation_id, target_memory_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [userId, memoryId, l.kind, col ? null : l.target,
+        l.kind === 'doel' ? Number(l.target) : null,
+        l.kind === 'gesprek' ? Number(l.target) : null,
+        l.kind === 'punt' ? Number(l.target) : null]
+    );
+  }
+  return (await listCoachMemoryLinks(userId)).get(Number(memoryId)) || [];
+}
+
+// Zet of wist (null) de vervaldatum. Geeft null als het feit niet bestaat.
+async function setCoachMemoryExpiry(userId, id, expiresAt) {
+  const { rows } = await query(
+    `UPDATE coach_memory SET expires_at = $3::date, updated_at = now() WHERE user_id = $1 AND id = $2 RETURNING ${COACH_MEM_COLS}`,
+    [userId, id, expiresAt]
+  );
+  return rows[0] ? mapCoachMemory(rows[0]) : null;
 }
 
 async function addCoachMemory(userId, { fact, category, conversationId = null }) {
@@ -1854,6 +1926,7 @@ module.exports = {
   getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, updateCoachProposal,
   createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations,
   listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, COACH_MEMORY_SQL,
+  listCoachMemoryLinks, setCoachMemoryLinks, setCoachMemoryExpiry,
   COACH_CONVERSATIONS_SQL, GOALS_SQL, _setPoolForTest,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
   recordSourceEvent, listSourceEvents, getSourceLatest, getIntegrationToken, saveIntegrationToken,

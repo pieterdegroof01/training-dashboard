@@ -45,9 +45,14 @@ describe('EP4 regressie: zonder event_profile', () => {
     // plaats van VO2max. Precies 24 van de 648 weken wijzigen, allemaal
     // fiets-A-doel, piekfase, geen herstelweek: vo2max -> race_pace, de rest
     // van de week en alle loop- en krachtsessies bit-gelijk (besluitlog).
+    // Bewust bijgewerkt 2026-12-18 (CAN01-fix 2): de macrocyclus kiest het
+    // verdelingsmodel bij een loop-A-doel met de looptak. In 36 van de 648
+    // weken (loop-A-doel, piek, taper en raceweek) wordt pyramidal
+    // polarized; in de planneruitvoer verandert alleen het label
+    // distribution_model op de voorschriften, sessies en TSS bit-gelijk.
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), 'b9970a2d8a912194eeee5dc79b1b55249c8ea2c56956bd7c948f260e4ae07e5e');
+    assert.equal(sha(out), '07c9cc5ee8d9a2d00bf2fc9b46e6d82a8055890969303c351205b06a6d3610d8');
   });
 
   test('tijdrit-profiel (drempel en constant) plant exact hetzelfde als geen profiel', () => {
