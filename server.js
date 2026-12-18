@@ -18,7 +18,7 @@ const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, comp
 const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
-const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan } = require('./planOverview');
+const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan, planDiagnostics } = require('./planOverview');
 const coachReport = require('./coachReport');
 const aiBlock = require('./aiBlock');
 const { sessionCompliance } = require('./public/js/compliance.js');
@@ -4629,6 +4629,8 @@ app.get('/api/plan/overview', async (req, res) => {
       weeksToEvent: tp.weeksToEvent,
       macrocycle,
       load: weeklyLoadTotals(state.enduranceDailyETL, monday, todayISO, 8),
+      // G7: knelpunten uit de laatste plannerrun van deze week (null = nog niet gepland).
+      diagnostics: planDiagnostics(user.plan_skeleton, monday),
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

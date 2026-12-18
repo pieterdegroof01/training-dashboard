@@ -1064,14 +1064,17 @@ function renderGoalEvents() {
     el.innerHTML = '<div class="pl-empty">Nog geen doel. De planner draait een doorlopend blok van 12 weken.</div>';
     return;
   }
+  // Het anker-A-doel telt zijn weken al in de doelkop (G7): hier niet nog eens.
+  const anc = _plData && _plData.event && _plData.event.date >= today ? _plData.event.date : null;
   el.innerHTML = list.map(e => {
     const past = e.date < today;
+    const isAnchor = e.priority === 'A' && e.date === anc;
     const weeks = Math.floor((Date.parse(e.date) - Date.parse(monday)) / (7 * 86400000)) + 1;
     const prof = PFGoalForm.profileSummary(e);
     return '<div class="pl-goal' + (past ? ' is-past' : '') + '"><span class="pl-prio pl-prio--' + e.priority.toLowerCase() + '">' + e.priority + '</span>' +
       '<div><b>' + _plEsc(e.name || e.priority + '-doel') + '</b><small>' + _plEsc(_plDate(e.date, true)) + ' · ' + PL_EV_SPORT[e.sport] + ' · ' +
       (past ? 'voorbij' : PL_EV_PRIO[e.priority].sub) + (prof ? '<br>' + _plEsc(prof) : '') + '</small></div>' +
-      '<div class="pl-goal-wk">' + (past ? '' : weeks + '<small>' + (weeks === 1 ? 'week' : 'weken') + '</small>') +
+      '<div class="pl-goal-wk">' + (past || isAnchor ? '' : weeks + '<small>' + (weeks === 1 ? 'week' : 'weken') + '</small>') +
       '<button type="button" class="pf-btn-text" onclick="openEventForm(' + Number(e.id) + ')" aria-label="Doel ' + _plEsc(e.name || '') + ' wijzigen">Wijzig</button></div></div>';
   }).join('');
 }
@@ -1173,7 +1176,7 @@ async function renderPlanningTab() {
   try {
     _plData = await api('/api/plan/overview');
   } catch (e) {
-    document.getElementById('plSub').textContent = 'Plan kon niet geladen worden.';
+    document.getElementById('plTitle').textContent = 'Plan kon niet geladen worden.';
     console.error('[planning]', e);
     return;
   }
@@ -1186,24 +1189,40 @@ async function renderPlanningTab() {
   const dow = new Date(d.today + 'T12:00:00Z').getUTCDay();
   const dayNames = ['zo','ma','di','wo','do','vr','za'];
 
-  // Kop
+  // Kop (G7): oordeel als één zin uit de macrocyclus van de engine, geen AI.
   document.getElementById('plDate').textContent = 'Planning · ' + dayNames[dow] + ' ' + _plDate(d.today, true);
   const modeLbl = PL_MODE[d.mode.mode] || d.mode.mode;
-  document.getElementById('plTitle').textContent = ev && d.mode.mode === 'event'
-    ? 'Op weg naar ' + (ev.name || 'je event')
-    : 'Doorlopend blok: ' + modeLbl.toLowerCase();
-  document.getElementById('plSub').innerHTML = 'Planner volgt <b>' + _plEsc(modeLbl) + '</b> · ' +
-    (d.mode.source === 'manual' ? 'zelf ingesteld' : 'automatisch gekozen, want ' + _plEsc(d.mode.reason));
+  const diag = d.diagnostics || [];
+  const nWarn = diag.filter(n => n.tone === 'warn').length;
+  let heavy;
+  if (!now) heavy = 'Nog geen plan';
+  else if (now.post_event_recovery) heavy = 'Herstelweek na je A-doel';
+  else if (now.phase === 'race_week') heavy = 'Raceweek';
+  else if (now.phase === 'taper') heavy = 'Taper: minder volume, de intensiteit blijft';
+  else if (now.is_deload) heavy = 'Herstelweek in de fase ' + PL_PHASE[now.phase][0].toLowerCase();
+  else if (now.week_index) heavy = PL_PHASE[now.phase][0] + ', blokweek ' + now.week_index + ' van ' + d.cadence;
+  else heavy = PL_PHASE[now.phase][0] + ', eerste belastingsweek na je herstel';
+  let light = ev && d.mode.mode === 'event' ? 'op weg naar ' + (ev.name || 'je A-doel') : 'doorlopend blok zonder A-doel';
+  if (nWarn) light += ', de planner meldt ' + (nWarn === 1 ? 'één knelpunt' : nWarn + ' knelpunten') + ' deze week';
+  document.getElementById('plTitle').innerHTML = _plEsc(heavy) + '. <span class="pf-verdict__light">' + _plEsc(light.charAt(0).toUpperCase() + light.slice(1)) + '.</span>';
 
-  // Chips alleen bij een waarschuwing; elk cijfer staat op één plek.
+  // Chips alleen bij een waarschuwing die de kop niet al noemt; elk cijfer staat op één plek.
   const chips = [];
-  if (now && now.is_deload && !now.post_event_recovery) chips.push('<span class="pf-chip pf-chip--warn">Herstelweek: minder volume, geen hoge intensiteit</span>');
-  if (now && now.post_event_recovery) chips.push('<span class="pf-chip pf-chip--warn">Herstelweek na je A-doel</span>');
   if (evPast) chips.push('<span class="pf-chip pf-chip--warn">Je A-doel ligt achter je: stel een nieuw doel in</span>');
   (d.goalWarnings || []).forEach(w => {
     if (w.kind === 'a_events_close') chips.push('<span class="pf-chip pf-chip--warn">Twee A-doelen ' + w.weeks + ' weken uit elkaar: de tweede piek is beperkt</span>');
   });
   document.getElementById('plChips').innerHTML = chips.join('');
+
+  // Doelkop met bloktijdlijn
+  renderPlanningGoalHead(d, ev, modeLbl);
+
+  // Knelpunten uit de planner (G7): tekst komt van de server, hier alleen opmaak.
+  const diagTile = document.getElementById('plDiagTile');
+  diagTile.classList.toggle('hidden', !diag.length);
+  document.getElementById('plDiag').innerHTML = diag.map(n =>
+    '<div class="pn-dg pn-dg--' + (n.tone === 'info' ? 'info' : 'warn') + '"><i aria-hidden="true"></i><div><b>' + _plEsc(n.title) + '</b>' +
+    '<p>' + _plEsc(n.text) + '</p></div>' + (n.date ? '<span class="pn-dg-d">' + dayNames[new Date(n.date + 'T12:00:00Z').getUTCDay()] + ' ' + _plDate(n.date) + '</span>' : '') + '</div>').join('');
 
   // Deze week: alleen planwaarden, geen AI
   let why = '';
@@ -1215,32 +1234,24 @@ async function renderPlanningTab() {
       ' TSS, daarna ' + (knik.is_deload ? 'volgt een herstelweek op ' + knik.endurance_tss_target : 'begint ' + PL_PHASE[knik.phase][0].toLowerCase() + ' op ' + knik.endurance_tss_target) + '.';
     else if (knik) why = 'Volgende week ' + (knik.is_deload ? 'een herstelweek op ' + knik.endurance_tss_target + ' TSS.' : PL_PHASE[knik.phase][0].toLowerCase() + ' op ' + knik.endurance_tss_target + ' TSS.');
     else why = 'Laatste week van de macrocyclus.';
+    if (now.phase === 'taper' || now.phase === 'race_week') why += ' Volume ' + (now.phase === 'race_week' ? '30' : '50') + '% van normaal.';
   }
   // Doelen in deze week (C8): regels uit de engine, alleen tekst hier.
   const evThisWeek = (now && now.events) || [];
   if (evThisWeek.length) {
     why += ' ' + evThisWeek.map(e => PL_EV_PRIO[e.priority].week.replace('{n}', e.name || 'je ' + e.priority + '-doel').replace('{d}', _plDate(e.date))).join(' ');
   }
-  document.getElementById('plWhy').innerHTML = '<div class="pf-label">Deze week</div><p>' + why +
-    '</p><small>Berekend door de planner, niet door de AI</small>';
+  document.getElementById('plWhy').innerHTML = '<div class="pl-tile-h"><h2 class="pf-label">Deze week</h2><small>planner, geen AI</small></div>' +
+    '<p class="pn-why-t">' + _plEsc(why) + '</p>' +
+    (now ? '<div class="pn-why-f"><span><button type="button" class="pf-term" data-term="training_model" aria-expanded="false">Verdeling</button></span><b>' +
+      _plEsc(PL_DIST[now.distribution_model] || now.distribution_model) + '</b><small>gekozen op je urenbudget uit je ' +
+      (d.budgetSource === 'weekCapacity' ? 'weekcapaciteit' : 'beschikbaarheid van deze week') + '</small></div>' : '');
 
-  // Kerncijfers
+  // Kerncijfers als legenda in de kop van Weekbelasting
   const last = (d.load.past || []).slice(-1)[0];
-  const weeksToEvent = ev ? d.weeksToEvent : null;
-  const tile = (lbl, val, unit, sub) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
-    (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + sub + '</span></div>';
-  document.getElementById('plKpis').innerHTML = [
-    ev ? tile('Tot event', weeksToEvent, 'wk', 'inclusief deze week')
-       : tile('Blok', rows.length, 'wk', 'doorlopend, zonder event'),
-    tile('Doel deze week', now ? now.endurance_tss_target : '–', 'TSS', d.load.current.tss + ' gereden t/m ' + dayNames[dow] + (last ? ' · vorige week ' + last.tss : '')),
-    tile('Fase', now ? PL_PHASE[now.phase][0] : '–', '', !now ? '–'
-      : now.post_event_recovery ? 'herstel na je A-doel'
-      : !now.week_index && now.phase !== 'taper' && now.phase !== 'race_week' ? 'belastingsweek na je herstelweek'
-      : now.week_index ? 'blokweek ' + now.week_index + ' van ' + d.cadence + (now.is_deload ? ' · herstel' : '')
-      : now.phase === 'race_week' ? 'volume 30% van normaal' : 'volume 50% van normaal'),
-    tile('Verdeling', now ? (PL_DIST[now.distribution_model] || now.distribution_model) : '–', '',
-      'gekozen op je urenbudget uit je ' + (d.budgetSource === 'weekCapacity' ? 'weekcapaciteit' : 'beschikbaarheid van deze week')),
-  ].join('');
+  const k = (lbl, val, unit) => '<span class="vd-k"><span class="vd-k-l">' + lbl + '</span><b>' + val + '</b>' + (unit ? '<small>' + unit + '</small>' : '') + '</span>';
+  document.getElementById('plKpis').innerHTML = (now ? k('Doel', now.endurance_tss_target, 'TSS') : '') +
+    k('Gereden t/m ' + dayNames[dow], d.load.current.tss, 'TSS') + (last ? k('Vorige week', last.tss, 'TSS') : '');
 
   // Doelen (C8): lijst uit de goals-tabel, regels per prioriteit uit de engine.
   setGoalEventList(d.goalEvents, ovStamp);
@@ -1277,23 +1288,82 @@ async function renderPlanningTab() {
     const min = slots.reduce((t, sl) => t + (Number(sl.minutes) || 0), 0);
     const mods = [...new Set(slots.flatMap(sl => sl.modalities || []))];
     const past = date < d.today;
-    return '<div class="pl-day' + (!min ? ' is-off' : '') + (k === todayKey ? ' is-today' : '') + '"' + (past ? ' style="opacity:.5"' : '') + '>' + l +
+    return '<div class="pl-day' + (!min ? ' is-off' : '') + (past ? ' is-past' : '') + (k === todayKey ? ' is-today' : '') + '">' + l +
       '<b>' + (min || '–') + '</b>' + (min ? 'min' : (past ? 'voorbij' : 'vrij')) +
       '<span class="pl-mods">' + mods.map(m => '<i style="background:var(' + (modCol[m] || '--muted') + ')"></i>').join('') + '</span></div>';
   }).join('');
 
   // Grafiek: de fasebalk boven de staven is de legenda
-  document.getElementById('plChartSub').textContent = ev ? 'doel-TSS per week tot je event' : 'doel-TSS per week, doorlopend blok';
   const svg = document.getElementById('plChart');
   drawPlanningChart(svg);
   if (!_plChartObs) { _plChartObs = new ResizeObserver(() => drawPlanningChart(svg)); _plChartObs.observe(svg); }
 }
 
+// G7: doelkop (A-doel of doorlopend blok) met de bloktijdlijn uit
+// engine.computeMacrocycle: één cel per week, kleur per fase, herstelweken
+// licht, een blokgrens na elke herstelweek, doelen als markering. Geen eigen
+// rekenwerk: fase, blokweek en herstel staan zo in de macrocyclusrij.
+function renderPlanningGoalHead(d, ev, modeLbl) {
+  const rows = d.macrocycle || [];
+  const list = d.goalEvents || [];
+  const anchor = ev ? list.find(e => e.priority === 'A' && e.date === ev.date) || null : null;
+  const top = document.getElementById('plGoalTop');
+  if (ev) {
+    const prof = anchor ? PFGoalForm.profileSummary(anchor) : '';
+    const meta = [_plDate(ev.date, true), anchor ? PL_EV_SPORT[anchor.sport] : null, prof || null].filter(Boolean).join(' · ');
+    top.innerHTML = '<div class="pn-gh"><div class="pn-gh-t"><span class="pf-label" id="plGoalLbl">A-doel</span>' +
+      '<div class="pn-gname">' + _plEsc(ev.name || 'Je A-doel') + '</div><div class="pn-gmeta">' + _plEsc(meta) + '</div></div>' +
+      (d.weeksToEvent != null ? '<div class="pn-gcount"><b>' + d.weeksToEvent + '</b><small>' + (d.weeksToEvent === 1 ? 'week' : 'weken') + ' te gaan, deze week meegeteld</small></div>' : '') + '</div>';
+  } else {
+    top.innerHTML = '<div class="pn-gh"><div class="pn-gh-t"><span class="pf-label" id="plGoalLbl">Geen A-doel</span>' +
+      '<div class="pn-gname">Doorlopend blok: ' + _plEsc(modeLbl.toLowerCase()) + '</div><div class="pn-gmeta">' +
+      (d.mode.source === 'manual' ? 'Zelf ingesteld.' : 'Automatisch gekozen, want ' + _plEsc(d.mode.reason) + '.') +
+      ' Met een A-doel bouwt de planner basis, opbouw, piek en taper naar die datum.</div></div>' +
+      '<div class="pn-gcount"><b>' + rows.length + '</b><small>weken vooruit gepland</small></div></div>';
+  }
+  const tl = document.getElementById('plTimeline');
+  if (!rows.length) { tl.innerHTML = ''; document.getElementById('plTlLegend').innerHTML = ''; return; }
+  // Fasebalk: aaneengesloten weken met dezelfde fase.
+  const segs = [];
+  rows.forEach((r, i) => { const g = segs[segs.length - 1]; if (g && g.p === r.phase) g.n++; else segs.push({ p: r.phase, n: 1, i }); });
+  const marks = {};
+  list.filter(e => e.date >= d.today).forEach(e => {
+    const i = rows.findIndex(r => r.week_start <= e.date && e.date < _plAddDays(r.week_start, 7));
+    if (i >= 0) (marks[i] = marks[i] || []).push(e);
+  });
+  let lastM = -1;
+  const cells = rows.map((r, i) => {
+    const col = PL_PHASE[r.phase][1];
+    const ph = PL_PHASE[r.phase][0];
+    const evs = marks[i] || [];
+    const [, m, dd] = r.week_start.split('-').map(Number);
+    let mon = '';
+    if (i === 0 || (m !== lastM && dd <= 7)) { mon = PL_MON[m - 1]; }
+    lastM = m;
+    const lbl = 'Week van ' + _plDate(r.week_start, true) + ': ' + ph.toLowerCase() +
+      (r.post_event_recovery ? ', herstel na je A-doel' : r.is_deload ? ', herstelweek' : r.week_index ? ', blokweek ' + r.week_index : '') +
+      evs.map(e => ', ' + e.priority + '-doel ' + (e.name || '')).join('') + (i === 0 ? ' (deze week)' : '');
+    const newBlock = i > 0 && (rows[i - 1].is_deload || rows[i - 1].phase !== r.phase && (r.phase === 'taper' || r.phase === 'race_week'));
+    return '<div class="pn-wk' + (r.is_deload || r.post_event_recovery ? ' is-deload' : '') + (i === 0 ? ' is-now' : '') + (newBlock ? ' is-block' : '') +
+      '" role="listitem" aria-label="' + _plEsc(lbl) + '" title="' + _plEsc(lbl) + '">' +
+      '<span class="pn-wk-ev">' + evs.map(e => '<em class="pn-ev pn-ev--' + e.priority.toLowerCase() + '">' + e.priority + '</em>').join('') + '</span>' +
+      '<i style="background:var(' + col + ')"></i><span class="pn-wk-m">' + (i === 0 ? '<b>nu</b>' : mon) + '</span></div>';
+  }).join('');
+  const cols = ' style="grid-template-columns:repeat(' + rows.length + ',minmax(0,1fr))"';
+  tl.innerHTML = '<div class="pn-tl-ph" aria-hidden="true"' + cols + '>' + segs.map(g => '<span style="grid-column:span ' + g.n + '"><i style="background:var(' + PL_PHASE[g.p][1] + ')"></i><em>' +
+      (g.n >= 2 ? PL_PHASE[g.p][0] : '') + '</em></span>').join('') + '</div>' +
+    '<div class="pn-tl-w" role="list" aria-label="Bloktijdlijn, ' + rows.length + ' weken"' + cols + '>' + cells + '</div>';
+  const used = [...new Set(rows.map(r => r.phase === 'race_week' ? 'taper' : r.phase))];
+  document.getElementById('plTlLegend').innerHTML = used.map(p => '<span><i style="background:var(' + PL_PHASE[p][1] + ')"></i>' +
+      (p === 'taper' && rows.some(r => r.phase === 'race_week') ? 'Taper en raceweek' : PL_PHASE[p][0]) + '</span>').join('') +
+    (rows.some(r => r.is_deload) ? '<span><i class="pn-lg-deload"></i>Herstelweek, nieuw blok erna</span>' : '');
+}
+
 function drawPlanningChart(svg) {
   const d = _plData;
   if (!svg || !d || !svg.clientWidth) return;
-  const W = svg.clientWidth, narrow = W < 520, H = narrow ? 220 : 290;
-  const top = 56, bot = 24, left = 34, right = 2, ch = H - top - bot;
+  const W = svg.clientWidth, narrow = W < 520, H = narrow ? 180 : 240;
+  const top = 12, bot = 24, left = 34, right = 2, ch = H - top - bot;
   const all = [...(d.load.past || []).map(p => ({ w: p.week_start, v: p.tss, past: true })),
                ...(d.macrocycle || []).map(r => ({ w: r.week_start, v: r.endurance_tss_target, p: r.phase, dl: r.is_deload }))];
   if (!all.length) { svg.innerHTML = ''; return; }
@@ -1312,17 +1382,7 @@ function drawPlanningChart(svg) {
          '<text x="' + (left - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + '</text>';
   }
   s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + (top + ch) + '" y2="' + (top + ch) + '" style="stroke:var(--divider)"/>';
-  // fasebalk
-  const segs = [];
-  all.forEach((a, i) => { const k = a.past ? 'past' : a.p; const lastSeg = segs[segs.length - 1];
-    if (!lastSeg || lastSeg.k !== k) segs.push({ k, a: i, b: i }); else lastSeg.b = i; });
-  segs.forEach(g => {
-    const x0 = left + g.a * slot + 2, x1 = left + (g.b + 1) * slot - 2, w = x1 - x0;
-    const lbl = g.k === 'past' ? 'Gereden' : PL_PHASE[g.k][0], col = g.k === 'past' ? '--chart-alt' : PL_PHASE[g.k][1];
-    const fits = w > lbl.length * 6.6 + 16;
-    s += '<rect x="' + x0 + '" y="' + (top - 52) + '" width="' + w + '" height="20" rx="10" style="fill:var(' + col + ')" opacity="' + (fits ? 0.16 : 0.5) + '"/>';
-    if (fits) s += '<text x="' + (x0 + 10) + '" y="' + (top - 38) + '" style="fill:var(' + (g.k === 'past' ? '--muted' : col) + ');font-weight:600">' + lbl + '</text>';
-  });
+  // Fasen en doelen staan in de bloktijdlijn erboven (G7); hier alleen de staven.
   all.forEach((a, i) => {
     const col = a.past ? '--chart-alt' : PL_PHASE[a.p][1];
     s += '<path d="' + bar(x(i), a.v, 4) + '" style="fill:var(' + col + ')" opacity="' + (a.past ? 0.55 : a.dl ? 0.35 : 1) + '"><title>' +
@@ -1335,24 +1395,6 @@ function drawPlanningChart(svg) {
     if (d.load.current.tss > 0) s += '<path d="' + bar(tx, Math.min(d.load.current.tss, max), 3) + '" style="fill:var(--text)"><title>Gereden deze week: ' + d.load.current.tss + ' TSS</title></path>';
     s += '<text x="' + (tx + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" style="fill:var(--text);font-weight:700">nu</text>';
   }
-  // doelen (C8): A donker, B en C lichter; op smal scherm alleen de letter
-  const marks = (d.goalEvents || []).filter(e => e.date >= d.today)
-    .map(e => ({ e, i: all.findIndex(a => !a.past && a.w <= e.date && e.date < _plAddDays(a.w, 7)) }))
-    .filter(m => m.i >= 0);
-  marks.forEach(({ e, i }, k) => {
-    const ex = left + (i + 1) * slot - 1;
-    // Volledig label alleen als het past tot de vorige markering; anders de letter.
-    const full = e.priority + ' · ' + (e.name || 'Doel');
-    const prevX = k > 0 ? left + (marks[k - 1].i + 1) * slot - 1 : left;
-    const lbl = !narrow && full.length * 6.4 + 16 < ex - prevX - 4 ? full : e.priority;
-    const w = Math.min(lbl.length * 6.4 + 16, W - left);
-    const yTop = top - 26;
-    const isA = e.priority === 'A';
-    const fill = isA ? 'var(--text)' : 'var(--surface2)', txt = isA ? 'var(--bg)' : 'var(--text)';
-    s += '<line x1="' + ex + '" x2="' + ex + '" y1="' + (yTop + 4) + '" y2="' + (top + ch) + '" style="stroke:var(--text)" opacity="' + (isA ? 0.5 : 0.25) + '"' + (isA ? '' : ' stroke-dasharray="3 3"') + '/>' +
-         '<rect x="' + (ex - w) + '" y="' + yTop + '" width="' + w + '" height="20" rx="10" style="fill:' + fill + '"><title>' + _plEsc(e.priority + '-doel: ' + (e.name || '') + ', ' + _plDate(e.date, true)) + '</title></rect>' +
-         '<text x="' + (ex - w / 2) + '" y="' + (yTop + 14) + '" text-anchor="middle" style="fill:' + txt + ';font-weight:600">' + _plEsc(lbl) + '</text>';
-  });
   // maanden
   let lastM = -1;
   all.forEach((a, i) => { const [, m, dd] = a.w.split('-').map(Number);

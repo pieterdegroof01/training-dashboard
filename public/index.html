@@ -549,52 +549,51 @@
    </div>
   </div>
 
-  <!-- PLANNING / DOELEN (M4: verdict-first, moderne opzet) -->
+  <!-- PLANNING / DOELEN (G7: glasstijl, oordeelkop plus bento; M4 en EP5 eronder) -->
   <div id="tab-planning" class="section hidden">
-   <div class="pl">
+   <div class="pl pn">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="plDate">Planning</div>
-        <h1 class="pl-title" id="plTitle">Planning</h1>
-        <div class="pl-sub" id="plSub">Plan laden…</div>
+        <h1 class="pf-verdict" id="plTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="plChips"></div>
       </div>
-      <div class="pf-tile pl-why" id="plWhy">
-        <div class="pf-label">Deze week</div>
-        <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
-      </div>
-    </div>
+    </header>
 
-    <div class="pl-kpis" id="plKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
-
-    <div class="pl-grid">
-      <div class="pl-main">
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Periodisering</h2><span id="plChartSub">doel-TSS per week</span></div>
-          <svg class="pl-chart" id="plChart" role="img" aria-label="Staafgrafiek met gereden weekbelasting en de doel-TSS per week van de macrocyclus"></svg>
-          <p class="pl-note">Lichtere staven zijn herstelweken. Gereden en doel zijn duurbelasting: fiets en loop, zonder kracht.</p>
+    <!-- Bento (G7): kolom en rail vallen op smal scherm weg (display: contents), order bepaalt dan de volgorde -->
+    <div class="pn-bento">
+      <div class="pn-col">
+        <section class="pf-tile pn-goal pn-b-goal" id="plGoalTile" aria-labelledby="plGoalLbl">
+          <div id="plGoalTop"><span class="pf-skel" style="height:64px"></span></div>
+          <div class="pn-tl" id="plTimeline"></div>
+          <div class="pl-legend" id="plTlLegend"></div>
         </section>
 
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Beschikbaarheid</h2><span>deze week</span></div>
+        <section class="pf-tile pn-diag pn-b-diag hidden" id="plDiagTile">
+          <div class="pl-tile-h"><h2 class="pf-label">Knelpunten deze week</h2><span>uit de laatste plannerrun</span></div>
+          <div id="plDiag"></div>
+        </section>
+
+        <section class="pf-tile pn-b-load">
+          <div class="pl-tile-h"><h2 class="pf-label">Weekbelasting</h2><div class="vd-loadk" id="plKpis"></div></div>
+          <svg class="pl-chart" id="plChart" role="img" aria-label="Staafgrafiek met gereden weekbelasting en de doel-TSS per week van de macrocyclus"></svg>
+          <p class="pl-note" id="plChartSub">Links acht weken gereden, rechts het weekdoel in de kleur van de fase uit de bloktijdlijn; lichtere staven zijn herstelweken. Duurbelasting van fiets en loop, zonder kracht.</p>
+        </section>
+
+        <section class="pf-tile pn-b-cap">
+          <div class="pl-tile-h"><h2 class="pf-label">Beschikbaarheid</h2><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditCap', this)" aria-expanded="false" aria-controls="plEditCap">Wijzigen</button></div>
           <div class="pl-row"><span>Trainingsuren per week</span><b id="plCapHours">–</b></div>
           <div class="pl-row"><span>Krachtsessies per week</span><b id="plCapStrength">–</b></div>
           <div class="pl-days" id="plCapDays"></div>
-          <div class="pl-legend"><span><i style="background:var(--accent2)"></i>Fiets</span><span><i style="background:var(--chart-hr)"></i>Loop</span><span><i style="background:var(--chart-cad)"></i>Kracht</span><span>Per dag invullen kan nog op de Week-tab</span></div>
-          <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditCap', this)" aria-expanded="false" aria-controls="plEditCap">Wijzigen</button></div>
-          <div class="pl-edit hidden" id="plEditCap">
+          <div class="pl-legend"><span><i style="background:var(--accent2)"></i>Fiets</span><span><i style="background:var(--chart-hr)"></i>Loop</span><span><i style="background:var(--chart-cad)"></i>Kracht</span><span>Per dag invullen kan op de Week-tab</span></div>
+          <div class="pl-edit pn-form hidden" id="plEditCap">
             <div class="form-grid">
               <div class="fg"><label for="wcHours">Trainingsuren per week</label><input type="number" id="wcHours" min="1" max="25" step="0.5" placeholder="10"></div>
               <div class="fg"><label for="wcStrength">Krachtsessies per week</label><input type="number" id="wcStrength" min="0" max="7" placeholder="3"></div>
               <div class="fg full">
                 <label>Voorkeursdagen</label>
-                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <div class="pn-daypick">
                   <button type="button" class="pf-day-toggle" data-day="monday" onclick="toggleWcDay(this)">Ma</button>
                   <button type="button" class="pf-day-toggle" data-day="tuesday" onclick="toggleWcDay(this)">Di</button>
                   <button type="button" class="pf-day-toggle" data-day="wednesday" onclick="toggleWcDay(this)">Wo</button>
@@ -605,16 +604,21 @@
                 </div>
               </div>
             </div>
-            <button class="btn btn-primary mt-3" onclick="saveWeekCapacity()" id="btnWc">Weekcapaciteit opslaan</button>
+            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveWeekCapacity()" id="btnWc">Weekcapaciteit opslaan</button></div>
           </div>
         </section>
       </div>
 
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Doelen</h2><span>A · B · C</span></div>
+      <aside class="pn-rail">
+        <section class="pf-tile pf-card--ink pn-why pn-b-why" id="plWhy">
+          <div class="pl-tile-h"><h2 class="pf-label">Deze week</h2></div>
+          <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
+        </section>
+
+        <section class="pf-tile pn-b-goals">
+          <div class="pl-tile-h"><h2 class="pf-label">Doelen</h2><span>A · B · C</span></div>
           <div id="plEvents"></div>
-          <div id="evForm" class="pl-edit hidden">
+          <div id="evForm" class="pl-edit pn-form hidden" role="group" aria-label="Doel invullen">
             <div class="form-grid">
               <div class="fg full"><label for="evName">Naam</label><input type="text" id="evName" maxlength="80" placeholder="Bijv. 40 km tijdrit"></div>
               <div class="fg"><label for="evDate">Datum</label><input type="date" id="evDate"></div>
@@ -641,14 +645,14 @@
             <p class="pl-note" id="evHint">Een snelkeuze vult startwaarden in; pas ze aan op jouw event. Leeg laten kan: dan plant de planner zoals voor een vlakke tijdrit.</p>
             <div id="evMsg" class="pl-note" role="status"></div>
             <div class="pl-acts">
-              <button type="button" class="btn btn-primary btn-sm" id="btnEvSave" onclick="saveEventForm()">Opslaan</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="closeEventForm()">Annuleren</button>
+              <button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnEvSave" onclick="saveEventForm()">Opslaan</button>
+              <button type="button" class="pf-btn-soft" onclick="closeEventForm()">Annuleren</button>
               <button type="button" class="pf-btn-text hidden" id="btnEvDel" onclick="removeGoalEvent()">Verwijderen</button>
             </div>
           </div>
           <div id="plGoals"></div>
-          <div class="pl-acts"><button type="button" class="pf-btn-soft" id="btnEvAdd" onclick="openEventForm()">Doel toevoegen</button><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditGoals', this)" aria-expanded="false" aria-controls="plEditGoals">Wijzigen</button></div>
-          <div class="pl-edit hidden" id="plEditGoals">
+          <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnEvAdd" onclick="openEventForm()">Doel toevoegen</button><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditGoals', this)" aria-expanded="false" aria-controls="plEditGoals">Wijzigen</button></div>
+          <div class="pl-edit pn-form hidden" id="plEditGoals">
             <div class="form-grid">
               <div class="fg full"><label for="gMode"><button type="button" class="pf-term" data-term="training_mode" aria-expanded="false">Trainingsdoel (bepaalt het schema)</button></label>
                 <select id="gMode">
@@ -666,15 +670,15 @@
               <div class="fg"><label for="sWeightLoss">Afvaltempo (kg per week)</label><input type="number" step="0.1" id="sWeightLoss" placeholder="0.3"></div>
               <div class="fg"><label for="gKcal">Kcal-doel per dag</label><input type="number" step="50" min="0" id="gKcal" placeholder="Bijv. 2600"></div>
             </div>
-            <button class="btn btn-primary mt-3" onclick="saveGoals()" id="btnGoals">Doelen opslaan</button>
+            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveGoals()" id="btnGoals">Doelen opslaan</button></div>
           </div>
         </section>
 
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title"><button type="button" class="pf-term" data-term="weekly_patterns" aria-expanded="false">Vaste sessies</button></h2><span>planner plant eromheen</span></div>
+        <section class="pf-tile pn-b-fixed">
+          <div class="pl-tile-h"><h2 class="pf-label"><button type="button" class="pf-term" data-term="weekly_patterns" aria-expanded="false">Vaste sessies</button></h2><span>planner plant eromheen</span></div>
           <div id="fixedList"></div>
           <div class="pl-acts"><button type="button" class="pf-btn-soft" id="btnFixedAdd" onclick="openFixedForm()">Vaste sessie toevoegen</button></div>
-          <div id="fixedForm" class="pl-edit hidden">
+          <div id="fixedForm" class="pl-edit pn-form hidden">
             <div class="form-grid">
               <div class="fg"><label for="fxDay">Dag</label>
                 <select id="fxDay"><option value="monday">Maandag</option><option value="tuesday">Dinsdag</option><option value="wednesday">Woensdag</option><option value="thursday">Donderdag</option><option value="friday">Vrijdag</option><option value="saturday">Zaterdag</option><option value="sunday">Zondag</option></select>
@@ -695,23 +699,23 @@
             </div>
             <div id="fxMsg" class="pl-note" role="status"></div>
             <div class="pl-acts">
-              <button type="button" class="btn btn-primary btn-sm" id="btnFixedSave" onclick="saveFixedForm()">Opslaan</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="closeFixedForm()">Annuleren</button>
+              <button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnFixedSave" onclick="saveFixedForm()">Opslaan</button>
+              <button type="button" class="pf-btn-soft" onclick="closeFixedForm()">Annuleren</button>
               <button type="button" class="pf-btn-text hidden" id="btnFixedDel" onclick="removeFixedSession()">Verwijderen</button>
             </div>
           </div>
         </section>
 
-        <section class="pf-tile">
+        <section class="pf-tile pn-b-ctx">
           <details class="pl-ctx">
-            <summary><span class="pf-tile__title">Context voor de coach</span></summary>
-            <div class="form-grid" style="margin-top:8px">
+            <summary><span class="pf-label">Context voor de coach</span></summary>
+            <div class="form-grid pn-form" style="margin-top:8px">
               <div class="fg full"><label for="gPrimary">Primair doel</label><input type="text" id="gPrimary" placeholder="Bijv. sterk de klimmen op in de granfondo"></div>
               <div class="fg full"><label for="gTimeline">Tijdlijn</label><input type="text" id="gTimeline" placeholder="Voor september"></div>
               <div class="fg full"><label for="gNotes">Extra context</label><textarea id="gNotes" placeholder="Events, blessures, beperkingen..."></textarea></div>
             </div>
             <p class="pl-note">Alleen de AI-coach leest deze velden, de planner niet.</p>
-            <button class="btn btn-primary mt-3" onclick="saveGoals()">Context opslaan</button>
+            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveGoals()">Context opslaan</button></div>
           </details>
         </section>
       </aside>

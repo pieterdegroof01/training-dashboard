@@ -74,4 +74,49 @@ function weightGoalInfo(goals, currentWeight, todayISO) {
   return out;
 }
 
-module.exports = { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan };
+
+// G7: planner-diagnostics van de lopende week als leesbare waarschuwingen voor
+// de Planning-tab. De planner (solveWeek) bepaalt wat er knelt; hier alleen
+// vertaling naar tekst. Alleen de meldingen die over het eventprofiel gaan;
+// een skeleton van een andere week telt niet (dan is er deze week nog niet
+// gepland). Getallen komen uit de detailtekst van de planner zelf.
+const PLAN_NOTES = {
+  long_session_short: (c) => {
+    const m = /Langste (fiets|loop)slot (\d+) min, richtlijn (\d+)-(\d+) min/.exec(c.detail || '');
+    return { tone: 'warn', title: 'Lange sessie korter dan je event vraagt',
+      text: m ? 'Je langste ' + (m[1] === 'loop' ? 'loopslot' : 'fietsslot') + ' deze week is ' + m[2] + ' min; voor je event is ' + m[3] + ' tot ' + m[4] + ' min de richtlijn. Maak één dag langer vrij.'
+              : 'Je langste slot is korter dan de richtlijn voor je event. Maak één dag langer vrij.' };
+  },
+  strength_min_not_met: (c) => {
+    const m = /(\d+) van minimaal (\d+)/.exec(c.detail || '');
+    return { tone: 'warn', title: 'Te weinig kracht voor spierbehoud',
+      text: (m ? m[1] + ' van minimaal ' + m[2] + ' krachtsessies geplaatst. ' : 'Minder krachtsessies geplaatst dan het minimum. ') +
+        'Bij een lang doel is minstens één zware full-body per week de eis; geef een krachtslot vrij dat niet vlak voor de lange sessie valt.' };
+  },
+  strength_kept_from_long: (c) => {
+    const m = /(\d+) krachtslot\(s\) niet gebruikt: binnen (\d+) u/.exec(c.detail || '');
+    return { tone: 'info', title: 'Kracht weggehouden van de lange sessie',
+      text: m ? m[1] + (m[1] === '1' ? ' krachtslot valt' : ' krachtsloten vallen') + (m[2] === '0' ? ' op de dag van de lange sessie' : ' binnen ' + m[2] + ' uur vóór de lange sessie') +
+                (m[1] === '1' ? ' en is' : ' en zijn') + ' niet gebruikt, zodat je benen fris zijn.'
+              : 'Een krachtslot vlak vóór de lange sessie is niet gebruikt, zodat je benen fris zijn.' };
+  },
+  run_quality_no_slot: () => ({ tone: 'warn', title: 'Geen ruimte voor de kwaliteitsloop',
+    text: 'Er is geen loopslot op twee of meer dagen afstand van de lange loop. Zonder die afstand plant de planner alleen duurlopen.' }),
+  back_to_back_no_slot: () => ({ tone: 'warn', title: 'Geen back-to-back naast de lange rit',
+    text: 'Voor je meerdaagse event hoort er een tweede duurrit op de dag vóór of na de lange rit, maar daar is geen fietsslot.' }),
+  downhill_no_room: (c) => {
+    const m = /voor (\d+) min bergaf/.exec(c.detail || '');
+    return { tone: 'warn', title: 'Geen ruimte voor afdaalwerk',
+      text: 'De lange loop is te kort om ' + (m ? m[1] + ' min ' : '') + 'bergaf in te passen.' };
+  },
+};
+function planDiagnostics(skeleton, mondayISO) {
+  if (!skeleton || skeleton.weekStart !== mondayISO || !skeleton.diagnostics) return null;
+  const seen = new Set();
+  return (skeleton.diagnostics.constraints || [])
+    .filter(c => PLAN_NOTES[c.kind])
+    .filter(c => { const k = c.kind + '|' + (c.date || ''); if (seen.has(k)) return false; seen.add(k); return true; })
+    .map(c => Object.assign({ kind: c.kind, date: c.date || null }, PLAN_NOTES[c.kind](c)));
+}
+
+module.exports = { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan, planDiagnostics };

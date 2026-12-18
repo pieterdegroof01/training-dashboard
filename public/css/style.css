@@ -1552,3 +1552,114 @@ a.ac-row:hover { background: var(--glass-inset); }
 }
 /* Placeholder op smalle schermen op één regel (de textarea groeit pas bij typen) */
 .co-composer textarea:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ═══ Planning in de glasstijl (G7): oordeelkop, doelkop met bloktijdlijn, bento ═══
+   Kop deelt .vd-head met de andere tabs. Doelkop en bloktijdlijn komen uit
+   engine.computeMacrocycle, knelpunten uit de laatste plannerrun (diagnostics),
+   "Deze week" is het ankerglas. Formulieren (doel, vaste sessie, capaciteit) als
+   glasvelden; tokens.css en components.css ongewijzigd. */
+.pn { gap: 20px; }
+.pn-bento { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.pn-col, .pn-rail { display: contents; }
+.pn-bento .pf-tile { padding: 22px 24px; min-width: 0; }
+.pn-b-goal { order: 1; } .pn-b-diag { order: 2; } .pn-b-why { order: 3; } .pn-b-load { order: 4; }
+.pn-b-goals { order: 5; } .pn-b-fixed { order: 6; } .pn-b-cap { order: 7; } .pn-b-ctx { order: 8; }
+.pn .pl-tile-h { align-items: center; margin-bottom: 10px; }
+.pn .pl-tile-h h2 { margin: 0; }
+.pn .pl-tile-h > span, .pn .pl-tile-h > small { font-size: 12px; color: var(--muted); }
+.pn .pl-tile-h > .pf-btn-soft { min-height: 36px; }
+.pn .pl-chips .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+/* Doelkop */
+.pn-gh { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 24px; }
+.pn-gh-t { min-width: 0; flex: 1 1 320px; }
+.pn-gname { margin-top: 6px; font: 600 clamp(26px, 4.2cqi, 38px)/1.08 var(--font-tight); letter-spacing: -0.8px; color: var(--text); overflow-wrap: anywhere; }
+.pn-gmeta { margin-top: 8px; max-width: 62ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.pn-gcount { text-align: right; }
+.pn-gcount b { display: block; font: 600 60px/0.95 var(--font-tight); letter-spacing: -2px; color: var(--text); font-variant-numeric: tabular-nums; }
+.pn-gcount small { display: block; max-width: 18ch; margin: 6px 0 0 auto; font-size: 12px; line-height: 1.35; color: var(--muted); }
+/* Bloktijdlijn: één kolom per week; fasebalk en weekcellen delen het raster */
+.pn-tl { margin-top: 24px; }
+.pn-tl-ph, .pn-tl-w { display: grid; }
+.pn-tl-ph span { min-width: 0; padding: 0 1.5px; }
+.pn-tl-ph i { display: block; height: 4px; border-radius: 2px; }
+.pn-tl-ph em { display: block; margin-top: 6px; font: 600 12px var(--font-body); color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pn-tl-w { margin-top: 4px; }
+.pn-wk { display: flex; flex-direction: column; min-width: 0; }
+.pn-wk-ev { display: flex; justify-content: center; align-items: flex-end; gap: 2px; height: 24px; padding-bottom: 4px; }
+.pn-ev { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 6px; font: 700 11px/1 var(--font-tight); font-style: normal; }
+.pn-ev--a { background: var(--text); color: var(--bg); }
+.pn-ev--b { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); color: var(--accent); }
+.pn-ev--c { background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.pn-wk > i { display: block; height: 44px; margin: 0 1.5px; border-radius: 6px; }
+.pn-wk.is-deload > i { opacity: .32; }
+.pn-wk.is-block > i { margin-left: 6px; }
+.pn-wk.is-now > i { outline: 2px solid var(--text); outline-offset: 2px; }
+.pn-wk-m { margin-top: 8px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: visible; }
+.pn-wk-m b { font-weight: 700; color: var(--text); }
+.pn-lg-deload { background: color-mix(in srgb, var(--text) 28%, transparent); }
+/* Knelpunten uit de planner */
+.pn-dg { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 14px; border-radius: 14px; background: var(--glass-inset); }
+.pn-dg + .pn-dg { margin-top: 8px; }
+.pn-dg > i { width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--warn-ink); }
+.pn-dg--info > i { background: var(--accent); }
+.pn-dg b { font: 600 15px/1.3 var(--font-tight); color: var(--text); }
+.pn-dg p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-soft); }
+.pn-dg-d { font-size: 12px; color: var(--muted); white-space: nowrap; }
+/* Deze week als ankerglas: tekst in de inkt-tinten, ook in het lichte thema */
+.pn-why { display: flex; flex-direction: column; }
+.pn-why .pl-tile-h > small { color: var(--ink-card-accent); }
+.pn-why-t { margin: 0; font: 600 19px/1.35 var(--font-tight); letter-spacing: -0.2px; color: var(--ink-card-text); }
+.pn-why-f { display: grid; gap: 2px; margin-top: auto; padding-top: 18px; color: var(--ink-card-text); }
+.pn-why-f > span { font-size: 13px; color: var(--ink-card-accent); }
+.pn-why-f .pf-term { font: inherit; color: inherit; }
+.pn-why-f b { font: 600 28px/1.1 var(--font-tight); letter-spacing: -0.5px; }
+.pn-why-f small { font-size: 13px; line-height: 1.4; color: var(--ink-card-text); }
+.pn-why .pf-skel { opacity: .4; }
+/* Doelenlijst, vaste sessies en dagcellen op glas */
+.pn .pl-goal + .pl-goal, .pn .pl-fix + .pl-fix { border-top-color: var(--glass-border); }
+.pn .pl-goal.is-past { opacity: 1; }
+.pn .pl-goal.is-past b, .pn .pl-goal.is-past small { color: var(--text-soft); }
+.pn .pl-goal.is-past .pl-prio { background: var(--glass-inset); color: var(--text-soft); }
+.pn .pl-prio--b { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); }
+.pn .pl-prio--c, .pn .pl-fix-d { background: var(--glass-inset); }
+.pn .pl-fix .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.pn .pl-days { gap: 8px; margin-top: 12px; }
+.pn .pl-day { padding: 10px 4px; border-radius: 14px; background: var(--glass-inset); font-size: 12px; color: var(--muted); }
+.pn .pl-day b { margin: 2px 0; font-size: 17px; }
+.pn .pl-day.is-off { background: transparent; box-shadow: inset 0 0 0 1px var(--glass-border); }
+.pn .pl-day.is-past, .pn .pl-day.is-past b { color: var(--text-soft); }
+.pn .pl-day.is-today { background: color-mix(in srgb, var(--text) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 45%, transparent); color: var(--text); }
+.pn .pl-day.is-today b { color: var(--text); }
+.pn .pl-edit { border-top-color: var(--glass-border); }
+/* Formulieren als glasvelden; labels in zinsvorm, 16px op telefoon (geen zoom in iOS) */
+.pn-form label { font: 500 13px var(--font-body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+.pn-form label .pf-term { font: inherit; color: inherit; }
+.pn-form input, .pn-form select, .pn-form textarea { min-height: 44px; padding: 10px 14px; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--glass-inset); font: 500 15px var(--font-body); color: var(--text); }
+.pn-form textarea { min-height: 88px; }
+.pn-form input::placeholder, .pn-form textarea::placeholder { color: var(--subtle); }
+.pn-form input:focus, .pn-form select:focus, .pn-form textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.pn-form .pl-acts { margin-top: 14px; }
+.pn-daypick { display: flex; flex-wrap: wrap; gap: 6px; }
+.pn-form .pl-note[role="status"]:not(:empty) { color: var(--text); }
+@container (max-width: 480px) {
+  .pn .pl-days { gap: 4px; }
+  .pn .pl-day { padding: 8px 1px; font-size: 11px; border-radius: 12px; }
+  .pn .pl-day b { font-size: 15px; }
+  .pn-wk > i { height: 34px; margin: 0 1px; border-radius: 4px; }
+  .pn-wk.is-block > i { margin-left: 4px; }
+  .pn-tl-ph span { padding: 0 1px; }
+  .pn-ev { width: 16px; height: 16px; border-radius: 5px; }
+  .pn-gcount { display: flex; align-items: baseline; gap: 10px; text-align: left; }
+  .pn-gcount b { font-size: 44px; }
+  .pn-gcount small { margin: 0; }
+  .pn-dg { grid-template-columns: 10px minmax(0, 1fr); }
+  .pn-dg-d { grid-column: 2; }
+}
+@container (min-width: 1060px) {
+  .pn-bento { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
+  .pn-col, .pn-rail { display: grid; gap: 16px; min-width: 0; }
+  .pn-col > *, .pn-rail > * { order: 0; }
+}
+@media (max-width: 600px) {
+  .pn-form input, .pn-form select, .pn-form textarea { font-size: 16px; }
+}
