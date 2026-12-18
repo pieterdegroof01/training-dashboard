@@ -17,7 +17,7 @@ secties zijn statusinventaris.
    omdat het op voldoende session_outcomes wacht.
 
 Eerstvolgende in de afleiding, met één ontgrendeling en zonder klok: B2, CAN02,
-daarna M6l en R10 (gelijkstand, volgorde op cluster-ID).
+daarna R10; M6m (na: M6l, klaar) ontgrendelt niets en komt daarachter.
 
 ## Legenda
 
@@ -215,7 +215,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] M6i Coachgeheugen tussen gesprekken: na elk coachantwoord bepaalt een korte AI-aanroep wat er onthouden, bijgewerkt of vergeten wordt (tabel coach_memory), feiten gaan mee in elke systeemprompt, melding "Onthouden: …" onder het antwoord en bewerkbare lijst "Wat de coach onthoudt" in de Coach-tab (na: M6h) (2026-12-18)
 - [x] M6j Coach legt gegevens uit het gesprek vast: metingen (gewicht, slaap, voedingsregel uit een bekend product) direct via weights/sleep/food_log met bon "Vastgelegd: …" en Ongedaan maken, instellingen en doelen (FTP, LTHR, drempeltempo, max hartslag, streefgewicht, hoofddoel, termijn) via een kaart Toepassen/Niet doen (na: M6i) (2026-12-18)
 - [x] M6k Coachgeheugen datamodel: tabel coach_memory_links (oefening, spiergroep, sessietype, sport, weekdag, doel, gesprek, punt; server toetst elk doel, geen vrije trefwoorden) en coach_memory.expires_at, verlopen punten niet in prompt of extractie, PUT /api/coach/memory/:id/links, GET /api/coach/memory/targets, PATCH met expires_at (Voorstel coachgeheugen G1) (na: M6i) (2026-12-18)
-- [ ] M6l Coachgeheugen extractie: koppelingen en vervaldatum laten voorstellen, coach gebruikt gekoppelde punten bij die oefening of sessie (Voorstel coachgeheugen G2) (na: M6k)
+- [x] M6l Coachgeheugen extractie: koppelingen en vervaldatum laten voorstellen, coach gebruikt gekoppelde punten bij die oefening of sessie (Voorstel coachgeheugen G2) (na: M6k) (2026-12-18)
 - [ ] M6m Subpagina Coach › Geheugen met kaart, lijst en detail; rail in de Coach-tab linkt door (Voorstel coachgeheugen G3) (na: M6l)
 - [x] M7 Voeding-tab in de moderne opzet: dag per maaltijd (vijf momenten) uit voedingsregels, Zoeken/Recent/etiketproduct, kerncijfers gegeten+gepland tegen macrodoelen, Verloop 14/30/60 d, readiness-uitleg uit de engine; handmatige invoer en screenshot-parser weg (na: AD4) (2026-12-15)
 - [x] M8 Instellingen-tab in de moderne opzet: kop, kerncijfers FTP/LTHR/drempeltempo, zonebanden per sport (hartslag via engine.hrZoneBounds in /api/state/full), alertsamenvatting, rail en één Wijzigen-paneel; %HRmax-zones weg, oude modal op LTHR-zones, Z3-standaard 91 (na: AD4) (2026-12-15)
@@ -529,3 +529,4 @@ Handoff 1 t/m 8, Frontend Overhaul Handoff (origineel), Roadmap Lagen, Tooltip
 Aanbevelingen en de research-rapporten zijn afgerond of vervangen. Alle restpunten
 daaruit zijn doorgeschoven naar de secties hierboven via de Openstaand-lijst van
 23 juni en Handoffs 10 t/m 12. Niet heropenen.
+- 2026-12-18 | M6l | Extractie krijgt de geldige koppeldoelen (gesprek alleen het huidige) en het onderwerp als hint; elke voorgestelde koppeling gaat los door validateLinks, een ongeldige koppeling of vervaldatum valt weg en het feit blijft (anders dan de PUT, die het hele verzoek weigert). Bijwerken zonder koppelingen-veld laat koppelingen staan. Onderwerp = activiteit (sport, weekdag; bij kracht ook Hevy-oefeningen en spiergroepen van die dag en de geplande split) plus het gesprek; zonder meegestuurde activiteit telt de laatste activiteit uit het gesprek. Bevinding: weekplan-sessies voor fiets en loop bewaren hun plannertype niet, dus sessietype-koppelingen voor fiets/loop matchen nog nooit op een onderwerp; oefening- en sessie-onderwerpen bestaan nog niet in de chat-API (alleen activiteit). Niet live getest met echte API-aanroep

@@ -1726,14 +1726,20 @@ async function deleteCoachMemory(userId, id) {
   return rows.length > 0;
 }
 
-// Voert gevalideerde operaties uit (coachMemory.validateOps) en zet de
+// Voert gevalideerde operaties uit (coachMemory.validateOps, ook koppelingen
+// en vervaldatum) en zet de
 // melding op het coachbericht. Een feit dat intussen verdween wordt overgeslagen.
 async function applyCoachMemoryOps(userId, ops, { conversationId = null, messageId, notesFrom }) {
   const done = [];
   for (const o of ops) {
-    if (o.op === 'toevoegen') { await addCoachMemory(userId, { fact: o.fact, category: o.category, conversationId }); done.push(o); }
-    else if (o.op === 'bijwerken') { if (await updateCoachMemory(userId, o.id, { fact: o.fact, category: o.category, conversationId })) done.push(o); }
+    let id = null;
+    if (o.op === 'toevoegen') { id = (await addCoachMemory(userId, { fact: o.fact, category: o.category, conversationId })).id; done.push(o); }
+    else if (o.op === 'bijwerken') { if (await updateCoachMemory(userId, o.id, { fact: o.fact, category: o.category, conversationId })) { id = o.id; done.push(o); } }
     else if (o.op === 'schrappen') { if (await deleteCoachMemory(userId, o.id)) done.push(o); }
+    // M6l: koppelingen en vervaldatum uit de extractie (al getoetst);
+    // ontbreken = ongewijzigd.
+    if (id != null && Array.isArray(o.links)) await setCoachMemoryLinks(userId, id, o.links);
+    if (id != null && o.expires_at !== undefined) await setCoachMemoryExpiry(userId, id, o.expires_at);
   }
   const notes = notesFrom(done);
   if (messageId != null) {

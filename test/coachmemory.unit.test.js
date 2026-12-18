@@ -170,15 +170,15 @@ const between = (a, b) => { const i = SERVER_JS.indexOf(a); const j = SERVER_JS.
 test('server: elk gesprek krijgt het geheugen mee in de systeemprompt', () => {
   const post = between("app.post('/api/coach/chat', async", "app.post('/api/coach/proposal/");
   assert.match(post, /const memories = await listCoachMemory\(ctx\.user\.id\);/);
-  assert.match(post, /buildCoachChatSystem\(ctx, topic, facts, req\.body\?\.athlete, memories\)/);
+  assert.match(post, /buildCoachChatSystem\(ctx, topic, facts, req\.body\?\.athlete, memories, memoryKeys\)/);
   const sys = between('function buildCoachChatSystem(', '// Data voor de alleen-lezen coachtools');
-  assert.match(sys, /coachMemory\.memoryForPrompt\(memories, today\)/);
+  assert.match(sys, /coachMemory\.memoryForPrompt\(memories, today, memoryKeys\)/);
 });
 
 test('server: extractie gebruikt ANTHROPIC_MODEL en toetst via validateOps', () => {
   const fn = between('async function extractCoachMemory(', "app.get('/api/coach/memory'");
   assert.match(fn, /model: ANTHROPIC_MODEL/);
   assert.doesNotMatch(fn, /model: 'claude-/);
-  assert.match(fn, /coachMemory\.validateOps\(raw, memories\)/);
+  assert.match(fn, /coachMemory\.validateOps\(raw, memories, \{ targets, todayISO: today \}\)/);
   assert.match(fn, /applyCoachMemoryOps\(/);
 });
