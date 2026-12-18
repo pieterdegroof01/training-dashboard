@@ -4,7 +4,7 @@
 const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRunSpike,
         runZoneFromActivity, computeRunningLoad, activityZoneClassification,
         ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
-        deriveLevel, clampProfileParams, selectPeriodizationProfile, deriveMode,
+        deriveLevel, historyDaysOf, clampProfileParams, selectPeriodizationProfile, deriveMode,
         phaseForWeeksToEvent, weekDistribution,
         isLegsSession, legLoadHistory, legLoadEvents, estimatePlannedLegLoad,
         cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING, EVENT_PROFILES } = require('./engine');
@@ -603,7 +603,7 @@ function buildPlan(input, params) {
   const budgetHours = Number(settings.weekCapacity?.hours) > 0
     ? Number(settings.weekCapacity.hours)
     : weeklyHours;
-  const level = deriveLevel({ ctl, historyDays: metrics.history?.length ?? null }, 'cycling');
+  const level = deriveLevel({ ctl, historyDays: historyDaysOf(metrics.history) }, 'cycling');
   const masters = (settings.age || 0) >= 50;
 
   // 4. rampCap & cadence

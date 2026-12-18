@@ -1663,3 +1663,5 @@ a.ac-row:hover { background: var(--glass-inset); }
 @media (max-width: 600px) {
   .pn-form input, .pn-form select, .pn-form textarea { font-size: 16px; }
 }
+/* Sync-knop in de kop: icoon op de tekstlijn */
+.btn .ico-sm { vertical-align: -2px; }

@@ -10,6 +10,10 @@ const db = require('../db');
 
 async function freshDb() {
   const mem = newDb();
+  // to_char(date, 'YYYY-MM-DD') zoals listCoachMemory en getGoalEvents; pg-mem kent hem niet.
+  const { DataType } = require('pg-mem');
+  mem.public.registerFunction({ name: 'to_char', args: [DataType.date, DataType.text], returns: DataType.text,
+    implementation: d => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10) });
   mem.public.none(`
     CREATE TABLE users (id BIGSERIAL PRIMARY KEY, username TEXT);
     CREATE TABLE coach_messages (
@@ -19,6 +23,7 @@ async function freshDb() {
       activity_id BIGINT, activity_label TEXT, proposal JSONB, quote JSONB, tool_trace JSONB,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    ${db.GOALS_SQL}
     ${db.COACH_CONVERSATIONS_SQL}
     ${db.COACH_DATA_SQL}
     ${db.COACH_MEMORY_SQL}
@@ -167,7 +172,7 @@ test('server: elk gesprek krijgt het geheugen mee in de systeemprompt', () => {
   assert.match(post, /const memories = await listCoachMemory\(ctx\.user\.id\);/);
   assert.match(post, /buildCoachChatSystem\(ctx, topic, facts, req\.body\?\.athlete, memories\)/);
   const sys = between('function buildCoachChatSystem(', '// Data voor de alleen-lezen coachtools');
-  assert.match(sys, /coachMemory\.memoryForPrompt\(memories\)/);
+  assert.match(sys, /coachMemory\.memoryForPrompt\(memories, today\)/);
 });
 
 test('server: extractie gebruikt ANTHROPIC_MODEL en toetst via validateOps', () => {

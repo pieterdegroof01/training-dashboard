@@ -80,6 +80,26 @@ const COACH_MEMORY_SQL = `
     );
     CREATE INDEX IF NOT EXISTS idx_coach_memory_user ON coach_memory (user_id, updated_at);
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS memory_notes JSONB;
+    -- M6k: tijdgebonden punten verlopen vanzelf (niet meer in de prompt).
+    ALTER TABLE coach_memory ADD COLUMN IF NOT EXISTS expires_at DATE;
+    -- M6k: koppelingen van een punt naar bestaande PeakForm-objecten. Soorten
+    -- uit een vaste lijst (oefening, spiergroep, sessietype, sport, weekdag)
+    -- staan in target_key; doel, gesprek en ander punt hebben een echte
+    -- verwijzing, zodat de koppeling verdwijnt als het doel verdwijnt.
+    -- coachMemory.validateLinks toetst elk doel vóór het hier komt.
+    CREATE TABLE IF NOT EXISTS coach_memory_links (
+      id                     BIGSERIAL PRIMARY KEY,
+      user_id                BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      memory_id              BIGINT NOT NULL REFERENCES coach_memory(id) ON DELETE CASCADE,
+      kind                   TEXT NOT NULL CHECK (kind IN ('oefening','spiergroep','sessietype','sport','weekdag','doel','gesprek','punt')),
+      target_key             TEXT,
+      target_goal_id         BIGINT REFERENCES goals(id) ON DELETE CASCADE,
+      target_conversation_id BIGINT REFERENCES coach_conversations(id) ON DELETE CASCADE,
+      target_memory_id       BIGINT REFERENCES coach_memory(id) ON DELETE CASCADE,
+      created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_coach_memory_links_memory ON coach_memory_links (memory_id);
+    CREATE INDEX IF NOT EXISTS idx_coach_memory_links_user_kind ON coach_memory_links (user_id, kind, target_key);
 `;
 
 // Gegevens uit het gesprek (M6j): data_log = bon van wat de coach direct
@@ -89,6 +109,50 @@ const COACH_DATA_SQL = `
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS data_log JSONB;
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS settings_proposal JSONB;
 `;
+
+// Synclog van de bronnen (B1): elke Strava-sync, Hevy-ophaling, gewichtimport
+// en handmatige invoer schrijft één regel. Basis voor GET /api/bronnen (B2).
+// integration_tokens bewaart het nieuwste Strava refresh token, zodat een
+// geroteerd token een redeploy overleeft (env is alleen de eerste terugval).
+const SOURCE_EVENTS_SQL = `
+    CREATE TABLE IF NOT EXISTS source_events (
+      id          BIGSERIAL PRIMARY KEY,
+      user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      source      TEXT NOT NULL CHECK (source IN ('strava','hevy','gewicht','slaap','voeding')),
+      kind        TEXT NOT NULL CHECK (kind IN ('webhook','sync','ophalen','import','handmatig','coach')),
+      occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      ok          BOOLEAN NOT NULL,
+      item_count  INTEGER,
+      error       TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_source_events_user ON source_events (user_id, source, occurred_at);
+    CREATE TABLE IF NOT EXISTS integration_tokens (
+      provider      TEXT PRIMARY KEY,
+      refresh_token TEXT NOT NULL,
+      updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+`;
+
+const SOURCE_EVENT_SOURCES = Object.freeze(['strava', 'hevy', 'gewicht', 'slaap', 'voeding']);
+const SOURCE_EVENT_KINDS = Object.freeze(['webhook', 'sync', 'ophalen', 'import', 'handmatig', 'coach']);
+
+// B2: soort 'coach' (invoer via het coachgesprek) kwam na B1. Een bestaande
+// tabel krijgt de verruimde CHECK alleen als die 'coach' nog niet kent.
+const SOURCE_EVENTS_MIGRATE_SQL = `
+    DO $$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'source_events_kind_check'
+          AND pg_get_constraintdef(oid) NOT LIKE '%coach%'
+      ) THEN
+        ALTER TABLE source_events DROP CONSTRAINT source_events_kind_check;
+        ALTER TABLE source_events ADD CONSTRAINT source_events_kind_check
+          CHECK (kind IN ('webhook','sync','ophalen','import','handmatig','coach'));
+      END IF;
+    END $$;
+`;
+const SOURCE_EVENTS_RETENTION_DAYS = 180;
 
 async function initSchema() {
   if (!pool) {
@@ -410,6 +474,8 @@ ${GOALS_SQL}
 ${COACH_CONVERSATIONS_SQL}
 ${COACH_MEMORY_SQL}
 ${COACH_DATA_SQL}
+${SOURCE_EVENTS_SQL}
+${SOURCE_EVENTS_MIGRATE_SQL}
   `);
 }
 
@@ -1592,15 +1658,67 @@ function mapCoachMemory(r) {
   return {
     id: Number(r.id), fact: r.fact, category: r.category,
     source_conversation_id: r.source_conversation_id == null ? null : Number(r.source_conversation_id),
+    expires_at: r.expires_at ?? null,
     created_at: r.created_at, updated_at: r.updated_at,
   };
 }
-const COACH_MEM_COLS = 'id, fact, category, source_conversation_id, created_at, updated_at';
+const COACH_MEM_COLS = "id, fact, category, source_conversation_id, to_char(expires_at, 'YYYY-MM-DD') AS expires_at, created_at, updated_at";
 
-// Alle feiten, oudste eerst (stabiele volgorde in prompt en lijst).
+// Alle feiten, oudste eerst (stabiele volgorde in prompt en lijst), elk met
+// zijn koppelingen ({ kind, target }; labels zet coachMemory erbij).
 async function listCoachMemory(userId) {
   const { rows } = await query(`SELECT ${COACH_MEM_COLS} FROM coach_memory WHERE user_id = $1 ORDER BY created_at ASC, id ASC`, [userId]);
-  return rows.map(mapCoachMemory);
+  const links = await listCoachMemoryLinks(userId);
+  return rows.map(r => ({ ...mapCoachMemory(r), links: links.get(Number(r.id)) || [] }));
+}
+
+// ── Koppelingen en vervaldatum (M6k) ────────────────────────────────────────
+const LINK_FK_COLUMN = { doel: 'target_goal_id', gesprek: 'target_conversation_id', punt: 'target_memory_id' };
+
+// Map memory_id -> [{ kind, target }] in invoegvolgorde.
+async function listCoachMemoryLinks(userId) {
+  const { rows } = await query(
+    `SELECT memory_id, kind, target_key, target_goal_id, target_conversation_id, target_memory_id
+       FROM coach_memory_links WHERE user_id = $1 ORDER BY id ASC`, [userId]);
+  const out = new Map();
+  for (const r of rows) {
+    const col = LINK_FK_COLUMN[r.kind];
+    const target = col ? r[col] : r.target_key;
+    if (target == null) continue;
+    const id = Number(r.memory_id);
+    if (!out.has(id)) out.set(id, []);
+    out.get(id).push({ kind: r.kind, target: String(target) });
+  }
+  return out;
+}
+
+// Vervangt alle koppelingen van één feit door links (al getoetst door
+// coachMemory.validateLinks). Geeft null als het feit niet bestaat.
+async function setCoachMemoryLinks(userId, memoryId, links) {
+  const { rows } = await query('SELECT id FROM coach_memory WHERE user_id = $1 AND id = $2', [userId, memoryId]);
+  if (!rows.length) return null;
+  await query('DELETE FROM coach_memory_links WHERE user_id = $1 AND memory_id = $2', [userId, memoryId]);
+  for (const l of links) {
+    const col = LINK_FK_COLUMN[l.kind];
+    await query(
+      `INSERT INTO coach_memory_links (user_id, memory_id, kind, target_key, target_goal_id, target_conversation_id, target_memory_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [userId, memoryId, l.kind, col ? null : l.target,
+        l.kind === 'doel' ? Number(l.target) : null,
+        l.kind === 'gesprek' ? Number(l.target) : null,
+        l.kind === 'punt' ? Number(l.target) : null]
+    );
+  }
+  return (await listCoachMemoryLinks(userId)).get(Number(memoryId)) || [];
+}
+
+// Zet of wist (null) de vervaldatum. Geeft null als het feit niet bestaat.
+async function setCoachMemoryExpiry(userId, id, expiresAt) {
+  const { rows } = await query(
+    `UPDATE coach_memory SET expires_at = $3::date, updated_at = now() WHERE user_id = $1 AND id = $2 RETURNING ${COACH_MEM_COLS}`,
+    [userId, id, expiresAt]
+  );
+  return rows[0] ? mapCoachMemory(rows[0]) : null;
 }
 
 async function addCoachMemory(userId, { fact, category, conversationId = null }) {
@@ -1714,6 +1832,75 @@ async function integrationStats(userId) {
   };
 }
 
+// ── Synclog bronnen (B1) ─────────────────────────────────────────────────────
+// Foutreden wordt ingekort; er gaan alleen foutmeldingen in, nooit tokens of
+// request-headers. Regels ouder dan SOURCE_EVENTS_RETENTION_DAYS gaan weg.
+async function recordSourceEvent(userId, { source, kind, ok, count = null, error = null }, now = new Date()) {
+  if (!SOURCE_EVENT_SOURCES.includes(source)) throw new Error(`onbekende bron: ${source}`);
+  if (!SOURCE_EVENT_KINDS.includes(kind)) throw new Error(`onbekende soort: ${kind}`);
+  const n = Number.isInteger(count) && count >= 0 ? count : null;
+  const reason = ok ? null : String(error || 'onbekende fout').slice(0, 300);
+  const { rows } = await query(
+    `INSERT INTO source_events (user_id, source, kind, occurred_at, ok, item_count, error)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING id, source, kind, occurred_at, ok, item_count, error`,
+    [userId, source, kind, now.toISOString(), !!ok, n, reason]
+  );
+  const cutoff = new Date(now.getTime() - SOURCE_EVENTS_RETENTION_DAYS * 86400000).toISOString();
+  await query(`DELETE FROM source_events WHERE user_id = $1 AND occurred_at < $2`, [userId, cutoff]);
+  return rows[0];
+}
+
+async function listSourceEvents(userId, { since = null, limit = 500 } = {}) {
+  const params = [userId];
+  let where = 'user_id = $1';
+  if (since) { params.push(since); where += ` AND occurred_at >= $${params.length}`; }
+  params.push(Math.min(Math.max(1, limit | 0), 5000));
+  const { rows } = await query(
+    `SELECT id, source, kind, occurred_at, ok, item_count, error
+     FROM source_events WHERE ${where}
+     ORDER BY occurred_at DESC, id DESC LIMIT $${params.length}`,
+    params
+  );
+  return rows;
+}
+
+// Nieuwste data per bron voor het bronnenoverzicht (B2). today = lokale datum
+// (Europe/Amsterdam); voeding telt alleen gegeten regels van vandaag.
+async function getSourceLatest(userId, today) {
+  const one = async (sql, params = [userId]) => (await query(sql, params)).rows[0] || {};
+  const [act, hevy, w, sl, fv, fl] = await Promise.all([
+    one('SELECT MAX(start_date) AS v FROM activities WHERE user_id = $1'),
+    one('SELECT MAX(start_date) AS v FROM hevy_workouts WHERE user_id = $1'),
+    one('SELECT MAX(date) AS v FROM weights WHERE user_id = $1 AND weight_kg IS NOT NULL'),
+    one('SELECT MAX(date) AS v FROM sleep WHERE user_id = $1 AND hours IS NOT NULL'),
+    one(`SELECT COUNT(*) AS n FROM food_log WHERE user_id = $1 AND date = $2 AND status = 'gegeten'`, [userId, today]),
+    one('SELECT MAX(created_at) AS v FROM food_log WHERE user_id = $1'),
+  ]);
+  return {
+    strava: act.v || null,
+    hevy: hevy.v || null,
+    gewicht: w.v || null,
+    slaap: sl.v || null,
+    voedingVandaag: Number(fv.n) || 0,
+    voedingLaatst: fl.v || null,
+  };
+}
+
+async function getIntegrationToken(provider) {
+  const { rows } = await query(`SELECT refresh_token FROM integration_tokens WHERE provider = $1`, [provider]);
+  return rows[0]?.refresh_token || null;
+}
+
+async function saveIntegrationToken(provider, refreshToken) {
+  if (!refreshToken) return;
+  await query(
+    `INSERT INTO integration_tokens (provider, refresh_token, updated_at) VALUES ($1, $2, now())
+     ON CONFLICT (provider) DO UPDATE SET refresh_token = EXCLUDED.refresh_token, updated_at = now()`,
+    [provider, refreshToken]
+  );
+}
+
 module.exports = {
   migrateFixedSessions,
   pool, query, initSchema,
@@ -1739,6 +1926,9 @@ module.exports = {
   getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, updateCoachProposal,
   createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations,
   listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, COACH_MEMORY_SQL,
+  listCoachMemoryLinks, setCoachMemoryLinks, setCoachMemoryExpiry,
   COACH_CONVERSATIONS_SQL, GOALS_SQL, _setPoolForTest,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
+  recordSourceEvent, listSourceEvents, getSourceLatest, getIntegrationToken, saveIntegrationToken,
+  SOURCE_EVENTS_SQL, SOURCE_EVENTS_MIGRATE_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS,
 };

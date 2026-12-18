@@ -181,3 +181,76 @@ describe('computeTrainingPlan — de huidige week uit dezelfde rijen', () => {
     assert.strictEqual(tp.distributionModel, 'sweetspot');
   });
 });
+
+// CAN01-besluitlog, afwijkingen 1 en 2. Canon docs/PeakForm_Trainingstheorie.md,
+// sectie "Intensiteitsverdeling en periodisering per atleetsituatie".
+describe('niveau: beginnersregel en discipline van het doel', () => {
+  const { historyDaysOf, computeFullState } = require('../engine');
+  const days = n => Object.fromEntries(Array.from({ length: n }, (_, i) => [`2026-01-${String(i + 1).padStart(2, '0')}x${i}`, { ctl: 0 }]));
+
+  test('historyDaysOf leest de historie als object (zoals computeLoadMetrics hem levert)', () => {
+    assert.strictEqual(historyDaysOf(days(30)), 30);
+    assert.strictEqual(historyDaysOf([1, 2, 3]), 3);
+    assert.strictEqual(historyDaysOf(undefined), null);
+  });
+
+  test('minder dan 84 dagen historie geeft novice, ook bij hoge CTL (fout 1)', () => {
+    const data = { goals: {}, planWeeklyHours: 9, athleteParams: PARAMS };
+    const kort = computeTrainingPlan(data, { metrics: { ctl: 90, history: days(30) }, nowMs: at('2026-12-15') });
+    const lang = computeTrainingPlan(data, { metrics: { ctl: 90, history: days(120) }, nowMs: at('2026-12-15') });
+    assert.ok(kort.macrocycle.every(r => r.level === 'novice'));
+    assert.strictEqual(kort.distributionModel, 'pyramidal');
+    assert.strictEqual(lang.macrocycle[0].level, 'advanced');
+    // novice begrenst de ramp op 4 i.p.v. 6
+    const k0 = kort.macrocycle.find(r => !r.is_deload), l0 = lang.macrocycle.find(r => !r.is_deload);
+    assert.ok(k0.tss_aim < l0.tss_aim);
+  });
+
+  test('computeFullState: korte echte historie wordt als novice herkend', () => {
+    const acts = Array.from({ length: 30 }, (_, i) => ({
+      type: 'Ride', start_date: new Date(Date.now() - (30 - i) * 864e5).toISOString(),
+      moving_time: 7200, average_heartrate: 165, average_watts: 260, weighted_average_watts: 270,
+    }));
+    const st = computeFullState(acts, [], [], [], {}, { ftp: 250, maxHR: 190 }, { goals: {} });
+    assert.ok(Object.keys(st.enduranceMetrics.history).length < 84);
+    assert.strictEqual(st.trainingPlan.macrocycle[0].level, 'novice');
+  });
+
+  test('loopdoel: niveau en verdeling met de loopgrenzen en looptakken (fout 2)', () => {
+    const events = [{ name: 'Halve marathon', date: '2027-04-18', priority: 'A', sport: 'running' }];
+    const { rows } = computeMacrocycle({ events, goalType: 'event', nowMs: at('2026-12-15'), ctl: 50, runningCtl: 30, weeklyHours: 5, params: PARAMS });
+    const anker = rows.filter(r => r.anchor_date === '2027-04-18');
+    assert.ok(anker.length > 0);
+    anker.forEach(r => assert.strictEqual(r.discipline, 'running'));
+    // loop-CTL 30 valt tussen 20 en 40: intermediate (fiets met CTL 50 zou ook intermediate zijn)
+    assert.strictEqual(anker[0].level, 'intermediate');
+    // laag urenbudget lopen: gepolariseerd (Muñoz & Seiler), fiets zou sweetspot kiezen
+    assert.strictEqual(anker[0].distribution_model, 'polarized');
+    assert.ok(anker.every(r => r.distribution_model !== 'sweetspot'));
+  });
+
+  test('loopdoel: loopniveau volgt de loop-CTL, niet de duur-CTL', () => {
+    const events = [{ name: 'Marathon', date: '2027-04-18', priority: 'A', sport: 'running' }];
+    const r0 = computeMacrocycle({ events, goalType: 'event', nowMs: at('2026-12-15'), ctl: 75, runningCtl: 45, weeklyHours: 9, params: PARAMS }).rows[0];
+    assert.strictEqual(r0.level, 'advanced'); // loopgrens 40 < 45 <= 60; fiets met 75 zou ook advanced zijn
+    const r1 = computeMacrocycle({ events, goalType: 'event', nowMs: at('2026-12-15'), ctl: 75, runningCtl: 15, weeklyHours: 9, params: PARAMS }).rows[0];
+    assert.strictEqual(r1.level, 'novice');
+  });
+
+  test('computeTrainingPlan geeft de loop-CTL door bij een loopdoel', () => {
+    const data = { goals: {}, goalEvents: [{ name: '10 km', date: '2027-04-18', priority: 'A', sport: 'running' }], planWeeklyHours: 5, athleteParams: PARAMS };
+    const tp = computeTrainingPlan(data, { metrics: { ctl: 60 }, runningCtl: 10, nowMs: at('2026-12-15') });
+    assert.strictEqual(tp.goalType, 'event');
+    assert.strictEqual(tp.macrocycle[0].discipline, 'running');
+    assert.strictEqual(tp.macrocycle[0].level, 'novice');
+  });
+
+  test('fietsdoel en geen doel blijven fiets', () => {
+    const events = [{ name: 'Tijdrit', date: '2027-04-18', priority: 'A', sport: 'cycling' }];
+    const { rows } = computeMacrocycle({ events, goalType: 'event', nowMs: at('2026-12-15'), ctl: 50, runningCtl: 5, weeklyHours: 5, params: PARAMS });
+    rows.forEach(r => assert.strictEqual(r.discipline, 'cycling'));
+    assert.strictEqual(rows[0].distribution_model, 'sweetspot');
+    computeMacrocycle({ nowMs: at('2026-12-15'), ctl: 50, weeklyHours: 5, params: PARAMS }).rows
+      .forEach(r => assert.strictEqual(r.discipline, 'cycling'));
+  });
+});
