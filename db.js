@@ -119,7 +119,7 @@ const SOURCE_EVENTS_SQL = `
       id          BIGSERIAL PRIMARY KEY,
       user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       source      TEXT NOT NULL CHECK (source IN ('strava','hevy','gewicht','slaap','voeding')),
-      kind        TEXT NOT NULL CHECK (kind IN ('webhook','sync','ophalen','import','handmatig')),
+      kind        TEXT NOT NULL CHECK (kind IN ('webhook','sync','ophalen','import','handmatig','coach')),
       occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       ok          BOOLEAN NOT NULL,
       item_count  INTEGER,
@@ -134,7 +134,24 @@ const SOURCE_EVENTS_SQL = `
 `;
 
 const SOURCE_EVENT_SOURCES = Object.freeze(['strava', 'hevy', 'gewicht', 'slaap', 'voeding']);
-const SOURCE_EVENT_KINDS = Object.freeze(['webhook', 'sync', 'ophalen', 'import', 'handmatig']);
+const SOURCE_EVENT_KINDS = Object.freeze(['webhook', 'sync', 'ophalen', 'import', 'handmatig', 'coach']);
+
+// B2: soort 'coach' (invoer via het coachgesprek) kwam na B1. Een bestaande
+// tabel krijgt de verruimde CHECK alleen als die 'coach' nog niet kent.
+const SOURCE_EVENTS_MIGRATE_SQL = `
+    DO $$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'source_events_kind_check'
+          AND pg_get_constraintdef(oid) NOT LIKE '%coach%'
+      ) THEN
+        ALTER TABLE source_events DROP CONSTRAINT source_events_kind_check;
+        ALTER TABLE source_events ADD CONSTRAINT source_events_kind_check
+          CHECK (kind IN ('webhook','sync','ophalen','import','handmatig','coach'));
+      END IF;
+    END $$;
+`;
 const SOURCE_EVENTS_RETENTION_DAYS = 180;
 
 async function initSchema() {
@@ -458,6 +475,7 @@ ${COACH_CONVERSATIONS_SQL}
 ${COACH_MEMORY_SQL}
 ${COACH_DATA_SQL}
 ${SOURCE_EVENTS_SQL}
+${SOURCE_EVENTS_MIGRATE_SQL}
   `);
 }
 
@@ -1853,6 +1871,28 @@ async function listSourceEvents(userId, { since = null, limit = 500 } = {}) {
   return rows;
 }
 
+// Nieuwste data per bron voor het bronnenoverzicht (B2). today = lokale datum
+// (Europe/Amsterdam); voeding telt alleen gegeten regels van vandaag.
+async function getSourceLatest(userId, today) {
+  const one = async (sql, params = [userId]) => (await query(sql, params)).rows[0] || {};
+  const [act, hevy, w, sl, fv, fl] = await Promise.all([
+    one('SELECT MAX(start_date) AS v FROM activities WHERE user_id = $1'),
+    one('SELECT MAX(start_date) AS v FROM hevy_workouts WHERE user_id = $1'),
+    one('SELECT MAX(date) AS v FROM weights WHERE user_id = $1 AND weight_kg IS NOT NULL'),
+    one('SELECT MAX(date) AS v FROM sleep WHERE user_id = $1 AND hours IS NOT NULL'),
+    one(`SELECT COUNT(*) AS n FROM food_log WHERE user_id = $1 AND date = $2 AND status = 'gegeten'`, [userId, today]),
+    one('SELECT MAX(created_at) AS v FROM food_log WHERE user_id = $1'),
+  ]);
+  return {
+    strava: act.v || null,
+    hevy: hevy.v || null,
+    gewicht: w.v || null,
+    slaap: sl.v || null,
+    voedingVandaag: Number(fv.n) || 0,
+    voedingLaatst: fl.v || null,
+  };
+}
+
 async function getIntegrationToken(provider) {
   const { rows } = await query(`SELECT refresh_token FROM integration_tokens WHERE provider = $1`, [provider]);
   return rows[0]?.refresh_token || null;
@@ -1895,6 +1935,6 @@ module.exports = {
   listCoachMemoryLinks, setCoachMemoryLinks, setCoachMemoryExpiry,
   COACH_CONVERSATIONS_SQL, GOALS_SQL, _setPoolForTest,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
-  recordSourceEvent, listSourceEvents, getIntegrationToken, saveIntegrationToken,
-  SOURCE_EVENTS_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS,
+  recordSourceEvent, listSourceEvents, getSourceLatest, getIntegrationToken, saveIntegrationToken,
+  SOURCE_EVENTS_SQL, SOURCE_EVENTS_MIGRATE_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS,
 };

@@ -34,10 +34,10 @@ async function syncAll() {
   const brandMark = document.querySelector('.pf-brand .pf-mark');
   if (brandMark && window.PFMark) PFMark.loop(brandMark);
   try {
-    // Hevy eerst ophalen, daarna pas de engine-staat rekenen (public/js/load-order.js).
+    // Hevy en Strava eerst ophalen, daarna pas de engine-staat rekenen (public/js/load-order.js).
     await PFLoadOrder.loadSources({
-      others: [loadAthlete, loadRecentActs, loadUserData, loadHistSummary, loadLiterature, loadAvailabilitySlots],
-      hevy: loadHevy,
+      others: [loadAthlete, loadUserData, loadHistSummary, loadLiterature, loadAvailabilitySlots],
+      first: [loadHevy, loadRecentActs],
       state: loadFullState,
     });
     renderGreeting();

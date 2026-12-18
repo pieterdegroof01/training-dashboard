@@ -15,7 +15,8 @@ const { activityLoads, strengthRows } = require('./activityFeed');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, getIntegrationToken, saveIntegrationToken } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, getIntegrationToken, saveIntegrationToken } = require('./db');
+const bronnen = require('./bronnen');
 const { createStravaTokenManager } = require('./stravaToken');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
@@ -951,30 +952,36 @@ app.get('/api/strava/athlete', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Lichte incrementele sync vanaf de laatste bekende activiteit, identiek aan het Hevy-patroon.
+// De DB is de bron van waarheid (gevuld door sync-all en webhooks). De live listing-endpoint
+// van Strava respecteert scopes anders en mist soms prive of handmatige activiteiten, daarom DB-read.
+// Logt elke poging in de synclog; gooit bij een fout door naar de aanroeper.
+async function syncStravaIncremental(userId) {
+  try {
+    const latestStart = await getLatestActivityStartDate(userId);
+    const token = await getStravaToken();
+    const lastTs = latestStart ? Math.floor(new Date(latestStart).getTime() / 1000) : null;
+    const fresh = await fetchActivitiesFromStrava(token, lastTs);
+    for (const a of fresh) {
+      if (a.powerSource === undefined) assignPowerSource(a);
+      await upsertActivity(userId, a);
+    }
+    await logSourceEvent(userId, { source: 'strava', kind: 'ophalen', ok: true, count: fresh.length });
+    return fresh.length;
+  } catch (e) {
+    await logSourceEvent(userId, { source: 'strava', kind: 'ophalen', ok: false, error: e.message });
+    throw e;
+  }
+}
+
 app.get('/api/strava/activities', async (req, res) => {
   try {
     const user = await getDefaultUser();
     const userId = user.id;
 
-    const latestStart = await getLatestActivityStartDate(userId);
-
-    // Lichte incrementele sync vanaf de laatste bekende activiteit, identiek aan het Hevy-patroon.
-    // De DB is de bron van waarheid (gevuld door sync-all en webhooks). De live listing-endpoint
-    // van Strava respecteert scopes anders en mist soms prive of handmatige activiteiten, daarom DB-read.
     // Faalt de Strava-call, dan vallen we terug op wat al in de DB staat.
-    try {
-      const token = await getStravaToken();
-      const lastTs = latestStart ? Math.floor(new Date(latestStart).getTime() / 1000) : null;
-      const fresh = await fetchActivitiesFromStrava(token, lastTs);
-      for (const a of fresh) {
-        if (a.powerSource === undefined) assignPowerSource(a);
-        await upsertActivity(userId, a);
-      }
-      await logSourceEvent(userId, { source: 'strava', kind: 'ophalen', ok: true, count: fresh.length });
-    } catch (e) {
-      console.warn('Strava incrementele sync mislukt, val terug op DB:', e.message);
-      await logSourceEvent(userId, { source: 'strava', kind: 'ophalen', ok: false, error: e.message });
-    }
+    try { await syncStravaIncremental(userId); }
+    catch (e) { console.warn('Strava incrementele sync mislukt, val terug op DB:', e.message); }
 
     // Volledige set uit de DB; het tijdvenster (21d/90d/alles) wordt client-side gekozen en
     // symmetrisch over Strava en Hevy toegepast. Streams gaan niet mee: de feed gebruikt ze niet
@@ -2529,61 +2536,65 @@ app.get('/api/hevy/workouts', async (req, res) => {
   try {
     const user = await getDefaultUser();
     const userId = user.id;
-    const existing = await getHevyWorkouts(userId);
-
     if (!process.env.HEVY_API_KEY) {
-      return res.json(await withStrengthRows(userId, existing));
+      return res.json(await withStrengthRows(userId, await getHevyWorkouts(userId)));
     }
 
-    const cutoff = existing.length > 0
-      ? existing.reduce((max, w) => (w.start_time > max ? w.start_time : max), existing[0].start_time)
-      : null;
-
-    // Hevy weigert pageSize boven 10: nooit verhogen.
-    const fetched = [];
-    try {
-      let page = 1;
-      let done = false;
-      while (!done) {
-        let resp;
-        try {
-          resp = await axios.get('https://api.hevyapp.com/v1/workouts', {
-            headers: { 'api-key': process.env.HEVY_API_KEY },
-            params: { page, pageSize: 10 }
-          });
-        } catch (e) {
-          if (e.response?.status === 404) break;
-          throw e;
-        }
-        const batch = resp.data.workouts || [];
-        if (batch.length === 0) break;
-        for (const w of batch) {
-          if (cutoff && w.start_time <= cutoff) { done = true; break; }
-          fetched.push(w);
-        }
-        page++;
-      }
-
-      for (const w of fetched) {
-        await upsertHevyWorkout(userId, w);
-      }
-    } catch (e) {
-      await logSourceEvent(userId, { source: 'hevy', kind: 'ophalen', ok: false, error: e.message });
-      throw e;
-    }
-    await logSourceEvent(userId, { source: 'hevy', kind: 'ophalen', ok: true, count: fetched.length });
+    await syncHevy(userId);
 
     const merged = await getHevyWorkouts(userId);
     merged.sort((a, b) => b.start_time.localeCompare(a.start_time));
 
-    if (process.env.HEVY_API_KEY) {
-      try { await syncExerciseTemplates(userId, merged); }
-      catch (e) { console.warn('syncExerciseTemplates fout:', e.message); }
-    }
+    try { await syncExerciseTemplates(userId, merged); }
+    catch (e) { console.warn('syncExerciseTemplates fout:', e.message); }
 
     res.json(await withStrengthRows(userId, merged));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
+
+// Nieuwe Hevy-workouts ophalen tot de nieuwste bekende. Logt elke poging in de
+// synclog; gooit bij een fout door. Vereist HEVY_API_KEY.
+async function syncHevy(userId) {
+  const existing = await getHevyWorkouts(userId);
+  const cutoff = existing.length > 0
+    ? existing.reduce((max, w) => (w.start_time > max ? w.start_time : max), existing[0].start_time)
+    : null;
+
+  // Hevy weigert pageSize boven 10: nooit verhogen.
+  const fetched = [];
+  try {
+    let page = 1;
+    let done = false;
+    while (!done) {
+      let resp;
+      try {
+        resp = await axios.get('https://api.hevyapp.com/v1/workouts', {
+          headers: { 'api-key': process.env.HEVY_API_KEY },
+          params: { page, pageSize: 10 }
+        });
+      } catch (e) {
+        if (e.response?.status === 404) break;
+        throw e;
+      }
+      const batch = resp.data.workouts || [];
+      if (batch.length === 0) break;
+      for (const w of batch) {
+        if (cutoff && w.start_time <= cutoff) { done = true; break; }
+        fetched.push(w);
+      }
+      page++;
+    }
+
+    for (const w of fetched) {
+      await upsertHevyWorkout(userId, w);
+    }
+  } catch (e) {
+    await logSourceEvent(userId, { source: 'hevy', kind: 'ophalen', ok: false, error: e.message });
+    throw e;
+  }
+  await logSourceEvent(userId, { source: 'hevy', kind: 'ophalen', ok: true, count: fetched.length });
+  return fetched.length;
+}
 
 app.get('/api/hevy/workout/:hevyId/muscles', async (req, res) => {
   try {
@@ -3300,7 +3311,11 @@ app.post('/api/coach/chat', async (req, res) => {
     const tools = [coachChat.PROPOSAL_TOOL, coachData.DATA_TOOL, coachData.SETTINGS_TOOL, ...coachTools.READ_TOOLS];
     // M6j: metingen die de atleet noemt direct vastleggen (bon met Ongedaan
     // maken), instellingen en doelen als kaart met Toepassen/Niet doen.
-    recorder = coachDataStore.createRecorder({ db: dbModule, userId: ctx.user.id, todayISO: ctx.today });
+    recorder = coachDataStore.createRecorder({
+      db: dbModule, userId: ctx.user.id, todayISO: ctx.today,
+      // B2: invoer via de coach in de synclog (bron = soort, kanaal coach).
+      onRecorded: (soort) => logSourceEvent(ctx.user.id, { source: soort, kind: 'coach', ok: true, count: 1 }),
+    });
     // Tool-loop (M6f): alleen-lezen tools lezen uit de DB-context, nooit uit de Hevy-API.
     const { text, toolInput, calls, trace } = await coachTools.runToolLoop({
       messages, proposalToolName: coachChat.PROPOSAL_TOOL.name,
@@ -5032,6 +5047,60 @@ app.get('/api/admin/waitlist.csv', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+// ── Bronnenoverzicht (B2) ────────────────────────────────────────────────────
+// Per bron status, laatst binnen, laatste fout, wat hij levert en welke tabs
+// minder betrouwbaar worden. Versheidsregels deterministisch in bronnen.js.
+async function bronnenOverzicht(user, nowMs = Date.now()) {
+  const { date: today } = bronnen.localParts(nowMs);
+  const since = new Date(nowMs - 30 * 86400000).toISOString();
+  const [events, latest] = await Promise.all([
+    listSourceEvents(user.id, { since, limit: 2000 }),
+    getSourceLatest(user.id, today),
+  ]);
+  return {
+    bronnen: bronnen.evaluateBronnen({ nowMs, events, latest, lastSync: user.settings?.lastSync || null }),
+    gebeurtenissen: events.slice(0, 200),
+    berekendOp: new Date(nowMs).toISOString(),
+  };
+}
+
+app.get('/api/bronnen', async (req, res) => {
+  try {
+    res.json(await bronnenOverzicht(await getDefaultUser()));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Nu synchroniseren: haalt Strava en Hevy (of één ervan via body.bron) direct
+// op en geeft het bijgewerkte overzicht terug. Gewicht, slaap en voeding
+// hebben geen koppeling om op te halen. Een mislukte bron staat in de synclog
+// en dus in het overzicht; het verzoek zelf slaagt.
+app.post('/api/bronnen/sync', async (req, res) => {
+  try {
+    const user = await getDefaultUser();
+    const gevraagd = req.body?.bron;
+    const syncbaar = bronnen.BRONNEN.filter(b => b.synchroniseerbaar).map(b => b.id);
+    if (gevraagd != null && !syncbaar.includes(gevraagd)) {
+      return res.status(400).json({ error: `bron moet een van ${syncbaar.join(', ')} zijn` });
+    }
+    const doel = gevraagd ? [gevraagd] : syncbaar;
+    const resultaat = {};
+    for (const id of doel) {
+      try {
+        if (id === 'strava') resultaat.strava = { ok: true, nieuw: await syncStravaIncremental(user.id) };
+        else if (!process.env.HEVY_API_KEY) resultaat.hevy = { ok: false, fout: 'HEVY_API_KEY ontbreekt' };
+        else {
+          resultaat.hevy = { ok: true, nieuw: await syncHevy(user.id) };
+          try { await syncExerciseTemplates(user.id, await getHevyWorkouts(user.id)); }
+          catch (e) { console.warn('syncExerciseTemplates fout:', e.message); }
+        }
+      } catch (e) {
+        resultaat[id] = { ok: false, fout: e.message };
+      }
+    }
+    res.json({ resultaat, ...(await bronnenOverzicht(await getDefaultUser())) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.get('/api/admin/integraties', async (req, res) => {
