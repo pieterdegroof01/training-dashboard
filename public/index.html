@@ -886,7 +886,14 @@
           <div id="coReport" data-quote-source="Coach-rapport"><span class="pf-skel" style="height:56px"></span></div>
           <!-- Gesprek (M6b): vraag of notitie, coach antwoordt en kan een schemawijziging voorstellen -->
           <div class="co-chat" id="coChat" aria-labelledby="coChatH">
-            <div class="pl-tile-h co-chat-h"><h3 id="coChatH">Gesprek</h3><span>bewaard per week</span></div>
+            <div class="co-chat-h">
+              <div class="co-chat-title"><h3 id="coChatH">Gesprek</h3><span id="coConvMeta"></span></div>
+              <div class="co-chat-acts">
+                <button type="button" class="pf-btn-text" id="coArchiveBtn" aria-expanded="false" aria-controls="coArchive" onclick="toggleCoachArchive()">Eerdere gesprekken</button>
+                <button type="button" class="pf-btn-soft" id="coNewBtn" onclick="newCoachConversation()">Nieuw gesprek</button>
+              </div>
+            </div>
+            <div class="co-archive hidden" id="coArchive" role="region" aria-label="Eerdere gesprekken"></div>
             <div class="co-ctx hidden" id="coCtx"></div>
             <div class="co-log" id="coLog" data-quote-source="Gesprek" role="log" aria-live="polite" aria-label="Gesprek met de coach"></div>
             <div class="co-starters" id="coStarters"></div>

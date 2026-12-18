@@ -330,9 +330,55 @@ ATL, CTL en TSB gaan alleen over duurtraining; kracht beoordeel je apart. Begint
 ${CHAT_EXAMPLES}`;
 }
 
+// ── Gesprekken (M6h) ────────────────────────────────────────────────────────
+// Titel van een gesprek: het eerste bericht van de atleet, ingekort op een
+// woordgrens. Geen extra AI-aanroep.
+const TITLE_MAX = 60;
+function conversationTitle(text) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return null;
+  if (s.length <= TITLE_MAX) return s;
+  const cut = s.slice(0, TITLE_MAX - 1);
+  const sp = cut.lastIndexOf(' ');
+  return (sp >= 30 ? cut.slice(0, sp) : cut).replace(/[\s,.;:!?-]+$/, '') + '…';
+}
+
+// Maandag 00:00 in de tijdzone van de server: dezelfde weekgrens waarmee de
+// Coach-tab vóór M6h het gesprek per week toonde.
+function weekStartOf(ts) {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d;
+}
+
+// Berichten zonder gesprek → één groep per gebruiker per week, met grenzen
+// [from, to) voor de UPDATE, titel uit het eerste atletenbericht en eerste en
+// laatste tijdstip. Volgorde: oudste week eerst.
+function groupLegacyByWeek(rows) {
+  const sorted = [...(rows || [])].sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || Number(a.id) - Number(b.id));
+  const groups = new Map();
+  for (const r of sorted) {
+    const from = weekStartOf(r.created_at);
+    const key = r.user_id + '|' + from.getTime();
+    let g = groups.get(key);
+    if (!g) {
+      const to = new Date(from);
+      to.setDate(to.getDate() + 7);
+      g = { user_id: Number(r.user_id), from, to, title: null, started_at: new Date(r.created_at), last_active_at: null, count: 0 };
+      groups.set(key, g);
+    }
+    if (!g.title && r.role === 'user') g.title = conversationTitle(r.content);
+    g.last_active_at = new Date(r.created_at);
+    g.count++;
+  }
+  return [...groups.values()];
+}
+
 module.exports = {
   ACTIONS, INTENSITIES, HORIZON_DAYS, PROPOSAL_TOOL,
   sessionLabel, snapshot, planForPrompt, validateProposal, buildStarters, activityTopic,
   historyToMessages, parseChatResponse, normalizeQuote, quoteForPrompt,
   traceForStorage, verifyChatReply, chatGuide, CHAT_EXAMPLES, TRACE_TURNS,
+  conversationTitle, weekStartOf, groupLegacyByWeek,
 };

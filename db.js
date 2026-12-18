@@ -12,9 +12,29 @@ if (process.env.DATABASE_URL) {
   });
 }
 
+// Alleen voor tests: een vervangende pool (pg-mem).
+function _setPoolForTest(p) { pool = p; }
+
 async function query(text, params) {
   return pool.query(text, params);
 }
+
+// Gesprekken (M6h): elk coachbericht hoort bij één gesprek. Los van weken;
+// de atleet start er op elk moment een nieuw en kan oude voortzetten.
+// Berichten van vóór M6h krijgen er bij het opstarten een per week
+// (migrateCoachConversations).
+const COACH_CONVERSATIONS_SQL = `
+    CREATE TABLE IF NOT EXISTS coach_conversations (
+      id             BIGSERIAL PRIMARY KEY,
+      user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title          TEXT,
+      started_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+      last_active_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_coach_conversations_user ON coach_conversations (user_id, last_active_at);
+    ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS conversation_id BIGINT REFERENCES coach_conversations(id) ON DELETE CASCADE;
+    CREATE INDEX IF NOT EXISTS idx_coach_messages_conversation ON coach_messages (conversation_id, created_at);
+`;
 
 async function initSchema() {
   if (!pool) {
@@ -350,6 +370,7 @@ async function initSchema() {
     -- Tool-rondes van een coachantwoord (tool_use + tool_result, zonder
     -- thinking), zodat een volgende beurt ziet waar de getallen vandaan kwamen.
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS tool_trace JSONB;
+${COACH_CONVERSATIONS_SQL}
   `);
 }
 
@@ -1343,6 +1364,7 @@ async function addToWaitlist({ email, sport, note, source, ipHash }) {
 function mapCoachMessage(r) {
   return {
     id: Number(r.id), role: r.role, content: r.content,
+    conversation_id: r.conversation_id == null ? null : Number(r.conversation_id),
     activity_id: r.activity_id === null ? null : Number(r.activity_id),
     activity_label: r.activity_label || null,
     proposal: r.proposal || null,
@@ -1351,14 +1373,15 @@ function mapCoachMessage(r) {
     created_at: r.created_at,
   };
 }
-const COACH_MSG_COLS = 'id, role, content, activity_id, activity_label, proposal, quote, created_at';
+const COACH_MSG_COLS = 'id, role, content, conversation_id, activity_id, activity_label, proposal, quote, created_at';
 
-// De laatste `limit` berichten, oudste eerst; met since alleen vanaf dat tijdstip.
+// De laatste `limit` berichten, oudste eerst. Met conversationId alleen dat
+// gesprek (M6h); zonder alle berichten van de gebruiker.
 // withTrace: ook de bewaarde tool-rondes (alleen voor de modelaanroep, niet voor de frontend).
-async function getCoachMessages(userId, { since = null, limit = 60, withTrace = false } = {}) {
+async function getCoachMessages(userId, { conversationId = null, limit = 60, withTrace = false } = {}) {
   const params = [userId, Math.min(200, Math.max(1, limit))];
   let where = 'user_id = $1';
-  if (since) { params.push(since); where += ' AND created_at >= $3'; }
+  if (conversationId != null) { params.push(conversationId); where += ' AND conversation_id = $3'; }
   const { rows } = await query(
     `SELECT * FROM (SELECT ${COACH_MSG_COLS}${withTrace ? ', tool_trace' : ''} FROM coach_messages WHERE ${where}
        ORDER BY created_at DESC, id DESC LIMIT $2) t ORDER BY created_at ASC, id ASC`,
@@ -1367,13 +1390,78 @@ async function getCoachMessages(userId, { since = null, limit = 60, withTrace = 
   return rows.map(mapCoachMessage);
 }
 
+// Slaat een bericht op en zet laatst actief van zijn gesprek op nu.
 async function insertCoachMessage(userId, m) {
   const { rows } = await query(
-    `INSERT INTO coach_messages (user_id, role, content, activity_id, activity_label, proposal, quote, tool_trace)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${COACH_MSG_COLS}`,
-    [userId, m.role, m.content, m.activity_id ?? null, m.activity_label ?? null, m.proposal ? JSON.stringify(m.proposal) : null, m.quote ? JSON.stringify(m.quote) : null, m.tool_trace ? JSON.stringify(m.tool_trace) : null]
+    `INSERT INTO coach_messages (user_id, conversation_id, role, content, activity_id, activity_label, proposal, quote, tool_trace)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${COACH_MSG_COLS}`,
+    [userId, m.conversation_id ?? null, m.role, m.content, m.activity_id ?? null, m.activity_label ?? null, m.proposal ? JSON.stringify(m.proposal) : null, m.quote ? JSON.stringify(m.quote) : null, m.tool_trace ? JSON.stringify(m.tool_trace) : null]
   );
+  if (m.conversation_id != null) {
+    await query('UPDATE coach_conversations SET last_active_at = now() WHERE user_id = $1 AND id = $2', [userId, m.conversation_id]);
+  }
   return mapCoachMessage(rows[0]);
+}
+
+function mapCoachConversation(r) {
+  return {
+    id: Number(r.id), title: r.title || null,
+    started_at: r.started_at, last_active_at: r.last_active_at,
+    ...(r.message_count !== undefined ? { message_count: Number(r.message_count) } : {}),
+  };
+}
+const COACH_CONV_COLS = 'id, title, started_at, last_active_at';
+
+async function createCoachConversation(userId, title) {
+  const { rows } = await query(
+    `INSERT INTO coach_conversations (user_id, title) VALUES ($1, $2) RETURNING ${COACH_CONV_COLS}`,
+    [userId, title || null]
+  );
+  return mapCoachConversation(rows[0]);
+}
+
+async function getCoachConversation(userId, id) {
+  const { rows } = await query(`SELECT ${COACH_CONV_COLS} FROM coach_conversations WHERE user_id = $1 AND id = $2`, [userId, id]);
+  return rows[0] ? mapCoachConversation(rows[0]) : null;
+}
+
+// Gesprekken met minstens één bericht, laatst actief eerst.
+async function listCoachConversations(userId, { limit = 100 } = {}) {
+  const { rows } = await query(
+    `SELECT c.id, c.title, c.started_at, c.last_active_at, COUNT(m.id) AS message_count
+       FROM coach_conversations c JOIN coach_messages m ON m.conversation_id = c.id
+      WHERE c.user_id = $1
+      GROUP BY c.id, c.title, c.started_at, c.last_active_at
+      ORDER BY c.last_active_at DESC, c.id DESC LIMIT $2`,
+    [userId, Math.min(500, Math.max(1, limit))]
+  );
+  return rows.map(mapCoachConversation);
+}
+
+// Eenmalig per bericht: berichten zonder gesprek (van vóór M6h, toen het
+// gesprek per week getoond werd) krijgen per gebruiker per week één gesprek.
+// groupByWeek is coachChat.groupLegacyByWeek; die levert per groep de grenzen
+// [from, to), titel en tijdstippen. Geeft het aantal nieuwe gesprekken.
+async function migrateCoachConversations(groupByWeek) {
+  if (!pool) return 0;
+  const { rows } = await query(
+    'SELECT id, user_id, role, content, created_at FROM coach_messages WHERE conversation_id IS NULL', []
+  );
+  if (!rows.length) return 0;
+  let made = 0;
+  for (const g of groupByWeek(rows)) {
+    const { rows: c } = await query(
+      'INSERT INTO coach_conversations (user_id, title, started_at, last_active_at) VALUES ($1, $2, $3, $4) RETURNING id',
+      [g.user_id, g.title, g.started_at, g.last_active_at]
+    );
+    await query(
+      `UPDATE coach_messages SET conversation_id = $1
+        WHERE user_id = $2 AND conversation_id IS NULL AND created_at >= $3 AND created_at < $4`,
+      [c[0].id, g.user_id, g.from, g.to]
+    );
+    made++;
+  }
+  return made;
 }
 
 async function getCoachMessage(userId, id) {
@@ -1499,5 +1587,7 @@ module.exports = {
   insertReview, getReviews,
   replaceProjections, getProjections,
   getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, updateCoachProposal,
+  createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations,
+  COACH_CONVERSATIONS_SQL, _setPoolForTest,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
 };

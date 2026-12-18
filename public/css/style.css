@@ -698,8 +698,22 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 /* Coachgesprek (M6b) */
 /* Getallen in het gesprek: licht vet, geen pil (rapport houdt .co-fact). */
 .co-chat-num { font-weight: 600; font-variant-numeric: tabular-nums; }
-.co-chat { display: grid; gap: 10px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--divider); }
-.co-chat-h { margin-bottom: 0; }
+.co-chat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--divider); }
+.co-chat-h { display: flex; justify-content: space-between; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+.co-chat-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.co-chat-title span { font-size: var(--fs-small); color: var(--subtle); }
+.co-chat-acts { display: flex; align-items: center; gap: 6px; }
+.co-chat-acts .pf-btn-soft[disabled] { opacity: .5; cursor: default; }
+/* Archief (M6h): lijst eerdere gesprekken, titel + laatst actief */
+.co-archive { padding: 6px; border-radius: 18px; background: var(--surface2); }
+.co-archive .pl-note { margin: 8px 10px; }
+.co-arch-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-height: 320px; overflow-y: auto; }
+.co-arch-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--text); font: 500 14px/1.35 var(--font-body); text-align: left; cursor: pointer; transition: background .15s; }
+.co-arch-item:hover { background: var(--bg-alt); }
+.co-arch-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.co-arch-item[aria-current="true"] { background: var(--accent-soft); }
+.co-arch-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.co-arch-d { flex: none; font-size: 12px; color: var(--muted); }
 .co-chat-h h3 { margin: 0; font: 600 17px/1.3 var(--font-tight); letter-spacing: -0.3px; color: var(--text); }
 .co-ctx { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .co-ctx .pl-note { margin: 0; }

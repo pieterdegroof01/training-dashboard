@@ -23,7 +23,7 @@ function fmtD(iso,long=false) {
 
 async function api(path, opts={}) {
   const r = await fetch(path, opts);
-  if(!r.ok) { const e = await r.json().catch(()=>({error:r.statusText})); throw new Error(e.error||r.statusText); }
+  if(!r.ok) { const e = await r.json().catch(()=>({error:r.statusText})); const err = new Error(e.error||r.statusText); err.body = e; throw err; }
   return r.json();
 }
 
@@ -2799,18 +2799,29 @@ async function generateCoachReport(note) {
 // als onderwerp komt binnen via /coach?activiteit=ID ("Verdiep in Coach").
 // Een voorstel van de coach is al door de server gevalideerd tegen het
 // weekplan; de kaart toont alleen wat de server teruggeeft, nooit eigen cijfers.
+// Gesprekken (M6h): _coChat.conversation is het open gesprek (null = nieuw,
+// nog zonder berichten; de server maakt het aan bij het eerste bericht).
+// fresh houdt een leeg nieuw gesprek vast als de tab opnieuw opent.
 let _coTopicId = null;
-let _coChat = { messages: [], topic: null, starters: [], sending: false, hasApiKey: true };
+let _coChat = { messages: [], topic: null, starters: [], sending: false, hasApiKey: true, conversation: null, fresh: false, archive: null, archiveOpen: false };
 const CO_DAY = ['Zo','Ma','Di','Wo','Do','Vr','Za'];
 
 async function loadCoachChat() {
   try {
-    const q = _coTopicId ? '?activity=' + encodeURIComponent(_coTopicId) : '';
+    // Een nieuw onderwerp ("Verdiep in Coach") begint een eigen gesprek.
+    if (_coTopicId && _coChat.topic?.id !== _coTopicId) { _coChat.conversation = null; _coChat.fresh = true; }
+    const p = new URLSearchParams();
+    if (_coTopicId) p.set('activity', _coTopicId);
+    if (_coChat.conversation) p.set('conversation', _coChat.conversation.id);
+    else if (_coChat.fresh) p.set('new', '1');
+    const q = p.toString() ? '?' + p : '';
     const r = await api('/api/coach/chat' + q);
-    _coChat = { ..._coChat, messages: r.messages || [], topic: r.topic || null, starters: r.starters || [], hasApiKey: r.hasApiKey };
+    _coChat = { ..._coChat, conversation: r.conversation || null, messages: r.messages || [], topic: r.topic || null, starters: r.starters || [], hasApiKey: r.hasApiKey };
     if (_coTopicId && !r.topic) _coTopicId = null;
   } catch (e) {
     console.error('[coach chat]', e);
+    // Gesprek verdwenen (bijv. andere sessie): terug naar een nieuw gesprek.
+    if (_coChat.conversation) { _coChat.conversation = null; _coChat.fresh = true; _coChat.messages = []; }
   }
   renderCoachChat();
   const input = document.getElementById('coInput');
@@ -2821,6 +2832,67 @@ async function loadCoachChat() {
     });
     input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 160) + 'px'; });
   }
+}
+
+function newCoachConversation() {
+  if (_coChat.sending) return;
+  _coChat = { ..._coChat, conversation: null, fresh: true, messages: [], error: null, archiveOpen: false };
+  _coTopicId = null;
+  _coChat.topic = null;
+  if (location.search) history.replaceState(null, '', location.pathname);
+  renderCoachChat();
+  loadCoachChat();
+  document.getElementById('coInput')?.focus();
+}
+
+async function openCoachConversation(id) {
+  if (_coChat.sending) return;
+  if (_coChat.conversation?.id === id) { _coChat.archiveOpen = false; renderCoachChat(); return; }
+  _coChat = { ..._coChat, conversation: { id }, fresh: false, messages: [], error: null, archiveOpen: false };
+  _coTopicId = null;
+  _coChat.topic = null;
+  if (location.search) history.replaceState(null, '', location.pathname);
+  renderCoachChat();
+  await loadCoachChat();
+  document.getElementById('coInput')?.focus();
+}
+
+async function toggleCoachArchive() {
+  _coChat.archiveOpen = !_coChat.archiveOpen;
+  renderCoachChat();
+  if (!_coChat.archiveOpen) return;
+  try {
+    const r = await api('/api/coach/conversations');
+    _coChat.archive = r.conversations || [];
+  } catch (e) {
+    _coChat.archive = { error: e.message };
+  }
+  renderCoachChat();
+  document.querySelector('#coArchive button')?.focus();
+}
+
+// Datum in het archief: vandaag, gisteren, weekdag binnen een week, anders 12 dec (met jaar als het een ander jaar is).
+function _coConvDate(ts) {
+  const d = new Date(ts), now = new Date();
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff === 0) return 'vandaag ' + d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  if (diff === 1) return 'gisteren';
+  if (diff > 1 && diff < 7) return d.toLocaleDateString('nl-NL', { weekday: 'long' });
+  return d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+}
+
+function _coArchiveHtml() {
+  const a = _coChat.archive;
+  if (a === null) return '<p class="pl-note">Gesprekken laden…</p>';
+  if (a.error) return '<p class="co-err" role="alert">' + _plEsc(a.error) + '</p>';
+  if (!a.length) return '<p class="pl-note">Nog geen eerdere gesprekken. Je gesprekken verschijnen hier zodra je iets aan de coach vraagt.</p>';
+  return '<ul class="co-arch-list">' + a.map(c => {
+    const cur = _coChat.conversation?.id === c.id;
+    return '<li><button type="button" class="co-arch-item"' + (cur ? ' aria-current="true"' : '') + ' onclick="openCoachConversation(' + c.id + ')">' +
+      '<span class="co-arch-t">' + _plEsc(c.title || 'Gesprek zonder titel') + '</span>' +
+      '<span class="co-arch-d">' + _plEsc(_coConvDate(c.last_active_at)) + '</span></button></li>';
+  }).join('') + '</ul>';
 }
 
 function clearCoachTopic() {
@@ -2872,6 +2944,17 @@ function renderCoachChat() {
   const log = document.getElementById('coLog');
   if (!log) return;
   const c = _coChat;
+
+  const arch = document.getElementById('coArchive'), archBtn = document.getElementById('coArchiveBtn');
+  if (arch) {
+    arch.classList.toggle('hidden', !c.archiveOpen);
+    arch.innerHTML = c.archiveOpen ? _coArchiveHtml() : '';
+    archBtn.setAttribute('aria-expanded', c.archiveOpen ? 'true' : 'false');
+  }
+  const meta = document.getElementById('coConvMeta');
+  if (meta) meta.textContent = c.conversation?.started_at ? 'Gestart ' + _coConvDate(c.conversation.started_at) : (c.messages.length ? '' : 'Nieuw gesprek');
+  const newBtn = document.getElementById('coNewBtn');
+  if (newBtn) newBtn.disabled = c.sending;
 
   const ctx = document.getElementById('coCtx');
   if (c.topic) {
@@ -2952,13 +3035,16 @@ async function sendCoachMessage(ev, preset) {
     const r = await api('/api/coach/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: text, activityId: _coChat.topic?.id ?? null, quote,
+        message: text, conversationId: _coChat.conversation?.id ?? null, activityId: _coChat.topic?.id ?? null, quote,
         athlete: S.athlete ? { firstname: S.athlete.firstname } : null,
       }),
     });
     _coChat.messages = _coChat.messages.filter(m => m !== optimistic).concat(r.messages || []);
+    if (r.conversation) { _coChat.conversation = r.conversation; _coChat.fresh = false; _coChat.archive = null; }
   } catch (e) {
     _coChat.messages = _coChat.messages.filter(m => m !== optimistic);
+    // Het bericht kan al in een (nieuw) gesprek staan: daar blijven bij opnieuw proberen.
+    if (e.body?.conversation) { _coChat.conversation = e.body.conversation; _coChat.fresh = false; _coChat.archive = null; }
     _coChat.error = e.message;
     if (!_coChat.quote) _coChat.quote = quote;
     if (!preset) input.value = text;

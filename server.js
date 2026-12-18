@@ -15,7 +15,7 @@ const { activityLoads, strengthRows } = require('./activityFeed');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, updateCoachProposal, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats } = require('./db');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan } = require('./planOverview');
@@ -3191,17 +3191,24 @@ function coachTopicFor(ctx, activityId) {
   return { topic: coachChat.activityTopic(a), facts };
 }
 
-function coachWeekStartTs(mondayISO) {
-  return new Date(mondayISO + 'T00:00:00').toISOString();
-}
-
+// Gesprekken (M6h). Zonder ?conversation opent de tab het laatst actieve
+// gesprek; met ?new=1 of met een activiteit als onderwerp een leeg nieuw
+// gesprek. Een nieuw gesprek bestaat pas in de DB na het eerste bericht.
 app.get('/api/coach/chat', async (req, res) => {
   try {
     const ctx = await loadCoachContext();
     const { topic } = coachTopicFor(ctx, req.query.activity);
-    const messages = await getCoachMessages(ctx.user.id, { since: coachWeekStartTs(ctx.monday), limit: 100 });
+    const convId = Number(req.query.conversation);
+    let conversation = null;
+    if (Number.isInteger(convId) && convId > 0) {
+      conversation = await getCoachConversation(ctx.user.id, convId);
+      if (!conversation) return res.status(404).json({ error: 'Gesprek niet gevonden' });
+    } else if (!topic && req.query.new !== '1') {
+      conversation = (await listCoachConversations(ctx.user.id, { limit: 1 }))[0] || null;
+    }
+    const messages = conversation ? await getCoachMessages(ctx.user.id, { conversationId: conversation.id, limit: 200 }) : [];
     res.json({
-      messages, topic,
+      conversation, messages, topic,
       starters: coachChat.buildStarters({
         state: ctx.state, activity: topic,
         adjustments: coachReport.weekAdjustments(ctx.state.adaptivePlan, ctx.today, ctx.sunday),
@@ -3213,7 +3220,16 @@ app.get('/api/coach/chat', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Archief: eerdere gesprekken, laatst actief eerst (alleen met berichten).
+app.get('/api/coach/conversations', async (req, res) => {
+  try {
+    const user = await getDefaultUser();
+    res.json({ conversations: await listCoachConversations(user.id, { limit: 100 }) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 app.post('/api/coach/chat', async (req, res) => {
+  let conversation = null;
   try {
     if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
     const message = String(req.body?.message || '').trim().slice(0, 2000);
@@ -3221,9 +3237,17 @@ app.post('/api/coach/chat', async (req, res) => {
     const ctx = await loadCoachContext();
     const { topic, facts } = coachTopicFor(ctx, req.body?.activityId);
     const quote = coachChat.normalizeQuote(req.body?.quote);
-    const history = await getCoachMessages(ctx.user.id, { limit: 20, withTrace: true });
+    // Alleen het huidige gesprek gaat mee; zonder conversationId begint hier een nieuw.
+    const convId = Number(req.body?.conversationId);
+    if (Number.isInteger(convId) && convId > 0) {
+      conversation = await getCoachConversation(ctx.user.id, convId);
+      if (!conversation) return res.status(404).json({ error: 'Gesprek niet gevonden' });
+    } else {
+      conversation = await createCoachConversation(ctx.user.id, coachChat.conversationTitle(message));
+    }
+    const history = await getCoachMessages(ctx.user.id, { conversationId: conversation.id, limit: 20, withTrace: true });
     const userMsg = await insertCoachMessage(ctx.user.id, {
-      role: 'user', content: message, activity_id: topic?.id ?? null, activity_label: topic?.label ?? null, quote,
+      conversation_id: conversation.id, role: 'user', content: message, activity_id: topic?.id ?? null, activity_label: topic?.label ?? null, quote,
     });
     const messages = coachChat.historyToMessages([...history, userMsg], 21);
     const system = buildCoachChatSystem(ctx, topic, facts, req.body?.athlete);
@@ -3250,11 +3274,12 @@ app.post('/api/coach/chat', async (req, res) => {
     if (!content && text) content = 'Daar wil ik je geen verkeerd getal op geven. Kun je je vraag iets specifieker stellen?';
     if (!content) content = proposal ? 'Dit stel ik voor:' : 'Daar heb ik geen goed antwoord op. Kun je je vraag anders stellen?';
     if (toolInput && !proposal) content += (content ? '\n\n' : '') + 'Mijn voorstel paste niet op je huidige weekplan, dus ik laat je schema zoals het is.';
-    const coachMsg = await insertCoachMessage(ctx.user.id, { role: 'assistant', content, proposal, tool_trace: coachChat.traceForStorage(trace) });
-    res.json({ messages: [userMsg, coachMsg], rejected });
+    const coachMsg = await insertCoachMessage(ctx.user.id, { conversation_id: conversation.id, role: 'assistant', content, proposal, tool_trace: coachChat.traceForStorage(trace) });
+    res.json({ conversation, messages: [userMsg, coachMsg], rejected });
   } catch (err) {
     console.error('coach chat error:', err.response?.data || err.message);
-    res.status(500).json({ error: 'De coach kon niet antwoorden: ' + (err.response?.data?.error?.message || err.message) });
+    // Het atletenbericht staat al in het gesprek; de frontend blijft daarin.
+    res.status(500).json({ error: 'De coach kon niet antwoorden: ' + (err.response?.data?.error?.message || err.message), conversation });
   }
 });
 
@@ -4960,5 +4985,7 @@ app.listen(PORT, () => {
     .then(n => { if (n) console.info(`Vaste sessies: patronen van ${n} gebruiker(s) gemigreerd`); })
     .then(() => migrateGoalEvents())
     .then(n => { if (n) console.info(`Doelen: legacy-event van ${n} gebruiker(s) omgezet naar een A-doel`); })
+    .then(() => migrateCoachConversations(coachChat.groupLegacyByWeek))
+    .then(n => { if (n) console.info(`Coachgesprek: ${n} weekgesprek(ken) aangemaakt voor bestaande berichten`); })
     .catch(err => console.error('DB schema-initialisatie mislukt:', err.message));
 });
