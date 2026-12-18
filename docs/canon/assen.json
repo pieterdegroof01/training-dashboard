@@ -1,5 +1,5 @@
 {
-  "toelichting": "Woordenlijst van het toepassingsgebied. De assen kiezen welke regels gelden; de modifierfactoren verschuiven een parameter binnen zijn band. Waarden volgen de namen in engine.js. Een as die in een regel ontbreekt betekent: alle waarden.",
+  "toelichting": "Woordenlijst van het toepassingsgebied. De assen kiezen welke regels gelden; de modifierfactoren verschuiven een parameter binnen zijn band. Waarden volgen de namen in engine.js. Een as die in een regel ontbreekt betekent: alle waarden. as_definities en modifier_definities leggen vast wat een waarde betekent; de dekkingsmatrix (dekkingsmatrix.json) spant de cellen op uit de vier assen.",
   "assen": {
     "discipline": ["fiets", "loop", "kracht"],
     "niveau": ["novice", "intermediate", "advanced", "elite"],
@@ -10,14 +10,42 @@
       "run_short", "run_threshold", "run_long"
     ]
   },
+  "as_definities": {
+    "discipline": {
+      "betekenis": "De discipline waarin getraind wordt. De prioriteit van een discipline (primair, secundair, ondersteunend) volgt uit het doeltype en staat per doeltype in dekkingsmatrix.json onder rollen.",
+      "engine": ["planner.goalModalityOf", "planner.SESSION_TABLE"]
+    },
+    "niveau": {
+      "betekenis": "Het niveau van de atleet in de discipline van de cel. Fiets: CTL onder 40 novice, tot en met 70 intermediate, tot en met 100 advanced, daarboven elite. Lopen: loop-CTL 20, 40 en 60. Kracht heeft nog geen niveaudefinitie. De engine gebruikt nu voor elke discipline het fietsniveau.",
+      "engine": ["engine.LEVEL_CTL_BOUNDS", "engine.deriveLevel"]
+    },
+    "urenbudget": {
+      "betekenis": "Totaal aantal trainingsuren per week over alle disciplines: low onder 6 uur, moderate 6 tot 12 uur, high vanaf 12 uur.",
+      "engine": ["athleteParams.POPULATION_PRIORS", "engine.selectPeriodizationProfile"]
+    },
+    "doeltype": {
+      "betekenis": "De vijf doelen zonder event (base, ftp, vo2max, fatloss, maintenance) en de zeven eventprofielen. Een event zonder profielvelden heeft geen eigen waarde; zie ontbrekende_aswaarden in dekkingsmatrix.json.",
+      "engine": ["engine.GOAL_PROFILES", "engine.EVENT_PROFILES"]
+    }
+  },
   "modifierfactoren": {
-    "leeftijd": null,
-    "geslacht_cyclus": null,
-    "trainingsleeftijd": null,
-    "blessurehistorie": null,
-    "energiebeschikbaarheid": null,
-    "slaap_stress": null,
-    "omgeving": null,
-    "meetmiddelen": null
+    "leeftijd": ["jeugd_u18", "volwassen_18_39", "masters_40_49", "masters_50_59", "masters_60_plus"],
+    "geslacht_cyclus": ["man", "vrouw_natuurlijke_cyclus", "vrouw_hormonale_anticonceptie", "vrouw_perimenopauze", "vrouw_postmenopauze", "zwanger_postpartum"],
+    "trainingsleeftijd": ["onder_1_jaar", "1_tot_3_jaar", "3_tot_10_jaar", "boven_10_jaar"],
+    "blessurehistorie": ["geen", "recent_hersteld_onder_12_mnd", "terugkerend_overbelasting", "bot_stressreactie_historie", "actueel_beperkt"],
+    "energiebeschikbaarheid": ["energiebalans", "gepland_tekort_matig", "gepland_tekort_fors", "lage_ea_signalen", "overschot_massa_opbouw"],
+    "slaap_stress": ["normaal", "slaaptekort_acuut", "slaaptekort_chronisch", "hoge_levensstress", "ploegendienst_jetlag"],
+    "omgeving": ["gematigd", "hitte", "kou", "hoogte_boven_1500m", "indoor", "heuvelachtig_terrein"],
+    "meetmiddelen": ["vermogensmeter", "alleen_hartslag", "geen_hartslag_geen_vermogen", "drempeltempo_bekend", "geen_drempeltempo", "hrv_beschikbaar", "slaaptracking", "kracht_rpe_gelogd", "weging_voeding_gelogd"]
+  },
+  "modifier_definities": {
+    "leeftijd": { "betekenis": "Kalenderleeftijd. De engine kent alleen de grens van 50 jaar.", "standaard": "volwassen_18_39" },
+    "geslacht_cyclus": { "betekenis": "Geslacht en hormonale status. De engine kent geen geslacht.", "standaard": "man" },
+    "trainingsleeftijd": { "betekenis": "Jaren gestructureerde training, per discipline apart: een ervaren fietser kan een beginnende loper zijn.", "standaard": "3_tot_10_jaar", "per_discipline": true },
+    "blessurehistorie": { "betekenis": "Eerdere en actuele blessures, vooral overbelasting bij lopen.", "standaard": "geen" },
+    "energiebeschikbaarheid": { "betekenis": "Energiebalans en gewichtsdoel, inclusief signalen van lage energiebeschikbaarheid.", "standaard": "energiebalans" },
+    "slaap_stress": { "betekenis": "Slaap en belasting buiten de sport.", "standaard": "normaal" },
+    "omgeving": { "betekenis": "Omstandigheden waarin getraind of gepresteerd wordt. Waarden sluiten elkaar niet uit.", "standaard": "gematigd" },
+    "meetmiddelen": { "betekenis": "Welke metingen beschikbaar zijn. Waarden sluiten elkaar niet uit; een waarde beschrijft een situatie waarvoor een regel kan gelden.", "standaard": "vermogensmeter" }
   }
 }

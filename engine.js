@@ -1758,6 +1758,34 @@ const LONG_SESSION_EVENT_FRACTION = Object.freeze([0.60, 0.75]);
 // Lopen: lange duurloop hoogstens ~10% langer dan de langste loop in 30 dagen.
 const RUN_LONG_MAX_GROWTH = 0.10;
 const LONG_GOAL_LEGS_FREE_HOURS = 48;
+// Vlaggen (canon "Specificiteit per eventtype"). Alle getallen hieronder zijn
+// schattingen uit de coachingpraktijk, geen literatuurwaarden, en daarmee knoppen.
+// Klimblokken: cadansbereik zoals in Paton et al. (2009, 60-70 rpm). Let op:
+// Kristoffersen et al. (2014) en de review van Hansen en Rønnestad (2017)
+// vinden geen meerwaarde van opgelegde lage cadans boven vrije cadans; het doel
+// hier is specificiteit (klimcadans van het event), geen extra prikkel.
+const CLIMB_BLOCK_CADENCE_RPM = Object.freeze([60, 70]);
+// Back-to-back: tweede dag naast de lange rit, als deel van de lange rit.
+const BACK_TO_BACK_SECOND_DAY_FRACTION = 0.75;
+// Afdalen geleidelijk opbouwen (repeated bout effect, canon "Excentrische
+// belasting en spierschade"): minuten bergaf in de lange loop per fase.
+const DOWNHILL_MIN_BY_PHASE = Object.freeze({ base: 5, build: 10, peak: 15, taper: 5, race_week: 0 });
+const DOWNHILL_DELOAD_MAX_MIN = 5;
+
+// Puur. Wat de vlaggen in één week betekenen. Klimblokken, back-to-back en
+// heuvelwerk alleen in gewone build- en piekweken (de opbouw); afdalen in elke
+// fase met een dosis die per fase oploopt, zodat de gewenning doorloopt.
+function eventWorkForWeek(flags, sport, phase, isDeload) {
+  const f = flags || {};
+  const loading = !isDeload && (phase === 'build' || phase === 'peak');
+  const downMin = Math.min(DOWNHILL_MIN_BY_PHASE[phase] || 0, isDeload ? DOWNHILL_DELOAD_MAX_MIN : Infinity);
+  return {
+    climb_blocks: sport === 'cycling' && f.climbing && loading ? { cadence_rpm: [...CLIMB_BLOCK_CADENCE_RPM] } : null,
+    back_to_back: sport === 'cycling' && f.back_to_back && loading ? { second_day_fraction: BACK_TO_BACK_SECOND_DAY_FRACTION } : null,
+    hill_work: !!(sport === 'running' && f.hills && loading),
+    downhill_min: sport === 'running' && f.downhill && downMin > 0 ? downMin : null,
+  };
+}
 
 // Snelkeuze vult ontbrekende velden; expliciete velden winnen.
 const PRESET_DEFAULTS = Object.freeze({
@@ -1855,6 +1883,7 @@ function eventProfileForWeek(derived, phase, isDeload, timeBudget) {
       no_heavy_legs_hours_before_long: LONG_GOAL_LEGS_FREE_HOURS,
     } : null,
     flags: { ...derived.flags },
+    event_work: eventWorkForWeek(derived.flags, derived.sport, phase, isDeload),
   };
 }
 
@@ -4978,7 +5007,7 @@ module.exports = {
   cyclingCeilingFromEvent, cyclingCeilingAt, cyclingCeilingForDate, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
   EVENT_PRIORITIES, B_EVENT_WEEK_FACTOR, A_EVENT_MIN_SPACING_WEEKS, NO_EVENT_CONSTRAINT,
-  normalizeGoalEvents, validateEventProfile, deriveEventProfile, eventProfileForWeek, EVENT_PROFILES, EVENT_PROFILE_BOUNDS, EVENT_PROFILE_FIELDS, EVENT_PROFILE_PRESETS, EVENT_PROFILE_SURFACES, EVENT_EFFORT_PATTERNS, eventDayConstraintForDate, mergeDayConstraint, goalEventWarnings,
+  normalizeGoalEvents, validateEventProfile, deriveEventProfile, eventProfileForWeek, eventWorkForWeek, EVENT_PROFILES, EVENT_PROFILE_BOUNDS, EVENT_PROFILE_FIELDS, EVENT_PROFILE_PRESETS, EVENT_PROFILE_SURFACES, EVENT_EFFORT_PATTERNS, eventDayConstraintForDate, mergeDayConstraint, goalEventWarnings,
   goalEventsFrom, effectiveGoals,
   ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   deriveLevel, clampProfileParams, selectPeriodizationProfile, deriveMode,

@@ -8,9 +8,13 @@
 //   loadRegister(dir)        leest assen, domeinen, bibliografie en regels
 //   validateRegister(reg, o) geeft { errors, warnings } (de conflicttests)
 //   generateModule(reg)      levert de broncode van canonConstants.generated.js
+//   loadMatrix(dir)          leest de dekkingsmatrix en de beslissingeninventaris
+//   validateMatrix(reg, m)   toetst dat elke cel gevuld of expliciet leeg is
+//   generateCoverageDoc      levert docs/canon/DEKKING.md
 //
 // CLI:
 //   node canonRegister.js --write   toetst en schrijft canonConstants.generated.js
+//                                   en docs/canon/DEKKING.md
 //   node canonRegister.js --check   toetst en faalt als het gegenereerde bestand
 //                                   niet overeenkomt met het register
 //
@@ -407,6 +411,371 @@ function generateModule(reg) {
   return lines.join('\n');
 }
 
+// ─── Dekkingsmatrix ──────────────────────────────────────────────────────────
+//
+// docs/canon/dekkingsmatrix.json spant de cellen op uit de vier assen en koppelt
+// elke cel per domein aan vragen in PICO-vorm. Een vraag is gevuld met regels of
+// expliciet leeg met een terugval. docs/canon/beslissingen.json is de inventaris
+// van wat engine.js en planner.js nu beslissen. Schema: docs/canon/README.md.
+
+const COVERAGE_FILE = path.join(DEFAULT_DIR, 'DEKKING.md');
+const CANON_TEXT = path.join(ROOT, 'docs', 'PeakForm_Trainingstheorie.md');
+const DECISION_ID_RE = /^B-([A-Z]{2,6})-\d{2,3}$/;
+const QUESTION_ID_RE = /^V-([A-Z]{2,6})-\d{2,3}$/;
+const MODQ_ID_RE = /^M-[A-Z]{3}-\d{2,3}$/;
+const GROUNDS = ['canon', 'literatuur_in_code', 'coachingpraktijk', 'afleiding', 'eigen_keuze', 'geen'];
+const FALLBACK_KINDS = ['canon', 'engine', 'geen'];
+const ROLES = ['primair', 'secundair', 'ondersteunend'];
+
+function loadMatrix(dir = DEFAULT_DIR) {
+  return {
+    ...readJson(path.join(dir, 'dekkingsmatrix.json')),
+    beslissingen: readJson(path.join(dir, 'beslissingen.json')).beslissingen,
+  };
+}
+
+function canonHeadings(file = CANON_TEXT) {
+  if (!fs.existsSync(file)) return new Set();
+  return new Set([...fs.readFileSync(file, 'utf8').matchAll(/^#{2,3} (.+)$/gm)].map(m => m[1].trim()));
+}
+
+// Alle cellen: het kruisproduct van de vier assen.
+function allCells(assen) {
+  let cells = [{}];
+  for (const [as, waarden] of Object.entries(assen.assen)) {
+    cells = cells.flatMap(c => waarden.map(w => ({ ...c, [as]: w })));
+  }
+  return cells;
+}
+
+function cellInScope(cell, toepassing) {
+  return Object.entries(toepassing || {}).every(([as, v]) => v === 'alle' || v.includes(cell[as]));
+}
+
+// Welke terugval of regel dekt deze cel binnen één vraag? Geeft 'gevuld',
+// het leeg-blok, of null (gat).
+function questionCoverage(q, cell, byId) {
+  for (const id of q.regels || []) {
+    const r = byId.get(id);
+    if (r && cellInScope(cell, r.toepassing)) return 'gevuld';
+  }
+  return (q.leeg || []).find(l => cellInScope(cell, l.toepassing)) || null;
+}
+
+// options: { root, headings (Set van canonsectiekoppen) }
+function validateMatrix(reg, matrix, options = {}) {
+  const root = options.root || ROOT;
+  const headings = options.headings || canonHeadings();
+  const errors = [];
+  const refCache = new Map();
+  const axes = reg.assen.assen;
+  const factors = reg.assen.modifierfactoren;
+  const prefixes = new Set(reg.domeinen.map(d => d.prefix));
+  const byId = new Map(reg.regels.filter(r => r.status !== 'vervallen').map(r => [r.id, r]));
+  const text = v => typeof v === 'string' && v.trim().length > 0;
+
+  const checkScope = (where, toepassing) => {
+    if (toepassing === undefined) return;
+    if (!isObj(toepassing)) { errors.push(`${where}: toepassing moet een object zijn`); return; }
+    for (const [as, v] of Object.entries(toepassing)) {
+      if (!axes[as]) { errors.push(`${where}: onbekende as ${as}`); continue; }
+      if (v === 'alle') continue;
+      if (!Array.isArray(v) || !v.length) { errors.push(`${where}: as ${as} vraagt 'alle' of een niet-lege lijst`); continue; }
+      for (const w of v) if (!axes[as].includes(w)) errors.push(`${where}: as ${as} kent de waarde ${w} niet`);
+    }
+  };
+  const checkRefs = (where, refs) => {
+    for (const e of refs || []) if (!referenceExists(e, root, refCache)) errors.push(`${where}: engine-verwijzing ${e} bestaat niet`);
+  };
+  const checkFallback = (where, l) => {
+    if (!isObj(l) || !FALLBACK_KINDS.includes(l.soort)) { errors.push(`${where}: terugval vraagt soort ${FALLBACK_KINDS.join('/')}`); return; }
+    if (!text(l.gedrag)) errors.push(`${where}: terugval zonder gedrag (wat doet de engine nu)`);
+    if (l.soort === 'canon' && !text(l.canon_sectie)) errors.push(`${where}: terugval van soort canon vraagt een canon_sectie`);
+    if (l.soort === 'engine' && !(Array.isArray(l.engine) && l.engine.length)) errors.push(`${where}: terugval van soort engine vraagt een engine-verwijzing`);
+    if (l.canon_sectie !== undefined && !headings.has(l.canon_sectie)) errors.push(`${where}: canonsectie "${l.canon_sectie}" bestaat niet in de Trainingstheorie`);
+    checkRefs(where, l.engine);
+  };
+  const checkPico = (where, pico) => {
+    for (const k of ['p', 'i', 'c', 'o']) if (!isObj(pico) || !text(pico[k])) errors.push(`${where}: PICO-onderdeel ${k} ontbreekt`);
+  };
+
+  // Assen: elke modifierfactor heeft een waardenlijst en elke as en factor een definitie.
+  for (const [f, waarden] of Object.entries(factors)) {
+    if (!Array.isArray(waarden) || !waarden.length) errors.push(`assen.json: modifierfactor ${f} heeft geen waardenlijst`);
+    const def = (reg.assen.modifier_definities || {})[f];
+    if (!isObj(def) || !text(def.betekenis)) errors.push(`assen.json: modifierfactor ${f} heeft geen definitie`);
+    else if (Array.isArray(waarden) && !waarden.includes(def.standaard)) errors.push(`assen.json: standaardwaarde van ${f} staat niet in de waardenlijst`);
+  }
+  for (const as of Object.keys(axes)) {
+    const def = (reg.assen.as_definities || {})[as];
+    if (!isObj(def) || !text(def.betekenis)) errors.push(`assen.json: as ${as} heeft geen definitie`);
+    else checkRefs(`assen.json as ${as}`, def.engine);
+  }
+
+  // Rollen: per doeltype de prioriteit van elke discipline.
+  for (const d of axes.doeltype) {
+    const rol = (matrix.rollen || {})[d];
+    for (const disc of axes.discipline) {
+      if (!isObj(rol) || !ROLES.includes(rol[disc])) errors.push(`rollen: doeltype ${d} mist een rol voor ${disc}`);
+    }
+  }
+
+  // Vragen
+  const questions = new Map();
+  for (const q of matrix.vragen || []) {
+    const where = q.id || '?';
+    const m = QUESTION_ID_RE.exec(q.id || '');
+    if (!m) { errors.push(`${where}: ongeldig vraag-ID (verwacht V-PREFIX-NN)`); continue; }
+    if (questions.has(q.id)) errors.push(`${where}: vraag-ID komt meer dan één keer voor`);
+    questions.set(q.id, q);
+    if (m[1] !== q.domein || !prefixes.has(q.domein)) errors.push(`${where}: domein ${q.domein} past niet bij het ID of bestaat niet`);
+    if (!text(q.vraag)) errors.push(`${where}: vraag ontbreekt`);
+    checkPico(where, q.pico);
+    checkScope(where, q.toepassing);
+    for (const as of q.onderscheid || []) if (!axes[as]) errors.push(`${where}: onderscheid noemt onbekende as ${as}`);
+    const regels = Array.isArray(q.regels) ? q.regels : [];
+    for (const id of regels) {
+      const r = byId.get(id);
+      if (!r) errors.push(`${where}: regel ${id} bestaat niet of is vervallen`);
+      else if (r.modifier) errors.push(`${where}: ${id} is een modifier en hoort bij een modifiervraag`);
+    }
+    const legen = Array.isArray(q.leeg) ? q.leeg : [];
+    if (!regels.length && !legen.length) errors.push(`${where}: niet gevuld en niet expliciet leeg`);
+    legen.forEach((l, i) => { checkScope(`${where} leeg[${i}]`, l.toepassing); checkFallback(`${where} leeg[${i}]`, l); });
+  }
+
+  // Cellen: per domein minstens één vraag of expliciet niet van toepassing, en
+  // elke vraag die een cel raakt is voor die cel gevuld of expliciet leeg.
+  const nvt = Array.isArray(matrix.niet_van_toepassing) ? matrix.niet_van_toepassing : [];
+  nvt.forEach((n, i) => {
+    if (!prefixes.has(n.domein) || !text(n.reden)) errors.push(`niet_van_toepassing[${i}]: domein of reden ontbreekt`);
+    checkScope(`niet_van_toepassing[${i}]`, n.toepassing);
+  });
+  const cells = allCells(reg.assen);
+  const stats = { cellen: cells.length, gevuld: 0, leeg: 0, nvt: 0, perDomein: {} };
+  const key = c => Object.values(c).join(' × ');
+  const gaps = new Map();
+  const gap = (msg, cell) => { if (!gaps.has(msg)) gaps.set(msg, []); gaps.get(msg).push(key(cell)); };
+  for (const d of reg.domeinen) {
+    const ds = stats.perDomein[d.prefix] = { gevuld: 0, leeg: 0, nvt: 0 };
+    const qs = [...questions.values()].filter(q => q.domein === d.prefix);
+    for (const cell of cells) {
+      const applicable = qs.filter(q => cellInScope(cell, q.toepassing));
+      const excluded = nvt.some(n => n.domein === d.prefix && cellInScope(cell, n.toepassing));
+      if (excluded && applicable.length) { gap(`domein ${d.prefix}: cel heeft een vraag en staat ook op niet van toepassing`, cell); continue; }
+      if (excluded) { ds.nvt++; stats.nvt++; continue; }
+      if (!applicable.length) { gap(`domein ${d.prefix}: cel zonder vraag en zonder niet-van-toepassing`, cell); continue; }
+      let filled = 0;
+      for (const q of applicable) {
+        const cov = questionCoverage(q, cell, byId);
+        if (cov === null) gap(`${q.id}: cel is niet gevuld en niet expliciet leeg`, cell);
+        else if (cov === 'gevuld') filled++;
+      }
+      if (filled === applicable.length) { ds.gevuld++; stats.gevuld++; } else { ds.leeg++; stats.leeg++; }
+    }
+  }
+  for (const [msg, list] of gaps) errors.push(`${msg} (${list.length} cellen, bijvoorbeeld ${list[0]})`);
+
+  // Modifiers: per factor en domein een vraag of expliciet niet van toepassing.
+  const mod = matrix.modifiers || {};
+  const modQuestions = new Map();
+  for (const q of mod.vragen || []) {
+    const where = q.id || '?';
+    if (!MODQ_ID_RE.test(q.id || '')) { errors.push(`${where}: ongeldig modifiervraag-ID (verwacht M-XXX-NN)`); continue; }
+    if (modQuestions.has(q.id)) errors.push(`${where}: ID komt meer dan één keer voor`);
+    modQuestions.set(q.id, q);
+    const known = factors[q.factor];
+    if (!Array.isArray(known)) { errors.push(`${where}: onbekende factor ${q.factor}`); continue; }
+    if (!Array.isArray(q.waarden) || !q.waarden.length) errors.push(`${where}: waarden ontbreken`);
+    else for (const w of q.waarden) if (!known.includes(w)) errors.push(`${where}: factor ${q.factor} kent de waarde ${w} niet`);
+    if (!text(q.vraag)) errors.push(`${where}: vraag ontbreekt`);
+    checkPico(where, q.pico);
+    const doms = Array.isArray(q.domeinen) ? q.domeinen : [];
+    if (!doms.length) errors.push(`${where}: domeinen ontbreken`);
+    for (const d of doms) if (!prefixes.has(d)) errors.push(`${where}: onbekend domein ${d}`);
+    const doelen = Array.isArray(q.doel_vragen) ? q.doel_vragen : [];
+    if (!doelen.length) errors.push(`${where}: doel_vragen ontbreken`);
+    for (const id of doelen) {
+      const t = questions.get(id);
+      if (!t) errors.push(`${where}: doelvraag ${id} bestaat niet`);
+      else if (!doms.includes(t.domein)) errors.push(`${where}: doelvraag ${id} ligt in domein ${t.domein}, dat niet in domeinen staat`);
+    }
+    for (const d of doms) if (!doelen.some(id => questions.get(id) && questions.get(id).domein === d)) errors.push(`${where}: domein ${d} zonder doelvraag`);
+    const regels = Array.isArray(q.regels) ? q.regels : [];
+    for (const id of regels) {
+      const r = byId.get(id);
+      if (!r) errors.push(`${where}: regel ${id} bestaat niet of is vervallen`);
+      else if (!r.modifier || r.modifier.factor !== q.factor) errors.push(`${where}: ${id} is geen modifier op ${q.factor}`);
+    }
+    if (!regels.length) {
+      if (q.leeg === undefined) errors.push(`${where}: niet gevuld en niet expliciet leeg`);
+      else checkFallback(where, q.leeg);
+    }
+  }
+  const modNvt = Array.isArray(mod.niet_van_toepassing) ? mod.niet_van_toepassing : [];
+  for (const f of Object.keys(factors)) for (const d of reg.domeinen) {
+    const has = [...modQuestions.values()].some(q => q.factor === f && (q.domeinen || []).includes(d.prefix));
+    const out = modNvt.filter(n => n.factor === f && n.domein === d.prefix);
+    if (has && out.length) errors.push(`modifier ${f} × ${d.prefix}: heeft een vraag en staat ook op niet van toepassing`);
+    else if (!has && !out.length) errors.push(`modifier ${f} × ${d.prefix}: geen vraag en niet expliciet niet van toepassing`);
+    else if (!has && !text(out[0].reden)) errors.push(`modifier ${f} × ${d.prefix}: niet van toepassing zonder reden`);
+  }
+  for (const n of modNvt) if (!(n.factor in factors) || !prefixes.has(n.domein)) errors.push(`modifiers.niet_van_toepassing: onbekende factor of domein (${n.factor} × ${n.domein})`);
+
+  // Beslissingen: elke beslissing wijst naar bestaande code en naar een vraag.
+  const decided = new Set();
+  const seen = new Set();
+  for (const b of matrix.beslissingen || []) {
+    const where = b.id || '?';
+    const m = DECISION_ID_RE.exec(b.id || '');
+    if (!m) { errors.push(`${where}: ongeldig beslissing-ID (verwacht B-PREFIX-NN)`); continue; }
+    if (seen.has(b.id)) errors.push(`${where}: ID komt meer dan één keer voor`);
+    seen.add(b.id);
+    if (m[1] !== b.domein || !prefixes.has(b.domein)) errors.push(`${where}: domein ${b.domein} past niet bij het ID of bestaat niet`);
+    if (!text(b.beslissing) || !text(b.waarde_nu)) errors.push(`${where}: beslissing of waarde_nu ontbreekt`);
+    if (!GROUNDS.includes(b.onderbouwing)) errors.push(`${where}: onderbouwing moet een van ${GROUNDS.join('/')} zijn`);
+    if (b.canon_sectie !== null && !headings.has(b.canon_sectie)) errors.push(`${where}: canonsectie "${b.canon_sectie}" bestaat niet in de Trainingstheorie`);
+    if (!Array.isArray(b.engine) || !b.engine.length) errors.push(`${where}: engine-verwijzing ontbreekt`);
+    checkRefs(where, b.engine);
+    for (const v of b.varieert_nu_op || []) if (!axes[v] && !(v in factors)) errors.push(`${where}: varieert_nu_op noemt onbekende as of factor ${v}`);
+    const vragen = Array.isArray(b.vragen) ? b.vragen : [];
+    if (!vragen.some(id => questions.has(id))) errors.push(`${where}: geen vraag in de matrix gekoppeld`);
+    for (const id of vragen) {
+      if (!questions.has(id) && !modQuestions.has(id)) errors.push(`${where}: vraag ${id} bestaat niet`);
+      decided.add(id);
+    }
+  }
+  // Een vraag zonder beslissing is alleen geldig als de engine er niets over beslist.
+  for (const q of questions.values()) {
+    if (decided.has(q.id) || (q.regels || []).length) continue;
+    if (!(q.leeg || []).some(l => l.soort === 'geen')) errors.push(`${q.id}: geen beslissing gekoppeld, terwijl de terugval zegt dat de engine wel iets beslist`);
+  }
+
+  // Elke actieve regel staat in de matrix.
+  const placed = new Set([...questions.values(), ...modQuestions.values()].flatMap(q => q.regels || []));
+  for (const r of byId.values()) if (!placed.has(r.id)) errors.push(`${r.id}: regel staat bij geen enkele vraag in de dekkingsmatrix`);
+
+  // Ontbrekende aswaarden: gaten op de assen zelf.
+  (matrix.ontbrekende_aswaarden || []).forEach((o, i) => {
+    const where = `ontbrekende_aswaarden[${i}]`;
+    if (!axes[o.as]) errors.push(`${where}: onbekende as ${o.as}`);
+    else if (axes[o.as].includes(o.waarde)) errors.push(`${where}: ${o.waarde} staat al op de as ${o.as}`);
+    if (!text(o.gedrag_nu)) errors.push(`${where}: gedrag_nu ontbreekt`);
+    if (!questions.has(o.vraag)) errors.push(`${where}: vraag ${o.vraag} bestaat niet`);
+    checkRefs(where, o.engine);
+  });
+
+  return { errors, stats };
+}
+
+// Leesbare weergave van de matrix: docs/canon/DEKKING.md.
+function generateCoverageDoc(reg, matrix) {
+  const { stats } = validateMatrix(reg, matrix);
+  const axes = reg.assen.assen;
+  const byId = new Map(reg.regels.filter(r => r.status !== 'vervallen').map(r => [r.id, r]));
+  const qs = matrix.vragen || [];
+  const mqs = (matrix.modifiers && matrix.modifiers.vragen) || [];
+  const scopeText = t => {
+    const parts = Object.entries(t || {}).filter(([, v]) => v !== 'alle').map(([as, v]) => `${as}: ${v.join(', ')}`);
+    return parts.length ? parts.join('; ') : 'alle cellen';
+  };
+  const modsFor = id => [...new Set(mqs.filter(m => (m.doel_vragen || []).includes(id)).map(m => m.factor))];
+  const L = [];
+  L.push('# Dekkingsmatrix van de canon', '');
+  L.push('Gegenereerd door canonRegister.js uit dekkingsmatrix.json, beslissingen.json en assen.json.',
+    'Niet met de hand wijzigen: pas de bronbestanden aan en draai `npm run canon:gen`.', '');
+  L.push('## Stand', '');
+  L.push(`De vier assen spannen ${stats.cellen} cellen op (${Object.entries(axes).map(([as, w]) => `${w.length} × ${as}`).join(', ')}).`,
+    `Per domein is elke cel gevuld, expliciet leeg met een terugval, of niet van toepassing: ${stats.gevuld} gevuld, ${stats.leeg} leeg, ${stats.nvt} niet van toepassing.`,
+    `De inventaris telt ${matrix.beslissingen.length} beslissingen, de matrix ${qs.length} vragen en ${mqs.length} modifiervragen.`, '');
+  L.push('| Domein | Status | Beslissingen | Vragen | Gevuld | Leeg: canon | Leeg: alleen engine | Leeg: engine beslist niets | Cellen gevuld | Cellen leeg | Cellen n.v.t. |',
+    '|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const d of reg.domeinen) {
+    const dq = qs.filter(q => q.domein === d.prefix);
+    const kinds = k => dq.filter(q => !(q.regels || []).length && (q.leeg || []).some(l => l.soort === k)).length;
+    const s = stats.perDomein[d.prefix];
+    L.push(`| ${d.prefix} ${d.naam} | ${d.status} | ${matrix.beslissingen.filter(b => b.domein === d.prefix).length} | ${dq.length} | ${dq.filter(q => (q.regels || []).length).length} | ${kinds('canon')} | ${kinds('engine')} | ${kinds('geen')} | ${s.gevuld} | ${s.leeg} | ${s.nvt} |`);
+  }
+  L.push('', 'Een vraag met meerdere terugvallen telt in elke kolom waar hij een terugval heeft.', '');
+
+  L.push('## Cellen per doeltype en discipline', '');
+  L.push('Elke regel is een groep van ' + (axes.niveau.length * axes.urenbudget.length) + ' cellen (niveau × urenbudget). Per domein het aantal vragen dat de groep raakt; een streepje betekent niet van toepassing. Alle vragen zijn leeg tot hun domein is omgezet; gevulde vragen staan er dan als gevuld/totaal.', '');
+  L.push(`| Doeltype | Discipline | Rol | ${reg.domeinen.map(d => d.prefix).join(' | ')} |`, `|---|---|---|${reg.domeinen.map(() => '---').join('|')}|`);
+  for (const dt of axes.doeltype) for (const disc of axes.discipline) {
+    const cols = reg.domeinen.map(d => {
+      const hit = qs.filter(q => q.domein === d.prefix && cellInScope({ doeltype: dt, discipline: disc }, { doeltype: (q.toepassing || {}).doeltype || 'alle', discipline: (q.toepassing || {}).discipline || 'alle' }));
+      if (!hit.length) return '-';
+      const filled = hit.filter(q => (q.regels || []).length).length;
+      return filled ? `${filled}/${hit.length}` : String(hit.length);
+    });
+    L.push(`| ${dt} | ${disc} | ${matrix.rollen[dt][disc]} | ${cols.join(' | ')} |`);
+  }
+  L.push('');
+
+  L.push('## Vragen per domein', '');
+  L.push('Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers: de factoren met een modifiervraag op deze vraag.', '');
+  for (const d of reg.domeinen) {
+    L.push(`### ${d.prefix} ${d.naam}`, '');
+    for (const q of qs.filter(x => x.domein === d.prefix)) {
+      const bs = matrix.beslissingen.filter(b => (b.vragen || []).includes(q.id)).map(b => b.id);
+      L.push(`**${q.id}** ${q.vraag}`, '');
+      L.push(`- Populatie: ${q.pico.p}. Ingreep: ${q.pico.i}. Vergelijking: ${q.pico.c}. Uitkomst: ${q.pico.o}.`);
+      L.push(`- Cellen: ${scopeText(q.toepassing)}. Onderscheid: ${(q.onderscheid || []).join(', ') || 'geen'}. Modifiers: ${modsFor(q.id).join(', ') || 'geen'}.`);
+      L.push(`- Beslissingen nu: ${bs.join(', ') || 'geen, de engine beslist hier niets'}.`);
+      if ((q.regels || []).length) L.push(`- Regels: ${q.regels.join(', ')}.`);
+      for (const l of q.leeg || []) {
+        const src = [l.canon_sectie ? `canon "${l.canon_sectie}"` : null, ...(l.engine || [])].filter(Boolean).join(', ');
+        const covered = (q.regels || []).some(id => byId.has(id));
+        L.push(`- ${covered ? 'Terugval buiten de regels' : 'Leeg'}${l.toepassing ? ` (${scopeText(l.toepassing)})` : ''}, terugval ${l.soort}: ${l.gedrag}${src ? ` Bron: ${src}.` : ''}`);
+      }
+      L.push('');
+    }
+  }
+
+  L.push('## Modifiers', '');
+  L.push('Een modifier verschuift een parameter binnen de band van een regel. Per factor en domein staat er een modifiervraag of een reden waarom de factor daar niet speelt.', '');
+  L.push(`| Factor | Waarden | ${reg.domeinen.map(d => d.prefix).join(' | ')} |`, `|---|---|${reg.domeinen.map(() => '---').join('|')}|`);
+  for (const [f, waarden] of Object.entries(reg.assen.modifierfactoren)) {
+    const cols = reg.domeinen.map(d => {
+      const ids = mqs.filter(m => m.factor === f && (m.domeinen || []).includes(d.prefix)).map(m => m.id.replace(/^M-/, ''));
+      return ids.length ? ids.join(' ') : 'n.v.t.';
+    });
+    L.push(`| ${f} | ${(waarden || []).join(', ')} | ${cols.join(' | ')} |`);
+  }
+  L.push('');
+  for (const m of mqs) {
+    L.push(`**${m.id}** (${m.factor}: ${m.waarden.join(', ')}) ${m.vraag}`, '');
+    L.push(`- Populatie: ${m.pico.p}. Ingreep: ${m.pico.i}. Vergelijking: ${m.pico.c}. Uitkomst: ${m.pico.o}.`);
+    L.push(`- Verschuift: ${m.doel_vragen.join(', ')}.`);
+    if ((m.regels || []).length) L.push(`- Regels: ${m.regels.join(', ')}.`);
+    else L.push(`- Leeg, terugval ${m.leeg.soort}: ${m.leeg.gedrag}${(m.leeg.engine || []).length ? ` Bron: ${m.leeg.engine.join(', ')}.` : ''}`);
+    L.push('');
+  }
+  L.push('Niet van toepassing:', '');
+  for (const n of (matrix.modifiers && matrix.modifiers.niet_van_toepassing) || []) L.push(`- ${n.factor} × ${n.domein}: ${n.reden}`);
+  L.push('');
+
+  L.push('## Niet van toepassing per cel', '');
+  for (const n of matrix.niet_van_toepassing || []) L.push(`- ${n.domein} (${scopeText(n.toepassing)}): ${n.reden}`);
+  L.push('');
+
+  L.push('## Gaten op de assen zelf', '');
+  L.push('Atleetsituaties die geen eigen waarde op een as hebben en dus stil op een andere cel terugvallen. Of ze een waarde krijgen is een besluit, geen bevinding.', '');
+  L.push('| As | Ontbrekende waarde | Wat er nu gebeurt | Vraag |', '|---|---|---|---|');
+  for (const o of matrix.ontbrekende_aswaarden || []) L.push(`| ${o.as} | ${o.waarde} | ${o.gedrag_nu} | ${o.vraag} |`);
+  L.push('', 'Voorgestelde extra modifierfactoren, nog niet in assen.json:', '');
+  for (const v of matrix.voorgestelde_factoren || []) L.push(`- ${v.factor}: ${v.reden}`);
+  L.push('');
+
+  L.push('## Beslissingen die de engine nu neemt', '');
+  L.push('| ID | Beslissing | Waarde nu | Onderbouwing | Varieert nu op | Vragen |', '|---|---|---|---|---|---|');
+  for (const b of matrix.beslissingen) {
+    L.push(`| ${b.id} | ${b.beslissing} | ${b.waarde_nu} | ${b.onderbouwing}${b.canon_sectie ? `: "${b.canon_sectie}"` : ''} | ${(b.varieert_nu_op || []).join(', ') || 'niets'} | ${b.vragen.join(', ')} |`);
+  }
+  L.push('');
+  return L.join('\n');
+}
+
 // ─── CLI ─────────────────────────────────────────────────────────────────────
 
 function run(argv) {
@@ -417,18 +786,26 @@ function run(argv) {
     for (const e of errors) console.error('fout:', e);
     return 1;
   }
-  const src = generateModule(reg);
-  if (argv.includes('--write')) {
-    fs.writeFileSync(GENERATED_FILE, src);
-    console.log(`geschreven: ${path.relative(ROOT, GENERATED_FILE)} (${reg.regels.length} regels)`);
-    return 0;
-  }
-  const current = fs.existsSync(GENERATED_FILE) ? fs.readFileSync(GENERATED_FILE, 'utf8') : null;
-  if (current !== src) {
-    console.error('canonConstants.generated.js loopt achter op het register; draai npm run canon:gen');
+  const matrix = loadMatrix();
+  const matrixErrors = validateMatrix(reg, matrix).errors;
+  if (matrixErrors.length) {
+    for (const e of matrixErrors) console.error('fout:', e);
     return 1;
   }
-  console.log('register en gegenereerde module zijn in orde');
+  const src = generateModule(reg);
+  const doc = generateCoverageDoc(reg, matrix);
+  if (argv.includes('--write')) {
+    fs.writeFileSync(GENERATED_FILE, src);
+    fs.writeFileSync(COVERAGE_FILE, doc);
+    console.log(`geschreven: ${path.relative(ROOT, GENERATED_FILE)} (${reg.regels.length} regels) en ${path.relative(ROOT, COVERAGE_FILE)}`);
+    return 0;
+  }
+  const read = f => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null);
+  if (read(GENERATED_FILE) !== src || read(COVERAGE_FILE) !== doc) {
+    console.error('canonConstants.generated.js of docs/canon/DEKKING.md loopt achter op het register; draai npm run canon:gen');
+    return 1;
+  }
+  console.log('register, dekkingsmatrix en gegenereerde bestanden zijn in orde');
   return 0;
 }
 
@@ -436,5 +813,6 @@ if (require.main === module) process.exitCode = run(process.argv.slice(2));
 
 module.exports = {
   loadRegister, validateRegister, generateModule, listCodeFiles,
-  GENERATED_FILE, DEFAULT_DIR,
+  loadMatrix, validateMatrix, generateCoverageDoc, allCells,
+  GENERATED_FILE, COVERAGE_FILE, DEFAULT_DIR,
 };
