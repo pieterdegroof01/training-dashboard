@@ -118,6 +118,16 @@ test('topicKeys: krachtsessie geeft sport, weekdag, oefeningen, spiergroepen, sp
   ]);
   const ride = coachMemory.topicKeys({ activity: { type: 'VirtualRide', start_date: '2026-12-19T08:00:00Z' } });
   assert.deepStrictEqual([...ride].sort(), ['sport|cycling', 'weekdag|za']);
+  // M6l-vervolgfix: een geplande fiets- of loopsessie van dezelfde sport geeft haar
+  // plannertype; andere sporten die dag en weekplannen zonder sessionType niet.
+  const plan = { '2026-12-19': [
+    { type: 'cycling', sessionType: 'threshold' }, { type: 'running', sessionType: 'tempo' },
+    { type: 'cycling', title: 'Oud plan zonder type' }, { type: 'cycling', sessionType: 'onbekend' },
+  ] };
+  const rideTyped = coachMemory.topicKeys({ activity: { type: 'Ride', start_date_local: '2026-12-19T08:00:00Z' }, weekPlan: plan });
+  assert.deepStrictEqual([...rideTyped].sort(), ['sessietype|cycling:threshold', 'sport|cycling', 'weekdag|za']);
+  const run = coachMemory.topicKeys({ activity: { type: 'Run', start_date_local: '2026-12-19T08:00:00Z' }, weekPlan: plan });
+  assert.deepStrictEqual([...run].sort(), ['sessietype|running:tempo', 'sport|running', 'weekdag|za']);
   assert.deepStrictEqual([...coachMemory.topicKeys({})], []);
 });
 
