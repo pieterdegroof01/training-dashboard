@@ -249,7 +249,11 @@ function runReadTool(name, input, data) {
 // Alleen-lezen tools worden uitgevoerd en teruggegeven; het voorstel-tool sluit
 // de loop af (validatie en opslag doet de aanroeper). Na MAX_ROUNDS rondes volgt
 // een laatste aanroep zonder tools (final: true).
-async function runToolLoop({ messages, callModel, data, proposalToolName, maxRounds = MAX_ROUNDS }) {
+// actions (M6j): tools met een effect (vastleggen, gegevensvoorstel). run(name,
+// input) is async en geeft het resultaat voor het model; de loop gaat daarna
+// door zodat de coach er in tekst op reageert.
+async function runToolLoop({ messages, callModel, data, proposalToolName, maxRounds = MAX_ROUNDS, actions = null }) {
+  const actionNames = actions?.names || new Set();
   const convo = messages.slice();
   const texts = [];
   const calls = [];
@@ -260,21 +264,32 @@ async function runToolLoop({ messages, callModel, data, proposalToolName, maxRou
     const text = blocks.filter(b => b.type === 'text').map(b => b.text).join('').trim();
     if (text) texts.push(text);
     const proposal = blocks.find(b => b.type === 'tool_use' && b.name === proposalToolName);
-    const reads = blocks.filter(b => b.type === 'tool_use' && READ_TOOL_NAMES.has(b.name));
+    const reads = blocks.filter(b => b.type === 'tool_use' && (READ_TOOL_NAMES.has(b.name) || actionNames.has(b.name)));
+    if (proposal && !final) {
+      // Een vastlegging naast het schemavoorstel gaat niet verloren.
+      for (const b of blocks.filter(x => x.type === 'tool_use' && actionNames.has(x.name))) {
+        let result;
+        try { result = await actions.run(b.name, b.input || {}); } catch (e) { result = { fout: 'opslaan mislukt: ' + e.message }; }
+        calls.push({ name: b.name, input: b.input, fout: result?.fout || null });
+      }
+    }
     if (final || proposal || !reads.length) {
       // trace: de tool-rondes van deze beurt (assistant tool_use + user tool_result),
       // zodat het gesprek ze bij een volgende vraag kan terugspelen.
       return { text: text || texts.join('\n\n'), toolInput: proposal ? proposal.input : null, calls, rounds: round, trace: convo.slice(messages.length) };
     }
     convo.push({ role: 'assistant', content: blocks });
-    convo.push({
-      role: 'user',
-      content: blocks.filter(b => b.type === 'tool_use').map(b => {
-        const result = READ_TOOL_NAMES.has(b.name) ? runReadTool(b.name, b.input, data) : { fout: 'tool niet beschikbaar in deze ronde' };
-        calls.push({ name: b.name, input: b.input, fout: result?.fout || null });
-        return { type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(result), ...(result?.fout ? { is_error: true } : {}) };
-      }),
-    });
+    const results = [];
+    for (const b of blocks.filter(x => x.type === 'tool_use')) {
+      let result;
+      if (READ_TOOL_NAMES.has(b.name)) result = runReadTool(b.name, b.input, data);
+      else if (actionNames.has(b.name)) {
+        try { result = await actions.run(b.name, b.input || {}); } catch (e) { result = { fout: 'opslaan mislukt: ' + e.message }; }
+      } else result = { fout: 'tool niet beschikbaar in deze ronde' };
+      calls.push({ name: b.name, input: b.input, fout: result?.fout || null });
+      results.push({ type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(result), ...(result?.fout ? { is_error: true } : {}) });
+    }
+    convo.push({ role: 'user', content: results });
   }
 }
 
