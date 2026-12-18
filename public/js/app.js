@@ -23,7 +23,7 @@ function fmtD(iso,long=false) {
 
 async function api(path, opts={}) {
   const r = await fetch(path, opts);
-  if(!r.ok) { const e = await r.json().catch(()=>({error:r.statusText})); const err = new Error(e.error||r.statusText); err.body = e; throw err; }
+  if(!r.ok) { const e = await r.json().catch(()=>({error:r.statusText})); const err = new Error(e.error||r.statusText); err.body = e; err.status = r.status; throw err; }
   return r.json();
 }
 
@@ -985,34 +985,97 @@ const PL_EV_PRIO = {
 };
 const PL_EV_SPORT = { cycling: 'fiets', running: 'loop' };
 let _evEditId = null;
+// Doelenlijst los van het overzicht: GET /api/goal-events is snel, het
+// overzicht duurt seconden. De lijst is daardoor direct klikbaar (EP5).
+// _evStamp: een antwoord dat vóór de laatste wijziging is aangevraagd mag
+// de lijst niet terugzetten.
+let _evList = null;
+let _evStamp = 0;
+let _evSeq = 0;
+function _evToday() { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); }
+function _evMonday(iso) { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10); }
+function setGoalEventList(list, stamp) {
+  if (!Array.isArray(list) || stamp < _evStamp) return;
+  _evStamp = stamp;
+  _evList = list;
+  S.data.goalEvents = list;
+  renderGoalEvents();
+  // Formulier open voor een doel dat er niet meer is: sluiten.
+  if (_evEditId != null && !PFGoalForm.stillExists(list, _evEditId)) closeEventForm();
+}
+async function loadGoalEventList() {
+  const stamp = ++_evSeq;
+  try { const r = await api('/api/goal-events'); setGoalEventList(r && r.goalEvents, stamp); }
+  catch (err) { console.error('[doelen]', err); }
+}
 
 function renderGoalEvents() {
   const el = document.getElementById('plEvents');
-  if (!el || !_plData) return;
-  const d = _plData;
-  const list = d.goalEvents || [];
+  if (!el) return;
+  const list = _evList || (_plData && _plData.goalEvents);
+  if (!list) return;
+  const today = (_plData && _plData.today) || _evToday();
+  const monday = (_plData && _plData.monday) || _evMonday(today);
   if (!list.length) {
     el.innerHTML = '<div class="pl-empty">Nog geen doel. De planner draait een doorlopend blok van 12 weken.</div>';
     return;
   }
   el.innerHTML = list.map(e => {
-    const past = e.date < d.today;
-    const weeks = Math.floor((Date.parse(e.date) - Date.parse(d.monday)) / (7 * 86400000)) + 1;
+    const past = e.date < today;
+    const weeks = Math.floor((Date.parse(e.date) - Date.parse(monday)) / (7 * 86400000)) + 1;
+    const prof = PFGoalForm.profileSummary(e);
     return '<div class="pl-goal' + (past ? ' is-past' : '') + '"><span class="pl-prio pl-prio--' + e.priority.toLowerCase() + '">' + e.priority + '</span>' +
       '<div><b>' + _plEsc(e.name || e.priority + '-doel') + '</b><small>' + _plEsc(_plDate(e.date, true)) + ' · ' + PL_EV_SPORT[e.sport] + ' · ' +
-      (past ? 'voorbij' : PL_EV_PRIO[e.priority].sub) + '</small></div>' +
+      (past ? 'voorbij' : PL_EV_PRIO[e.priority].sub) + (prof ? '<br>' + _plEsc(prof) : '') + '</small></div>' +
       '<div class="pl-goal-wk">' + (past ? '' : weeks + '<small>' + (weeks === 1 ? 'week' : 'weken') + '</small>') +
       '<button type="button" class="pf-btn-text" onclick="openEventForm(' + Number(e.id) + ')" aria-label="Doel ' + _plEsc(e.name || '') + ' wijzigen">Wijzig</button></div></div>';
   }).join('');
 }
 
+const _EV_IDS = { name: 'evName', date: 'evDate', priority: 'evPriority', sport: 'evSport', preset: 'evPreset', duration_min: 'evDuration',
+  distance_km: 'evDistance', goal_time: 'evGoalTime', pace: 'evPace', elevation_m: 'evElevation', effort_pattern: 'evEffort', days: 'evDays', surface: 'evSurface' };
+function _evRead() {
+  const f = {};
+  for (const [k, id] of Object.entries(_EV_IDS)) f[k] = document.getElementById(id).value;
+  return f;
+}
+// Snelkeuze- en ondergrondopties hangen af van de sport.
+function _evSportOptions(sport) {
+  document.getElementById('evPreset').innerHTML = '<option value="">Zelf invullen</option>' +
+    PFGoalForm.PRESETS[sport].map(p => '<option value="' + p.key + '">' + _plEsc(p.label) + '</option>').join('');
+  document.getElementById('evSurface').innerHTML = '<option value="">Niet opgegeven</option>' +
+    PFGoalForm.SURFACES[sport].map(([k, l]) => '<option value="' + k + '">' + l + '</option>').join('');
+  const run = sport === 'running';
+  document.querySelectorAll('#evForm .ev-run').forEach(n => n.classList.toggle('hidden', !run));
+  document.querySelectorAll('#evForm .ev-bike').forEach(n => n.classList.toggle('hidden', run));
+  document.getElementById('evElevationLbl').textContent = run ? 'Stijging (m)' : 'Hoogtemeters';
+}
+function _evWrite(f) {
+  _evSportOptions(f.sport);
+  for (const [k, id] of Object.entries(_EV_IDS)) if (f[k] != null) document.getElementById(id).value = f[k];
+}
+function onEvSportChange() {
+  const f = _evRead();
+  _evWrite(Object.assign(f, { preset: '', surface: '' }));
+}
+function onEvPresetChange() {
+  const f = _evRead();
+  if (!f.preset) return;
+  _evWrite(PFGoalForm.applyPreset(f, f.preset));
+}
+// Lopen: doeltijd en doeltempo rekenen live in elkaar om via de afstand.
+function onEvRunInput(changed) {
+  const f = _evRead();
+  if (changed === 'pace') { const t = PFGoalForm.timeFromPace(f.distance_km, f.pace); if (t) document.getElementById('evGoalTime').value = t; }
+  else document.getElementById('evPace').value = PFGoalForm.paceFromTime(f.distance_km, f.goal_time);
+}
+
 function openEventForm(id) {
-  const e = id != null ? ((_plData && _plData.goalEvents) || []).find(x => x.id === id) : null;
+  const list = _evList || (_plData && _plData.goalEvents) || [];
+  const e = id != null ? list.find(x => x.id === id) : null;
+  if (id != null && !e) { loadGoalEventList(); return; }  // doel is al weg: lijst verversen, geen leeg formulier
   _evEditId = e ? e.id : null;
-  document.getElementById('evName').value = e ? e.name : '';
-  document.getElementById('evDate').value = e ? e.date : '';
-  document.getElementById('evPriority').value = e ? e.priority : 'B';
-  document.getElementById('evSport').value = e ? e.sport : 'cycling';
+  _evWrite(PFGoalForm.formFromGoal(e));
   document.getElementById('evMsg').textContent = '';
   document.getElementById('btnEvDel').classList.toggle('hidden', !e);
   document.getElementById('evForm').classList.remove('hidden');
@@ -1024,36 +1087,45 @@ function closeEventForm() {
   document.getElementById('evForm').classList.add('hidden');
 }
 
+function _evBusy(on) {
+  ['btnEvSave', 'btnEvDel'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = on; });
+}
+function _evAfter(out, stamp) {
+  if (out.list) setGoalEventList(out.list, stamp);
+  if (out.close) closeEventForm();
+  if (out.message && !out.close) document.getElementById('evMsg').textContent = out.message;
+  if (out.message && out.close) {
+    const el = document.getElementById('plEvents');
+    if (el) el.insertAdjacentHTML('afterbegin', '<div class="pl-note" role="status">' + _plEsc(out.message) + '</div>');
+  }
+  if (out.ok) renderPlanningTab();
+}
+
 async function saveEventForm() {
-  const body = {
-    name: document.getElementById('evName').value.trim(),
-    date: document.getElementById('evDate').value,
-    priority: document.getElementById('evPriority').value,
-    sport: document.getElementById('evSport').value,
-  };
+  const body = PFGoalForm.buildGoalBody(_evRead());
   const msg = document.getElementById('evMsg');
   if (!body.date) { msg.textContent = 'Kies een datum.'; return; }
-  try {
-    const res = await api(_evEditId != null ? '/api/goal-events/' + _evEditId : '/api/goal-events',
-      { method: _evEditId != null ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (res && res.error) { msg.textContent = res.error; return; }
-    if (res && res.goalEvents) S.data.goalEvents = res.goalEvents;
-    closeEventForm();
-    renderPlanningTab();
-  } catch (err) { msg.textContent = 'Opslaan mislukt.'; console.error('[doelen]', err); }
+  msg.textContent = '';
+  _evBusy(true);
+  const stamp = ++_evSeq;
+  const out = await PFGoalForm.submitGoal(api, _evEditId, body);
+  _evBusy(false);
+  if (!out.ok && !out.close) console.error('[doelen]', out.message);
+  _evAfter(out, stamp);
 }
 
 async function removeGoalEvent() {
   if (_evEditId == null) return;
-  try {
-    const res = await api('/api/goal-events/' + _evEditId, { method: 'DELETE' });
-    if (res && res.goalEvents) S.data.goalEvents = res.goalEvents;
-    closeEventForm();
-    renderPlanningTab();
-  } catch (err) { document.getElementById('evMsg').textContent = 'Verwijderen mislukt.'; console.error('[doelen]', err); }
+  _evBusy(true);
+  const stamp = ++_evSeq;
+  const out = await PFGoalForm.deleteGoal(api, _evEditId);
+  _evBusy(false);
+  _evAfter(out, stamp);
 }
 
 async function renderPlanningTab() {
+  loadGoalEventList();
+  const ovStamp = ++_evSeq;
   try {
     _plData = await api('/api/plan/overview');
   } catch (e) {
@@ -1127,6 +1199,7 @@ async function renderPlanningTab() {
   ].join('');
 
   // Doelen (C8): lijst uit de goals-tabel, regels per prioriteit uit de engine.
+  setGoalEventList(d.goalEvents, ovStamp);
   renderGoalEvents();
   const w = S.data?.goals?.weightTarget;
   let goals = '';
