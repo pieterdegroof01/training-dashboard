@@ -1,0 +1,245 @@
+'use strict';
+// Eventprofiel stap 4 (EP4): solveWeek bouwt sessies uit mesocycle.event_profile
+// (engine.eventProfileForWeek). Canon docs/PeakForm_Trainingstheorie.md,
+// sectie "Specificiteit per eventtype" met de subsecties "Lange rit, lange
+// loop en het urenbudget" en "Kracht en spierbehoud bij een lang doel".
+const { test, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('crypto');
+const { deriveEventProfile, eventProfileForWeek } = require('../engine');
+const { solveWeek, zoneWatts } = require('../planner');
+const { slot, mesoRow, planParams } = require('./helpers');
+const { corpus } = require('./eventprofiel-planner.corpus');
+
+const NOW_MS = Date.UTC(2026, 6, 13); // maandag 2026-07-13
+const sha = x => crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+
+function profile(fields, phase, { sport = 'cycling', deload = false, budget = 'moderate' } = {}) {
+  return eventProfileForWeek(deriveEventProfile({ sport, ...fields }), phase, deload, budget);
+}
+function meso(event_profile, overrides = {}) {
+  return mesoRow({ phase: event_profile ? undefined : 'build', dominant_type: 'event', dominant_modality: 'cycling',
+    strength_sessions: 2, running_minutes_cap: 0, endurance_tss_target: 600, event_profile, ...overrides });
+}
+function state(o = {}) {
+  return { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0, ...o };
+}
+const bike = (res, type) => res.prescriptions.filter(p => p.modality === 'cycling' && (!type || p.session_type === type));
+const sessionOn = (res, date, type) => (res.sessions[date] || []).find(s => s.type === type);
+
+// Week met vier fietsslots, de lange op zaterdag, en twee krachtslots.
+const WEEK = [
+  slot({ date: '2026-07-13', modalities: ['strength'], minutes: 60, hour: '07:00' }),
+  slot({ date: '2026-07-14', modalities: ['cycling'], minutes: 75, hour: '18:00' }),
+  slot({ date: '2026-07-15', modalities: ['cycling'], minutes: 60, hour: '18:00' }),
+  slot({ date: '2026-07-16', modalities: ['cycling', 'strength'], minutes: 90, hour: '18:00' }),
+  slot({ date: '2026-07-18', modalities: ['cycling'], minutes: 240, hour: '09:00' }),
+  slot({ date: '2026-07-19', modalities: ['cycling'], minutes: 90, hour: '10:00' }),
+];
+
+describe('EP4 regressie: zonder event_profile', () => {
+  test('648 echte weken (fiets-, loop- en blokdoel, drie slotsjablonen) bit-gelijk aan de planner vóór EP4', () => {
+    // Hash vastgelegd op staging 59a6621, vóór de EP4-wijziging in planner.js.
+    const out = corpus().map(x => x.res);
+    assert.equal(out.length, 648);
+    assert.equal(sha(out), '5e986e8288e59a4763b151e7980425c82d290de80ff572e6223387f1927d60be');
+  });
+
+  test('tijdrit-profiel (drempel en constant) plant exact hetzelfde als geen profiel', () => {
+    const plain = corpus(null, ['cycling']).map(x => x.res);
+    const tt = corpus({ preset: 'time_trial', duration_min: 55 }, ['cycling']);
+    assert.ok(tt.some(x => x.row.event_profile && x.row.event_profile.key === 'threshold_steady'));
+    assert.deepEqual(tt.map(x => x.res), plain);
+  });
+});
+
+describe('EP4 harde sessie per profiel en fase (fiets)', () => {
+  test('proloog, piek: maximale inspanningen boven Z5 zonder wattplafond', () => {
+    const ep = profile({ preset: 'prologue', duration_min: 6 }, 'peak');
+    const res = solveWeek(meso(ep, { phase: 'peak' }), WEEK, state(), {}, planParams(), NOW_MS);
+    const hit = bike(res, 'anaerobic');
+    assert.ok(hit.length >= 1);
+    const work = hit[0].blocks.find(b => b.type === 'work');
+    assert.equal(work.wattMin, zoneWatts(250).Z5[1] + 1);
+    assert.equal(work.wattMax, null);
+    assert.equal(work.duration, 1);
+  });
+
+  test('criterium, build: over-unders, tweede harde dag VO2max', () => {
+    const ep = profile({ preset: 'criterium', duration_min: 60 }, 'build');
+    assert.deepEqual(ep.hit_types, ['over_under', 'vo2max']);
+    const res = solveWeek(meso(ep, { phase: 'build', endurance_tss_target: 900, strength_sessions: 0 }), WEEK, state(), {}, planParams(), NOW_MS);
+    const types = bike(res).map(p => p.session_type);
+    assert.ok(types.includes('over_under'));
+    assert.ok(types.includes('vo2max'));
+    const ou = bike(res, 'over_under')[0].blocks.find(b => b.type === 'work');
+    assert.equal(ou.zone, 'Z5');
+    assert.equal(ou.herstelBlok.zone, 'Z4');
+  });
+
+  test('criterium, piek: surges met slotsprint; lange rit blijft Z2-duurrit op 35%', () => {
+    const ep = profile({ preset: 'criterium', duration_min: 60 }, 'peak');
+    const res = solveWeek(meso(ep, { phase: 'peak' }), WEEK, state(), {}, planParams(), NOW_MS);
+    const surge = bike(res, 'surges')[0];
+    assert.ok(surge);
+    const work = surge.blocks.filter(b => b.type === 'work');
+    assert.equal(work.length, 2);
+    assert.match(work[1].structuur, /sprint/i);
+    assert.equal(sessionOn(res, '2026-07-18', 'cycling').blokken.every(b => b.zone !== 'Z3'), true);
+  });
+
+  test('granfondo, build: tempoblokken als harde sessie en tempo laat in de lange rit', () => {
+    const ep = profile({ preset: 'gran_fondo', duration_min: 330, elevation_m: 3000 }, 'build');
+    const res = solveWeek(meso(ep, { phase: 'build' }), WEEK, state(), {}, planParams(), NOW_MS);
+    assert.ok(bike(res, 'tempo_blocks').length >= 1);
+    const long = sessionOn(res, '2026-07-18', 'cycling');
+    assert.match(long.title, /Lange rit/);
+    assert.deepEqual(long.blokken.slice(-1)[0].zone, 'Z3');
+    // Richtlijn 60-75% van 330 min = 198-248 min, slot 240: tussen 198 en 240.
+    assert.ok(long.duration >= 198 && long.duration <= 240, `duur ${long.duration}`);
+  });
+
+  test('granfondo, piek: racesimulatie met klimblokken en fueling', () => {
+    const ep = profile({ preset: 'gran_fondo', duration_min: 330 }, 'peak');
+    const res = solveWeek(meso(ep, { phase: 'peak' }), WEEK, state(), {}, planParams(), NOW_MS);
+    const rs = bike(res, 'race_sim')[0];
+    assert.ok(rs);
+    assert.match(rs.blocks.find(b => b.type === 'work').structuur, /fueling/);
+  });
+
+  test('herstelweek: geen harde sessie, lange rit zonder eventrichtlijn (alleen het aandeel)', () => {
+    const ep = profile({ preset: 'gran_fondo', duration_min: 330 }, 'build', { deload: true });
+    const res = solveWeek(meso(ep, { phase: 'build', is_deload: true, endurance_tss_target: 150 }), WEEK, state(), {}, planParams(), NOW_MS);
+    assert.ok(bike(res).every(p => ['endurance', 'recovery', 'tempo', 'sweetspot'].includes(p.session_type)));
+    assert.ok(bike(res).every(p => p.session_type !== 'tempo_blocks'));
+    const long = sessionOn(res, '2026-07-18', 'cycling');
+    assert.ok(long.duration < 198, `duur ${long.duration}`);
+    assert.doesNotMatch(long.title, /tempo/);
+    assert.ok(!res.diagnostics.constraints.some(c => c.kind === 'long_session_short'));
+  });
+});
+
+describe('EP4 lange rit en urenbudget', () => {
+  test('langste slot korter dan de richtlijn: rit op het slot plus melding, niet stil ingekort', () => {
+    const ep = profile({ preset: 'gran_fondo', duration_min: 360 }, 'build');
+    const week = WEEK.map(s => s.slot_date === '2026-07-18' ? { ...s, minutes: 150 } : s);
+    const res = solveWeek(meso(ep, { phase: 'build' }), week, state(), {}, planParams(), NOW_MS);
+    assert.equal(sessionOn(res, '2026-07-18', 'cycling').duration, 150);
+    const warn = res.diagnostics.constraints.find(c => c.kind === 'long_session_short');
+    assert.equal(warn.date, '2026-07-18');
+    assert.match(warn.detail, /216-270/);
+  });
+
+  test('geen enkele sessie overschrijdt zijn slot', () => {
+    for (const fields of [{ preset: 'gran_fondo', duration_min: 330 }, { preset: 'criterium' }, { preset: 'prologue' }]) {
+      for (const phase of ['base', 'build', 'peak', 'taper']) {
+        const res = solveWeek(meso(profile(fields, phase), { phase }), WEEK, state(), {}, planParams(), NOW_MS);
+        for (const p of res.prescriptions.filter(x => x.modality === 'cycling')) {
+          const s = WEEK.find(w => w.slot_date === p.prescribed_date);
+          assert.ok(p.target_duration_min <= s.minutes, `${fields.preset} ${phase} ${p.prescribed_date}`);
+        }
+      }
+    }
+  });
+
+  test('lange rit is nooit een harde dag', () => {
+    const ep = profile({ preset: 'gran_fondo', duration_min: 330 }, 'build');
+    const res = solveWeek(meso(ep, { phase: 'build', endurance_tss_target: 1200 }), WEEK, state(), {}, planParams(), NOW_MS);
+    const long = res.prescriptions.find(p => p.prescribed_date === '2026-07-18' && p.modality === 'cycling');
+    assert.equal(long.session_type, 'long_tempo');
+  });
+});
+
+describe('EP4 kracht bij een lang doel', () => {
+  test('twee full-body sessies met RPE 7-9 en 1-3 werksets, geen push/pull/legs', () => {
+    const ep = profile({ preset: 'gran_fondo', duration_min: 330 }, 'build');
+    const week = WEEK.map(s => s.slot_date === '2026-07-14' ? { ...s, modalities: ['cycling', 'strength'] } : s);
+    const res = solveWeek(meso(ep, { phase: 'build' }), week, state(), {}, planParams(), NOW_MS);
+    const str = res.prescriptions.filter(p => p.modality === 'strength');
+    assert.equal(str.length, 2);
+    assert.ok(str.every(p => p.session_type === 'full'));
+    const s = sessionOn(res, str[0].prescribed_date, 'strength');
+    assert.equal(s.title, 'Kracht full body');
+    assert.deepEqual(s.strengthTarget, { setsPerExercise: [1, 3], rpe: [7, 9], legsVolume: 'lowest' });
+  });
+
+  test('budget laag: één full-body sessie', () => {
+    const ep = profile({ preset: 'gran_fondo', duration_min: 330 }, 'build', { budget: 'low' });
+    const res = solveWeek(meso(ep, { phase: 'build' }), WEEK, state(), {}, planParams(), NOW_MS);
+    assert.equal(res.prescriptions.filter(p => p.modality === 'strength').length, 1);
+  });
+
+  test('geen niet-lichte krachtsessie binnen 48 u vóór de lange rit', () => {
+    const ep = profile({ preset: 'gran_fondo', duration_min: 330 }, 'build');
+    const week = [...WEEK,
+      slot({ date: '2026-07-17', modalities: ['strength'], minutes: 60, hour: '07:00' })];
+    const res = solveWeek(meso(ep, { phase: 'build' }), week, state(), {}, planParams(), NOW_MS);
+    const longMs = Date.UTC(2026, 6, 18, 9);
+    for (const p of res.prescriptions.filter(x => x.modality === 'strength')) {
+      const s = sessionOn(res, p.prescribed_date, 'strength');
+      const ms = Date.UTC(...p.prescribed_date.split('-').map((v, i) => i === 1 ? v - 1 : +v), +s.timeOfDay.slice(0, 2));
+      assert.ok(ms > longMs || longMs - ms >= 48 * 3600000, `${p.prescribed_date} ${s.timeOfDay}`);
+    }
+    // Do 18:00 (39 u) en vr 07:00 (26 u) vallen af; ma blijft over.
+    assert.deepEqual(res.prescriptions.filter(x => x.modality === 'strength').map(p => p.prescribed_date), ['2026-07-13']);
+    assert.ok(res.diagnostics.constraints.some(c => c.kind === 'strength_kept_from_long'));
+  });
+
+  test('geen bruikbaar krachtslot: melding dat het minimum niet gehaald is', () => {
+    const ep = profile({ preset: 'gran_fondo', duration_min: 330 }, 'build');
+    const week = WEEK.filter(s => !s.modalities.includes('strength') || s.slot_date === '2026-07-16')
+      .map(s => s.slot_date === '2026-07-16' ? { ...s, modalities: ['strength'] } : s);
+    const res = solveWeek(meso(ep, { phase: 'build' }), week, state(), {}, planParams(), NOW_MS);
+    assert.equal(res.prescriptions.filter(p => p.modality === 'strength').length, 0);
+    assert.ok(res.diagnostics.constraints.some(c => c.kind === 'strength_min_not_met'));
+  });
+
+  test('kort/wisselend doel: krachtschema ongewijzigd (splits)', () => {
+    const ep = profile({ preset: 'criterium' }, 'build');
+    const res = solveWeek(meso(ep, { phase: 'build' }), WEEK, state(), {}, planParams(), NOW_MS);
+    const splits = res.prescriptions.filter(p => p.modality === 'strength').map(p => p.session_type);
+    assert.ok(splits.includes('legs'));
+    assert.ok(!splits.includes('full'));
+  });
+});
+
+describe('EP4 lopen', () => {
+  const RUN_WEEK = [
+    slot({ date: '2026-07-13', modalities: ['running'], minutes: 60, hour: '07:00' }),
+    slot({ date: '2026-07-14', modalities: ['strength'], minutes: 60, hour: '18:00' }),
+    slot({ date: '2026-07-15', modalities: ['running'], minutes: 60, hour: '07:00' }),
+    slot({ date: '2026-07-16', modalities: ['strength'], minutes: 60, hour: '18:00' }),
+    slot({ date: '2026-07-17', modalities: ['running'], minutes: 45, hour: '07:00' }),
+    slot({ date: '2026-07-19', modalities: ['running'], minutes: 180, hour: '08:00' }),
+  ];
+  const runMeso = (ep, o = {}) => meso(ep, { dominant_modality: 'running', running_minutes_cap: 300,
+    endurance_tss_target: 400, ...o });
+
+  test('10 km, piek: critical-speed-intervallen, minstens 2 dagen van de lange loop', () => {
+    const ep = profile({ preset: '10k', duration_min: 48 }, 'peak', { sport: 'running' });
+    const res = solveWeek(runMeso(ep, { phase: 'peak' }), RUN_WEEK, state(), {}, planParams(), NOW_MS);
+    const q = res.prescriptions.find(p => p.session_type === 'critical_speed');
+    assert.ok(q);
+    const long = res.prescriptions.find(p => p.modality === 'running' && p.rationale === 'lange duurloop');
+    assert.ok(Math.abs(Date.parse(q.prescribed_date) - Date.parse(long.prescribed_date)) >= 2 * 86400000);
+  });
+
+  test('marathon, build: lange loop op de richtlijn (60-75% van 225 min), binnen het slot', () => {
+    const ep = profile({ preset: 'marathon', duration_min: 225 }, 'build', { sport: 'running' });
+    const res = solveWeek(runMeso(ep, { phase: 'build' }), RUN_WEEK, state(), {}, planParams(), NOW_MS);
+    const long = res.prescriptions.find(p => p.rationale === 'lange duurloop');
+    assert.equal(long.prescribed_date, '2026-07-19');
+    assert.ok(long.target_duration_min >= 135 && long.target_duration_min <= 169, `duur ${long.target_duration_min}`);
+    assert.ok(res.prescriptions.some(p => p.session_type === 'tempo_blocks'));
+  });
+
+  test('marathon: 10%-grens t.o.v. de langste loop in 30 dagen wint van de richtlijn, vrijgekomen minuten blijven bruikbaar', () => {
+    const ep = profile({ preset: 'marathon', duration_min: 225 }, 'build', { sport: 'running' });
+    const baseline = { longestM: 15000, reliability: 'ok', runsInWindow: 6 };
+    const res = solveWeek(runMeso(ep, { phase: 'build', running_minutes_cap: 200 }), RUN_WEEK,
+      state({ runBaseline: baseline }), {}, planParams(), NOW_MS);
+    const long = res.prescriptions.find(p => p.rationale === 'lange duurloop');
+    assert.ok(long.target_duration_min < 135, `duur ${long.target_duration_min}`);
+    assert.ok(res.prescriptions.some(p => p.session_type === 'tempo_blocks'), 'kwaliteitsloop krijgt de vrijgekomen minuten');
+  });
+});
