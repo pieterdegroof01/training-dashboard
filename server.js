@@ -26,6 +26,9 @@ const coachChat = require('./coachChat');
 const coachTools = require('./coachTools');
 const coachMemory = require('./coachMemory');
 const coachApply = require('./coachApply');
+const coachData = require('./coachData');
+const coachDataStore = require('./coachDataStore');
+const dbModule = require('./db');
 
 // ── Cache-busted index HTML ───────────────────────────────────────────────────
 const _fss = require('fs');
@@ -3230,7 +3233,7 @@ app.get('/api/coach/conversations', async (req, res) => {
 });
 
 app.post('/api/coach/chat', async (req, res) => {
-  let conversation = null;
+  let conversation = null, recorder = null;
   try {
     if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
     const message = String(req.body?.message || '').trim().slice(0, 2000);
@@ -3253,11 +3256,14 @@ app.post('/api/coach/chat', async (req, res) => {
     const messages = coachChat.historyToMessages([...history, userMsg], 21);
     const memories = await listCoachMemory(ctx.user.id);
     const system = buildCoachChatSystem(ctx, topic, facts, req.body?.athlete, memories);
-    const tools = [coachChat.PROPOSAL_TOOL, ...coachTools.READ_TOOLS];
+    const tools = [coachChat.PROPOSAL_TOOL, coachData.DATA_TOOL, coachData.SETTINGS_TOOL, ...coachTools.READ_TOOLS];
+    // M6j: metingen die de atleet noemt direct vastleggen (bon met Ongedaan
+    // maken), instellingen en doelen als kaart met Toepassen/Niet doen.
+    recorder = coachDataStore.createRecorder({ db: dbModule, userId: ctx.user.id, todayISO: ctx.today });
     // Tool-loop (M6f): alleen-lezen tools lezen uit de DB-context, nooit uit de Hevy-API.
     const { text, toolInput, calls, trace } = await coachTools.runToolLoop({
       messages, proposalToolName: coachChat.PROPOSAL_TOOL.name,
-      data: coachToolData(ctx),
+      data: coachToolData(ctx), actions: recorder,
       callModel: async (convo, { final }) => (await axios.post('https://api.anthropic.com/v1/messages', {
         model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 500,
         system, tools, ...(final ? { tool_choice: { type: 'none' } } : {}),
@@ -3276,10 +3282,25 @@ app.post('/api/coach/chat', async (req, res) => {
     if (!content && text) content = 'Daar wil ik je geen verkeerd getal op geven. Kun je je vraag iets specifieker stellen?';
     if (!content) content = proposal ? 'Dit stel ik voor:' : 'Daar heb ik geen goed antwoord op. Kun je je vraag anders stellen?';
     if (toolInput && !proposal) content += (content ? '\n\n' : '') + 'Mijn voorstel paste niet op je huidige weekplan, dus ik laat je schema zoals het is.';
-    const coachMsg = await insertCoachMessage(ctx.user.id, { conversation_id: conversation.id, role: 'assistant', content, proposal, tool_trace: coachChat.traceForStorage(trace) });
+    if (!checked.text && !text && (recorder.entries.length || recorder.settingsProposal)) content = recorder.entries.length ? 'Genoteerd.' : 'Dit stel ik voor:';
+    const coachMsg = await insertCoachMessage(ctx.user.id, {
+      conversation_id: conversation.id, role: 'assistant', content, proposal, tool_trace: coachChat.traceForStorage(trace),
+      data_log: recorder.entries, settings_proposal: recorder.settingsProposal,
+    });
+    recorder = null;
     res.json({ conversation, messages: [userMsg, coachMsg], rejected });
   } catch (err) {
     console.error('coach chat error:', err.response?.data || err.message);
+    // Al vastgelegde metingen krijgen toch een bon, zodat Ongedaan maken kan.
+    if (recorder && conversation && recorder.entries.length) {
+      try {
+        const coachMsg = await insertCoachMessage((await getDefaultUser()).id, {
+          conversation_id: conversation.id, role: 'assistant', content: 'Dit heb ik vastgelegd, maar verder antwoorden lukte niet. Probeer je vraag zo nog eens.',
+          data_log: recorder.entries,
+        });
+        return res.status(500).json({ error: 'De coach kon niet antwoorden: ' + (err.response?.data?.error?.message || err.message), conversation, messages: [coachMsg] });
+      } catch (e) { console.error('coach chat: bon bewaren mislukt', e.message); }
+    }
     // Het atletenbericht staat al in het gesprek; de frontend blijft daarin.
     res.status(500).json({ error: 'De coach kon niet antwoorden: ' + (err.response?.data?.error?.message || err.message), conversation });
   }
@@ -3353,6 +3374,45 @@ app.delete('/api/coach/memory/:id', async (req, res) => {
     if (!(await deleteCoachMemory(user.id, id))) return res.status(404).json({ error: 'feit niet gevonden' });
     res.json({ ok: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Gegevens uit het gesprek (M6j). Ongedaan maken van één bonregel, en het
+// besluit op een gegevenskaart (instellingen en doelen). Na een wijziging
+// leest de frontend gebruikersdata en engine-staat opnieuw.
+app.post('/api/coach/data/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
+    const entryId = String(req.body?.entry || '');
+    if (!/^d\d+$/.test(entryId)) return res.status(400).json({ error: 'entry vereist' });
+    const user = await getDefaultUser();
+    const message = await getCoachMessage(user.id, id);
+    if (!message || message.role !== 'assistant') return res.status(404).json({ error: 'coachbericht niet gevonden' });
+    const updated = await coachDataStore.undoEntry({ db: dbModule, userId: user.id, message, entryId });
+    res.json({ message: updated });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    console.error('coach data undo error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/coach/settings-proposal/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
+    const besluit = req.body?.besluit;
+    if (!['toepassen', 'afwijzen', 'ongedaan'].includes(besluit)) return res.status(400).json({ error: 'besluit moet toepassen, afwijzen of ongedaan zijn' });
+    const user = await getDefaultUser();
+    const message = await getCoachMessage(user.id, id);
+    if (!message || !message.settings_proposal) return res.status(404).json({ error: 'voorstel niet gevonden' });
+    const updated = await coachDataStore.decideSettings({ db: dbModule, userId: user.id, message, besluit });
+    res.json({ message: updated });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    console.error('coach settings proposal error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // Besluit op een voorstelkaart (M6c). "afwijzen" zet de status op afgewezen.

@@ -12,6 +12,7 @@
 
 const { addDaysISO } = require('./planOverview');
 const aiBlock = require('./aiBlock');
+const coachData = require('./coachData');
 
 const ACTIONS = ['verplaatsen', 'inkorten', 'intensiteit_verlagen', 'schrappen', 'beschikbaarheid'];
 const INTENSITIES = ['herstel', 'duur'];
@@ -244,6 +245,10 @@ function historyToMessages(rows, maxTurns = 20) {
       text += (text ? '\n' : '') + '[Voorstel (' + st + '): ' + p.samenvatting + ' — ' +
         p.wijzigingen.map(w => w.actie + ' ' + w.datum + (w.van ? ' ' + w.van : '') + ' → ' + w.naar).join('; ') + ']';
     }
+    if (role === 'assistant') {
+      const note = coachData.historyNote(r);
+      if (note) text += (text ? '\n' : '') + note;
+    }
     if (role === 'user' && r.quote?.text) text = quoteForPrompt(r.quote) + '\n' + text;
     if (role === 'user' && r.activity_label) text = '[Over: ' + r.activity_label + ']\n' + text;
     if (role === 'assistant' && withTrace.has(i) && Array.isArray(r.tool_trace)) {
@@ -320,6 +325,8 @@ Het is een gesprek, geen rapport. Reageert de atleet kort (ok, ja, goed idee, vo
 Je kent de data hieronder en je kunt meer ophalen met haal_krachtoefening, haal_activiteiten, haal_slaap en haal_voeding. Gebruik die tools stil: zeg nooit dat je iets opzoekt, ophaalt, bekijkt of niet direct kon zien, en verontschuldig je niet voor een eerder antwoord. Wat je in eerdere beurten ophaalde staat in het gesprek; haal het niet opnieuw op. Vraag de atleet alleen naar wat niet gemeten wordt: gevoel, pijn, tijd, plannen. Mis je zoiets en verandert het je antwoord, stel dan één gerichte vraag in plaats van te gokken.
 
 Getallen komen alleen uit de context hieronder, uit een toolresultaat of uit wat de atleet zelf zei, want een atleet haakt af zodra een coach een getal verzint. Reken of schat niets zelf: geen TSS, watt, zones, CTL, gemiddelden, e1RM, tonnage of trends. Zet elk getal tussen [[ en ]], bijvoorbeeld [[TSB -14]] of [[100 kg × 8 @ RPE 8]]. De server controleert elk getal en schrapt een zin met een getal dat nergens vandaan komt. Schrijf daarom tellingen, dagen en datums in woorden (drie sets, dinsdag, overmorgen) en gebruik geen duizendtalpunt. Noem alleen de getallen die je punt dragen, meestal één of twee. Staat iets niet in de data, zeg dat eerlijk. Een RPE van null betekent dat die niet gelogd is.
+
+Noemt de atleet een meting van zichzelf als feit (wat hij nu weegt, hoe lang hij sliep, wat hij at), leg die dan meteen vast met ${coachData.DATA_TOOL.name} en zeg kort dat het genoteerd is; hij ziet een bon met Ongedaan maken. Leg niets vast wat hij van plan is, schat of twijfelt, en vraag bij voeding naar het eetmoment als dat niet duidelijk is. Kent PeakForm het product niet, vraag hem het één keer toe te voegen in Voeding. Wil hij een instelling of doel anders (FTP, LTHR, drempeltempo, max hartslag, streefgewicht, hoofddoel, termijn), stel dat dan voor met ${coachData.SETTINGS_TOOL.name}; hij beslist met Toepassen. Neem daarbij alleen een waarde over die hij noemde of die in de context staat, want drempels rekent de engine en die schat jij niet.
 
 Meldt de atleet pijn of een blessure, neem dat serieus: vraag waar en hoe erg, en verwijs bij scherpe of aanhoudende pijn naar een fysiotherapeut of arts.
 

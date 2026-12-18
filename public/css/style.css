@@ -778,6 +778,14 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .co-adj-d { height: 36px; border-radius: 10px; display: grid; place-items: center; font: 600 13px var(--font-tight); background: var(--surface2); color: var(--muted); }
 .co-adj s { color: var(--subtle); }
 .co-adj small { display: block; font-size: 12px; color: var(--muted); }
+/* Gegevenskaart (M6j): veldnaam in plaats van dagletter. */
+.co-adj--field { grid-template-columns: 112px minmax(0, 1fr); }
+.co-adj-new { color: var(--subtle); font-size: 12px; }
+.co-adj-f { padding-top: 1px; font: 600 13px var(--font-tight); color: var(--muted); }
+/* Bon onder een coachantwoord (M6j): zelfde vorm als de geheugenmelding. */
+.co-data-note { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; }
+.co-data-note small { color: var(--subtle); font-size: inherit; }
+.co-data-note.is-undone svg { color: var(--subtle); }
 @container (max-width: 520px) { .co-sec-b { padding-left: 0; } }
 /* ═══ Instellingen-tab (M8): drempels en zones in de moderne opzet ═══
    Paginaopbouw (kop, kerncijfers, grid, rail, rijen) leent de .pl-klassen van

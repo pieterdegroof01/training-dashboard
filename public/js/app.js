@@ -2984,7 +2984,9 @@ function renderCoachChat() {
       html += '<div class="co-msg me">' + q + _plEsc(m.content).replace(/\n/g, '<br>') + '</div>';
     } else {
       html += '<div class="co-msg co">' + _coParas(m.content) + '</div>';
+      html += _coDataNoteHtml(m);
       if (m.proposal) html += _coProposalHtml(m);
+      if (m.settings_proposal) html += _coSettingsProposalHtml(m);
       html += _coMemNoteHtml(m);
     }
   }
@@ -3045,8 +3047,14 @@ async function sendCoachMessage(ev, preset) {
     if (r.conversation) { _coChat.conversation = r.conversation; _coChat.fresh = false; _coChat.archive = null; }
     const coachMsg = (r.messages || []).find(m => m.role === 'assistant');
     if (coachMsg) rememberFromCoachMessage(coachMsg.id);
+    if (coachMsg?.data_log?.length) _coRefreshAfterData();
   } catch (e) {
     _coChat.messages = _coChat.messages.filter(m => m !== optimistic);
+    // Was er al iets vastgelegd, dan staat de bon toch in het gesprek.
+    if (Array.isArray(e.body?.messages) && e.body.messages.length) {
+      _coChat.messages = _coChat.messages.concat({ ...optimistic, id: 'tmp-' + Date.now() }, e.body.messages);
+      _coRefreshAfterData();
+    }
     // Het bericht kan al in een (nieuw) gesprek staan: daar blijven bij opnieuw proberen.
     if (e.body?.conversation) { _coChat.conversation = e.body.conversation; _coChat.fresh = false; _coChat.archive = null; }
     _coChat.error = e.message;
@@ -3057,6 +3065,91 @@ async function sendCoachMessage(ev, preset) {
     renderCoachChat();
     input.focus();
   }
+}
+
+// ── Gegevens uit het gesprek (M6j) ──────────────────────────────────────────
+// Metingen (gewicht, slaap, voedingsregel) legt de coach direct vast; onder het
+// antwoord staat een bon met Ongedaan maken. Instellingen en doelen komen als
+// kaart met Toepassen of Niet doen. Teksten en oude waarden maakt de server.
+// Andere tabs lezen S.data en de engine-staat: na een wijziging opnieuw laden.
+function _coRefreshAfterData() {
+  Promise.allSettled([loadUserData(), loadFullState()]);
+}
+
+function _coDataNoteHtml(m) {
+  const log = Array.isArray(m.data_log) ? m.data_log : [];
+  if (!log.length) return '';
+  const err = _coChat.dataErr && _coChat.dataErr.id === m.id
+    ? '<small class="co-err" role="alert">' + _plEsc(_coChat.dataErr.text) + '</small>' : '';
+  return log.map(e => {
+    const busy = _coChat.dataBusy === m.id + ':' + e.id;
+    const done = e.status === 'ongedaan';
+    const was = !done && e.was ? ' <small>(was ' + _plEsc(e.was) + ')</small>' : '';
+    const btn = done ? '' : '<button type="button" class="pf-btn-text"' + (busy ? ' disabled' : '') +
+      ' onclick="undoCoachData(' + m.id + ',\'' + e.id + '\')" aria-label="Ongedaan maken: ' + _plEsc(e.tekst) + '">' + (busy ? 'Bezig…' : 'Ongedaan maken') + '</button>';
+    return '<div class="co-mem-note co-data-note' + (done ? ' is-undone' : '') + '">' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      (done ? '<path d="M9 14l-4-4 4-4M5 10h9a5 5 0 0 1 0 10h-2"/>' : '<path d="M20 6L9 17l-5-5"/>') + '</svg>' +
+      '<span><b>' + (done ? 'Ongedaan gemaakt:' : 'Vastgelegd:') + '</b> ' + _plEsc(e.tekst) + was + '</span>' + btn + '</div>';
+  }).join('') + err;
+}
+
+async function undoCoachData(id, entry) {
+  if (_coChat.dataBusy) return;
+  _coChat.dataBusy = id + ':' + entry; _coChat.dataErr = null;
+  renderCoachChat();
+  try {
+    const r = await api('/api/coach/data/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry }) });
+    if (r.message) _coChat.messages = _coChat.messages.map(m => (m.id === id ? r.message : m));
+    _coRefreshAfterData();
+  } catch (e) {
+    _coChat.dataErr = { id, text: e.message };
+  } finally {
+    _coChat.dataBusy = null;
+  }
+  renderCoachChat();
+}
+
+function _coSettingsProposalHtml(m) {
+  const p = m.settings_proposal;
+  const n = p.wijzigingen.length;
+  const rows = p.wijzigingen.map(w =>
+    '<div class="co-adj co-adj--field"><span class="co-adj-f">' + _plEsc(w.label) + '</span><div>' + (w.oud == null ? '<span class="co-adj-new">Nog niet ingesteld</span>' : '<s>' + _plEsc(w.van) + '</s>') + '<br>' + _plEsc(w.naar) +
+    (w.reden ? '<small>' + _plEsc(w.reden) + '</small>' : '') + '</div></div>').join('');
+  const busy = _coChat.deciding === 's' + m.id;
+  const err = _coChat.propErr && _coChat.propErr.id === 's' + m.id
+    ? '<small class="co-err" role="alert">' + _plEsc(_coChat.propErr.text) + '</small>' : '';
+  let foot;
+  if (p.status === 'open') {
+    foot = '<div class="co-prop-acts">' +
+      '<button type="button" class="pf-btn-soft pf-btn-soft--primary"' + (busy ? ' disabled' : '') + ' onclick="decideCoachSettings(' + m.id + ',\'toepassen\')">' + (busy ? 'Bezig…' : 'Toepassen') + '</button>' +
+      '<button type="button" class="pf-btn-soft"' + (busy ? ' disabled' : '') + ' onclick="decideCoachSettings(' + m.id + ',\'afwijzen\')">Niet doen</button></div>' +
+      '<small>De engine rekent daarna met de nieuwe waarden. Je kunt het altijd terugzetten in Instellingen.</small>' + err;
+  } else if (p.status === 'toegepast') {
+    foot = '<div class="co-prop-acts"><span class="pf-chip pf-chip--sm pf-chip--ok">Toegepast</span>' +
+      '<button type="button" class="pf-btn-text"' + (busy ? ' disabled' : '') + ' onclick="decideCoachSettings(' + m.id + ',\'ongedaan\')">Ongedaan maken</button></div>' + err;
+  } else {
+    foot = '<span class="pf-chip pf-chip--sm">' + (p.status === 'teruggedraaid' ? 'Ongedaan gemaakt' : 'Niet gedaan') + '</span>';
+  }
+  return '<div class="co-prop' + (p.status !== 'open' ? ' is-closed' : '') + '">' +
+    '<div class="co-prop-h"><b>Voorstel voor je gegevens</b><span class="pf-chip pf-chip--sm pf-chip--info">' + n + (n === 1 ? ' wijziging' : ' wijzigingen') + '</span></div>' +
+    '<p class="co-prop-s">' + _plEsc(p.samenvatting) + '</p>' + rows + foot + '</div>';
+}
+
+async function decideCoachSettings(id, besluit) {
+  if (_coChat.deciding) return;
+  _coChat.deciding = 's' + id; _coChat.propErr = null;
+  renderCoachChat();
+  try {
+    const r = await api('/api/coach/settings-proposal/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ besluit }) });
+    if (r.message) _coChat.messages = _coChat.messages.map(m => (m.id === id ? r.message : m));
+    if (besluit !== 'afwijzen') _coRefreshAfterData();
+  } catch (e) {
+    _coChat.propErr = { id: 's' + id, text: e.message };
+  } finally {
+    _coChat.deciding = null;
+  }
+  renderCoachChat();
 }
 
 // ── Geheugen van de coach (M6i) ─────────────────────────────────────────────

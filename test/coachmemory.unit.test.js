@@ -20,6 +20,7 @@ async function freshDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     ${db.COACH_CONVERSATIONS_SQL}
+    ${db.COACH_DATA_SQL}
     ${db.COACH_MEMORY_SQL}
   `);
   const { Pool } = mem.adapters.createPg();

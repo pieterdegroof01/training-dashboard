@@ -53,6 +53,14 @@ const COACH_MEMORY_SQL = `
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS memory_notes JSONB;
 `;
 
+// Gegevens uit het gesprek (M6j): data_log = bon van wat de coach direct
+// vastlegde (gewicht, slaap, voedingsregel) met de oude waarde voor Ongedaan
+// maken; settings_proposal = bevestigingskaart voor instellingen en doelen.
+const COACH_DATA_SQL = `
+    ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS data_log JSONB;
+    ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS settings_proposal JSONB;
+`;
+
 async function initSchema() {
   if (!pool) {
     console.warn('DB: geen DATABASE_URL geconfigureerd — schema-initialisatie overgeslagen');
@@ -389,6 +397,7 @@ async function initSchema() {
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS tool_trace JSONB;
 ${COACH_CONVERSATIONS_SQL}
 ${COACH_MEMORY_SQL}
+${COACH_DATA_SQL}
   `);
 }
 
@@ -557,6 +566,23 @@ async function upsertWeight(userId, date, kg, source = 'manual') {
 
 async function deleteWeight(userId, date) {
   await query('DELETE FROM weights WHERE user_id=$1 AND date=$2', [userId, date]);
+}
+
+// Gewicht van één dag, of null (M6j: oude waarde op de bon).
+async function getWeightOn(userId, date) {
+  const { rows } = await query('SELECT weight_kg, source FROM weights WHERE user_id = $1 AND date = $2', [userId, date]);
+  return rows[0] && rows[0].weight_kg !== null ? { kg: Number(rows[0].weight_kg), source: rows[0].source || null } : null;
+}
+
+// Slaap van één nacht (datum = ochtend), of null.
+async function getSleepOn(userId, date) {
+  const { rows } = await query('SELECT hours, quality, source FROM sleep WHERE user_id = $1 AND date = $2', [userId, date]);
+  if (!rows[0] || rows[0].hours === null) return null;
+  return { hours: Number(rows[0].hours), quality: rows[0].quality !== null ? Number(rows[0].quality) : null, source: rows[0].source || null };
+}
+
+async function deleteSleep(userId, date) {
+  await query('DELETE FROM sleep WHERE user_id = $1 AND date = $2', [userId, date]);
 }
 
 let _defaultUser = null;
@@ -1388,11 +1414,13 @@ function mapCoachMessage(r) {
     proposal: r.proposal || null,
     quote: r.quote || null,
     memory_notes: r.memory_notes ?? null,
+    data_log: r.data_log ?? null,
+    settings_proposal: r.settings_proposal ?? null,
     ...(r.tool_trace !== undefined ? { tool_trace: r.tool_trace || null } : {}),
     created_at: r.created_at,
   };
 }
-const COACH_MSG_COLS = 'id, role, content, conversation_id, activity_id, activity_label, proposal, quote, memory_notes, created_at';
+const COACH_MSG_COLS = 'id, role, content, conversation_id, activity_id, activity_label, proposal, quote, memory_notes, data_log, settings_proposal, created_at';
 
 // De laatste `limit` berichten, oudste eerst. Met conversationId alleen dat
 // gesprek (M6h); zonder alle berichten van de gebruiker.
@@ -1412,9 +1440,10 @@ async function getCoachMessages(userId, { conversationId = null, limit = 60, wit
 // Slaat een bericht op en zet laatst actief van zijn gesprek op nu.
 async function insertCoachMessage(userId, m) {
   const { rows } = await query(
-    `INSERT INTO coach_messages (user_id, conversation_id, role, content, activity_id, activity_label, proposal, quote, tool_trace)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${COACH_MSG_COLS}`,
-    [userId, m.conversation_id ?? null, m.role, m.content, m.activity_id ?? null, m.activity_label ?? null, m.proposal ? JSON.stringify(m.proposal) : null, m.quote ? JSON.stringify(m.quote) : null, m.tool_trace ? JSON.stringify(m.tool_trace) : null]
+    `INSERT INTO coach_messages (user_id, conversation_id, role, content, activity_id, activity_label, proposal, quote, tool_trace, data_log, settings_proposal)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ${COACH_MSG_COLS}`,
+    [userId, m.conversation_id ?? null, m.role, m.content, m.activity_id ?? null, m.activity_label ?? null, m.proposal ? JSON.stringify(m.proposal) : null, m.quote ? JSON.stringify(m.quote) : null, m.tool_trace ? JSON.stringify(m.tool_trace) : null,
+     m.data_log && m.data_log.length ? JSON.stringify(m.data_log) : null, m.settings_proposal ? JSON.stringify(m.settings_proposal) : null]
   );
   if (m.conversation_id != null) {
     await query('UPDATE coach_conversations SET last_active_at = now() WHERE user_id = $1 AND id = $2', [userId, m.conversation_id]);
@@ -1506,6 +1535,26 @@ async function updateCoachProposal(userId, id, expectedStatus, proposal) {
   const { rows } = await query(
     `UPDATE coach_messages SET proposal = $4::jsonb
       WHERE user_id = $1 AND id = $2 AND proposal IS NOT NULL AND proposal->>'status' = $3
+      RETURNING ${COACH_MSG_COLS}`,
+    [userId, id, expectedStatus, JSON.stringify(proposal)]
+  );
+  return rows[0] ? mapCoachMessage(rows[0]) : null;
+}
+
+// Bon van een coachbericht vervangen (M6j, Ongedaan maken).
+async function updateCoachDataLog(userId, id, dataLog) {
+  const { rows } = await query(
+    `UPDATE coach_messages SET data_log = $3::jsonb WHERE user_id = $1 AND id = $2 RETURNING ${COACH_MSG_COLS}`,
+    [userId, id, JSON.stringify(dataLog)]
+  );
+  return rows[0] ? mapCoachMessage(rows[0]) : null;
+}
+
+// Gegevensvoorstel vervangen, alleen als de status nog expectedStatus is.
+async function updateCoachSettingsProposal(userId, id, expectedStatus, proposal) {
+  const { rows } = await query(
+    `UPDATE coach_messages SET settings_proposal = $4::jsonb
+      WHERE user_id = $1 AND id = $2 AND settings_proposal IS NOT NULL AND settings_proposal->>'status' = $3
       RETURNING ${COACH_MSG_COLS}`,
     [userId, id, expectedStatus, JSON.stringify(proposal)]
   );
@@ -1644,7 +1693,8 @@ module.exports = {
   pool, query, initSchema,
   getUser, saveUserFields,
   getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks,
-  getWeights, upsertWeight, deleteWeight,
+  getWeights, upsertWeight, deleteWeight, getWeightOn, getSleepOn, deleteSleep,
+  updateCoachDataLog, updateCoachSettingsProposal, COACH_DATA_SQL,
   getDefaultUser, getSleep, getNutrition, getHevyWorkouts, getWeightMap,
   upsertNutrition, deleteNutrition, upsertSleep, upsertHevyWorkout,
   getNutritionHistory, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry,
