@@ -1145,7 +1145,7 @@
       "leeg": [
         {
           "soort": "canon",
-          "gedrag": "Per profiel en fase een vaste lijst. Het profiel drempel en constant krijgt VO2max in de piek; de canon zegt elders racetempo (de TT-tegenspraak, gaat mee in CAN04).",
+          "gedrag": "Per profiel en fase een vaste lijst. Drempel en constant krijgt in de piek racetempo en als tweede sessie VO2max in 30/15 (besluit Pieter, 18 december 2026); het bewijs daarvoor wordt in CAN04 als regel vastgelegd.",
           "canon_sectie": "Specificiteit per eventtype",
           "engine": [
             "engine.EVENT_PROFILES"
@@ -1427,10 +1427,10 @@
       "leeg": [
         {
           "soort": "canon",
-          "gedrag": "Alleen vlaggen op het profiel; de planner bouwt er geen eigen sessies of weekindeling mee.",
+          "gedrag": "In build en piek klimblokken op 60 tot 70 rpm, een tweede dag van 75 procent naast de lange rit, heuvelwerk en per fase oplopende afdaalminuten. Alle getallen zijn schattingen uit de coachingpraktijk. Een meerdaagse heeft geen eigen weekopbouw of herstel.",
           "canon_sectie": "Specificiteit per eventtype",
           "engine": [
-            "engine.deriveEventProfile"
+            "engine.eventWorkForWeek"
           ]
         }
       ]
@@ -4212,7 +4212,7 @@
     {
       "as": "doeltype",
       "waarde": "event_zonder_profiel",
-      "gedrag_nu": "Een event zonder profielvelden wordt behandeld als een vlakke tijdrit rond de drempel, ook als het een loopevent is.",
+      "gedrag_nu": "Een fietsdoel zonder profielvelden krijgt het tijdritplan van drempel en constant.",
       "engine": [
         "engine.deriveEventProfile"
       ],
@@ -4268,7 +4268,7 @@
     {
       "as": "doeltype",
       "waarde": "meerdaags",
-      "gedrag_nu": "Het veld days zet alleen de vlag back_to_back.",
+      "gedrag_nu": "Het veld days zet de vlag back_to_back; die geeft een tweede lange dag, geen eigen profiel of herstel tussen de dagen.",
       "engine": [
         "engine.deriveEventProfile"
       ],

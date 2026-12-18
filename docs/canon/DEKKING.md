@@ -283,7 +283,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Populatie: Duursporters in build en piek, per eventprofiel. Ingreep: Sessies op het inspanningspatroon en de intensiteit van het event. Vergelijking: Algemene drempel- en VO2max-sessies. Uitkomst: Prestatie op het event.
 - Cellen: discipline: fiets, loop; doeltype: short_steady, threshold_steady, variable, long_steady, run_short, run_threshold, run_long. Onderscheid: doeltype, niveau, urenbudget. Modifiers: trainingsleeftijd.
 - Beslissingen nu: B-EVT-08.
-- Leeg, terugval canon: Per profiel en fase een vaste lijst. Het profiel drempel en constant krijgt VO2max in de piek; de canon zegt elders racetempo (de TT-tegenspraak, gaat mee in CAN04). Bron: canon "Specificiteit per eventtype", engine.EVENT_PROFILES.
+- Leeg, terugval canon: Per profiel en fase een vaste lijst. Drempel en constant krijgt in de piek racetempo en als tweede sessie VO2max in 30/15 (besluit Pieter, 18 december 2026); het bewijs daarvoor wordt in CAN04 als regel vastgelegd. Bron: canon "Specificiteit per eventtype", engine.EVENT_PROFILES.
 
 **V-EVT-05** Hoe verschuift de intensiteitsverdeling per eventprofiel?
 
@@ -327,7 +327,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Populatie: Duursporters met een meerdaags of bergachtig doel. Ingreep: Opeenvolgende lange dagen, klimblokken, excentrische gewenning. Vergelijking: Voorbereiding als voor een eendaags vlak event. Uitkomst: Prestatie en herstel tussen de dagen, spierschade.
 - Cellen: discipline: fiets, loop; doeltype: short_steady, threshold_steady, variable, long_steady, run_short, run_threshold, run_long. Onderscheid: doeltype, discipline. Modifiers: blessurehistorie, omgeving.
 - Beslissingen nu: B-EVT-16.
-- Leeg, terugval canon: Alleen vlaggen op het profiel; de planner bouwt er geen eigen sessies of weekindeling mee. Bron: canon "Specificiteit per eventtype", engine.deriveEventProfile.
+- Leeg, terugval canon: In build en piek klimblokken op 60 tot 70 rpm, een tweede dag van 75 procent naast de lange rit, heuvelwerk en per fase oplopende afdaalminuten. Alle getallen zijn schattingen uit de coachingpraktijk. Een meerdaagse heeft geen eigen weekopbouw of herstel. Bron: canon "Specificiteit per eventtype", engine.eventWorkForWeek.
 
 ### BEL Belasting: TSS, CTL/ATL/TSB, ACWR
 
@@ -948,13 +948,13 @@ Atleetsituaties die geen eigen waarde op een as hebben en dus stil op een andere
 
 | As | Ontbrekende waarde | Wat er nu gebeurt | Vraag |
 |---|---|---|---|
-| doeltype | event_zonder_profiel | Een event zonder profielvelden wordt behandeld als een vlakke tijdrit rond de drempel, ook als het een loopevent is. | V-EVT-03 |
+| doeltype | event_zonder_profiel | Een fietsdoel zonder profielvelden krijgt het tijdritplan van drempel en constant. | V-EVT-03 |
 | doeltype | fiets_constant_90_tot_180_min | Valt onder drempel en constant, hoewel de inspanning onder de drempel ligt. | V-EVT-03 |
 | doeltype | kracht_als_hoofddoel | De planner heeft een sessietabel voor kracht dominant, maar geen doelkeuze die daar uitkomt. | V-PER-17 |
 | doeltype | spieropbouw | Bestaat niet; een atleet die massa wil opbouwen krijgt de gewone verdeling. | V-KRA-03 |
 | doeltype | loopdoel_zonder_event | base, ftp, vo2max, fatloss en maintenance zijn fietsdoelen; een loper zonder wedstrijd kan lopen niet als hoofddiscipline kiezen. | V-PER-17 |
 | doeltype | multisport | Duatlon en triatlon bestaan niet; een event heeft één sport. Zwemmen telt 65 TSS per uur. | V-BEL-04 |
-| doeltype | meerdaags | Het veld days zet alleen de vlag back_to_back. | V-EVT-10 |
+| doeltype | meerdaags | Het veld days zet de vlag back_to_back; die geeft een tweede lange dag, geen eigen profiel of herstel tussen de dagen. | V-EVT-10 |
 | doeltype | ultralang_boven_6_uur | Valt onder lang, met dezelfde sessies als een event van 3 uur. | V-EVT-06 |
 | discipline | zwemmen | Alleen een vaste belasting van 65 per uur; geen zones, geen planning. | V-BEL-04 |
 | discipline | wandelen_en_overig | Vaste belasting per uur (20 tot 40); telt mee in de duurreeks. | V-BEL-04 |
@@ -1011,7 +1011,7 @@ Voorgestelde extra modifierfactoren, nog niet in assen.json:
 | B-EVT-03 | Minimale afstand tussen A-doelen. | 12 weken, alleen een waarschuwing | coachingpraktijk: "Meerdere doelen: A-, B- en C-prioriteit" | niets | V-EVT-02 |
 | B-EVT-04 | Grenzen waarmee het eventprofiel wordt afgeleid. | fiets korter dan 8 min kort; langer dan 180 min of vanaf 2000 hoogtemeters lang; lopen tot 60 min kort, tot 150 min drempel, daarboven lang | eigen_keuze: "Specificiteit per eventtype" | discipline | V-EVT-03 |
 | B-EVT-05 | Een constant fietsdoel van 90 tot 180 minuten heeft geen eigen profiel. | valt onder drempel en constant | geen: "Specificiteit per eventtype" | niets | V-EVT-03 |
-| B-EVT-06 | Een event zonder profielvelden. | geen profiel: gedrag van een vlakke tijdrit rond de drempel; bij lopen met een deels gevuld profiel halve marathon | geen: "Specificiteit per eventtype" | niets | V-EVT-03 |
+| B-EVT-06 | Een event zonder profielvelden. | geen afgeleid profiel; een fietsdoel krijgt het tijdritplan van drempel en constant; bij lopen met een deels gevuld profiel halve marathon | geen: "Specificiteit per eventtype" | niets | V-EVT-03 |
 | B-EVT-07 | Het eventprofiel geldt alleen bij doeltype event en alleen voor het anker-A-doel. | B- en C-doelen en expliciete modi (ftp, vo2max) negeren het profiel | eigen_keuze | doeltype | V-EVT-03 |
 | B-EVT-08 | Harde sessies per eventprofiel en fase. | zeven profielen, per fase een geordende lijst sessiesleutels | canon: "Specificiteit per eventtype" | doeltype | V-EVT-04 |
 | B-EVT-09 | Verschuiving van de verdeling per eventprofiel. | kort en wisselend +5 hoog; lang +5 midden en 5 minder hoog; marathon +3 laag | eigen_keuze: "Specificiteit per eventtype" | doeltype | V-EVT-05 |
@@ -1021,7 +1021,7 @@ Voorgestelde extra modifierfactoren, nog niet in assen.json:
 | B-EVT-13 | Opbouw van de fietssessies. | vaste werk- en hersteltijden per sessietype (bijvoorbeeld drempel 12 om 5 minuten, VO2max 4 om 4); het aantal herhalingen volgt uit TSS en duur | eigen_keuze | niets | V-EVT-08 |
 | B-EVT-14 | Opbouw van de loopsessies. | vaste werk- en hersteltijden per sessietype (bijvoorbeeld drempel 10 om 2 minuten, VO2max 4 om 3) | eigen_keuze | niets | V-EVT-08 |
 | B-EVT-15 | Belasting die een wedstrijddag van het weekbudget vrijhoudt. | 70 TSS, ongeacht eventduur | eigen_keuze | niets | V-EVT-09 |
-| B-EVT-16 | Meerdaagse doelen, klimwerk, afdalen en technisch terrein. | alleen vlaggen op het profiel (back_to_back vanaf 2 dagen, climbing vanaf 1000 hoogtemeters, hills vanaf 300); geen eigen periodisering | eigen_keuze: "Specificiteit per eventtype" | niets | V-EVT-10 |
+| B-EVT-16 | Meerdaagse doelen, klimwerk, afdalen en technisch terrein. | vlaggen back_to_back vanaf 2 dagen, climbing vanaf 1000 hoogtemeters, hills vanaf 300; in build en piek klimblokken op 60 tot 70 rpm, een tweede dag van 75 procent van de lange rit, heuvelwerk, en afdalen 5, 10 en 15 minuten per fase | coachingpraktijk: "Specificiteit per eventtype" | niets | V-EVT-10 |
 | B-BEL-01 | Tijdconstanten van het belastingsmodel. | CTL 42 dagen, ATL 7 dagen, exponentieel gewogen | canon: "Het Fitness-Vermoeidheidsmodel" | niets | V-BEL-01 |
 | B-BEL-02 | Belasting van een rit. | IF-kwadraat maal uren maal 100, begrensd op 400 per activiteit | canon: "Training Stress Score en FTP" | niets | V-BEL-02 |
 | B-BEL-03 | Volgorde van belastingsbronnen. | gemeten vermogen, dan hartslag tegen LTHR, dan suffer score, dan 50 per uur | eigen_keuze: "Training Stress Score en FTP" | meetmiddelen | V-BEL-03, M-MTM-01 |

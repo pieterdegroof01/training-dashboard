@@ -40,9 +40,14 @@ const WEEK = [
 describe('EP4 regressie: zonder event_profile', () => {
   test('648 echte weken (fiets-, loop- en blokdoel, drie slotsjablonen) bit-gelijk aan de planner vóór EP4', () => {
     // Hash vastgelegd op staging 59a6621, vóór de EP4-wijziging in planner.js.
+    // Bewust bijgewerkt 2026-12-18 (TT-piek, besluit Pieter): een fietsdoel
+    // zonder profiel krijgt het tijdritplan, dus in de piek racetempo in
+    // plaats van VO2max. Precies 24 van de 648 weken wijzigen, allemaal
+    // fiets-A-doel, piekfase, geen herstelweek: vo2max -> race_pace, de rest
+    // van de week en alle loop- en krachtsessies bit-gelijk (besluitlog).
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), '5e986e8288e59a4763b151e7980425c82d290de80ff572e6223387f1927d60be');
+    assert.equal(sha(out), 'b9970a2d8a912194eeee5dc79b1b55249c8ea2c56956bd7c948f260e4ae07e5e');
   });
 
   test('tijdrit-profiel (drempel en constant) plant exact hetzelfde als geen profiel', () => {
@@ -241,5 +246,53 @@ describe('EP4 lopen', () => {
     const long = res.prescriptions.find(p => p.rationale === 'lange duurloop');
     assert.ok(long.target_duration_min < 135, `duur ${long.target_duration_min}`);
     assert.ok(res.prescriptions.some(p => p.session_type === 'tempo_blocks'), 'kwaliteitsloop krijgt de vrijgekomen minuten');
+  });
+});
+
+describe('TT-piek: racetempo plus VO2max 30/15 (besluit Pieter 2026-12-18)', () => {
+  // Canon "Specificiteit per eventtype" en "Periodisering: fasen, mesocycli
+  // en de 3:1 structuur". Genoeg budget voor twee harde dagen, geen kracht.
+  const peakWeek = (ep, extra = {}) => solveWeek(meso(ep, { phase: 'peak', endurance_tss_target: 900, strength_sessions: 0, ...extra }),
+    WEEK, state(), {}, planParams(), NOW_MS);
+  const hitTypes = res => bike(res).map(p => p.session_type).filter(t => t === 'race_pace' || t === 'vo2max_30_15' || t === 'vo2max');
+
+  test('tijdritprofiel: eerste harde dag racetempo op tijdritvermogen, tweede VO2max 30/15', () => {
+    const ep = profile({ preset: 'time_trial', duration_min: 40 }, 'peak');
+    assert.deepEqual(ep.hit_types, ['race_pace', 'vo2max_30_15']);
+    const res = peakWeek(ep);
+    assert.deepEqual(hitTypes(res), ['race_pace', 'vo2max_30_15']);
+    const rp = bike(res, 'race_pace')[0].blocks.find(b => b.type === 'work');
+    assert.equal(rp.zone, 'Z4');
+    assert.deepEqual([rp.wattMin, rp.wattMax], zoneWatts(250).Z4);
+    assert.ok(rp.herhalingen * rp.duration >= 16, 'minstens 2x8 min op racetempo');
+    const v = bike(res, 'vo2max_30_15')[0].blocks.find(b => b.type === 'work');
+    assert.equal(v.zone, 'Z5');
+    assert.deepEqual([v.wattMin, v.wattMax], zoneWatts(250).Z5);
+    assert.match(v.structuur, /30 s hard \/ 15 s/);
+  });
+
+  test('doel zonder profiel plant dezelfde piekweek als het tijdritprofiel', () => {
+    const ep = profile({ preset: 'time_trial', duration_min: 40 }, 'peak');
+    assert.deepEqual(peakWeek(null), peakWeek(ep));
+  });
+
+  test('dagplafond Z4 op de tweede harde dag: geen VO2max, wel racetempo', () => {
+    const ep = profile({ preset: 'time_trial', duration_min: 40 }, 'peak');
+    const first = peakWeek(ep);
+    const second = bike(first, 'vo2max_30_15')[0].prescribed_date;
+    const res = peakWeek(ep, { event_days: { [second]: { maxZone: 4, reason: 'test', blocked: false } } });
+    assert.ok(!hitTypes(res).includes('vo2max_30_15'));
+    assert.equal(hitTypes(res)[0], 'race_pace');
+  });
+
+  test('klein budget: één harde sessie, en dat is racetempo', () => {
+    const res = peakWeek(null, { endurance_tss_target: 250 });
+    assert.deepEqual(hitTypes(res), ['race_pace']);
+  });
+
+  test('buildweek zonder profiel blijft drempel', () => {
+    const res = solveWeek(meso(null, { phase: 'build', endurance_tss_target: 900, strength_sessions: 0 }), WEEK, state(), {}, planParams(), NOW_MS);
+    assert.ok(bike(res, 'threshold').length >= 1);
+    assert.equal(hitTypes(res).length, 0);
   });
 });

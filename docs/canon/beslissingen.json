@@ -1,5 +1,5 @@
 {
-  "toelichting": "Inventaris van de beslissingen die engine.js en planner.js nu nemen: constanten en vertakkingen met een trainingswetenschappelijke lading. Stand: staging 6db0be2, 18 december 2026. Elke beslissing wijst naar de vraag of vragen in dekkingsmatrix.json die hem moeten onderbouwen. onderbouwing: canon (oude canontekst), literatuur_in_code (bron alleen in commentaar), coachingpraktijk, afleiding, eigen_keuze of geen. varieert_nu_op: de assen en modifierfactoren waarop de code nu vertakt. Een domein dat wordt omgezet werkt deze lijst bij en vervangt de verwijzing door regel-ID’s.",
+  "toelichting": "Inventaris van de beslissingen die engine.js en planner.js nu nemen: constanten en vertakkingen met een trainingswetenschappelijke lading. Stand: staging 7158757, 18 december 2026. Elke beslissing wijst naar de vraag of vragen in dekkingsmatrix.json die hem moeten onderbouwen. onderbouwing: canon (oude canontekst), literatuur_in_code (bron alleen in commentaar), coachingpraktijk, afleiding, eigen_keuze of geen. varieert_nu_op: de assen en modifierfactoren waarop de code nu vertakt. Een domein dat wordt omgezet werkt deze lijst bij en vervangt de verwijzing door regel-ID’s.",
   "beslissingen": [
     {
       "id": "B-PER-01",
@@ -607,9 +607,10 @@
       "id": "B-EVT-06",
       "domein": "EVT",
       "beslissing": "Een event zonder profielvelden.",
-      "waarde_nu": "geen profiel: gedrag van een vlakke tijdrit rond de drempel; bij lopen met een deels gevuld profiel halve marathon",
+      "waarde_nu": "geen afgeleid profiel; een fietsdoel krijgt het tijdritplan van drempel en constant; bij lopen met een deels gevuld profiel halve marathon",
       "engine": [
-        "engine.deriveEventProfile"
+        "engine.deriveEventProfile",
+        "planner.solveWeek"
       ],
       "onderbouwing": "geen",
       "canon_sectie": "Specificiteit per eventtype",
@@ -775,12 +776,15 @@
       "id": "B-EVT-16",
       "domein": "EVT",
       "beslissing": "Meerdaagse doelen, klimwerk, afdalen en technisch terrein.",
-      "waarde_nu": "alleen vlaggen op het profiel (back_to_back vanaf 2 dagen, climbing vanaf 1000 hoogtemeters, hills vanaf 300); geen eigen periodisering",
+      "waarde_nu": "vlaggen back_to_back vanaf 2 dagen, climbing vanaf 1000 hoogtemeters, hills vanaf 300; in build en piek klimblokken op 60 tot 70 rpm, een tweede dag van 75 procent van de lange rit, heuvelwerk, en afdalen 5, 10 en 15 minuten per fase",
       "engine": [
-        "engine.deriveEventProfile",
+        "engine.eventWorkForWeek",
+        "engine.CLIMB_BLOCK_CADENCE_RPM",
+        "engine.BACK_TO_BACK_SECOND_DAY_FRACTION",
+        "engine.DOWNHILL_MIN_BY_PHASE",
         "engine.EVENT_PROFILE_BOUNDS"
       ],
-      "onderbouwing": "eigen_keuze",
+      "onderbouwing": "coachingpraktijk",
       "canon_sectie": "Specificiteit per eventtype",
       "varieert_nu_op": [],
       "vragen": [

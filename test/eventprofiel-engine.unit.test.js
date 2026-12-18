@@ -126,7 +126,7 @@ describe('deriveEventProfile: lopen (duur bepaalt)', () => {
 });
 
 describe('computeMacrocycle met eventprofiel', () => {
-  test('drempel constant: verdeling en harde sessie gelijk aan het oude gedrag', () => {
+  test('drempel constant: verdeling gelijk aan het oude gedrag, piek racetempo plus 30/15', () => {
     const tt = macro({ preset: 'time_trial', duration_min: 40 });
     const old = macro({});
     tt.rows.forEach((r, i) => {
@@ -134,7 +134,9 @@ describe('computeMacrocycle met eventprofiel', () => {
       assert.strictEqual(r.endurance_tss_target, old.rows[i].endurance_tss_target);
     });
     assert.deepStrictEqual(phaseRow(tt, 'build').event_profile.hit_types, ['threshold']);
-    assert.deepStrictEqual(phaseRow(tt, 'peak').event_profile.hit_types, ['vo2max']);
+    // Besluit Pieter 2026-12-18 (was ['vo2max']): eerst racetempo, dan VO2max 30/15.
+    assert.deepStrictEqual(phaseRow(tt, 'peak').event_profile.hit_types, ['race_pace', 'vo2max_30_15']);
+    assert.deepStrictEqual(EVENT_PROFILES.threshold_steady.hit.race_week, ['race_pace']);
     assert.strictEqual(phaseRow(tt, 'build').event_profile.long_session.share_of_week, 0.35);
     assert.strictEqual(phaseRow(tt, 'build').event_profile.strength, null);
   });

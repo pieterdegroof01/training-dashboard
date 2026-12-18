@@ -80,6 +80,7 @@ async function loadHevy() {
     return;
   }
   renderHevy();
+  vdRenderRecent(); // Hevy kan na Strava binnenkomen: tegel Recent opnieuw opbouwen
   try { renderHevyProgression(); } catch(e) {
     const el = document.getElementById('hevyProgression'); if (el) el.innerHTML = '<div class="alert alert-info">Progressieanalyse niet beschikbaar.</div>';
   }
@@ -604,20 +605,72 @@ function vdRenderGoal(s) {
   document.getElementById('vdGoal').innerHTML = html || '<div class="pl-empty">Geen event of doelgewicht ingesteld.</div>';
 }
 
+// Tegel Recent: bovenaan de laatste activiteit groot (route uit Strava
+// summary_polyline als statische SVG, één kleur, geen kaarttegels), de rest
+// compact eronder. Is de laatste een Hevy-workout, dan staan de laatste rit of
+// loop én de workout groot. Alle cijfers komen uit de feed (Strava-summary plus
+// etl/tssSource van de server, Hevy plus feed uit de engine); hier niets rekenen.
+const VD_ROUTE_W = 160, VD_ROUTE_H = 132;
+function vdRouteSvg(a, col) {
+  const g = window.PFLastActivity && PFLastActivity.routeGeometry(a.map && a.map.summary_polyline, VD_ROUTE_W, VD_ROUTE_H, 12);
+  if (!g) return '';
+  const dot = (p, cls) => '<path class="' + cls + '" d="M' + p[0] + ' ' + p[1] + 'h0"/>';
+  return '<svg class="vd-last-map" viewBox="0 0 ' + VD_ROUTE_W + ' ' + VD_ROUTE_H + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style="color:var(' + col + ')">' +
+    '<path class="vd-route" d="' + g.d + '"/>' + dot(g.start, 'vd-route-dot') + '</svg>';
+}
+function vdStat(v, l) { return '<span class="vd-stat"><b>' + v + '</b><small>' + l + '</small></span>'; }
+function vdLastStrava(it) {
+  const a = it.a, sport = _acSportOf(it), col = AC_SPORT[sport][1];
+  const run = _acIsRun(a), ride = _acIsRide(a);
+  const stats = [vdStat(_acDur(a.moving_time), 'duur')];
+  if (a.distance > 0) stats.push(vdStat(vdNl(a.distance / 1000, 1) + ' km', 'afstand'));
+  if (run && a.distance > 0 && a.moving_time) {
+    const sec = a.moving_time / (a.distance / 1000);
+    stats.push(vdStat(Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0') + ' /km', 'tempo'));
+  }
+  if (ride && a.device_watts && a.weighted_average_watts) stats.push(vdStat(Math.round(a.weighted_average_watts) + ' W', 'NP'));
+  if (a.has_heartrate !== false && a.average_heartrate) stats.push(vdStat(Math.round(a.average_heartrate) + ' bpm', 'gem. hartslag'));
+  if (a.total_elevation_gain > 0) stats.push(vdStat(vdNl(a.total_elevation_gain) + ' m', 'hoogtemeters'));
+  stats.push(vdStat(a.etl != null ? String(a.etl) : '–', a.tssSource === 'rtss' ? 'rTSS' : 'TSS' + (a.etl != null && AC_SRC[a.tssSource] ? ', ' + AC_SRC[a.tssSource] : '')));
+  const route = vdRouteSvg(a, col);
+  const src = (a.device_name ? _plEsc(a.device_name) + ' via ' : '') + 'Strava';
+  const lbl = ride ? 'Laatste rit' : run ? 'Laatste loop' : 'Laatste activiteit';
+  const href = AC_LINK_TYPES.has(a.type) ? '/activity/' + a.id : null;
+  return vdLastBlock(href, lbl, route, sport, col, a.name || 'Activiteit', vdDayLbl((a.start_date_local || a.start_date || '').slice(0, 10)) + ' · ' + src, stats);
+}
+function vdLastGym(it) {
+  const w = it.w, f = w.feed || {}, col = AC_SPORT.gym[1];
+  const dur = _hevyDurMin(w), n = (w.exercises || []).length, sets = f.workingSets ?? _hevySetCount(w);
+  const stats = [vdStat(dur ? _acDur(dur * 60) : '–', 'duur'), vdStat(n || '–', 'oefeningen'), vdStat(sets || '–', 'werksets'),
+    vdStat(f.tonnage ? Math.round(f.tonnage).toLocaleString('nl-NL') + ' kg' : '–', 'volume')];
+  const href = w.id ? '/workout/' + encodeURIComponent(w.id) : null;
+  return vdLastBlock(href, 'Laatste krachttraining', '', 'gym', col, _acGymName(w), vdDayLbl((w.start_time || '').slice(0, 10)) + ' · Hevy', stats);
+}
+function vdLastBlock(href, lbl, route, sport, col, name, meta, stats) {
+  const tag = href ? 'a' : 'div';
+  const ico = '<span class="vd-last-ico" style="color:var(' + col + ');background:color-mix(in srgb,var(' + col + ') 14%,transparent)">' + PF_SPORT_ICONS[sport] + '</span>';
+  return '<' + tag + ' class="vd-last' + (route ? ' has-route' : '') + '"' + (href ? ' href="' + href + '"' : '') + '>' +
+    (route ? '<span class="vd-last-media">' + route + '</span>' : '') +
+    '<span class="vd-last-b"><span class="vd-last-h">' + (route ? '' : ico) + '<span><span class="vd-last-l">' + lbl + '</span><b>' + _plEsc(name) + '</b><small>' + meta + '</small></span></span>' +
+    '<span class="vd-stats">' + stats.join('') + '</span></span></' + tag + '>';
+}
+function vdRecentRow(it) {
+  if (it.kind === 'gym') {
+    const w = it.w, dur = _hevyDurMin(w), n = (w.exercises || []).length;
+    return '<a class="pl-fix vd-recent" href="/workout/' + encodeURIComponent(w.id || '') + '"><span class="pl-fix-d">' + PF_SPORT_ICONS.gym + '</span><div><b>' + _plEsc(_acGymName(w)) + '</b><small>' +
+      vdDayLbl((w.start_time || '').slice(0, 10)) + ' · Hevy</small></div><span class="vd-r">' + (dur ? _acDur(dur * 60) : '–') + (n ? '<small>' + n + ' oef.</small>' : '') + '</span></a>';
+  }
+  const a = it.a, km = a.distance > 0 ? vdNl(a.distance / 1000, 1) + ' km' : _acDur(a.moving_time);
+  return '<a class="pl-fix vd-recent" href="/activity/' + a.id + '"><span class="pl-fix-d">' + PF_SPORT_ICONS[_acSportOf(it)] + '</span><div><b>' + _plEsc(a.name || 'Activiteit') + '</b><small>' +
+    vdDayLbl((a.start_date_local || a.start_date || '').slice(0, 10)) + ' · Strava</small></div><span class="vd-r">' + km + (a.distance > 0 ? '<small>' + _acDur(a.moving_time) + '</small>' : '') + '</span></a>';
+}
 function vdRenderRecent() {
   const el = document.getElementById('recentActs');
-  if (!el || typeof _unifiedFeed !== 'function') return;
-  const items = _unifiedFeed().slice(0, 3);
-  el.innerHTML = items.length ? items.map(it => {
-    if (it.kind === 'gym') {
-      const w = it.w, dur = _hevyDurMin(w), n = (w.exercises || []).length;
-      return '<a class="pl-fix vd-recent" href="/workout/' + encodeURIComponent(w.id || '') + '"><span class="pl-fix-d">' + PF_SPORT_ICONS.gym + '</span><div><b>' + _plEsc(_acGymName(w)) + '</b><small>' +
-        vdDayLbl((w.start_time || '').slice(0, 10)) + ' · Hevy</small></div><span class="vd-r">' + (dur ? dur + ' min' : '–') + (n ? '<small>' + n + ' oef.</small>' : '') + '</span></a>';
-    }
-    const a = it.a, km = a.distance > 0 ? vdNl(a.distance / 1000, 1) + ' km' : fmtT(a.moving_time);
-    return '<a class="pl-fix vd-recent" href="/activity/' + a.id + '"><span class="pl-fix-d">' + PF_SPORT_ICONS[_acSportOf(it)] + '</span><div><b>' + _plEsc(a.name || 'Activiteit') + '</b><small>' +
-      vdDayLbl((a.start_date_local || a.start_date || '').slice(0, 10)) + '</small></div><span class="vd-r">' + km + (a.distance > 0 ? '<small>' + fmtT(a.moving_time) + '</small>' : '') + '</span></a>';
-  }).join('') : '<div class="pl-empty">Nog geen activiteiten.</div>';
+  if (!el || typeof _unifiedFeed !== 'function' || !window.PFLastActivity) return;
+  const { featured, compact } = PFLastActivity.pickLatest(_unifiedFeed(), 2);
+  if (!featured.length) { el.innerHTML = '<div class="pl-empty">Nog geen activiteiten.</div>'; return; }
+  el.innerHTML = featured.map(it => it.kind === 'gym' ? vdLastGym(it) : vdLastStrava(it)).join('') +
+    (compact.length ? '<div class="vd-recent-more">' + compact.map(vdRecentRow).join('') + '</div>' : '');
 }
 
 // ── Loggen (sheet): slaap, gewicht, notitie ──
@@ -2245,7 +2298,7 @@ const NU_KOOKBOEK_URL = 'https://kookboek-robin-en-pieter.up.railway.app';
 const NU_PF_MEALS = ['breakfast', 'snack', 'lunch', 'bedtime'];
 const NU_DAY = ['zo','ma','di','wo','do','vr','za'];
 const NU_COL = { kcal: '--chart-speed', protein: '--z4', carbs: '--chart-cad', fat: '--chart-hr' };
-const _nu = { date: null, day: null, overview: null, recent: [], range: 14, sel: null, chartObs: null, sheet: null, searchSeq: 0, stateTimer: null };
+const _nu = { date: null, day: null, overview: null, why: '', recent: [], range: 14, sel: null, chartObs: null, sheet: null, searchSeq: 0, stateTimer: null };
 
 const nuNl = (v, dec = 0) => (v == null || !Number.isFinite(Number(v))) ? '–'
   : Number(v).toLocaleString('nl-NL', { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -2273,7 +2326,7 @@ async function renderNutritionTab() {
 
 async function nuLoadOverview() {
   try { _nu.overview = await api('/api/nutrition/overview'); }
-  catch (e) { console.error('[voeding] overview', e); document.getElementById('nuWhy').innerHTML = '<div class="pf-label">Laatste 7 dagen</div><p>Overzicht kon niet geladen worden.</p>'; return; }
+  catch (e) { console.error('[voeding] overview', e); _nu.why = 'Het overzicht van de laatste 7 dagen kon niet geladen worden.'; nuRenderTitle(); return; }
   const ser = _nu.overview.series;
   if (!_nu.sel || !ser.some(r => r.date === _nu.sel)) _nu.sel = ([...ser].reverse().find(r => r.kcal) || ser[ser.length - 1]).date;
   nuRenderWhy(); nuRenderScore(); nuRenderSel();
@@ -2294,7 +2347,7 @@ async function nuLoadOverview() {
 async function nuLoadDay() {
   const date = nuDateOf();
   try { _nu.day = await api('/api/food-log?date=' + date); }
-  catch (e) { console.error('[voeding] dag', e); document.getElementById('nuMeals').innerHTML = '<p class="pl-empty">De dag kon niet geladen worden: ' + _plEsc(e.message) + '</p>'; return; }
+  catch (e) { console.error('[voeding] dag', e); _nu.dayTitle = 'De dag kon niet geladen worden'; nuRenderTitle(); document.getElementById('nuMeals').innerHTML = '<p class="pl-empty">De dag kon niet geladen worden: ' + _plEsc(e.message) + '</p>'; return; }
   if (date !== nuDateOf()) return;
   nuRenderMeals(); nuRenderKpis(); nuRenderHead();
 }
@@ -2340,13 +2393,17 @@ function nuRenderHead() {
     const open = d.meals.slice(last + 1).find(m => m.key !== 'dinner' && !by(m.key).length);
     title = open ? open.label + ' nog open' + (dinnerPlanned ? ', diner staat klaar' : '') : 'Alles gelogd' + (dinnerPlanned ? ', diner staat klaar' : '');
   }
-  document.getElementById('nuTitle').textContent = title;
-  const list = ms => ms.map((m, i) => (i ? (i === ms.length - 1 ? ' en ' : ', ') : '') + (i ? m.label.toLowerCase() : m.label)).join('');
-  const kb = planned.some(m => by(m.key).some(e => e.status === 'gepland' && e.source === 'kookboek'));
-  const parts = [];
-  if (eaten.length) parts.push(list(eaten) + ' <b>gegeten</b>');
-  if (planned.length) parts.push((parts.length ? list(planned).toLowerCase() : list(planned)) + ' <b>gepland</b>' + (kb ? ' uit je kookboek' : ''));
-  document.getElementById('nuSub').innerHTML = parts.length ? parts.join(', ') : 'Zoek een product of kies er een uit Recent.';
+  _nu.dayTitle = title;
+  nuRenderTitle();
+}
+
+// Oordeelkop (G5): zwaar de stand van de dag, licht het 7-dagenoordeel uit de
+// engine (nutritionSummary). Geen AI; de maaltijden zelf staan in de dagkaart.
+function nuRenderTitle() {
+  const heavy = _nu.dayTitle || (_nu.day === null ? '' : 'Voeding');
+  if (!heavy) return;
+  const h = /[.!?]$/.test(heavy) ? heavy : heavy + '.';
+  document.getElementById('nuTitle').innerHTML = _plEsc(h) + (_nu.why ? ' <span class="pf-verdict__light">' + _plEsc(_nu.why) + '</span>' : '');
 }
 
 function nuRenderWhy() {
@@ -2357,23 +2414,18 @@ function nuRenderWhy() {
   else if (t && t.proteinG != null && s.avgKcal != null) {
     const dk = t.kcal - s.avgKcal;
     p = dk > 0 ? 'Per dag ' + nuNl(dk) + ' kcal onder je doel' : dk < 0 ? 'Per dag ' + nuNl(-dk) + ' kcal boven je doel' : 'Precies op je kcal-doel';
-    const short = [], over = [];
-    [['eiwit', s.avgProtein, t.proteinG], ['koolhydraten', s.avgCarbs, t.carbsG], ['vet', s.avgFat, t.fatG]].forEach(([n, a, g]) => {
-      if (a == null || g == null) return;
-      if (g - a >= 5) short.push(nuNl(g - a) + ' g ' + n); else if (a - g >= 5) over.push(nuNl(a - g) + ' g ' + n);
-    });
-    const j = arr => arr.length > 1 ? arr.slice(0, -1).join(', ') + ' en ' + arr[arr.length - 1] : arr[0];
-    const bits = [];
-    if (short.length) bits.push(j(short) + ' te weinig');
-    if (over.length) bits.push(j(over) + ' te veel');
-    p += bits.length ? ': ' + bits.join(', ') + '.' : ', macro\'s binnen 5 g van hun doel.';
+    // Kop houdt het kort: kcal plus eiwit (het macrodoel dat readiness weegt);
+    // koolhydraten en vet staan per dag in de dagtotalen.
+    const dp = t.proteinG - s.avgProtein;
+    p += s.avgProtein == null ? '.' : dp >= 5 ? ', ' + nuNl(dp) + ' g eiwit te weinig.' : dp <= -5 ? ', ' + nuNl(-dp) + ' g eiwit boven je doel.' : ', eiwit op doel.';
   } else {
     p = 'Gemiddeld ' + nuNl(s.avgKcal) + ' kcal en ' + nuNl(s.avgProtein) + ' g eiwit per dag' +
       (s.proteinPerKg != null ? ' (' + nuNl(s.proteinPerKg, 1) + ' g/kg)' : '') + '. ' +
       (!t ? 'Stel een kcal-doel in bij Doelen voor een oordeel.' : 'Zonder weging is er geen eiwitdoel.');
   }
-  document.getElementById('nuWhy').innerHTML = '<div class="pf-label">Laatste 7 dagen</div><p>' + _plEsc(p) + '</p><small>' + s.daysLogged +
-    ' van 7 dagen gelogd · berekend door de engine, niet door de AI</small>';
+  _nu.why = s.daysLogged ? 'Laatste 7 dagen: ' + p.charAt(0).toLowerCase() + p.slice(1) : p;
+  document.getElementById('nuLogged').textContent = s.daysLogged + ' van 7 dagen gelogd';
+  nuRenderTitle();
   const chips = [];
   if (t && t.feasible === false) chips.push('<span class="pf-chip pf-chip--warn">Eiwit en vet passen niet in je kcal-doel</span>');
   document.getElementById('nuChips').innerHTML = chips.join('');
@@ -2393,7 +2445,7 @@ function nuRenderKpis() {
       (target ? '<div class="nu-ticks"><span style="left:' + pct(target) + '%">doel</span></div>' : '<div class="nu-ticks"></div>');
     const sub = (p ? '+' + nuNl(p) + ' gepland' : 'niets gepland') + ' · ' +
       (target ? 'nog ' + nuNl(Math.max(0, target - e - p)) + ' ' + unit : 'geen doel ingesteld');
-    return '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + nuNl(e) + '<small>' + unit + '</small></div>' + meter + '<span class="pl-kpi-sub">' + sub + '</span></div>';
+    return '<div class="pf-inset nu-tot"><span class="nu-tot-l">' + lbl + '</span><b>' + nuNl(e) + '<small>' + unit + '</small></b>' + meter + '<span class="nu-tot-s">' + sub + '</span></div>';
   };
   document.getElementById('nuKpis').innerHTML =
     tile('Energie', 'kcal', 'kcal', t?.kcal) + tile('Eiwit', 'protein', 'g', t?.proteinG) +
@@ -2429,7 +2481,7 @@ function nuRenderMeals() {
       ? (items.some(e => e.source === 'kookboek' && e.status === 'gepland') ? '<span class="pf-chip pf-chip--sm pf-chip--info">gepland in kookboek</span>' : '') +
         '<a class="pf-btn-text nu-link" href="' + NU_KOOKBOEK_URL + '" target="_blank" rel="noopener">Openen in kookboek</a>'
       : '<button type="button" class="pf-btn-text" onclick="nuOpenAdd(\'' + m.key + '\', this)">Product toevoegen</button>';
-    return '<div class="nu-meal"><div class="nu-meal-h"><b>' + _plEsc(m.label) + '</b><span>' + (m.time || '') + '</span><span class="nu-meal-k">' + mk + '</span></div>' + rows + '<div class="nu-meal-a">' + acts + '</div></div>';
+    return '<div class="pf-inset nu-meal"><div class="nu-meal-h"><b>' + _plEsc(m.label) + '</b><span>' + (m.time || '') + '</span><span class="nu-meal-k">' + mk + '</span></div>' + rows + '<div class="nu-meal-a">' + acts + '</div></div>';
   }).join('');
 }
 
@@ -4031,10 +4083,10 @@ function renderActivityFeed() {
   el.innerHTML = html;
 }
 
-// Kop en kerncijfers: laatste zeven dagen. Belasting is duurbelasting uit de engine
-// (enduranceMetrics.weeklyLoad, dezelfde reeks als ACWR en TSB), zonder kracht.
-// Uitleg-tooltip (U12): term uit glossary.js, de waarde komt uit engine.js
-const _acTerm = (key, lbl, val) => '<button type="button" class="pf-term" data-term="' + key + '" data-term-value="' + val + '" aria-expanded="false">' + lbl + '</button> ' + val;
+// Oordeelkop en legenda (G4): laatste zeven dagen. Belasting is duurbelasting uit de
+// engine (enduranceMetrics.weeklyLoad, dezelfde reeks als ACWR en TSB), zonder kracht.
+// Geen AI: zwaar = aantal sessies, licht = ACWR-band. De uren per sport staan als
+// legenda in de kop van Volume per week, elk cijfer één keer.
 function renderActKpis() {
   const cut = _last7Cut();
   const acts = (S.recentActs || []).filter(a => new Date(a.start_date).getTime() >= cut);
@@ -4042,35 +4094,31 @@ function renderActKpis() {
   const em = S.fullState?.enduranceMetrics || S.fullState?.metrics || null;
   const rides = acts.filter(_acIsRide), runs = acts.filter(_acIsRun);
   const sum = (arr, f) => arr.reduce((t, x) => t + (f(x) || 0), 0);
-  const n = acts.length + gym.length;
+  const n = rides.length + runs.length + gym.length + acts.filter(a => !_acIsRide(a) && !_acIsRun(a)).length;
   const words = ['Geen', 'Eén', 'Twee', 'Drie', 'Vier', 'Vijf', 'Zes', 'Zeven', 'Acht', 'Negen', 'Tien'];
   const dayNames = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
   const now = new Date();
   const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerHTML = v; };
   setTxt('acDate', 'Activiteiten · ' + dayNames[now.getDay()] + ' ' + now.getDate() + ' ' + PL_MON[now.getMonth()] + ' ' + now.getFullYear());
-  setTxt('acTitle', (words[n] || n) + (n === 1 ? ' sessie' : ' sessies') + ' in zeven dagen');
-  let sub = 'Strava en Hevy samen, de laatste zeven dagen.';
+  const heavy = (words[n] || n) + (n === 1 ? ' sessie' : ' sessies') + ' in zeven dagen.';
+  let light = 'Strava en Hevy samen.';
   if (em && em.acwr) {
-    sub = em.acwr > 1.3 ? 'Je belasting ligt <b>boven je chronische niveau</b>.'
-      : em.acwr < 0.8 ? 'Je belasting ligt <b>onder je chronische niveau</b>.'
-      : 'Je belasting ligt <b>in lijn met je chronische niveau</b>.';
+    const term = window.PFTip ? PFTip.term('acwr', 'ACWR ' + _acNl(em.acwr, 2), _acNl(em.acwr, 2)) : 'ACWR ' + _acNl(em.acwr, 2);
+    light = (em.acwr > 1.3 ? 'Je belasting ligt boven je chronische niveau'
+      : em.acwr < 0.8 ? 'Je belasting ligt onder je chronische niveau'
+      : 'Je belasting ligt in lijn met je chronische niveau') + ', ' + term + '.';
   }
-  setTxt('acSub', sub);
-  const tile = (sw, lbl, val, unit, s) => '<div class="pf-tile"><span class="pf-label">' + sw + lbl + '</span><div class="pf-tile__value">' + val +
-    (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + s + '</span></div>';
+  setTxt('acTitle', _plEsc(heavy) + ' <span class="pf-verdict__light">' + light + '</span>');
+  const dur = sec => { const m = Math.round(sec / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + 'u' + String(m % 60).padStart(2, '0'); };
+  const k = (sw, lbl, val, sub) => '<span class="vd-k"><span class="vd-k-l">' + sw + lbl + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>';
   const dot = c => '<i class="ac-sw" style="background:var(' + c + ')"></i>';
-  const dur = sec => { const m = Math.round(sec / 60); return m < 60 ? [m, 'min'] : [Math.floor(m / 60) + 'u' + String(m % 60).padStart(2, '0'), '']; };
-  const [rv, ru] = dur(sum(rides, a => a.moving_time));
-  const [gv, gu] = dur(sum(gym, w => (_hevyDurMin(w) || 0) * 60));
-  const [nv, nu] = dur(sum(runs, a => a.moving_time));
   const km = arr => _acNl(sum(arr, a => a.distance) / 1000, 0) + ' km';
-  document.getElementById('acKpis').innerHTML = [
-    tile('<i class="ac-sw ac-sw--ln"></i>', 'Belasting 7 dagen', em && em.weeklyLoad != null ? em.weeklyLoad : '–', em && em.weeklyLoad != null ? 'TSS' : '',
-      em ? _acTerm('acwr', 'ACWR', _acNl(em.acwr || 0, 2)) + ' · ' + _acTerm('tsb', 'TSB', (em.tsb < 0 ? '−' : '') + _acNl(Math.abs(em.tsb || 0), 1)) + ' · duur, zonder kracht' : 'nog niet berekend'),
-    tile(dot(AC_SPORT.bike[1]), 'Fiets', rides.length ? rv : '–', rides.length ? ru : '', rides.length + (rides.length === 1 ? ' rit' : ' ritten') + (rides.length ? ' · ' + km(rides) : '')),
-    tile(dot(AC_SPORT.gym[1]), 'Kracht', gym.length ? gv : '–', gym.length ? gu : '', gym.length + (gym.length === 1 ? ' sessie' : ' sessies') + (gym.length ? ' · ' + sum(gym, w => w.feed?.workingSets ?? _hevySetCount(w)) + ' werksets' : '')),
-    tile(dot(AC_SPORT.run[1]), 'Lopen', runs.length ? nv : '–', runs.length ? nu : '', runs.length + (runs.length === 1 ? ' loop' : ' lopen') + (runs.length ? ' · ' + _acNl(sum(runs, a => a.distance) / 1000, 1) + ' km' : '')),
-  ].join('');
+  const kp = [];
+  if (rides.length) kp.push(k(dot(AC_SPORT.bike[1]), 'Fiets', dur(sum(rides, a => a.moving_time)), km(rides)));
+  if (gym.length) kp.push(k(dot(AC_SPORT.gym[1]), 'Kracht', dur(sum(gym, w => (_hevyDurMin(w) || 0) * 60)), sum(gym, w => w.feed?.workingSets ?? _hevySetCount(w)) + ' werksets'));
+  if (runs.length) kp.push(k(dot(AC_SPORT.run[1]), 'Lopen', dur(sum(runs, a => a.moving_time)), _acNl(sum(runs, a => a.distance) / 1000, 1) + ' km'));
+  if (em && em.weeklyLoad != null) kp.push(k('<i class="ac-sw ac-sw--ln"></i>', window.PFTip ? PFTip.term('tss', 'Belasting', em.weeklyLoad + ' TSS') : 'Belasting', em.weeklyLoad, 'TSS'));
+  document.getElementById('acKpis').innerHTML = kp.join('') || '<span class="vd-k">Geen sessies in zeven dagen</span>';
 }
 
 // Volume per week: uren per sport (Strava en Hevy) en de duurbelasting per week
