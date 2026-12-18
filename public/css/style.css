@@ -1236,6 +1236,35 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .vd-recent .pl-fix-d svg { width: 18px; height: 18px; }
 .vd-r { text-align: right; line-height: 1.25; font: 600 15px var(--font-tight); color: var(--text); font-variant-numeric: tabular-nums; }
 .vd-r small { display: block; font: 400 12px var(--font-body); color: var(--muted); }
+.vd-recent small { color: var(--muted); }
+/* Tegel Recent: laatste activiteit groot met routelijn (één kleur, geen kaarttegels), rest compact */
+#recentActs { container: vdlast / inline-size; }
+.vd-last { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: center; margin: 0 -10px; padding: 10px; border-radius: 16px; color: var(--text); text-decoration: none; transition: background .15s; }
+.vd-last.has-route { grid-template-columns: 168px minmax(0, 1fr); }
+a.vd-last:hover { background: var(--surface2); }
+a.vd-last:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vd-last + .vd-last { margin-top: 6px; }
+.vd-last-media { display: block; border-radius: 14px; background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.vd-last-map { display: block; width: 100%; height: auto; aspect-ratio: 160 / 132; }
+.vd-route { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.vd-route-dot { fill: none; stroke: currentColor; stroke-width: 9; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.vd-last-b { display: grid; gap: 12px; min-width: 0; }
+.vd-last-h { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.vd-last-h > span:last-child { min-width: 0; }
+.vd-last-ico { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; }
+.vd-last-ico svg { width: 22px; height: 22px; }
+.vd-last-l { display: block; font: 600 11px var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.vd-last-h b { display: block; margin-top: 2px; font: 600 18px/1.25 var(--font-tight); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vd-last-h small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vd-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px 14px; }
+.vd-stat b { display: block; font: 600 17px var(--font-tight); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vd-stat small { display: block; font-size: 12px; line-height: 1.3; color: var(--muted); }
+.vd-recent-more { margin-top: 10px; padding-top: 4px; border-top: 1px solid var(--divider); }
+.vd-recent-more .vd-recent { border-radius: 0; }
+@container vdlast (max-width: 440px) {
+  .vd-last.has-route { grid-template-columns: minmax(0, 1fr); }
+  .vd-last-map { aspect-ratio: 160 / 96; }
+}
 .vd-sync { text-align: center; }
 .vd-sync .pf-btn-text { min-height: 32px; font-size: 12px; }
 .vd-log { display: grid; gap: 16px; margin-top: 8px; }

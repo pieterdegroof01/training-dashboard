@@ -7,7 +7,7 @@ const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRun
         deriveLevel, clampProfileParams, selectPeriodizationProfile, deriveMode,
         phaseForWeeksToEvent, weekDistribution,
         isLegsSession, legLoadHistory, legLoadEvents, estimatePlannedLegLoad,
-        cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING } = require('./engine');
+        cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING, EVENT_PROFILES } = require('./engine');
 // Sinds C5j zijn fase, blokweek, herstelweek, taper, weekdoel en verdeling
 // engine-uitvoer (computeTrainingPlan/computeMacrocycle). De planner verdeelt
 // die cijfers alleen nog over sessies.
@@ -303,6 +303,23 @@ function buildSessionBlocks(sessionType, targetTSS, maxDur, zones) {
         workDur: 12, workZone: 'Z4', workIfKey: 'SS', recoveryDur: 8, recoveryZone: 'Z2',
         structuur: 'Klimblok op doelvermogen; oefen de fueling van de wedstrijddag',
       }, targetTSS, maxDur, zones);
+    // TT-piek (besluit Pieter 2026-12-18). Canon "Specificiteit per
+    // eventtype": racetempo op tijdritvermogen (Stepto 1999: blokken van
+    // 4-8 min rond tijdritintensiteit) en VO2max als 30/15 (Rønnestad 2015:
+    // series van 13x 30 s / 15 s, 3 min rust ertussen). 30/15 rekent TSS op
+    // de gemiddelde intensiteit (~drempel); het wattdoel van de harde 30 s is Z5.
+    case 'race_pace':
+      return buildIntervalBlocks({
+        warmupDur: 15, warmupZone: 'Z2', cooldownDur: 10, cooldownZone: 'Z1',
+        workDur: 8, workZone: 'Z4', workIfKey: 'Z4', recoveryDur: 4, recoveryZone: 'Z2',
+        structuur: 'Op tijdritvermogen, in tijdritpositie en op racecadans',
+      }, targetTSS, maxDur, zones);
+    case 'vo2max_30_15':
+      return buildIntervalBlocks({
+        warmupDur: 15, warmupZone: 'Z2', cooldownDur: 10, cooldownZone: 'Z1',
+        workDur: 10, workZone: 'Z5', workIfKey: 'Z4', recoveryDur: 3, recoveryZone: 'Z1',
+        wattRange: zones.Z5, structuur: 'Serie van 13x 30 s hard / 15 s rustig trappen',
+      }, targetTSS, maxDur, zones);
     case 'long_tempo':
       return buildLongTempoBlocks(targetTSS, maxDur, zones);
     default:
@@ -435,6 +452,8 @@ function sessionTitle(sessionType, blokken) {
     case 'surges':       return w ? `Surges ${w.herhalingen}×${w.duration}min 40/20 + sprint` : `Surges ${dur}min`;
     case 'tempo_blocks': return w ? `Tempoblokken Z3 ${w.herhalingen}×${w.duration}min` : `Tempoblokken ${dur}min`;
     case 'race_sim':     return w ? `Racesimulatie ${w.herhalingen}×${w.duration}min klim` : `Racesimulatie ${dur}min`;
+    case 'race_pace':    return w ? `Racetempo ${w.herhalingen}×${w.duration}min` : `Racetempo ${dur}min`;
+    case 'vo2max_30_15': return w ? `VO2max 30/15 ${w.herhalingen}×${w.duration}min` : `VO2max 30/15 ${dur}min`;
     case 'long_tempo':   return `Lange rit Z2 ${dur}min met tempo`;
     default:           return `Training ${dur}min`;
   }
@@ -1285,7 +1304,8 @@ function buildStrengthSession(date, split, durationMin, timeOfDay) {
 function cyclingRationale(sessionType, mesocycle) {
   const sLabel = { recovery: 'herstelrit', endurance: 'duurrit Z2', tempo: 'temporit Z3', sweetspot: 'sweet spot Z3-4', threshold: 'drempelintervals Z4', vo2max: 'VO2max-intervals Z5',
     anaerobic: 'maximale inspanningen en starts', over_under: 'over-unders rond de drempel', surges: 'herhaalde surges met slotsprint',
-    tempo_blocks: 'lange tempoblokken', race_sim: 'racesimulatie met klimblokken en fueling', long_tempo: 'lange rit met tempo laat in de rit' };
+    tempo_blocks: 'lange tempoblokken', race_sim: 'racesimulatie met klimblokken en fueling', long_tempo: 'lange rit met tempo laat in de rit',
+    race_pace: 'racetempo op tijdritvermogen', vo2max_30_15: 'VO2max-intervallen 30/15' };
   return `${sLabel[sessionType] || sessionType} — ${mesocycle.phase}`;
 }
 
@@ -1296,7 +1316,7 @@ function cyclingRationale(sessionType, mesocycle) {
 // loopt elke tak hieronder exact zoals vóór EP4.
 
 // Laagste dagplafond (fietsplafond/doelbeperking) waarop een harde sessie mag.
-const HIT_MIN_ZONE = { vo2max: 5, anaerobic: 5, surges: 5, over_under: 5, threshold: 4, sweetspot: 4, race_sim: 4, tempo_blocks: 3 };
+const HIT_MIN_ZONE = { vo2max: 5, vo2max_30_15: 5, anaerobic: 5, surges: 5, over_under: 5, threshold: 4, race_pace: 4, sweetspot: 4, race_sim: 4, tempo_blocks: 3 };
 const RUN_HIT_TYPES = new Set(['threshold', 'vo2max', 'tempo_blocks', 'critical_speed', 'race_sim']);
 const RUN_HIT_LABEL = { threshold: 'drempelloop', vo2max: 'VO2max-intervallen', tempo_blocks: 'tempoblokken',
                         critical_speed: 'critical-speed-intervallen', race_sim: 'racesimulatie met fueling' };
@@ -1724,9 +1744,14 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   let hitType = (isDeload || !GOAL_PROFILES[dominantType]) ? null : resolveHitType(dominantType, mesocycle.phase);
   // EP4: bij een fietsdoel bepaalt het eventprofiel het type harde sessie.
   const epBike = epSport === 'cycling' ? ep : null;
-  const epHits = epBike ? (ep.hit_types || []) : [];
+  // Een fietsdoel zonder profielvelden krijgt het tijdritplan (canon
+  // "Specificiteit per eventtype"): dezelfde harde sessies per fase als het
+  // profiel Drempel en constant, uit de engine.
+  const ttHits = !ep && dominantType === 'event' && mesocycle.dominant_modality === 'cycling'
+    ? (EVENT_PROFILES.threshold_steady.hit[mesocycle.phase] || null) : null;
+  const epHits = epBike ? (ep.hit_types || []) : (ttHits || []);
   if (hitType !== null && epHits.length) hitType = epHits[0];
-  const hitMinZone = epBike && hitType ? (HIT_MIN_ZONE[hitType] || 4) : (hitType === 'vo2max' ? 5 : 4);
+  const hitMinZone = (epBike || ttHits) && hitType ? (HIT_MIN_ZONE[hitType] || 4) : (hitType === 'vo2max' ? 5 : 4);
   const minDaysBetweenHIT = (params.minHoursBetweenHit || 48) / 24;
 
   const cyclingDays = remainingCyclingSlots
