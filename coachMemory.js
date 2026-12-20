@@ -9,8 +9,13 @@
 // eigen woorden van de atleet mee in de systeemprompt van elk gesprek. De
 // atleet ziet en beheert de lijst in de Coach-tab.
 
-const CATEGORIES = ['blessure', 'voorkeur', 'afspraak', 'gevoel', 'doel'];
-const CATEGORY_LABEL = { blessure: 'Blessure', voorkeur: 'Voorkeur', afspraak: 'Afspraak', gevoel: 'Gevoel', doel: 'Doel' };
+// P1 coachprofiel: lichaam, beschikbaarheid en achtergrond erbij, zodat elke
+// knoop van het profiel (coachProfile.NODES) ook geheugenpunten kan hebben.
+const CATEGORIES = ['blessure', 'voorkeur', 'afspraak', 'gevoel', 'doel', 'lichaam', 'beschikbaarheid', 'achtergrond'];
+const CATEGORY_LABEL = {
+  blessure: 'Blessure', voorkeur: 'Voorkeur', afspraak: 'Afspraak', gevoel: 'Gevoel', doel: 'Doel',
+  lichaam: 'Lichaam en drempels', beschikbaarheid: 'Beschikbaarheid', achtergrond: 'Achtergrond',
+};
 const OPS = ['toevoegen', 'bijwerken', 'schrappen'];
 // Zelfde lijst als LINK_KINDS verderop (M6k); hier nodig voor het extractieschema.
 const LINK_KINDS_SCHEMA = ['oefening', 'spiergroep', 'sessietype', 'sport', 'weekdag', 'doel', 'gesprek', 'punt'];
@@ -81,8 +86,11 @@ Onthoud alleen wat de atleet zelf zegt of waar hij mee instemt en wat over een w
 - afspraak: wat atleet en coach samen afspraken (bv. "zaterdagrit blijft altijd staan")
 - gevoel: terugkerend gevoel of omstandigheid (bv. "drukke werkperiode tot eind januari")
 - doel: doelen in zijn eigen woorden (bv. "wil in juni de Amstel Gold toertocht rijden")
+- lichaam: lichaamskenmerken die niet in de instellingen staan (bv. "is 1,86 m lang", "heeft een lage rusthartslag van nature")
+- beschikbaarheid: werk, gezin, reizen en vaste verplichtingen die zijn trainingstijd bepalen (bv. "werkt dinsdag en donderdag op kantoor", "op wintersport van 3 tot 10 februari")
+- achtergrond: trainingsjaren, sportverleden en materiaal (bv. "fietst sinds 2019", "rijdt op een racefiets met vermogensmeter en een Tacx-trainer")
 
-Nooit onthouden: berekende waarden zoals CTL, ATL, TSB, ACWR, readiness, FTP, TSS, e1RM, belasting of vorm (die berekent het systeem elke dag opnieuw), losse trainingsresultaten van één dag, vragen, en wat de coach zelf beweert zonder instemming van de atleet.
+Nooit onthouden: berekende waarden zoals CTL, ATL, TSB, ACWR, readiness, FTP, TSS, e1RM, belasting of vorm (die berekent het systeem elke dag opnieuw), losse trainingsresultaten van één dag, vragen, wat de coach zelf beweert zonder instemming van de atleet, en wat al in PeakForm zelf staat (doelen die als event zijn ingevoerd, ingestelde drempels, weekcapaciteit, vaste sessies, gewichtsmetingen): dat leest de coach daar live.
 
 Operaties:
 - toevoegen: nieuw feit, met feit en categorie, zonder id.

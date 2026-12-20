@@ -73,7 +73,7 @@ const COACH_MEMORY_SQL = `
       id                     BIGSERIAL PRIMARY KEY,
       user_id                BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       fact                   TEXT NOT NULL,
-      category               TEXT NOT NULL CHECK (category IN ('blessure','voorkeur','afspraak','gevoel','doel')),
+      category               TEXT NOT NULL CHECK (category IN ('blessure','voorkeur','afspraak','gevoel','doel','lichaam','beschikbaarheid','achtergrond')),
       source_conversation_id BIGINT REFERENCES coach_conversations(id) ON DELETE SET NULL,
       created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
       updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -100,6 +100,16 @@ const COACH_MEMORY_SQL = `
     );
     CREATE INDEX IF NOT EXISTS idx_coach_memory_links_memory ON coach_memory_links (memory_id);
     CREATE INDEX IF NOT EXISTS idx_coach_memory_links_user_kind ON coach_memory_links (user_id, kind, target_key);
+`;
+
+// Coachprofiel P1: drie nieuwe geheugencategorieën (knopen lichaam,
+// beschikbaarheid, achtergrond). Een bestaande tabel heeft nog de oude CHECK
+// met vijf waarden; Postgres noemt die coach_memory_category_check. Weggooien
+// en opnieuw zetten is herhaalbaar bij elke start (kleine tabel).
+const COACH_MEMORY_CATEGORY_SQL = `
+    ALTER TABLE coach_memory DROP CONSTRAINT IF EXISTS coach_memory_category_check;
+    ALTER TABLE coach_memory ADD CONSTRAINT coach_memory_category_check
+      CHECK (category IN ('blessure','voorkeur','afspraak','gevoel','doel','lichaam','beschikbaarheid','achtergrond'));
 `;
 
 // Gegevens uit het gesprek (M6j): data_log = bon van wat de coach direct
@@ -473,6 +483,7 @@ ${GOALS_SQL}
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS tool_trace JSONB;
 ${COACH_CONVERSATIONS_SQL}
 ${COACH_MEMORY_SQL}
+${COACH_MEMORY_CATEGORY_SQL}
 ${COACH_DATA_SQL}
 ${SOURCE_EVENTS_SQL}
 ${SOURCE_EVENTS_MIGRATE_SQL}
@@ -1931,7 +1942,7 @@ module.exports = {
   replaceProjections, getProjections,
   getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, updateCoachProposal,
   createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations,
-  listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, COACH_MEMORY_SQL,
+  listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, COACH_MEMORY_SQL, COACH_MEMORY_CATEGORY_SQL,
   listCoachMemoryLinks, setCoachMemoryLinks, setCoachMemoryExpiry,
   COACH_CONVERSATIONS_SQL, GOALS_SQL, _setPoolForTest,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,

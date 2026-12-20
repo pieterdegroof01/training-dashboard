@@ -3410,7 +3410,7 @@ async function decideCoachSettings(id, besluit) {
 // De lijst in de rail is de volledige inhoud van het geheugen, aan te passen
 // en te verwijderen. Alleen woorden van de atleet, nooit engine-cijfers.
 let _coMem = { items: null, categories: ['blessure', 'voorkeur', 'afspraak', 'gevoel', 'doel'], editing: null, error: null, busy: null };
-const CO_MEM_LABEL = { blessure: 'Blessure', voorkeur: 'Voorkeur', afspraak: 'Afspraak', gevoel: 'Gevoel', doel: 'Doel' };
+const CO_MEM_LABEL = { blessure: 'Blessure', voorkeur: 'Voorkeur', afspraak: 'Afspraak', gevoel: 'Gevoel', doel: 'Doel', lichaam: 'Lichaam en drempels', beschikbaarheid: 'Beschikbaarheid', achtergrond: 'Achtergrond' };
 
 async function loadCoachMemory() {
   try {

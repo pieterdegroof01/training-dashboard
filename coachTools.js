@@ -21,6 +21,8 @@ const MAX_SLEEP_DAYS = 92;
 const MAX_FOOD_DAYS = 92;
 const MAX_ROUNDS = 4;
 
+const LIT_CHUNK = 12000;   // tekens per deel van haal_literatuur
+
 const READ_TOOLS = [
   {
     name: 'haal_krachtoefening',
@@ -65,6 +67,19 @@ const READ_TOOLS = [
       type: 'object',
       properties: { van: { type: 'string', description: 'YYYY-MM-DD' }, tot: { type: 'string', description: 'YYYY-MM-DD (tot en met)' } },
       required: ['van', 'tot'],
+    },
+  },
+  {
+    name: 'haal_literatuur',
+    description: 'Haal de inhoud op van een stuk eigen literatuur van de atleet (titels staan in het coachprofiel onder Achtergrond). ' +
+      'Lange stukken komen in delen van ' + LIT_CHUNK + ' tekens; vraag met deel een volgend deel op.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        titel: { type: 'string', description: 'Titel zoals in het profiel; een deel van de titel mag ook.' },
+        deel: { type: 'integer', minimum: 1, description: 'Welk deel (standaard 1).' },
+      },
+      required: ['titel'],
     },
   },
 ];
@@ -232,6 +247,28 @@ function toolVoeding(input, { nutrition, weightKg }) {
   };
 }
 
+// Eigen literatuur (P1 coachprofiel): alleen-lezen, uit users.literature.
+// Zoeken op (deel van de) titel; bij meerdere treffers wint een exacte titel,
+// anders de lijst met titels zodat de coach kan kiezen.
+function toolLiteratuur(input, { literature = [] } = {}) {
+  const items = (literature || []).filter(l => l && l.title);
+  if (!items.length) return { fout: 'de atleet heeft geen literatuur toegevoegd' };
+  const q = String(input?.titel || '').trim().toLowerCase();
+  if (!q) return { fout: 'titel ontbreekt', titels: items.map(l => l.title) };
+  const exact = items.filter(l => String(l.title).trim().toLowerCase() === q);
+  const hits = exact.length ? exact : items.filter(l => String(l.title).toLowerCase().includes(q));
+  if (!hits.length) return { fout: 'geen literatuur met deze titel', titels: items.map(l => l.title) };
+  if (hits.length > 1) return { fout: 'meerdere treffers, kies een titel', titels: hits.map(l => l.title) };
+  const doc = hits[0];
+  const content = String(doc.content || '');
+  const delen = Math.max(1, Math.ceil(content.length / LIT_CHUNK));
+  const deel = Math.min(Math.max(1, Math.floor(Number(input?.deel) || 1)), delen);
+  return {
+    titel: doc.title, toegevoegd: doc.addedDate || null, deel, delen,
+    inhoud: content.slice((deel - 1) * LIT_CHUNK, deel * LIT_CHUNK),
+  };
+}
+
 // Voert één alleen-lezen tool uit. Onbekende tool of fout = { fout }.
 function runReadTool(name, input, data) {
   try {
@@ -239,6 +276,7 @@ function runReadTool(name, input, data) {
     if (name === 'haal_activiteiten') return toolActiviteiten(input, data);
     if (name === 'haal_slaap') return toolSlaap(input, data);
     if (name === 'haal_voeding') return toolVoeding(input, data);
+    if (name === 'haal_literatuur') return toolLiteratuur(input, data);
     return { fout: 'onbekende tool' };
   } catch (e) {
     return { fout: 'ophalen mislukt: ' + e.message };
@@ -296,5 +334,5 @@ async function runToolLoop({ messages, callModel, data, proposalToolName, maxRou
 module.exports = {
   READ_TOOLS, READ_TOOL_NAMES, MAX_ROUNDS, MAX_EXERCISE_WEEKS, MAX_ACTIVITIES,
   strengthCore, sleepCore, runReadTool, runToolLoop,
-  toolKrachtoefening, toolActiviteiten, toolSlaap, toolVoeding,
+  toolKrachtoefening, toolActiviteiten, toolSlaap, toolVoeding, toolLiteratuur, LIT_CHUNK,
 };

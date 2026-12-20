@@ -167,12 +167,14 @@ const path = require('path');
 const SERVER_JS = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 const between = (a, b) => { const i = SERVER_JS.indexOf(a); const j = SERVER_JS.indexOf(b, i + a.length); assert.ok(i >= 0 && j > i, a); return SERVER_JS.slice(i, j); };
 
-test('server: elk gesprek krijgt het geheugen mee in de systeemprompt', () => {
+test('server: elk gesprek krijgt het geheugen mee in de systeemprompt, via het coachprofiel (P1)', () => {
   const post = between("app.post('/api/coach/chat', async", "app.post('/api/coach/proposal/");
   assert.match(post, /const memories = await listCoachMemory\(ctx\.user\.id\);/);
-  assert.match(post, /buildCoachChatSystem\(ctx, topic, facts, req\.body\?\.athlete, memories, memoryKeys\)/);
+  assert.match(post, /loadCoachProfile\(ctx, memories, memoryKeys\)/);
+  assert.match(post, /buildCoachChatSystem\(ctx, topic, facts, req\.body\?\.athlete, coachProfile\.profileForPrompt\(profile\)\)/);
   const sys = between('function buildCoachChatSystem(', '// Data voor de alleen-lezen coachtools');
-  assert.match(sys, /coachMemory\.memoryForPrompt\(memories, today, memoryKeys\)/);
+  assert.match(sys, /profileText/);
+  assert.doesNotMatch(sys, /memoryForPrompt/);
 });
 
 test('server: extractie gebruikt ANTHROPIC_MODEL en toetst via validateOps', () => {
