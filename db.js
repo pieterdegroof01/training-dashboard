@@ -1762,7 +1762,7 @@ async function deleteCoachMemory(userId, id) {
 // Voert gevalideerde operaties uit (coachMemory.validateOps, ook koppelingen
 // en vervaldatum) en zet de
 // melding op het coachbericht. Een feit dat intussen verdween wordt overgeslagen.
-async function applyCoachMemoryOps(userId, ops, { conversationId = null, messageId, notesFrom }) {
+async function applyCoachMemoryOps(userId, ops, { conversationId = null, messageId, notesFrom, appendNotes = false }) {
   const done = [];
   for (const o of ops) {
     let id = null;
@@ -1776,7 +1776,9 @@ async function applyCoachMemoryOps(userId, ops, { conversationId = null, message
   }
   const notes = notesFrom(done);
   if (messageId != null) {
-    await query('UPDATE coach_messages SET memory_notes = $3::jsonb WHERE user_id = $1 AND id = $2', [userId, messageId, JSON.stringify(notes)]);
+    // appendNotes (P4 nalopen): bestaande meldingen op het bericht blijven staan.
+    const set = appendNotes ? "COALESCE(memory_notes, '[]'::jsonb) || $3::jsonb" : '$3::jsonb';
+    await query(`UPDATE coach_messages SET memory_notes = ${set} WHERE user_id = $1 AND id = $2`, [userId, messageId, JSON.stringify(notes)]);
   }
   return notes;
 }

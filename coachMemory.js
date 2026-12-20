@@ -22,6 +22,7 @@ const LINK_KINDS_SCHEMA = ['oefening', 'spiergroep', 'sessietype', 'sport', 'wee
 const FACT_MIN = 3;
 const FACT_MAX = 200;
 const MAX_OPS = 3;        // per coachbeurt
+const MAX_OPS_TRANSCRIPT = 10; // per volledig gesprek (P4 nalopen)
 const MAX_FACTS = 60;     // hele geheugen; daarboven geen nieuwe feiten
 
 // Wat de engine berekent hoort niet in het geheugen: dat is morgen anders en
@@ -105,8 +106,8 @@ Vervaldatum (verloopt): alleen bij een feit dat vanzelf ophoudt, zoals een drukk
 // Met links (M6l): { targets, conversationId, topicKeys, todayISO } voegt de
 // geldige koppeldoelen toe, met de doelen van het onderwerp als hint.
 const MAX_TARGETS_PER_KIND = 150;
-function extractionInput(memories, userText, coachText, links = null) {
-  const list = (memories || []).length
+function memoryListForExtraction(memories, links) {
+  return (memories || []).length
     ? memories.map(m => {
       const extra = [
         (m.links || []).length ? 'koppelingen: ' + m.links.map(l => l.kind + ':' + l.target).join(', ') : null,
@@ -115,7 +116,27 @@ function extractionInput(memories, userText, coachText, links = null) {
       return `[${m.id}] (${m.category}) ${m.fact}${links && extra ? ' {' + extra + '}' : ''}`;
     }).join('\n')
     : '(nog leeg)';
+}
+
+function extractionInput(memories, userText, coachText, links = null) {
+  const list = memoryListForExtraction(memories, links);
   let out = `HUIDIG GEHEUGEN\n${list}\n\nLAATSTE BEURT\nAtleet: ${String(userText || '').trim()}\nCoach: ${String(coachText || '').trim()}`;
+  if (links?.targets) out += '\n\n' + linkTargetsForPrompt(links);
+  return out + '\n\nWelke operaties zijn nodig?';
+}
+
+// P4 coachprofiel: één extractie over een volledig eerder gesprek.
+// messages = [{ role: 'user'|'assistant', content }] in volgorde.
+const EXTRACTION_SYSTEM_TRANSCRIPT = EXTRACTION_SYSTEM
+  .replace('Na elke gespreksbeurt bepaal je', 'Je krijgt een volledig eerder gesprek en bepaalt')
+  .replace(`Hoogstens ${MAX_OPS} operaties.`, `Hoogstens ${MAX_OPS_TRANSCRIPT} operaties.`);
+
+function transcriptExtractionInput(memories, messages, links = null) {
+  const list = memoryListForExtraction(memories, links);
+  const lines = (messages || [])
+    .filter(m => (m.role === 'user' || m.role === 'assistant') && String(m.content || '').trim())
+    .map(m => `${m.role === 'user' ? 'Atleet' : 'Coach'}: ${String(m.content).trim()}`);
+  let out = `HUIDIG GEHEUGEN\n${list}\n\nVOLLEDIG GESPREK\n${lines.join('\n\n')}`;
   if (links?.targets) out += '\n\n' + linkTargetsForPrompt(links);
   return out + '\n\nWelke operaties zijn nodig?';
 }
@@ -193,7 +214,7 @@ function validateOps(raw, memories, opts = null) {
   const ops = [], rejected = [];
   const touched = new Set();
   let count = (memories || []).length;
-  for (const r of (Array.isArray(raw) ? raw : []).slice(0, MAX_OPS)) {
+  for (const r of (Array.isArray(raw) ? raw : []).slice(0, opts?.maxOps || MAX_OPS)) {
     const op = r?.op;
     if (!OPS.includes(op)) { rejected.push({ op: r, reden: 'onbekende operatie' }); continue; }
     if (op === 'toevoegen') {
@@ -438,8 +459,8 @@ ${linked.map(line).join('\n')}${rest.length ? `\nOverig:\n${rest.map(line).join(
 }
 
 module.exports = {
-  CATEGORIES, CATEGORY_LABEL, OPS, FACT_MAX, MAX_OPS, MAX_FACTS,
-  EXTRACTION_SCHEMA, EXTRACTION_SYSTEM,
+  CATEGORIES, CATEGORY_LABEL, OPS, FACT_MAX, MAX_OPS, MAX_OPS_TRANSCRIPT, MAX_FACTS,
+  EXTRACTION_SCHEMA, EXTRACTION_SYSTEM, EXTRACTION_SYSTEM_TRANSCRIPT, transcriptExtractionInput,
   validateFact, extractionInput, parseExtraction, validateOps, notesFromOps, memoryForPrompt,
   LINK_KINDS, MAX_LINKS, MUSCLE_GROUPS, SPORTS, SESSION_TYPES, WEEKDAYS, EXPIRY_MAX_DAYS,
   linkTargets, validateLinks, validateExpiry, validateNewFact, isExpired, activeMemories,

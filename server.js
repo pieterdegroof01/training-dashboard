@@ -3478,6 +3478,43 @@ app.post('/api/coach/chat/:id/memory', async (req, res) => {
   }
 });
 
+// P4 coachprofiel: een eerder gesprek één keer nalopen. Eén extractie over het
+// hele transcript, getoetst met validateOps (max MAX_OPS_TRANSCRIPT); de
+// melding komt bij de bestaande meldingen op het laatste coachbericht.
+// ?dry=1 geeft de getoetste operaties terug zonder iets op te slaan.
+app.post('/api/coach/conversations/:id/memory-review', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
+    const dry = req.query.dry === '1';
+    const user = await getDefaultUser();
+    const convo = await getCoachMessages(user.id, { conversationId: id, limit: 200 });
+    const lastCoach = [...convo].reverse().find(m => m.role === 'assistant');
+    if (!lastCoach) return res.status(404).json({ error: 'gesprek zonder coachbericht' });
+    const today = getISOWeekBounds().today;
+    const all = await listCoachMemory(user.id);
+    const memories = coachMemory.activeMemories(all, today);
+    const targets = await coachMemoryLinkTargets(user.id, all);
+    const links = { targets, conversationId: id, topicKeys: coachMemory.topicKeys({ conversationId: id }), todayISO: today };
+    const r = await axios.post('https://api.anthropic.com/v1/messages', {
+      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 1500,
+      system: coachMemory.EXTRACTION_SYSTEM_TRANSCRIPT,
+      output_config: { format: { type: 'json_schema', schema: coachMemory.EXTRACTION_SCHEMA } },
+      messages: [{ role: 'user', content: coachMemory.transcriptExtractionInput(memories, convo, links) }],
+    }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });
+    const raw = coachMemory.parseExtraction(anthropicText(r.data));
+    const { ops, rejected } = coachMemory.validateOps(raw, memories, { targets, todayISO: today, maxOps: coachMemory.MAX_OPS_TRANSCRIPT });
+    if (rejected.length) console.warn('coach geheugen nalopen: operaties geweigerd', JSON.stringify(rejected));
+    if (dry) return res.json({ dry: true, ops, rejected, messages: convo.length });
+    const notes = await applyCoachMemoryOps(user.id, ops, { conversationId: id, messageId: lastCoach.id, notesFrom: coachMemory.notesFromOps, appendNotes: true });
+    res.json({ notes, rejected, messages: convo.length });
+  } catch (err) {
+    console.error('coach geheugen nalopen error:', err.response?.data || err.message);
+    res.status(500).json({ error: 'Nalopen mislukt: ' + (err.response?.data?.error?.message || err.message) });
+  }
+});
+
 // Geldige koppeldoelen (M6k) uit de database: Hevy-oefeningen, actieve
 // doelen, gesprekken en de punten zelf; vaste lijsten komen uit coachMemory.
 async function coachMemoryLinkTargets(userId, memories) {
