@@ -3614,7 +3614,7 @@ function _ghRenderHead(items) {
     heavy = 'De coach kent ' + total + (total === 1 ? ' ding' : ' dingen') + ' over je';
     const parts = [];
     if (siteN) parts.push(siteN + ' uit de site, live bijgewerkt');
-    parts.push(memN ? memN + ' uit gesprekken' : 'nog niets uit gesprekken');
+    parts.push(memN ? memN + ' uit gesprekken of door jou toegevoegd' : 'nog niets uit gesprekken');
     light = parts.join(', ') + '.';
     if (exp) light += exp === 1 ? ' Eén punt is verlopen en telt niet meer mee.' : ' ' + exp + ' punten zijn verlopen en tellen niet meer mee.';
     else if (injuries) light += injuries === 1 ? ' Eén blessurepunt, dat hij meeneemt bij elke sessie die eraan gekoppeld is.' : ' ' + injuries + ' blessurepunten, die hij meeneemt bij de sessies die eraan gekoppeld zijn.';
@@ -3749,7 +3749,7 @@ function ghSelect(sel, opts = {}) {
   const same = _gh.sel && sel && _gh.sel.type === sel.type && (sel.type === 'pt' ? _gh.sel.id === sel.id : _gh.sel.key === sel.key);
   if (same && !opts.keep) sel = null;
   _gh.sel = sel;
-  _gh.editing = false; _gh.confirmDel = false; _gh.error = null;
+  _gh.editing = false; _gh.confirmDel = false; _gh.error = null; _gh.adding = null; _gh.draft = null;
   if (!sel) _gh.filter = null;
   else if (sel.type === 'cat' || sel.type === 'tg') _gh.filter = sel;
   renderMemoryPage();
@@ -3775,11 +3775,14 @@ function _ghRenderDetail() {
     const l = _ghSiteLines()[Number(_gh.sel.key)];
     if (l) return _ghRenderSiteDetail(box, l);
   }
+  if (_gh.adding) return _ghRenderAddForm(box);
   const f = _gh.sel?.type === 'pt' ? _ghItem(_gh.sel.id) : null;
   if (!f) {
     const n = (_coMem.items || []).length;
-    box.innerHTML = '<div class="pl-tile-h"><h2 class="pf-label" id="ghDetailH">Geselecteerd punt</h2></div>' +
-      '<p class="pl-note">' + (n ? 'Kies een punt in de kaart of de lijst. Wat de coach uit gesprekken onthoudt, kun je hier bewerken, koppelen of een vervaldatum geven; regels uit de site pas je aan op hun eigen pagina.' : 'Zodra de coach iets onthoudt uit een gesprek, verschijnt het hier. Regels uit de site pas je aan op hun eigen pagina.') + '</p>';
+    const cat = _gh.sel?.type === 'cat' ? _gh.sel.key : null;
+    box.innerHTML = '<div class="pl-tile-h"><h2 class="pf-label" id="ghDetailH">' + (cat ? 'Geselecteerd · ' + _plEsc(_ghNodeLabel(cat)) : 'Geselecteerd punt') + '</h2></div>' +
+      '<p class="pl-note">' + (n ? 'Kies een punt in de kaart of de lijst. Wat de coach onthoudt, kun je hier bewerken, koppelen of een vervaldatum geven; regels uit de site pas je aan op hun eigen pagina.' : 'Zodra de coach iets onthoudt uit een gesprek, of je zelf iets toevoegt, verschijnt het hier. Regels uit de site pas je aan op hun eigen pagina.') + '</p>' +
+      '<div class="gh-row"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="ghStartAdd(' + (cat ? "'" + cat + "'" : 'null') + ')">' + (cat ? 'Punt toevoegen aan ' + _plEsc(_ghNodeLabel(cat)) : 'Zelf een punt toevoegen') + '</button></div>';
     return;
   }
   const cat = CO_MEM_LABEL[f.category] || f.category;
@@ -3800,7 +3803,7 @@ function _ghRenderDetail() {
     html += '<p class="gh-fact' + (f.expired ? ' is-exp' : '') + '">' + _plEsc(f.fact) + '</p>';
     const src = f.source_conversation_id != null ? ' uit <b>' + _plEsc(_ghConvLabel(f.source_conversation_id)) + '</b>' : '';
     const upd = f.updated_at && _ghDate(f.updated_at) !== _ghDate(f.created_at) ? ' Bijgewerkt op ' + _ghDate(f.updated_at) + '.' : '';
-    html += '<p class="gh-meta">Onthouden op ' + _ghDate(f.created_at) + src + '.' + upd + '</p>';
+    html += '<p class="gh-meta">' + (f.added_by === 'atleet' ? 'Zelf toegevoegd op ' + _ghDate(f.created_at) : 'Onthouden op ' + _ghDate(f.created_at) + src) + '.' + upd + '</p>';
     html += '<div class="gh-row">';
     html += '<button type="button" class="pf-btn-soft" onclick="ghEdit(true)">Bewerken</button>';
     html += _gh.confirmDel
@@ -3884,7 +3887,7 @@ function _ghRenderList(items) {
   };
   const memRow = f => {
     const on = _gh.sel?.type === 'pt' && _gh.sel.id === f.id;
-    const meta = ['<span class="gh-src-mem">Uit gesprek</span>'];
+    const meta = ['<span class="gh-src-mem">' + (f.added_by === 'atleet' ? 'Zelf toegevoegd' : 'Uit gesprek') + '</span>'];
     if (f.expired) meta.push('<span class="pf-chip pf-chip--warn pf-chip--sm">Verlopen</span>');
     else if (f.expires_at) meta.push('<span>tot ' + _ghDate(f.expires_at) + '</span>');
     if ((f.links || []).length) meta.push('<span>' + f.links.length + (f.links.length === 1 ? ' koppeling' : ' koppelingen') + '</span>');
@@ -3895,14 +3898,77 @@ function _ghRenderList(items) {
   box.innerHTML = err + (groups.map(g => {
     const isCat = _gh.sel?.type === 'cat' && _gh.sel.key === g.c;
     const n = g.site.length + g.rows.length;
-    return '<div class="gh-grp' + (isCat ? ' is-on' : '') + (n ? '' : ' is-empty') + '"><div class="gh-grp-h"><h3>' + _plEsc(_ghNodeLabel(g.c)) + '</h3><span>' + n + '</span></div>' +
+    const lbl = _ghNodeLabel(g.c);
+    return '<div class="gh-grp' + (isCat ? ' is-on' : '') + (n ? '' : ' is-empty') + '"><div class="gh-grp-h"><h3>' + _plEsc(lbl) + '</h3><span class="gh-grp-n">' + n + '</span>' +
+      '<button type="button" class="gh-grp-add" onclick="ghStartAdd(\'' + g.c + '\')" aria-label="' + _plEsc('Punt toevoegen aan ' + lbl) + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Toevoegen</button></div>' +
       (n ? '<ul>' + g.site.map(siteRow).join('') + g.rows.map(memRow).join('') + '</ul>'
-         : '<p class="gh-grp-empty">Nog niets. Vertel het de coach in het gesprek.</p>') + '</div>';
+         : '<p class="gh-grp-empty">Nog niets. Voeg het zelf toe of vertel het de coach in het gesprek.</p>') + '</div>';
   }).join('') || '<p class="pl-note">Geen punten bij dit filter.</p>');
 }
 
 function ghEdit(on) { _gh.editing = !!on; _gh.error = null; _ghRenderDetail(); if (on) document.getElementById('ghFact')?.focus(); }
 function ghConfirmForget(on) { _gh.confirmDel = !!on; _ghRenderDetail(); }
+
+// Zelf een punt toevoegen (P3 coachprofiel). Het formulier staat in het
+// detailvak; de server (POST /api/coach/memory) toetst alles opnieuw.
+function _ghRenderAddForm(box) {
+  const cat = _gh.adding;
+  const d = _gh.draft || {};
+  const opts = _ghNodeKeys().map(c => '<option value="' + c + '"' + (c === cat ? ' selected' : '') + '>' + _plEsc(_ghNodeLabel(c)) + '</option>').join('');
+  box.innerHTML = '<div class="pl-tile-h"><h2 class="pf-label" id="ghDetailH">Zelf toevoegen · ' + _plEsc(_ghNodeLabel(cat)) + '</h2></div>' +
+    '<form class="gh-edit gh-new" onsubmit="ghSaveNew(event)" novalidate>' +
+    '<label class="gh-lbl" for="ghNewFact">Wat moet de coach weten?</label>' +
+    '<textarea id="ghNewFact" rows="3" maxlength="200" placeholder="' + _plEsc(GH_ADD_HINT[cat] || 'In je eigen woorden, één ding per punt') + '" oninput="_gh.draft={..._gh.draft,fact:this.value};ghCountNew()" aria-describedby="ghNewHelp ghNewCount">' + _plEsc(d.fact || '') + '</textarea>' +
+    '<p class="gh-meta gh-new-help" id="ghNewHelp"><span>Eén ding per punt, in je eigen woorden. Wat PeakForm zelf berekent (FTP, belasting, vorm) leest de coach al vers.</span><span id="ghNewCount" aria-live="polite">' + (d.fact || '').length + '/200</span></p>' +
+    '<div class="gh-new-grid">' +
+    '<div class="gh-field"><label class="gh-lbl" for="ghNewCat">Knoop</label><select id="ghNewCat" onchange="_gh.adding=this.value;_gh.draft={..._gh.draft,fact:document.getElementById(\'ghNewFact\').value};_ghRenderDetail()">' + opts + '</select></div>' +
+    '<div class="gh-field"><label class="gh-lbl" for="ghNewExp">Geldt tot (leeg = blijft staan)</label><input type="date" id="ghNewExp" min="' + _ghTodayISO() + '" value="' + _plEsc(d.exp || '') + '" onchange="_gh.draft={..._gh.draft,exp:this.value}"></div>' +
+    '</div>' +
+    '<div class="gh-row"><button type="submit" class="pf-btn-soft pf-btn-soft--primary"' + (_gh.busy ? ' disabled' : '') + '>Toevoegen</button>' +
+    '<button type="button" class="pf-btn-text" onclick="ghCancelAdd()">Annuleren</button></div>' +
+    '<p class="gh-meta">Koppelen aan een oefening, sessie, dag of doel kan direct na het toevoegen.</p>' +
+    '</form>' + (_gh.error ? '<p class="co-err" role="alert">' + _plEsc(_gh.error) + '</p>' : '');
+}
+// Voorbeeld per knoop als placeholder; bewust zonder getallen die de engine levert.
+const GH_ADD_HINT = {
+  doel: 'Bijv. Ik wil de Amstel Gold toertocht uitrijden zonder af te stappen',
+  lichaam: 'Bijv. Ik ben 1,84 m lang',
+  beschikbaarheid: 'Bijv. Op dinsdag werk ik tot 19:00',
+  voorkeur: 'Bijv. Liever buiten fietsen dan op de rollen',
+  achtergrond: 'Bijv. Ik fiets sinds 2019 en heb een tijdritfiets',
+  blessure: 'Bijv. Linkerknie zeurt bij diepe squats',
+  gevoel: 'Bijv. Lange intervallen vind ik mentaal zwaar',
+  afspraak: 'Bijv. Zaterdagrit met de club blijft altijd staan',
+};
+function ghCountNew() {
+  const t = document.getElementById('ghNewFact'), c = document.getElementById('ghNewCount');
+  if (t && c) c.textContent = t.value.length + '/200';
+}
+function ghStartAdd(cat) {
+  _gh.adding = cat && _ghNodeKeys().includes(cat) ? cat : (_gh.sel?.type === 'cat' ? _gh.sel.key : _ghNodeKeys()[0]);
+  _gh.draft = {}; _gh.editing = false; _gh.confirmDel = false; _gh.error = null;
+  if (_gh.sel?.type !== 'cat' || _gh.sel.key !== _gh.adding) { _gh.sel = { type: 'cat', key: _gh.adding }; _gh.filter = _gh.sel; }
+  renderMemoryPage();
+  const d = document.getElementById('ghDetail');
+  if (d && window.innerWidth < 1060) d.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  document.getElementById('ghNewFact')?.focus({ preventScroll: true });
+}
+function ghCancelAdd() { _gh.adding = null; _gh.draft = null; _gh.error = null; _ghRenderDetail(); }
+function ghSaveNew(ev) {
+  ev.preventDefault();
+  const fact = document.getElementById('ghNewFact').value.trim();
+  const category = document.getElementById('ghNewCat').value;
+  const exp = document.getElementById('ghNewExp').value;
+  if (fact.length < 3) { _gh.error = 'Schrijf minstens een paar woorden.'; _ghRenderDetail(); document.getElementById('ghNewFact')?.focus(); return; }
+  return _ghRun(async () => {
+    const r = await api('/api/coach/memory', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fact, category, expires_at: exp || null }) });
+    const row = r.fact;
+    _coMem.items = [...(_coMem.items || []), row];
+    if (_gh.targets) _gh.targets.punt = [...(_gh.targets.punt || []), { target: String(row.id), label: row.fact }];
+    _gh.adding = null; _gh.draft = null;
+    _gh.sel = { type: 'pt', id: row.id }; _gh.filter = { type: 'cat', key: row.category };
+  });
+}
 
 function _ghReplace(row) {
   if (!row) return;

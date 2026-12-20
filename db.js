@@ -82,6 +82,8 @@ const COACH_MEMORY_SQL = `
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS memory_notes JSONB;
     -- M6k: tijdgebonden punten verlopen vanzelf (niet meer in de prompt).
     ALTER TABLE coach_memory ADD COLUMN IF NOT EXISTS expires_at DATE;
+    -- P3 coachprofiel: wie het punt vastlegde, 'coach' (extractie uit een gesprek) of 'atleet' (zelf toegevoegd). Alleen de server zet het.
+    ALTER TABLE coach_memory ADD COLUMN IF NOT EXISTS added_by TEXT NOT NULL DEFAULT 'coach';
     -- M6k: koppelingen van een punt naar bestaande PeakForm-objecten. Soorten
     -- uit een vaste lijst (oefening, spiergroep, sessietype, sport, weekdag)
     -- staan in target_key; doel, gesprek en ander punt hebben een echte
@@ -1669,11 +1671,12 @@ function mapCoachMemory(r) {
   return {
     id: Number(r.id), fact: r.fact, category: r.category,
     source_conversation_id: r.source_conversation_id == null ? null : Number(r.source_conversation_id),
+    added_by: r.added_by || 'coach',
     expires_at: r.expires_at ?? null,
     created_at: r.created_at, updated_at: r.updated_at,
   };
 }
-const COACH_MEM_COLS = "id, fact, category, source_conversation_id, to_char(expires_at, 'YYYY-MM-DD') AS expires_at, created_at, updated_at";
+const COACH_MEM_COLS = "id, fact, category, source_conversation_id, added_by, to_char(expires_at, 'YYYY-MM-DD') AS expires_at, created_at, updated_at";
 
 // Alle feiten, oudste eerst (stabiele volgorde in prompt en lijst), elk met
 // zijn koppelingen ({ kind, target }; labels zet coachMemory erbij).
@@ -1732,10 +1735,11 @@ async function setCoachMemoryExpiry(userId, id, expiresAt) {
   return rows[0] ? mapCoachMemory(rows[0]) : null;
 }
 
-async function addCoachMemory(userId, { fact, category, conversationId = null }) {
+// addedBy: 'coach' (extractie, standaard) of 'atleet' (zelf toegevoegd, P3).
+async function addCoachMemory(userId, { fact, category, conversationId = null, addedBy = 'coach' }) {
   const { rows } = await query(
-    `INSERT INTO coach_memory (user_id, fact, category, source_conversation_id) VALUES ($1, $2, $3, $4) RETURNING ${COACH_MEM_COLS}`,
-    [userId, fact, category, conversationId]
+    `INSERT INTO coach_memory (user_id, fact, category, source_conversation_id, added_by) VALUES ($1, $2, $3, $4, $5) RETURNING ${COACH_MEM_COLS}`,
+    [userId, fact, category, conversationId, addedBy === 'atleet' ? 'atleet' : 'coach']
   );
   return mapCoachMemory(rows[0]);
 }

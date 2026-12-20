@@ -338,6 +338,30 @@ function validateExpiry(value, todayISO) {
   return { expires_at: s };
 }
 
+// Zelf toevoegen (P3 coachprofiel): body { fact, category, links?, expires_at? }
+// van POST /api/coach/memory. Dezelfde toetsen als de extractie (feit,
+// categorie, geen engine-termen, geen dubbel, geheugen niet vol) plus
+// koppelingen en vervaldatum. targets: linkTargets() van nu; memories: alle
+// punten (ook verlopen, die tellen mee voor vol en dubbel). Geeft
+// { fact, category, links, expires_at } of { error, status } (400 ongeldig,
+// 409 dubbel of vol).
+function validateNewFact(body, { memories = [], targets = null, todayISO = null } = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: 'Geen punt meegestuurd', status: 400 };
+  const v = validateFact(body.fact, body.category);
+  if (v.error) return { error: v.error, status: 400 };
+  const e = validateExpiry(body.expires_at, todayISO);
+  if (e.error) return { error: e.error, status: 400 };
+  let links = [];
+  if (body.links != null) {
+    const l = validateLinks(body.links, targets || {}, null);
+    if (l.error) return { error: l.error, status: 400 };
+    links = l.links;
+  }
+  if (memories.some(m => sameFact(m.fact, v.fact))) return { error: 'Dit punt staat al in het geheugen', status: 409 };
+  if (memories.length >= MAX_FACTS) return { error: `Het geheugen is vol (${MAX_FACTS} punten). Vergeet eerst iets.`, status: 409 };
+  return { fact: v.fact, category: v.category, links, expires_at: e.expires_at };
+}
+
 // Verlopen = de vervaldatum ligt vóór vandaag; op de vervaldag zelf telt het
 // punt nog mee.
 function isExpired(m, todayISO) {
@@ -418,6 +442,6 @@ module.exports = {
   EXTRACTION_SCHEMA, EXTRACTION_SYSTEM,
   validateFact, extractionInput, parseExtraction, validateOps, notesFromOps, memoryForPrompt,
   LINK_KINDS, MAX_LINKS, MUSCLE_GROUPS, SPORTS, SESSION_TYPES, WEEKDAYS, EXPIRY_MAX_DAYS,
-  linkTargets, validateLinks, validateExpiry, isExpired, activeMemories,
+  linkTargets, validateLinks, validateExpiry, validateNewFact, isExpired, activeMemories,
   linkTargetsForPrompt, topicKeys, ACTIVITY_SPORT,
 };

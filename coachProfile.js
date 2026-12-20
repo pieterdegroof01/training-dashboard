@@ -222,7 +222,7 @@ function achtergrondLines({ settings = {}, literature = [], bronStatus = null })
 function memoryLine(m, keys) {
   return {
     node: m.category, text: m.fact, origin: 'geheugen', sourceKey: `coach_memory:${m.id}`, href: '/coach/geheugen',
-    id: m.id, updated_at: m.updated_at || null, expires_at: m.expires_at ? String(m.expires_at).slice(0, 10) : null,
+    id: m.id, added_by: m.added_by === 'atleet' ? 'atleet' : 'coach', updated_at: m.updated_at || null, expires_at: m.expires_at ? String(m.expires_at).slice(0, 10) : null,
     linked: !!(keys?.size && (m.links || []).some(l => keys.has(l.kind + '|' + l.target))),
   };
 }
@@ -264,11 +264,11 @@ function profileForPrompt(profile) {
     const meta = [d, tot].filter(Boolean).join(', ');
     return `${l.text}${meta ? ` (${meta})` : ''}`;
   };
-  const lineText = l => (l.origin === 'site' ? `- [site] ${l.text}` : `- [gesprek] ${memText(l)}`);
+  const lineText = l => (l.origin === 'site' ? `- [site] ${l.text}` : `- [${l.added_by === 'atleet' ? 'zelf' : 'gesprek'}] ${memText(l)}`);
   const label = Object.fromEntries(NODES.map(n => [n.key, n.label]));
   const linked = nodes.flatMap(n => n.lines.filter(l => l.linked));
   const parts = [`COACHPROFIEL VAN DE ATLEET
-Alles wat je over de atleet weet buiten de berekende waarden, per onderdeel. [site] = live uit PeakForm (instellingen, doelen, beschikbaarheid, bronnen); verwijs voor aanpassen naar die plek of stel een gegevenswijziging voor. [gesprek] = eigen woorden en afspraken van de atleet uit eerdere gesprekken; hij ziet en beheert die. Houd er rekening mee waar het ertoe doet, maar som het profiel niet op en noem niets dat niet relevant is. Belasting, vorm, rolling FTP, readiness en voedingsdoelen van de engine staan alleen in het engine-blok.`];
+Alles wat je over de atleet weet buiten de berekende waarden, per onderdeel. [site] = live uit PeakForm (instellingen, doelen, beschikbaarheid, bronnen); verwijs voor aanpassen naar die plek of stel een gegevenswijziging voor. [gesprek] = eigen woorden en afspraken van de atleet uit eerdere gesprekken; [zelf] = door de atleet zelf ingevoerd in zijn profiel. Hij ziet en beheert beide. Houd er rekening mee waar het ertoe doet, maar som het profiel niet op en noem niets dat niet relevant is. Belasting, vorm, rolling FTP, readiness en voedingsdoelen van de engine staan alleen in het engine-blok.`];
   if (linked.length) parts.push(`Hoort bij het onderwerp van dit gesprek (weeg deze het eerst mee):\n${linked.map(l => `- ${label[l.node] || l.node}: ${memText(l)}`).join('\n')}`);
   for (const n of nodes) {
     const rest = n.lines.filter(l => !l.linked);

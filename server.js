@@ -15,7 +15,7 @@ const { activityLoads, strengthRows } = require('./activityFeed');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, getIntegrationToken, saveIntegrationToken } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, getIntegrationToken, saveIntegrationToken } = require('./db');
 const bronnen = require('./bronnen');
 const { createStravaTokenManager } = require('./stravaToken');
 const { toCsv } = require('./csv');
@@ -3512,6 +3512,24 @@ app.get('/api/coach/memory/targets', async (req, res) => {
     const user = await getDefaultUser();
     const targets = await coachMemoryLinkTargets(user.id, await listCoachMemory(user.id));
     res.json({ targets: Object.fromEntries(Object.entries(targets).map(([k, map]) => [k, [...map].map(([target, label]) => ({ target, label }))])) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Zelf een punt toevoegen (P3 coachprofiel) vanuit Coach › Geheugen. Body
+// { fact, category, links?, expires_at? }; coachMemory.validateNewFact toetst
+// alles, bij een fout komt er niets in de database.
+app.post('/api/coach/memory', async (req, res) => {
+  try {
+    const user = await getDefaultUser();
+    const memories = await listCoachMemory(user.id);
+    const targets = req.body?.links != null ? await coachMemoryLinkTargets(user.id, memories) : null;
+    const v = coachMemory.validateNewFact(req.body, { memories, targets, todayISO: getISOWeekBounds().today });
+    if (v.error) return res.status(v.status || 400).json({ error: v.error });
+    let row = await addCoachMemory(user.id, { fact: v.fact, category: v.category, addedBy: 'atleet' });
+    if (v.expires_at) row = await setCoachMemoryExpiry(user.id, row.id, v.expires_at);
+    const links = v.links.length ? await setCoachMemoryLinks(user.id, row.id, v.links) : [];
+    const [fact] = presentCoachMemory([{ ...row, links }], targets || {}, getISOWeekBounds().today);
+    res.status(201).json({ fact });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
