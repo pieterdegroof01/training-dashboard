@@ -24,6 +24,8 @@ test('werksets per spiergroep op template-spier, warming-ups tellen niet', () =>
   // quads primair + glutes/hamstrings secundair in dezelfde regio: hoogste gewicht, niet opgeteld
   assert.equal(by.legs.sets, 2);
   assert.equal(by.arms.exercises[0].role, 'secondary');
+  // per Hevy-spier voor de spierkaart: secundair los per spier, wel opgeteld
+  assert.deepEqual(r.muscles, { chest: 3, triceps: 1.5, shoulders: 1.5, quadriceps: 2, glutes: 1, hamstrings: 1 });
 });
 
 test('alleen de lopende week (ma t/m vandaag, Amsterdam) en onbekende templates apart', () => {

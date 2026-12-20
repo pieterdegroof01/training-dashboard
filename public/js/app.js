@@ -630,14 +630,60 @@ function vdRenderStrength(s) {
   const fmt = v => vdNl(v, v % 1 ? 1 : 0);
   const max = Math.max(...sr.regions.map(r => r.sets), 1);
   el.innerHTML = sr.regions.map(r => {
-    const row = '<span class="vd-reg-l">' + r.label + '</span><span class="vd-t"><i style="width:' + (r.sets / max * 100) + '%"></i></span><span class="vd-v">' + (r.sets ? fmt(r.sets) : '–') + '</span>';
-    if (!r.exercises.length) return '<div class="vd-reg vd-reg--empty">' + row + '</div>';
-    return '<details class="vd-reg"><summary>' + row + '</summary><ul>' + r.exercises.map(e =>
+    const row = '<span class="vd-reg-l">' + r.label + '</span><span class="vd-t"><i style="width:' + (r.sets / max * 100) + '%;background:var(--muscle-' + r.key + ')"></i></span><span class="vd-v">' + (r.sets ? fmt(r.sets) : '–') + '</span>';
+    if (!r.exercises.length) return '<div class="vd-reg vd-reg--empty" data-region="' + r.key + '">' + row + '</div>';
+    return '<details class="vd-reg" data-region="' + r.key + '"><summary>' + row + '</summary><ul>' + r.exercises.map(e =>
       '<li><span>' + _plEsc(e.title) + (e.role === 'secondary' ? ' <small>secundair</small>' : '') + '</span><b>' + e.workingSets + (e.workingSets === 1 ? ' set' : ' sets') +
       (e.role === 'secondary' ? ' <small>telt ' + fmt(e.contribution) + '</small>' : '') + '</b></li>').join('') + '</ul></details>';
-  }).join('') +
+  }).join('') + vdBodyMap(sr) +
     '<p class="pl-note">Werksets deze week op de spiergroep van de oefening in Hevy; primair telt 1, secundair 0,5. Warming-ups tellen niet.' +
-    (sr.unmapped.length ? ' Nog zonder spiergroep: ' + _plEsc(sr.unmapped.join(', ')) + '.' : '') + '</p>';
+    (sr.unmapped.length ? ' Nog zonder spiergroep: ' + _plEsc(sr.unmapped.join(', ')) + '.' : '') + ' Kaart: kleur per spiergroep, voller is meer werksets op die spier.</p>';
+  vdLinkBodyMap(el);
+}
+
+// Spierkaart onder de balken: elke spier in de kleur van zijn regio (zelfde
+// indeling als engine.MUSCLE_REGIONS), dekking naar werksets op die Hevy-spier
+// deze week (strengthRegions.muscles, engine). Niet getrainde spieren neutraal.
+const VD_SLUG_REGION = {
+  chest: 'chest', trapezius: 'back', 'upper-back': 'back', 'lower-back': 'back', deltoids: 'shoulders',
+  biceps: 'arms', triceps: 'arms', forearm: 'arms', quadriceps: 'legs', adductors: 'legs', gluteal: 'legs',
+  hamstring: 'legs', calves: 'legs', abs: 'core', obliques: 'core',
+};
+function vdBodyMap(sr) {
+  const front = window.BODY_FRONT || [], back = window.BODY_BACK || [];
+  if (!front.length || !sr.muscles || !Object.keys(sr.muscles).length) return '';
+  const slugLoad = {};
+  for (const [m, v] of Object.entries(sr.muscles)) (_WS_HEVY_TO_SLUG[m] || []).forEach(sl => { slugLoad[sl] = (slugLoad[sl] || 0) + v; });
+  const max = Math.max(0.001, ...Object.values(slugLoad));
+  let paths = '';
+  [...front, ...back].forEach(m => {
+    const reg = VD_SLUG_REGION[m.slug], f = (slugLoad[m.slug] || 0) / max;
+    const a = !reg ? 'class="vd-bm-base"'
+      : 'data-region="' + reg + '" class="vd-bm-m' + (f > 0 ? ' is-on" style="fill:var(--muscle-' + reg + ');fill-opacity:' + (0.3 + f * 0.7).toFixed(2) + '"' : '"');
+    m.paths.forEach(d => { paths += '<path ' + a + ' d="' + d + '"/>'; });
+  });
+  const on = Object.entries(VD_SLUG_REGION).filter(([sl]) => slugLoad[sl] > 0).map(([, r]) => r);
+  const names = (sr.regions || []).filter(r => on.includes(r.key)).map(r => r.label.toLowerCase());
+  return '<div class="vd-bodymap"><svg viewBox="0 40 1448 1408" role="img" aria-label="Spierkaart deze week, voor- en achterkant' + (names.length ? '. Getraind: ' + names.join(', ') : '') + '">' +
+    '<text x="362" y="80" text-anchor="middle">Voor</text><text x="1086" y="80" text-anchor="middle">Achter</text>' + paths + '</svg></div>';
+}
+// Aanwijzen van een balk of spier licht die spiergroep op in kaart en balken.
+// Tik op een spier zet vast, nog een tik of ernaast laat los.
+function vdLinkBodyMap(el) {
+  if (el._bmLinked) return;
+  el._bmLinked = true;
+  let pinned = null;
+  const clear = () => { el.classList.remove('vd-linking'); el.querySelectorAll('.is-lit').forEach(n => n.classList.remove('is-lit')); };
+  const light = k => { clear(); el.classList.add('vd-linking'); el.querySelectorAll('[data-region="' + k + '"]').forEach(n => n.classList.add('is-lit')); };
+  const regionOf = t => t.closest('path.is-on[data-region], .vd-reg[data-region]')?.dataset.region;
+  el.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse' || pinned) return; const k = regionOf(e.target); if (k) light(k); });
+  el.addEventListener('pointerout', e => { if (e.pointerType !== 'mouse' || pinned) return; if (!e.relatedTarget || !el.contains(e.relatedTarget) || !regionOf(e.relatedTarget)) clear(); });
+  el.addEventListener('click', e => {
+    if (e.target.closest('summary')) return; // uitklappen houdt zijn eigen gedrag
+    const k = e.target.closest('path.is-on[data-region]')?.dataset.region;
+    if (!k || k === pinned) { pinned = null; clear(); return; }
+    pinned = k; light(k);
+  });
 }
 
 function vdRenderGoal(s) {

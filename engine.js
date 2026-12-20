@@ -3588,7 +3588,13 @@ function weeklyMuscleRegionVolume(workouts, templatesById = {}, nowMs = Date.now
     const day = _amsterdamDate(w.start_time);
     return day && day >= monday && day <= today;
   });
-  return { weekStart: monday, sessions: inWeek.length, ..._muscleRegionVolume(inWeek, templatesById) };
+  // Werksets per Hevy-spier (computeWorkoutMuscleVolume opgeteld) voor de
+  // spierkaart op Vandaag; regio's hierboven blijven de telling voor de balken.
+  const muscles = {};
+  for (const w of inWeek) {
+    for (const [m, v] of Object.entries(computeWorkoutMuscleVolume(w, templatesById || {}).distribution)) muscles[m] = (muscles[m] || 0) + v;
+  }
+  return { weekStart: monday, sessions: inWeek.length, muscles, ..._muscleRegionVolume(inWeek, templatesById) };
 }
 
 // Zelfde telling voor één workout (workoutdetailpagina).
