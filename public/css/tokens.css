@@ -30,6 +30,13 @@
   --z3: #8a6315;
   --z4: #0838c2;
   --z5: #8a2615;
+  /* Routelijn per zone (tegel Laatste activiteit, M1c): helderder dan --z1..--z5,
+     die op een dunne lijn op licht glas te donker uitvallen. Niet voor tekst. */
+  --route-z1: #7d86ab;
+  --route-z2: #2f8a5c;
+  --route-z3: #c9962b;
+  --route-z4: #3f66ff;
+  --route-z5: #d9543c;
   --chart-hr: #b4533c;
   --chart-speed: #2f7560;
   --chart-cad: #a07b2c;
@@ -102,6 +109,11 @@
   --z3: #f4c95d;
   --z4: #5b80ff;
   --z5: #ff8a8a;
+  --route-z1: #7d86ab;
+  --route-z2: #7adba0;
+  --route-z3: #f4c95d;
+  --route-z4: #5b80ff;
+  --route-z5: #ff8a8a;
   --chart-hr: #ff9b85;
   --chart-speed: #7adba0;
   --chart-cad: #f4c95d;
