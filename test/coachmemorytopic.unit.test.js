@@ -200,6 +200,7 @@ test('server: extractie toetst koppelingen, chat geeft onderwerpsleutels aan de 
   assert.ok(extract.indexOf('coachMemoryLinkTargets(') < extract.indexOf('extractCoachMemory('));
   const chat = body("app.post('/api/coach/chat'");
   assert.match(chat, /coachMemoryTopicKeys\(ctx, topicActivityId, conversation\.id\)/);
-  assert.match(chat, /buildCoachChatSystem\([^)]*memoryKeys\)/);
-  assert.match(SERVER_JS, /coachMemory\.memoryForPrompt\(memories, today, memoryKeys\)/);
+  // P1: de onderwerpsleutels gaan via het coachprofiel naar de prompt.
+  assert.match(chat, /loadCoachProfile\(ctx, memories, memoryKeys\)/);
+  assert.match(SERVER_JS, /coachProfile\.buildProfile\(\{[\s\S]*?keys,\s*\}\)/);
 });

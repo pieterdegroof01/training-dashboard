@@ -27,6 +27,7 @@ const { sessionCompliance } = require('./public/js/compliance.js');
 const coachChat = require('./coachChat');
 const coachTools = require('./coachTools');
 const coachMemory = require('./coachMemory');
+const coachProfile = require('./coachProfile');
 const coachApply = require('./coachApply');
 const coachData = require('./coachData');
 const coachDataStore = require('./coachDataStore');
@@ -3195,7 +3196,8 @@ function coachActivityFacts(a, activities, settings, aiInsights) {
   return { facts, analysis: analysis?.text || null };
 }
 
-function buildCoachChatSystem(ctx, topic, topicFacts, athlete, memories = [], memoryKeys = null) {
+// profileText: coachProfile.profileForPrompt (P1), vervangt de losse geheugenlijst.
+function buildCoachChatSystem(ctx, topic, topicFacts, athlete, profileText = '') {
   const { user, settings, weekPlan, state, today } = ctx;
   const em = state.enduranceMetrics || {}, sm = state.strengthMetrics;
   const goals = user.goals || {};
@@ -3228,8 +3230,7 @@ BEREKEND DOOR DE ENGINE
 - Rolling FTP: ${state.ftpInfo ? state.ftpInfo.ftp + ' W' : 'onbekend'}
 - Kracht: ${sm ? `volume load week tot nu (ma t/m ${sm.weekToDate?.through}) ${sm.weeklyLoad} tegenover gem. ${sm.avgSameDays3w} op dezelfde dagen van de 3 vorige weken (${sm.trend}); vergelijk de lopende week nooit met volle weken. ${sm.daysSinceLastSession} dagen sinds laatste sessie` : 'geen Hevy-data'}
 - Voeding 7 dagen: ${ns.daysLogged ? `${ns.avgKcal} kcal/dag, ${ns.avgProtein} g eiwit (${ns.proteinPerKg ?? '–'} g/kg), ${ns.daysLogged} dagen gelogd` : 'niet gelogd'}
-- Gewicht: ${state.currentWeight ?? 'onbekend'} kg, doel ${goals.weightTarget || 'geen'}
-- Doel: ${goals.primary || 'geen'}${goals.timeline ? ' (' + goals.timeline + ')' : ''}
+- Gewicht: ${state.currentWeight ?? 'onbekend'} kg (doelen, streefgewicht en drempels staan in het coachprofiel)
 
 KRACHT: WERKSETS LAATSTE 2 SESSIES PER OEFENING (Hevy, laatste 4 weken; e1rm = engine, Epley op de beste werkset)
 ${strengthCore.length ? JSON.stringify(strengthCore) : 'Geen krachtsessies in de laatste 4 weken.'}
@@ -3244,11 +3245,27 @@ Aanpassingen van de engine deze week: ${adj.length ? adj.map(a => `${a.date} ${a
 
 WEEKRAPPORT DAT DE ATLEET AL HEEFT GELEZEN
 ${report ? report.prioriteit + '\n' + report.secties.map(x => x.titel + ': ' + x.samenvatting).join('\n') : 'Nog geen rapport.'}
-${coachMemory.activeMemories(memories, today).length ? '\n' + coachMemory.memoryForPrompt(memories, today, memoryKeys) + '\n' : ''}${topic ? `
+${profileText ? '\n' + profileText + '\n' : ''}${topic ? `
 ONDERWERP VAN HET GESPREK: ${topic.label}
 Berekende waarden van deze activiteit: ${JSON.stringify(topicFacts?.facts || {})}
 ${topicFacts?.analysis ? 'Eerdere korte analyse op de activiteitpagina: ' + topicFacts.analysis : ''}
 Begin bij deze activiteit, tenzij de atleet iets anders vraagt.` : ''}`;
+}
+
+// Coachprofiel (P1): live sitebronnen per knoop plus het geheugen. Leest
+// beschikbaarheid (vandaag + 13 dagen) en de bronstatus erbij; de rest komt uit
+// loadCoachContext. Geeft het profiel (coachProfile.buildProfile).
+async function loadCoachProfile(ctx, memories, keys = null) {
+  const end = addDaysISO(ctx.today, coachProfile.AVAILABILITY_DAYS - 1);
+  const [slots, bron] = await Promise.all([
+    getAvailabilitySlots(ctx.user.id, ctx.today, end),
+    bronnenOverzicht(ctx.user).catch(err => { console.warn('coachprofiel: bronstatus niet beschikbaar', err.message); return null; }),
+  ]);
+  return coachProfile.buildProfile({
+    user: ctx.user, settings: ctx.settings, goalEvents: ctx.goalEvents || [], weight: ctx.weight || {},
+    availabilitySlots: mergeAvailabilityView(slots, ctx.user.week_availability || {}, ctx.today, end),
+    bronStatus: bron?.bronnen || null, memories, today: ctx.today, keys,
+  });
 }
 
 // Koppeldoelen van het onderwerp (M6l): activiteit (sport, weekdag, Hevy-oefeningen
@@ -3264,6 +3281,7 @@ function coachToolData(ctx) {
   return {
     hevyWorkouts: ctx.hevyWorkouts || [], activities: ctx.activities || [], sleepMap: ctx.sleep || {},
     nutrition: ctx.nutrition || {}, weightKg: ctx.state.currentWeight ?? null, todayISO: ctx.today,
+    literature: ctx.user.literature || [],
     activityFacts: a => coachActivityFacts(a, ctx.activities, ctx.settings, null).facts,
   };
 }
@@ -3308,6 +3326,16 @@ app.get('/api/coach/chat', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Coachprofiel (P1): precies wat de coach over de atleet leest, per knoop.
+// Site-regels live met href naar de bronpagina, geheugenregels met id.
+app.get('/api/coach/profile', async (req, res) => {
+  try {
+    const ctx = await loadCoachContext();
+    const profile = await loadCoachProfile(ctx, await listCoachMemory(ctx.user.id));
+    res.json({ ...profile, today: ctx.today });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // Archief: eerdere gesprekken, laatst actief eerst (alleen met berichten).
 app.get('/api/coach/conversations', async (req, res) => {
   try {
@@ -3343,7 +3371,8 @@ app.post('/api/coach/chat', async (req, res) => {
     // onderwerp telt de laatste activiteit uit dit gesprek (alleen voor het geheugen).
     const topicActivityId = topic?.id ?? [...history].reverse().find(m => m.activity_id)?.activity_id ?? null;
     const memoryKeys = coachMemoryTopicKeys(ctx, topicActivityId, conversation.id);
-    const system = buildCoachChatSystem(ctx, topic, facts, req.body?.athlete, memories, memoryKeys);
+    const profile = await loadCoachProfile(ctx, memories, memoryKeys);
+    const system = buildCoachChatSystem(ctx, topic, facts, req.body?.athlete, coachProfile.profileForPrompt(profile));
     const tools = [coachChat.PROPOSAL_TOOL, coachData.DATA_TOOL, coachData.SETTINGS_TOOL, ...coachTools.READ_TOOLS];
     // M6j: metingen die de atleet noemt direct vastleggen (bon met Ongedaan
     // maken), instellingen en doelen als kaart met Toepassen/Niet doen.
