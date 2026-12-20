@@ -115,7 +115,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] B1 Synclog source_events (Strava webhook/sync/ophalen, Hevy, gewicht-CSV, handmatig gewicht/slaap/voeding), nieuwste Strava refresh token in integration_tokens, Hevy ophalen vóór /api/state/full bij paginalading (Bronnen-besluit Pieter) (na: -) (2026-12-18)
 - [x] B2 GET /api/bronnen: per bron status, laatst binnen, versheid (deterministisch op de server) en laatste fout uit source_events (Bronnen-besluit Pieter) (na: B1) (2026-12-18)
 - [x] B3 Bronnenpagina onder Instellingen in glasstijl, compacte bronstatus op Vandaag linkt door (Bronnen-besluit Pieter) (na: B2) (2026-12-18)
-- [~] B4 Garmin Personal API: slaap (uren + score), gewicht, HRV en rusthartslag (alleen opgeslagen) automatisch ophalen, bron in synclog en bronnenpagina; op staging, live token-test en prod open (Pieter 2026-12-20) (na: B2) (2026-12-20)
+- [x] B4 Garmin Personal API: slaap (uren + score), gewicht, HRV en rusthartslag (alleen opgeslagen) automatisch ophalen, bron in synclog en bronnenpagina; live op main, terugvulling gewicht vanaf 2025-02-14 (B4b) (Pieter 2026-12-20) (na: B2) (2026-12-20)
 - [!] K2 Kookboekkoppeling: kookboekmaaltijden read-only in food_log (status uit cooked_at, telt mee in dagtotaal), zoeken en barcode tegen de kookboekcatalogus; wacht op KOOKBOEK_API_KEY in Railway (Voeding-plan) (na: K1, N3) (2026-12-20)
 - [x] K2b Vaste dagproducten uit het kookboek (Week > Elke dag: kwark, melk) als read-only kookboekregels op het per product gekozen moment in food_log, zelf gelogd hetzelfde product wint (Pieter 2026-12-20) (na: K2) (2026-12-20)
 
