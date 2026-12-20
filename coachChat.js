@@ -20,6 +20,11 @@ const ACTIONS = ['verplaatsen', 'inkorten', 'intensiteit_verlagen', 'schrappen',
 const FIXED_ACTIONS = new Set(['vaste_sessie_overslaan', 'vaste_sessie_wijzigen']);
 const FIXED_ZONES = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
 const FIXED_MAX_MIN = 360;
+// Dag en tijd van een vaste sessie (vaste_sessie_wijzigen). Dagnamen zoals de
+// atleet ze zegt; planner.normalizeFixedSession zet ze om.
+const FIXED_DAYS_NL = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const NO_TIME = 'geen';
 const INTENSITIES = ['herstel', 'duur'];
 const HORIZON_DAYS = 13;           // vandaag t/m 13 dagen vooruit: deze en volgende week
 const MAX_CHANGES = 4;
@@ -35,8 +40,8 @@ const PROPOSAL_TOOL = {
     'Niet doen; er verandert niets zonder zijn klik. Verwijs naar sessies met datum en het index-nummer uit het ' +
     'weekplan. Sessies met (gedaan) kun je niet wijzigen. Een sessie met (vast) is een terugkerende afspraak van de ' +
     'atleet (bijvoorbeeld een clubrit): die raak je alleen met vaste_sessie_overslaan (alleen die ene dag) of ' +
-    'vaste_sessie_wijzigen (voortaan elke week anders: zone en/of duur). Geef nooit TSS of watt op, en een zone ' +
-    'alleen bij vaste_sessie_wijzigen en alleen als de atleet die zelf noemde.',
+    'vaste_sessie_wijzigen (voortaan elke week anders: dag, tijd, zone en/of duur). Geef nooit TSS of watt op, en een ' +
+    'zone, dag of tijd alleen bij vaste_sessie_wijzigen en alleen als de atleet die zelf noemde.',
   input_schema: {
     type: 'object',
     properties: {
@@ -52,6 +57,8 @@ const PROPOSAL_TOOL = {
             naar_datum: { type: 'string', description: 'Alleen bij verplaatsen: YYYY-MM-DD van de nieuwe dag.' },
             duur_min: { type: 'integer', description: 'Bij inkorten: nieuwe duur in minuten, korter dan nu. Bij beschikbaarheid: beschikbare minuten op die dag (0 = geen tijd). Bij vaste_sessie_wijzigen: nieuwe vaste duur.' },
             zone: { type: 'string', enum: FIXED_ZONES, description: 'Alleen bij vaste_sessie_wijzigen van een fiets- of loopsessie: nieuwe gemiddelde zone, zoals de atleet die noemde.' },
+            dag: { type: 'string', enum: FIXED_DAYS_NL, description: 'Alleen bij vaste_sessie_wijzigen: nieuwe vaste weekdag, zoals de atleet die noemde.' },
+            tijd: { type: 'string', description: 'Alleen bij vaste_sessie_wijzigen: nieuwe vaste begintijd HH:MM (24 uur), of "geen" om de vaste tijd weg te halen.' },
             intensiteit: { type: 'string', enum: INTENSITIES, description: 'Alleen bij intensiteit_verlagen: herstel (Z1) of duur (Z2).' },
             reden: { type: 'string', description: 'Korte reden in woorden, zonder verzonnen getallen.' },
           },
@@ -168,8 +175,21 @@ function validateProposal(input, { weekPlan, todayISO }) {
         if (!Number.isInteger(min) || min < MIN_SESSION_MIN || min > FIXED_MAX_MIN) return reject('vaste duur moet tussen ' + MIN_SESSION_MIN + ' en ' + FIXED_MAX_MIN + ' min liggen');
         out.duur_min = min;
       }
-      if (!Object.keys(out).length) return reject('geef een nieuwe zone of duur voor de vaste sessie');
-      changes.push({ ...base, ...out, naar: 'voortaan elke week ' + [out.zone, out.duur_min ? out.duur_min + ' min' : null].filter(Boolean).join(' · ') });
+      if (w.dag !== undefined) {
+        const dag = String(w.dag).trim().toLowerCase();
+        if (!FIXED_DAYS_NL.includes(dag)) return reject('dag moet maandag tot en met zondag zijn');
+        out.dag = dag;
+      }
+      if (w.tijd !== undefined) {
+        const tijd = String(w.tijd).trim().toLowerCase();
+        if (tijd !== NO_TIME && !TIME_RE.test(tijd)) return reject('tijd moet HH:MM zijn (24 uur) of "geen"');
+        out.tijd = tijd;
+      }
+      if (!Object.keys(out).length) return reject('geef een nieuwe dag, tijd, zone of duur voor de vaste sessie');
+      const when = out.dag ? 'op ' + out.dag : 'elke week';
+      const time = out.tijd === NO_TIME ? 'zonder vaste tijd' : out.tijd ? 'om ' + out.tijd : null;
+      const parts = [time, out.zone, out.duur_min ? out.duur_min + ' min' : null].filter(Boolean).join(' · ');
+      changes.push({ ...base, ...out, naar: 'voortaan ' + when + (parts ? ' ' + parts : '') });
     }
     used.add(key);
   });
@@ -357,7 +377,7 @@ Noemt de atleet een meting van zichzelf als feit (wat hij nu weegt, hoe lang hij
 
 Meldt de atleet pijn of een blessure, neem dat serieus: vraag waar en hoe erg, en verwijs bij scherpe of aanhoudende pijn naar een fysiotherapeut of arts.
 
-Raakt de vraag het schema (minder tijd, moe, ziek, pijn, een sessie zwaarder of lichter), stel dan een concrete wijziging voor met de tool ${PROPOSAL_TOOL.name} en zeg in één zin wat je voorstelt. De atleet beslist zelf met Toepassen of Niet doen, dus doe niet alsof iets al is aangepast. Kies alleen uit verplaatsen, inkorten, intensiteit_verlagen, schrappen en beschikbaarheid, en verwijs naar sessies met datum en het nummer tussen [ ] uit het weekplan. Een sessie met (vast) is een vaste afspraak, zoals een clubrit: sla die één week over met vaste_sessie_overslaan, of verander hem voor elke week met vaste_sessie_wijzigen (zone of duur, alleen zoals de atleet het noemt). In herstel- en taperweken en rond een doel verlaagt de planner de vaste rit zelf al. Plan niets zwaarders dan het fietsplafond na een beendag en zet kracht vóór duur op dezelfde dag.
+Raakt de vraag het schema (minder tijd, moe, ziek, pijn, een sessie zwaarder of lichter), stel dan een concrete wijziging voor met de tool ${PROPOSAL_TOOL.name} en zeg in één zin wat je voorstelt. De atleet beslist zelf met Toepassen of Niet doen, dus doe niet alsof iets al is aangepast. Kies alleen uit verplaatsen, inkorten, intensiteit_verlagen, schrappen en beschikbaarheid, en verwijs naar sessies met datum en het nummer tussen [ ] uit het weekplan. Een sessie met (vast) is een vaste afspraak, zoals een clubrit: sla die één week over met vaste_sessie_overslaan, of verander hem voor elke week met vaste_sessie_wijzigen (dag, tijd, zone of duur, alleen zoals de atleet het noemt). In herstel- en taperweken en rond een doel verlaagt de planner de vaste rit zelf al. Plan niets zwaarders dan het fietsplafond na een beendag en zet kracht vóór duur op dezelfde dag.
 
 ATL, CTL en TSB gaan alleen over duurtraining; kracht beoordeel je apart. Begint een bericht met [Citaat uit ...], dan reageert de atleet op die tekst uit de app: ga in op wat hij erover vraagt en neem getallen uit het citaat over zoals ze er staan.
 

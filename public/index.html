@@ -394,7 +394,7 @@
         <h1 class="pf-verdict" id="vgTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="vgChips"></div>
       </div>
-      <!-- Prognosekaart (CTL volgens plan) komt in stap 3 zodra de engine projectCTL levert -->
+      <!-- Prognosekaart (M5 stap 3): engine.projectCtl, tekst in vgRenderPrognosis -->
       <div class="pf-tile pl-why hidden" id="vgWhy"></div>
     </header>
 
@@ -491,9 +491,10 @@
     <div class="pl-grid vg-pane hidden" data-seg="belasting">
       <div class="pl-main">
         <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Fitheid, vermoeidheid en vorm</h2><span>CTL en ATL per dag, alleen duurtraining</span></div><div class="vg-segs vg-segs--sm" data-period="pmc"></div></div>
+          <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Fitheid, vermoeidheid en vorm</h2><span>CTL en ATL per dag, alleen duurtraining, met de prognose volgens plan als stippellijn</span></div><div class="vg-segs vg-segs--sm" data-period="pmc"></div></div>
           <div class="vd-loadk vg-k" id="vgPmcK"></div>
-          <svg class="pl-chart" data-vg="pmc" role="img" aria-label="Lijngrafiek met je fitheid (CTL) en vermoeidheid (ATL)"></svg>
+          <svg class="pl-chart" data-vg="pmc" role="img" aria-label="Lijngrafiek met je fitheid (CTL) en vermoeidheid (ATL), en de prognose tot je A-doel"></svg>
+          <div class="pl-legend"><span><i style="background:var(--accent);opacity:.4"></i>Prognose volgens plan, tot je A-doel</span></div>
         </section>
         <section class="pf-tile">
           <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Volume per discipline</h2><span>uren, verdeeld over fiets, loop, kracht en overig</span></div>
@@ -692,11 +693,11 @@
                 <span class="pf-label">Telt in je week als</span>
                 <div class="pl-checks">
                   <label class="pl-check"><input type="checkbox" id="fxHard" onchange="this.dataset.dirty='1'"> Harde sessie</label>
-                  <label class="pl-check"><input type="checkbox" id="fxLong" onchange="this.dataset.dirty='1'"> Lange rit</label>
+                  <label class="pl-check"><input type="checkbox" id="fxLong" onchange="this.dataset.dirty='1'"> <span id="fxLongLabel">Lange rit</span></label>
                 </div>
                 <small class="pl-note" id="fxRoleBasis" aria-live="polite"></small>
                 <button type="button" class="pf-btn-text hidden" id="btnFxRoleAuto" onclick="resetFixedRole()">Laat de planner het weer afleiden</button>
-                <small class="pl-note">De planner zet er dan geen tweede bij. In een herstel- of taperweek rij je hem in Z2, op je wedstrijddag vervalt hij. Een vinkje dat je zelf zet gaat boven wat je ritten zeggen.</small>
+                <small class="pl-note">De planner zet er dan geen tweede bij. In een herstel- of taperweek doe je hem in Z2, op je wedstrijddag vervalt hij. Een vinkje dat je zelf zet gaat boven wat je echte trainingen op die dag zeggen.</small>
               </div>
             </div>
             <div id="fxMsg" class="pl-note" role="status"></div>

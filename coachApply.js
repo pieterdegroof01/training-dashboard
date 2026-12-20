@@ -28,6 +28,7 @@ const isDone = s => !!s && (s.completionScore !== undefined || !!s.matchedActivi
 const isFixed = s => !!s && s.source === 'fixed';
 const isRebuildable = s => !!s && REBUILD_SOURCES.has(s.source) && !isDone(s);
 const FIXED_ACTIONS = new Set(['vaste_sessie_overslaan', 'vaste_sessie_wijzigen']);
+const FIXED_WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
 function sameSnapshot(s, snap) {
   if (!s || !snap) return false;
@@ -155,7 +156,9 @@ function availabilitySlots(current, minutes) {
 /**
  * Past een voorstel toe op een kopie van het weekplan.
  * ctx: { todayISO, nowMs, ftp, thresholdPace, messageId, slotsByDate: { date: slots[] },
- *        hevyWorkouts, templatesById }  (die twee voeden het fietsplafond)
+ *        hevyWorkouts, templatesById,  (die twee voeden het fietsplafond)
+ *        patterns, fixedCtx,  (vaste sessies en hun weekcontext)
+ *        activities, settings }  (optioneel: rol van een gewijzigde vaste sessie opnieuw afleiden)
  * Retourneert { conflicts } of { weekPlan, slots: { date: slots[] }, notes, before, after }.
  * before/after bevatten alleen de dagen die echt veranderden (voor Ongedaan maken).
  */
@@ -197,6 +200,14 @@ function applyProposal(weekPlan, proposal, ctx) {
         const neu = { ...f };
         if (w.zone && f.modality !== 'strength') { neu.zone = w.zone; delete neu.reviewZone; }
         if (w.duur_min) neu.duration = w.duur_min;
+        if (w.dag) {
+          // normalizeFixedSession zet de Nederlandse dagnaam om. Overgeslagen
+          // data hoorden bij de oude weekdag en vervallen.
+          neu.day = w.dag;
+          delete neu.skipDates;
+        }
+        if (w.tijd === 'geen') delete neu.timeOfDay;
+        else if (w.tijd) neu.timeOfDay = w.tijd;
         return neu;
       });
       continue;
@@ -225,9 +236,40 @@ function applyProposal(weekPlan, proposal, ctx) {
 
   // Vaste sessies: de planner zet de open instanties opnieuw met de nieuwe
   // versie (weektype stuurt bij, canon:PER-27) en haalt overgeslagen weg.
+  const countBefore = patterns.length;
   patterns = planner.normalizeFixedSessions(patterns);
+  if (patterns.length < countBefore) {
+    const w = changes.find(x => x.actie === 'vaste_sessie_wijzigen');
+    return { conflicts: [{ id: w ? w.id : null, reden: 'Op die dag en tijd staat al precies zo\'n vaste sessie.' }] };
+  }
   const patternsChanged = JSON.stringify(patterns) !== JSON.stringify(patternsBefore);
-  if (patternsChanged) plan = planner.refreshFixedInstances(plan, patterns, ctx.todayISO, ctx.fixedCtx || null);
+  if (patternsChanged) {
+    // De rol volgt uit de activiteiten op de weekdag en de duur (canon:PER-27):
+    // na een andere dag of duur opnieuw afleiden, als de activiteiten er zijn.
+    let fixedCtx = ctx.fixedCtx || null;
+    if (fixedCtx && Array.isArray(ctx.activities)) {
+      fixedCtx = { ...fixedCtx, derivedRoles: planner.fixedDerivedRoles(patterns, ctx.activities, ctx.settings || {}, ctx.todayISO) };
+    }
+    plan = planner.refreshFixedInstances(plan, patterns, ctx.todayISO, fixedCtx);
+    // Een andere dag: refreshFixedInstances haalt de oude instantie weg; zet
+    // hem op de nieuwe weekdag in deze week en in elke week die al in het plan
+    // staat, vanaf vandaag. De rest van die dagen blijft zoals hij was.
+    const moved = new Set(changes.filter(w => w.actie === 'vaste_sessie_wijzigen' && w.dag).map(w => refs.get(w.id).fixedId));
+    if (moved.size) {
+      const mondays = new Set([planner.getMondayOf(ctx.todayISO)]);
+      for (const d of Object.keys(plan)) if (d >= ctx.todayISO) mondays.add(planner.getMondayOf(d));
+      for (const f of patterns.filter(x => moved.has(x.id))) {
+        for (const m of mondays) {
+          const date = new Date(Date.parse(m + 'T00:00:00Z') + FIXED_WEEKDAYS.indexOf(f.day) * 864e5).toISOString().slice(0, 10);
+          if (date < ctx.todayISO || (plan[date] || []).some(x => x && x.fixedId === f.id)) continue;
+          const inst = planner.fixedInstanceFor(date, f, fixedCtx);
+          if (!inst.session) continue;
+          plan[date] = [...(plan[date] || []), inst.session];
+          touched.add(inst.session);
+        }
+      }
+    }
+  }
 
   // Beschikbaarheid: slots van die dag en de open plannersessies erbinnen.
   // Vaste en zelf ingevoerde sessies blijven staan en gaan eerst van het budget af.

@@ -105,10 +105,12 @@ describe('PER-27: vinkje wint, dan ritten, dan regel', () => {
     assert.deepEqual(d.bron, { hard: 'regel', long: 'regel' });
   });
 
-  test('applyFixedSessions zet de afgeleide rol op de instantie; lopen en kracht krijgen geen afleiding', () => {
-    const list = [...club(), ...normalizeFixedSessions([{ day: 'tuesday', modality: 'running', zone: 'Z2', duration: 45 }])];
+  test('applyFixedSessions zet de afgeleide rol op de instantie; kracht krijgt geen afleiding', () => {
+    const list = [...club(), ...normalizeFixedSessions([{ day: 'tuesday', modality: 'running', zone: 'Z2', duration: 45 },
+      { day: 'wednesday', modality: 'strength', split: 'push', duration: 60 }])];
     const derivedRoles = fixedDerivedRoles(list, hardRides, settings, TODAY);
-    assert.deepEqual(Object.keys(derivedRoles), ['fx-club']);
+    assert.deepEqual(Object.keys(derivedRoles).sort(), ['fx-club', 'fx-tuesday-running-Z2']);
+    assert.equal(derivedRoles['fx-tuesday-running-Z2'].modality, 'running');
     const s = applyFixedSessions({}, list, TODAY, TODAY, { derivedRoles })[SUNDAY_NEXT].find(x => x.fixedId === 'fx-club');
     assert.deepEqual(s.fixedRole, { hard: true, long: true });
   });

@@ -1036,7 +1036,7 @@ function renderFixedSessions() {
     const what = f.modality === 'strength' ? FX_SPLIT_LABEL[f.split] : FX_ZONE_LABEL[f.zone];
     const role = (S.data.fixedRoles || {})[f.id];
     const fromRides = role && role.bron && [role.hard && role.bron.hard, role.long && role.bron.long].includes('ritten');
-    const roleTxt = role && (role.hard || role.long) ? 'telt als ' + [role.hard && 'harde', role.long && 'lange'].filter(Boolean).join(' en ') + ' sessie' + (fromRides ? ' (uit je ritten)' : '') : '';
+    const roleTxt = role && (role.hard || role.long) ? 'telt als ' + [role.hard && 'harde', role.long && 'lange'].filter(Boolean).join(' en ') + ' sessie' + (fromRides ? (f.modality === 'running' ? ' (uit je looptrainingen)' : ' (uit je ritten)') : '') : '';
     const meta = [`${f.duration} min`, f.timeOfDay, roleTxt].filter(Boolean).join(' · ');
     const c = conflicts[f.id];
     const skips = (f.skipDates || []).filter(d => d >= today()).map(d =>
@@ -1057,8 +1057,9 @@ function syncFixedForm() {
   const strength = mod === 'strength';
   document.getElementById('fxSplitWrap').classList.toggle('hidden', !strength);
   document.getElementById('fxZoneWrap').classList.toggle('hidden', strength);
-  // Rol (canon:PER-27) geldt alleen voor fietsen.
-  document.getElementById('fxRoleWrap').classList.toggle('hidden', mod !== 'cycling');
+  // Rol (canon:PER-27) geldt voor fietsen en lopen.
+  document.getElementById('fxRoleWrap').classList.toggle('hidden', strength);
+  document.getElementById('fxLongLabel').textContent = mod === 'running' ? 'Lange loop' : 'Lange rit';
 }
 
 function _fxDate(d) {
@@ -1118,20 +1119,22 @@ function renderFixedRoleBasis(f, role) {
   const el = document.getElementById('fxRoleBasis');
   const auto = document.getElementById('btnFxRoleAuto');
   const dag = f ? (FX_DAY_LONG[f.day] || '') : '';
+  const run = (f ? f.modality : document.getElementById('fxModality').value) === 'running';
+  const items = run ? 'looptrainingen' : 'ritten';
   const a = role && role.afleiding;
   const own = role && role.bron ? ['hard', 'long'].filter(k => role.bron[k] === 'zelf') : [];
   let txt;
-  if (!f || !role) txt = 'Na opslaan leidt de planner de rol af uit je echte ritten op deze dag.';
+  if (!f || !role) txt = `Na opslaan leidt de planner de rol af uit je echte ${items} op deze dag.`;
   else if (a && a.enough) {
     const nr = v => String(v.toFixed(2)).replace('.', ',');
-    txt = `Uit je laatste ${a.rides} ritten op ${dag} (${Math.round(a.windowDays / 7)} weken): IF ${nr(a.medianIF)}, ${a.medianMin} min, ${a.medianTSS} TSS (mediaan). `
+    txt = `Uit je laatste ${a.rides} ${items} op ${dag} (${Math.round(a.windowDays / 7)} weken): IF ${nr(a.medianIF)}, ${a.medianMin} min, ${a.medianTSS} TSS (mediaan). `
       + `Hard vanaf IF ${nr(a.hardMinIF)}, lang vanaf ${a.longMinMin} min, dus ${a.hard ? 'hard' : 'niet hard'} en ${a.long ? 'lang' : 'niet lang'}.`;
   } else {
     txt = a
-      ? `Nog te weinig ritten op ${dag} om de rol af te leiden (${a.rides} van minimaal ${a.minRides} in ${Math.round(a.windowDays / 7)} weken). Tot dan: hard vanaf Z4, lang vanaf ${a.longMinMin} min.`
-      : 'Geen afleiding uit ritten beschikbaar. De planner telt Z4 en hoger als hard en een lange duur als lang.';
+      ? `Nog te weinig ${items} op ${dag} om de rol af te leiden (${a.rides} van minimaal ${a.minRides} in ${Math.round(a.windowDays / 7)} weken). Tot dan: hard vanaf Z4, lang vanaf ${a.longMinMin} min.`
+      : `Geen afleiding uit ${items} beschikbaar. De planner telt Z4 en hoger als hard en een lange duur als lang.`;
   }
-  if (own.length && !S.fxRoleAuto) txt += ` ${own.map(k => k === 'hard' ? 'Harde sessie' : 'Lange rit').join(' en ')}: zelf ingesteld.`;
+  if (own.length && !S.fxRoleAuto) txt += ` ${own.map(k => k === 'hard' ? 'Harde sessie' : (run ? 'Lange loop' : 'Lange rit')).join(' en ')}: zelf ingesteld.`;
   if (S.fxRoleAuto) txt += ' Bij opslaan bepaalt de planner beide vinkjes weer zelf.';
   el.textContent = txt;
   auto.classList.toggle('hidden', !own.length || S.fxRoleAuto);
@@ -1171,7 +1174,7 @@ async function saveFixedForm() {
   if (tod) f.timeOfDay = tod;
   const list = [...(S.data.patterns || [])];
   const prev = S.fixedEditIdx != null ? list[S.fixedEditIdx] : null;
-  if (modality === 'cycling') {
+  if (modality === 'cycling' || modality === 'running') {
     // Alleen een rol die de atleet zelf zette meesturen; anders leidt de planner hem af.
     for (const [id, key] of [['fxHard', 'hard'], ['fxLong', 'long']]) {
       const box = document.getElementById(id);
@@ -2808,7 +2811,11 @@ function nuKbEmptyText() {
 function nuKbMealNote(meal, hasKb) {
   const kb = _nu.day?.kookboek || {};
   const miss = (kb.skipped || []).filter(x => x.meal === meal);
-  let note = miss.length ? miss.map(x => _plEsc(x.title)).join(', ') + ': recept zonder macro\'s in je kookboek, telt niet mee.' : '';
+  const missRec = miss.filter(x => x.kind !== 'dagproduct'), missDaily = miss.filter(x => x.kind === 'dagproduct');
+  let note = [
+    missRec.length ? missRec.map(x => _plEsc(x.title)).join(', ') + ': recept zonder macro\'s in je kookboek, telt niet mee.' : '',
+    missDaily.length ? missDaily.map(x => _plEsc(x.title)).join(', ') + ': dagproduct zonder volledige voedingswaarde in je kookboek, telt niet mee.' : '',
+  ].filter(Boolean).join(' ');
   if (hasKb && (kb.status === 'onbereikbaar' || kb.status === 'fout')) note = 'Kookboek nu niet bereikbaar: laatst opgehaalde stand.' + (note ? ' ' + note : '');
   if (hasKb && kb.status === 'sleutel_ongeldig') note = 'Kookboeksleutel ongeldig: laatst opgehaalde stand.' + (note ? ' ' + note : '');
   return note ? '<p class="pl-note nu-kb-note">' + note + '</p>' : '';
@@ -5463,6 +5470,34 @@ async function vgRenderHead() {
     _vgK('--accent', term('ctl', 'Fitheid', _vgNl(Math.round(em.ctl))), Math.round(em.ctl), 'CTL'),
     em.atl != null ? _vgK('--chart-hr', term('atl', 'Vermoeidheid', _vgNl(Math.round(em.atl))), Math.round(em.atl), 'ATL') : '',
   ].join('');
+  vgRenderPrognosis(fs.ctlProjection, term);
+}
+
+// Prognosekaart (M5 stap 3): engine.projectCtl rekent, hier alleen tekst.
+// Met A-doel: fitheid en vorm op de ochtend van de wedstrijd tegen de canonband;
+// zonder A-doel: fitheid aan het eind van de macrocyclus.
+function vgRenderPrognosis(pr, term) {
+  const box = document.getElementById('vgWhy');
+  if (!pr || !pr.daily?.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  const dt = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const d = Math.round(pr.deltaCtl);
+  const diff = d === 0 ? 'gelijk aan nu' : (d > 0 ? d + ' hoger' : Math.abs(d) + ' lager') + ' dan nu';
+  let p, warn = '';
+  if (pr.atEvent) {
+    const ev = pr.atEvent, b = pr.raceTsbBand;
+    const name = pr.eventName ? ' (' + _plEsc(pr.eventName) + ')' : '';
+    p = 'Volg je het plan, dan staat je ' + term('ctl', 'fitheid', _vgNl(Math.round(ev.ctl))) + ' op ' + dt(ev.date) + name + ' rond ' +
+      Math.round(ev.ctl) + ', ' + diff + '. ' + cap1(term('tsb', 'vorm', _vgNl(Math.round(ev.tsb)))) + ' die ochtend ' + _vgSigned(Math.round(ev.tsb)) + ', ' +
+      (ev.tsbVerdict === 'in_band' ? 'binnen' : ev.tsbVerdict === 'below' ? 'onder' : 'boven') + ' de racedagband van +' + b.min + ' tot +' + b.max + '.';
+  } else {
+    p = 'Volg je het plan, dan staat je ' + term('ctl', 'fitheid', _vgNl(Math.round(pr.end.ctl))) + ' op ' + dt(pr.end.date) + ' rond ' + Math.round(pr.end.ctl) + ', ' + diff + '. Er staat geen A-doel, dus geen wedstrijdvorm.';
+  }
+  if (d < 0 && pr.atEvent) warn = '<p class="pl-note vg-prog-warn">Het weekdoel van de macrocyclus bouwt je fitheid niet op richting het doel.</p>';
+  box.innerHTML = '<div class="pf-label">Prognose volgens plan</div><p>' + p + '</p>' + warn +
+    '<small>Berekend door de engine met je weekschema en de geplande weekbelasting, niet door de AI' +
+    (pr.cappedWeeks ? '. ' + pr.cappedWeeks + (pr.cappedWeeks === 1 ? ' week is' : ' weken zijn') + ' begrensd op je urenbudget' : '') + '.</small>';
+  box.classList.remove('hidden');
+  function cap1(t) { return t.replace(/^(<[^>]*>)?([a-z])/, (m, tag, c) => (tag || '') + c.toUpperCase()); }
 }
 // Eén legenda-item: stip in de lijnkleur, label, waarde, eenheid.
 function _vgK(col, lbl, val, unit) {
@@ -5913,15 +5948,32 @@ function _vgChartPmc(svg, load) {
   const cut = _vgCut('pmc');
   const L = load.filter(p => p.t >= cut);
   if (L.length < 2) return _vgEmpty(svg, 'Nog geen belastingsdata.', 200);
+  // Prognose (engine.projectCtl) als stippellijn na de laatste echte dag.
+  const pr = S.fullState?.ctlProjection;
+  const lastT = L[L.length - 1].t;
+  const P = (pr?.daily || []).map(p => ({ ...p, t: _vgMs(p.date) })).filter(p => p.t > lastT);
   const narrow = svg.clientWidth < 520, H = narrow ? 200 : 280;
-  const xr = [L[0].t, L[L.length - 1].t];
-  const vals = L.flatMap(p => [p.ctl, p.atl]);
+  const xr = [L[0].t, P.length ? P[P.length - 1].t : lastT];
+  const vals = L.concat(P).flatMap(p => [p.ctl, p.atl]);
   const yr = _vgNice(0, Math.max(...vals), 3);
   const f = _vgFrame(svg, H, xr, yr);
   const C = L.map(p => [f.x(p.t), f.y(p.ctl)]), A = L.map(p => [f.x(p.t), f.y(p.atl)]);
   let s = f.s + _vgArea(C, f.top + f.ch, '--accent');
   s += '<path d="' + _vgPath(A) + '" fill="none" style="stroke:var(--chart-hr)" stroke-width="1.3" opacity=".75"/>';
   s += '<path d="' + _vgPath(C) + '" fill="none" style="stroke:var(--accent)" stroke-width="2.2"/>';
+  const PC = P.map(p => [f.x(p.t), f.y(p.ctl)]), PA = P.map(p => [f.x(p.t), f.y(p.atl)]);
+  if (P.length) {
+    const join = (arr, last) => [last].concat(arr);
+    s += '<path d="' + _vgPath(join(PA, A[A.length - 1])) + '" fill="none" style="stroke:var(--chart-hr)" stroke-width="1.2" stroke-dasharray="2 4" opacity=".55"/>';
+    s += '<path d="' + _vgPath(join(PC, C[C.length - 1])) + '" fill="none" style="stroke:var(--accent)" stroke-width="2" stroke-dasharray="4 4" opacity=".6"/>';
+    const tx = f.x(lastT).toFixed(1);
+    s += '<line x1="' + tx + '" x2="' + tx + '" y1="' + f.top + '" y2="' + (f.top + f.ch) + '" style="stroke:var(--divider)"/>';
+    if (pr.eventDate) {
+      const ex = f.x(_vgMs(pr.eventDate));
+      s += '<line x1="' + ex.toFixed(1) + '" x2="' + ex.toFixed(1) + '" y1="' + f.top + '" y2="' + (f.top + f.ch) + '" style="stroke:var(--accent)" stroke-dasharray="2 3" opacity=".7"/>' +
+        '<text x="' + (ex - 4).toFixed(1) + '" y="' + (f.top + 10) + '" text-anchor="end" style="fill:var(--accent)">' + _plEsc(pr.eventName || 'A-doel') + '</text>';
+    }
+  }
   const step = Math.max(1, Math.round(L.length / (narrow ? 40 : 80)));
   L.forEach((p, i) => {
     if (i % step && i !== L.length - 1) return;
@@ -5929,11 +5981,17 @@ function _vgChartPmc(svg, load) {
   });
   s += _vgEndDot(C[C.length - 1][0], C[C.length - 1][1], '--accent');
   s += _vgMonths(f, xr);
-  _vgFinish(svg, f, s, { points: L.map((p, i) => ({ x: C[i][0], title: _plDate(p.date, true), rows: [
+  const pts = L.map((p, i) => ({ x: C[i][0], title: _plDate(p.date, true), rows: [
     { label: 'Fitheid (CTL)', value: _vgNl(p.ctl, 1), color: '--accent', y: C[i][1] },
     { label: 'Vermoeidheid (ATL)', value: _vgNl(p.atl, 1), color: '--chart-hr', y: A[i][1] },
     { label: 'Vorm (TSB)', value: _vgNl(p.tsb, 1) },
-  ] })) });
+  ] }));
+  P.forEach((p, i) => pts.push({ x: PC[i][0], title: _plDate(p.date, true) + ' · prognose', rows: [
+    { label: 'Fitheid (CTL)', value: _vgNl(p.ctl, 1), color: '--accent', y: PC[i][1] },
+    { label: 'Vermoeidheid (ATL)', value: _vgNl(p.atl, 1), color: '--chart-hr', y: PA[i][1] },
+    { label: 'Vorm (TSB)', value: _vgNl(p.tsb, 1) },
+  ], note: p.source === 'plan' ? 'Uit je weekschema' : 'Uit het weekdoel van de macrocyclus' }));
+  _vgFinish(svg, f, s, { points: pts });
 }
 
 // ── Segment Lichaam ──
