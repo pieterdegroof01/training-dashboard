@@ -1910,6 +1910,43 @@ async function getSourceLatest(userId, today) {
   };
 }
 
+// Goedkope vingerafdruk van alle tabellen die computeFullState en de
+// AI-coachkaarten lezen (activiteiten zonder streams, Hevy, gewicht, voeding,
+// voedingsregels, beschikbaarheid, geleerde parameters, oefeningen, doelen,
+// streamcache).
+// Postgres rekent de hash zelf: één round-trip en een paar bytes terug, in
+// plaats van megabytes rijen over de lijn. Verandert er iets in de inhoud,
+// dan verandert de hash. Een nieuwe invoertabel voor de engine hoort hier
+// ook bij, anders ziet de cache die wijziging niet.
+const INPUT_FINGERPRINT_PARTS = [
+  `SELECT string_agg(md5(concat_ws('|', strava_id, start_date, type, moving_time, average_watts,
+          weighted_average_watts, suffer_score, device_watts, power_source, tss, tss_source,
+          raw::text, mmp::text, threshold_peaks::text)), '' ORDER BY strava_id)
+     FROM activities WHERE user_id = $1`,
+  `SELECT string_agg(md5(concat_ws('|', hevy_id, start_date, raw::text)), '' ORDER BY hevy_id)
+     FROM hevy_workouts WHERE user_id = $1`,
+  `SELECT string_agg(t::text, '' ORDER BY t.date) FROM weights t WHERE user_id = $1`,
+  `SELECT string_agg(md5(t::text), '' ORDER BY t.date) FROM nutrition t WHERE user_id = $1`,
+  `SELECT string_agg(md5(t::text), '' ORDER BY t.id) FROM food_log t WHERE user_id = $1`,
+  `SELECT string_agg(t::text, '' ORDER BY t.id) FROM availability_slots t WHERE user_id = $1`,
+  `SELECT params::text || '|' || sample_size FROM athlete_model_params WHERE user_id = $1`,
+  `SELECT string_agg(md5(concat_ws('|', template_id, title, primary_muscle_group,
+          secondary_muscle_groups::text, type, is_custom, raw::text)), '' ORDER BY template_id)
+     FROM exercise_templates WHERE user_id = $1`,
+  `SELECT string_agg(md5(t::text), '' ORDER BY t.id) FROM goals t WHERE user_id = $1`,
+  // Streamcache (werkblokken vorige keer): alleen sleutel en tijdstip, de
+  // reeksen zelf zijn te groot om per lading te hashen.
+  `SELECT string_agg(strava_id || '@' || cached_at::text, '' ORDER BY strava_id) FROM activity_streams WHERE user_id = $1`,
+];
+const INPUT_FINGERPRINT_SQL = 'SELECT md5('
+  + INPUT_FINGERPRINT_PARTS.map(q => `coalesce((${q}), '')`).join(" || '#' || ")
+  + ') AS v';
+
+async function getInputFingerprint(userId) {
+  const { rows } = await query(INPUT_FINGERPRINT_SQL, [userId]);
+  return rows[0]?.v || null;
+}
+
 async function getIntegrationToken(provider) {
   const { rows } = await query(`SELECT refresh_token FROM integration_tokens WHERE provider = $1`, [provider]);
   return rows[0]?.refresh_token || null;
@@ -1952,6 +1989,6 @@ module.exports = {
   listCoachMemoryLinks, setCoachMemoryLinks, setCoachMemoryExpiry,
   COACH_CONVERSATIONS_SQL, GOALS_SQL, _setPoolForTest,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
-  recordSourceEvent, listSourceEvents, getSourceLatest, getIntegrationToken, saveIntegrationToken,
+  recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken,
   SOURCE_EVENTS_SQL, SOURCE_EVENTS_MIGRATE_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS,
 };

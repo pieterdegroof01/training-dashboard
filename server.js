@@ -15,7 +15,7 @@ const { activityLoads, strengthRows } = require('./activityFeed');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, getIntegrationToken, saveIntegrationToken } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken } = require('./db');
 const bronnen = require('./bronnen');
 const { createStravaTokenManager } = require('./stravaToken');
 const { toCsv } = require('./csv');
@@ -4429,9 +4429,45 @@ async function buildVandaagCoachContext(user, { acts, hevyWkts, weekPlan, settin
   };
 }
 
+// Laadtijd maatregel 2: de cachesleutel (tag) is een hash over de hele context,
+// en die kost alle data lezen plus de engine (seconden). De stempel is een
+// goedkope vingerafdruk van dezelfde invoer: één hash-query in Postgres plus
+// de userrij uit het geheugen, de datum en de serverstart (nieuwe code na een
+// deploy telt zo als nieuwe invoer). Gelijke stempel binnen de ttl = cachehit
+// zonder context. Anders de oude route; blijkt de tag gelijk, dan krijgt de
+// entry de nieuwe stempel en is de volgende lading weer direct.
+const VANDAAG_AI_TTL_MS = 6 * 3600e3;
+const AI_STAMP_BOOT = Date.now().toString(36);
+async function vandaagInputStamp(user, todayStr) {
+  try {
+    const fp = await getInputFingerprint(user.id);
+    if (!fp) return null;
+    const userPart = crypto.createHash('md5')
+      .update(JSON.stringify([user.week_plan, user.settings, user.goals, user.patterns, user.week_availability]))
+      .digest('hex');
+    return [AI_STAMP_BOOT, todayStr, userPart, fp].join(':');
+  } catch (e) {
+    console.warn('vandaagInputStamp:', e.message);
+    return null;
+  }
+}
+
+async function saveVandaagStamp(cacheTag, stamp) {
+  const fresh = await getDefaultUser();
+  const entry = fresh.ai_insights?.vandaag_ai;
+  if (!entry || entry.tag !== cacheTag || entry.stamp === stamp) return;
+  await saveUserFields(fresh.id, { ai_insights: { ...(fresh.ai_insights || {}), vandaag_ai: { ...entry, stamp } } });
+}
+
 async function vandaagCoachCard(req, res) {
   const force = req.body?.force === true;
   const user = await getDefaultUser();
+  const todayStr = new Date().toISOString().split('T')[0];
+  const stamp = await vandaagInputStamp(user, todayStr);
+  const hit = user.ai_insights?.vandaag_ai;
+  if (!force && aiBlock.stampHit(hit, stamp, VANDAAG_AI_TTL_MS)) {
+    return res.json({ verdict: hit.verdict || null, sections: hit.sections, text: hit.text, cached: true, cachedAt: hit.ts });
+  }
   const [nutrition, weight, hevyWkts, acts, inputs] = await Promise.all([
     getNutrition(user.id), getWeightMap(user.id), getHevyWorkouts(user.id), getActivitiesLite(user.id),
     planInputs(user).catch(e => { console.warn('planInputs:', e.message); return {}; }),
@@ -4441,17 +4477,18 @@ async function vandaagCoachCard(req, res) {
   const settings = user.settings || {};
   const fullState = engine.computeFullState(acts, hevyWkts, weight, nutrition, weekPlan, settings,
     { goals: user.goals || {}, patterns: user.patterns || [], ...inputs });
-  const todayStr = new Date().toISOString().split('T')[0];
   const context = await buildVandaagCoachContext(user, { acts, hevyWkts, weekPlan, settings, fullState, templatesById: inputs.templatesById, todayStr });
   const cacheTag = todayStr + ':' + simpleHash(JSON.stringify(context));
-  const hit = user.ai_insights?.vandaag_ai;
-  const fresh = hit?.ts && Date.now() - hit.ts < 6 * 3600e3 && hit.sections && hit.tag === cacheTag;
-  if (!force && fresh) return res.json({ verdict: hit.verdict || null, sections: hit.sections, text: hit.text, cached: true, cachedAt: hit.ts });
+  const fresh = hit?.ts && Date.now() - hit.ts < VANDAAG_AI_TTL_MS && hit.sections && hit.tag === cacheTag;
+  if (!force && fresh) {
+    if (stamp) await saveVandaagStamp(cacheTag, stamp).catch(e => console.warn('saveVandaagStamp:', e.message));
+    return res.json({ verdict: hit.verdict || null, sections: hit.sections, text: hit.text, cached: true, cachedAt: hit.ts });
+  }
   if (!process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY.includes('jouw')) {
     return res.json({ text: 'ANTHROPIC_API_KEY niet ingesteld in .env.', cached: false, empty: true });
   }
   const out = await runUserAiBlock({
-    cacheKey: 'vandaag_ai', cacheTag, ttlMs: 6 * 3600e3, context, force: true,
+    cacheKey: 'vandaag_ai', cacheTag, cacheStamp: stamp, ttlMs: VANDAAG_AI_TTL_MS, context, force: true,
     role: 'Je bent de persoonlijke coach van een time-crunched atleet die fietst, krachttraint en hardloopt. Je schrijft de coachkaart bovenaan de pagina Vandaag, naast tegels met de cijfers van vandaag. Het plan van de planner is leidend: spreek het niet tegen en verzin geen andere sessie.',
     shownText: VANDAAG_SHOWN_TEXT,
     instructions: {

@@ -41,6 +41,29 @@ test('runAiBlock: cache-hit slaat het model over, anders schrijft hij de cache',
   assert.equal(calls, 1);
 });
 
+test('stampHit: alleen gelijke stempel binnen de ttl telt als hit (laadtijd maatregel 2)', async () => {
+  const store = {};
+  const deps = {
+    callModel: async () => '{"kop":"Goed","vergelijking":"Gelijk.","plaatsing":"Rustig.","advies":"Slapen."}',
+    readCache: async k => store[k] || null,
+    writeCache: async (k, v) => { store[k] = v; },
+  };
+  await ai.runAiBlock({ cacheKey: 'k', cacheTag: 't1', cacheStamp: 's1', role: 'Coach.', context: {} }, deps);
+  const hit = store.k;
+  assert.equal(hit.stamp, 's1');
+  assert.equal(hit.tag, 't1');
+  const ttl = 6 * 3600e3;
+  assert.equal(ai.stampHit(hit, 's1', ttl), true);
+  assert.equal(ai.stampHit(hit, 's2', ttl), false, 'andere invoer');
+  assert.equal(ai.stampHit(hit, null, ttl), false, 'stempel mislukt: oude route');
+  assert.equal(ai.stampHit(hit, 's1', ttl, hit.ts + ttl + 1), false, 'ttl verlopen');
+  assert.equal(ai.stampHit({ ...hit, stamp: undefined }, undefined, ttl), false, 'entry zonder stempel');
+  assert.equal(ai.stampHit(null, 's1', ttl), false);
+  // Zonder cacheStamp blijft de entry zoals hij was.
+  await ai.runAiBlock({ cacheKey: 'k2', cacheTag: 't1', role: 'Coach.', context: {} }, deps);
+  assert.equal('stamp' in store.k2, false);
+});
+
 const settings = { ftp: 250 };
 const ride = (id, day, min, np, hr, extra = {}) => ({
   id, type: 'Ride', start_date: `2026-12-${day}T08:00:00Z`, moving_time: min * 60,

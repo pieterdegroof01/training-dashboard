@@ -121,11 +121,20 @@ function processResponse(raw, { context, sections = DEFAULT_SECTIONS, shown = []
   return { verdict, sections: out, text: stripMarks(out.map(s => s.text).join(' ')), dropped };
 }
 
+// Cachehit op een goedkope invoerstempel (laadtijd maatregel 2): de entry is
+// binnen de ttl en zijn stempel is gelijk aan de stempel van nu. De stempel
+// beschrijft de invoer van de context (data, plan, instellingen, datum,
+// serverstart); de tag blijft de vingerafdruk van de context zelf.
+function stampHit(hit, stamp, ttlMs, nowMs = Date.now()) {
+  return !!(stamp && hit?.stamp === stamp && hit.ts && nowMs - hit.ts < ttlMs && hit.sections);
+}
+
 // Volledige run met cache. cacheTag (optioneel): vingerafdruk van de context;
-// een cache-entry met een andere tag telt als verlopen. deps: { callModel({system, user, maxTokens}) -> tekst,
+// een cache-entry met een andere tag telt als verlopen. cacheStamp (optioneel)
+// wordt bij de entry bewaard voor stampHit. deps: { callModel({system, user, maxTokens}) -> tekst,
 // readCache(key) -> entry|null, writeCache(key, entry) }.
 async function runAiBlock(opts, deps) {
-  const { cacheKey, cacheTag = null, ttlMs = 7 * 864e5, role, context, sections = DEFAULT_SECTIONS, instructions = {}, shown = [], shownText = null, maxTokens = 700, force = false } = opts;
+  const { cacheKey, cacheTag = null, ttlMs = 7 * 864e5, role, context, sections = DEFAULT_SECTIONS, instructions = {}, shown = [], shownText = null, maxTokens = 700, force = false, cacheStamp = null } = opts;
   if (!force && cacheKey) {
     const hit = await deps.readCache(cacheKey);
     if (hit?.ts && Date.now() - hit.ts < ttlMs && hit.sections && (cacheTag == null || hit.tag === cacheTag)) return { ...hit, cached: true };
@@ -135,12 +144,12 @@ async function runAiBlock(opts, deps) {
   const res = processResponse(raw, { context, sections, shown });
   if (!res) return null;
   if (res.dropped.length) console.warn(`AI-blok ${cacheKey}: ${res.dropped.length} zin(nen) weggelaten wegens onbekende getallen`);
-  const entry = { verdict: res.verdict, sections: res.sections, text: res.text, ts: Date.now(), ...(cacheTag != null ? { tag: cacheTag } : {}) };
+  const entry = { verdict: res.verdict, sections: res.sections, text: res.text, ts: Date.now(), ...(cacheTag != null ? { tag: cacheTag } : {}), ...(cacheStamp ? { stamp: cacheStamp } : {}) };
   if (cacheKey) await deps.writeCache(cacheKey, entry);
   return { ...entry, cached: false };
 }
 
 module.exports = {
   DEFAULT_SECTIONS, canonNumber, numbersIn, collectNumbers, verifyText, stripMarks,
-  parseJsonObject, buildSystemPrompt, processResponse, runAiBlock,
+  parseJsonObject, buildSystemPrompt, processResponse, runAiBlock, stampHit,
 };
