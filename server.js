@@ -515,7 +515,11 @@ async function planInputs(user, dbSlots = null) {
   // C8: doelen met A/B/C-prioriteit uit de goals-tabel; de engine leest ze als
   // data.goalEvents (fase, taper, dagplafonds rond B- en C-doelen).
   const goalEvents = await getGoalEvents(user.id);
-  return { athleteParams, templatesById, goalEvents, planWeeklyHours: slots.reduce((t, sl) => t + sl.minutes, 0) / 60 };
+  // Het urenbudget is het plafond voor duur-TSS (canon:PER-11): alleen slots
+  // waarin gefietst of gelopen mag worden tellen, een krachtslot niet (C5n).
+  const enduranceSlots = slots.filter(sl => !Array.isArray(sl.modalities) || !sl.modalities.length ||
+    sl.modalities.includes('cycling') || sl.modalities.includes('running'));
+  return { athleteParams, templatesById, goalEvents, planWeeklyHours: enduranceSlots.reduce((t, sl) => t + sl.minutes, 0) / 60 };
 }
 
 // C5m: fietsplafond en vaste-sessieconflicten uit beenbelasting (Hevy-oefeningen,

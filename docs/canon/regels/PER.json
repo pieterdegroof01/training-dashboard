@@ -238,12 +238,12 @@
         "niveau": "waarschuwing",
         "tekst": "Je belasting stijgt sneller dan 6 CTL-punten per week. Dat is een ervaringsgrens, geen harde wet, maar houd een stijging daarboven niet langer dan een paar weken vol."
       },
-      "toelichting": "Geen enkele drempel voor opbouwtempo is gevalideerd. Coggan noemt een stijging boven 5 tot 7 TSS per dag per week gedurende vier weken of langer als vaak gevolgd door ziekte of overreaching; Friel noemt 5 tot 8 uit eigen ervaring. De IOC-consensus (Soligard 2016, Schwellnus 2016) beveelt kleine, individuele stappen aan zonder getal. De waarde voor build (7) ligt boven het plafond (6) en wordt in de praktijk dus 6; dat verschil staat in PROGRESS.md. De ondergrens van 50 TSS is een productkeuze. Lopen heeft geen eigen opbouwregel in CTL en valt onder het domein LOP.",
+      "toelichting": "Geen enkele drempel voor opbouwtempo is gevalideerd. Coggan noemt een stijging boven 5 tot 7 TSS per dag per week gedurende vier weken of langer als vaak gevolgd door ziekte of overreaching; Friel noemt 5 tot 8 uit eigen ervaring. De IOC-consensus (Soligard 2016, Schwellnus 2016) beveelt kleine, individuele stappen aan zonder getal. De waarde voor build (7) ligt boven het plafond (6) en wordt in de praktijk dus 6; dat verschil staat in PROGRESS.md. De ondergrens van 50 TSS is een productkeuze. Lopen heeft geen eigen opbouwregel in CTL en valt onder het domein LOP. De ramp is een stijging van de CTL per week, niet van de dagbelasting: omdat een week op dagbelasting L de CTL in het PMC-model met (L - CTL) maal (1 - e^(-7/τ)) verschuift, rekent de engine het weekdoel als (CTL + ramp / (1 - e^(-7/τ))) maal 7 (C5n, 2026-12-20). Het urenplafond (PER-11) blijft de bovengrens.",
       "herbeoordeling": "Een cohortstudie naar belastingstoename en uitval bij fietsers, of data uit de leerlaag over welke opbouw de atleet verdraagt.",
       "tests": [
         "test/canonper.unit.test.js"
       ],
-      "laatste_beoordeling": "2026-12-18"
+      "laatste_beoordeling": "2026-12-20"
     },
     {
       "id": "PER-07",
@@ -1278,6 +1278,48 @@
       "herbeoordeling": "Uitkomsten over meerdere blokken (stijgt het niveau sneller dan FTP of drempeltempo), of een vergelijkende studie naar autoregulatie bij duurtraining.",
       "tests": [
         "test/progressie.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "PER-29",
+      "status": "actief",
+      "regel": "Zonder weekcapaciteit en zonder beschikbaarheid geldt als urenbudget het gemiddelde aantal fiets- en loopuren van de laatste 8 volle weken plus 10%, afgerond op een half uur; kracht telt niet mee.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "defaultBudgetWeeks": {
+          "waarde": 8,
+          "eenheid": "volle weken terug",
+          "band": [
+            4,
+            12
+          ],
+          "constante": "DEFAULT_BUDGET_WEEKS"
+        },
+        "defaultBudgetMargin": {
+          "waarde": 1.1,
+          "eenheid": "factor op het gemiddelde aantal duururen",
+          "band": [
+            1.0,
+            1.2
+          ],
+          "constante": "DEFAULT_BUDGET_MARGIN"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "engine": [
+        "engine.defaultWeeklyHours",
+        "engine.computeTrainingPlan"
+      ],
+      "toelichting": "Productbesluit van Pieter (20 december 2026, C5n). Zonder budget zou de opbouw van PER-06 onbegrensd doorlopen (in een doorrekening van CTL 55 naar ruim 100 in vijftien weken), wat voor een atleet met beperkte tijd niet realistisch is. Het gemiddelde van de recente duururen is wat de atleet aantoonbaar inpast; de marge laat ruimte voor opbouw. Het budget is het plafond voor duur-TSS (PER-11), daarom telt alleen fiets- en looptijd.",
+      "tests": [
+        "test/periodisering.unit.test.js"
       ],
       "laatste_beoordeling": "2026-12-20"
     }

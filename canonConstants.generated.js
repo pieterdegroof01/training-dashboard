@@ -9,6 +9,8 @@
 
 const CONSTANTEN = {
   "BUILD_MAX_WEEKS_TO_EVENT": 8,
+  "DEFAULT_BUDGET_MARGIN": 1.1,
+  "DEFAULT_BUDGET_WEEKS": 8,
   "DIST_BASE": {
     "polarized": {
       "low": 0.8,
@@ -915,6 +917,36 @@ const CANON_REGELS = {
         "constante": "RPE_HIGH_MARGIN",
         "eenheid": "RPE-punten boven de verwachte RPE",
         "waarde": 1
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "PER-29": {
+    "parameters": {
+      "defaultBudgetMargin": {
+        "band": [
+          1,
+          1.2
+        ],
+        "constante": "DEFAULT_BUDGET_MARGIN",
+        "eenheid": "factor op het gemiddelde aantal duururen",
+        "waarde": 1.1
+      },
+      "defaultBudgetWeeks": {
+        "band": [
+          4,
+          12
+        ],
+        "constante": "DEFAULT_BUDGET_WEEKS",
+        "eenheid": "volle weken terug",
+        "waarde": 8
       }
     },
     "sterkte": "standaard",

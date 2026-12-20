@@ -74,19 +74,27 @@ describe('EP4 regressie: zonder event_profile', () => {
     // draagt ook energiesysteem en doelniveau (het niveau waarop de selectie
     // zocht). Het corpus heeft geen progressielog en geen lage readiness, dus
     // zonder die twee velden is de uitvoer bit-gelijk aan de WB2-hash 981f....
+    // Bewust bijgewerkt 2026-12-20 (C5n, akkoord Pieter): het weekdoel uit de
+    // engine bouwt de CTL nu echt op met de ramp van PER-06 en taper en
+    // raceweek rekenen vanaf de laatste belastingsweek. Het weekdoel van
+    // vrijwel elke week verandert, dus alle vier hashes zijn opnieuw
+    // vastgelegd op de C5n-uitvoer; de afgeleide hashes (zonder energiesysteem
+    // en doelniveau, zonder workout, zonder sessionType) bewaken nog dat die
+    // velden los van de rest blijven. Vorige: 35fa060b..., 981f60dc...,
+    // 29e55302..., 47f2449f....
     // Vorige hashes: 5f74828a... en zonder sessionType 07c9cc5e....
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), '35fa060b3ee49659385e6a2010fcede16f2949d52469b691a686dab9116384ec');
+    assert.equal(sha(out), '2d46d0bdf0756a59c5dd95be2b3dc4942aabfb4dd4ce83da5464cd3a9f87c83c');
     const wb2 = JSON.parse(JSON.stringify(out, (k, v) => (k === 'energiesysteem' || k === 'doelniveau' ? undefined : v)));
-    assert.equal(sha(wb2), '981f60dccc04c1f8c2b0de38b1d44510eff961fab59c1ed85256b9179702df68');
+    assert.equal(sha(wb2), 'b8c2a259e108abd269f7fcb8656ff8336791f4e4753b311a10151ac515fb1dde');
     const withoutWorkout = JSON.parse(JSON.stringify(out, (k, v) => (k === 'workout' ? undefined : v)));
     for (const res of withoutWorkout) {
       if (res.diagnostics) res.diagnostics.constraints = res.diagnostics.constraints.filter(c => c.kind !== 'library_no_fit');
     }
-    assert.equal(sha(withoutWorkout), '29e55302f5e3259f85f65dbeb32cb1b5c49b11e58dbdb599afb81b0563bda447');
+    assert.equal(sha(withoutWorkout), '0b168535e357cda3aad4fea30f5a6f5ca65ad7afe6759a9b56d6471f881f6eba');
     const withoutType = JSON.parse(JSON.stringify(withoutWorkout, (k, v) => (k === 'sessionType' ? undefined : v)));
-    assert.equal(sha(withoutType), '47f2449f7ead9deba724b15133a7cc1525b3d2751d0a4449fa95860465d0f647');
+    assert.equal(sha(withoutType), '17b97ee9851c413d48ba32b52200f2d710ba9a68b207b4c9bd99d66203aabfb4');
     for (const res of out) {
       for (const p of res.prescriptions || []) {
         if (p.modality === 'strength') continue;

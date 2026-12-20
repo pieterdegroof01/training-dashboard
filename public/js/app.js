@@ -1475,7 +1475,7 @@ async function renderPlanningTab() {
     '<p class="pn-why-t">' + _plEsc(why) + '</p>' +
     (now ? '<div class="pn-why-f"><span><button type="button" class="pf-term" data-term="training_model" aria-expanded="false">Verdeling</button></span><b>' +
       _plEsc(PL_DIST[now.distribution_model] || now.distribution_model) + '</b><small>gekozen op je urenbudget uit je ' +
-      (d.budgetSource === 'weekCapacity' ? 'weekcapaciteit' : 'beschikbaarheid van deze week') + '</small></div>' : '');
+      ({ weekCapacity: 'weekcapaciteit', recent: 'duururen van de laatste 8 weken plus 10%' }[d.budgetSource] || 'beschikbaarheid van deze week') + '</small></div>' : '');
 
   // Kerncijfers als legenda in de kop van Weekbelasting
   const last = (d.load.past || []).slice(-1)[0];
@@ -5492,10 +5492,14 @@ function vgRenderPrognosis(pr, term) {
   } else {
     p = 'Volg je het plan, dan staat je ' + term('ctl', 'fitheid', _vgNl(Math.round(pr.end.ctl))) + ' op ' + dt(pr.end.date) + ' rond ' + Math.round(pr.end.ctl) + ', ' + diff + '. Er staat geen A-doel, dus geen wedstrijdvorm.';
   }
-  if (d < 0 && pr.atEvent) warn = '<p class="pl-note vg-prog-warn">Het weekdoel van de macrocyclus bouwt je fitheid niet op richting het doel.</p>';
+  // Daling richting het doel komt sinds C5n alleen nog door het urenbudget.
+  const tp = S.fullState?.trainingPlan || {};
+  if (d < 0 && pr.atEvent && pr.cappedWeeks) warn = '<p class="pl-note vg-prog-warn">Binnen ' +
+    (tp.weeklyHours ? _vgNl(tp.weeklyHours) + ' uur duurtraining per week' : 'je urenbudget') + ' bouwt het plan je fitheid niet verder op.</p>';
   box.innerHTML = '<div class="pf-label">Prognose volgens plan</div><p>' + p + '</p>' + warn +
     '<small>Berekend door de engine met je weekschema en de geplande weekbelasting, niet door de AI' +
-    (pr.cappedWeeks ? '. ' + pr.cappedWeeks + (pr.cappedWeeks === 1 ? ' week is' : ' weken zijn') + ' begrensd op je urenbudget' : '') + '.</small>';
+    (pr.cappedWeeks ? '. ' + pr.cappedWeeks + (pr.cappedWeeks === 1 ? ' week is' : ' weken zijn') + ' begrensd op je urenbudget' +
+      (tp.budgetSource === 'recent' ? ' (gemiddelde van je laatste 8 weken plus 10%, stel het in bij Planning)' : '') : '') + '.</small>';
   box.classList.remove('hidden');
   function cap1(t) { return t.replace(/^(<[^>]*>)?([a-z])/, (m, tag, c) => (tag || '') + c.toUpperCase()); }
 }
