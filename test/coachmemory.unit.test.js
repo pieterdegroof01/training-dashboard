@@ -171,7 +171,7 @@ test('server: elk gesprek krijgt het geheugen mee in de systeemprompt, via het c
   const post = between("app.post('/api/coach/chat', async", "app.post('/api/coach/proposal/");
   assert.match(post, /const memories = await listCoachMemory\(ctx\.user\.id\);/);
   assert.match(post, /loadCoachProfile\(ctx, memories, memoryKeys\)/);
-  assert.match(post, /buildCoachChatSystem\(ctx, topic, facts, req\.body\?\.athlete, coachProfile\.profileForPrompt\(profile\)\)/);
+  assert.match(post, /buildCoachChatSystem\(ctx, topic, facts, req\.body\?\.athlete, coachProfile\.profileForPrompt\(profile\), coachIntake\.intakeForPrompt\(intake\)\)/);
   const sys = between('function buildCoachChatSystem(', '// Data voor de alleen-lezen coachtools');
   assert.match(sys, /profileText/);
   assert.doesNotMatch(sys, /memoryForPrompt/);
