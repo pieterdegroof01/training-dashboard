@@ -45,3 +45,29 @@ test('strengthRows: werksets zonder warming-up, beenbelasting alleen bij beenwer
   assert.ok(rows.get('b').legLoadClass);
   assert.strictEqual(rows.get('b').legLoadClass, engine.computeLegLoad(legs, {}).loadClass);
 });
+
+test('feedRow houdt alleen feedvelden en summary_polyline over', () => {
+  const { feedRow } = require('../activityFeed');
+  const row = feedRow({
+    id: 7, name: 'Rit', type: 'Ride', start_date: '2026-12-01T08:00:00Z', distance: 40000,
+    moving_time: 3600, etl: 55, tssSource: 'power', device_watts: true,
+    mmp: { mmpArray: [1, 2, 3] }, segment_efforts: [{}], laps: [{}], athlete: { id: 1 },
+    map: { id: 'a1', summary_polyline: 'abc', polyline: 'lang' },
+  });
+  assert.deepStrictEqual(row, {
+    id: 7, name: 'Rit', type: 'Ride', start_date: '2026-12-01T08:00:00Z', distance: 40000,
+    moving_time: 3600, device_watts: true, etl: 55, tssSource: 'power',
+    map: { summary_polyline: 'abc' },
+  });
+  assert.deepStrictEqual(feedRow({ id: 8, type: 'Run', map: { summary_polyline: '' } }), { id: 8, type: 'Run' });
+});
+
+test('feedRows geeft de route alleen mee aan de nieuwste activiteiten', () => {
+  const { feedRows, FEED_ROUTE_RECENT } = require('../activityFeed');
+  const acts = Array.from({ length: FEED_ROUTE_RECENT + 5 }, (_, i) => ({ id: i, type: 'Ride', map: { summary_polyline: 'p' + i } }));
+  const rows = feedRows(acts);
+  assert.strictEqual(rows.length, acts.length);
+  assert.strictEqual(rows.filter(r => r.map).length, FEED_ROUTE_RECENT);
+  assert.strictEqual(rows[0].map, undefined);
+  assert.deepStrictEqual(rows[rows.length - 1].map, { summary_polyline: 'p' + (acts.length - 1) });
+});

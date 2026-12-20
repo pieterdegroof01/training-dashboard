@@ -37,4 +37,36 @@ function strengthRows(workouts, templatesById) {
   return out;
 }
 
-module.exports = { activityLoads, strengthRows };
+// Velden die de frontend uit /api/strava/activities leest (Vandaag: laatste/recente activiteit en
+// routesticker; Activiteiten: logboek, volume per week, filters). De ruwe Strava-detailrij en de
+// MMP-curve gaan niet mee: MMP alleen al was ~78% van 15,7 MB. Leest de frontend een nieuw veld uit
+// de feed, voeg het hier toe. Detail en MMP-curve hebben eigen endpoints.
+const FEED_FIELDS = [
+  'id', 'name', 'type', 'sport_type', 'start_date', 'start_date_local',
+  'distance', 'moving_time', 'elapsed_time', 'total_elevation_gain', 'average_speed',
+  'average_heartrate', 'max_heartrate', 'has_heartrate',
+  'average_watts', 'weighted_average_watts', 'device_watts', 'device_name', 'trainer',
+  'etl', 'tssSource',
+];
+
+// De route (summary_polyline) gebruikt alleen de Vandaag-tegel voor de laatste Strava-activiteit;
+// hij gaat daarom alleen mee voor de nieuwste FEED_ROUTE_RECENT activiteiten (ruim boven de 1 à 3
+// rijen die pickLatest toont). Over alle ~1450 ritten was het ~1,3 MB.
+const FEED_ROUTE_RECENT = 10;
+
+function feedRow(a, { withRoute = true } = {}) {
+  const out = {};
+  for (const k of FEED_FIELDS) if (a[k] !== undefined) out[k] = a[k];
+  const poly = withRoute && a.map && a.map.summary_polyline;
+  if (poly) out.map = { summary_polyline: poly };
+  return out;
+}
+
+// Feedrijen voor een oplopend op start_date gesorteerde lijst: route alleen bij de nieuwste.
+function feedRows(activities) {
+  const list = activities || [];
+  const routeFrom = list.length - FEED_ROUTE_RECENT;
+  return list.map((a, i) => feedRow(a, { withRoute: i >= routeFrom }));
+}
+
+module.exports = { activityLoads, strengthRows, feedRow, feedRows, FEED_FIELDS, FEED_ROUTE_RECENT };
