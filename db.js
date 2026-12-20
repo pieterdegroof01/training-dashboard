@@ -223,6 +223,9 @@ async function initSchema() {
     -- WB2a: workoutniveau per energiesysteem uit de uitvoering, als
     -- { log: [...], niveaus: {...}, bijgewerkt }. niveaus is afgeleid uit log.
     ALTER TABLE users ADD COLUMN IF NOT EXISTS progression_levels JSONB NOT NULL DEFAULT '{}'::jsonb;
+    -- WB5: omgeving per dag en modaliteit, { 'YYYY-MM-DD': { cycling: 'binnen' } }.
+    -- Alleen binnen staat erin; niets = buiten (standaard voor harde sessies).
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS workout_environment JSONB NOT NULL DEFAULT '{}'::jsonb;
 
     CREATE TABLE IF NOT EXISTS activities (
       user_id                 BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -525,7 +528,7 @@ ${SOURCE_EVENTS_MIGRATE_SQL}
 const ALLOWED_USER_FIELDS = new Set([
   'goals', 'patterns', 'settings', 'week_plan',
   'ai_insights', 'week_availability', 'calibration', 'literature', 'plan_skeleton',
-  'cp_model', 'progression_levels',
+  'cp_model', 'progression_levels', 'workout_environment',
 ]);
 
 async function getUser(username) {

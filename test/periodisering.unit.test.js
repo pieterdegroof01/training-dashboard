@@ -5,7 +5,7 @@
 // van het aftapereren".
 const { test, describe } = require('node:test');
 const assert = require('node:assert');
-const { computeMacrocycle, computeTrainingPlan, phaseForWeeksToEvent, weekDistribution } = require('../engine');
+const { computeMacrocycle, computeTrainingPlan, phaseForWeeksToEvent, weekDistribution, defaultWeeklyHours } = require('../engine');
 
 const at = iso => Date.parse(iso + 'T10:00:00Z');
 const PARAMS = { rampCapCtlPerWeek: 6, loadWeeksBeforeRecovery: 3, timeBudgetHighMinHours: 12, timeBudgetModerateMinHours: 6 };
@@ -108,9 +108,28 @@ describe('computeMacrocycle — weekdoel', () => {
   });
 
   test('verre weken lopen niet weg: projectie met het PMC-model', () => {
+    // C5n: een belastingsweek zonder urenplafond tilt de CTL precies met de
+    // ramp (PARAMS: plafond 6), niet meer; zo blijft het weekdoel begrensd.
     const { rows } = computeMacrocycle({ eventDate: '2027-04-18', nowMs: at('2026-12-15'), ctl: 50, weeklyHours: 40, params: PARAMS });
+    const k = 1 - Math.exp(-7 / 42);
+    let ctl = 50;
+    rows.forEach(r => {
+      const next = ctl + (r.endurance_tss_target / 7 - ctl) * k;
+      if (!r.is_deload && !r.capped_by_hours && (r.phase === 'base' || r.phase === 'build')) {
+        assert.ok(Math.abs(next - ctl - 6) < 0.15, `${r.week_start}: +${(next - ctl).toFixed(2)}`);
+      }
+      ctl = next;
+    });
     const max = Math.max(...rows.map(r => r.endurance_tss_target));
-    assert.ok(max < (50 + 30) * 7, `max ${max}`);
+    assert.ok(max < (50 + 6 * rows.length + 6 / k) * 7, `max ${max}`);
+  });
+
+  test('taper en raceweek rekenen vanaf de laatste belastingsweek (C5n)', () => {
+    const { rows } = computeMacrocycle({ eventDate: '2027-04-18', nowMs: at('2026-12-15'), ctl: 50, weeklyHours: 10, params: PARAMS });
+    const taper = rows.findIndex(r => r.phase === 'taper');
+    const lastLoad = rows.slice(0, taper).reverse().find(r => !r.is_deload);
+    assert.strictEqual(rows[taper].tss_aim, Math.round(lastLoad.endurance_tss_target * 0.5));
+    assert.strictEqual(rows[taper + 1].tss_aim, Math.round(lastLoad.endurance_tss_target * 0.3));
   });
 });
 
@@ -252,5 +271,37 @@ describe('niveau: beginnersregel en discipline van het doel', () => {
     assert.strictEqual(rows[0].distribution_model, 'sweetspot');
     computeMacrocycle({ nowMs: at('2026-12-15'), ctl: 50, weeklyHours: 5, params: PARAMS }).rows
       .forEach(r => assert.strictEqual(r.discipline, 'cycling'));
+  });
+});
+
+// canon:PER-29 (C5n): standaard urenbudget zonder weekcapaciteit en beschikbaarheid.
+describe('PER-29 standaard urenbudget', () => {
+  const NOW = Date.parse('2026-12-16T10:00:00Z'); // woensdag, maandag 14-12
+  const act = (date, type, min) => ({ start_date: date + 'T08:00:00Z', type, moving_time: min * 60 });
+
+  test('gemiddelde fiets- en loopuren van 8 volle weken plus 10%, kracht en deze week tellen niet', () => {
+    const acts = [];
+    for (let w = 1; w <= 8; w++) {
+      const mon = new Date(Date.parse('2026-12-14') - w * 7 * 86400000).toISOString().slice(0, 10);
+      acts.push(act(mon, 'Ride', 300), act(mon, 'Run', 60), act(mon, 'WeightTraining', 480));
+    }
+    acts.push(act('2026-12-15', 'Ride', 600)); // deze week
+    acts.push(act('2026-10-01', 'Ride', 6000)); // ouder dan 8 weken
+    // 6 u per week × 1,1 = 6,6 → 6,5
+    assert.strictEqual(defaultWeeklyHours(acts, NOW), 6.5);
+    assert.strictEqual(defaultWeeklyHours([act('2026-12-01', 'WeightTraining', 600)], NOW), null);
+  });
+
+  test('computeTrainingPlan gebruikt hem alleen zonder weekcapaciteit en beschikbaarheid', () => {
+    const base = { goals: {}, athleteParams: PARAMS };
+    const st = extra => ({ metrics: { ctl: 50, history: {} }, nowMs: NOW, recentEnduranceHours: 6.5, ...extra });
+    const a = computeTrainingPlan(base, st({ settings: {} }));
+    assert.strictEqual(a.weeklyHours, 6.5);
+    assert.strictEqual(a.budgetSource, 'recent');
+    const b = computeTrainingPlan(base, st({ settings: { weekCapacity: { hours: 8 } } }));
+    assert.strictEqual(b.weeklyHours, 8);
+    assert.strictEqual(b.budgetSource, 'weekCapacity');
+    const c = computeTrainingPlan({ ...base, planWeeklyHours: 5 }, st({ settings: {} }));
+    assert.strictEqual(c.budgetSource, 'availability');
   });
 });

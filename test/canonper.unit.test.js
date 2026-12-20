@@ -44,10 +44,13 @@ test('PER-06, PER-07 en PER-08: opbouwtempo, plafond en lagere grens voor beginn
   assert.equal(POPULATION_PRIORS.rampCapCtlPerWeek, par('PER-06', 'rampCapCtlPerWeek'));
   const first = extra => macro(extra).rows.find(r => !r.is_deload).tss_aim;
   // Doorlopend blok heet build: min(build, plafond) bovenop CTL 60.
+  // C5n: de ramp is een CTL-stijging per week, dus de dagbelasting ligt
+  // ramp / (1 - e^(-7/τ)) boven de CTL.
   const ramp = Math.min(par('PER-06', 'phaseRampCtl').build, par('PER-06', 'rampCapCtlPerWeek'));
-  assert.equal(first({ goalType: 'event' }), Math.round((60 + ramp) * 7));
-  assert.equal(first({ goalType: 'event', masters: true }), Math.round((60 + par('PER-08', 'rampCapCtlPerWeek')) * 7));
-  assert.equal(first({ goalType: 'event', ctl: 30 }), Math.round((30 + par('PER-07', 'rampCapCtlPerWeek')) * 7));
+  const k = 1 - Math.exp(-7 / POPULATION_PRIORS.ctlTimeConstantDays);
+  assert.equal(first({ goalType: 'event' }), Math.round((60 + ramp / k) * 7));
+  assert.equal(first({ goalType: 'event', masters: true }), Math.round((60 + par('PER-08', 'rampCapCtlPerWeek') / k) * 7));
+  assert.equal(first({ goalType: 'event', ctl: 30 }), Math.round((30 + par('PER-07', 'rampCapCtlPerWeek') / k) * 7));
   assert.equal(first({ goalType: 'maintenance', ctl: 1 }), par('PER-06', 'weekTargetFloorTss'));
 });
 

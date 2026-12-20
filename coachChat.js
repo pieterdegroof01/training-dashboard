@@ -15,7 +15,11 @@ const aiBlock = require('./aiBlock');
 const coachData = require('./coachData');
 
 const ACTIONS = ['verplaatsen', 'inkorten', 'intensiteit_verlagen', 'schrappen', 'beschikbaarheid',
-  'vaste_sessie_overslaan', 'vaste_sessie_wijzigen'];
+  'vaste_sessie_overslaan', 'vaste_sessie_wijzigen', 'omgeving'];
+// WB5: binnen of buiten per geplande fietssessie. Alleen bij sessies met
+// een omgeving in het weekplan (de planner zet die waar het format verschilt).
+const ENVIRONMENTS = ['binnen', 'buiten'];
+const ENV_LABEL = { binnen: 'binnen op de trainer', buiten: 'buiten' };
 // Vaste sessies v2: alleen deze twee acties mogen een (vast)-sessie raken.
 const FIXED_ACTIONS = new Set(['vaste_sessie_overslaan', 'vaste_sessie_wijzigen']);
 const FIXED_ZONES = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
@@ -60,6 +64,7 @@ const PROPOSAL_TOOL = {
             dag: { type: 'string', enum: FIXED_DAYS_NL, description: 'Alleen bij vaste_sessie_wijzigen: nieuwe vaste weekdag, zoals de atleet die noemde.' },
             tijd: { type: 'string', description: 'Alleen bij vaste_sessie_wijzigen: nieuwe vaste begintijd HH:MM (24 uur), of "geen" om de vaste tijd weg te halen.' },
             intensiteit: { type: 'string', enum: INTENSITIES, description: 'Alleen bij intensiteit_verlagen: herstel (Z1) of duur (Z2).' },
+            omgeving: { type: 'string', enum: ENVIRONMENTS, description: 'Alleen bij omgeving: binnen (op de trainer) of buiten, zoals de atleet het noemt. Kan alleen bij een sessie met (buiten) of (binnen) in het weekplan.' },
             reden: { type: 'string', description: 'Korte reden in woorden, zonder verzonnen getallen.' },
           },
           required: ['actie', 'datum', 'reden'],
@@ -92,7 +97,7 @@ function snapshot(s) {
 // Uitgevoerde sessies kan een voorstel niet wijzigen; vaste sessies (M4b) alleen
 // met de twee vaste-sessieacties. Toepassen (coachApply.checkProposal) toetst hetzelfde.
 const isDoneSession = s => !!s && (s.completionScore !== undefined || !!s.matchedActivityId || !!s.missed || !!s.unplanned);
-const lockLabel = s => (isDoneSession(s) ? ' (gedaan)' : s?.source === 'fixed' ? ' (vast)' : '');
+const lockLabel = s => (isDoneSession(s) ? ' (gedaan)' : s?.source === 'fixed' ? ' (vast)' : ENVIRONMENTS.includes(s?.omgeving) ? ' (' + s.omgeving + ')' : '');
 
 // Het weekplan zoals de AI het ziet: per datum genummerde sessies, alleen in de horizon.
 function planForPrompt(weekPlan, todayISO) {
@@ -161,6 +166,11 @@ function validateProposal(input, { weekPlan, todayISO }) {
       changes.push({ ...base, intensiteit: w.intensiteit, naar: w.intensiteit === 'herstel' ? 'herstel (Z1)' : 'duur (Z2)' });
     } else if (actie === 'schrappen') {
       changes.push({ ...base, naar: 'geschrapt' });
+    } else if (actie === 'omgeving') {
+      if (!ENVIRONMENTS.includes(s.omgeving) || s.type !== 'cycling') return reject('voor deze sessie maakt binnen of buiten geen verschil');
+      if (!ENVIRONMENTS.includes(w.omgeving)) return reject('omgeving moet binnen of buiten zijn');
+      if (w.omgeving === s.omgeving) return reject('sessie staat al op ' + w.omgeving);
+      changes.push({ ...base, omgeving: w.omgeving, naar: ENV_LABEL[w.omgeving] });
     } else if (actie === 'vaste_sessie_overslaan') {
       changes.push({ ...base, naar: 'deze week overgeslagen' });
     } else if (actie === 'vaste_sessie_wijzigen') {
@@ -377,7 +387,7 @@ Noemt de atleet een meting van zichzelf als feit (wat hij nu weegt, hoe lang hij
 
 Meldt de atleet pijn of een blessure, neem dat serieus: vraag waar en hoe erg, en verwijs bij scherpe of aanhoudende pijn naar een fysiotherapeut of arts.
 
-Raakt de vraag het schema (minder tijd, moe, ziek, pijn, een sessie zwaarder of lichter), stel dan een concrete wijziging voor met de tool ${PROPOSAL_TOOL.name} en zeg in één zin wat je voorstelt. De atleet beslist zelf met Toepassen of Niet doen, dus doe niet alsof iets al is aangepast. Kies alleen uit verplaatsen, inkorten, intensiteit_verlagen, schrappen en beschikbaarheid, en verwijs naar sessies met datum en het nummer tussen [ ] uit het weekplan. Een sessie met (vast) is een vaste afspraak, zoals een clubrit: sla die één week over met vaste_sessie_overslaan, of verander hem voor elke week met vaste_sessie_wijzigen (dag, tijd, zone of duur, alleen zoals de atleet het noemt). In herstel- en taperweken en rond een doel verlaagt de planner de vaste rit zelf al. Plan niets zwaarders dan het fietsplafond na een beendag en zet kracht vóór duur op dezelfde dag.
+Raakt de vraag het schema (minder tijd, moe, ziek, pijn, een sessie zwaarder of lichter), stel dan een concrete wijziging voor met de tool ${PROPOSAL_TOOL.name} en zeg in één zin wat je voorstelt. De atleet beslist zelf met Toepassen of Niet doen, dus doe niet alsof iets al is aangepast. Kies alleen uit verplaatsen, inkorten, intensiteit_verlagen, schrappen, beschikbaarheid en omgeving, en verwijs naar sessies met datum en het nummer tussen [ ] uit het weekplan. Een sessie met (vast) is een vaste afspraak, zoals een clubrit: sla die één week over met vaste_sessie_overslaan, of verander hem voor elke week met vaste_sessie_wijzigen (dag, tijd, zone of duur, alleen zoals de atleet het noemt). Een harde fietssessie met (buiten) of (binnen) kan de atleet binnen op de trainer of buiten doen: wil hij dat anders (regen, donker, geen tijd om naar buiten te gaan), stel dan omgeving voor; de planner kiest er zelf een passend format bij. In herstel- en taperweken en rond een doel verlaagt de planner de vaste rit zelf al. Plan niets zwaarders dan het fietsplafond na een beendag en zet kracht vóór duur op dezelfde dag.
 
 ATL, CTL en TSB gaan alleen over duurtraining; kracht beoordeel je apart. Begint een bericht met [Citaat uit ...], dan reageert de atleet op die tekst uit de app: ga in op wat hij erover vraagt en neem getallen uit het citaat over zoals ze er staan.
 

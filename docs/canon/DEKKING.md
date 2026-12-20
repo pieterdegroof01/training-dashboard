@@ -121,7 +121,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Populatie: Atleten met een vast aantal trainingsuren. Ingreep: Weekdoel begrensd op wat in de uren past, met de intensiteit van het gekozen model. Vergelijking: Weekdoel alleen uit CTL-opbouw. Uitkomst: Haalbaarheid van het plan, naleving.
 - Cellen: discipline: fiets, loop. Onderscheid: urenbudget, discipline. Modifiers: geen.
 - Beslissingen nu: B-PER-10.
-- Regels: PER-11.
+- Regels: PER-11, PER-29.
 
 **V-PER-08** Hoe bepaal je het niveau van een atleet per discipline?
 

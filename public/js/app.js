@@ -1475,7 +1475,7 @@ async function renderPlanningTab() {
     '<p class="pn-why-t">' + _plEsc(why) + '</p>' +
     (now ? '<div class="pn-why-f"><span><button type="button" class="pf-term" data-term="training_model" aria-expanded="false">Verdeling</button></span><b>' +
       _plEsc(PL_DIST[now.distribution_model] || now.distribution_model) + '</b><small>gekozen op je urenbudget uit je ' +
-      (d.budgetSource === 'weekCapacity' ? 'weekcapaciteit' : 'beschikbaarheid van deze week') + '</small></div>' : '');
+      ({ weekCapacity: 'weekcapaciteit', recent: 'duururen van de laatste 8 weken plus 10%' }[d.budgetSource] || 'beschikbaarheid van deze week') + '</small></div>' : '');
 
   // Kerncijfers als legenda in de kop van Weekbelasting
   const last = (d.load.past || []).slice(-1)[0];
@@ -1881,13 +1881,18 @@ async function openWeekSession(date, idx) {
   const mod = _wkModality(s);
   const canRpe = (mod === 'cycling' || mod === 'running') && !s.missed && (s.completionScore !== undefined || s.unplanned);
   if (canRpe) actions.push({ label: s.rpe ? 'Zwaarte aanpassen (RPE ' + s.rpe + ')' : 'Hoe zwaar was het? (RPE)', value: 'rpe' });
+  // WB5: harde fietssessie standaard buiten; per sessie "ik doe het binnen".
+  const canEnv = mod === 'cycling' && (s.omgeving === 'buiten' || s.omgeving === 'binnen') && s.source !== 'fixed' &&
+    !s.missed && !s.unplanned && s.completionScore === undefined && !actId && date >= today();
+  if (canEnv) actions.push(s.omgeving === 'binnen' ? { label: 'Toch buiten doen', value: 'buiten' } : { label: 'Ik doe het binnen', value: 'binnen' });
   // Vaste sessies v2: een open vaste instantie verwijderen = alleen deze week overslaan.
   const fixedOpen = s.source === 'fixed' && s.fixedId && s.completionScore === undefined && !s.missed;
   actions.push(fixedOpen ? { label: 'Deze week overslaan', value: 'delete', danger: true } : { label: 'Verwijderen', value: 'delete', danger: true });
   const desc = s.title || s.titel || (s.split ? 'Kracht · ' + s.split : s.description || _sessionTypeLabel(s.type));
   const dur = s.duration || s.duur_min;
   const dayLabel = new Date(date + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'short' });
-  const why = s.fixedAdjust ? ' · deze week ' + s.fixedAdjust.toZone + ' in plaats van ' + s.fixedAdjust.fromZone : '';
+  const why = (s.fixedAdjust ? ' · deze week ' + s.fixedAdjust.toZone + ' in plaats van ' + s.fixedAdjust.fromZone : '') +
+    (canEnv ? ' · ' + (s.omgeving === 'binnen' ? 'binnen op de trainer' : 'buiten') + (s.workout && s.workout.naam ? ': ' + s.workout.naam : '') : '');
   const ex = s.execution;
   const EX_LABEL = { gehaald: 'gehaald', deels: 'deels gehaald', niet: 'niet gehaald' };
   const exText = ex ? '. Uitvoering: ' + (ex.totaal ? ex.gehaald + ' van ' + ex.totaal + ' herhalingen op doel, ' : '') + EX_LABEL[ex.uitkomst] +
@@ -1897,7 +1902,16 @@ async function openWeekSession(date, idx) {
   else if (choice === 'workout') navigateToWorkout(s.matchedWorkoutId);
   else if (choice === 'blocks') openAiSession(date, idx);
   else if (choice === 'rpe') setSessionRpe(date, idx);
+  else if (choice === 'binnen' || choice === 'buiten') setSessionEnvironment(date, idx, choice);
   else if (choice === 'delete') removeSession(date, idx, true);
+}
+
+// WB5: binnen of buiten. De server kiest er meteen een passend format bij.
+async function setSessionEnvironment(date, idx, omgeving) {
+  try {
+    await api('/api/weekplan/' + date + '/' + idx + '/omgeving', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ omgeving }) });
+    await loadUserData();
+  } catch (err) { console.error('Omgeving opslaan mislukt:', err); }
 }
 
 // RPE 1-10 (Borg CR10-schaal). De server herrekent het workoutniveau.
@@ -5492,10 +5506,14 @@ function vgRenderPrognosis(pr, term) {
   } else {
     p = 'Volg je het plan, dan staat je ' + term('ctl', 'fitheid', _vgNl(Math.round(pr.end.ctl))) + ' op ' + dt(pr.end.date) + ' rond ' + Math.round(pr.end.ctl) + ', ' + diff + '. Er staat geen A-doel, dus geen wedstrijdvorm.';
   }
-  if (d < 0 && pr.atEvent) warn = '<p class="pl-note vg-prog-warn">Het weekdoel van de macrocyclus bouwt je fitheid niet op richting het doel.</p>';
+  // Daling richting het doel komt sinds C5n alleen nog door het urenbudget.
+  const tp = S.fullState?.trainingPlan || {};
+  if (d < 0 && pr.atEvent && pr.cappedWeeks) warn = '<p class="pl-note vg-prog-warn">Binnen ' +
+    (tp.weeklyHours ? _vgNl(tp.weeklyHours) + ' uur duurtraining per week' : 'je urenbudget') + ' bouwt het plan je fitheid niet verder op.</p>';
   box.innerHTML = '<div class="pf-label">Prognose volgens plan</div><p>' + p + '</p>' + warn +
     '<small>Berekend door de engine met je weekschema en de geplande weekbelasting, niet door de AI' +
-    (pr.cappedWeeks ? '. ' + pr.cappedWeeks + (pr.cappedWeeks === 1 ? ' week is' : ' weken zijn') + ' begrensd op je urenbudget' : '') + '.</small>';
+    (pr.cappedWeeks ? '. ' + pr.cappedWeeks + (pr.cappedWeeks === 1 ? ' week is' : ' weken zijn') + ' begrensd op je urenbudget' +
+      (tp.budgetSource === 'recent' ? ' (gemiddelde van je laatste 8 weken plus 10%, stel het in bij Planning)' : '') : '') + '.</small>';
   box.classList.remove('hidden');
   function cap1(t) { return t.replace(/^(<[^>]*>)?([a-z])/, (m, tag, c) => (tag || '') + c.toUpperCase()); }
 }

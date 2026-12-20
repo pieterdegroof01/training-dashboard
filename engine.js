@@ -1508,7 +1508,7 @@ const {
   ROLLING_BLOCK_WEEKS, PHASE_RAMP_CTL, RAMP_CAP_CTL_PER_WEEK, NOVICE_RAMP_CAP_CTL_PER_WEEK,
   WEEK_TARGET_FLOOR_TSS, RECOVERY_LOAD_FACTOR, PYRAMIDAL_PHASE_DIST,
   BUILD_MAX_WEEKS_TO_EVENT, PEAK_MAX_WEEKS_TO_EVENT, FATLOSS_TRIGGER_KG,
-  MAINTENANCE_MIN_SESSIONS, MAINTENANCE_MAX_SESSIONS, CANON_REGELS,
+  MAINTENANCE_MIN_SESSIONS, MAINTENANCE_MAX_SESSIONS, DEFAULT_BUDGET_WEEKS, DEFAULT_BUDGET_MARGIN, CANON_REGELS,
 } = CANON;
 // Modifiers leveren geen eigen constante: masters (vanaf 50 jaar) lezen hun
 // waarde uit de regel zelf. canon:PER-03 canon:PER-08
@@ -2197,6 +2197,7 @@ function computeMacrocycle(input) {
     Math.max(futureA.length ? 0 : ROLLING_BLOCK_WEEKS, weeksToLast));
 
   let ctlProj = ctl;
+  let lastLoadTarget = null;
   const rows = [];
   for (let i = 0; i < nWeeks; i++) {
     const weekStart = _addDaysISO(monday0, i * 7);
@@ -2255,9 +2256,14 @@ function computeMacrocycle(input) {
     const distribution = weekDistribution(prof.distributionModel, phase, goalType, isDeload,
       evProfile ? evProfile.distShift : null);
 
+    // C5n: taper en raceweek rekenen vanaf het weekdoel van de laatste
+    // belastingsweek (het normale volume vóór de taper, canon "Tapering: de
+    // kunst van het aftapereren"), niet vanaf CTL × 7. Zonder eerdere
+    // belastingsweek in deze reeks blijft CTL × 7 de basis.
+    const taperBase = lastLoadTarget ?? ctlProj * 7;
     let aim;
-    if (phase === 'race_week')      aim = ctlProj * 7 * RACE_WEEK_LOAD_FACTOR;
-    else if (phase === 'taper')     aim = ctlProj * 7 * TAPER_LOAD_FACTOR;
+    if (phase === 'race_week')      aim = taperBase * RACE_WEEK_LOAD_FACTOR;
+    else if (phase === 'taper')     aim = taperBase * TAPER_LOAD_FACTOR;
     else if (isDeload)              aim = ctlProj * 7 * RECOVERY_LOAD_FACTOR;
     else {
       let rampCap = rampCapParam;
@@ -2265,7 +2271,9 @@ function computeMacrocycle(input) {
       if (level === 'novice') rampCap = Math.min(rampCap, NOVICE_RAMP_CAP_CTL_PER_WEEK);
       if (masters) rampCap = Math.min(rampCap, MASTERS_RAMP_CAP_CTL_PER_WEEK);
       const ramp = Math.min(PHASE_RAMP_CTL[phase] ?? rampCap, rampCap) * profile.rampMultiplier;
-      aim = (ctlProj + ramp) * 7;
+      // canon:PER-06: ramp = CTL-stijging per week. Een week op dagbelasting L
+      // trekt de CTL met factor 1-e^(-7/τ) naar L toe, dus L = CTL + ramp / die factor.
+      aim = (ctlProj + ramp / (1 - Math.exp(-7 / tau))) * 7;
       if (profile.deficitVolumeFactor) aim *= profile.deficitVolumeFactor;
     }
     aim = Math.max(WEEK_TARGET_FLOOR_TSS, Math.round(aim));
@@ -2279,6 +2287,7 @@ function computeMacrocycle(input) {
     const bReduced = bShare > 0 && !inTaper && !isDeload;
     const bFactor = bReduced ? 1 - (1 - B_EVENT_WEEK_FACTOR) * bShare : 1;
     if (bReduced) target = Math.max(WEEK_TARGET_FLOOR_TSS, Math.round(target * bFactor));
+    if (!inTaper && !isDeload && !bReduced) lastLoadTarget = target;
 
     const eventDays = {};
     for (let d = 0; d < 7; d++) {
@@ -2625,6 +2634,24 @@ function effectiveGoals(goals, events, nowMs = Date.now()) {
            eventSport: pick ? pick.sport : null };
 }
 
+// C5n (canon:PER-29): standaard urenbudget = gemiddelde fiets- en loopuren
+// (moving_time) over de DEFAULT_BUDGET_WEEKS volle weken vóór deze maandag,
+// maal DEFAULT_BUDGET_MARGIN, afgerond op een half uur. Kracht telt niet: het
+// budget is het plafond voor duur-TSS (PER-11). Zonder duururen null.
+const BUDGET_ACTIVITY_TYPES = new Set(['Ride', 'VirtualRide', 'Run', 'TrailRun']);
+function defaultWeeklyHours(activities, nowMs = Date.now()) {
+  const monday = _mondayOfISO(new Date(nowMs).toISOString().slice(0, 10));
+  const from = _addDaysISO(monday, -7 * DEFAULT_BUDGET_WEEKS);
+  let sec = 0;
+  for (const a of (activities || [])) {
+    if (!BUDGET_ACTIVITY_TYPES.has(a?.type)) continue;
+    const d = String(a.start_date || '').slice(0, 10);
+    if (d >= from && d < monday) sec += Number(a.moving_time) || 0;
+  }
+  if (!(sec > 0)) return null;
+  return Math.round(sec / 3600 / DEFAULT_BUDGET_WEEKS * DEFAULT_BUDGET_MARGIN * 2) / 2 || null;
+}
+
 // Vat de periodisering samen voor computeFullState. data.goals levert event en
 // modus; data.athleteParams (optioneel) de leerlaag-knoppen; data.planWeeklyHours
 // het urenbudget uit de beschikbaarheid, als settings.weekCapacity.hours ontbreekt.
@@ -2645,8 +2672,12 @@ function computeTrainingPlan(data, state) {
     ? goals.mode
     : deriveMode(effGoals, state?.currentWeight, nowMs);
   const capHours = Number(settings.weekCapacity?.hours) > 0 ? Number(settings.weekCapacity.hours) : null;
-  const availHours = typeof data?.planWeeklyHours === 'number' ? data.planWeeklyHours : null;
-  const weeklyHours = capHours ?? availHours;
+  const availHours = typeof data?.planWeeklyHours === 'number' && data.planWeeklyHours > 0 ? data.planWeeklyHours : null;
+  // C5n (canon:PER-29): zonder weekcapaciteit en beschikbaarheid geldt het
+  // gemiddelde aan fiets- en loopuren van de laatste weken plus marge, zodat
+  // de opbouw nooit onbegrensd doorloopt. Het budget telt alleen duurtraining.
+  const recentHours = typeof state?.recentEnduranceHours === 'number' ? state.recentEnduranceHours : null;
+  const weeklyHours = capHours ?? availHours ?? recentHours;
   const masters = !!params.masters || (settings.age || 0) >= 50;
   const macro = computeMacrocycle({
     events,
@@ -2678,7 +2709,7 @@ function computeTrainingPlan(data, state) {
     events: macro.events,
     goalWarnings: macro.warnings,
     weeklyHours,
-    budgetSource: capHours ? 'weekCapacity' : (availHours != null ? 'availability' : null),
+    budgetSource: capHours ? 'weekCapacity' : (availHours != null ? 'availability' : (recentHours != null ? 'recent' : null)),
     cadence: macro.cadence,
     macrocycle: macro.rows,
   };
@@ -3429,6 +3460,7 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
   const trainingPlan = computeTrainingPlan(data, {
     metrics: enduranceMetrics, currentWeight, settings, nowMs,
     runningCtl: computeLoadMetrics(runningDailyETL).ctl,
+    recentEnduranceHours: defaultWeeklyHours(activities, nowMs),
   });
 
   const readiness = readinessScore(enduranceMetrics, strengthMetrics, recentNutrition, currentWeight, personalModel, settings, sleepMetrics);
@@ -5421,7 +5453,7 @@ module.exports = {
   computeETLForHevyWorkout,
   buildDailyETLSeries,
   computeLoadMetrics,
-  projectWeekEndTSB, projectCtl, RACE_DAY_TSB_BAND,
+  projectWeekEndTSB, projectCtl, RACE_DAY_TSB_BAND, defaultWeeklyHours,
   computeStrengthMetrics,
   computeStrengthTrends,
   computeCalibrationFactor,

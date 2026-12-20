@@ -22,7 +22,7 @@ describe('PROPOSAL_TOOL', () => {
     const item = PROPOSAL_TOOL.input_schema.properties.wijzigingen.items;
     assert.deepStrictEqual(item.properties.actie.enum, ACTIONS);
     assert.deepStrictEqual(ACTIONS, ['verplaatsen', 'inkorten', 'intensiteit_verlagen', 'schrappen', 'beschikbaarheid',
-      'vaste_sessie_overslaan', 'vaste_sessie_wijzigen']);
+      'vaste_sessie_overslaan', 'vaste_sessie_wijzigen', 'omgeving']);
     assert.ok(!JSON.stringify(PROPOSAL_TOOL.input_schema).toLowerCase().includes('tss"'));
   });
 });

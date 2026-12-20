@@ -43,8 +43,13 @@ describe('regressie: doelen zonder profielvelden', () => {
     // b_event_factor, race_tss op wedstrijddagen, een openerdag (-1) vóór
     // elk A-doel uit events en dag -1 van een B-doel heet opener_b_event.
     // Zonder die vier verschillen is de uitvoer bit-gelijk aan de oude hash.
+    // Bewust bijgewerkt 2026-12-20 (C5n, akkoord Pieter): het weekdoel legt de
+    // ramp van PER-06 op de CTL (aim = (CTL + ramp / (1 - e^(-7/τ))) × 7) en
+    // taper en raceweek rekenen vanaf de laatste belastingsweek. Dat raakt
+    // elke belastings-, taper- en raceweek, dus beide hashes zijn opnieuw
+    // vastgelegd op de C5n-uitvoer; vorige: 3a5b6dfb... en 77282335....
     assert.strictEqual(sha(JSON.parse(JSON.stringify(out, noDisc))),
-      '3a5b6dfb7b59bcae74ab21d2eea95f50a88ec30b1a9479639e69171a3457b642');
+      'd70b2f4d8c4f8e142baef4bcc80a6d249e9b66a43d8e1451ba61157bf17557b3');
     const preC8b = JSON.parse(JSON.stringify(out, (k, v) => {
       if (k === 'discipline' || k === 'b_event_factor' || k === 'race_tss' || k === 'opener') return undefined;
       if (k === 'event_days' && v) {
@@ -57,7 +62,7 @@ describe('regressie: doelen zonder profielvelden', () => {
       }
       return v;
     }));
-    assert.strictEqual(sha(preC8b), '7728233508bbfc442267302fadb38f89d5756b0f8c6b0b0d3efd8e7c6e91f528');
+    assert.strictEqual(sha(preC8b), '5e2c908db47737ebf2e9639f102fd5b456d8fb287913c206ee73dcd90a315a48');
   });
 
   test('lege profielvelden (null, "") geven hetzelfde als geen velden en geen event_profile', () => {

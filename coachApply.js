@@ -156,10 +156,12 @@ function availabilitySlots(current, minutes) {
 /**
  * Past een voorstel toe op een kopie van het weekplan.
  * ctx: { todayISO, nowMs, ftp, thresholdPace, messageId, slotsByDate: { date: slots[] },
+ *        progression,  (WB5: workoutniveaus voor een nieuw format bij omgeving)
  *        hevyWorkouts, templatesById,  (die twee voeden het fietsplafond)
  *        patterns, fixedCtx,  (vaste sessies en hun weekcontext)
  *        activities, settings }  (optioneel: rol van een gewijzigde vaste sessie opnieuw afleiden)
- * Retourneert { conflicts } of { weekPlan, slots: { date: slots[] }, notes, before, after }.
+ * Retourneert { conflicts } of { weekPlan, slots: { date: slots[] }, notes, before, after,
+ *   environment?: { date: 'binnen'|'buiten' } }.
  * before/after bevatten alleen de dagen die echt veranderden (voor Ongedaan maken).
  */
 function applyProposal(weekPlan, proposal, ctx) {
@@ -173,6 +175,7 @@ function applyProposal(weekPlan, proposal, ctx) {
   const notes = [];
   const touched = new Set();
   const slotsOut = {};
+  const environment = {};
   const changes = proposal.wijzigingen || [];
 
   // Referenties vastleggen vóór de eerste mutatie: indexen schuiven daarna.
@@ -224,6 +227,16 @@ function applyProposal(weekPlan, proposal, ctx) {
       const neu = shorten(s, w.datum, w.duur_min, ctx, w.actie);
       if (!neu) return { conflicts: [{ id: w.id, reden: 'Zonder drempeltempo kan de planner deze loop niet opnieuw opbouwen. Vul het drempeltempo in onder Instellingen.' }] };
       replace(w.datum, s, neu);
+      continue;
+    }
+    if (w.actie === 'omgeving') {
+      // WB5: zelfde sessie, format opnieuw gekozen; de keuze per dag gaat mee
+      // naar users.workout_environment zodat een nieuwe planning hem houdt.
+      const rebuilt = planner.rebuildForEnvironment(s, w.omgeving, { ftp: ctx.ftp, progression: ctx.progression || null });
+      const neu = { ...coachMeta(s, ctx, w.actie), ...(rebuilt || {}), omgeving: w.omgeving };
+      if (rebuilt && rebuilt.source !== undefined && REBUILD_SOURCES.has(s.source)) neu.source = COACH_SOURCE;
+      replace(w.datum, s, neu);
+      environment[w.datum] = w.omgeving;
       continue;
     }
     if (w.actie === 'intensiteit_verlagen') {
@@ -327,6 +340,7 @@ function applyProposal(weekPlan, proposal, ctx) {
     if (JSON.stringify(a) !== JSON.stringify(b)) { beforeDays[d] = a; afterDays[d] = b; }
   }
   const out = { weekPlan: plan, slots: slotsOut, notes, before: beforeDays, after: afterDays };
+  if (Object.keys(environment).length) out.environment = environment;
   if (patternsChanged) { out.patterns = patterns; out.patternsBefore = patternsBefore; }
   return out;
 }
