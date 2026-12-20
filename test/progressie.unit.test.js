@@ -189,7 +189,9 @@ describe('PER-28 computeProgressionLevels', () => {
 });
 
 describe('PER-28 selectWorkout op progressieniveau', () => {
-  const fam = (id, niveau, familie = 'drempel_lang') => ({ ...JSON.parse(JSON.stringify(byId('F-DRE-12'))), id, niveau, familie });
+  // WB3: F-DRE-12 staat alleen in taper en raceweek; de synthetische
+  // familie geldt in alle fasen.
+  const fam = (id, niveau, familie = 'drempel_lang') => ({ ...JSON.parse(JSON.stringify(byId('F-DRE-12'))), id, niveau, familie, fasen: 'alle' });
   const lib = [fam('A3', 3), fam('A5', 5), fam('A7', 7), fam('B4', 4, 'drempel_kort'), fam('B6', 6, 'drempel_kort')];
   const ctx = o => ({ phase: 'build', profile: 'geen', level: 'intermediate', maxZone: 5, maxDur: 120, targetTSS: 80, zones, library: lib, ...o });
   const prog = o => ({ drempel: { niveau: 7, laatst: '2026-12-01', bron: 'uitvoering', familie: 'drempel_lang', herhaal: null, mijdFamilie: null, ...o } });

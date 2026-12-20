@@ -138,6 +138,14 @@
       "bron": "Sports Med Open 8:56",
       "doi": "10.1186/s40798-022-00445-8"
     },
+    "helgerud2007": {
+      "soort": "rct",
+      "auteurs": "Helgerud J, Høydal K, Wang E, Karlsen T, Berg P, Bjerkaas M, Simonsen T, Helgesen C, Hjorth N, Bach R, Hoff J",
+      "jaar": 2007,
+      "titel": "Aerobic high-intensity intervals improve VO2max more than moderate training",
+      "bron": "Med Sci Sports Exerc 39(4):665-671",
+      "doi": "10.1249/mss.0b013e3180304570"
+    },
     "hickson1985": {
       "soort": "observationeel",
       "auteurs": "Hickson RC, Foster C, Pollock ML, Galassi TM, Rich S",
@@ -162,6 +170,14 @@
       "bron": "Int J Sports Physiol Perform 7(3):242-250",
       "doi": "10.1123/ijspp.7.3.242",
       "doi_gecontroleerd": false
+    },
+    "laursen2002": {
+      "soort": "rct",
+      "auteurs": "Laursen PB, Shing CM, Peake JM, Coombes JS, Jenkins DG",
+      "jaar": 2002,
+      "titel": "Interval training program optimization in highly trained endurance cyclists",
+      "bron": "Med Sci Sports Exerc 34(11):1801-1807",
+      "doi": "10.1249/01.MSS.0000036691.95035.7D"
     },
     "lenk2025": {
       "soort": "rct",
@@ -283,6 +299,14 @@
       "bron": "Scand J Med Sci Sports 25(2):143-151",
       "doi": "10.1111/sms.12165"
     },
+    "ronnestad2020": {
+      "soort": "rct",
+      "auteurs": "Rønnestad BR, Hansen J, Nygaard H, Lundby C",
+      "jaar": 2020,
+      "titel": "Superior performance improvements in elite cyclists following short-interval vs effort-matched long-interval training",
+      "bron": "Scand J Med Sci Sports 30(5):849-857",
+      "doi": "10.1111/sms.13627"
+    },
     "rosenblat2019": {
       "soort": "meta_analyse",
       "auteurs": "Rosenblat MA, Perrotta AS, Vicenzino B",
@@ -340,6 +364,14 @@
       "bron": "Int J Sports Physiol Perform 5(3):276-291",
       "doi": "10.1123/ijspp.5.3.276"
     },
+    "seiler2013": {
+      "soort": "rct",
+      "auteurs": "Seiler S, Jøranson K, Olesen BV, Hetlelid KJ",
+      "jaar": 2013,
+      "titel": "Adaptations to aerobic interval training: interactive effects of exercise intensity and total work duration",
+      "bron": "Scand J Med Sci Sports 23(1):74-83",
+      "doi": "10.1111/j.1600-0838.2011.01351.x"
+    },
     "soligard2016": {
       "soort": "position_stand",
       "auteurs": "Soligard T, Schwellnus M, Alonso JM, et al.",
@@ -364,6 +396,14 @@
       "titel": "Cardiac parasympathetic reactivation following exercise: implications for training prescription",
       "bron": "Sports Med 43(12):1259-1277",
       "doi": "10.1007/s40279-013-0083-4"
+    },
+    "stepto1999": {
+      "soort": "rct",
+      "auteurs": "Stepto NK, Hawley JA, Dennis SC, Hopkins WG",
+      "jaar": 1999,
+      "titel": "Effects of different interval-training programs on cycling time-trial performance",
+      "bron": "Med Sci Sports Exerc 31(5):736-741",
+      "doi": "10.1097/00005768-199905000-00018"
     },
     "stoggl2014": {
       "soort": "rct",
