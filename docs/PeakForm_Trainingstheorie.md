@@ -190,6 +190,16 @@ PeakForm vertaalt dat naar een minimum: bij een lang doel krijgt de atleet vanaf
 
 ---
 
+## Intervalformats in de workoutbibliotheek
+
+De engine bepaalt wat voor sessie een week nodig heeft; de workoutbibliotheek (docs/canon/workouts/fiets.json) bepaalt hoe die sessie eruitziet. Per sessietype staan er meerdere formats op een niveau van 1 tot 10, met per format een bewijslabel. Slechts een handvol formats heeft een vergelijkende studie achter het format zelf; de rest volgt uit een principe of is coachingpraktijk, en dat label staat er eerlijk bij.
+
+Formats met eigen bewijs bij fietsers. Seiler et al. (2013) vergeleken bij getrainde recreatieve fietsers vier keer 4, 8 en 16 minuten op de hoogst vol te houden intensiteit, zeven weken lang: 4 x 8 minuten gaf de grootste winst in VO2peak en vermogen, meer dan de kortere en de langere blokken. Stepto et al. (1999) vonden bij goed getrainde fietsers de grootste winst op de 40 km-tijdrit na 8 x 4 minuten rond 85% van het piekvermogen, ongeveer tijdritvermogen, en na korte maximale sprints; Laursen et al. (2002) zagen bij hooggetrainde fietsers dat verschillende intervalprogramma's de tijdrit allemaal verbeterden. Rønnestad et al. (2015) en Rønnestad et al. (2020) lieten bij goed getrainde en elitefietsers zien dat series van 30 seconden hard en 15 seconden rustig meer winst in vermogen geven dan even zware blokken van 5 minuten.
+
+Formats die volgen uit een principe. Helgerud et al. (2007) vonden dat 4 x 4 minuten met 3 minuten actief herstel meer VO2max-winst gaf dan duur- en drempeltraining; dat was bij lopers, dus voor fietsen is het een afleiding, net als de meta-analyse van Wen et al. (2019) die intervallen van twee minuten of langer met voldoende volume de grootste VO2max-winst toeschrijft. 40/20 als buitenvariant van 30/15 volgt uit hetzelfde principe als Rønnestad, maar is zelf niet vergeleken. Drempel-, sweetspot-, tempo-, over-under- en anaerobe formats zijn coachingpraktijk.
+
+Het niveau binnen een familie stijgt met de tijd in de doelzone en de herhaalduur (keuze, naar het model van TrainerRoad). Formats met een vast aantal herhalingen staan in de opbouw en de piek; in de taper blijft de intensiteit en volgt het aantal herhalingen de lagere doel-TSS, in lijn met de sectie "Tapering: de kunst van het aftapereren".
+
 ## Concurrent training: fietsen en krachttraining combineren
 
 Het interferentie-effect is het fenomeen waarbij gelijktijdige kracht- en duurtraining tot suboptimale aanpassingen leidt vergeleken met uitsluitend kracht- of uitsluitend duurtraining. Het werd voor het eerst experimenteel beschreven door Hickson in 1980 en is sindsdien uitgebreid onderzocht.
@@ -511,6 +521,14 @@ Etxebarria, N., Ingham, S.A., Ferguson, R.A., Bentley, D.J., Pyne, D.B. (2019). 
 Maunder, E., Seiler, S., Mildenhall, M.J., Kilding, A.E., Plews, D.J. (2021). The importance of 'durability' in the physiological profiling of endurance athletes. *Sports Medicine*, 51, 1619-1628.
 
 Rønnestad, B.R., Hansen, E.A., Raastad, T. (2010). In-season strength maintenance training increases well-trained cyclists' performance. *European Journal of Applied Physiology*, 110, 1269-1282.
+
+Helgerud, J., Høydal, K., Wang, E. et al. (2007). Aerobic high-intensity intervals improve VO2max more than moderate training. *Medicine & Science in Sports & Exercise*, 39(4), 665-671.
+
+Seiler, S., Jøranson, K., Olesen, B.V., Hetlelid, K.J. (2013). Adaptations to aerobic interval training: interactive effects of exercise intensity and total work duration. *Scandinavian Journal of Medicine & Science in Sports*, 23(1), 74-83.
+
+Wen, D., Utesch, T., Wu, J. et al. (2019). Effects of different protocols of high intensity interval training for VO2max improvements in adults: a meta-analysis of randomised controlled trials. *Journal of Science and Medicine in Sport*, 22(8), 941-947.
+
+Rønnestad, B.R., Hansen, J., Nygaard, H., Lundby, C. (2020). Superior performance improvements in elite cyclists following short-interval vs effort-matched long-interval training. *Scandinavian Journal of Medicine & Science in Sports*, 30(5), 849-857.
 
 Stepto, N.K., Hawley, J.A., Dennis, S.C., Hopkins, W.G. (1999). Effects of different interval-training programs on cycling time-trial performance. *Medicine & Science in Sports & Exercise*, 31(5), 736-741.
 

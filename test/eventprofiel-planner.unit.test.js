@@ -74,27 +74,32 @@ describe('EP4 regressie: zonder event_profile', () => {
     // draagt ook energiesysteem en doelniveau (het niveau waarop de selectie
     // zocht). Het corpus heeft geen progressielog en geen lage readiness, dus
     // zonder die twee velden is de uitvoer bit-gelijk aan de WB2-hash 981f....
+    // Bewust bijgewerkt 2026-12-20 (WB3): per sessietype meerdere formats op
+    // niveau 1-10 met een vast aantal herhalingen in base, build en piek; de
+    // vrije WB1-formats alleen nog in taper en raceweek. Past geen vast
+    // format binnen doel-TSS + 10% (WORKOUT_TSS_TOLERANCE), dan bouwt de
+    // switch de sessie (library_no_fit, reden doel-TSS). 468 van de 648 weken
+    // en 724 fietssessies wijzigen (sweetspot 348, drempel 312, racetempo 24,
+    // VO2max 24, tempo 16); alle loop- en krachtsessies bit-gelijk. Geplande
+    // fiets-TSS over het corpus -1,1%, per week tussen -7,1% en +8,1%
+    // (mediaan 0). 137 keer terugval op doel-TSS, vooral drempeldagen van
+    // ~35 TSS waar zelfs 2 x 10 te zwaar is.
     // Bewust bijgewerkt 2026-12-20 (C5n, akkoord Pieter): het weekdoel uit de
     // engine bouwt de CTL nu echt op met de ramp van PER-06 en taper en
     // raceweek rekenen vanaf de laatste belastingsweek. Het weekdoel van
-    // vrijwel elke week verandert, dus alle vier hashes zijn opnieuw
-    // vastgelegd op de C5n-uitvoer; de afgeleide hashes (zonder energiesysteem
-    // en doelniveau, zonder workout, zonder sessionType) bewaken nog dat die
-    // velden los van de rest blijven. Vorige: 35fa060b..., 981f60dc...,
-    // 29e55302..., 47f2449f....
-    // Vorige hashes: 5f74828a... en zonder sessionType 07c9cc5e....
+    // vrijwel elke week verandert, dus beide hashes zijn opnieuw vastgelegd op
+    // de uitvoer met WB3 en C5n; vorige (alleen WB3): e8e30393..., zonder
+    // workout 1835a036....
+    // Vorige hashes: 35fa060b... (WB2a), 981f60dc... (WB2), zonder workout
+    // 29e55302..., zonder sessionType 47f2449f..., 5f74828a..., 07c9cc5e....
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), '2d46d0bdf0756a59c5dd95be2b3dc4942aabfb4dd4ce83da5464cd3a9f87c83c');
-    const wb2 = JSON.parse(JSON.stringify(out, (k, v) => (k === 'energiesysteem' || k === 'doelniveau' ? undefined : v)));
-    assert.equal(sha(wb2), 'b8c2a259e108abd269f7fcb8656ff8336791f4e4753b311a10151ac515fb1dde');
+    assert.equal(sha(out), 'e0f16ea23066275438bffcf7f0f6fbfef68530cd498b357b5a53c1102d9f402c');
     const withoutWorkout = JSON.parse(JSON.stringify(out, (k, v) => (k === 'workout' ? undefined : v)));
     for (const res of withoutWorkout) {
       if (res.diagnostics) res.diagnostics.constraints = res.diagnostics.constraints.filter(c => c.kind !== 'library_no_fit');
     }
-    assert.equal(sha(withoutWorkout), '0b168535e357cda3aad4fea30f5a6f5ca65ad7afe6759a9b56d6471f881f6eba');
-    const withoutType = JSON.parse(JSON.stringify(withoutWorkout, (k, v) => (k === 'sessionType' ? undefined : v)));
-    assert.equal(sha(withoutType), '17b97ee9851c413d48ba32b52200f2d710ba9a68b207b4c9bd99d66203aabfb4');
+    assert.equal(sha(withoutWorkout), '73797b4f74d84dd2c4c7997911431b9707eab0e4f5d16053dc9b33c7958bc071');
     for (const res of out) {
       for (const p of res.prescriptions || []) {
         if (p.modality === 'strength') continue;
@@ -322,7 +327,9 @@ describe('TT-piek: racetempo plus VO2max 30/15 (besluit Pieter 2026-12-18)', () 
     const v = bike(res, 'vo2max_30_15')[0].blocks.find(b => b.type === 'work');
     assert.equal(v.zone, 'Z5');
     assert.deepEqual([v.wattMin, v.wattMax], zoneWatts(250).Z5);
-    assert.match(v.structuur, /30 s hard \/ 15 s/);
+    // WB3: harde sessies standaard buiten (besluit Pieter 2026-12-20), dus
+    // de buitenvariant 40/20; 30/15 alleen als de sessie op binnen staat (WB5).
+    assert.match(v.structuur, /40 s hard \/ 20 s/);
   });
 
   test('doel zonder profiel plant dezelfde piekweek als het tijdritprofiel', () => {

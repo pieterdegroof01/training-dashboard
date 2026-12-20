@@ -148,6 +148,20 @@ net onder het doelniveau (startniveau uit het engine-niveau van de week,
 bouwt de switch de sessie en krijgt `diagnostics` een `library_no_fit` met reden.
 De gekozen workout staat op de sessie als `workout: {id, naam, familie, niveau}`.
 
+Sinds WB3 heeft elk hard sessietype meerdere formats op oplopend niveau. Een
+format met vast aantal herhalingen heeft `schaal.max` gelijk aan het aantal in de
+naam; vanaf drie herhalingen is `schaal.min` één lager, bij twee staat het vast.
+Die formats staan in base, build en piek. De WB1-formats met vrije schaal
+(`max: null`, herhalingen uit de doel-TSS) staan sindsdien alleen in taper en
+raceweek, waar het volume omlaag gaat en de intensiteit blijft. Niveauregel
+(keuze): binnen een familie stijgt het niveau met de tijd in de doelzone en de
+herhaalduur, en twee vaste formats in één familie delen geen niveau. Omdat een
+vast format de doel-TSS niet volgt, kiest `selectWorkout` het hoogste niveau op of
+onder het doelniveau waarvan de TSS binnen doel-TSS + `WORKOUT_TSS_TOLERANCE`
+(10%) blijft; past niets, dan bouwt de switch de sessie met `library_no_fit`
+reden `doel-TSS`. Buitenalternatieven voor binnenformats: over-unders lang 2/6
+naast de korte wissels, 40/20 naast 30/15.
+
 ## Generator en controles
 
 `npm run canon:gen` toetst het register en de matrix en schrijft

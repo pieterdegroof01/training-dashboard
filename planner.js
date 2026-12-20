@@ -198,7 +198,12 @@ function buildIntervalBlocks(cfg, targetTSS, maxDur, zones) {
 
   const nTarget = Math.max(1, Math.round((targetTSS - fixedTSS) / Math.max(perRepTSS, 0.1)));
   const nMax    = Math.max(1, Math.floor((maxDur - fixedDur) / perRepDur));
-  const n = Math.min(nTarget, nMax);
+  // WB3: een bibliotheekformat begrenst het aantal herhalingen (schaal.min en
+  // schaal.max); het slot gaat voor, zodat de sessie nooit langer wordt dan
+  // de dag toelaat. Zonder die velden (switch, WB1-formats) exact als voorheen.
+  let n = Math.min(nTarget, nMax);
+  if (cfg.maxReps != null) n = Math.min(n, cfg.maxReps);
+  if (cfg.minReps != null) n = Math.max(n, Math.min(cfg.minReps, nMax));
 
   // Sweetspot: zone='Z4' voor frontend, maar watts en IF van 'SS'
   const wattKey = workIfKey;
@@ -400,6 +405,11 @@ function buildBlocksFromWorkout(workout, targetTSS, maxDur, zones) {
     workDur: w.duur_min, workZone: w.zone, workIfKey: w.tss_zone,
     recoveryDur: s.herstel.duur_min, recoveryZone: s.herstel.zone,
   };
+  const sc = workout.schaal;
+  if (sc && sc.knop === 'herhalingen') {
+    if (sc.min > 1) cfg.minReps = sc.min;
+    if (sc.max != null) cfg.maxReps = sc.max;
+  }
   if (w.watt === 'maximaal') cfg.wattRange = maximalWattRange(zones);
   else if (w.watt) cfg.wattRange = zones[w.watt];
   if (w.tekst) cfg.structuur = w.tekst;
@@ -444,6 +454,17 @@ function workoutMinDuration(w) {
   const reps = (w.schaal && w.schaal.min) || 1;
   return s.warmup.duur_min + s.cooldown.duur_min + reps * (s.werk.duur_min + s.herstel.duur_min)
     + (s.slotsprint ? s.slotsprint.duur_min : 0);
+}
+
+// WB3: hoeveel een format met vaste herhalingen boven de doel-TSS van de dag
+// mag uitkomen voordat de selectie een lager niveau kiest. Keuze, geen bron:
+// de afronding van één herhaling in de vrije schaal gaf al zo'n marge.
+const WORKOUT_TSS_TOLERANCE = 0.10;
+// Hoogste niveau op of onder max in een lijst, met alle formats op dat niveau.
+function nearLevelOf(list, max) {
+  const below = list.filter(w => w.niveau <= max);
+  const lvl = Math.max(...below.map(w => w.niveau));
+  return below.filter(w => w.niveau === lvl);
 }
 
 const inList = (val, list) => list === 'alle' || (Array.isArray(list) && list.includes(val));
@@ -497,12 +518,25 @@ function selectWorkout(sport, sessionType, ctx) {
   const again = prog && prog.herhaal && !ctx.lighter ? cands.find(w => w.id === prog.herhaal) : null;
   if (again) return { workout: again, doelniveau: target };
   const inFamily = cands.filter(w => w.familie === family);
-  const pool = nearLevel(inFamily.length ? inFamily : cands);
-  const dev = w => Math.abs(calcSessionTSS(buildBlocksFromWorkout(w, ctx.targetTSS, ctx.maxDur, ctx.zones)) - ctx.targetTSS);
-  const workout = pool
-    .map(w => ({ w, d: dev(w) }))
+  const famCands = inFamily.length ? inFamily : cands;
+  const tssOf = w => calcSessionTSS(buildBlocksFromWorkout(w, ctx.targetTSS, ctx.maxDur, ctx.zones));
+  const byDev = list => list
+    .map(w => ({ w, d: Math.abs(tssOf(w) - ctx.targetTSS) }))
     .sort((a, b) => a.d - b.d || a.w.id.localeCompare(b.w.id))[0].w;
-  return { workout, doelniveau: target };
+  // WB3: formats met een vast aantal herhalingen kunnen de doel-TSS van de
+  // dag niet volgen. Het weekdoel van de engine gaat voor: past het format op
+  // niveau niet binnen de doel-TSS plus WORKOUT_TSS_TOLERANCE, dan het hoogste
+  // lagere niveau dat wel past; past niets, dan bouwt de switch de sessie op
+  // de doel-TSS (library_no_fit, reden doel-TSS), zoals vóór de bibliotheek.
+  const atLevel = nearLevel(famCands);
+  // Formats met vrije schaal (duur, of herhalingen zonder max) volgen de
+  // doel-TSS zelf en vallen nooit af op de tolerantie.
+  const cap = ctx.targetTSS * (1 + WORKOUT_TSS_TOLERANCE);
+  const fits = w => !(w.schaal && w.schaal.knop === 'herhalingen' && w.schaal.max != null) || tssOf(w) <= cap;
+  if (atLevel.some(fits)) return { workout: byDev(atLevel.filter(fits)), doelniveau: target };
+  const fitting = famCands.filter(w => w.niveau <= atLevel[0].niveau && fits(w));
+  if (fitting.length) return { workout: byDev(nearLevelOf(fitting, atLevel[0].niveau)), doelniveau: target };
+  return { workout: null, reason: 'doel-TSS' };
 }
 
 // ─── WB2a: uitvoering en progressie (canon:PER-28) ───────────────────────────
