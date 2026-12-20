@@ -43,13 +43,20 @@
 }
 
 /* Achtergrond: lucht plus bergsilhouet (SVG in tokens.css), vast achter de
-   inhoud. Alleen op pagina's die body.pf-scene zetten. */
+   inhoud. Alleen op pagina's die body.pf-scene zetten. Hoogte = grote
+   viewport (100lvh, terugval 100vh) in plaats van inset: 0: iOS Safari tekent
+   de pagina ook onder de zwevende werkbalk, en een fixed laag met bottom: 0
+   stopt boven die werkbalk, waardoor de bergen daar abrupt ophielden. */
 html:has(> body.pf-scene) { background: var(--scene-base); }
 body.pf-scene { background: transparent; }
 body.pf-scene::before {
   content: "";
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  height: 100lvh;
   z-index: -1;
   pointer-events: none;
   background: var(--scene-mountains) center bottom / max(100%, 1100px) auto no-repeat, var(--scene-sky);

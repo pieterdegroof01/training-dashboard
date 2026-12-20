@@ -102,21 +102,22 @@
   }
 
   // feed: nieuwste eerst, items { kind: 'strava' | 'gym', ... } zoals _unifiedFeed.
-  // Is het nieuwste item een krachtworkout, dan staat bovenaan de laatste
-  // Strava-activiteit (met route) en daaronder de workout als eigen rij.
+  // Geeft de rijen van de tegel in dezelfde volgorde (nieuwste bovenaan, ongeacht
+  // sport): het nieuwste item groot, plus de eerste rit/loop groot (met route)
+  // als die vóór de laatste compacte rij valt. Zo blijft de lijst chronologisch.
   function pickLatest(feed, compactN) {
     const items = Array.isArray(feed) ? feed : [];
-    if (!items.length) return { featured: [], compact: [] };
-    const featured = [];
-    if (items[0].kind === 'gym') {
-      const strava = items.find(i => i.kind === 'strava');
-      if (strava) featured.push(strava);
-      featured.push(items[0]);
-    } else {
-      featured.push(items[0]);
+    const max = compactN == null ? 2 : compactN;
+    const rows = [];
+    let compact = 0, stravaBig = false;
+    for (let i = 0; i < items.length && compact < max; i++) {
+      const it = items[i];
+      const big = i === 0 || (it.kind === 'strava' && !stravaBig);
+      if (big && it.kind === 'strava') stravaBig = true;
+      if (!big) compact++;
+      rows.push({ it, big });
     }
-    const compact = items.filter(i => !featured.includes(i)).slice(0, compactN == null ? 2 : compactN);
-    return { featured, compact };
+    return rows;
   }
 
   const api = { decodePolyline, fitLines, linePath, smoothPath, splitLine, routeGeometry, pickLatest };
