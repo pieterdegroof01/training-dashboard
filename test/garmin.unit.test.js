@@ -229,3 +229,27 @@ test('computeSleepMetrics: nacht zonder kwaliteit telt alleen op uren', () => {
   const met = computeSleepMetrics([{ date: '2026-12-20', hours: 8, quality: 3 }]);
   assert.strictEqual(met.sleepScore, Math.round((1 * 0.6 + 0.6 * 0.4) * 100));
 });
+
+test('backfillGarmin: springt via previousDateWeight terug en stopt zonder eerdere meting', async () => {
+  const ranges = [];
+  const client = {
+    weightRange: async (s, e) => {
+      ranges.push([s, e]);
+      if (e === '2026-12-20') return { dailyWeightSummaries: [], previousDateWeight: { calendarDate: '2025-06-01' } };
+      if (e === '2025-06-01') return { dailyWeightSummaries: [{ summaryDate: '2025-06-01', latestWeight: { weight: 80 } }], previousDateWeight: { calendarDate: '2024-03-01' } };
+      return { dailyWeightSummaries: [{ summaryDate: '2024-03-01', latestWeight: { weight: 82 } }], previousDateWeight: null };
+    },
+    hrvSummaries: async () => null,
+    dailySummaries: async () => ({ data: [] }),
+  };
+  const applied = [];
+  const t = await g.backfillGarmin(client, '2026-12-20', {
+    apply: async w => { applied.push(w); return { weights: w.weights.length, daily: w.daily.length }; },
+    sleepFn: async () => {},
+  });
+  assert.deepStrictEqual(ranges.map(r => r[1]), ['2026-12-20', '2025-06-01', '2024-03-01']);
+  assert.strictEqual(ranges[0][0], '2025-12-21');
+  assert.strictEqual(t.vensters, 3);
+  assert.strictEqual(t.gewicht, 2);
+  assert.strictEqual(t.oudsteGewicht, '2024-03-01');
+});

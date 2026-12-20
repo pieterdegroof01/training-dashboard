@@ -5739,6 +5739,25 @@ app.get('/api/garmin/diagnose', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// B4b: eenmalige terugvulling van de Garmin-gewichtshistorie (plus HRV en
+// rusthartslag waar die bestaan), 365 dagen per call, rustig tempo.
+app.post('/api/garmin/backfill', async (req, res) => {
+  try {
+    if (!process.env.GARMIN_API_KEY) return res.status(400).json({ error: 'GARMIN_API_KEY ontbreekt' });
+    const user = await getDefaultUser();
+    const { date: today } = bronnen.localParts(Date.now());
+    let totaal;
+    try {
+      totaal = await garmin.backfillGarmin(garminClient, today, { apply: win => applyGarminSync(user.id, win) });
+    } catch (e) {
+      await logSourceEvent(user.id, { source: 'garmin', kind: 'import', ok: false, error: e.message });
+      throw e;
+    }
+    await logSourceEvent(user.id, { source: 'garmin', kind: 'import', ok: true, count: totaal.gewicht });
+    res.json(totaal);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 app.get('/api/admin/integraties', async (req, res) => {
   try {
     // Leest alleen de bestaande cache en env; lokt bewust geen tokenrefresh
