@@ -13,9 +13,9 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800;900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@300;600;700;800;900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 </head>
-<body>
+<body class="pf-scene">
 <div id="pfSplash" class="pf-splash" aria-hidden="true">
   <div class="pf-splash-inner">
     <svg class="pf-mark" width="88" height="88" viewBox="0 0 96 96" fill="none" aria-hidden="true">
@@ -50,7 +50,7 @@
     <button class="pf-icon-btn" id="themeToggle" onclick="toggleTheme()" aria-label="Wissel thema" title="Wissel licht/donker">
       <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
     </button>
-    <button class="btn btn-secondary btn-sm" onclick="syncAll()"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg> Sync</button>
+    <button class="btn btn-secondary btn-sm" onclick="syncAll()" title="Haal nieuwe activiteiten en workouts op uit Strava en Hevy"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Sync</button>
     <button class="pf-icon-btn" onclick="fetch('/api/logout',{method:'POST'}).then(()=>location.href='/login.html')" aria-label="Uitloggen" title="Uitloggen"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
   </div>
 </div>
@@ -85,76 +85,70 @@
   <div id="tab-overview" class="section">
    <div class="pl vd">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="vdDate">Vandaag</div>
-        <h1 class="pl-title" id="vdTitle">Vandaag</h1>
-        <div class="pl-sub" id="vdSub"><span class="pf-skel" style="height:18px;width:70%"></span></div>
+        <h1 class="pf-verdict" id="vdTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="vdChips"></div>
-        <div class="pl-acts">
-          <button type="button" class="pf-btn-soft" id="vdLogBtn" onclick="openVdLog(this)" aria-haspopup="dialog" aria-controls="vdSheet">+ Loggen</button>
-          <button type="button" class="pf-btn-text" onclick="showTab('week')">Weekplan</button>
-        </div>
+        <div id="vdBron"></div>
       </div>
-      <div class="pf-tile pl-why vd-coach">
-        <div class="pf-label">Coach</div>
+      <div class="vd-acts">
+        <button type="button" class="pf-btn-soft" id="vdLogBtn" onclick="openVdLog(this)" aria-haspopup="dialog" aria-controls="vdSheet">+ Loggen</button>
+        <button type="button" class="pf-btn-soft" onclick="showTab('week')">Weekplan</button>
+      </div>
+    </header>
+
+    <!-- Bento (G2): volgorde in de DOM is de telefoonvolgorde; op breed scherm zet de grid ze op hun plek -->
+    <div class="vd-bento">
+      <section class="pf-tile vd-b-ses">
+        <div class="vd-ses-h">
+          <h2 class="pf-label" id="vdSesTitle">Sessie van vandaag</h2>
+          <div class="vd-ses-name" id="vdSesName"><span class="pf-skel" style="height:26px;width:60%"></span></div>
+        </div>
+        <div id="vdSession"><span class="pf-skel" style="height:150px"></span></div>
+        <div id="vdNext"></div>
+      </section>
+
+      <section class="pf-tile pf-card--ink vd-coach vd-b-coach">
+        <div class="pl-tile-h"><h2 class="pf-label">Coach</h2><small id="insight-meta-vandaag">vergelijking, plaatsing en advies</small></div>
         <div id="insight-text-vandaag" aria-live="polite"><p><span class="pf-skel" style="height:18px;width:90%"></span></p></div>
-        <small>AI · <span id="insight-meta-vandaag">vergelijking, plaatsing en advies</span></small>
-      </div>
-    </div>
+      </section>
 
-    <div class="pl-kpis" id="vdKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
+      <section class="pf-tile vd-b-ready">
+        <div class="pl-tile-h"><h2 class="pf-label"><button type="button" class="pf-term" data-term="readiness" aria-expanded="false">Readiness</button></h2><span>7 onderdelen</span></div>
+        <div id="vdReady"></div>
+      </section>
 
-    <div class="pl-grid">
-      <div class="pl-main">
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="vdSesTitle">Sessie van vandaag</h2><span id="vdSesSub"></span></div>
-          <div id="vdSession"><span class="pf-skel" style="height:150px"></span></div>
-          <div id="vdNext"></div>
-        </section>
+      <section class="pf-tile vd-b-load">
+        <div class="pl-tile-h"><h2 class="pf-label">Belasting, 56 dagen</h2><div class="vd-loadk" id="vdKpis"></div></div>
+        <svg class="pl-chart" id="vdLoad" role="img" aria-label="Fitness, vermoeidheid en vorm over 56 dagen"></svg>
+      </section>
 
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Belasting</h2><span>56 dagen · fitness, vermoeidheid en vorm</span></div>
-          <svg class="pl-chart" id="vdLoad" role="img" aria-label="Fitness, vermoeidheid en vorm over 56 dagen"></svg>
-          <div class="pl-legend"><span><i style="background:var(--accent)"></i>Fitness (CTL)</span><span><i style="background:var(--chart-hr)"></i>Vermoeidheid (ATL)</span><span><i style="background:var(--green)"></i>Vorm (TSB)</span><span><i style="background:var(--bad-soft)"></i>Vermoeid, onder −20</span></div>
-        </section>
+      <section class="pf-tile vd-b-week">
+        <div class="pl-tile-h"><h2 class="pf-label">Deze week</h2><span id="vdWeekTss"></span></div>
+        <div class="pl-days" id="vdDays"></div>
+        <p class="pl-note">Groot getal gepland, klein getal gereden. Groen: binnen 20% van gepland. Kracht telt niet mee in TSS.</p>
+      </section>
 
-        <div class="vd-wk2">
-          <section class="pf-tile">
-            <div class="pl-tile-h"><h2 class="pf-tile__title">Deze week</h2><span>duur-TSS per dag</span></div>
-            <div class="pl-days" id="vdDays"></div>
-            <p class="pl-note">Groot getal gepland, klein getal gereden. Groen: binnen 20% van gepland. Kracht telt niet mee in TSS.</p>
-          </section>
-          <section class="pf-tile">
-            <div class="pl-tile-h"><h2 class="pf-tile__title">Slaap</h2><span>7 nachten</span></div>
-            <div id="vdSleep"></div>
-          </section>
-        </div>
-      </div>
+      <section class="pf-tile vd-b-sleep">
+        <div class="pl-tile-h"><h2 class="pf-label">Slaap</h2><span id="vdSleepSub">7 nachten</span></div>
+        <div id="vdSleep"></div>
+      </section>
 
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title"><button type="button" class="pf-term" data-term="readiness" aria-expanded="false">Readiness</button></h2><span>7 onderdelen</span></div>
-          <div id="vdReady"></div>
-        </section>
-        <section class="pf-tile" id="vdStrengthTile" hidden>
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Kracht</h2><span id="vdStrengthSub"></span></div>
-          <div id="vdStrength"></div>
-        </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Doel</h2><button type="button" class="pf-btn-text vd-link" onclick="showTab('planning')">Doelen</button></div>
-          <div id="vdGoal"></div>
-        </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Recent</h2><button type="button" class="pf-btn-text vd-link" onclick="showTab('activiteiten')">Alle</button></div>
-          <div id="recentActs"></div>
-        </section>
-      </aside>
+      <section class="pf-tile vd-b-goal">
+        <div class="pl-tile-h"><h2 class="pf-label">Doel</h2><button type="button" class="pf-btn-text vd-link" onclick="showTab('planning')">Doelen</button></div>
+        <div id="vdGoal"></div>
+      </section>
+
+      <section class="pf-tile vd-b-wide" id="vdStrengthTile" hidden>
+        <div class="pl-tile-h"><h2 class="pf-label">Kracht</h2><span id="vdStrengthSub"></span></div>
+        <div id="vdStrength"></div>
+      </section>
+
+      <section class="pf-tile vd-b-wide">
+        <div class="pl-tile-h"><h2 class="pf-label">Recent</h2><button type="button" class="pf-btn-text vd-link" onclick="showTab('activiteiten')">Alle</button></div>
+        <div id="recentActs"></div>
+      </section>
     </div>
 
     <p class="pl-note vd-sync"><span id="syncInfo">Volledige history nog niet gesynchroniseerd</span> <button type="button" class="pf-btn-text" id="btnSyncAll" onclick="syncFullHistory()">Sync alle activiteiten</button></p>
@@ -183,61 +177,50 @@
   <div id="tab-activiteiten" class="section hidden">
    <div class="pl ac" id="acRoot">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="acDate">Activiteiten</div>
-        <h1 class="pl-title" id="acTitle">Activiteiten</h1>
-        <div class="pl-sub" id="acSub">Activiteiten laden…</div>
+        <h1 class="pf-verdict" id="acTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
       </div>
-      <div class="pf-tile pl-why ac-why">
-        <div class="pf-label">Coach</div>
-        <div class="ac-why-text" id="insight-text-activiteiten"><span class="pf-skel" style="height:18px;width:90%"></span></div>
-        <small><span id="insight-meta-activiteiten"></span><span class="ac-why-sep"> · </span><button type="button" class="pf-btn-text ac-why-btn" onclick="loadInsight('activiteiten',true)">Opnieuw analyseren</button></small>
-      </div>
-    </div>
+    </header>
 
-    <div class="pl-kpis" id="acKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
+    <!-- Bento (G4): volgorde in de DOM is de telefoonvolgorde; op breed scherm zet de grid ze op hun plek -->
+    <div class="ac-bento">
+      <section class="pf-tile ac-b-vol">
+        <div class="pl-tile-h"><h2 class="pf-label">Volume per week</h2><div class="vd-loadk" id="acKpis"></div></div>
+        <svg class="pl-chart" id="acChart" role="img" aria-label="Gestapelde staafgrafiek: uren per sport per week, met de duurbelasting als lijn"></svg>
+        <p class="pl-note">Uren per sport over 12 weken, de lijn is de duurbelasting per week. De cijfers hierboven gaan over de laatste zeven dagen. Klik een week om het logboek daarheen te laten springen.</p>
+      </section>
 
-    <div class="pl-grid">
-      <div class="pl-main">
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Volume per week</h2><span>uren per sport en duurbelasting, laatste 12 weken</span></div>
-          <svg class="pl-chart" id="acChart" role="img" aria-label="Gestapelde staafgrafiek: uren per sport per week, met de duurbelasting als lijn"></svg>
-          <p class="pl-note">De kleuren en de lijn volgen de tegels hierboven. Klik een week om het logboek daarheen te laten springen.</p>
-        </section>
+      <section class="pf-tile pf-card--ink ac-coach ac-b-coach">
+        <div class="pl-tile-h"><h2 class="pf-label">Coach</h2><small><span id="insight-meta-activiteiten"></span><span class="ac-why-sep"> · </span><button type="button" class="pf-btn-text ac-why-btn" onclick="loadInsight('activiteiten',true)">Opnieuw</button></small></div>
+        <div id="insight-text-activiteiten" aria-live="polite"><p><span class="pf-skel" style="height:18px;width:90%"></span></p></div>
+      </section>
 
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Logboek</h2><span>Strava en Hevy samen</span></div>
-          <div class="ac-tools">
-            <label class="ac-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="acSearch" aria-label="Zoek op naam" placeholder="Zoek op naam" autocomplete="off" oninput="setActivitySearch(this.value)"></label>
-            <div class="vg-segs vg-segs--sm" role="group" aria-label="Sport" id="acSportSeg">
-              <button type="button" class="vg-seg" data-sport="alles" aria-pressed="true" onclick="filterActivities('alles')">Alles</button>
-              <button type="button" class="vg-seg" data-sport="fietsen" aria-pressed="false" onclick="filterActivities('fietsen')">Fietsen</button>
-              <button type="button" class="vg-seg" data-sport="lopen" aria-pressed="false" onclick="filterActivities('lopen')">Lopen</button>
-              <button type="button" class="vg-seg" data-sport="gym" aria-pressed="false" onclick="filterActivities('gym')">Kracht</button>
-            </div>
-            <div class="vg-segs vg-segs--sm" role="group" aria-label="Periode" id="actWindowSeg">
-              <button type="button" class="vg-seg" data-days="21" aria-pressed="true" onclick="setActivityWindow(21)">21 d</button>
-              <button type="button" class="vg-seg" data-days="90" aria-pressed="false" onclick="setActivityWindow(90)">90 d</button>
-              <button type="button" class="vg-seg" data-days="0" aria-pressed="false" onclick="setActivityWindow(0)">Alles</button>
-            </div>
+      <section class="pf-tile ac-b-best">
+        <div class="pl-tile-h"><h2 class="pf-label">Beste waarden</h2><span>laatste 90 dagen</span></div>
+        <div id="acBest"><span class="pf-skel" style="height:120px"></span></div>
+      </section>
+
+      <section class="pf-tile ac-b-log">
+        <div class="pl-tile-h"><h2 class="pf-label">Logboek</h2><span>Strava en Hevy samen</span></div>
+        <div class="ac-tools">
+          <label class="ac-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="acSearch" aria-label="Zoek op naam" placeholder="Zoek op naam" autocomplete="off" oninput="setActivitySearch(this.value)"></label>
+          <div class="vg-segs vg-segs--sm" role="group" aria-label="Sport" id="acSportSeg">
+            <button type="button" class="vg-seg" data-sport="alles" aria-pressed="true" onclick="filterActivities('alles')">Alles</button>
+            <button type="button" class="vg-seg" data-sport="fietsen" aria-pressed="false" onclick="filterActivities('fietsen')">Fietsen</button>
+            <button type="button" class="vg-seg" data-sport="lopen" aria-pressed="false" onclick="filterActivities('lopen')">Lopen</button>
+            <button type="button" class="vg-seg" data-sport="gym" aria-pressed="false" onclick="filterActivities('gym')">Kracht</button>
           </div>
-          <div id="allActs" aria-live="polite"><div class="pl-empty">Laden…</div></div>
-          <p class="pl-note">Belasting per sessie met de bron eronder. Kracht krijgt geen TSS, omdat krachtbelasting fysiologisch niet optelt bij duurbelasting; daar staan volume, gemiddelde RPE en de beenbelasting die de planner gebruikt om fietsen na beenwerk te begrenzen. De plan-score staat alleen bij sessies die de planner gekoppeld heeft.</p>
-        </section>
-      </div>
-
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Beste waarden</h2><span>laatste 90 dagen</span></div>
-          <div id="acBest"><span class="pf-skel" style="height:120px"></span></div>
-        </section>
-      </aside>
+          <div class="vg-segs vg-segs--sm" role="group" aria-label="Periode" id="actWindowSeg">
+            <button type="button" class="vg-seg" data-days="21" aria-pressed="true" onclick="setActivityWindow(21)">21 d</button>
+            <button type="button" class="vg-seg" data-days="90" aria-pressed="false" onclick="setActivityWindow(90)">90 d</button>
+            <button type="button" class="vg-seg" data-days="0" aria-pressed="false" onclick="setActivityWindow(0)">Alles</button>
+          </div>
+        </div>
+        <div id="allActs" aria-live="polite"><div class="pl-empty">Laden…</div></div>
+        <p class="pl-note">Belasting per sessie met de bron eronder. Kracht krijgt geen TSS, omdat krachtbelasting fysiologisch niet optelt bij duurbelasting; daar staan volume, gemiddelde RPE en de beenbelasting die de planner gebruikt om fietsen na beenwerk te begrenzen. De plan-score staat alleen bij sessies die de planner gekoppeld heeft.</p>
+      </section>
     </div>
 
    </div>
@@ -247,31 +230,20 @@
   <div id="tab-nutrition" class="section hidden">
    <div class="pl nu" id="nuRoot">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="nuDate">Voeding</div>
-        <h1 class="pl-title" id="nuTitle">Voeding</h1>
-        <div class="pl-sub" id="nuSub">Dag laden…</div>
+        <h1 class="pf-verdict" id="nuTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="nuChips"></div>
       </div>
-      <div class="pf-tile pl-why" id="nuWhy">
-        <div class="pf-label">Laatste 7 dagen</div>
-        <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
-      </div>
-    </div>
+    </header>
 
-    <div class="pl-kpis" id="nuKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
-    <p class="pl-note nu-kpi-note" id="nuKpiNote"></p>
-
-    <div class="pl-grid">
-      <div class="pl-main">
-        <section class="pf-tile" id="nuDayCard">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="nuDayTitle">Vandaag</h2>
+    <!-- Bento (G5): hoofdkolom (dag, verloop) en rail. Op smal scherm vallen beide
+         kolommen weg (display: contents) en bepaalt order de telefoonvolgorde. -->
+    <div class="nu-bento">
+      <div class="nu-col">
+        <section class="pf-tile nu-b-day" id="nuDayCard">
+          <div class="pl-tile-h"><h2 class="pf-label" id="nuDayTitle">Vandaag</h2>
             <span class="nu-day-acts"><button type="button" class="pf-btn-text hidden" id="nuBackToday" onclick="nuSetDate(null)">Naar vandaag</button><button type="button" class="pf-btn-text" id="btnEditMeals" aria-expanded="false" aria-controls="nuMealEdit" onclick="toggleMealEdit()">Tijden wijzigen</button></span></div>
           <div class="pl-edit hidden" id="nuMealEdit">
             <h3 class="st-h3">Weekdag</h3>
@@ -292,42 +264,47 @@
             </div>
             <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveSettingsMeals()" id="btnSaveMeals">Opslaan</button><button type="button" class="pf-btn-text" onclick="toggleMealEdit(false)">Annuleren</button></div>
           </div>
-          <div id="nuMeals"><span class="pf-skel" style="height:180px"></span></div>
+          <div class="nu-tots" id="nuKpis">
+            <div class="pf-inset nu-tot"><span class="pf-skel" style="height:56px"></span></div>
+            <div class="pf-inset nu-tot"><span class="pf-skel" style="height:56px"></span></div>
+            <div class="pf-inset nu-tot"><span class="pf-skel" style="height:56px"></span></div>
+            <div class="pf-inset nu-tot"><span class="pf-skel" style="height:56px"></span></div>
+          </div>
+          <p class="pl-note nu-kpi-note" id="nuKpiNote"></p>
+          <div class="nu-meals" id="nuMeals"><span class="pf-skel" style="height:180px"></span></div>
         </section>
 
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Verloop</h2>
+        <section class="pf-tile nu-b-trend">
+          <div class="pl-tile-h"><h2 class="pf-label">Verloop</h2>
             <div class="nu-seg" role="group" aria-label="Periode"><button type="button" data-r="14" aria-pressed="true">14 dagen</button><button type="button" data-r="30" aria-pressed="false">30 dagen</button><button type="button" data-r="60" aria-pressed="false">60 dagen</button></div></div>
           <svg class="pl-chart" id="nuChart" role="img" aria-label="Staafgrafiek: calorieën en eiwit per dag, met doellijnen en niet-gelogde dagen"></svg>
-          <div class="pl-legend"><span><i class="nu-lg-dim"></i>Buiten het venster van 7 dagen</span><span><i class="nu-lg-gap"></i>Niet gelogd</span></div>
+          <div class="pl-legend"><span><i class="nu-lg-dim"></i>Buiten het venster van 7 dagen</span><span><i class="nu-lg-gap"></i>Niet gelogd</span><span class="nu-logged" id="nuLogged"></span></div>
           <div id="nuSel"></div>
           <p class="pl-note">Gestippeld: je doel en de ondergrens uit de readiness-score. Tik op een dag om hem te openen.</p>
         </section>
       </div>
 
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Toevoegen</h2></div>
+      <div class="nu-rail">
+        <section class="pf-tile nu-b-add">
+          <div class="pl-tile-h"><h2 class="pf-label">Toevoegen</h2></div>
           <div class="pl-acts" style="margin-top:4px"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="nuOpenAdd(null, this)">Zoeken</button><button type="button" class="pf-btn-soft" disabled aria-describedby="nuScanNote">Scannen</button></div>
           <p class="pl-note" id="nuScanNote">Scannen volgt met de productcatalogus.</p>
           <div class="nu-sub-h">Recent</div>
           <div id="nuRecent"><p class="pl-note" style="margin:0">Laden…</p></div>
         </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Diner deze week</h2><span>uit je kookboek</span></div>
-          <div class="nu-fix nu-gap-row"><div>Nog geen koppeling<small>Je weekplanning uit het kookboek verschijnt hier zodra de koppeling er is.</small></div></div>
+        <section class="pf-tile pf-card--ink nu-coach nu-b-coach">
+          <div class="pl-tile-h"><h2 class="pf-label">Coach</h2><small><span id="insight-meta-voeding"></span><span class="nu-coach-sep"> · </span><button type="button" class="pf-btn-text nu-coach-btn" onclick="loadInsight('voeding',true)">Opnieuw</button></small></div>
+          <div class="nu-coach-t" id="insight-text-voeding" aria-live="polite"><div class="insight-loading">AI-inzicht laden...</div></div>
         </section>
-        <section class="pf-tile" id="nuScore">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Zo telt voeding mee</h2><span>max 8 punten</span></div>
+        <section class="pf-tile nu-b-score" id="nuScore">
+          <div class="pl-tile-h"><h2 class="pf-label">Zo telt voeding mee</h2><span>max 8 punten</span></div>
           <div id="nuScoreBody"></div>
         </section>
-        <section class="pf-tile nu-coach">
-          <div class="pf-label">Coach</div>
-          <div class="nu-coach-t" id="insight-text-voeding"><div class="insight-loading">AI-inzicht laden...</div></div>
-          <small id="insight-meta-voeding"></small>
-          <div><button type="button" class="pf-btn-text" onclick="loadInsight('voeding',true)">Opnieuw genereren</button></div>
+        <section class="pf-tile nu-b-dinner">
+          <div class="pl-tile-h"><h2 class="pf-label">Diner deze week</h2><span>uit je kookboek</span></div>
+          <div class="nu-fix nu-gap-row"><div>Nog geen koppeling<small>Je weekplanning uit het kookboek verschijnt hier zodra de koppeling er is.</small></div></div>
         </section>
-      </aside>
+      </div>
     </div>
 
     <div class="st-scrim" id="nuScrim" onclick="nuCloseSheet()"></div>
@@ -342,102 +319,84 @@
   <div id="tab-week" class="section hidden">
    <div class="pl wk">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="wkDate">Week</div>
-        <h1 class="pl-title" id="wkTitle">Week</h1>
-        <div class="pl-sub" id="wkSub">Week laden…</div>
+        <h1 class="pf-verdict" id="wkTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="wkChips"></div>
-        <div class="pl-acts">
-          <button type="button" class="pf-btn-soft" onclick="changeWeek(-1)" aria-label="Vorige week">Vorige</button>
-          <button type="button" class="pf-btn-soft" id="wkNow" onclick="changeWeek(0)">Deze week</button>
-          <button type="button" class="pf-btn-soft" onclick="changeWeek(1)" aria-label="Volgende week">Volgende</button>
-          <button type="button" class="pf-btn-text" onclick="openAddSessionChooser()">Sessie toevoegen</button>
+      </div>
+      <div class="vd-acts">
+        <button type="button" class="pf-btn-soft" onclick="openAddSessionChooser()">+ Sessie</button>
+        <button type="button" class="pf-btn-soft" onclick="changeWeek(-1)" aria-label="Vorige week">Vorige</button>
+        <button type="button" class="pf-btn-soft" id="wkNow" onclick="changeWeek(0)">Deze week</button>
+        <button type="button" class="pf-btn-soft" onclick="changeWeek(1)" aria-label="Volgende week">Volgende</button>
+      </div>
+    </header>
+
+    <!-- Bento (G3): volgorde in de DOM is de telefoonvolgorde; op breed scherm zet de grid ze op hun plek -->
+    <div class="wk-bento">
+      <section class="pf-tile wk-b-days">
+        <div class="pl-tile-h"><h2 class="pf-label" id="wkDaysTitle">Deze week</h2><span id="wkDaysSub"></span></div>
+        <div class="wk-days" id="weekGrid"></div>
+        <div class="pl-legend">
+          <span><i style="background:var(--green)"></i>Binnen 20% van plan</span>
+          <span><i style="background:var(--warn-ink)"></i>21 tot 50% afwijking</span>
+          <span><i style="background:var(--red)"></i>Meer dan 50% of gemist</span>
+          <span><i style="background:var(--accent2)"></i>Fiets</span><span><i style="background:var(--chart-hr)"></i>Loop</span><span><i style="background:var(--chart-cad)"></i>Kracht</span>
         </div>
-      </div>
-      <div class="pf-tile pl-why" id="wkWhy">
-        <div class="pf-label">Waarom deze week</div>
+      </section>
+
+      <section class="pf-tile pf-card--ink wk-why wk-b-why" id="wkWhy">
+        <div class="pl-tile-h"><h2 class="pf-label">Waarom deze week</h2></div>
         <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
-      </div>
-    </div>
+      </section>
 
-    <div class="pl-kpis" id="wkKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
+      <section class="pf-tile wk-b-load">
+        <div class="pl-tile-h"><h2 class="pf-label">Belasting per dag</h2><div class="vd-loadk" id="wkKpis"></div></div>
+        <svg class="pl-chart" id="wkChart" role="img" aria-label="Staafgrafiek: geplande en gedane duur-TSS per dag, met kracht-ETL ernaast"></svg>
+        <p class="pl-note">Duur in TSS, kracht in ETL op een eigen schaal. Lichte staaf is gepland.</p>
+      </section>
 
-    <section class="pf-tile">
-      <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="wkDaysTitle">Deze week</h2><span>tik op een sessie voor details</span></div>
-      <div class="wk-days" id="weekGrid"></div>
-      <div class="pl-legend">
-        <span><i style="background:var(--green)"></i>Binnen 20% van plan</span>
-        <span><i style="background:var(--warn-ink)"></i>21 tot 50% afwijking</span>
-        <span><i style="background:var(--red)"></i>Meer dan 50% of gemist</span>
-        <span><i style="background:var(--accent2)"></i>Fiets</span><span><i style="background:var(--chart-hr)"></i>Loop</span><span><i style="background:var(--chart-cad)"></i>Kracht</span>
-      </div>
-    </section>
+      <section class="pf-tile wk-b-int">
+        <div class="pl-tile-h"><h2 class="pf-label"><button type="button" class="pf-term" data-term="training_model" aria-expanded="false">Intensiteit</button></h2><span id="wkIntSub">laag / midden / hoog</span></div>
+        <div class="wk-int" id="wkInt"></div>
+        <div class="pl-legend"><span><i style="background:var(--chart-speed)"></i>Laag (Z1-Z2)</span><span><i style="background:var(--chart-cad)"></i>Midden (Z3)</span><span><i style="background:var(--chart-hr)"></i>Hoog (Z4-Z5)</span></div>
+        <p class="pl-note">Doel uit de periodisering, gepland uit de blokken van je fietssessies, gereden per activiteit op de dominante zone (fiets en loop).</p>
+      </section>
 
-    <div class="pl-grid">
-      <div class="pl-main">
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Belasting per dag</h2><span>duur in TSS, kracht in ETL op eigen schaal</span></div>
-          <svg class="pl-chart" id="wkChart" role="img" aria-label="Staafgrafiek: geplande en gedane duur-TSS per dag, met kracht-ETL ernaast"></svg>
-          <div class="pl-legend"><span><i style="background:var(--accent2)"></i>Gedaan</span><span><i style="background:var(--accent2);opacity:.35"></i>Gepland</span><span><i style="background:var(--chart-cad)"></i>Kracht (ETL)</span></div>
-        </section>
-      </div>
+      <section class="pf-tile wk-b-ceil">
+        <div class="pl-tile-h"><h2 class="pf-label"><button type="button" class="pf-term" data-term="interference" aria-expanded="false">Fietsplafond</button></h2><span>rond beendagen en doelen</span></div>
+        <div class="pl-days" id="wkCeil"></div>
+        <div id="wkCeilWhy"></div>
+      </section>
 
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title"><button type="button" class="pf-term" data-term="interference" aria-expanded="false">Fietsplafond</button></h2><span>rond beendagen en doelen</span></div>
-          <div class="pl-days" id="wkCeil"></div>
-          <div id="wkCeilWhy"></div>
-        </section>
-
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title"><button type="button" class="pf-term" data-term="training_model" aria-expanded="false">Intensiteit</button></h2><span>laag / midden / hoog</span></div>
-          <div class="wk-int" id="wkInt"></div>
-          <div class="pl-legend"><span><i style="background:var(--chart-speed)"></i>Laag (Z1-Z2)</span><span><i style="background:var(--chart-cad)"></i>Midden (Z3)</span><span><i style="background:var(--chart-hr)"></i>Hoog (Z4-Z5)</span></div>
-          <p class="pl-note">Doel uit de periodisering, gepland uit de blokken van je fietssessies, gereden per activiteit op de dominante zone (fiets en loop).</p>
-        </section>
-
-        <section class="pf-tile" id="wkAvailTile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Beschikbaarheid</h2><span>per dag, vanaf vandaag</span></div>
-          <div class="pl-acts" style="margin-top:0"><button type="button" class="pf-btn-soft" onclick="togglePlEdit('wkAvailEdit', this)" aria-expanded="false" aria-controls="wkAvailEdit">Wijzigen</button></div>
-          <div class="pl-edit hidden" id="wkAvailEdit">
-            <div id="wkAvail"></div>
-            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnGenCycling" onclick="generateCyclingPlan()">Plan opnieuw maken</button></div>
-            <p class="pl-note" id="wkGenMsg">De planner plant de rest van deze week opnieuw rond je beschikbaarheid en vaste sessies.</p>
-          </div>
-        </section>
-      </aside>
+      <section class="pf-tile wk-b-avail" id="wkAvailTile">
+        <div class="pl-tile-h"><h2 class="pf-label">Beschikbaarheid</h2><button type="button" class="pf-btn-soft" onclick="togglePlEdit('wkAvailEdit', this)" aria-expanded="false" aria-controls="wkAvailEdit">Wijzigen</button></div>
+        <p class="pl-note" style="margin:0">Per dag, vanaf vandaag. De planner plant de rest van de week rond je beschikbaarheid en vaste sessies.</p>
+        <div class="pl-edit hidden" id="wkAvailEdit">
+          <div id="wkAvail"></div>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnGenCycling" onclick="generateCyclingPlan()">Plan opnieuw maken</button></div>
+          <p class="pl-note" id="wkGenMsg">De planner plant de rest van deze week opnieuw rond je beschikbaarheid en vaste sessies.</p>
+        </div>
+      </section>
     </div>
 
    </div>
   </div>
 
-  <!-- VOORTGANG (M5: moderne opzet, eerst het antwoord op "word ik fitter?") -->
+  <!-- VOORTGANG (G8: glasstijl, oordeelkop zonder AI; kerncijfers als legenda in de kop van hun grafiek) -->
   <div id="tab-voortgang" class="section hidden">
    <div class="pl vg">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="vgDate">Voortgang</div>
-        <h1 class="pl-title" id="vgTitle">Voortgang</h1>
-        <div class="pl-sub" id="vgSub">Gegevens laden…</div>
+        <h1 class="pf-verdict" id="vgTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="vgChips"></div>
       </div>
       <!-- Prognosekaart (CTL volgens plan) komt in stap 3 zodra de engine projectCTL levert -->
       <div class="pf-tile pl-why hidden" id="vgWhy"></div>
-    </div>
-
-    <div class="pl-kpis" id="vgKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
+    </header>
 
     <div class="vg-segs" role="group" aria-label="Segment" id="vgSegs">
       <button type="button" class="vg-seg" data-seg="fiets" aria-pressed="true" onclick="switchTrendSeg('fiets')">Fiets</button>
@@ -451,6 +410,7 @@
       <div class="pl-main">
         <section class="pf-tile">
           <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">FTP-verloop</h2><span>FTP per week, met CP. Klik op een punt voor de rit die de FTP bepaalde.</span></div><div class="vg-segs vg-segs--sm" data-period="ftp"></div></div>
+          <div class="vd-loadk vg-k" id="vgFtpK"></div>
           <svg class="pl-chart" data-vg="ftp" role="img" aria-label="Lijngrafiek met je FTP per week en je critical power"></svg>
         </section>
         <div class="vg-two">
@@ -476,13 +436,7 @@
           <div class="pl-tile-h"><h2 class="pf-tile__title">Vermogensprofiel</h2><span>all-time, met W/kg</span></div>
           <div id="vgProfile"><span class="pf-skel" style="height:120px"></span></div>
         </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Gewicht</h2><span>basis voor W/kg</span></div>
-          <div class="vg-trend" id="vgWtTrend"></div>
-          <svg class="pl-chart" data-vg="wtspark" role="img" aria-label="Gewicht over de laatste 90 dagen"></svg>
-          <p class="pl-note">Volledige grafiek onder Lichaam. Loggen via Vandaag.</p>
-        </section>
-        <section class="pf-tile vg-coach">
+        <section class="pf-tile pf-card--ink vg-coach">
           <div class="pf-label">Trendanalyse</div>
           <div class="vg-coach-body"><div id="insight-text-trends"><div class="insight-loading">AI-inzicht laden...</div></div></div>
           <small>Tekst door de AI, cijfers door de engine<span class="vg-coach-meta" id="insight-meta-trends"></span></small>
@@ -525,8 +479,8 @@
       <div class="pl-main">
         <section class="pf-tile">
           <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Fitheid, vermoeidheid en vorm</h2><span>CTL en ATL per dag, alleen duurtraining</span></div><div class="vg-segs vg-segs--sm" data-period="pmc"></div></div>
+          <div class="vd-loadk vg-k" id="vgPmcK"></div>
           <svg class="pl-chart" data-vg="pmc" role="img" aria-label="Lijngrafiek met je fitheid (CTL) en vermoeidheid (ATL)"></svg>
-          <div class="pl-legend"><span><i style="background:var(--chart-hr)"></i>Vermoeidheid (ATL)</span></div>
         </section>
         <section class="pf-tile">
           <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Volume per discipline</h2><span>uren, verdeeld over fiets, loop, kracht en overig</span></div>
@@ -542,7 +496,7 @@
       </div>
       <aside class="pl-rail">
         <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Deze week</h2><span>afgelopen 7 dagen</span></div>
+          <div class="pl-tile-h"><h2 class="pf-tile__title">Monotony en strain</h2><span>afgelopen 7 dagen</span></div>
           <div id="vgWeekLoad"></div>
         </section>
         <section class="pf-tile">
@@ -554,81 +508,71 @@
       </aside>
     </div>
 
-    <!-- Lichaam -->
-    <div class="pl-grid vg-pane hidden" data-seg="lichaam">
+    <!-- Lichaam: geen rail meer, de stand staat als legenda in de kop van elke grafiek -->
+    <div class="pl-grid vg-pane vg-one hidden" data-seg="lichaam">
       <div class="pl-main">
         <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Gewicht</h2><span>per weging</span></div><div class="vg-segs vg-segs--sm" data-period="wt"></div></div>
+          <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Gewicht</h2><span>per weging, loggen via Vandaag</span></div><div class="vg-segs vg-segs--sm" data-period="wt"></div></div>
+          <div class="vd-loadk vg-k" id="vgWtK"></div>
           <svg class="pl-chart" data-vg="wt" role="img" aria-label="Lijngrafiek met je gewicht over tijd"></svg>
         </section>
         <section class="pf-tile">
           <div class="pl-tile-h"><h2 class="pf-tile__title">Slaap</h2><span>uren per nacht, met 7-daags gemiddelde, laatste 90 dagen</span></div>
+          <div class="vd-loadk vg-k" id="vgSleepK"></div>
           <svg class="pl-chart" data-vg="sleep" role="img" aria-label="Staven met slaapuren per nacht en een lijn met het 7-daags gemiddelde"></svg>
-          <p class="pl-note">De band markeert 7 tot 9 uur, de aanbevolen slaapduur bij concurrent training.</p>
+          <p class="pl-note">De band markeert 7 tot 9 uur, de aanbevolen slaapduur bij concurrent training. Loggen via Vandaag.</p>
         </section>
       </div>
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Gewicht nu</h2><span>laatste weging</span></div>
-          <div id="vgBody"></div>
-        </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Slaap gemiddeld</h2><span>gelogde nachten</span></div>
-          <div id="vgSleepSum"></div>
-          <p class="pl-note">Loggen via Vandaag.</p>
-        </section>
-      </aside>
     </div>
 
    </div>
   </div>
 
-  <!-- PLANNING / DOELEN (M4: verdict-first, moderne opzet) -->
+  <!-- PLANNING / DOELEN (G7: glasstijl, oordeelkop plus bento; M4 en EP5 eronder) -->
   <div id="tab-planning" class="section hidden">
-   <div class="pl">
+   <div class="pl pn">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="plDate">Planning</div>
-        <h1 class="pl-title" id="plTitle">Planning</h1>
-        <div class="pl-sub" id="plSub">Plan laden…</div>
+        <h1 class="pf-verdict" id="plTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="plChips"></div>
       </div>
-      <div class="pf-tile pl-why" id="plWhy">
-        <div class="pf-label">Deze week</div>
-        <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
-      </div>
-    </div>
+    </header>
 
-    <div class="pl-kpis" id="plKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
-
-    <div class="pl-grid">
-      <div class="pl-main">
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Periodisering</h2><span id="plChartSub">doel-TSS per week</span></div>
-          <svg class="pl-chart" id="plChart" role="img" aria-label="Staafgrafiek met gereden weekbelasting en de doel-TSS per week van de macrocyclus"></svg>
-          <p class="pl-note">Lichtere staven zijn herstelweken. Gereden en doel zijn duurbelasting: fiets en loop, zonder kracht.</p>
+    <!-- Bento (G7): kolom en rail vallen op smal scherm weg (display: contents), order bepaalt dan de volgorde -->
+    <div class="pn-bento">
+      <div class="pn-col">
+        <section class="pf-tile pn-goal pn-b-goal" id="plGoalTile" aria-labelledby="plGoalLbl">
+          <div id="plGoalTop"><span class="pf-skel" style="height:64px"></span></div>
+          <div class="pn-tl" id="plTimeline"></div>
+          <div class="pl-legend" id="plTlLegend"></div>
         </section>
 
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Beschikbaarheid</h2><span>deze week</span></div>
+        <section class="pf-tile pn-diag pn-b-diag hidden" id="plDiagTile">
+          <div class="pl-tile-h"><h2 class="pf-label">Knelpunten deze week</h2><span>uit de laatste plannerrun</span></div>
+          <div id="plDiag"></div>
+        </section>
+
+        <section class="pf-tile pn-b-load">
+          <div class="pl-tile-h"><h2 class="pf-label">Weekbelasting</h2><div class="vd-loadk" id="plKpis"></div></div>
+          <svg class="pl-chart" id="plChart" role="img" aria-label="Staafgrafiek met gereden weekbelasting en de doel-TSS per week van de macrocyclus"></svg>
+          <p class="pl-note" id="plChartSub">Links acht weken gereden, rechts het weekdoel in de kleur van de fase uit de bloktijdlijn; lichtere staven zijn herstelweken. Duurbelasting van fiets en loop, zonder kracht.</p>
+        </section>
+
+        <section class="pf-tile pn-b-cap">
+          <div class="pl-tile-h"><h2 class="pf-label">Beschikbaarheid</h2><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditCap', this)" aria-expanded="false" aria-controls="plEditCap">Wijzigen</button></div>
           <div class="pl-row"><span>Trainingsuren per week</span><b id="plCapHours">–</b></div>
           <div class="pl-row"><span>Krachtsessies per week</span><b id="plCapStrength">–</b></div>
           <div class="pl-days" id="plCapDays"></div>
-          <div class="pl-legend"><span><i style="background:var(--accent2)"></i>Fiets</span><span><i style="background:var(--chart-hr)"></i>Loop</span><span><i style="background:var(--chart-cad)"></i>Kracht</span><span>Per dag invullen kan nog op de Week-tab</span></div>
-          <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditCap', this)" aria-expanded="false" aria-controls="plEditCap">Wijzigen</button></div>
-          <div class="pl-edit hidden" id="plEditCap">
+          <div class="pl-legend"><span><i style="background:var(--accent2)"></i>Fiets</span><span><i style="background:var(--chart-hr)"></i>Loop</span><span><i style="background:var(--chart-cad)"></i>Kracht</span><span>Per dag invullen kan op de Week-tab</span></div>
+          <div class="pl-edit pn-form hidden" id="plEditCap">
             <div class="form-grid">
               <div class="fg"><label for="wcHours">Trainingsuren per week</label><input type="number" id="wcHours" min="1" max="25" step="0.5" placeholder="10"></div>
               <div class="fg"><label for="wcStrength">Krachtsessies per week</label><input type="number" id="wcStrength" min="0" max="7" placeholder="3"></div>
               <div class="fg full">
                 <label>Voorkeursdagen</label>
-                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <div class="pn-daypick">
                   <button type="button" class="pf-day-toggle" data-day="monday" onclick="toggleWcDay(this)">Ma</button>
                   <button type="button" class="pf-day-toggle" data-day="tuesday" onclick="toggleWcDay(this)">Di</button>
                   <button type="button" class="pf-day-toggle" data-day="wednesday" onclick="toggleWcDay(this)">Wo</button>
@@ -639,16 +583,21 @@
                 </div>
               </div>
             </div>
-            <button class="btn btn-primary mt-3" onclick="saveWeekCapacity()" id="btnWc">Weekcapaciteit opslaan</button>
+            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveWeekCapacity()" id="btnWc">Weekcapaciteit opslaan</button></div>
           </div>
         </section>
       </div>
 
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Doelen</h2><span>A · B · C</span></div>
+      <aside class="pn-rail">
+        <section class="pf-tile pf-card--ink pn-why pn-b-why" id="plWhy">
+          <div class="pl-tile-h"><h2 class="pf-label">Deze week</h2></div>
+          <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
+        </section>
+
+        <section class="pf-tile pn-b-goals">
+          <div class="pl-tile-h"><h2 class="pf-label">Doelen</h2><span>A · B · C</span></div>
           <div id="plEvents"></div>
-          <div id="evForm" class="pl-edit hidden">
+          <div id="evForm" class="pl-edit pn-form hidden" role="group" aria-label="Doel invullen">
             <div class="form-grid">
               <div class="fg full"><label for="evName">Naam</label><input type="text" id="evName" maxlength="80" placeholder="Bijv. 40 km tijdrit"></div>
               <div class="fg"><label for="evDate">Datum</label><input type="date" id="evDate"></div>
@@ -656,19 +605,33 @@
                 <select id="evPriority"><option value="A">A: piek, volle taper</option><option value="B" selected>B: korte taper</option><option value="C">C: doortrainen</option></select>
               </div>
               <div class="fg"><label for="evSport">Sport</label>
-                <select id="evSport"><option value="cycling">Fietsen</option><option value="running">Hardlopen</option></select>
+                <select id="evSport" onchange="onEvSportChange()"><option value="cycling">Fietsen</option><option value="running">Hardlopen</option></select>
               </div>
+              <div class="fg full"><label for="evPreset">Soort event</label>
+                <select id="evPreset" onchange="onEvPresetChange()"></select>
+              </div>
+              <div class="fg ev-bike"><label for="evDuration">Verwachte duur (min)</label><input type="number" id="evDuration" min="1" max="2880" step="1" inputmode="numeric"></div>
+              <div class="fg ev-run hidden"><label for="evDistance">Afstand (km)</label><input type="text" id="evDistance" inputmode="decimal" placeholder="Bijv. 10" oninput="onEvRunInput('time')"></div>
+              <div class="fg ev-run hidden"><label for="evGoalTime">Doeltijd (u:mm:ss)</label><input type="text" id="evGoalTime" inputmode="numeric" placeholder="Bijv. 0:50:00" oninput="onEvRunInput('time')"></div>
+              <div class="fg ev-run hidden"><label for="evPace">Doeltempo (min/km)</label><input type="text" id="evPace" inputmode="numeric" placeholder="Bijv. 5:00" oninput="onEvRunInput('pace')"></div>
+              <div class="fg"><label for="evElevation" id="evElevationLbl">Hoogtemeters</label><input type="number" id="evElevation" min="0" max="20000" step="10" inputmode="numeric"></div>
+              <div class="fg"><label for="evEffort">Inspanning</label>
+                <select id="evEffort"><option value="">Niet opgegeven</option><option value="steady">Constant</option><option value="variable">Wisselend</option></select>
+              </div>
+              <div class="fg"><label for="evDays">Aantal dagen</label><input type="number" id="evDays" min="1" max="30" step="1" inputmode="numeric"></div>
+              <div class="fg"><label for="evSurface">Ondergrond</label><select id="evSurface"></select></div>
             </div>
+            <p class="pl-note" id="evHint">Een snelkeuze vult startwaarden in; pas ze aan op jouw event. Leeg laten kan: dan plant de planner zoals voor een vlakke tijdrit.</p>
             <div id="evMsg" class="pl-note" role="status"></div>
             <div class="pl-acts">
-              <button type="button" class="btn btn-primary btn-sm" id="btnEvSave" onclick="saveEventForm()">Opslaan</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="closeEventForm()">Annuleren</button>
+              <button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnEvSave" onclick="saveEventForm()">Opslaan</button>
+              <button type="button" class="pf-btn-soft" onclick="closeEventForm()">Annuleren</button>
               <button type="button" class="pf-btn-text hidden" id="btnEvDel" onclick="removeGoalEvent()">Verwijderen</button>
             </div>
           </div>
           <div id="plGoals"></div>
-          <div class="pl-acts"><button type="button" class="pf-btn-soft" id="btnEvAdd" onclick="openEventForm()">Doel toevoegen</button><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditGoals', this)" aria-expanded="false" aria-controls="plEditGoals">Wijzigen</button></div>
-          <div class="pl-edit hidden" id="plEditGoals">
+          <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnEvAdd" onclick="openEventForm()">Doel toevoegen</button><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditGoals', this)" aria-expanded="false" aria-controls="plEditGoals">Wijzigen</button></div>
+          <div class="pl-edit pn-form hidden" id="plEditGoals">
             <div class="form-grid">
               <div class="fg full"><label for="gMode"><button type="button" class="pf-term" data-term="training_mode" aria-expanded="false">Trainingsdoel (bepaalt het schema)</button></label>
                 <select id="gMode">
@@ -686,15 +649,15 @@
               <div class="fg"><label for="sWeightLoss">Afvaltempo (kg per week)</label><input type="number" step="0.1" id="sWeightLoss" placeholder="0.3"></div>
               <div class="fg"><label for="gKcal">Kcal-doel per dag</label><input type="number" step="50" min="0" id="gKcal" placeholder="Bijv. 2600"></div>
             </div>
-            <button class="btn btn-primary mt-3" onclick="saveGoals()" id="btnGoals">Doelen opslaan</button>
+            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveGoals()" id="btnGoals">Doelen opslaan</button></div>
           </div>
         </section>
 
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title"><button type="button" class="pf-term" data-term="weekly_patterns" aria-expanded="false">Vaste sessies</button></h2><span>planner plant eromheen</span></div>
+        <section class="pf-tile pn-b-fixed">
+          <div class="pl-tile-h"><h2 class="pf-label"><button type="button" class="pf-term" data-term="weekly_patterns" aria-expanded="false">Vaste sessies</button></h2><span>planner plant eromheen</span></div>
           <div id="fixedList"></div>
           <div class="pl-acts"><button type="button" class="pf-btn-soft" id="btnFixedAdd" onclick="openFixedForm()">Vaste sessie toevoegen</button></div>
-          <div id="fixedForm" class="pl-edit hidden">
+          <div id="fixedForm" class="pl-edit pn-form hidden">
             <div class="form-grid">
               <div class="fg"><label for="fxDay">Dag</label>
                 <select id="fxDay"><option value="monday">Maandag</option><option value="tuesday">Dinsdag</option><option value="wednesday">Woensdag</option><option value="thursday">Donderdag</option><option value="friday">Vrijdag</option><option value="saturday">Zaterdag</option><option value="sunday">Zondag</option></select>
@@ -715,23 +678,23 @@
             </div>
             <div id="fxMsg" class="pl-note" role="status"></div>
             <div class="pl-acts">
-              <button type="button" class="btn btn-primary btn-sm" id="btnFixedSave" onclick="saveFixedForm()">Opslaan</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="closeFixedForm()">Annuleren</button>
+              <button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnFixedSave" onclick="saveFixedForm()">Opslaan</button>
+              <button type="button" class="pf-btn-soft" onclick="closeFixedForm()">Annuleren</button>
               <button type="button" class="pf-btn-text hidden" id="btnFixedDel" onclick="removeFixedSession()">Verwijderen</button>
             </div>
           </div>
         </section>
 
-        <section class="pf-tile">
+        <section class="pf-tile pn-b-ctx">
           <details class="pl-ctx">
-            <summary><span class="pf-tile__title">Context voor de coach</span></summary>
-            <div class="form-grid" style="margin-top:8px">
+            <summary><span class="pf-label">Context voor de coach</span></summary>
+            <div class="form-grid pn-form" style="margin-top:8px">
               <div class="fg full"><label for="gPrimary">Primair doel</label><input type="text" id="gPrimary" placeholder="Bijv. sterk de klimmen op in de granfondo"></div>
               <div class="fg full"><label for="gTimeline">Tijdlijn</label><input type="text" id="gTimeline" placeholder="Voor september"></div>
               <div class="fg full"><label for="gNotes">Extra context</label><textarea id="gNotes" placeholder="Events, blessures, beperkingen..."></textarea></div>
             </div>
             <p class="pl-note">Alleen de AI-coach leest deze velden, de planner niet.</p>
-            <button class="btn btn-primary mt-3" onclick="saveGoals()">Context opslaan</button>
+            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveGoals()">Context opslaan</button></div>
           </details>
         </section>
       </aside>
@@ -739,27 +702,16 @@
    </div>
   </div>
 
-  <!-- INSTELLINGEN (M8): drempels waar alles op rust, in de moderne opzet van Planning -->
+  <!-- INSTELLINGEN (G9: glasstijl, oordeelkop zonder AI; drempels als legenda bij hun zoneband) -->
   <div id="tab-instellingen" class="section hidden">
    <div class="pl st">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="stDate">Instellingen</div>
-        <h1 class="pl-title" id="stTitle">Instellingen</h1>
-        <div class="pl-sub" id="stSub">Drempels laden…</div>
+        <h1 class="pf-verdict" id="stTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
       </div>
-      <div class="pf-tile pl-why" id="stWhy">
-        <div class="pf-label">Wat nu telt</div>
-        <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
-      </div>
-    </div>
-
-    <div class="pl-kpis st-kpis" id="stKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
+    </header>
 
     <div class="pl-grid">
       <div class="pl-main">
@@ -783,11 +735,6 @@
 
       <aside class="pl-rail">
         <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Bronnen</h2></div>
-          <div id="sourcesStatus"></div>
-        </section>
-
-        <section class="pf-tile">
           <div class="pl-tile-h"><h2 class="pf-tile__title">Kalibratie</h2><span>TSS uit suffer score</span></div>
           <div id="calibrationInfo"><span class="pl-note">Nog niet berekend</span></div>
           <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="recalibrate()" id="btnRecalibrate">Opnieuw berekenen</button></div>
@@ -807,6 +754,26 @@
         </section>
       </aside>
     </div>
+
+    <!-- Bronnen (B3): status per bron uit GET /api/bronnen; Vandaag linkt hierheen -->
+    <section class="pf-tile st-bron" id="bronnen" aria-labelledby="stBronTitle">
+      <div class="st-bron-h">
+        <div>
+          <h2 class="pf-tile__title" id="stBronTitle">Bronnen</h2>
+          <p class="st-bron-v" id="stBronVerdict"><span class="pf-skel" style="height:18px;width:60%"></span></p>
+        </div>
+        <button type="button" class="pf-btn-soft pf-btn-soft--primary" id="stBronSyncAll" onclick="syncBronnen(null, this)">Alles synchroniseren</button>
+      </div>
+      <div id="stBronMsg" class="hidden" role="status"></div>
+      <div class="st-bron-grid">
+        <div class="st-bron-cards" id="stBronCards"></div>
+        <aside class="st-bron-log" aria-labelledby="stBronLogTitle">
+          <h3 class="st-h3" id="stBronLogTitle">Gebeurtenissen</h3>
+          <ul id="stBronLog"></ul>
+          <p class="pl-note">Laatste 30 dagen, alleen fouten en nieuwe data. Een fout blijft staan tot de volgende geslaagde poging.</p>
+        </aside>
+      </div>
+    </section>
 
     <div class="st-scrim" id="stScrim" onclick="closeStSheet()"></div>
     <aside class="st-sheet" id="stSheet" role="dialog" aria-modal="true" aria-labelledby="stSheetTitle">
@@ -857,59 +824,69 @@
   <div id="tab-analyse" class="section hidden">
    <div class="pl co" id="coRoot">
 
-    <div class="pl-head">
-      <div>
+    <header class="vd-head">
+      <div class="vd-head-t">
         <div class="pl-date" id="coDate">Coach</div>
-        <h1 class="pl-title" id="coTitle">Coach</h1>
-        <div class="pl-sub" id="coSub">Weekprioriteit van de coach</div>
+        <h1 class="pf-verdict" id="coTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="coChips"></div>
       </div>
-    </div>
+    </header>
 
-    <div class="pl-kpis" id="coKpis">
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-      <div class="pf-tile"><span class="pf-skel" style="height:56px"></span></div>
-    </div>
-
-    <div class="pl-grid">
-      <div class="pl-main">
-        <section class="pf-tile">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title">Belasting en vorm</h2><span>duurbelasting per week, vorm per dag</span></div>
+    <!-- Bento (G6): hoofdkolom (belasting, weekrapport als ankerglas, gesprek) en rail.
+         Op smal scherm vallen beide kolommen weg (display: contents) en bepaalt order
+         de telefoonvolgorde: rapport, aanpassingen, gesprek, grafiek, rest. -->
+    <div class="co-bento">
+      <div class="co-col">
+        <section class="pf-tile co-b-load">
+          <div class="pl-tile-h"><h2 class="pf-label">Belasting en vorm</h2><div class="vd-loadk" id="coKpis"></div></div>
           <svg class="pl-chart" id="coChart" role="img" aria-label="Staafgrafiek met de duurbelasting per week over 8 weken en deze week, met daaronder de vorm (TSB) per dag en je optimum"></svg>
-          <p class="pl-note">De tegels hierboven zijn de legenda. Alles in deze grafiek is berekend door de engine.</p>
+          <p class="pl-note">Grijs zijn de vorige weken, de groene band is het optimum voor je vorm. Alles in deze kaart is berekend door de engine.</p>
         </section>
 
-        <section class="pf-tile" aria-labelledby="coReportH">
-          <div class="pl-tile-h pl-tile-h--big"><h2 class="pf-tile__title" id="coReportH">Coach</h2><span id="coReportMeta"></span></div>
+        <section class="pf-tile pf-card--ink co-report co-b-report" aria-labelledby="coReportH">
+          <div class="pl-tile-h"><h2 class="pf-label" id="coReportH">Weekrapport</h2><small id="coReportMeta"></small></div>
+          <p class="co-prio" id="coPrio" data-quote-source="Coach-rapport"></p>
           <div id="coReport" data-quote-source="Coach-rapport"><span class="pf-skel" style="height:56px"></span></div>
-          <!-- Gesprek (M6b): vraag of notitie, coach antwoordt en kan een schemawijziging voorstellen -->
-          <div class="co-chat" id="coChat" aria-labelledby="coChatH">
-            <div class="pl-tile-h co-chat-h"><h3 id="coChatH">Gesprek</h3><span>bewaard per week</span></div>
-            <div class="co-ctx hidden" id="coCtx"></div>
-            <div class="co-log" id="coLog" data-quote-source="Gesprek" role="log" aria-live="polite" aria-label="Gesprek met de coach"></div>
-            <div class="co-starters" id="coStarters"></div>
-            <div class="pf-quote hidden" id="coQuote"></div>
-            <form class="co-composer" id="coComposer" onsubmit="sendCoachMessage(event)">
-              <textarea id="coInput" rows="1" aria-label="Vraag of notitie voor de coach" placeholder="Vraag iets of vertel hoe het gaat"></textarea>
-              <button type="submit" class="pf-btn-soft pf-btn-soft--primary" id="coSend">Stuur</button>
-            </form>
+        </section>
+
+        <!-- Gesprek (M6b): vraag of notitie, coach antwoordt en kan een schemawijziging voorstellen -->
+        <section class="pf-tile co-chat co-b-chat" id="coChat" aria-labelledby="coChatH">
+          <div class="co-chat-h">
+            <div class="co-chat-title"><h2 class="pf-label" id="coChatH">Gesprek</h2><span id="coConvMeta"></span></div>
+            <div class="co-chat-acts">
+              <button type="button" class="pf-btn-text" id="coArchiveBtn" aria-expanded="false" aria-controls="coArchive" onclick="toggleCoachArchive()">Eerdere gesprekken</button>
+              <button type="button" class="pf-btn-soft" id="coNewBtn" onclick="newCoachConversation()">Nieuw gesprek</button>
+            </div>
           </div>
+          <div class="co-archive hidden" id="coArchive" role="region" aria-label="Eerdere gesprekken"></div>
+          <div class="co-ctx hidden" id="coCtx"></div>
+          <div class="co-log" id="coLog" data-quote-source="Gesprek" role="log" aria-live="polite" aria-label="Gesprek met de coach"></div>
+          <div class="co-starters" id="coStarters"></div>
+          <div class="pf-quote hidden" id="coQuote"></div>
+          <form class="co-composer" id="coComposer" onsubmit="sendCoachMessage(event)">
+            <textarea id="coInput" rows="1" aria-label="Vraag of notitie voor de coach" placeholder="Vraag iets of vertel hoe het gaat"></textarea>
+            <button type="submit" class="pf-btn-soft pf-btn-soft--primary" id="coSend">Stuur</button>
+          </form>
         </section>
       </div>
 
-      <aside class="pl-rail">
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Engine past je week aan</h2><span>uit je weekplan</span></div>
+      <aside class="co-rail">
+        <section class="pf-tile co-b-adj">
+          <div class="pl-tile-h"><h2 class="pf-label">Engine past je week aan</h2><span>uit je weekplan</span></div>
           <div id="coAdj"></div>
         </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Wat de coach leest</h2></div>
+        <!-- Geheugen (M6i): feiten uit eerdere gesprekken, door de atleet aan te passen -->
+        <section class="pf-tile co-b-mem" id="coMemTile" aria-labelledby="coMemH">
+          <div class="pl-tile-h"><h2 class="pf-label" id="coMemH">Wat de coach onthoudt</h2><span id="coMemCount"></span></div>
+          <div class="pl-acts co-mem-open"><button type="button" class="pf-btn-soft" onclick="openCoachMemoryPage()">Open geheugen en kaart</button></div>
+          <div id="coMem"><span class="pf-skel" style="height:40px"></span></div>
+        </section>
+        <section class="pf-tile co-b-src">
+          <div class="pl-tile-h"><h2 class="pf-label">Wat de coach leest</h2></div>
           <div id="coSources"></div>
         </section>
-        <section class="pf-tile">
-          <div class="pl-tile-h"><h2 class="pf-tile__title">Literatuur</h2><span id="litCount"></span></div>
+        <section class="pf-tile co-b-lit">
+          <div class="pl-tile-h"><h2 class="pf-label">Literatuur</h2><span id="litCount"></span></div>
           <div id="litList"><p class="pl-note">Geen literatuur toegevoegd.</p></div>
           <div class="pl-acts"><button type="button" class="pf-btn-soft" id="btnLitAdd" aria-expanded="false" aria-controls="litAdd" onclick="toggleLitAdd()">Bron toevoegen</button></div>
           <div class="pl-edit hidden" id="litAdd">
@@ -930,6 +907,44 @@
           </div>
         </section>
       </aside>
+    </div>
+   </div>
+  </div>
+
+  <!-- Coach > Geheugen (M6m): kaart van de koppelingen naast de bewerkbare lijst -->
+  <div id="tab-geheugen" class="section hidden">
+   <div class="pl co gh" id="ghRoot">
+    <header class="vd-head">
+      <div class="vd-head-t">
+        <div class="pl-date"><button type="button" class="pf-btn-text gh-crumb" onclick="showTab('analyse')">Coach</button> · Geheugen</div>
+        <h1 class="pf-verdict" id="ghTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
+        <div class="pl-chips" id="ghChips"></div>
+      </div>
+      <div class="vd-acts">
+        <button type="button" class="pf-btn-soft" onclick="showTab('analyse')">Naar gesprek</button>
+      </div>
+    </header>
+
+    <!-- Volgorde in de DOM is de telefoonvolgorde: kaart, geselecteerd punt, lijst -->
+    <div class="gh-bento">
+      <section class="pf-tile gh-b-map" aria-labelledby="ghMapH">
+        <div class="pl-tile-h"><h2 class="pf-label" id="ghMapH">Kaart van het geheugen</h2><span>Klik een categorie, punt of koppeling</span></div>
+        <svg class="gh-map" id="ghMap" viewBox="0 0 760 520" role="group" aria-label="Kaart: onthouden punten per categorie en waar ze aan gekoppeld zijn"></svg>
+        <div class="gh-legend" aria-hidden="true">
+          <span><i class="gh-lg-cat"></i>Categorie</span>
+          <span><i class="gh-lg-pt"></i>Onthouden punt</span>
+          <span><i class="gh-lg-exp"></i>Verlopen</span>
+          <span><i class="gh-lg-tg"></i>Koppeling (oefening, sessietype, doel, ...)</span>
+          <span><i class="gh-lg-src"></i>Gesprek waar het uit komt</span>
+        </div>
+        <p class="pl-note" id="ghMapNote"></p>
+      </section>
+      <section class="pf-tile gh-b-detail" id="ghDetail" aria-labelledby="ghDetailH" tabindex="-1"></section>
+      <section class="pf-tile gh-b-list" aria-labelledby="ghListH">
+        <div class="pl-tile-h"><h2 class="pf-label" id="ghListH">Alles wat de coach onthoudt</h2><span id="ghListCount"></span></div>
+        <div id="ghFilter"></div>
+        <div id="ghList"><span class="pf-skel" style="height:120px"></span></div>
+      </section>
     </div>
    </div>
   </div>
@@ -998,24 +1013,30 @@
   </div>
 </div>
 
-<script src="/js/bodymap-data.js"></script>
-<script src="/js/pf-mark.js"></script>
-<script src="/js/glossary.js"></script>
-<script src="/js/pf-tooltip.js"></script>
-<script src="/js/pf-quote.js"></script>
-<script src="/js/compliance.js"></script>
-<script src="/js/pf-charttip.js"></script>
-<script src="/js/app.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-
+<!-- Tabbalk telefoon: vóór de scripts, zodat showTab() bij het laden de knoppen al vindt -->
 <nav class="bottom-nav">
-  <button class="bn-item active" data-tab="overview" onclick="showTab('overview')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="bn-lbl">Vandaag</span></button>
+  <button class="bn-item" data-tab="overview" onclick="showTab('overview')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="bn-lbl">Vandaag</span></button>
   <button class="bn-item" data-tab="week" onclick="showTab('week')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><span class="bn-lbl">Week</span></button>
   <button class="bn-item" data-tab="activiteiten" onclick="showTab('activiteiten')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg><span class="bn-lbl">Activiteiten</span></button>
   <button class="bn-item" data-tab="nutrition" onclick="showTab('nutrition')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span class="bn-lbl">Voeding</span></button>
   <button class="bn-item" data-tab="analyse" onclick="showTab('analyse')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/></svg><span class="bn-lbl">Coach</span></button>
   <button class="bn-item" data-tab="voortgang" onclick="showTab('voortgang')"><svg class="bn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg><span class="bn-lbl">Voortgang</span></button>
 </nav>
+<script src="/js/bodymap-data.js"></script>
+<script src="/js/pf-mark.js"></script>
+<script src="/js/glossary.js"></script>
+<script src="/js/pf-tooltip.js"></script>
+<script src="/js/pf-quote.js"></script>
+<script src="/js/compliance.js"></script>
+<script src="/js/last-activity.js"></script>
+<script src="/js/goal-form.js"></script>
+<script src="/js/load-order.js"></script>
+<script src="/js/bronnen-view.js"></script>
+<script src="/js/pf-charttip.js"></script>
+<script src="/js/memory-map.js"></script>
+<script src="/js/app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
 </body>
 </html>
 

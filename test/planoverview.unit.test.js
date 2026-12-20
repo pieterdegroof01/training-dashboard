@@ -76,3 +76,38 @@ describe('ceilingDatesForPlan (M3)', () => {
     assert.deepEqual(ceilingDatesForPlan(null), []);
   });
 });
+
+describe('planDiagnostics (G7)', () => {
+  const { planDiagnostics } = require('../planOverview');
+  const sk = (weekStart, constraints) => ({ weekStart, diagnostics: { constraints } });
+  test('null als er deze week nog niet gepland is', () => {
+    assert.equal(planDiagnostics(null, '2026-12-14'), null);
+    assert.equal(planDiagnostics({}, '2026-12-14'), null);
+    assert.equal(planDiagnostics(sk('2026-12-07', []), '2026-12-14'), null);
+  });
+  test('vertaalt eventprofielmeldingen met getallen uit de planner, negeert de rest', () => {
+    const r = planDiagnostics(sk('2026-12-14', [
+      { kind: 'long_session_short', date: '2026-12-19', detail: 'Langste fietsslot 120 min, richtlijn 180-270 min' },
+      { kind: 'long_session_short', date: '2026-12-19', detail: 'dubbel' },
+      { kind: 'strength_min_not_met', date: null, detail: '0 van minimaal 1 krachtsessie(s) geplaatst' },
+      { kind: 'strength_kept_from_long', date: '2026-12-19', detail: '1 krachtslot(s) niet gebruikt: binnen 24 u vóór de lange sessie' },
+      { kind: 'run_quality_no_slot', date: null, detail: 'x' },
+      { kind: 'back_to_back_no_slot', date: '2026-12-19', detail: 'x' },
+      { kind: 'event_day', date: '2026-12-20', detail: 'x' },
+      { kind: 'acwr_warn', date: null, detail: 'x' },
+    ]), '2026-12-14');
+    assert.deepEqual(r.map(n => n.kind), ['long_session_short', 'strength_min_not_met', 'strength_kept_from_long', 'run_quality_no_slot', 'back_to_back_no_slot']);
+    assert.match(r[0].text, /fietsslot deze week is 120 min; voor je event is 180 tot 270 min/);
+    assert.match(r[1].text, /^0 van minimaal 1 krachtsessies/);
+    assert.equal(r[2].tone, 'info');
+    assert.match(r[2].text, /^1 krachtslot valt binnen 24 uur/);
+    assert.equal(r[0].tone, 'warn');
+  });
+});
+
+test('planDiagnostics: krachtslot op de dag van de lange sessie (0 u)', () => {
+  const { planDiagnostics } = require('../planOverview');
+  const r = planDiagnostics({ weekStart: '2026-12-14', diagnostics: { constraints: [
+    { kind: 'strength_kept_from_long', date: '2026-12-19', detail: '2 krachtslot(s) niet gebruikt: binnen 0 u vóór de lange sessie' }] } }, '2026-12-14');
+  assert.equal(r[0].text, '2 krachtsloten vallen op de dag van de lange sessie en zijn niet gebruikt, zodat je benen fris zijn.');
+});

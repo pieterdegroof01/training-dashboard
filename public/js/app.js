@@ -23,7 +23,7 @@ function fmtD(iso,long=false) {
 
 async function api(path, opts={}) {
   const r = await fetch(path, opts);
-  if(!r.ok) { const e = await r.json().catch(()=>({error:r.statusText})); throw new Error(e.error||r.statusText); }
+  if(!r.ok) { const e = await r.json().catch(()=>({error:r.statusText})); const err = new Error(e.error||r.statusText); err.body = e; err.status = r.status; throw err; }
   return r.json();
 }
 
@@ -34,7 +34,13 @@ async function syncAll() {
   const brandMark = document.querySelector('.pf-brand .pf-mark');
   if (brandMark && window.PFMark) PFMark.loop(brandMark);
   try {
-    await Promise.allSettled([loadAthlete(), loadRecentActs(), loadHevy(), loadUserData(), loadHistSummary(), loadLiterature(), loadAvailabilitySlots(), loadFullState()]);
+    // Hevy en Strava eerst ophalen, daarna pas de engine-staat rekenen (public/js/load-order.js).
+    await PFLoadOrder.loadSources({
+      others: [loadAthlete, loadUserData, loadHistSummary, loadLiterature, loadAvailabilitySlots],
+      first: [loadHevy, loadRecentActs],
+      state: loadFullState,
+    });
+    loadBronnen(); // na de bronnen, zodat hun ophaling in de synclog staat
     renderGreeting();
     renderWeekGrid(); // re-render now that availabilitySlots is guaranteed loaded
     renderActivitiesTab();
@@ -80,6 +86,7 @@ async function loadHevy() {
     return;
   }
   renderHevy();
+  vdRenderRecent(); // Hevy kan na Strava binnenkomen: tegel Recent opnieuw opbouwen
   try { renderHevyProgression(); } catch(e) {
     const el = document.getElementById('hevyProgression'); if (el) el.innerHTML = '<div class="alert alert-info">Progressieanalyse niet beschikbaar.</div>';
   }
@@ -276,14 +283,19 @@ function vdRenderHead(s) {
   document.getElementById('vdDate').textContent = 'Vandaag · ' + vdDayLbl(t) + ' ' + d.getFullYear();
   const sessions = (S.data?.weekPlan || {})[t] || [];
   const ses = sessions[0];
-  document.getElementById('vdTitle').textContent = ses ? vdSesTitle(ses) : 'Rustdag';
+  // Oordeelkop (G2): één zin, zwaar het oordeel, licht de toelichting. Alles
+  // deterministisch uit readiness, overreaching en adaptivePlan van de engine.
   const r = s.readiness || {};
-  let sub = PFTip.term('readiness', 'Readiness', r.total, r.interpretation) + ' <b>' + (r.total ?? '–') + ' · ' + _plEsc(r.interpretation || '–') + '</b>';
+  const ovl = (s.overreaching || {}).level;
   const adj = ((s.adaptivePlan || {})[t] || [])[0];
-  if (!ses) sub += ' · geen sessie gepland';
-  else if (adj && adj.suggestion) sub += ' · de engine past de sessie aan: <b title="' + _plEsc(adj.reason || '') + '">' + _plEsc(VD_SUGG[adj.suggestion] || adj.suggestion) + '</b>';
-  else sub += ' · de engine laat de sessie <b>ongewijzigd</b>';
-  document.getElementById('vdSub').innerHTML = sub;
+  const heavy = ovl === 'severe' || ovl === 'moderate' ? 'Je lichaam vraagt om herstel.'
+    : ({ uitgerust: 'Je bent uitgerust.', goed: 'Herstel ligt op schema.', matig: 'Herstel loopt wat achter.',
+         vermoeid: 'Je bent vermoeid.', overbelast: 'Je bent overbelast.' })[r.interpretation] || 'Vandaag.';
+  let light = PFTip.term('readiness', 'Readiness', r.total, r.interpretation) + ' is ' + _plEsc(r.interpretation || 'nog niet berekend');
+  if (!ses) light += ' en er staat geen sessie gepland.';
+  else if (adj && adj.suggestion) light += '. De engine adviseert voor ' + _plEsc(vdSesTitle(ses).toLowerCase()) + ': <span title="' + _plEsc(adj.reason || '') + '">' + _plEsc(VD_SUGG[adj.suggestion] || adj.suggestion) + '</span>.';
+  else light += ' en ' + _plEsc(vdSesTitle(ses).toLowerCase()) + ' gaat ongewijzigd door.';
+  document.getElementById('vdTitle').innerHTML = _plEsc(heavy) + ' <span class="pf-verdict__light">' + light + '</span>';
 
   // Chips alleen bij een waarschuwing
   const chips = [];
@@ -320,23 +332,23 @@ function vdRenderSession(s) {
   const sessions = plan[t] || [];
   const ses = sessions[0];
   const box = document.getElementById('vdSession');
-  const subEl = document.getElementById('vdSesSub');
+  const nameEl = document.getElementById('vdSesName');
   const ftp = Number(S.data?.settings?.ftp) || null;
   if (!ses) {
-    subEl.textContent = '';
+    nameEl.textContent = 'Rustdag';
     box.innerHTML = '<div class="pl-empty">Geen sessie gepland. Herstel telt ook als training.</div>';
   } else {
-    subEl.textContent = [vdSesKind(ses), ses.time || null].filter(Boolean).join(' · ');
+    const meta = [vdSesKind(ses), ses.time || null, vdSesDur(ses) ? vdSesDur(ses) + ' min' : null].filter(Boolean).join(' · ');
+    nameEl.innerHTML = _plEsc(vdSesTitle(ses)) + ' <span>· ' + _plEsc(meta) + '</span>';
     const blocks = vdExpandBlocks(ses);
     const tiles = [];
     const main = (ses.blokken || []).find(b => b.type === 'work' && b.wattMin && _zoneIdx(b.zone) >= 2) || null;
     if (main) tiles.push(['Doel', Math.round((main.wattMin + main.wattMax) / 2), 'W']);
     if (vdSesTSS(ses)) tiles.push(['TSS', vdSesTSS(ses), '']);
-    if (vdSesDur(ses)) tiles.push(['Duur', vdSesDur(ses), 'min']);
     const workMin = blocks.filter(b => b.work && _zoneIdx(b.zone) >= 2).reduce((a, b) => a + (b.duration || 0), 0);
     if (workMin) tiles.push(['Werk', workMin, 'min']);
     box.innerHTML = (blocks.length ? '<svg class="pl-chart" id="vdProf" role="img" aria-label="Opbouw van de sessie per blok"></svg>' : '') +
-      (tiles.length ? '<div class="vd-tiles">' + tiles.map(([l, v, u]) => '<div class="vd-tile"><span>' + l + '</span><b>' + v + (u ? '<small>' + u + '</small>' : '') + '</b></div>').join('') + '</div>' : '');
+      (tiles.length ? '<div class="vd-tiles">' + tiles.map(([l, v, u]) => '<div class="vd-tile pf-inset"><span>' + l + '</span><b>' + v + (u ? '<small>' + u + '</small>' : '') + '</b></div>').join('') + '</div>' : '');
     _vd.prof = { blocks, ftp: ses.type === 'cycling' ? ftp : null, running: ses.type === 'running' };
   }
   // Hierna: overige sessies van vandaag en de eerstvolgende twee dagen met een sessie
@@ -385,7 +397,7 @@ function vdDrawProf() {
   const step = total > 120 ? 30 : 15;
   for (let m = 0; m <= total; m += step) {
     if (narrow && m % (step * 2) && m !== 0) continue;
-    if (total - m < step / 2 && m !== 0 && m !== total) continue;
+    if (m === total || (total - m < step / 2 && m !== 0)) continue;
     s += '<text x="' + (m / total * W) + '" y="' + (H - 4) + '" text-anchor="' + (m === 0 ? 'start' : 'middle') + '">' + m + '′</text>';
   }
   s += '<text x="' + W + '" y="' + (H - 4) + '" text-anchor="end">' + total + '′</text>';
@@ -407,47 +419,29 @@ function vdRenderLoadParts() {
   const target = s.trainingPlan?.weeklyTSSTarget || null;
   const thr = s.alertThresholds || {};
   const tsbWarn = thr.tsbWarn ?? -20, acwrWarn = thr.acwrWarn ?? 1.3, acwrCrit = thr.acwrCrit ?? 1.5;
-  const tile = (lbl, tip, val, unit, mid, sub, note) => '<div class="pf-tile vd-kpi"><span class="pf-label">' + (tip ? PFTip.term(tip, lbl, val, note) : lbl) + '</span><div class="pf-tile__value">' + val +
-    (unit ? '<small>' + unit + '</small>' : '') + '</div>' + mid + '<span class="pl-kpi-sub">' + sub + '</span></div>';
   const pct = target ? Math.round(done / target * 100) : null;
   const tsb = cur.tsb, ctl = cur.ctl, atl = cur.atl, acwr = cur.acwr;
   const c28 = series.length > 28 ? series[series.length - 29].ctl : null;
   const tsbLbl = tsb == null ? '' : tsb < tsbWarn ? 'vermoeid' : tsb > 10 ? 'uitgerust' : 'optimaal';
   const acwrLbl = acwr == null ? '' : acwr < 0.8 ? 'weinig prikkel' : acwr <= acwrWarn ? 'optimaal' : acwr <= acwrCrit ? 'verhoogd' : 'spike';
-  const lo = 0.5, hi = 1.8, at = v => Math.max(0, Math.min(100, (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * 100));
+  // Kerncijfers als legenda van de grafiek (G2): de kleur van het getal is de lijn.
+  const k = (tip, lbl, val, col, note, sub) => '<span class="vd-k"><span class="vd-k-l">' + PFTip.term(tip, lbl, val, note) + '</span><b' + (col ? ' style="color:var(' + col + ')"' : '') + '>' + val + '</b>' +
+    (sub ? '<small>' + sub + '</small>' : '') + '</span>';
   document.getElementById('vdKpis').innerHTML = [
-    tile('Week', 'weekly_tss_target', vdNl(done), target ? '/ ' + vdNl(target) + ' TSS' : 'TSS',
-      '<div class="vd-seg"><u style="width:' + Math.min(100, pct || 0) + '%"></u></div>',
-      target ? pct + '% van het weekdoel · t/m ' + ['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'][new Date(t + 'T12:00:00').getDay()] : 'geen weekdoel van de planner'),
-    tile('Vorm · TSB', 'tsb', vdSigned(tsb), '', '<svg class="vd-spark" data-k="tsb" height="32" aria-hidden="true"></svg>',
-      tsbLbl + ' · vermoeid onder ' + vdSigned(tsbWarn), tsbLbl),
-    tile('Fitness · CTL', 'ctl', vdNl(ctl), '', '<svg class="vd-spark" data-k="ctl" height="32" aria-hidden="true"></svg>',
-      (c28 != null ? vdSigned(Math.round(ctl - c28)) + ' in 28 dagen · ' : '') + 'ATL ' + vdNl(atl)),
-    tile('ACWR', 'acwr', acwr != null ? vdNl(acwr, 2) : '–', '',
-      '<div class="vd-band"><i style="flex:' + (0.8 - lo) + ';background:var(--accent-soft)"></i><i style="flex:' + (acwrWarn - 0.8) + ';background:var(--ok-soft)"></i><i style="flex:' + (acwrCrit - acwrWarn) + ';background:var(--warn-soft)"></i><i style="flex:' + (hi - acwrCrit) + ';background:var(--bad-soft)"></i>' +
-        (acwr != null ? '<em style="left:calc(' + at(acwr) + '% - 2px)"></em>' : '') + '</div>',
-      acwrLbl + ' · band 0,8 tot ' + vdNl(acwrWarn, 1), acwrLbl),
+    k('ctl', 'Fitness', vdNl(ctl), '--accent', null, c28 != null ? vdSigned(Math.round(ctl - c28)) + ' in 28 d' : ''),
+    k('atl', 'Vermoeidheid', vdNl(atl), '--chart-hr', null, ''),
+    k('tsb', 'Vorm', vdSigned(tsb), '--green', tsbLbl, tsbLbl),
+    k('acwr', 'ACWR', acwr != null ? vdNl(acwr, 2) : '–', null, acwrLbl, acwrLbl),
   ].join('');
-  document.querySelectorAll('#vdKpis .vd-spark').forEach(vdDrawSpark);
+  document.getElementById('vdWeekTss').innerHTML = '<b class="vd-wk-n">' + vdNl(done) + '</b> ' +
+    PFTip.term('weekly_tss_target', target ? 'van ' + vdNl(target) + ' TSS' : 'TSS, geen weekdoel', vdNl(done), pct != null ? pct + '%' : null) +
+    (pct != null ? ' · ' + pct + '%' : '');
   vdDrawLoad();
   vdRenderDays(loadOf, monday, t);
   if (!_vd.obs) {
-    _vd.obs = new ResizeObserver(() => { vdDrawProf(); vdDrawLoad(); document.querySelectorAll('#vdKpis .vd-spark').forEach(vdDrawSpark); });
-    ['vdLoad', 'vdKpis', 'vdSession'].forEach(id => { const el = document.getElementById(id); if (el) _vd.obs.observe(el); });
+    _vd.obs = new ResizeObserver(() => { vdDrawProf(); vdDrawLoad(); });
+    ['vdLoad', 'vdSession'].forEach(id => { const el = document.getElementById(id); if (el) _vd.obs.observe(el); });
   }
-}
-
-function vdDrawSpark(svg) {
-  const series = (_vd.series && _vd.series.series) || [];
-  const W = svg.clientWidth, H = 32;
-  if (!W || series.length < 2) { svg.innerHTML = ''; return; }
-  const k = svg.dataset.k, d = series.slice(-28).map(p => p[k]);
-  const lo = Math.min(...d) - 1, hi = Math.max(...d) + 1, y = v => H - 2 - (v - lo) / (hi - lo) * (H - 4);
-  const col = k === 'tsb' ? 'var(--green)' : 'var(--accent)';
-  const path = d.map((v, i) => (i ? 'L' : 'M') + (i * (W - 4) / (d.length - 1)).toFixed(1) + ',' + y(v).toFixed(1)).join('');
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-  svg.innerHTML = '<path d="' + path + 'L' + (W - 4) + ',' + H + 'L0,' + H + 'Z" style="fill:' + col + '" opacity=".12"/><path d="' + path + '" fill="none" style="stroke:' + col +
-    '" stroke-width="2" stroke-linejoin="round"/><circle cx="' + (W - 4) + '" cy="' + y(d[d.length - 1]) + '" r="3" style="fill:' + col + '"/>';
 }
 
 function vdDrawLoad() {
@@ -455,8 +449,8 @@ function vdDrawLoad() {
   const series = (_vd.series && _vd.series.series) || [];
   if (!svg || !svg.clientWidth) return;
   if (series.length < 2) { svg.setAttribute('height', 0); svg.innerHTML = ''; return; }
-  const W = svg.clientWidth, narrow = W < 520, H = narrow ? 250 : 300;
-  const left = 28, cw = W - left - 6, h1 = narrow ? 140 : 180, gap = 14, h2 = H - h1 - gap - 22;
+  const W = svg.clientWidth, narrow = W < 520, H = narrow ? 230 : 250;
+  const left = 28, cw = W - left - 6, h1 = narrow ? 125 : 140, gap = 14, h2 = H - h1 - gap - 22;
   const ctl = series.map(p => p.ctl), atl = series.map(p => p.atl), tsb = series.map(p => p.tsb);
   const vmax = Math.max(...ctl, ...atl), vmin = Math.min(...ctl, ...atl);
   const st = vmax - vmin > 60 ? 20 : 10;
@@ -520,14 +514,16 @@ function vdRenderSleep(s) {
   const last = nights[nights.length - 1];
   const debtLbl = { optimal: 'optimaal', low: 'laag', moderate: 'matig', high: 'hoog' };
   const debtCol = sm && (sm.debtCategory === 'moderate' || sm.debtCategory === 'high') ? ' style="color:var(--warn-ink)"' : '';
-  el.innerHTML = '<svg class="pl-chart" id="vdSleepChart" role="img" aria-label="Slaap per nacht, laatste 7 nachten, behoefte ' + vdNl(need, 1) + ' uur"></svg>' +
-    '<div class="pl-row"><span>Vannacht</span><b>' + (last && last.hours != null ? vdNl(last.hours, last.hours % 1 ? 1 : 0) + ' u' + (last.quality ? ' · kwaliteit ' + last.quality + '/5' : '') : 'niet gelogd') + '</b></div>' +
+  const lastTxt = last && last.hours != null ? '<b>' + vdNl(last.hours, last.hours % 1 ? 1 : 0) + '</b><span> u vannacht' + (last.quality ? ' · kwaliteit ' + last.quality + '/5' : '') + '</span>' : '<span>Vannacht niet gelogd</span>';
+  document.getElementById('vdSleepSub').textContent = 'behoefte ' + vdNl(need, need % 1 ? 1 : 0) + ' u';
+  el.innerHTML = '<div class="vd-big">' + lastTxt + '</div>' +
+    '<svg class="pl-chart" id="vdSleepChart" role="img" aria-label="Slaap per nacht, laatste 7 nachten, behoefte ' + vdNl(need, 1) + ' uur"></svg>' +
     (sm ? '<div class="pl-row"><span>' + PFTip.term('sleep_debt', 'Slaapschuld 14 d', vdNl(sm.sleepDebt, 1) + ' u', debtLbl[sm.debtCategory]) + '</span><b' + debtCol + '>' +
       vdNl(sm.sleepDebt, 1) + ' u · ' + debtLbl[sm.debtCategory] + '</b></div>' + (sm.reliable ? '' : '<p class="pl-note">Behoefte staat op 8 uur tot er tien nachten gelogd zijn.</p>') : '');
   const svg = document.getElementById('vdSleepChart');
   const draw = () => {
     const W = svg.clientWidth; if (!W) return;
-    const H = 96, top = 14, ch = H - top - 18, ymax = Math.max(10, need + 1, ...nights.map(n => (n && n.hours) || 0));
+    const H = 120, top = 14, ch = H - top - 18, ymax = Math.max(10, need + 1, ...nights.map(n => (n && n.hours) || 0));
     const y = h => top + ch - h / ymax * ch, slot = W / 7, bw = slot * 0.6;
     let s = '';
     nights.forEach((n, i) => {
@@ -542,7 +538,7 @@ function vdRenderSleep(s) {
       }
       s += '<text x="' + (x + bw / 2) + '" y="' + (H - 3) + '" text-anchor="middle">' + VD_WD[new Date(date + 'T12:00:00').getDay()] + '</text>';
     });
-    s += '<line x1="0" x2="' + W + '" y1="' + y(need) + '" y2="' + y(need) + '" style="stroke:var(--text)" opacity=".4" stroke-dasharray="4 4"/><text x="' + W + '" y="' + (y(need) - 5) + '" text-anchor="end">behoefte ' + vdNl(need, need % 1 ? 1 : 0) + ' u</text>';
+    s += '<line x1="0" x2="' + W + '" y1="' + y(need) + '" y2="' + y(need) + '" style="stroke:var(--text)" opacity=".4" stroke-dasharray="4 4"/>';
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H); svg.innerHTML = s;
     if (window.PFChartTip) PFChartTip.attach(svg, { slot, y0: top - 4, y1: top + ch, points: nights.map((n, i) => {
       const has = n && n.hours != null;
@@ -564,15 +560,17 @@ function vdRenderReady(s) {
   const parts = VD_PARTS.map(([k, n, m, g]) => ({ k, n, m, g, v: Math.max(0, Math.min(m, b[k] || 0)) }));
   const worst = parts.reduce((a, p) => (p.m - p.v) > (a.m - a.v) ? p : a, parts[0]);
   const flag = p => p === worst && (p.m - p.v) / p.m > 0.25;
-  // Eén doorlopende boog voor het totaal; de verdeling staat in de staven eronder.
+  // Eén doorlopende boog voor het totaal (G2: ring als held van de kaart, getal
+  // erin; de oordeelkop noemt alleen het woord); de verdeling in de staven.
   const total = parts.reduce((a, p) => a + p.v, 0);
-  const size = 104, r = size / 2 - 8, C = 2 * Math.PI * r;
-  const ring = '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" style="stroke:var(--surface2)" stroke-width="10"/>' +
-    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" style="stroke:var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + (C * Math.min(100, total) / 100) + ' ' + C + '"><title>Readiness ' + total + ' van 100</title></circle>';
+  const size = 168, r = size / 2 - 14, C = 2 * Math.PI * r;
+  const ring = '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" class="vd-ring-track" stroke-width="12"/>' +
+    '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" style="stroke:var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (C * Math.min(100, total) / 100) + ' ' + C + '"/>';
   const lost = worst.m - worst.v;
-  el.innerHTML = '<div class="vd-ring"><svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="Readiness ' + total + ' van 100" style="transform:rotate(-90deg)">' + ring + '</svg>' +
-    '<div><b>' + (lost > 0 ? _plEsc(worst.n) + ' kost de meeste punten' : 'Alle onderdelen op maximaal') + '</b><small>' + (lost > 0 ? 'mist ' + lost + ' van de ' + worst.m + ' punten' : '') + '</small></div></div>' +
-    '<div class="vd-bars">' + parts.map(p => '<span>' + (p.g ? PFTip.term(p.g, p.n) : p.n) + '</span><span class="vd-t"><i style="width:' + (p.v / p.m * 100) + '%' + (flag(p) ? ';background:var(--warn-ink)' : '') + '"></i></span><span class="vd-v">' + p.v + '/' + p.m + '</span>').join('') + '</div>';
+  el.innerHTML = '<div class="vd-ring"><svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true">' + ring + '</svg>' +
+    '<div class="vd-ring-c" role="img" aria-label="Readiness ' + total + ' van 100, ' + _plEsc(s.readiness?.interpretation || '') + '"><b>' + total + '</b><span>' + _plEsc(s.readiness?.interpretation || '') + '</span></div></div>' +
+    '<div class="vd-bars">' + parts.map(p => '<span>' + (p.g ? PFTip.term(p.g, p.n) : p.n) + '</span><span class="vd-t"><i style="width:' + (p.v / p.m * 100) + '%' + (flag(p) ? ';background:var(--warn-ink)' : '') + '"></i></span><span class="vd-v">' + p.v + '/' + p.m + '</span>').join('') + '</div>' +
+    '<p class="vd-ready-note">' + (lost > 0 ? _plEsc(worst.n) + ' kost de meeste punten: ' + worst.v + ' van ' + worst.m + '.' : 'Alle onderdelen op maximaal.') + '</p>';
 }
 
 // Werksets per spiergroep deze week (engine.weeklyMuscleRegionVolume): op de
@@ -613,20 +611,72 @@ function vdRenderGoal(s) {
   document.getElementById('vdGoal').innerHTML = html || '<div class="pl-empty">Geen event of doelgewicht ingesteld.</div>';
 }
 
+// Tegel Recent: bovenaan de laatste activiteit groot (route uit Strava
+// summary_polyline als statische SVG, één kleur, geen kaarttegels), de rest
+// compact eronder. Is de laatste een Hevy-workout, dan staan de laatste rit of
+// loop én de workout groot. Alle cijfers komen uit de feed (Strava-summary plus
+// etl/tssSource van de server, Hevy plus feed uit de engine); hier niets rekenen.
+const VD_ROUTE_W = 160, VD_ROUTE_H = 132;
+function vdRouteSvg(a, col) {
+  const g = window.PFLastActivity && PFLastActivity.routeGeometry(a.map && a.map.summary_polyline, VD_ROUTE_W, VD_ROUTE_H, 12);
+  if (!g) return '';
+  const dot = (p, cls) => '<path class="' + cls + '" d="M' + p[0] + ' ' + p[1] + 'h0"/>';
+  return '<svg class="vd-last-map" viewBox="0 0 ' + VD_ROUTE_W + ' ' + VD_ROUTE_H + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style="color:var(' + col + ')">' +
+    '<path class="vd-route" d="' + g.d + '"/>' + dot(g.start, 'vd-route-dot') + '</svg>';
+}
+function vdStat(v, l) { return '<span class="vd-stat"><b>' + v + '</b><small>' + l + '</small></span>'; }
+function vdLastStrava(it) {
+  const a = it.a, sport = _acSportOf(it), col = AC_SPORT[sport][1];
+  const run = _acIsRun(a), ride = _acIsRide(a);
+  const stats = [vdStat(_acDur(a.moving_time), 'duur')];
+  if (a.distance > 0) stats.push(vdStat(vdNl(a.distance / 1000, 1) + ' km', 'afstand'));
+  if (run && a.distance > 0 && a.moving_time) {
+    const sec = a.moving_time / (a.distance / 1000);
+    stats.push(vdStat(Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0') + ' /km', 'tempo'));
+  }
+  if (ride && a.device_watts && a.weighted_average_watts) stats.push(vdStat(Math.round(a.weighted_average_watts) + ' W', 'NP'));
+  if (a.has_heartrate !== false && a.average_heartrate) stats.push(vdStat(Math.round(a.average_heartrate) + ' bpm', 'gem. hartslag'));
+  if (a.total_elevation_gain > 0) stats.push(vdStat(vdNl(a.total_elevation_gain) + ' m', 'hoogtemeters'));
+  stats.push(vdStat(a.etl != null ? String(a.etl) : '–', a.tssSource === 'rtss' ? 'rTSS' : 'TSS' + (a.etl != null && AC_SRC[a.tssSource] ? ', ' + AC_SRC[a.tssSource] : '')));
+  const route = vdRouteSvg(a, col);
+  const src = (a.device_name ? _plEsc(a.device_name) + ' via ' : '') + 'Strava';
+  const lbl = ride ? 'Laatste rit' : run ? 'Laatste loop' : 'Laatste activiteit';
+  const href = AC_LINK_TYPES.has(a.type) ? '/activity/' + a.id : null;
+  return vdLastBlock(href, lbl, route, sport, col, a.name || 'Activiteit', vdDayLbl((a.start_date_local || a.start_date || '').slice(0, 10)) + ' · ' + src, stats);
+}
+function vdLastGym(it) {
+  const w = it.w, f = w.feed || {}, col = AC_SPORT.gym[1];
+  const dur = _hevyDurMin(w), n = (w.exercises || []).length, sets = f.workingSets ?? _hevySetCount(w);
+  const stats = [vdStat(dur ? _acDur(dur * 60) : '–', 'duur'), vdStat(n || '–', 'oefeningen'), vdStat(sets || '–', 'werksets'),
+    vdStat(f.tonnage ? Math.round(f.tonnage).toLocaleString('nl-NL') + ' kg' : '–', 'volume')];
+  const href = w.id ? '/workout/' + encodeURIComponent(w.id) : null;
+  return vdLastBlock(href, 'Laatste krachttraining', '', 'gym', col, _acGymName(w), vdDayLbl((w.start_time || '').slice(0, 10)) + ' · Hevy', stats);
+}
+function vdLastBlock(href, lbl, route, sport, col, name, meta, stats) {
+  const tag = href ? 'a' : 'div';
+  const ico = '<span class="vd-last-ico" style="color:var(' + col + ');background:color-mix(in srgb,var(' + col + ') 14%,transparent)">' + PF_SPORT_ICONS[sport] + '</span>';
+  return '<' + tag + ' class="vd-last' + (route ? ' has-route' : '') + '"' + (href ? ' href="' + href + '"' : '') + '>' +
+    (route ? '<span class="vd-last-media">' + route + '</span>' : '') +
+    '<span class="vd-last-b"><span class="vd-last-h">' + (route ? '' : ico) + '<span><span class="vd-last-l">' + lbl + '</span><b>' + _plEsc(name) + '</b><small>' + meta + '</small></span></span>' +
+    '<span class="vd-stats">' + stats.join('') + '</span></span></' + tag + '>';
+}
+function vdRecentRow(it) {
+  if (it.kind === 'gym') {
+    const w = it.w, dur = _hevyDurMin(w), n = (w.exercises || []).length;
+    return '<a class="pl-fix vd-recent" href="/workout/' + encodeURIComponent(w.id || '') + '"><span class="pl-fix-d">' + PF_SPORT_ICONS.gym + '</span><div><b>' + _plEsc(_acGymName(w)) + '</b><small>' +
+      vdDayLbl((w.start_time || '').slice(0, 10)) + ' · Hevy</small></div><span class="vd-r">' + (dur ? _acDur(dur * 60) : '–') + (n ? '<small>' + n + ' oef.</small>' : '') + '</span></a>';
+  }
+  const a = it.a, km = a.distance > 0 ? vdNl(a.distance / 1000, 1) + ' km' : _acDur(a.moving_time);
+  return '<a class="pl-fix vd-recent" href="/activity/' + a.id + '"><span class="pl-fix-d">' + PF_SPORT_ICONS[_acSportOf(it)] + '</span><div><b>' + _plEsc(a.name || 'Activiteit') + '</b><small>' +
+    vdDayLbl((a.start_date_local || a.start_date || '').slice(0, 10)) + ' · Strava</small></div><span class="vd-r">' + km + (a.distance > 0 ? '<small>' + _acDur(a.moving_time) + '</small>' : '') + '</span></a>';
+}
 function vdRenderRecent() {
   const el = document.getElementById('recentActs');
-  if (!el || typeof _unifiedFeed !== 'function') return;
-  const items = _unifiedFeed().slice(0, 3);
-  el.innerHTML = items.length ? items.map(it => {
-    if (it.kind === 'gym') {
-      const w = it.w, dur = _hevyDurMin(w), n = (w.exercises || []).length;
-      return '<a class="pl-fix vd-recent" href="/workout/' + encodeURIComponent(w.id || '') + '"><span class="pl-fix-d">' + PF_SPORT_ICONS.gym + '</span><div><b>' + _plEsc(_acGymName(w)) + '</b><small>' +
-        vdDayLbl((w.start_time || '').slice(0, 10)) + ' · Hevy</small></div><span class="vd-r">' + (dur ? dur + ' min' : '–') + (n ? '<small>' + n + ' oef.</small>' : '') + '</span></a>';
-    }
-    const a = it.a, km = a.distance > 0 ? vdNl(a.distance / 1000, 1) + ' km' : fmtT(a.moving_time);
-    return '<a class="pl-fix vd-recent" href="/activity/' + a.id + '"><span class="pl-fix-d">' + PF_SPORT_ICONS[_acSportOf(it)] + '</span><div><b>' + _plEsc(a.name || 'Activiteit') + '</b><small>' +
-      vdDayLbl((a.start_date_local || a.start_date || '').slice(0, 10)) + '</small></div><span class="vd-r">' + km + (a.distance > 0 ? '<small>' + fmtT(a.moving_time) + '</small>' : '') + '</span></a>';
-  }).join('') : '<div class="pl-empty">Nog geen activiteiten.</div>';
+  if (!el || typeof _unifiedFeed !== 'function' || !window.PFLastActivity) return;
+  const { featured, compact } = PFLastActivity.pickLatest(_unifiedFeed(), 2);
+  if (!featured.length) { el.innerHTML = '<div class="pl-empty">Nog geen activiteiten.</div>'; return; }
+  el.innerHTML = featured.map(it => it.kind === 'gym' ? vdLastGym(it) : vdLastStrava(it)).join('') +
+    (compact.length ? '<div class="vd-recent-more">' + compact.map(vdRecentRow).join('') + '</div>' : '');
 }
 
 // ── Loggen (sheet): slaap, gewicht, notitie ──
@@ -985,34 +1035,100 @@ const PL_EV_PRIO = {
 };
 const PL_EV_SPORT = { cycling: 'fiets', running: 'loop' };
 let _evEditId = null;
+// Doelenlijst los van het overzicht: GET /api/goal-events is snel, het
+// overzicht duurt seconden. De lijst is daardoor direct klikbaar (EP5).
+// _evStamp: een antwoord dat vóór de laatste wijziging is aangevraagd mag
+// de lijst niet terugzetten.
+let _evList = null;
+let _evStamp = 0;
+let _evSeq = 0;
+function _evToday() { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); }
+function _evMonday(iso) { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10); }
+function setGoalEventList(list, stamp) {
+  if (!Array.isArray(list) || stamp < _evStamp) return;
+  _evStamp = stamp;
+  _evList = list;
+  S.data.goalEvents = list;
+  renderGoalEvents();
+  // Formulier open voor een doel dat er niet meer is: sluiten.
+  if (_evEditId != null && !PFGoalForm.stillExists(list, _evEditId)) closeEventForm();
+}
+async function loadGoalEventList() {
+  const stamp = ++_evSeq;
+  try { const r = await api('/api/goal-events'); setGoalEventList(r && r.goalEvents, stamp); }
+  catch (err) { console.error('[doelen]', err); }
+}
 
 function renderGoalEvents() {
   const el = document.getElementById('plEvents');
-  if (!el || !_plData) return;
-  const d = _plData;
-  const list = d.goalEvents || [];
+  if (!el) return;
+  const list = _evList || (_plData && _plData.goalEvents);
+  if (!list) return;
+  const today = (_plData && _plData.today) || _evToday();
+  const monday = (_plData && _plData.monday) || _evMonday(today);
   if (!list.length) {
     el.innerHTML = '<div class="pl-empty">Nog geen doel. De planner draait een doorlopend blok van 12 weken.</div>';
     return;
   }
+  // Het anker-A-doel telt zijn weken al in de doelkop (G7): hier niet nog eens.
+  const anc = _plData && _plData.event && _plData.event.date >= today ? _plData.event.date : null;
   el.innerHTML = list.map(e => {
-    const past = e.date < d.today;
-    const weeks = Math.floor((Date.parse(e.date) - Date.parse(d.monday)) / (7 * 86400000)) + 1;
+    const past = e.date < today;
+    const isAnchor = e.priority === 'A' && e.date === anc;
+    const weeks = Math.floor((Date.parse(e.date) - Date.parse(monday)) / (7 * 86400000)) + 1;
+    const prof = PFGoalForm.profileSummary(e);
     return '<div class="pl-goal' + (past ? ' is-past' : '') + '"><span class="pl-prio pl-prio--' + e.priority.toLowerCase() + '">' + e.priority + '</span>' +
       '<div><b>' + _plEsc(e.name || e.priority + '-doel') + '</b><small>' + _plEsc(_plDate(e.date, true)) + ' · ' + PL_EV_SPORT[e.sport] + ' · ' +
-      (past ? 'voorbij' : PL_EV_PRIO[e.priority].sub) + '</small></div>' +
-      '<div class="pl-goal-wk">' + (past ? '' : weeks + '<small>' + (weeks === 1 ? 'week' : 'weken') + '</small>') +
+      (past ? 'voorbij' : PL_EV_PRIO[e.priority].sub) + (prof ? '<br>' + _plEsc(prof) : '') + '</small></div>' +
+      '<div class="pl-goal-wk">' + (past || isAnchor ? '' : weeks + '<small>' + (weeks === 1 ? 'week' : 'weken') + '</small>') +
       '<button type="button" class="pf-btn-text" onclick="openEventForm(' + Number(e.id) + ')" aria-label="Doel ' + _plEsc(e.name || '') + ' wijzigen">Wijzig</button></div></div>';
   }).join('');
 }
 
+const _EV_IDS = { name: 'evName', date: 'evDate', priority: 'evPriority', sport: 'evSport', preset: 'evPreset', duration_min: 'evDuration',
+  distance_km: 'evDistance', goal_time: 'evGoalTime', pace: 'evPace', elevation_m: 'evElevation', effort_pattern: 'evEffort', days: 'evDays', surface: 'evSurface' };
+function _evRead() {
+  const f = {};
+  for (const [k, id] of Object.entries(_EV_IDS)) f[k] = document.getElementById(id).value;
+  return f;
+}
+// Snelkeuze- en ondergrondopties hangen af van de sport.
+function _evSportOptions(sport) {
+  document.getElementById('evPreset').innerHTML = '<option value="">Zelf invullen</option>' +
+    PFGoalForm.PRESETS[sport].map(p => '<option value="' + p.key + '">' + _plEsc(p.label) + '</option>').join('');
+  document.getElementById('evSurface').innerHTML = '<option value="">Niet opgegeven</option>' +
+    PFGoalForm.SURFACES[sport].map(([k, l]) => '<option value="' + k + '">' + l + '</option>').join('');
+  const run = sport === 'running';
+  document.querySelectorAll('#evForm .ev-run').forEach(n => n.classList.toggle('hidden', !run));
+  document.querySelectorAll('#evForm .ev-bike').forEach(n => n.classList.toggle('hidden', run));
+  document.getElementById('evElevationLbl').textContent = run ? 'Stijging (m)' : 'Hoogtemeters';
+}
+function _evWrite(f) {
+  _evSportOptions(f.sport);
+  for (const [k, id] of Object.entries(_EV_IDS)) if (f[k] != null) document.getElementById(id).value = f[k];
+}
+function onEvSportChange() {
+  const f = _evRead();
+  _evWrite(Object.assign(f, { preset: '', surface: '' }));
+}
+function onEvPresetChange() {
+  const f = _evRead();
+  if (!f.preset) return;
+  _evWrite(PFGoalForm.applyPreset(f, f.preset));
+}
+// Lopen: doeltijd en doeltempo rekenen live in elkaar om via de afstand.
+function onEvRunInput(changed) {
+  const f = _evRead();
+  if (changed === 'pace') { const t = PFGoalForm.timeFromPace(f.distance_km, f.pace); if (t) document.getElementById('evGoalTime').value = t; }
+  else document.getElementById('evPace').value = PFGoalForm.paceFromTime(f.distance_km, f.goal_time);
+}
+
 function openEventForm(id) {
-  const e = id != null ? ((_plData && _plData.goalEvents) || []).find(x => x.id === id) : null;
+  const list = _evList || (_plData && _plData.goalEvents) || [];
+  const e = id != null ? list.find(x => x.id === id) : null;
+  if (id != null && !e) { loadGoalEventList(); return; }  // doel is al weg: lijst verversen, geen leeg formulier
   _evEditId = e ? e.id : null;
-  document.getElementById('evName').value = e ? e.name : '';
-  document.getElementById('evDate').value = e ? e.date : '';
-  document.getElementById('evPriority').value = e ? e.priority : 'B';
-  document.getElementById('evSport').value = e ? e.sport : 'cycling';
+  _evWrite(PFGoalForm.formFromGoal(e));
   document.getElementById('evMsg').textContent = '';
   document.getElementById('btnEvDel').classList.toggle('hidden', !e);
   document.getElementById('evForm').classList.remove('hidden');
@@ -1024,40 +1140,49 @@ function closeEventForm() {
   document.getElementById('evForm').classList.add('hidden');
 }
 
+function _evBusy(on) {
+  ['btnEvSave', 'btnEvDel'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = on; });
+}
+function _evAfter(out, stamp) {
+  if (out.list) setGoalEventList(out.list, stamp);
+  if (out.close) closeEventForm();
+  if (out.message && !out.close) document.getElementById('evMsg').textContent = out.message;
+  if (out.message && out.close) {
+    const el = document.getElementById('plEvents');
+    if (el) el.insertAdjacentHTML('afterbegin', '<div class="pl-note" role="status">' + _plEsc(out.message) + '</div>');
+  }
+  if (out.ok) renderPlanningTab();
+}
+
 async function saveEventForm() {
-  const body = {
-    name: document.getElementById('evName').value.trim(),
-    date: document.getElementById('evDate').value,
-    priority: document.getElementById('evPriority').value,
-    sport: document.getElementById('evSport').value,
-  };
+  const body = PFGoalForm.buildGoalBody(_evRead());
   const msg = document.getElementById('evMsg');
   if (!body.date) { msg.textContent = 'Kies een datum.'; return; }
-  try {
-    const res = await api(_evEditId != null ? '/api/goal-events/' + _evEditId : '/api/goal-events',
-      { method: _evEditId != null ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (res && res.error) { msg.textContent = res.error; return; }
-    if (res && res.goalEvents) S.data.goalEvents = res.goalEvents;
-    closeEventForm();
-    renderPlanningTab();
-  } catch (err) { msg.textContent = 'Opslaan mislukt.'; console.error('[doelen]', err); }
+  msg.textContent = '';
+  _evBusy(true);
+  const stamp = ++_evSeq;
+  const out = await PFGoalForm.submitGoal(api, _evEditId, body);
+  _evBusy(false);
+  if (!out.ok && !out.close) console.error('[doelen]', out.message);
+  _evAfter(out, stamp);
 }
 
 async function removeGoalEvent() {
   if (_evEditId == null) return;
-  try {
-    const res = await api('/api/goal-events/' + _evEditId, { method: 'DELETE' });
-    if (res && res.goalEvents) S.data.goalEvents = res.goalEvents;
-    closeEventForm();
-    renderPlanningTab();
-  } catch (err) { document.getElementById('evMsg').textContent = 'Verwijderen mislukt.'; console.error('[doelen]', err); }
+  _evBusy(true);
+  const stamp = ++_evSeq;
+  const out = await PFGoalForm.deleteGoal(api, _evEditId);
+  _evBusy(false);
+  _evAfter(out, stamp);
 }
 
 async function renderPlanningTab() {
+  loadGoalEventList();
+  const ovStamp = ++_evSeq;
   try {
     _plData = await api('/api/plan/overview');
   } catch (e) {
-    document.getElementById('plSub').textContent = 'Plan kon niet geladen worden.';
+    document.getElementById('plTitle').textContent = 'Plan kon niet geladen worden.';
     console.error('[planning]', e);
     return;
   }
@@ -1070,24 +1195,40 @@ async function renderPlanningTab() {
   const dow = new Date(d.today + 'T12:00:00Z').getUTCDay();
   const dayNames = ['zo','ma','di','wo','do','vr','za'];
 
-  // Kop
+  // Kop (G7): oordeel als één zin uit de macrocyclus van de engine, geen AI.
   document.getElementById('plDate').textContent = 'Planning · ' + dayNames[dow] + ' ' + _plDate(d.today, true);
   const modeLbl = PL_MODE[d.mode.mode] || d.mode.mode;
-  document.getElementById('plTitle').textContent = ev && d.mode.mode === 'event'
-    ? 'Op weg naar ' + (ev.name || 'je event')
-    : 'Doorlopend blok: ' + modeLbl.toLowerCase();
-  document.getElementById('plSub').innerHTML = 'Planner volgt <b>' + _plEsc(modeLbl) + '</b> · ' +
-    (d.mode.source === 'manual' ? 'zelf ingesteld' : 'automatisch gekozen, want ' + _plEsc(d.mode.reason));
+  const diag = d.diagnostics || [];
+  const nWarn = diag.filter(n => n.tone === 'warn').length;
+  let heavy;
+  if (!now) heavy = 'Nog geen plan';
+  else if (now.post_event_recovery) heavy = 'Herstelweek na je A-doel';
+  else if (now.phase === 'race_week') heavy = 'Raceweek';
+  else if (now.phase === 'taper') heavy = 'Taper: minder volume, de intensiteit blijft';
+  else if (now.is_deload) heavy = 'Herstelweek in de fase ' + PL_PHASE[now.phase][0].toLowerCase();
+  else if (now.week_index) heavy = PL_PHASE[now.phase][0] + ', blokweek ' + now.week_index + ' van ' + d.cadence;
+  else heavy = PL_PHASE[now.phase][0] + ', eerste belastingsweek na je herstel';
+  let light = ev && d.mode.mode === 'event' ? 'op weg naar ' + (ev.name || 'je A-doel') : 'doorlopend blok zonder A-doel';
+  if (nWarn) light += ', de planner meldt ' + (nWarn === 1 ? 'één knelpunt' : nWarn + ' knelpunten') + ' deze week';
+  document.getElementById('plTitle').innerHTML = _plEsc(heavy) + '. <span class="pf-verdict__light">' + _plEsc(light.charAt(0).toUpperCase() + light.slice(1)) + '.</span>';
 
-  // Chips alleen bij een waarschuwing; elk cijfer staat op één plek.
+  // Chips alleen bij een waarschuwing die de kop niet al noemt; elk cijfer staat op één plek.
   const chips = [];
-  if (now && now.is_deload && !now.post_event_recovery) chips.push('<span class="pf-chip pf-chip--warn">Herstelweek: minder volume, geen hoge intensiteit</span>');
-  if (now && now.post_event_recovery) chips.push('<span class="pf-chip pf-chip--warn">Herstelweek na je A-doel</span>');
   if (evPast) chips.push('<span class="pf-chip pf-chip--warn">Je A-doel ligt achter je: stel een nieuw doel in</span>');
   (d.goalWarnings || []).forEach(w => {
     if (w.kind === 'a_events_close') chips.push('<span class="pf-chip pf-chip--warn">Twee A-doelen ' + w.weeks + ' weken uit elkaar: de tweede piek is beperkt</span>');
   });
   document.getElementById('plChips').innerHTML = chips.join('');
+
+  // Doelkop met bloktijdlijn
+  renderPlanningGoalHead(d, ev, modeLbl);
+
+  // Knelpunten uit de planner (G7): tekst komt van de server, hier alleen opmaak.
+  const diagTile = document.getElementById('plDiagTile');
+  diagTile.classList.toggle('hidden', !diag.length);
+  document.getElementById('plDiag').innerHTML = diag.map(n =>
+    '<div class="pn-dg pn-dg--' + (n.tone === 'info' ? 'info' : 'warn') + '"><i aria-hidden="true"></i><div><b>' + _plEsc(n.title) + '</b>' +
+    '<p>' + _plEsc(n.text) + '</p></div>' + (n.date ? '<span class="pn-dg-d">' + dayNames[new Date(n.date + 'T12:00:00Z').getUTCDay()] + ' ' + _plDate(n.date) + '</span>' : '') + '</div>').join('');
 
   // Deze week: alleen planwaarden, geen AI
   let why = '';
@@ -1099,34 +1240,27 @@ async function renderPlanningTab() {
       ' TSS, daarna ' + (knik.is_deload ? 'volgt een herstelweek op ' + knik.endurance_tss_target : 'begint ' + PL_PHASE[knik.phase][0].toLowerCase() + ' op ' + knik.endurance_tss_target) + '.';
     else if (knik) why = 'Volgende week ' + (knik.is_deload ? 'een herstelweek op ' + knik.endurance_tss_target + ' TSS.' : PL_PHASE[knik.phase][0].toLowerCase() + ' op ' + knik.endurance_tss_target + ' TSS.');
     else why = 'Laatste week van de macrocyclus.';
+    if (now.phase === 'taper' || now.phase === 'race_week') why += ' Volume ' + (now.phase === 'race_week' ? '30' : '50') + '% van normaal.';
   }
   // Doelen in deze week (C8): regels uit de engine, alleen tekst hier.
   const evThisWeek = (now && now.events) || [];
   if (evThisWeek.length) {
     why += ' ' + evThisWeek.map(e => PL_EV_PRIO[e.priority].week.replace('{n}', e.name || 'je ' + e.priority + '-doel').replace('{d}', _plDate(e.date))).join(' ');
   }
-  document.getElementById('plWhy').innerHTML = '<div class="pf-label">Deze week</div><p>' + why +
-    '</p><small>Berekend door de planner, niet door de AI</small>';
+  document.getElementById('plWhy').innerHTML = '<div class="pl-tile-h"><h2 class="pf-label">Deze week</h2><small>planner, geen AI</small></div>' +
+    '<p class="pn-why-t">' + _plEsc(why) + '</p>' +
+    (now ? '<div class="pn-why-f"><span><button type="button" class="pf-term" data-term="training_model" aria-expanded="false">Verdeling</button></span><b>' +
+      _plEsc(PL_DIST[now.distribution_model] || now.distribution_model) + '</b><small>gekozen op je urenbudget uit je ' +
+      (d.budgetSource === 'weekCapacity' ? 'weekcapaciteit' : 'beschikbaarheid van deze week') + '</small></div>' : '');
 
-  // Kerncijfers
+  // Kerncijfers als legenda in de kop van Weekbelasting
   const last = (d.load.past || []).slice(-1)[0];
-  const weeksToEvent = ev ? d.weeksToEvent : null;
-  const tile = (lbl, val, unit, sub) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
-    (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + sub + '</span></div>';
-  document.getElementById('plKpis').innerHTML = [
-    ev ? tile('Tot event', weeksToEvent, 'wk', 'inclusief deze week')
-       : tile('Blok', rows.length, 'wk', 'doorlopend, zonder event'),
-    tile('Doel deze week', now ? now.endurance_tss_target : '–', 'TSS', d.load.current.tss + ' gereden t/m ' + dayNames[dow] + (last ? ' · vorige week ' + last.tss : '')),
-    tile('Fase', now ? PL_PHASE[now.phase][0] : '–', '', !now ? '–'
-      : now.post_event_recovery ? 'herstel na je A-doel'
-      : !now.week_index && now.phase !== 'taper' && now.phase !== 'race_week' ? 'belastingsweek na je herstelweek'
-      : now.week_index ? 'blokweek ' + now.week_index + ' van ' + d.cadence + (now.is_deload ? ' · herstel' : '')
-      : now.phase === 'race_week' ? 'volume 30% van normaal' : 'volume 50% van normaal'),
-    tile('Verdeling', now ? (PL_DIST[now.distribution_model] || now.distribution_model) : '–', '',
-      'gekozen op je urenbudget uit je ' + (d.budgetSource === 'weekCapacity' ? 'weekcapaciteit' : 'beschikbaarheid van deze week')),
-  ].join('');
+  const k = (lbl, val, unit) => '<span class="vd-k"><span class="vd-k-l">' + lbl + '</span><b>' + val + '</b>' + (unit ? '<small>' + unit + '</small>' : '') + '</span>';
+  document.getElementById('plKpis').innerHTML = (now ? k('Doel', now.endurance_tss_target, 'TSS') : '') +
+    k('Gereden t/m ' + dayNames[dow], d.load.current.tss, 'TSS') + (last ? k('Vorige week', last.tss, 'TSS') : '');
 
   // Doelen (C8): lijst uit de goals-tabel, regels per prioriteit uit de engine.
+  setGoalEventList(d.goalEvents, ovStamp);
   renderGoalEvents();
   const w = S.data?.goals?.weightTarget;
   let goals = '';
@@ -1160,23 +1294,82 @@ async function renderPlanningTab() {
     const min = slots.reduce((t, sl) => t + (Number(sl.minutes) || 0), 0);
     const mods = [...new Set(slots.flatMap(sl => sl.modalities || []))];
     const past = date < d.today;
-    return '<div class="pl-day' + (!min ? ' is-off' : '') + (k === todayKey ? ' is-today' : '') + '"' + (past ? ' style="opacity:.5"' : '') + '>' + l +
+    return '<div class="pl-day' + (!min ? ' is-off' : '') + (past ? ' is-past' : '') + (k === todayKey ? ' is-today' : '') + '">' + l +
       '<b>' + (min || '–') + '</b>' + (min ? 'min' : (past ? 'voorbij' : 'vrij')) +
       '<span class="pl-mods">' + mods.map(m => '<i style="background:var(' + (modCol[m] || '--muted') + ')"></i>').join('') + '</span></div>';
   }).join('');
 
   // Grafiek: de fasebalk boven de staven is de legenda
-  document.getElementById('plChartSub').textContent = ev ? 'doel-TSS per week tot je event' : 'doel-TSS per week, doorlopend blok';
   const svg = document.getElementById('plChart');
   drawPlanningChart(svg);
   if (!_plChartObs) { _plChartObs = new ResizeObserver(() => drawPlanningChart(svg)); _plChartObs.observe(svg); }
 }
 
+// G7: doelkop (A-doel of doorlopend blok) met de bloktijdlijn uit
+// engine.computeMacrocycle: één cel per week, kleur per fase, herstelweken
+// licht, een blokgrens na elke herstelweek, doelen als markering. Geen eigen
+// rekenwerk: fase, blokweek en herstel staan zo in de macrocyclusrij.
+function renderPlanningGoalHead(d, ev, modeLbl) {
+  const rows = d.macrocycle || [];
+  const list = d.goalEvents || [];
+  const anchor = ev ? list.find(e => e.priority === 'A' && e.date === ev.date) || null : null;
+  const top = document.getElementById('plGoalTop');
+  if (ev) {
+    const prof = anchor ? PFGoalForm.profileSummary(anchor) : '';
+    const meta = [_plDate(ev.date, true), anchor ? PL_EV_SPORT[anchor.sport] : null, prof || null].filter(Boolean).join(' · ');
+    top.innerHTML = '<div class="pn-gh"><div class="pn-gh-t"><span class="pf-label" id="plGoalLbl">A-doel</span>' +
+      '<div class="pn-gname">' + _plEsc(ev.name || 'Je A-doel') + '</div><div class="pn-gmeta">' + _plEsc(meta) + '</div></div>' +
+      (d.weeksToEvent != null ? '<div class="pn-gcount"><b>' + d.weeksToEvent + '</b><small>' + (d.weeksToEvent === 1 ? 'week' : 'weken') + ' te gaan, deze week meegeteld</small></div>' : '') + '</div>';
+  } else {
+    top.innerHTML = '<div class="pn-gh"><div class="pn-gh-t"><span class="pf-label" id="plGoalLbl">Geen A-doel</span>' +
+      '<div class="pn-gname">Doorlopend blok: ' + _plEsc(modeLbl.toLowerCase()) + '</div><div class="pn-gmeta">' +
+      (d.mode.source === 'manual' ? 'Zelf ingesteld.' : 'Automatisch gekozen, want ' + _plEsc(d.mode.reason) + '.') +
+      ' Met een A-doel bouwt de planner basis, opbouw, piek en taper naar die datum.</div></div>' +
+      '<div class="pn-gcount"><b>' + rows.length + '</b><small>weken vooruit gepland</small></div></div>';
+  }
+  const tl = document.getElementById('plTimeline');
+  if (!rows.length) { tl.innerHTML = ''; document.getElementById('plTlLegend').innerHTML = ''; return; }
+  // Fasebalk: aaneengesloten weken met dezelfde fase.
+  const segs = [];
+  rows.forEach((r, i) => { const g = segs[segs.length - 1]; if (g && g.p === r.phase) g.n++; else segs.push({ p: r.phase, n: 1, i }); });
+  const marks = {};
+  list.filter(e => e.date >= d.today).forEach(e => {
+    const i = rows.findIndex(r => r.week_start <= e.date && e.date < _plAddDays(r.week_start, 7));
+    if (i >= 0) (marks[i] = marks[i] || []).push(e);
+  });
+  let lastM = -1;
+  const cells = rows.map((r, i) => {
+    const col = PL_PHASE[r.phase][1];
+    const ph = PL_PHASE[r.phase][0];
+    const evs = marks[i] || [];
+    const [, m, dd] = r.week_start.split('-').map(Number);
+    let mon = '';
+    if (i === 0 || (m !== lastM && dd <= 7)) { mon = PL_MON[m - 1]; }
+    lastM = m;
+    const lbl = 'Week van ' + _plDate(r.week_start, true) + ': ' + ph.toLowerCase() +
+      (r.post_event_recovery ? ', herstel na je A-doel' : r.is_deload ? ', herstelweek' : r.week_index ? ', blokweek ' + r.week_index : '') +
+      evs.map(e => ', ' + e.priority + '-doel ' + (e.name || '')).join('') + (i === 0 ? ' (deze week)' : '');
+    const newBlock = i > 0 && (rows[i - 1].is_deload || rows[i - 1].phase !== r.phase && (r.phase === 'taper' || r.phase === 'race_week'));
+    return '<div class="pn-wk' + (r.is_deload || r.post_event_recovery ? ' is-deload' : '') + (i === 0 ? ' is-now' : '') + (newBlock ? ' is-block' : '') +
+      '" role="listitem" aria-label="' + _plEsc(lbl) + '" title="' + _plEsc(lbl) + '">' +
+      '<span class="pn-wk-ev">' + evs.map(e => '<em class="pn-ev pn-ev--' + e.priority.toLowerCase() + '">' + e.priority + '</em>').join('') + '</span>' +
+      '<i style="background:var(' + col + ')"></i><span class="pn-wk-m">' + (i === 0 ? '<b>nu</b>' : mon) + '</span></div>';
+  }).join('');
+  const cols = ' style="grid-template-columns:repeat(' + rows.length + ',minmax(0,1fr))"';
+  tl.innerHTML = '<div class="pn-tl-ph" aria-hidden="true"' + cols + '>' + segs.map(g => '<span style="grid-column:span ' + g.n + '"><i style="background:var(' + PL_PHASE[g.p][1] + ')"></i><em>' +
+      (g.n >= 2 ? PL_PHASE[g.p][0] : '') + '</em></span>').join('') + '</div>' +
+    '<div class="pn-tl-w" role="list" aria-label="Bloktijdlijn, ' + rows.length + ' weken"' + cols + '>' + cells + '</div>';
+  const used = [...new Set(rows.map(r => r.phase === 'race_week' ? 'taper' : r.phase))];
+  document.getElementById('plTlLegend').innerHTML = used.map(p => '<span><i style="background:var(' + PL_PHASE[p][1] + ')"></i>' +
+      (p === 'taper' && rows.some(r => r.phase === 'race_week') ? 'Taper en raceweek' : PL_PHASE[p][0]) + '</span>').join('') +
+    (rows.some(r => r.is_deload) ? '<span><i class="pn-lg-deload"></i>Herstelweek, nieuw blok erna</span>' : '');
+}
+
 function drawPlanningChart(svg) {
   const d = _plData;
   if (!svg || !d || !svg.clientWidth) return;
-  const W = svg.clientWidth, narrow = W < 520, H = narrow ? 220 : 290;
-  const top = 56, bot = 24, left = 34, right = 2, ch = H - top - bot;
+  const W = svg.clientWidth, narrow = W < 520, H = narrow ? 180 : 240;
+  const top = 12, bot = 24, left = 34, right = 2, ch = H - top - bot;
   const all = [...(d.load.past || []).map(p => ({ w: p.week_start, v: p.tss, past: true })),
                ...(d.macrocycle || []).map(r => ({ w: r.week_start, v: r.endurance_tss_target, p: r.phase, dl: r.is_deload }))];
   if (!all.length) { svg.innerHTML = ''; return; }
@@ -1195,17 +1388,7 @@ function drawPlanningChart(svg) {
          '<text x="' + (left - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + '</text>';
   }
   s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + (top + ch) + '" y2="' + (top + ch) + '" style="stroke:var(--divider)"/>';
-  // fasebalk
-  const segs = [];
-  all.forEach((a, i) => { const k = a.past ? 'past' : a.p; const lastSeg = segs[segs.length - 1];
-    if (!lastSeg || lastSeg.k !== k) segs.push({ k, a: i, b: i }); else lastSeg.b = i; });
-  segs.forEach(g => {
-    const x0 = left + g.a * slot + 2, x1 = left + (g.b + 1) * slot - 2, w = x1 - x0;
-    const lbl = g.k === 'past' ? 'Gereden' : PL_PHASE[g.k][0], col = g.k === 'past' ? '--chart-alt' : PL_PHASE[g.k][1];
-    const fits = w > lbl.length * 6.6 + 16;
-    s += '<rect x="' + x0 + '" y="' + (top - 52) + '" width="' + w + '" height="20" rx="10" style="fill:var(' + col + ')" opacity="' + (fits ? 0.16 : 0.5) + '"/>';
-    if (fits) s += '<text x="' + (x0 + 10) + '" y="' + (top - 38) + '" style="fill:var(' + (g.k === 'past' ? '--muted' : col) + ');font-weight:600">' + lbl + '</text>';
-  });
+  // Fasen en doelen staan in de bloktijdlijn erboven (G7); hier alleen de staven.
   all.forEach((a, i) => {
     const col = a.past ? '--chart-alt' : PL_PHASE[a.p][1];
     s += '<path d="' + bar(x(i), a.v, 4) + '" style="fill:var(' + col + ')" opacity="' + (a.past ? 0.55 : a.dl ? 0.35 : 1) + '"><title>' +
@@ -1218,24 +1401,6 @@ function drawPlanningChart(svg) {
     if (d.load.current.tss > 0) s += '<path d="' + bar(tx, Math.min(d.load.current.tss, max), 3) + '" style="fill:var(--text)"><title>Gereden deze week: ' + d.load.current.tss + ' TSS</title></path>';
     s += '<text x="' + (tx + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" style="fill:var(--text);font-weight:700">nu</text>';
   }
-  // doelen (C8): A donker, B en C lichter; op smal scherm alleen de letter
-  const marks = (d.goalEvents || []).filter(e => e.date >= d.today)
-    .map(e => ({ e, i: all.findIndex(a => !a.past && a.w <= e.date && e.date < _plAddDays(a.w, 7)) }))
-    .filter(m => m.i >= 0);
-  marks.forEach(({ e, i }, k) => {
-    const ex = left + (i + 1) * slot - 1;
-    // Volledig label alleen als het past tot de vorige markering; anders de letter.
-    const full = e.priority + ' · ' + (e.name || 'Doel');
-    const prevX = k > 0 ? left + (marks[k - 1].i + 1) * slot - 1 : left;
-    const lbl = !narrow && full.length * 6.4 + 16 < ex - prevX - 4 ? full : e.priority;
-    const w = Math.min(lbl.length * 6.4 + 16, W - left);
-    const yTop = top - 26;
-    const isA = e.priority === 'A';
-    const fill = isA ? 'var(--text)' : 'var(--surface2)', txt = isA ? 'var(--bg)' : 'var(--text)';
-    s += '<line x1="' + ex + '" x2="' + ex + '" y1="' + (yTop + 4) + '" y2="' + (top + ch) + '" style="stroke:var(--text)" opacity="' + (isA ? 0.5 : 0.25) + '"' + (isA ? '' : ' stroke-dasharray="3 3"') + '/>' +
-         '<rect x="' + (ex - w) + '" y="' + yTop + '" width="' + w + '" height="20" rx="10" style="fill:' + fill + '"><title>' + _plEsc(e.priority + '-doel: ' + (e.name || '') + ', ' + _plDate(e.date, true)) + '</title></rect>' +
-         '<text x="' + (ex - w / 2) + '" y="' + (yTop + 14) + '" text-anchor="middle" style="fill:' + txt + ';font-weight:600">' + _plEsc(lbl) + '</text>';
-  });
   // maanden
   let lastM = -1;
   all.forEach((a, i) => { const [, m, dd] = a.w.split('-').map(Number);
@@ -1338,66 +1503,67 @@ function renderWeekGrid() {
   document.getElementById('wkNow').disabled = off === 0;
   document.getElementById('wkDaysTitle').textContent = off === 0 ? 'Deze week' : off < 0 ? 'Die week' : 'Geplande week';
 
-  let title, sub;
+  // Oordeelkop (G3): één zin, zwaar het oordeel over plan tegen gedaan, licht
+  // de toelichting. Alles deterministisch uit de compliance per sessie.
+  const past = off < 0;
+  let heavy, light;
   if (!total) {
-    title = 'Geen sessies';
-    sub = off < 0 ? 'In deze week stond niets in het plan.' : 'Er staat nog niets in het plan. Vul je beschikbaarheid in en laat de planner de week maken.';
+    heavy = past ? 'In deze week stond niets in het plan.' : 'Er staat nog niets in het plan.';
+    light = past ? '' : 'Vul je beschikbaarheid in en laat de planner de week maken.';
   } else if (!executed && !cnt.missed) {
-    title = off > 0 ? 'Gepland' : 'Nog niets gedaan';
-    sub = total + (total === 1 ? ' sessie' : ' sessies') + ' gepland.';
+    heavy = off > 0 ? 'Deze week staat klaar.' : 'Nog niets gedaan deze week.';
+    light = total + (total === 1 ? ' sessie' : ' sessies') + ' gepland.';
   } else {
-    title = cnt.bad ? 'Niet op plan' : cnt.warn ? 'Grotendeels op plan' : 'Op plan';
+    heavy = cnt.bad ? (past ? 'Die week liep niet volgens plan.' : 'Deze week wijkt af van het plan.')
+      : cnt.warn ? (past ? 'Die week liep grotendeels op plan.' : 'Deze week loopt grotendeels op plan.')
+      : (past ? 'Die week liep op plan.' : 'Deze week loopt op plan.');
     const parts = [];
-    if (executed) parts.push(cnt.ok + ' van ' + executed + ' uitgevoerde sessies binnen 20% van het plan');
+    if (executed) parts.push(cnt.ok + ' van ' + executed + (executed === 1 ? ' sessie' : ' sessies') + ' binnen 20% van het plan');
     if (cnt.missed) parts.push(cnt.missed + ' gemist');
-    sub = parts.join(', ') + '.' + (cnt.plan ? ' Nog ' + cnt.plan + (cnt.plan === 1 ? ' sessie' : ' sessies') + ' te gaan.' : '');
+    if (cnt.plan) parts.push('nog ' + cnt.plan + ' te gaan');
+    light = parts.join(', ') + '.';
   }
-  if (cnt.plan) sub += conflicts ? '' : ' Geen fietssessie botst met je krachttraining.';
-  document.getElementById('wkTitle').textContent = title;
-  document.getElementById('wkSub').textContent = sub;
+  document.getElementById('wkTitle').innerHTML = _plEsc(heavy) + (light ? ' <span class="pf-verdict__light">' + _plEsc(light.trim()) + '</span>' : '');
   // Chips alleen bij een waarschuwing
   document.getElementById('wkChips').innerHTML = conflicts
     ? '<span class="pf-chip pf-chip--warn">' + conflicts + (conflicts === 1 ? ' fietssessie gaat' : ' fietssessies gaan') + ' boven het plafond rond je beendag</span>' : '';
 
-  // Waarom deze week: onderbouwing van de engine, geen AI
+  // Waarom deze week: onderbouwing van de engine, geen AI. Als ankerglas,
+  // samen met de vorm die zondag volgt als je het plan afmaakt.
+  const fs = S.fullState || {};
+  const m = fs.enduranceMetrics || fs.metrics || {};
+  const tsb = off === 0 && typeof m.projectedWeekEndTSB === 'number' ? Math.round(m.projectedWeekEndTSB) : null;
+  const tsbBand = tsb == null ? '' : tsb >= 5 ? 'fris' : tsb >= -10 ? 'productief' : tsb >= -25 ? 'opbouw' : 'overbelast';
+  const tsbTxt = tsb == null ? null : (tsb > 0 ? '+' : tsb < 0 ? '−' : '') + Math.abs(tsb);
   const why = document.getElementById('wkWhy');
-  why.classList.toggle('hidden', !row);
-  if (row) {
-    let txt = _plEsc(row.rationale || '');
-    if (row.is_deload) txt += ' Herstelweek: minder volume en geen hoge intensiteit, zodat de opbouw van de vorige weken landt.';
-    else if (row.phase === 'taper' || row.phase === 'race_week') txt += ' Taper: het volume gaat omlaag, de intensiteit blijft.';
-    if (row.capped_by_hours) txt += ' Je urenbudget begrenst het weekdoel.';
-    why.innerHTML = '<div class="pf-label">Waarom deze week</div><p>' + txt + '</p><small>Onderbouwing van de planner, niet van de AI</small>';
+  why.classList.toggle('hidden', !row && tsb == null);
+  if (row || tsb != null) {
+    let txt = row ? _plEsc(row.rationale || '') : '';
+    if (row && row.is_deload) txt += ' Herstelweek: minder volume en geen hoge intensiteit, zodat de opbouw van de vorige weken landt.';
+    else if (row && (row.phase === 'taper' || row.phase === 'race_week')) txt += ' Taper: het volume gaat omlaag, de intensiteit blijft.';
+    if (row && row.capped_by_hours) txt += ' Je urenbudget begrenst het weekdoel.';
+    why.innerHTML = '<div class="pl-tile-h"><h2 class="pf-label">Waarom deze week</h2><small>planner, geen AI</small></div>' +
+      (txt ? '<p class="wk-why-t">' + txt + '</p>' : '') +
+      (tsb != null ? '<div class="wk-why-f"><span>' + PFTip.term('tsb', 'Vorm zondag', tsbTxt, tsbBand) + '</span><b>' + tsbTxt + '</b><small>' + tsbBand + ', als je het plan afmaakt</small></div>' : '');
   }
 
-  // Kerncijfers
-  const fs = S.fullState || {};
-  const tile = (lbl, val, unit, subTxt) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
-    (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + subTxt + '</span></div>';
-  const m = fs.enduranceMetrics || fs.metrics || {};
-  const tsb = off === 0 && typeof m.projectedWeekEndTSB === 'number' ? m.projectedWeekEndTSB : null;
-  const tsbBand = tsb == null ? '' : tsb >= 5 ? 'fris' : tsb >= -10 ? 'productief' : tsb >= -25 ? 'opbouw' : 'overbelast';
+  // Kerncijfers als legenda in de kop van Belasting per dag (G3): de kleur
+  // van het getal is de staaf. Week-TSS staat in de kop van de dagen.
   const zb = (fs.zoneBreakdown || []).find(z => z.week === dates[0]) || null;
   const sm = fs.strengthMetrics;
-  let strVal = '–', strUnit = '', strSub = off === 0 ? 'geen krachtdata' : 'alleen voor de lopende week';
+  const nl1 = v => String(Math.round(v / 100) / 10).replace('.', ',');
+  const k = (lbl, val, col, sub) => '<span class="vd-k"><span class="vd-k-l">' + lbl + '</span><b' + (col ? ' style="color:var(' + col + ')"' : '') + '>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>';
+  const kp = [k(PFTip.term('weekly_tss_target', 'Gedaan', Math.round(doneTSS), null), Math.round(doneTSS), '--accent2', 'van ' + Math.round(planTSS) + ' TSS gepland' + (endPlanned ? ' · ' + endDone + ' van ' + endPlanned + ' duursessies' : ''))];
   if (off === 0 && sm) {
-    strVal = String(Math.round((sm.weeklyLoad || 0) / 100) / 10).replace('.', ',');
-    strUnit = 't';
     const g = sm.muscleGroups || {};
-    const split = [['push', g.push], ['pull', g.pull], ['legs', g.lower_body]]
-      .filter(([, v]) => v && v.weeklyLoad > 0)
-      .map(([l, v]) => l + ' ' + String(Math.round(v.weeklyLoad / 100) / 10).replace('.', ','));
-    strSub = (split.length ? split.join(' · ') + ' · ' : '') + (sm.trend || 'stabiel') + ' tegen dezelfde dagen vorige weken';
+    const split = [['push', g.push], ['pull', g.pull], ['legs', g.lower_body]].filter(([, v]) => v && v.weeklyLoad > 0).map(([l, v]) => l + ' ' + nl1(v.weeklyLoad));
+    kp.push(k(PFTip.term('strength_trend', 'Kracht', nl1(sm.weeklyLoad || 0) + ' t', sm.trend || 'stabiel'), nl1(sm.weeklyLoad || 0), '--chart-cad', 't' + (split.length ? ' · ' + split.join(' · ') : '')));
   }
-  document.getElementById('wkKpis').innerHTML = [
-    tile(PFTip.term('weekly_tss_target', 'Duurbelasting'), Math.round(doneTSS), 'van ' + Math.round(planTSS) + ' TSS',
-      endPlanned ? endDone + ' van ' + endPlanned + ' duursessies gedaan' : 'geen duursessies gepland'),
-    tile(PFTip.term('tsb', 'Vorm zondag', tsb == null ? null : tsb, tsbBand), tsb == null ? '–' : (tsb > 0 ? '+' + tsb : String(tsb).replace('-', '−')), tsb == null ? '' : 'TSB',
-      tsb == null ? 'alleen voor de lopende week' : tsbBand + ', als je het plan afmaakt'),
-    row ? tile(PFTip.term('week_model', 'Verdeling'), PL_DIST[row.distribution_model] || row.distribution_model, '', 'doel van de planner voor deze week')
-        : tile(PFTip.term('week_model', 'Verdeling'), zb ? (WK_MODEL_LBL[zb.model] || 'Gemengd') : '–', '', zb ? 'zoals gereden' : 'geen duurtraining'),
-    tile(PFTip.term('strength_trend', 'Kracht'), strVal, strUnit, strSub),
-  ].join('');
+  document.getElementById('wkKpis').innerHTML = kp.join('');
+  document.getElementById('wkDaysSub').textContent = 'tik op een sessie voor details';
+  // Verdeling: doel van de planner, of zoals gereden als er geen plan is
+  const model = row ? (PL_DIST[row.distribution_model] || row.distribution_model) : zb ? (WK_MODEL_LBL[zb.model] || 'Gemengd') : null;
+  document.getElementById('wkIntSub').innerHTML = model ? PFTip.term('week_model', model) + (row ? ', doel' : ', gereden') : 'laag / midden / hoog';
 
   // De week
   document.getElementById('weekGrid').innerHTML = dates.map((date, i) => {
@@ -2180,7 +2346,7 @@ const NU_KOOKBOEK_URL = 'https://kookboek-robin-en-pieter.up.railway.app';
 const NU_PF_MEALS = ['breakfast', 'snack', 'lunch', 'bedtime'];
 const NU_DAY = ['zo','ma','di','wo','do','vr','za'];
 const NU_COL = { kcal: '--chart-speed', protein: '--z4', carbs: '--chart-cad', fat: '--chart-hr' };
-const _nu = { date: null, day: null, overview: null, recent: [], range: 14, sel: null, chartObs: null, sheet: null, searchSeq: 0, stateTimer: null };
+const _nu = { date: null, day: null, overview: null, why: '', recent: [], range: 14, sel: null, chartObs: null, sheet: null, searchSeq: 0, stateTimer: null };
 
 const nuNl = (v, dec = 0) => (v == null || !Number.isFinite(Number(v))) ? '–'
   : Number(v).toLocaleString('nl-NL', { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -2208,7 +2374,7 @@ async function renderNutritionTab() {
 
 async function nuLoadOverview() {
   try { _nu.overview = await api('/api/nutrition/overview'); }
-  catch (e) { console.error('[voeding] overview', e); document.getElementById('nuWhy').innerHTML = '<div class="pf-label">Laatste 7 dagen</div><p>Overzicht kon niet geladen worden.</p>'; return; }
+  catch (e) { console.error('[voeding] overview', e); _nu.why = 'Het overzicht van de laatste 7 dagen kon niet geladen worden.'; nuRenderTitle(); return; }
   const ser = _nu.overview.series;
   if (!_nu.sel || !ser.some(r => r.date === _nu.sel)) _nu.sel = ([...ser].reverse().find(r => r.kcal) || ser[ser.length - 1]).date;
   nuRenderWhy(); nuRenderScore(); nuRenderSel();
@@ -2229,7 +2395,7 @@ async function nuLoadOverview() {
 async function nuLoadDay() {
   const date = nuDateOf();
   try { _nu.day = await api('/api/food-log?date=' + date); }
-  catch (e) { console.error('[voeding] dag', e); document.getElementById('nuMeals').innerHTML = '<p class="pl-empty">De dag kon niet geladen worden: ' + _plEsc(e.message) + '</p>'; return; }
+  catch (e) { console.error('[voeding] dag', e); _nu.dayTitle = 'De dag kon niet geladen worden'; nuRenderTitle(); document.getElementById('nuMeals').innerHTML = '<p class="pl-empty">De dag kon niet geladen worden: ' + _plEsc(e.message) + '</p>'; return; }
   if (date !== nuDateOf()) return;
   nuRenderMeals(); nuRenderKpis(); nuRenderHead();
 }
@@ -2275,13 +2441,17 @@ function nuRenderHead() {
     const open = d.meals.slice(last + 1).find(m => m.key !== 'dinner' && !by(m.key).length);
     title = open ? open.label + ' nog open' + (dinnerPlanned ? ', diner staat klaar' : '') : 'Alles gelogd' + (dinnerPlanned ? ', diner staat klaar' : '');
   }
-  document.getElementById('nuTitle').textContent = title;
-  const list = ms => ms.map((m, i) => (i ? (i === ms.length - 1 ? ' en ' : ', ') : '') + (i ? m.label.toLowerCase() : m.label)).join('');
-  const kb = planned.some(m => by(m.key).some(e => e.status === 'gepland' && e.source === 'kookboek'));
-  const parts = [];
-  if (eaten.length) parts.push(list(eaten) + ' <b>gegeten</b>');
-  if (planned.length) parts.push((parts.length ? list(planned).toLowerCase() : list(planned)) + ' <b>gepland</b>' + (kb ? ' uit je kookboek' : ''));
-  document.getElementById('nuSub').innerHTML = parts.length ? parts.join(', ') : 'Zoek een product of kies er een uit Recent.';
+  _nu.dayTitle = title;
+  nuRenderTitle();
+}
+
+// Oordeelkop (G5): zwaar de stand van de dag, licht het 7-dagenoordeel uit de
+// engine (nutritionSummary). Geen AI; de maaltijden zelf staan in de dagkaart.
+function nuRenderTitle() {
+  const heavy = _nu.dayTitle || (_nu.day === null ? '' : 'Voeding');
+  if (!heavy) return;
+  const h = /[.!?]$/.test(heavy) ? heavy : heavy + '.';
+  document.getElementById('nuTitle').innerHTML = _plEsc(h) + (_nu.why ? ' <span class="pf-verdict__light">' + _plEsc(_nu.why) + '</span>' : '');
 }
 
 function nuRenderWhy() {
@@ -2292,23 +2462,18 @@ function nuRenderWhy() {
   else if (t && t.proteinG != null && s.avgKcal != null) {
     const dk = t.kcal - s.avgKcal;
     p = dk > 0 ? 'Per dag ' + nuNl(dk) + ' kcal onder je doel' : dk < 0 ? 'Per dag ' + nuNl(-dk) + ' kcal boven je doel' : 'Precies op je kcal-doel';
-    const short = [], over = [];
-    [['eiwit', s.avgProtein, t.proteinG], ['koolhydraten', s.avgCarbs, t.carbsG], ['vet', s.avgFat, t.fatG]].forEach(([n, a, g]) => {
-      if (a == null || g == null) return;
-      if (g - a >= 5) short.push(nuNl(g - a) + ' g ' + n); else if (a - g >= 5) over.push(nuNl(a - g) + ' g ' + n);
-    });
-    const j = arr => arr.length > 1 ? arr.slice(0, -1).join(', ') + ' en ' + arr[arr.length - 1] : arr[0];
-    const bits = [];
-    if (short.length) bits.push(j(short) + ' te weinig');
-    if (over.length) bits.push(j(over) + ' te veel');
-    p += bits.length ? ': ' + bits.join(', ') + '.' : ', macro\'s binnen 5 g van hun doel.';
+    // Kop houdt het kort: kcal plus eiwit (het macrodoel dat readiness weegt);
+    // koolhydraten en vet staan per dag in de dagtotalen.
+    const dp = t.proteinG - s.avgProtein;
+    p += s.avgProtein == null ? '.' : dp >= 5 ? ', ' + nuNl(dp) + ' g eiwit te weinig.' : dp <= -5 ? ', ' + nuNl(-dp) + ' g eiwit boven je doel.' : ', eiwit op doel.';
   } else {
     p = 'Gemiddeld ' + nuNl(s.avgKcal) + ' kcal en ' + nuNl(s.avgProtein) + ' g eiwit per dag' +
       (s.proteinPerKg != null ? ' (' + nuNl(s.proteinPerKg, 1) + ' g/kg)' : '') + '. ' +
       (!t ? 'Stel een kcal-doel in bij Doelen voor een oordeel.' : 'Zonder weging is er geen eiwitdoel.');
   }
-  document.getElementById('nuWhy').innerHTML = '<div class="pf-label">Laatste 7 dagen</div><p>' + _plEsc(p) + '</p><small>' + s.daysLogged +
-    ' van 7 dagen gelogd · berekend door de engine, niet door de AI</small>';
+  _nu.why = s.daysLogged ? 'Laatste 7 dagen: ' + p.charAt(0).toLowerCase() + p.slice(1) : p;
+  document.getElementById('nuLogged').textContent = s.daysLogged + ' van 7 dagen gelogd';
+  nuRenderTitle();
   const chips = [];
   if (t && t.feasible === false) chips.push('<span class="pf-chip pf-chip--warn">Eiwit en vet passen niet in je kcal-doel</span>');
   document.getElementById('nuChips').innerHTML = chips.join('');
@@ -2328,7 +2493,7 @@ function nuRenderKpis() {
       (target ? '<div class="nu-ticks"><span style="left:' + pct(target) + '%">doel</span></div>' : '<div class="nu-ticks"></div>');
     const sub = (p ? '+' + nuNl(p) + ' gepland' : 'niets gepland') + ' · ' +
       (target ? 'nog ' + nuNl(Math.max(0, target - e - p)) + ' ' + unit : 'geen doel ingesteld');
-    return '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + nuNl(e) + '<small>' + unit + '</small></div>' + meter + '<span class="pl-kpi-sub">' + sub + '</span></div>';
+    return '<div class="pf-inset nu-tot"><span class="nu-tot-l">' + lbl + '</span><b>' + nuNl(e) + '<small>' + unit + '</small></b>' + meter + '<span class="nu-tot-s">' + sub + '</span></div>';
   };
   document.getElementById('nuKpis').innerHTML =
     tile('Energie', 'kcal', 'kcal', t?.kcal) + tile('Eiwit', 'protein', 'g', t?.proteinG) +
@@ -2364,7 +2529,7 @@ function nuRenderMeals() {
       ? (items.some(e => e.source === 'kookboek' && e.status === 'gepland') ? '<span class="pf-chip pf-chip--sm pf-chip--info">gepland in kookboek</span>' : '') +
         '<a class="pf-btn-text nu-link" href="' + NU_KOOKBOEK_URL + '" target="_blank" rel="noopener">Openen in kookboek</a>'
       : '<button type="button" class="pf-btn-text" onclick="nuOpenAdd(\'' + m.key + '\', this)">Product toevoegen</button>';
-    return '<div class="nu-meal"><div class="nu-meal-h"><b>' + _plEsc(m.label) + '</b><span>' + (m.time || '') + '</span><span class="nu-meal-k">' + mk + '</span></div>' + rows + '<div class="nu-meal-a">' + acts + '</div></div>';
+    return '<div class="pf-inset nu-meal"><div class="nu-meal-h"><b>' + _plEsc(m.label) + '</b><span>' + (m.time || '') + '</span><span class="nu-meal-k">' + mk + '</span></div>' + rows + '<div class="nu-meal-a">' + acts + '</div></div>';
   }).join('');
 }
 
@@ -2684,7 +2849,7 @@ async function renderCoachTab() {
   try {
     _coData = await api('/api/coach');
   } catch (e) {
-    document.getElementById('coSub').textContent = 'Coachgegevens konden niet geladen worden.';
+    document.getElementById('coTitle').textContent = 'Coachgegevens konden niet geladen worden.';
     console.error('[coach]', e);
     return;
   }
@@ -2693,28 +2858,33 @@ async function renderCoachTab() {
   const dayNames = ['zo','ma','di','wo','do','vr','za'];
   document.getElementById('coDate').textContent = 'Coach · ' + dayNames[dow] + ' ' + _plDate(d.today, true);
 
-  // Chips alleen bij een waarschuwing
+  // Oordeelkop (G6): één zin uit de engine, geen AI. De weekprioriteit van de
+  // AI staat als eerste regel in het weekrapport, niet in de kop.
+  coRenderVerdict(d);
+
+  // Chips alleen bij een waarschuwing die de kop nog niet noemt
   const chips = [];
   const or = d.overreaching || {};
   if (or.level && or.level !== 'none') {
     const why = (or.flags || []).map(f => f.replace(/\s*\([^)]*\)\s*$/, '').replace(/-(\d)/g, '−$1')).join(' · ');
     chips.push('<span class="pf-chip pf-chip--warn"><span class="co-dot" aria-hidden="true"></span>Overreaching ' + _plEsc(CO_OR[or.level] || or.level) + (why ? ': ' + _plEsc(why) : '') + '</span>');
+    if (d.acwrStatus === 'spike') chips.push('<span class="pf-chip pf-chip--bad">ACWR boven de spikegrens</span>');
   }
-  if (d.acwrStatus === 'spike') chips.push('<span class="pf-chip pf-chip--bad">ACWR boven de spikegrens</span>');
   document.getElementById('coChips').innerHTML = chips.join('');
 
-  // Tegels: tegelijk de legenda van de grafiek
+  // Legenda in de kop van Belasting en vorm (geen losse KPI-rij): elk cijfer één keer
   const sw = col => '<i class="co-sw" style="background:var(' + col + ')"></i>';
-  const tile = (lbl, val, unit, sub) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
-    (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + sub + '</span></div>';
+  const term = (key, lbl, val) => window.PFTip ? PFTip.term(key, lbl, val) : lbl;
+  const k = (lbl, val, sub) => '<span class="vd-k"><span class="vd-k-l">' + lbl + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>';
   const opt = d.optimalTSB || { min: -10, max: 5 };
   const dist = d.distribution;
   document.getElementById('coKpis').innerHTML = [
-    tile(sw('--text') + 'Belasting deze week', d.load?.current?.tss ?? '–', 'TSS', 't/m ' + dayNames[dow] + ' · grijs zijn de vorige weken'),
-    tile(sw('--accent') + 'Vorm (TSB)', _coNum(d.tsb), '', '<i class="co-sw co-sw--band"></i>' + (d.optimalIsDefault ? 'standaardband ' : 'jouw optimum ') + _coNum(opt.min) + ' tot ' + (opt.max > 0 ? '+' : '') + _coNum(opt.max)),
-    tile('ACWR', _coNum(d.acwr, 2), '', (d.acwrStatus ? CO_ACWR[d.acwrStatus] + ' · ' : '') + 'optimaal 0,8–' + _coNum(d.acwrBand?.warn ?? 1.3, 1)),
-    tile('Verdeling, ' + (dist ? dist.weeks : 8) + ' weken', dist ? (CO_MODEL[dist.model] || dist.model) : '–', '',
-      dist ? 'laag ' + dist.lowPct + ' · midden ' + dist.midPct + ' · hoog ' + dist.highPct + ' %' : 'nog te weinig duurtraining'),
+    k(sw('--text') + 'Deze week', d.load?.current?.tss ?? '–', 'TSS t/m ' + dayNames[dow]),
+    k(sw('--accent') + term('tsb', 'Vorm', _coNum(d.tsb)), _coNum(d.tsb),
+      '<i class="co-sw co-sw--band"></i>' + (d.optimalIsDefault ? 'standaard ' : 'optimum ') + _coNum(opt.min) + ' tot ' + (opt.max > 0 ? '+' : '') + _coNum(opt.max)),
+    k(term('acwr', 'ACWR', _coNum(d.acwr, 2)), _coNum(d.acwr, 2), d.acwrStatus ? CO_ACWR[d.acwrStatus] : ''),
+    k('Verdeling ' + (dist ? dist.weeks : 8) + ' wk', dist ? (CO_MODEL[dist.model] || dist.model) : '–',
+      dist ? 'laag ' + dist.lowPct + ' · midden ' + dist.midPct + ' · hoog ' + dist.highPct + ' %' : 'te weinig duurtraining'),
   ].join('');
 
   // Rail: aanpassingen van de engine
@@ -2742,22 +2912,56 @@ async function renderCoachTab() {
     document.getElementById('coReport').innerHTML = '<p class="pl-empty">Geen Anthropic-sleutel ingesteld. De berekende cijfers hierboven werken wel.</p>';
   }
   loadCoachChat();
+  loadCoachMemory();
 }
 
-function _coRich(text) {
-  return _plEsc(text).replace(/\[\[(.+?)\]\]/g, '<span class="co-fact">$1</span>');
+// Oordeelkop (G6). Zwaar: het belangrijkste signaal van de engine (overreaching,
+// ACWR-spike, aanpassingen in je weekplan, anders je vorm ten opzichte van je
+// optimum). Licht: wat de zware zin nog niet zegt, zonder getallen; die staan
+// één keer in de legenda van Belasting en vorm.
+function coRenderVerdict(d) {
+  const or = d.overreaching || {};
+  const opt = d.optimalTSB || { min: -10, max: 5 };
+  const n = (d.adjustments || []).length;
+  const words = ['Geen', 'één', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven'];
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  let form = d.tsb == null ? null
+    : d.tsb < opt.min ? 'je bent vermoeider dan je optimum'
+    : d.tsb > opt.max ? 'je bent frisser dan je optimum'
+    : 'je vorm zit in je optimum';
+  let heavy;
+  if (or.level && or.level !== 'none') heavy = 'Je lichaam geeft signalen van overreaching';
+  else if (d.acwrStatus === 'spike') heavy = 'Je belasting stijgt sneller dan je gewend bent';
+  else if (n) heavy = 'De engine past ' + (words[n] || n) + (n === 1 ? ' sessie' : ' sessies') + ' van je week aan';
+  else if (form) { heavy = cap(form); form = null; }
+  else heavy = 'Nog te weinig training voor een oordeel';
+  const light = [];
+  if (form) light.push(form);
+  const rel = { laag: 'ligt onder', normaal: 'ligt in lijn met', verhoogd: 'ligt boven' }[d.acwrStatus];
+  if (rel && d.acwr) {
+    const t = window.PFTip ? PFTip.term('acwr', 'chronische niveau', _coNum(d.acwr, 2)) : 'chronische niveau';
+    light.push('je belasting ' + rel + ' je ' + t);
+  }
+  if (!n && !(or.level && or.level !== 'none') && d.acwrStatus !== 'spike') light.push('je weekplan blijft zoals het is');
+  const lt = light.length ? cap(light.slice(0, 2).join(', ')) + '.' : '';
+  document.getElementById('coTitle').innerHTML = _plEsc(heavy) + '.' + (lt ? ' <span class="pf-verdict__light">' + lt + '</span>' : '');
+}
+
+function _coRich(text, cls = 'co-fact') {
+  return _plEsc(text).replace(/\[\[(.+?)\]\]/g, '<span class="' + cls + '">$1</span>');
 }
 
 function renderCoachReport(report, ts, reason, stale) {
   const box = document.getElementById('coReport');
   const meta = document.getElementById('coReportMeta');
+  const prio = document.getElementById('coPrio');
   if (!report) {
-    document.getElementById('coTitle').textContent = 'Coach';
+    prio.textContent = '';
     box.innerHTML = _coGenerating || stale ? '<div class="co-gen"><span class="pf-skel" style="height:18px;width:70%"></span><span class="pf-skel" style="height:18px;width:90%"></span><span class="pf-skel" style="height:18px;width:60%"></span><span class="pl-note">De coach schrijft je weekrapport…</span></div>' : '';
     meta.textContent = '';
     return;
   }
-  document.getElementById('coTitle').textContent = report.prioriteit;
+  prio.innerHTML = _coRich(report.prioriteit || '');
   const when = ts ? new Date(ts) : null;
   const dayNames = ['zo','ma','di','wo','do','vr','za'];
   meta.textContent = stale ? 'wordt bijgewerkt…'
@@ -2799,18 +3003,29 @@ async function generateCoachReport(note) {
 // als onderwerp komt binnen via /coach?activiteit=ID ("Verdiep in Coach").
 // Een voorstel van de coach is al door de server gevalideerd tegen het
 // weekplan; de kaart toont alleen wat de server teruggeeft, nooit eigen cijfers.
+// Gesprekken (M6h): _coChat.conversation is het open gesprek (null = nieuw,
+// nog zonder berichten; de server maakt het aan bij het eerste bericht).
+// fresh houdt een leeg nieuw gesprek vast als de tab opnieuw opent.
 let _coTopicId = null;
-let _coChat = { messages: [], topic: null, starters: [], sending: false, hasApiKey: true };
+let _coChat = { messages: [], topic: null, starters: [], sending: false, hasApiKey: true, conversation: null, fresh: false, archive: null, archiveOpen: false };
 const CO_DAY = ['Zo','Ma','Di','Wo','Do','Vr','Za'];
 
 async function loadCoachChat() {
   try {
-    const q = _coTopicId ? '?activity=' + encodeURIComponent(_coTopicId) : '';
+    // Een nieuw onderwerp ("Verdiep in Coach") begint een eigen gesprek.
+    if (_coTopicId && _coChat.topic?.id !== _coTopicId) { _coChat.conversation = null; _coChat.fresh = true; }
+    const p = new URLSearchParams();
+    if (_coTopicId) p.set('activity', _coTopicId);
+    if (_coChat.conversation) p.set('conversation', _coChat.conversation.id);
+    else if (_coChat.fresh) p.set('new', '1');
+    const q = p.toString() ? '?' + p : '';
     const r = await api('/api/coach/chat' + q);
-    _coChat = { ..._coChat, messages: r.messages || [], topic: r.topic || null, starters: r.starters || [], hasApiKey: r.hasApiKey };
+    _coChat = { ..._coChat, conversation: r.conversation || null, messages: r.messages || [], topic: r.topic || null, starters: r.starters || [], hasApiKey: r.hasApiKey };
     if (_coTopicId && !r.topic) _coTopicId = null;
   } catch (e) {
     console.error('[coach chat]', e);
+    // Gesprek verdwenen (bijv. andere sessie): terug naar een nieuw gesprek.
+    if (_coChat.conversation) { _coChat.conversation = null; _coChat.fresh = true; _coChat.messages = []; }
   }
   renderCoachChat();
   const input = document.getElementById('coInput');
@@ -2823,6 +3038,67 @@ async function loadCoachChat() {
   }
 }
 
+function newCoachConversation() {
+  if (_coChat.sending) return;
+  _coChat = { ..._coChat, conversation: null, fresh: true, messages: [], error: null, archiveOpen: false };
+  _coTopicId = null;
+  _coChat.topic = null;
+  if (location.search) history.replaceState(null, '', location.pathname);
+  renderCoachChat();
+  loadCoachChat();
+  document.getElementById('coInput')?.focus();
+}
+
+async function openCoachConversation(id) {
+  if (_coChat.sending) return;
+  if (_coChat.conversation?.id === id) { _coChat.archiveOpen = false; renderCoachChat(); return; }
+  _coChat = { ..._coChat, conversation: { id }, fresh: false, messages: [], error: null, archiveOpen: false };
+  _coTopicId = null;
+  _coChat.topic = null;
+  if (location.search) history.replaceState(null, '', location.pathname);
+  renderCoachChat();
+  await loadCoachChat();
+  document.getElementById('coInput')?.focus();
+}
+
+async function toggleCoachArchive() {
+  _coChat.archiveOpen = !_coChat.archiveOpen;
+  renderCoachChat();
+  if (!_coChat.archiveOpen) return;
+  try {
+    const r = await api('/api/coach/conversations');
+    _coChat.archive = r.conversations || [];
+  } catch (e) {
+    _coChat.archive = { error: e.message };
+  }
+  renderCoachChat();
+  document.querySelector('#coArchive button')?.focus();
+}
+
+// Datum in het archief: vandaag, gisteren, weekdag binnen een week, anders 12 dec (met jaar als het een ander jaar is).
+function _coConvDate(ts) {
+  const d = new Date(ts), now = new Date();
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff === 0) return 'vandaag ' + d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  if (diff === 1) return 'gisteren';
+  if (diff > 1 && diff < 7) return d.toLocaleDateString('nl-NL', { weekday: 'long' });
+  return d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+}
+
+function _coArchiveHtml() {
+  const a = _coChat.archive;
+  if (a === null) return '<p class="pl-note">Gesprekken laden…</p>';
+  if (a.error) return '<p class="co-err" role="alert">' + _plEsc(a.error) + '</p>';
+  if (!a.length) return '<p class="pl-note">Nog geen eerdere gesprekken. Je gesprekken verschijnen hier zodra je iets aan de coach vraagt.</p>';
+  return '<ul class="co-arch-list">' + a.map(c => {
+    const cur = _coChat.conversation?.id === c.id;
+    return '<li><button type="button" class="co-arch-item"' + (cur ? ' aria-current="true"' : '') + ' onclick="openCoachConversation(' + c.id + ')">' +
+      '<span class="co-arch-t">' + _plEsc(c.title || 'Gesprek zonder titel') + '</span>' +
+      '<span class="co-arch-d">' + _plEsc(_coConvDate(c.last_active_at)) + '</span></button></li>';
+  }).join('') + '</ul>';
+}
+
 function clearCoachTopic() {
   _coTopicId = null;
   _coChat.topic = null;
@@ -2833,7 +3109,7 @@ function clearCoachTopic() {
 
 function _coParas(text) {
   return String(text || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
-    .map(p => '<p>' + _coRich(p).replace(/\n/g, '<br>') + '</p>').join('');
+    .map(p => '<p>' + _coRich(p, 'co-chat-num').replace(/\n/g, '<br>') + '</p>').join('');
 }
 
 function _coProposalHtml(m) {
@@ -2873,6 +3149,17 @@ function renderCoachChat() {
   if (!log) return;
   const c = _coChat;
 
+  const arch = document.getElementById('coArchive'), archBtn = document.getElementById('coArchiveBtn');
+  if (arch) {
+    arch.classList.toggle('hidden', !c.archiveOpen);
+    arch.innerHTML = c.archiveOpen ? _coArchiveHtml() : '';
+    archBtn.setAttribute('aria-expanded', c.archiveOpen ? 'true' : 'false');
+  }
+  const meta = document.getElementById('coConvMeta');
+  if (meta) meta.textContent = c.conversation?.started_at ? 'Gestart ' + _coConvDate(c.conversation.started_at) : (c.messages.length ? '' : 'Nieuw gesprek');
+  const newBtn = document.getElementById('coNewBtn');
+  if (newBtn) newBtn.disabled = c.sending;
+
   const ctx = document.getElementById('coCtx');
   if (c.topic) {
     ctx.classList.remove('hidden');
@@ -2900,7 +3187,10 @@ function renderCoachChat() {
       html += '<div class="co-msg me">' + q + _plEsc(m.content).replace(/\n/g, '<br>') + '</div>';
     } else {
       html += '<div class="co-msg co">' + _coParas(m.content) + '</div>';
+      html += _coDataNoteHtml(m);
       if (m.proposal) html += _coProposalHtml(m);
+      if (m.settings_proposal) html += _coSettingsProposalHtml(m);
+      html += _coMemNoteHtml(m);
     }
   }
   if (c.sending) html += '<div class="co-msg co co-typing" aria-label="De coach typt"><i></i><i></i><i></i></div>';
@@ -2952,13 +3242,24 @@ async function sendCoachMessage(ev, preset) {
     const r = await api('/api/coach/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: text, activityId: _coChat.topic?.id ?? null, quote,
+        message: text, conversationId: _coChat.conversation?.id ?? null, activityId: _coChat.topic?.id ?? null, quote,
         athlete: S.athlete ? { firstname: S.athlete.firstname } : null,
       }),
     });
     _coChat.messages = _coChat.messages.filter(m => m !== optimistic).concat(r.messages || []);
+    if (r.conversation) { _coChat.conversation = r.conversation; _coChat.fresh = false; _coChat.archive = null; }
+    const coachMsg = (r.messages || []).find(m => m.role === 'assistant');
+    if (coachMsg) rememberFromCoachMessage(coachMsg.id);
+    if (coachMsg?.data_log?.length) _coRefreshAfterData();
   } catch (e) {
     _coChat.messages = _coChat.messages.filter(m => m !== optimistic);
+    // Was er al iets vastgelegd, dan staat de bon toch in het gesprek.
+    if (Array.isArray(e.body?.messages) && e.body.messages.length) {
+      _coChat.messages = _coChat.messages.concat({ ...optimistic, id: 'tmp-' + Date.now() }, e.body.messages);
+      _coRefreshAfterData();
+    }
+    // Het bericht kan al in een (nieuw) gesprek staan: daar blijven bij opnieuw proberen.
+    if (e.body?.conversation) { _coChat.conversation = e.body.conversation; _coChat.fresh = false; _coChat.archive = null; }
     _coChat.error = e.message;
     if (!_coChat.quote) _coChat.quote = quote;
     if (!preset) input.value = text;
@@ -2967,6 +3268,578 @@ async function sendCoachMessage(ev, preset) {
     renderCoachChat();
     input.focus();
   }
+}
+
+// ── Gegevens uit het gesprek (M6j) ──────────────────────────────────────────
+// Metingen (gewicht, slaap, voedingsregel) legt de coach direct vast; onder het
+// antwoord staat een bon met Ongedaan maken. Instellingen en doelen komen als
+// kaart met Toepassen of Niet doen. Teksten en oude waarden maakt de server.
+// Andere tabs lezen S.data en de engine-staat: na een wijziging opnieuw laden.
+function _coRefreshAfterData() {
+  Promise.allSettled([loadUserData(), loadFullState()]);
+}
+
+function _coDataNoteHtml(m) {
+  const log = Array.isArray(m.data_log) ? m.data_log : [];
+  if (!log.length) return '';
+  const err = _coChat.dataErr && _coChat.dataErr.id === m.id
+    ? '<small class="co-err" role="alert">' + _plEsc(_coChat.dataErr.text) + '</small>' : '';
+  return log.map(e => {
+    const busy = _coChat.dataBusy === m.id + ':' + e.id;
+    const done = e.status === 'ongedaan';
+    const was = !done && e.was ? ' <small>(was ' + _plEsc(e.was) + ')</small>' : '';
+    const btn = done ? '' : '<button type="button" class="pf-btn-text"' + (busy ? ' disabled' : '') +
+      ' onclick="undoCoachData(' + m.id + ',\'' + e.id + '\')" aria-label="Ongedaan maken: ' + _plEsc(e.tekst) + '">' + (busy ? 'Bezig…' : 'Ongedaan maken') + '</button>';
+    return '<div class="co-mem-note co-data-note' + (done ? ' is-undone' : '') + '">' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      (done ? '<path d="M9 14l-4-4 4-4M5 10h9a5 5 0 0 1 0 10h-2"/>' : '<path d="M20 6L9 17l-5-5"/>') + '</svg>' +
+      '<span><b>' + (done ? 'Ongedaan gemaakt:' : 'Vastgelegd:') + '</b> ' + _plEsc(e.tekst) + was + '</span>' + btn + '</div>';
+  }).join('') + err;
+}
+
+async function undoCoachData(id, entry) {
+  if (_coChat.dataBusy) return;
+  _coChat.dataBusy = id + ':' + entry; _coChat.dataErr = null;
+  renderCoachChat();
+  try {
+    const r = await api('/api/coach/data/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry }) });
+    if (r.message) _coChat.messages = _coChat.messages.map(m => (m.id === id ? r.message : m));
+    _coRefreshAfterData();
+  } catch (e) {
+    _coChat.dataErr = { id, text: e.message };
+  } finally {
+    _coChat.dataBusy = null;
+  }
+  renderCoachChat();
+}
+
+function _coSettingsProposalHtml(m) {
+  const p = m.settings_proposal;
+  const n = p.wijzigingen.length;
+  const rows = p.wijzigingen.map(w =>
+    '<div class="co-adj co-adj--field"><span class="co-adj-f">' + _plEsc(w.label) + '</span><div>' + (w.oud == null ? '<span class="co-adj-new">Nog niet ingesteld</span>' : '<s>' + _plEsc(w.van) + '</s>') + '<br>' + _plEsc(w.naar) +
+    (w.reden ? '<small>' + _plEsc(w.reden) + '</small>' : '') + '</div></div>').join('');
+  const busy = _coChat.deciding === 's' + m.id;
+  const err = _coChat.propErr && _coChat.propErr.id === 's' + m.id
+    ? '<small class="co-err" role="alert">' + _plEsc(_coChat.propErr.text) + '</small>' : '';
+  let foot;
+  if (p.status === 'open') {
+    foot = '<div class="co-prop-acts">' +
+      '<button type="button" class="pf-btn-soft pf-btn-soft--primary"' + (busy ? ' disabled' : '') + ' onclick="decideCoachSettings(' + m.id + ',\'toepassen\')">' + (busy ? 'Bezig…' : 'Toepassen') + '</button>' +
+      '<button type="button" class="pf-btn-soft"' + (busy ? ' disabled' : '') + ' onclick="decideCoachSettings(' + m.id + ',\'afwijzen\')">Niet doen</button></div>' +
+      '<small>De engine rekent daarna met de nieuwe waarden. Je kunt het altijd terugzetten in Instellingen.</small>' + err;
+  } else if (p.status === 'toegepast') {
+    foot = '<div class="co-prop-acts"><span class="pf-chip pf-chip--sm pf-chip--ok">Toegepast</span>' +
+      '<button type="button" class="pf-btn-text"' + (busy ? ' disabled' : '') + ' onclick="decideCoachSettings(' + m.id + ',\'ongedaan\')">Ongedaan maken</button></div>' + err;
+  } else {
+    foot = '<span class="pf-chip pf-chip--sm">' + (p.status === 'teruggedraaid' ? 'Ongedaan gemaakt' : 'Niet gedaan') + '</span>';
+  }
+  return '<div class="co-prop' + (p.status !== 'open' ? ' is-closed' : '') + '">' +
+    '<div class="co-prop-h"><b>Voorstel voor je gegevens</b><span class="pf-chip pf-chip--sm pf-chip--info">' + n + (n === 1 ? ' wijziging' : ' wijzigingen') + '</span></div>' +
+    '<p class="co-prop-s">' + _plEsc(p.samenvatting) + '</p>' + rows + foot + '</div>';
+}
+
+async function decideCoachSettings(id, besluit) {
+  if (_coChat.deciding) return;
+  _coChat.deciding = 's' + id; _coChat.propErr = null;
+  renderCoachChat();
+  try {
+    const r = await api('/api/coach/settings-proposal/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ besluit }) });
+    if (r.message) _coChat.messages = _coChat.messages.map(m => (m.id === id ? r.message : m));
+    if (besluit !== 'afwijzen') _coRefreshAfterData();
+  } catch (e) {
+    _coChat.propErr = { id: 's' + id, text: e.message };
+  } finally {
+    _coChat.deciding = null;
+  }
+  renderCoachChat();
+}
+
+// ── Geheugen van de coach (M6i) ─────────────────────────────────────────────
+// Na elk coachantwoord vraagt de tab de server om te bepalen wat er te
+// onthouden valt (POST /api/coach/chat/:id/memory). Het antwoord wacht daar
+// niet op; de melding "Onthouden: …" verschijnt eronder zodra het klaar is.
+// De lijst in de rail is de volledige inhoud van het geheugen, aan te passen
+// en te verwijderen. Alleen woorden van de atleet, nooit engine-cijfers.
+let _coMem = { items: null, categories: ['blessure', 'voorkeur', 'afspraak', 'gevoel', 'doel'], editing: null, error: null, busy: null };
+const CO_MEM_LABEL = { blessure: 'Blessure', voorkeur: 'Voorkeur', afspraak: 'Afspraak', gevoel: 'Gevoel', doel: 'Doel' };
+
+async function loadCoachMemory() {
+  try {
+    const r = await api('/api/coach/memory');
+    _coMem.items = r.memory || [];
+    if (r.categories) _coMem.categories = r.categories;
+    _coMem.error = null;
+  } catch (e) {
+    _coMem.error = e.message;
+    if (!_coMem.items) _coMem.items = [];
+  }
+  renderCoachMemory();
+}
+
+async function rememberFromCoachMessage(id) {
+  try {
+    const r = await api('/api/coach/chat/' + id + '/memory', { method: 'POST' });
+    const m = _coChat.messages.find(x => x.id === id);
+    if (m) m.memory_notes = r.notes || [];
+    if (r.memory) { _coMem.items = r.memory; renderCoachMemory(); }
+    if (r.notes && r.notes.length) renderCoachChat();
+  } catch (e) {
+    console.warn('[coach geheugen]', e.message);
+  }
+}
+
+function _coMemNoteHtml(m) {
+  const notes = Array.isArray(m.memory_notes) ? m.memory_notes : [];
+  if (!notes.length) return '';
+  const add = notes.filter(n => n.op !== 'schrappen').map(n => n.fact);
+  const del = notes.filter(n => n.op === 'schrappen').map(n => n.fact);
+  const parts = [];
+  if (add.length) parts.push('<b>Onthouden:</b> ' + add.map(_plEsc).join('; '));
+  if (del.length) parts.push('<b>Vergeten:</b> ' + del.map(_plEsc).join('; '));
+  return '<div class="co-mem-note"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6c0 2.2 1.2 3.6 2.4 4.8.8.8 1.6 1.7 1.6 3.2h4c0-1.5.8-2.4 1.6-3.2C16.8 12.6 18 11.2 18 9a6 6 0 0 0-6-6zM10 21h4"/></svg>' +
+    '<span>' + parts.join(' · ') + '</span>' +
+    '<button type="button" class="pf-btn-text" onclick="focusCoachMemory()">Bekijk</button></div>';
+}
+
+function focusCoachMemory() {
+  const t = document.getElementById('coMemTile');
+  if (!t) return;
+  t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  t.querySelector('h2')?.setAttribute('tabindex', '-1');
+  t.querySelector('h2')?.focus({ preventScroll: true });
+}
+
+function renderCoachMemory() {
+  const box = document.getElementById('coMem');
+  if (!box) return;
+  const items = _coMem.items;
+  const count = document.getElementById('coMemCount');
+  if (count) count.textContent = items && items.length ? items.length + (items.length === 1 ? ' punt' : ' punten') : '';
+  if (items === null) { box.innerHTML = '<span class="pf-skel" style="height:40px"></span>'; return; }
+  let html = '';
+  if (!items.length) {
+    html = '<p class="pl-note">Nog niets. Vertel de coach over blessures, voorkeuren of afspraken en hij onthoudt ze voor volgende gesprekken. Je ziet altijd wat hij onthoudt en kunt het hier aanpassen.</p>';
+  } else {
+    html = '<ul class="co-mem-list">' + items.map(f => {
+      if (_coMem.editing === f.id) {
+        const opts = _coMem.categories.map(c => '<option value="' + c + '"' + (c === f.category ? ' selected' : '') + '>' + (CO_MEM_LABEL[c] || c) + '</option>').join('');
+        return '<li class="co-mem-item is-edit"><form onsubmit="saveCoachMemory(event,' + f.id + ')">' +
+          '<label class="sr-only" for="coMemFact' + f.id + '">Wat de coach onthoudt</label>' +
+          '<textarea id="coMemFact' + f.id + '" rows="2" maxlength="200">' + _plEsc(f.fact) + '</textarea>' +
+          '<div class="co-mem-edit-row"><label class="sr-only" for="coMemCat' + f.id + '">Soort</label><select id="coMemCat' + f.id + '">' + opts + '</select>' +
+          '<button type="submit" class="pf-btn-soft pf-btn-soft--primary"' + (_coMem.busy === f.id ? ' disabled' : '') + '>Opslaan</button>' +
+          '<button type="button" class="pf-btn-text" onclick="editCoachMemory(null)">Annuleren</button></div></form></li>';
+      }
+      return '<li class="co-mem-item"><span class="pf-chip pf-chip--sm">' + _plEsc(CO_MEM_LABEL[f.category] || f.category) + '</span>' +
+        '<p>' + _plEsc(f.fact) + '</p>' +
+        '<div class="co-mem-acts">' +
+        '<button type="button" class="pf-btn-text" onclick="editCoachMemory(' + f.id + ')" aria-label="Pas aan: ' + _plEsc(f.fact) + '">Aanpassen</button>' +
+        '<button type="button" class="pf-btn-text"' + (_coMem.busy === f.id ? ' disabled' : '') + ' onclick="deleteCoachMemory(' + f.id + ')" aria-label="Verwijder: ' + _plEsc(f.fact) + '">Verwijderen</button>' +
+        '</div></li>';
+    }).join('') + '</ul>';
+  }
+  if (_coMem.error) html += '<p class="co-err" role="alert">' + _plEsc(_coMem.error) + '</p>';
+  box.innerHTML = html;
+  if (currentTab === 'geheugen') renderMemoryPage();
+}
+
+function editCoachMemory(id) {
+  _coMem.editing = id; _coMem.error = null;
+  renderCoachMemory();
+  if (id != null) document.getElementById('coMemFact' + id)?.focus();
+}
+
+async function saveCoachMemory(ev, id) {
+  ev.preventDefault();
+  const fact = document.getElementById('coMemFact' + id).value;
+  const category = document.getElementById('coMemCat' + id).value;
+  _coMem.busy = id;
+  try {
+    const r = await api('/api/coach/memory/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fact, category }) });
+    _coMem.items = _coMem.items.map(f => (f.id === id ? r.fact : f));
+    _coMem.editing = null; _coMem.error = null;
+  } catch (e) {
+    _coMem.error = e.message;
+  } finally {
+    _coMem.busy = null;
+    renderCoachMemory();
+  }
+}
+
+async function deleteCoachMemory(id) {
+  _coMem.busy = id;
+  renderCoachMemory();
+  try {
+    await api('/api/coach/memory/' + id, { method: 'DELETE' });
+    _coMem.items = _coMem.items.filter(f => f.id !== id);
+    _coMem.error = null;
+  } catch (e) {
+    _coMem.error = e.message;
+  } finally {
+    _coMem.busy = null;
+    renderCoachMemory();
+  }
+}
+
+// ── Coach › Geheugen (M6m) ──────────────────────────────────────────────────
+// Subpagina met links de kaart (overzicht en filter) en rechts de volledige
+// lijst; het geselecteerde punt staat onder de kaart en is daar te bewerken:
+// tekst en soort, koppelingen (PUT /links, server toetst tegen vaste lijsten),
+// vervaldatum, vergeten. Deelt _coMem met de rail op de Coach-tab.
+const GH_KIND_LABEL = { oefening: 'Oefening', spiergroep: 'Spiergroep', sessietype: 'Sessietype', sport: 'Sport', weekdag: 'Weekdag', doel: 'Doel', gesprek: 'Gesprek', punt: 'Ander punt' };
+let _gh = { targets: null, sel: null, filter: null, editing: false, confirmDel: false, addKind: 'oefening', busy: false, error: null, loading: false };
+
+function openCoachMemoryPage() { showTab('geheugen'); window.scrollTo(0, 0); }
+
+function _ghDate(iso) {
+  if (!iso) return '';
+  const d = new Date(String(iso).length <= 10 ? iso + 'T12:00:00' : iso);
+  return isNaN(d) ? '' : d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }).replace('.', '');
+}
+function _ghTodayISO() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function _ghConvLabel(id) {
+  const hit = (_gh.targets?.gesprek || []).find(t => String(t.target) === String(id));
+  return hit ? hit.label : 'Gesprek ' + id;
+}
+function _ghItem(id) { return (_coMem.items || []).find(f => f.id === id) || null; }
+
+async function renderMemoryPage(reload) {
+  if (reload && !_gh.loading) {
+    _gh.loading = true;
+    const [, t] = await Promise.all([
+      loadCoachMemory(),
+      api('/api/coach/memory/targets').catch(e => { _gh.error = e.message; return null; }),
+    ]);
+    if (t && t.targets) _gh.targets = t.targets;
+    _gh.loading = false;
+  }
+  const items = _coMem.items;
+  if (!document.getElementById('ghTitle')) return;
+  if (items === null) return;
+  if (_gh.sel?.type === 'pt' && !_ghItem(_gh.sel.id)) _gh.sel = null;
+  _ghRenderHead(items);
+  _ghRenderMap(items);
+  _ghRenderDetail();
+  _ghRenderList(items);
+}
+
+function _ghRenderHead(items) {
+  const n = items.length;
+  const exp = items.filter(f => f.expired).length;
+  const linked = items.filter(f => (f.links || []).length).length;
+  const injuries = items.filter(f => f.category === 'blessure' && !f.expired).length;
+  let heavy, light;
+  if (!n) {
+    heavy = 'De coach onthoudt nog niets';
+    light = 'Vertel hem in het gesprek over blessures, voorkeuren of afspraken; hier zie en beheer je wat hij onthoudt.';
+  } else {
+    heavy = n + (n === 1 ? ' ding dat de coach onthoudt' : ' dingen die de coach onthoudt');
+    if (exp) light = exp === 1 ? 'Eén is verlopen en telt niet meer mee.' : exp + ' zijn verlopen en tellen niet meer mee.';
+    else if (injuries) light = injuries === 1 ? 'Eén blessurepunt, dat hij meeneemt bij elke sessie die eraan gekoppeld is.' : injuries + ' blessurepunten, die hij meeneemt bij de sessies die eraan gekoppeld zijn.';
+    else if (linked) light = linked + ' gekoppeld aan oefeningen, sessies of doelen.';
+    else light = 'Nog niets gekoppeld aan oefeningen of sessies.';
+  }
+  document.getElementById('ghTitle').innerHTML = _plEsc(heavy) + '. <span class="pf-verdict__light">' + _plEsc(light) + '</span>';
+  const chips = [];
+  if (exp) chips.push('<span class="pf-chip pf-chip--warn">' + exp + ' verlopen</span>');
+  const dated = items.filter(f => f.expires_at && !f.expired).length;
+  if (dated) chips.push('<span class="pf-chip">' + dated + ' met vervaldatum</span>');
+  if (n) chips.push('<span class="pf-chip">' + linked + ' van ' + n + ' gekoppeld</span>');
+  document.getElementById('ghChips').innerHTML = chips.join('');
+}
+
+// Welke kaartknopen horen bij de huidige selectie (voor oplichten en dimmen).
+function _ghFocus(items, lay) {
+  const sel = _gh.sel;
+  if (!sel) return null;
+  const on = new Set();
+  if (sel.type === 'cat') {
+    on.add('cat:' + sel.key);
+    items.filter(f => f.category === sel.key).forEach(f => on.add('pt:' + f.id));
+  } else if (sel.type === 'tg') {
+    on.add('tg:' + sel.key);
+    const t = lay.targets.find(x => x.key === sel.key);
+    (t ? t.ids : []).forEach(id => on.add('pt:' + id));
+  } else if (sel.type === 'pt') {
+    on.add('pt:' + sel.id);
+    for (const e of lay.edges) {
+      if (e.from === 'pt:' + sel.id) on.add(e.to);
+      if (e.to === 'pt:' + sel.id) on.add(e.from);
+    }
+  }
+  return on;
+}
+
+function _ghRenderMap(items) {
+  const svg = document.getElementById('ghMap');
+  const narrow = (svg.parentElement?.clientWidth || 800) < 560;
+  const lay = PFMemoryMap.layout(items, { size: narrow ? 'narrow' : 'wide', categories: _coMem.categories, catLabel: k => CO_MEM_LABEL[k] || k, convLabel: _ghConvLabel });
+  svg.setAttribute('viewBox', '0 0 ' + lay.W + ' ' + lay.H);
+  svg.classList.toggle('is-narrow', narrow);
+  const pos = new Map();
+  lay.cats.forEach(c => pos.set('cat:' + c.key, c));
+  lay.points.forEach(p => pos.set('pt:' + p.id, p));
+  lay.targets.forEach(t => pos.set('tg:' + t.key, t));
+  const on = _ghFocus(items, lay);
+  const st = id => on ? (on.has(id) ? ' is-on' : ' is-dim') : '';
+  let edges = '', nodes = '';
+  for (const e of lay.edges) {
+    const a = pos.get(e.from), b = pos.get(e.to);
+    if (!a || !b) continue;
+    const hot = on && on.has(e.from) && on.has(e.to) && (_gh.sel.type !== 'pt' || e.from === 'pt:' + _gh.sel.id || e.to === 'pt:' + _gh.sel.id || e.type === 'cat');
+    const cls = 'gh-e gh-e--' + e.type + (on ? (hot ? ' is-on' : ' is-dim') : '');
+    if (e.type === 'punt') {
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - 30;
+      edges += '<path class="' + cls + '" d="M' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) + ' Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + b.x.toFixed(1) + ' ' + b.y.toFixed(1) + '"/>';
+    } else {
+      edges += '<line class="' + cls + '" x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '"/>';
+    }
+  }
+  for (const t of lay.targets) {
+    const id = 'tg:' + t.key;
+    const kind = GH_KIND_LABEL[t.kind] || t.kind;
+    nodes += '<g class="gh-n gh-n-tg gh-n-tg--' + (t.kind === 'gesprek' ? 'conv' : 'link') + st(id) + '" tabindex="0" role="button" data-sel="' + _plEsc(id) + '" aria-pressed="' + (_gh.sel?.type === 'tg' && _gh.sel.key === t.key) + '" aria-label="' + _plEsc(kind + ': ' + t.label + ', ' + t.count + (t.count === 1 ? ' punt' : ' punten')) + '">' +
+      '<title>' + _plEsc(kind + ': ' + t.label) + '</title>' +
+      '<rect x="' + (t.x - t.w / 2).toFixed(1) + '" y="' + (t.y - 13).toFixed(1) + '" width="' + t.w + '" height="26" rx="13"/>' +
+      '<text x="' + t.x.toFixed(1) + '" y="' + (t.y + 4).toFixed(1) + '" text-anchor="middle">' + _plEsc(t.short) + '</text></g>';
+  }
+  for (const c of lay.cats) {
+    const id = 'cat:' + c.key;
+    nodes += '<g class="gh-n gh-n-cat' + (c.count ? '' : ' is-empty') + st(id) + '" tabindex="0" role="button" data-sel="' + id + '" aria-pressed="' + (_gh.sel?.type === 'cat' && _gh.sel.key === c.key) + '" aria-label="' + _plEsc(c.label + ', ' + c.count + (c.count === 1 ? ' punt' : ' punten') + '; filter de lijst') + '">' +
+      '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="33"/>' +
+      '<text x="' + c.x.toFixed(1) + '" y="' + (c.y - 1).toFixed(1) + '" text-anchor="middle">' + _plEsc(c.label) + '</text>' +
+      '<text class="gh-n-cnt" x="' + c.x.toFixed(1) + '" y="' + (c.y + 13).toFixed(1) + '" text-anchor="middle">' + c.count + '</text></g>';
+  }
+  for (const p of lay.points) {
+    const id = 'pt:' + p.id;
+    const f = _ghItem(p.id);
+    nodes += '<g class="gh-n gh-n-pt' + (p.expired ? ' is-exp' : '') + st(id) + '" tabindex="0" role="button" data-sel="' + id + '" aria-pressed="' + (_gh.sel?.type === 'pt' && _gh.sel.id === p.id) + '" aria-label="' + _plEsc((f?.fact || '') + (p.expired ? ' (verlopen)' : '')) + '">' +
+      '<title>' + _plEsc((f?.fact || '') + (p.expired ? ' (verlopen)' : '')) + '</title>' +
+      '<circle class="gh-hit" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="14"/>' +
+      '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (_gh.sel?.type === 'pt' && _gh.sel.id === p.id ? 9 : 7) + '"/></g>';
+  }
+  svg.innerHTML = '<g class="gh-edges">' + edges + '</g>' + nodes;
+  const note = document.getElementById('ghMapNote');
+  note.textContent = lay.hidden ? 'Nog ' + lay.hidden + (lay.hidden === 1 ? ' koppeling staat' : ' koppelingen staan') + ' niet op de kaart om hem leesbaar te houden; je ziet ze bij het punt zelf.' : '';
+  note.classList.toggle('hidden', !lay.hidden);
+  if (!svg._ghBound) {
+    svg._ghBound = true;
+    new ResizeObserver(() => {
+      const n = (svg.parentElement?.clientWidth || 800) < 560;
+      if (n !== svg.classList.contains('is-narrow') && currentTab === 'geheugen') _ghRenderMap(_coMem.items || []);
+    }).observe(svg.parentElement);
+    const pick = el => {
+      const g = el.closest('[data-sel]');
+      if (!g) return;
+      const v = g.getAttribute('data-sel');
+      const kind = v.slice(0, v.indexOf(':')), key = v.slice(v.indexOf(':') + 1);
+      ghSelect(kind === 'pt' ? { type: 'pt', id: Number(key) } : { type: kind, key }, { focusMap: v });
+    };
+    svg.addEventListener('click', e => pick(e.target));
+    svg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e.target); } });
+  }
+}
+
+// Selecteren: categorie of koppeling filtert de lijst; een punt opent het in het detail.
+// Nogmaals klikken op hetzelfde heft de selectie op.
+function ghSelect(sel, opts = {}) {
+  const same = _gh.sel && sel && _gh.sel.type === sel.type && (sel.type === 'pt' ? _gh.sel.id === sel.id : _gh.sel.key === sel.key);
+  if (same && !opts.keep) sel = null;
+  _gh.sel = sel;
+  _gh.editing = false; _gh.confirmDel = false; _gh.error = null;
+  if (!sel) _gh.filter = null;
+  else if (sel.type !== 'pt') _gh.filter = sel;
+  renderMemoryPage();
+  if (opts.focusMap) document.querySelector('#ghMap [data-sel="' + CSS.escape(opts.focusMap) + '"]')?.focus();
+  if (opts.toDetail) {
+    const d = document.getElementById('ghDetail');
+    if (d && window.innerWidth < 1060) d.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    d?.focus({ preventScroll: true });
+  }
+}
+
+function _ghRenderDetail() {
+  const box = document.getElementById('ghDetail');
+  const f = _gh.sel?.type === 'pt' ? _ghItem(_gh.sel.id) : null;
+  if (!f) {
+    const n = (_coMem.items || []).length;
+    box.innerHTML = '<div class="pl-tile-h"><h2 class="pf-label" id="ghDetailH">Geselecteerd punt</h2></div>' +
+      '<p class="pl-note">' + (n ? 'Kies een punt in de kaart of de lijst om het te bewerken, te koppelen of een vervaldatum te geven.' : 'Zodra de coach iets onthoudt uit een gesprek, verschijnt het hier.') + '</p>';
+    return;
+  }
+  const cat = CO_MEM_LABEL[f.category] || f.category;
+  let html = '<div class="pl-tile-h"><h2 class="pf-label" id="ghDetailH">Geselecteerd punt · ' + _plEsc(cat) + '</h2>' +
+    (f.expired ? '<span class="pf-chip pf-chip--warn pf-chip--sm">Verlopen</span>' : '') + '</div>';
+  html += '<div class="gh-det">';
+  // Linkerkolom: tekst, bron, bewerken en vergeten
+  html += '<div class="gh-det-main">';
+  if (_gh.editing) {
+    const opts = _coMem.categories.map(c => '<option value="' + c + '"' + (c === f.category ? ' selected' : '') + '>' + _plEsc(CO_MEM_LABEL[c] || c) + '</option>').join('');
+    html += '<form class="gh-edit" onsubmit="ghSaveFact(event,' + f.id + ')">' +
+      '<label class="gh-lbl" for="ghFact">Wat de coach onthoudt</label>' +
+      '<textarea id="ghFact" rows="3" maxlength="200">' + _plEsc(f.fact) + '</textarea>' +
+      '<div class="gh-row"><label class="gh-lbl" for="ghCat">Soort</label><select id="ghCat">' + opts + '</select></div>' +
+      '<div class="gh-row"><button type="submit" class="pf-btn-soft pf-btn-soft--primary"' + (_gh.busy ? ' disabled' : '') + '>Opslaan</button>' +
+      '<button type="button" class="pf-btn-text" onclick="ghEdit(false)">Annuleren</button></div></form>';
+  } else {
+    html += '<p class="gh-fact' + (f.expired ? ' is-exp' : '') + '">' + _plEsc(f.fact) + '</p>';
+    const src = f.source_conversation_id != null ? ' uit <b>' + _plEsc(_ghConvLabel(f.source_conversation_id)) + '</b>' : '';
+    const upd = f.updated_at && _ghDate(f.updated_at) !== _ghDate(f.created_at) ? ' Bijgewerkt op ' + _ghDate(f.updated_at) + '.' : '';
+    html += '<p class="gh-meta">Onthouden op ' + _ghDate(f.created_at) + src + '.' + upd + '</p>';
+    html += '<div class="gh-row">';
+    html += '<button type="button" class="pf-btn-soft" onclick="ghEdit(true)">Bewerken</button>';
+    html += _gh.confirmDel
+      ? '<span class="gh-confirm" role="group" aria-label="Bevestig vergeten"><span>Echt vergeten? Dit kan niet terug.</span><button type="button" class="pf-btn-soft gh-btn-bad"' + (_gh.busy ? ' disabled' : '') + ' onclick="ghForget(' + f.id + ')">Ja, vergeten</button><button type="button" class="pf-btn-text" onclick="ghConfirmForget(false)">Nee</button></span>'
+      : '<button type="button" class="pf-btn-soft" onclick="ghConfirmForget(true)">Vergeten</button>';
+    html += '</div>';
+  }
+  html += '</div>';
+
+  // Rechterkolom: vervaldatum en koppelingen
+  html += '<div class="gh-det-side">';
+  html += '<h3 class="gh-h3">Vervaldatum</h3>';
+  let expTxt;
+  if (!f.expires_at) expTxt = 'Blijft staan tot je het zelf vergeet.';
+  else if (f.expired) expTxt = 'Verlopen op ' + _ghDate(f.expires_at) + '. De coach gebruikt dit punt niet meer; wis de datum of zet een nieuwe om het terug te halen.';
+  else expTxt = 'Geldt tot en met ' + _ghDate(f.expires_at) + ', daarna laat de coach het los.';
+  html += '<p class="gh-meta">' + expTxt + '</p>';
+  html += '<form class="gh-row" onsubmit="ghSaveExpiry(event,' + f.id + ')"><label class="sr-only" for="ghExp">Vervaldatum</label>' +
+    '<input type="date" id="ghExp" min="' + _ghTodayISO() + '" value="' + _plEsc(f.expired ? '' : (f.expires_at || '')) + '">' +
+    '<button type="submit" class="pf-btn-soft"' + (_gh.busy ? ' disabled' : '') + '>Zet datum</button>' +
+    (f.expires_at ? '<button type="button" class="pf-btn-text" onclick="ghClearExpiry(' + f.id + ')">Wissen</button>' : '') + '</form>';
+
+  html += '<h3 class="gh-h3">Koppelingen</h3>';
+  const links = f.links || [];
+  if (links.length) {
+    html += '<ul class="gh-links">' + links.map((l, i) => {
+      const label = l.label || (l.kind === 'punt' ? (_ghItem(Number(l.target))?.fact || 'punt ' + l.target) : l.target);
+      return '<li><span class="gh-link-k">' + _plEsc(GH_KIND_LABEL[l.kind] || l.kind) + '</span><span class="gh-link-l">' + _plEsc(label) + '</span>' +
+        '<button type="button" class="gh-x" onclick="ghRemoveLink(' + f.id + ',' + i + ')" aria-label="Koppeling weghalen: ' + _plEsc(label) + '"' + (_gh.busy ? ' disabled' : '') + '><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>';
+    }).join('') + '</ul>';
+  } else {
+    html += '<p class="gh-meta">Nog nergens aan gekoppeld. Een koppeling zorgt dat de coach dit punt naar voren haalt bij die oefening, sessie, dag of dat doel.</p>';
+  }
+  if (_gh.targets) {
+    const kinds = Object.keys(GH_KIND_LABEL).filter(k => (_gh.targets[k] || []).length);
+    if (!kinds.includes(_gh.addKind)) _gh.addKind = kinds[0] || 'oefening';
+    const have = new Set(links.map(l => l.kind + '|' + l.target));
+    const opts = (_gh.targets[_gh.addKind] || []).filter(t => !have.has(_gh.addKind + '|' + t.target) && !(_gh.addKind === 'punt' && String(t.target) === String(f.id)))
+      .slice().sort((a, b) => String(a.label).localeCompare(String(b.label), 'nl'));
+    html += '<form class="gh-row gh-add" onsubmit="ghAddLink(event,' + f.id + ')">' +
+      '<label class="sr-only" for="ghAddKind">Soort koppeling</label><select id="ghAddKind" onchange="_gh.addKind=this.value;_ghRenderDetail()">' +
+      kinds.map(k => '<option value="' + k + '"' + (k === _gh.addKind ? ' selected' : '') + '>' + GH_KIND_LABEL[k] + '</option>').join('') + '</select>' +
+      '<label class="sr-only" for="ghAddTarget">Koppelen aan</label><select id="ghAddTarget"' + (opts.length ? '' : ' disabled') + '>' +
+      (opts.length ? opts.map(t => '<option value="' + _plEsc(t.target) + '">' + _plEsc(String(t.label).length > 60 ? String(t.label).slice(0, 59) + '…' : t.label) + '</option>').join('') : '<option>Niets meer te koppelen</option>') + '</select>' +
+      '<button type="submit" class="pf-btn-soft"' + (opts.length && !_gh.busy && links.length < 12 ? '' : ' disabled') + '>Koppel</button></form>';
+    if (links.length >= 12) html += '<p class="gh-meta">Maximaal 12 koppelingen per punt.</p>';
+  }
+  html += '</div></div>';
+  if (_gh.error) html += '<p class="co-err" role="alert">' + _plEsc(_gh.error) + '</p>';
+  box.innerHTML = html;
+}
+
+function _ghRenderList(items) {
+  const box = document.getElementById('ghList');
+  document.getElementById('ghListCount').textContent = items.length ? items.length + (items.length === 1 ? ' punt' : ' punten') : '';
+  const flt = _gh.filter;
+  let shown = items;
+  let fltLabel = '';
+  if (flt?.type === 'cat') { shown = items.filter(f => f.category === flt.key); fltLabel = CO_MEM_LABEL[flt.key] || flt.key; }
+  if (flt?.type === 'tg') {
+    const [kind, target] = [flt.key.slice(0, flt.key.indexOf('|')), flt.key.slice(flt.key.indexOf('|') + 1)];
+    shown = items.filter(f => (f.links || []).some(l => l.kind === kind && String(l.target) === target) || (kind === 'gesprek' && String(f.source_conversation_id) === target));
+    const lbl = (_gh.targets?.[kind] || []).find(t => String(t.target) === target)?.label || (kind === 'gesprek' ? _ghConvLabel(target) : target);
+    fltLabel = (GH_KIND_LABEL[kind] || kind) + ': ' + lbl;
+  }
+  document.getElementById('ghFilter').innerHTML = flt
+    ? '<div class="gh-filter"><span>Gefilterd op <b>' + _plEsc(fltLabel) + '</b></span><button type="button" class="pf-btn-text" onclick="ghSelect(null)">Toon alles</button></div>' : '';
+  if (!items.length) {
+    box.innerHTML = '<p class="pl-note">Nog niets. Vertel de coach over blessures, voorkeuren of afspraken en hij onthoudt ze voor volgende gesprekken.</p>';
+    return;
+  }
+  const groups = _coMem.categories.map(c => ({ c, rows: shown.filter(f => f.category === c) })).filter(g => g.rows.length);
+  box.innerHTML = groups.map(g => {
+    const isCat = _gh.sel?.type === 'cat' && _gh.sel.key === g.c;
+    return '<div class="gh-grp' + (isCat ? ' is-on' : '') + '"><div class="gh-grp-h"><h3>' + _plEsc(CO_MEM_LABEL[g.c] || g.c) + '</h3><span>' + g.rows.length + '</span></div><ul>' +
+      g.rows.map(f => {
+        const on = _gh.sel?.type === 'pt' && _gh.sel.id === f.id;
+        const meta = [];
+        if (f.expired) meta.push('<span class="pf-chip pf-chip--warn pf-chip--sm">Verlopen</span>');
+        else if (f.expires_at) meta.push('<span>tot ' + _ghDate(f.expires_at) + '</span>');
+        if ((f.links || []).length) meta.push('<span>' + f.links.length + (f.links.length === 1 ? ' koppeling' : ' koppelingen') + '</span>');
+        return '<li><button type="button" class="gh-item' + (on ? ' is-on' : '') + (f.expired ? ' is-exp' : '') + '" aria-pressed="' + on + '" onclick="ghSelect({type:\'pt\',id:' + f.id + '},{keep:true,toDetail:true})">' +
+          '<span class="gh-item-t">' + _plEsc(f.fact) + '</span>' +
+          '<span class="gh-item-m"><span>' + _ghDate(f.updated_at || f.created_at) + '</span>' + meta.join('') + '</span></button></li>';
+      }).join('') + '</ul></div>';
+  }).join('') || '<p class="pl-note">Geen punten bij dit filter.</p>';
+}
+
+function ghEdit(on) { _gh.editing = !!on; _gh.error = null; _ghRenderDetail(); if (on) document.getElementById('ghFact')?.focus(); }
+function ghConfirmForget(on) { _gh.confirmDel = !!on; _ghRenderDetail(); }
+
+function _ghReplace(row) {
+  if (!row) return;
+  _coMem.items = _coMem.items.map(f => (f.id === row.id ? { ...f, ...row, links: row.links || f.links, expired: !!(row.expires_at && row.expires_at < _ghTodayISO()) } : f));
+}
+
+async function _ghRun(fn) {
+  _gh.busy = true; _gh.error = null; _ghRenderDetail();
+  try { await fn(); } catch (e) { _gh.error = e.message; }
+  _gh.busy = false;
+  renderCoachMemory();
+}
+
+function ghSaveFact(ev, id) {
+  ev.preventDefault();
+  const fact = document.getElementById('ghFact').value, category = document.getElementById('ghCat').value;
+  return _ghRun(async () => {
+    const r = await api('/api/coach/memory/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fact, category }) });
+    _ghReplace(r.fact); _gh.editing = false;
+  });
+}
+
+function _ghPatchExpiry(id, value) {
+  return _ghRun(async () => {
+    const r = await api('/api/coach/memory/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expires_at: value }) });
+    _ghReplace(r.fact);
+  });
+}
+function ghSaveExpiry(ev, id) {
+  ev.preventDefault();
+  const v = document.getElementById('ghExp').value;
+  if (!v) { _gh.error = 'Kies eerst een datum, of gebruik Wissen.'; _ghRenderDetail(); return; }
+  return _ghPatchExpiry(id, v);
+}
+function ghClearExpiry(id) { return _ghPatchExpiry(id, null); }
+
+function _ghPutLinks(id, links) {
+  return _ghRun(async () => {
+    const r = await api('/api/coach/memory/' + id + '/links', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ links: links.map(l => ({ kind: l.kind, target: l.target })) }) });
+    _coMem.items = _coMem.items.map(f => (f.id === id ? { ...f, links: r.links || [] } : f));
+  });
+}
+function ghAddLink(ev, id) {
+  ev.preventDefault();
+  const f = _ghItem(id);
+  const target = document.getElementById('ghAddTarget').value;
+  if (!f || !target) return;
+  return _ghPutLinks(id, [...(f.links || []), { kind: _gh.addKind, target }]);
+}
+function ghRemoveLink(id, i) {
+  const f = _ghItem(id);
+  if (!f) return;
+  return _ghPutLinks(id, (f.links || []).filter((_, j) => j !== i));
+}
+
+function ghForget(id) {
+  return _ghRun(async () => {
+    await api('/api/coach/memory/' + id, { method: 'DELETE' });
+    // Koppelingen van andere punten naar dit punt verdwijnen in de database mee (ON DELETE CASCADE).
+    _coMem.items = _coMem.items.filter(f => f.id !== id).map(f => ({ ...f, links: (f.links || []).filter(l => !(l.kind === 'punt' && Number(l.target) === id)) }));
+    _gh.sel = null; _gh.confirmDel = false;
+    if (_gh.targets?.punt) _gh.targets.punt = _gh.targets.punt.filter(t => Number(t.target) !== id);
+  });
 }
 
 // "Reageer op coach" (pf-quote.js): geselecteerde tekst gaat als citaat mee
@@ -3095,11 +3968,13 @@ const TAB_INSIGHTS = {
 
 const TAB_SLUGS = {
   overview: '', week: 'week', activiteiten: 'activiteiten', nutrition: 'voeding',
-  analyse: 'coach', planning: 'doelen', voortgang: 'voortgang', instellingen: 'instellingen'
+  analyse: 'coach', planning: 'doelen', voortgang: 'voortgang', instellingen: 'instellingen',
+  geheugen: 'coach/geheugen'
 };
 const TAB_TITLES = {
   overview: 'Vandaag', week: 'Week', activiteiten: 'Activiteiten', nutrition: 'Voeding',
-  analyse: 'Coach', planning: 'Doelen', voortgang: 'Voortgang', instellingen: 'Instellingen'
+  analyse: 'Coach', planning: 'Doelen', voortgang: 'Voortgang', instellingen: 'Instellingen',
+  geheugen: 'Coachgeheugen'
 };
 const SLUG_TABS = { ...Object.fromEntries(Object.entries(TAB_SLUGS).map(([k, v]) => [v, k])), trends: 'voortgang' }; // oude /trends-links blijven werken
 function tabPath(name) { return '/' + (TAB_SLUGS[name] || ''); }
@@ -3116,7 +3991,7 @@ function showTab(name, btn) {
   document.querySelectorAll('.nav-item, .nav-item-small, .nav-sm, .bn-item').forEach(el=>el.classList.remove('active'));
   document.getElementById('tab-'+name).classList.remove('hidden');
   // Sync actief-status op tabnaam zodat sidebar EN bottom-nav correct oplichten
-  document.querySelectorAll('[data-tab="'+name+'"]').forEach(el=>el.classList.add('active'));
+  document.querySelectorAll('[data-tab="'+(name === 'geheugen' ? 'analyse' : name)+'"]').forEach(el=>el.classList.add('active'));
   currentTab = name;
   const _p = tabPath(name);
   if (!_suppressUrlPush && location.pathname !== _p) history.pushState(null, '', _p);
@@ -3127,6 +4002,7 @@ function showTab(name, btn) {
   if (name === 'planning') renderPlanningTab();
   if (name === 'analyse') renderCoachTab();
   if (name === 'nutrition') renderNutritionTab();
+  if (name === 'geheugen') renderMemoryPage(true);
   if (name !== 'analyse') {
     _coachReturnContext = null;
     _coTopicId = null;
@@ -3657,10 +4533,10 @@ function renderActivityFeed() {
   el.innerHTML = html;
 }
 
-// Kop en kerncijfers: laatste zeven dagen. Belasting is duurbelasting uit de engine
-// (enduranceMetrics.weeklyLoad, dezelfde reeks als ACWR en TSB), zonder kracht.
-// Uitleg-tooltip (U12): term uit glossary.js, de waarde komt uit engine.js
-const _acTerm = (key, lbl, val) => '<button type="button" class="pf-term" data-term="' + key + '" data-term-value="' + val + '" aria-expanded="false">' + lbl + '</button> ' + val;
+// Oordeelkop en legenda (G4): laatste zeven dagen. Belasting is duurbelasting uit de
+// engine (enduranceMetrics.weeklyLoad, dezelfde reeks als ACWR en TSB), zonder kracht.
+// Geen AI: zwaar = aantal sessies, licht = ACWR-band. De uren per sport staan als
+// legenda in de kop van Volume per week, elk cijfer één keer.
 function renderActKpis() {
   const cut = _last7Cut();
   const acts = (S.recentActs || []).filter(a => new Date(a.start_date).getTime() >= cut);
@@ -3668,35 +4544,31 @@ function renderActKpis() {
   const em = S.fullState?.enduranceMetrics || S.fullState?.metrics || null;
   const rides = acts.filter(_acIsRide), runs = acts.filter(_acIsRun);
   const sum = (arr, f) => arr.reduce((t, x) => t + (f(x) || 0), 0);
-  const n = acts.length + gym.length;
+  const n = rides.length + runs.length + gym.length + acts.filter(a => !_acIsRide(a) && !_acIsRun(a)).length;
   const words = ['Geen', 'Eén', 'Twee', 'Drie', 'Vier', 'Vijf', 'Zes', 'Zeven', 'Acht', 'Negen', 'Tien'];
   const dayNames = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
   const now = new Date();
   const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerHTML = v; };
   setTxt('acDate', 'Activiteiten · ' + dayNames[now.getDay()] + ' ' + now.getDate() + ' ' + PL_MON[now.getMonth()] + ' ' + now.getFullYear());
-  setTxt('acTitle', (words[n] || n) + (n === 1 ? ' sessie' : ' sessies') + ' in zeven dagen');
-  let sub = 'Strava en Hevy samen, de laatste zeven dagen.';
+  const heavy = (words[n] || n) + (n === 1 ? ' sessie' : ' sessies') + ' in zeven dagen.';
+  let light = 'Strava en Hevy samen.';
   if (em && em.acwr) {
-    sub = em.acwr > 1.3 ? 'Je belasting ligt <b>boven je chronische niveau</b>.'
-      : em.acwr < 0.8 ? 'Je belasting ligt <b>onder je chronische niveau</b>.'
-      : 'Je belasting ligt <b>in lijn met je chronische niveau</b>.';
+    const term = window.PFTip ? PFTip.term('acwr', 'ACWR ' + _acNl(em.acwr, 2), _acNl(em.acwr, 2)) : 'ACWR ' + _acNl(em.acwr, 2);
+    light = (em.acwr > 1.3 ? 'Je belasting ligt boven je chronische niveau'
+      : em.acwr < 0.8 ? 'Je belasting ligt onder je chronische niveau'
+      : 'Je belasting ligt in lijn met je chronische niveau') + ', ' + term + '.';
   }
-  setTxt('acSub', sub);
-  const tile = (sw, lbl, val, unit, s) => '<div class="pf-tile"><span class="pf-label">' + sw + lbl + '</span><div class="pf-tile__value">' + val +
-    (unit ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + s + '</span></div>';
+  setTxt('acTitle', _plEsc(heavy) + ' <span class="pf-verdict__light">' + light + '</span>');
+  const dur = sec => { const m = Math.round(sec / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + 'u' + String(m % 60).padStart(2, '0'); };
+  const k = (sw, lbl, val, sub) => '<span class="vd-k"><span class="vd-k-l">' + sw + lbl + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>';
   const dot = c => '<i class="ac-sw" style="background:var(' + c + ')"></i>';
-  const dur = sec => { const m = Math.round(sec / 60); return m < 60 ? [m, 'min'] : [Math.floor(m / 60) + 'u' + String(m % 60).padStart(2, '0'), '']; };
-  const [rv, ru] = dur(sum(rides, a => a.moving_time));
-  const [gv, gu] = dur(sum(gym, w => (_hevyDurMin(w) || 0) * 60));
-  const [nv, nu] = dur(sum(runs, a => a.moving_time));
   const km = arr => _acNl(sum(arr, a => a.distance) / 1000, 0) + ' km';
-  document.getElementById('acKpis').innerHTML = [
-    tile('<i class="ac-sw ac-sw--ln"></i>', 'Belasting 7 dagen', em && em.weeklyLoad != null ? em.weeklyLoad : '–', em && em.weeklyLoad != null ? 'TSS' : '',
-      em ? _acTerm('acwr', 'ACWR', _acNl(em.acwr || 0, 2)) + ' · ' + _acTerm('tsb', 'TSB', (em.tsb < 0 ? '−' : '') + _acNl(Math.abs(em.tsb || 0), 1)) + ' · duur, zonder kracht' : 'nog niet berekend'),
-    tile(dot(AC_SPORT.bike[1]), 'Fiets', rides.length ? rv : '–', rides.length ? ru : '', rides.length + (rides.length === 1 ? ' rit' : ' ritten') + (rides.length ? ' · ' + km(rides) : '')),
-    tile(dot(AC_SPORT.gym[1]), 'Kracht', gym.length ? gv : '–', gym.length ? gu : '', gym.length + (gym.length === 1 ? ' sessie' : ' sessies') + (gym.length ? ' · ' + sum(gym, w => w.feed?.workingSets ?? _hevySetCount(w)) + ' werksets' : '')),
-    tile(dot(AC_SPORT.run[1]), 'Lopen', runs.length ? nv : '–', runs.length ? nu : '', runs.length + (runs.length === 1 ? ' loop' : ' lopen') + (runs.length ? ' · ' + _acNl(sum(runs, a => a.distance) / 1000, 1) + ' km' : '')),
-  ].join('');
+  const kp = [];
+  if (rides.length) kp.push(k(dot(AC_SPORT.bike[1]), 'Fiets', dur(sum(rides, a => a.moving_time)), km(rides)));
+  if (gym.length) kp.push(k(dot(AC_SPORT.gym[1]), 'Kracht', dur(sum(gym, w => (_hevyDurMin(w) || 0) * 60)), sum(gym, w => w.feed?.workingSets ?? _hevySetCount(w)) + ' werksets'));
+  if (runs.length) kp.push(k(dot(AC_SPORT.run[1]), 'Lopen', dur(sum(runs, a => a.moving_time)), _acNl(sum(runs, a => a.distance) / 1000, 1) + ' km'));
+  if (em && em.weeklyLoad != null) kp.push(k('<i class="ac-sw ac-sw--ln"></i>', window.PFTip ? PFTip.term('tss', 'Belasting', em.weeklyLoad + ' TSS') : 'Belasting', em.weeklyLoad, 'TSS'));
+  document.getElementById('acKpis').innerHTML = kp.join('') || '<span class="vd-k">Geen sessies in zeven dagen</span>';
 }
 
 // Volume per week: uren per sport (Strava en Hevy) en de duurbelasting per week
@@ -4067,38 +4939,53 @@ function vgOpenCoach() {
   showTab('analyse');
 }
 
-// ── Kop en kerncijfers ──
+// ── Kop en legenda's (G8) ──
+// Oordeelkop zonder AI: zwaar het FTP-oordeel over 90 dagen (drempel 2%, mockup M5),
+// licht de verandering van FTP en fitheid (CTL over zes weken). De stand zelf staat
+// als legenda in de kop van de grafiek waar hij bij hoort, elk cijfer één keer.
+// TSB en ACWR staan hier niet: die toont Vandaag al.
 async function vgRenderHead() {
   const fs = S.fullState;
   const now = new Date();
+  const titleEl = document.getElementById('vgTitle');
   document.getElementById('vgDate').textContent = 'Voortgang · ' + now.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   let ser = null;
   try { ser = await _vgSeries(); } catch (e) {
-    document.getElementById('vgSub').textContent = 'Voortgang kon niet geladen worden: ' + e.message;
+    titleEl.textContent = 'Voortgang kon niet geladen worden. ';
+    titleEl.insertAdjacentHTML('beforeend', '<span class="pf-verdict__light">' + _plEsc(e.message) + '</span>');
     return;
   }
-  if (!fs) { document.getElementById('vgSub').textContent = 'Gegevens laden…'; return; }
+  if (!fs) return;
 
-  // Titel: FTP-verandering over 90 dagen, drempel 2% (mockup M5).
   const ftpNow = fs.ftpInfo?.ftp ?? null;
   const ref = _vgAt(ser.ftp, Date.now() - 90 * VG_DAY);
   const dFtp = ftpNow != null && ref ? ftpNow - ref.ftp : null;
   const refMon = ref ? PL_MON[new Date(ref.t).getUTCMonth()] : '';
   const mon = { jan:'januari', feb:'februari', mrt:'maart', apr:'april', mei:'mei', jun:'juni', jul:'juli', aug:'augustus', sep:'september', okt:'oktober', nov:'november', dec:'december' }[refMon] || refMon;
-  let title, sub;
+  const em = fs.enduranceMetrics || {};
+  const ctl6 = _vgAt(ser.load, Date.now() - 42 * VG_DAY, 2);
+  const term = (k, lbl, v) => window.PFTip ? PFTip.term(k, lbl, v) : lbl;
+  let heavy;
+  const light = [];
   if (ftpNow == null) {
-    title = 'Geen recente FTP-meting';
-    sub = 'Geen rit met vermogensmeter in de afgelopen 60 dagen, dus er is geen FTP-verloop om op te beoordelen.';
+    heavy = 'Geen recente FTP-meting.';
+    light.push('Geen rit met vermogensmeter in de afgelopen 60 dagen');
   } else if (dFtp == null) {
-    title = 'Nog te kort gemeten';
-    sub = 'Er is nog geen FTP van 90 dagen geleden om mee te vergelijken.';
+    heavy = 'Nog te kort gemeten.';
+    light.push('Er is nog geen FTP van 90 dagen geleden om mee te vergelijken');
   } else {
     const pct = dFtp / ref.ftp * 100;
-    title = pct > 2 ? 'Fitter dan in ' + mon : pct < -2 ? 'Minder fit dan in ' + mon : 'Stabiel sinds ' + mon;
-    sub = 'Op basis van je FTP over de laatste 90 dagen';
+    heavy = (pct > 2 ? 'Fitter dan in ' + mon : pct < -2 ? 'Minder fit dan in ' + mon : 'Stabiel sinds ' + mon) + '.';
+    light.push(term('ftp', 'FTP', ftpNow + ' W') + ' ' + _vgSigned(Math.round(dFtp)) + ' W in 90 dagen');
   }
-  document.getElementById('vgTitle').textContent = title;
-  document.getElementById('vgSub').textContent = sub;
+  if (em.ctl != null && ctl6) {
+    const dc = Math.round(em.ctl - ctl6.ctl);
+    light.push('fitheid (' + term('ctl', 'CTL', _vgNl(Math.round(em.ctl))) + ') ' + (dc ? _vgSigned(dc) + ' in zes weken' : 'gelijk over zes weken'));
+  }
+  // Met FTP-verschil één zin ("FTP +8 W in 90 dagen, fitheid ..."), anders twee zinnen.
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const lt = dFtp != null ? light.join(', ') : light.map(cap).join('. ');
+  titleEl.innerHTML = _plEsc(heavy) + ' <span class="pf-verdict__light">' + cap(lt) + '.</span>';
 
   // Chips alleen bij een waarschuwing.
   const chips = [];
@@ -4120,25 +5007,23 @@ async function vgRenderHead() {
   }
   document.getElementById('vgChips').innerHTML = chips.join('');
 
-  // Kerncijfers; de stip is de legenda van de lijn in de grafiek eronder.
-  const dot = col => '<i class="vg-dot-lbl" style="background:var(' + col + ')"></i>';
-  const tile = (lbl, val, unit, subTxt) => '<div class="pf-tile"><span class="pf-label">' + lbl + '</span><div class="pf-tile__value">' + val +
-    (unit && val !== '–' ? '<small>' + unit + '</small>' : '') + '</div><span class="pl-kpi-sub">' + subTxt + '</span></div>';
+  // Legenda FTP-verloop: de stip is de kleur van de lijn in de grafiek.
   const kg = fs.currentWeight;
-  const ftpVal = ftpNow ?? (S.data?.settings?.ftp || 280);
-  const ftpSub = ftpNow == null ? 'terugval · ingesteld'
-    : [kg ? _vgNl(ftpVal / kg, 2) + ' W/kg' : null, dFtp != null ? _vgSigned(Math.round(dFtp)) + ' W in 90 d' : null].filter(Boolean).join(' · ') || 'beste 20 min × 0,95';
   const cpLast = [...ser.cp].reverse().find(p => p.cp != null);
-  const cpSub = cpLast ? (cpLast.wPrime != null ? 'W′ ' + _vgNl(cpLast.wPrime / 1000, 1) + ' kJ · ' : '') + '90-daagse fit' : 'te weinig MMP-data voor een fit';
-  const em = fs.enduranceMetrics || {};
-  const ctl6 = _vgAt(ser.load, Date.now() - 42 * VG_DAY, 2);
-  const tsbWarn = S.data?.settings?.alerts?.tsbWarn ?? -20;
-  document.getElementById('vgKpis').innerHTML = [
-    tile(dot('--accent') + 'FTP', ftpVal, 'W', ftpSub),
-    tile(dot('--chart-speed') + 'Critical power', cpLast ? Math.round(cpLast.cp) : '–', 'W', cpSub),
-    tile(dot('--accent') + 'Fitheid (CTL)', em.ctl != null ? Math.round(em.ctl) : '–', '', ctl6 && em.ctl != null ? _vgSigned(Math.round(em.ctl - ctl6.ctl)) + ' in 6 weken' : 'chronische belasting, 42 dagen'),
-    tile('Vorm (TSB)', em.tsb != null ? _vgNl(Math.round(em.tsb)) : '–', '', 'jouw alarmgrens ligt op ' + _vgNl(tsbWarn)),
+  const ftpVal = ftpNow ?? (S.data?.settings?.ftp || null);
+  document.getElementById('vgFtpK').innerHTML = [
+    ftpVal != null ? _vgK('--accent', 'FTP', ftpVal, ftpNow == null ? 'W, ingesteld' : 'W' + (kg ? ' · ' + _vgNl(ftpVal / kg, 2) + ' W/kg' : '')) : '',
+    cpLast ? _vgK('--chart-speed', 'Critical power', Math.round(cpLast.cp), 'W' + (cpLast.wPrime != null ? ' · W′ ' + _vgNl(cpLast.wPrime / 1000, 1) + ' kJ' : '')) : '',
   ].join('');
+  // Legenda belasting: stand van vandaag, de verandering staat in de kop.
+  document.getElementById('vgPmcK').innerHTML = em.ctl == null ? '' : [
+    _vgK('--accent', term('ctl', 'Fitheid', _vgNl(Math.round(em.ctl))), Math.round(em.ctl), 'CTL'),
+    em.atl != null ? _vgK('--chart-hr', term('atl', 'Vermoeidheid', _vgNl(Math.round(em.atl))), Math.round(em.atl), 'ATL') : '',
+  ].join('');
+}
+// Eén legenda-item: stip in de lijnkleur, label, waarde, eenheid.
+function _vgK(col, lbl, val, unit) {
+  return '<span class="vd-k"><span class="vd-k-l">' + (col ? '<i class="vg-dot-lbl" style="background:var(' + col + ')"></i>' : '') + lbl + '</span><b>' + val + '</b>' + (unit ? '<small>' + unit + '</small>' : '') + '</span>';
 }
 
 // ── Grafiekhulpjes ──
@@ -4247,22 +5132,20 @@ function _vgStacked(svg, rows, H, unit) {
 // ── Segment Fiets ──
 async function _vgFiets() {
   _vgCoach();
-  const [ser, mmp, prof, cd] = await Promise.all([
+  const [ser, mmp, prof] = await Promise.all([
     _vgSeries(),
     _vgGet('mmp', '/api/state/mmp-curve').catch(() => null),
     _vgGet('prof', '/api/state/power-profile').catch(() => null),
-    _vgGet('cd', '/api/charts/data?days=9999').catch(() => null),
   ]);
   VG.charts.ftp = svg => _vgChartFtp(svg, ser);
   VG.charts.mmp = svg => _vgChartMmp(svg, mmp);
   VG.charts.ef = svg => _vgChartEf(svg);
-  VG.charts.wtspark = svg => _vgChartWtSpark(svg, cd);
-  ['ftp', 'mmp', 'ef', 'wtspark'].forEach(_vgDraw);
+  ['ftp', 'mmp', 'ef'].forEach(_vgDraw);
 
   // MMP berekenen blijft beschikbaar; de uitleg alleen als er nog niets is.
   const emptyTxt = document.getElementById('vgMmpEmptyText');
   const hasMmp = mmp && (mmp.recentCount || mmp.previousCount);
-  emptyTxt.textContent = hasMmp ? '' : 'Nog geen vermogenscurve. Bereken de MMP voor je ritten met vermogensmeter (' + (mmp?.totalActivities ?? 0) + ' in cache).';
+  emptyTxt.textContent = hasMmp ? '' : 'Bereken de MMP voor je ritten met vermogensmeter (' + (mmp?.totalActivities ?? 0) + ' in cache).';
   emptyTxt.classList.toggle('hidden', !!hasMmp);
   document.getElementById('vgMmpEmpty').classList.remove('hidden');
 
@@ -4296,13 +5179,6 @@ async function _vgFiets() {
     : rows + '<div class="pl-row" style="margin-top:4px"><span>Rennertype</span><b' + (rt?.description ? ' title="' + _plEsc(rt.description) + '"' : '') + '>' + _plEsc(rt?.type || 'nog onbekend') + '</b></div>' +
       '<p class="pl-note">Niveau 0 tot 8 volgens Coggan, op je beste W/kg van de laatste 12 maanden.</p>';
 
-  // Gewicht in de rail: basis voor elke W/kg
-  const ws = (cd?.weightSeries || []).map(p => ({ ...p, t: _vgMs(p.date) }));
-  const kg = S.fullState?.currentWeight ?? ws[ws.length - 1]?.kg ?? null;
-  const ref = _vgAt(ws, Date.now() - 90 * VG_DAY, 30);
-  document.getElementById('vgWtTrend').innerHTML = kg != null
-    ? '<b>' + _vgNl(kg, 1) + '<small>kg</small></b><span>' + (ref ? _vgSigned(+(kg - ref.kg).toFixed(1), 1) + ' kg in 90 dagen' : 'te weinig wegingen voor een trend') + '</span>'
-    : '<span>Nog geen weging</span>';
 }
 
 function _vgCoach() {
@@ -4390,24 +5266,6 @@ function _vgChartEf(svg) {
     { label: 'Rit', value: _vgNl(p.ei, 2) + ' W/bpm', color: '--subtle', y: f.y(p.ei) },
     { label: '28-daags gemiddelde', value: _vgNl(p.rollingEI, 2) + ' W/bpm', color: '--accent', y: f.y(p.rollingEI) },
   ], note: p.name || null })) });
-}
-
-function _vgChartWtSpark(svg, cd) {
-  const cut = Date.now() - 90 * VG_DAY;
-  const ws = (cd?.weightSeries || []).map(p => ({ ...p, t: _vgMs(p.date) })).filter(p => p.t >= cut);
-  if (ws.length < 2) { svg.setAttribute('height', 0); svg.innerHTML = ''; return; }
-  const H = 64, W = svg.clientWidth;
-  const lo = Math.min(...ws.map(p => p.kg)), hi = Math.max(...ws.map(p => p.kg));
-  const xr = [ws[0].t, ws[ws.length - 1].t];
-  const x = t => 4 + (xr[1] === xr[0] ? 0 : (t - xr[0]) / (xr[1] - xr[0])) * (W - 8);
-  const y = v => 6 + (hi === lo ? 0.5 : (hi - v) / (hi - lo)) * (H - 12);
-  let s = '<path d="' + _vgPath(ws.map(p => [x(p.t), y(p.kg)])) + '" fill="none" style="stroke:var(--accent)" stroke-width="2"/>';
-  ws.forEach(p => { s += '<circle cx="' + x(p.t).toFixed(1) + '" cy="' + y(p.kg).toFixed(1) + '" r="7" fill="transparent"><title>' + _plEsc(_plDate(p.date) + ': ' + _vgNl(p.kg, 1) + ' kg') + '</title></circle>'; });
-  const l = ws[ws.length - 1];
-  s += _vgEndDot(x(l.t), y(l.kg), '--accent');
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H); svg.innerHTML = s;
-  if (window.PFChartTip) PFChartTip.attach(svg, { points: ws.map(p => ({ x: x(p.t), title: _plDate(p.date, true),
-    rows: [{ label: 'Gewicht', value: _vgNl(p.kg, 1) + ' kg', color: '--accent', y: y(p.kg) }] })) });
 }
 
 // ── Segment Kracht ──
@@ -4507,8 +5365,7 @@ async function _vgBelasting() {
   const grens = v => ' <span class="vg-grens">grens ' + _vgNl(v, 1) + '</span>';
   document.getElementById('vgWeekLoad').innerHTML = em.monotony == null ? '<p class="pl-note">Nog geen belastingsdata.</p>' :
     '<div class="pl-row"><span>Monotony</span><b>' + _vgNl(em.monotony, 1) + grens(al.monotonyWarn ?? 2.0) + '</b></div>' +
-    '<div class="pl-row"><span>Strain</span><b>' + _vgThousands(em.strain || 0) + '</b></div>' +
-    '<div class="pl-row"><span>ACWR</span><b>' + _vgNl(em.acwr, 2) + grens(al.acwrWarn ?? 1.3) + '</b></div>';
+    '<div class="pl-row"><span>Strain</span><b>' + _vgThousands(em.strain || 0) + '</b></div>';
 
   // Trainingsmodel per week (engine weeklyZoneBreakdown, zelfde classificatie als Week)
   const zb = (fs.zoneBreakdown || []).slice(-6);
@@ -4600,13 +5457,14 @@ async function _vgLichaam() {
   VG.charts.wt = svg => _vgChartWeight(svg, ws);
   VG.charts.sleep = svg => _vgChartSleep(svg, ss);
 
+  // Stand als legenda in de kop van elke grafiek (G8), geen aparte rail.
   const kg = S.fullState?.currentWeight ?? ws[ws.length - 1]?.kg ?? null;
   const last = ws[ws.length - 1];
   const r30 = _vgAt(ws, Date.now() - 30 * VG_DAY, 14);
-  document.getElementById('vgBody').innerHTML = kg == null ? '<p class="pl-note">Nog geen weging. Loggen via Vandaag.</p>' :
-    '<div class="vg-trend"><b>' + _vgNl(kg, 1) + '<small>kg</small></b></div>' +
-    '<div class="pl-row"><span>In 30 dagen</span><b>' + (r30 ? _vgSigned(+(kg - r30.kg).toFixed(1), 1) + ' kg' : 'te weinig wegingen') + '</b></div>' +
-    (last ? '<div class="pl-row"><span>Laatste weging</span><b>' + _plDate(last.date, true) + '</b></div>' : '');
+  document.getElementById('vgWtK').innerHTML = kg == null ? '<span class="vd-k">Nog geen weging</span>' :
+    _vgK('--accent', 'Nu', _vgNl(kg, 1), 'kg') +
+    _vgK('', 'In 30 dagen', r30 ? _vgSigned(+(kg - r30.kg).toFixed(1), 1) : '–', r30 ? 'kg' : 'te weinig wegingen') +
+    (last ? _vgK('', 'Laatste weging', _plDate(last.date, true), '') : '');
 
   const avg = days => {
     const c = Date.now() - days * VG_DAY;
@@ -4615,10 +5473,10 @@ async function _vgLichaam() {
   };
   const a7 = avg(7), a30 = avg(30);
   const fmtH = h => { const u = Math.floor(h), m = Math.round((h - u) * 60); return m === 60 ? (u + 1) + ' u' : u + ' u ' + String(m).padStart(2, '0'); };
-  document.getElementById('vgSleepSum').innerHTML = !ss.length ? '<p class="pl-note">Nog geen slaap gelogd.</p>' :
-    '<div class="pl-row"><span>Afgelopen 7 nachten</span><b>' + (a7 ? fmtH(a7.v) : '–') + '</b></div>' +
-    '<div class="pl-row"><span>Afgelopen 30 nachten</span><b>' + (a30 ? fmtH(a30.v) : '–') + '</b></div>' +
-    '<div class="pl-row"><span>Gelogd</span><b>' + (a30 ? a30.n : 0) + ' van 30 nachten</b></div>';
+  document.getElementById('vgSleepK').innerHTML = !ss.length ? '<span class="vd-k">Nog geen slaap gelogd</span>' :
+    _vgK('', '7 nachten', a7 ? fmtH(a7.v) : '–', 'gemiddeld') +
+    _vgK('', '30 nachten', a30 ? fmtH(a30.v) : '–', 'gemiddeld') +
+    _vgK('', 'Gelogd', a30 ? a30.n : 0, 'van 30 nachten');
   ['wt', 'sleep'].forEach(_vgDraw);
 }
 
@@ -6375,26 +7233,127 @@ function toggleTheme() {
   if (typeof Chart !== 'undefined' && S._chartsLoaded) { S._chartsLoaded = false; if (currentTab === 'voortgang') { S._chartsLoaded = true; loadCharts(); } }
 }
 
-function renderSourcesStatus() {
-  const el = document.getElementById('sourcesStatus');
-  if (!el) return;
-  const stravaOk = !!(S.athlete && S.athlete.firstname);
-  const lastSync = S.lastSync ? fmtD(S.lastSync, true) : (S.recentActs && S.recentActs.length ? 'gesynchroniseerd' : 'onbekend');
-  const hevyN = S.hevyWorkouts?.length || 0;
-  const ok = '<span class="pf-chip pf-chip--sm pf-chip--ok">verbonden</span>';
-  const sources = [
-    { d: 'St', name: 'Strava', detail: stravaOk ? 'laatste sync ' + lastSync : 'profiel niet bereikbaar, activiteiten mogelijk wel gesynchroniseerd', chip: stravaOk ? ok : '<span class="pf-chip pf-chip--sm pf-chip--warn">controleren</span>' },
-    { d: 'He', name: 'Hevy', detail: hevyN ? hevyN + ' workouts' : 'geen data', chip: hevyN ? ok : '<span class="pf-chip pf-chip--sm">geen data</span>' },
-    { d: 'Vo', name: 'Voeding', detail: 'handmatig of Yazio-upload', chip: '<span class="pf-chip pf-chip--sm">handmatig</span>' },
-  ];
-  el.innerHTML = sources.map(s => `<div class="st-src"><span class="st-src-d" aria-hidden="true">${s.d}</span><div>${s.name}<small>${_plEsc(s.detail)}</small></div>${s.chip}</div>`).join('');
+// ── Bronnen (B3) ──────────────────────────────────────────────────────────────
+// Status per bron komt uit GET /api/bronnen (bronnen.js op de server rekent
+// versheid en gevolg); public/js/bronnen-view.js maakt er zinnen van.
+async function loadBronnen() {
+  try {
+    S.bronnen = await api('/api/bronnen');
+  } catch (e) {
+    S.bronnen = { fout: e.message };
+  }
+  renderBronnen();
+  renderVdBron();
 }
 
-// ── Instellingen-tab (M8) ─────────────────────────────────────────────────────
-// Kop, drie kerncijfers (FTP, LTHR, drempeltempo) en de zonebanden in dezelfde
-// volgorde. Elk getal staat op één plek: de kerncijfers dragen de drempels, de
-// banden alleen de zonegrenzen. FTP komt uit engine (state.ftpInfo), de
-// hartslaggrenzen uit engine.hrZoneBounds via /api/state/full (thresholds).
+function renderVdBron() {
+  const el = document.getElementById('vdBron');
+  if (!el) return;
+  const st = PFBronnen.vandaagStatus(S.bronnen?.bronnen);
+  if (!st) { el.innerHTML = ''; return; }
+  el.innerHTML = st.probleem
+    ? `<a class="pf-chip pf-chip--${st.toon} vd-bron is-bad" href="/instellingen#bronnen" onclick="return openBronnen()"><i></i>${_plEsc(st.tekst)}<span aria-hidden="true">›</span></a>`
+    : `<a class="vd-bron" href="/instellingen#bronnen" onclick="return openBronnen()">${_plEsc(st.tekst)}</a>`;
+}
+
+function openBronnen() {
+  showTab('instellingen');
+  const el = document.getElementById('bronnen');
+  if (el) {
+    el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    el.setAttribute('tabindex', '-1');
+    el.focus({ preventScroll: true });
+  }
+  return false;
+}
+
+function renderBronnen() {
+  const cards = document.getElementById('stBronCards');
+  if (!cards) return;
+  const data = S.bronnen;
+  const verdict = document.getElementById('stBronVerdict');
+  if (!data) return;
+  if (data.fout) {
+    verdict.textContent = 'Bronnenstatus niet geladen: ' + data.fout;
+    cards.innerHTML = '';
+    document.getElementById('stBronLog').innerHTML = '';
+    return;
+  }
+  const now = Date.parse(data.berekendOp) || Date.now();
+  const W = v => PFBronnen.wanneer(v, now);
+  const o = PFBronnen.oordeel(data.bronnen);
+  verdict.innerHTML = `<b class="is-${o.toon}">${_plEsc(o.titel)}</b> ${_plEsc(o.sub)}`;
+  const row = (k, v) => v ? `<div class="st-bron-row"><span>${k}</span><span>${_plEsc(v)}</span></div>` : '';
+  const actie = b => {
+    if (b.synchroniseerbaar) return `<button type="button" class="pf-btn-soft" onclick="syncBronnen('${b.id}', this)">${b.laatsteFout?.actueel ? 'Opnieuw proberen' : 'Nu synchroniseren'}</button>`;
+    if (b.id === 'gewicht') return `<button type="button" class="pf-btn-soft" onclick="document.getElementById('weightFileIn').click()">CSV importeren</button>`;
+    if (b.id === 'slaap') return `<button type="button" class="pf-btn-soft" onclick="showTab('overview')">Naar Vandaag</button>`;
+    if (b.id === 'voeding') return `<button type="button" class="pf-btn-soft" onclick="showTab('nutrition')">Naar Voeding</button>`;
+    return '';
+  };
+  cards.innerHTML = data.bronnen.map(b => {
+    const c = PFBronnen.chip(b);
+    const binnen = W(b.laatstBinnen) || W(b.nieuwsteData);
+    const dagVan = t => (t || '').replace(/ \d\d:\d\d$/, '');
+    const nieuwste = b.nieuwsteData && b.laatstBinnen && dagVan(W(b.nieuwsteData)) !== dagVan(binnen) ? 'Nieuwste data: ' + W(b.nieuwsteData) : '';
+    const fout = b.laatsteFout
+      ? (b.laatsteFout.actueel
+        ? `<div class="st-bron-err"><b>${_plEsc(W(b.laatsteFout.tijd) || '')}</b> ${_plEsc(b.laatsteFout.melding || 'Onbekende fout')}</div>`
+        : row('Laatste fout', (W(b.laatsteFout.tijd) || '') + ', daarna gelukt'))
+      : '';
+    const reden = b.reden && !b.laatsteFout?.actueel ? `<div class="st-bron-err">${_plEsc(b.reden)}</div>` : '';
+    const minder = b.minderBetrouwbaar?.length
+      ? `<div class="st-bron-risk"><b>Minder betrouwbaar: ${_plEsc(b.minderBetrouwbaar.join(', '))}</b>${b.gevolg ? ' ' + _plEsc(b.gevolg) : ''}</div>` : '';
+    const a = actie(b);
+    return `<article class="st-bron-card${b.status === 'verouderd' ? ' is-warn' : ''}">
+      <div class="st-bron-card-h"><h3>${_plEsc(b.label)}</h3><span class="pf-chip pf-chip--sm${c.toon ? ' pf-chip--' + c.toon : ''}">${c.tekst}</span></div>
+      <div class="st-bron-when"><span class="pf-label">Laatst binnen</span><b>${_plEsc(binnen || 'Nog niets')}</b>${nieuwste ? `<small>${_plEsc(nieuwste)}</small>` : ''}</div>
+      ${reden}${fout}
+      <div class="st-bron-rows">${row('Manier', b.manier)}${row('Levert', b.levert)}${row('Voedt', (b.voedt || []).join(', '))}</div>
+      ${minder}
+      ${a ? `<div class="st-bron-act">${a}</div>` : ''}
+    </article>`;
+  }).join('');
+  const evs = PFBronnen.relevant(data.gebeurtenissen);
+  document.getElementById('stBronLog').innerHTML = evs.length
+    ? evs.map(e => `<li class="${e.ok ? '' : 'is-bad'}"><span>${_plEsc((W(e.occurred_at) || '') + ' · ' + (PFBronnen.BRON[e.source] || e.source))}</span>${_plEsc(PFBronnen.gebeurtenis(e))}</li>`).join('')
+    : '<li class="st-bron-empty">Geen fouten of nieuwe data in de laatste 30 dagen.</li>';
+}
+
+// Nu synchroniseren: één bron (strava, hevy) of alles. Het verzoek geeft het
+// bijgewerkte overzicht terug; bij nieuwe data rekent de pagina opnieuw.
+async function syncBronnen(bron, btn) {
+  const msg = document.getElementById('stBronMsg');
+  const btns = document.querySelectorAll('#bronnen button[onclick^="syncBronnen"]');
+  btns.forEach(b => { b.disabled = true; });
+  if (btn) { btn.dataset.orig ??= btn.textContent; btn.textContent = 'Bezig…'; }
+  msg.className = 'hidden';
+  try {
+    const r = await api('/api/bronnen/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bron ? { bron } : {}) });
+    S.bronnen = { bronnen: r.bronnen, gebeurtenissen: r.gebeurtenissen, berekendOp: r.berekendOp };
+    const res = Object.entries(r.resultaat || {});
+    const nieuw = res.reduce((n, [, v]) => n + (v.ok ? (v.nieuw || 0) : 0), 0);
+    const fouten = res.filter(([, v]) => !v.ok).map(([k, v]) => (PFBronnen.BRON[k] || k) + ': ' + v.fout);
+    msg.className = fouten.length ? 'alert alert-error' : 'alert alert-success';
+    msg.textContent = fouten.length ? 'Mislukt. ' + fouten.join(' · ') : (nieuw ? nieuw + ' nieuw binnengehaald.' : 'Gesynchroniseerd, niets nieuws.');
+    renderBronnen();
+    renderVdBron();
+    if (nieuw) await syncAll();
+  } catch (e) {
+    msg.className = 'alert alert-error';
+    msg.textContent = 'Synchroniseren mislukt: ' + e.message;
+  } finally {
+    btns.forEach(b => { b.disabled = false; });
+    if (btn && btn.isConnected && btn.dataset.orig) btn.textContent = btn.dataset.orig;
+  }
+}
+
+// ── Instellingen-tab (M8, glasstijl G9) ──────────────────────────────────────
+// Oordeelkop zonder AI (welke drempels ontbreken en wat dat kost, waar de FTP
+// vandaan komt, hoeveel suggesties klaarstaan) en de zonebanden. Elk getal staat
+// op één plek: de drempel als legenda in de kop van zijn eigen zoneband, de band
+// alleen de zonegrenzen. FTP komt uit engine (state.ftpInfo), de hartslaggrenzen
+// uit engine.hrZoneBounds via /api/state/full (thresholds).
 const PF_POWER_ZONE_DEFAULTS = [55, 75, 91, 105]; // gelijk aan activityZoneClassification in engine.js
 function powerZonePct(cfg) {
   const z = cfg?.zones || {};
@@ -6402,11 +7361,14 @@ function powerZonePct(cfg) {
 }
 
 const ST_ZONE_VARS = ['--z1', '--z2', '--z3', '--z4', '--z5'];
-function _stBand(t, sub, bounds, min, max, fmt, foot, off) {
+function _stHead(t, sub, legend) {
+  return `<div class="st-zrow-h"><div><b>${t}</b><span>${sub}</span></div>${legend ? '<div class="vd-loadk st-k">' + legend + '</div>' : ''}</div>`;
+}
+function _stBand(t, sub, bounds, min, max, fmt, foot, legend) {
   const e = [min, ...bounds, max];
   const lbl = i => i === 0 ? 'onder ' + fmt(e[1]) : i === 4 ? fmt(e[4]) + ' en hoger' : fmt(e[i]) + ' tot ' + fmt(e[i + 1]);
-  return `<div class="st-zrow${off ? ' is-off' : ''}">
-    <div class="st-zrow-h"><b>${t}</b><span>${sub}</span></div>
+  return `<div class="st-zrow">
+    ${_stHead(t, sub, legend)}
     <div class="st-band">${e.slice(0, -1).map((v, i) => `<div style="flex:${Math.max(1, e[i + 1] - v)};color:var(${ST_ZONE_VARS[i]})" title="Z${i + 1}: ${lbl(i)}"><span>Z${i + 1}</span></div>`).join('')}</div>
     <div class="st-ticks" aria-hidden="true">${bounds.map(v => `<span style="left:${(v - min) / (max - min) * 100}%">${fmt(v)}</span>`).join('')}</div>
     <div class="st-zfoot">${foot}</div></div>`;
@@ -6414,7 +7376,7 @@ function _stBand(t, sub, bounds, min, max, fmt, foot, off) {
 
 function renderInstellingenTab() {
   if (!document.getElementById('stTitle')) return;
-  renderSourcesStatus();
+  renderBronnen();
   const cfg = S.data?.settings || {};
   const fs = S.fullState || {};
   const th = fs.thresholds || {};
@@ -6424,46 +7386,46 @@ function renderInstellingenTab() {
   const pace = cfg.thresholdPace || null;
   const thrSug = fs.thresholdSuggestions || {};
   const dmy = iso => new Date(iso).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' });
+  const term = (k, lbl, v) => window.PFTip ? PFTip.term(k, lbl, v) : lbl;
   document.getElementById('stDate').textContent = 'Instellingen · ' + new Date().toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
-  // Kop en coachzin
+  // Oordeelkop: zwaar wat ontbreekt, licht wat dat kost plus de FTP-bron en open suggesties
   const missing = [!lthr && 'LTHR fiets', !lthrRun && 'LTHR hardlopen', !pace && 'drempeltempo'].filter(Boolean);
-  document.getElementById('stTitle').textContent = missing.length ? (missing.length > 1 ? (missing.length === 2 ? 'Twee' : 'Drie') + ' drempels ontbreken' : missing[0].charAt(0).toUpperCase() + missing[0].slice(1) + ' ontbreekt') : 'Drempels op orde';
-  document.getElementById('stSub').innerHTML = missing.length
-    ? 'Zonder <b>' + missing.join('</b> en <b>') + '</b> valt de engine terug op minder precieze schattingen.'
-    : 'Alle drempels zijn ingesteld. De zones hieronder volgen er direct uit.';
-  const ftpZin = ftpInfo
-    ? 'Je FTP komt uit je beste 20 minuten van de afgelopen 60 dagen, dus je ingevulde terugval doet niet mee.'
-    : 'Er is geen rit met vermogensmeter in de afgelopen 60 dagen, dus de engine rekent met je ingevulde terugval.';
+  const heavy = missing.length
+    ? (missing.length > 1 ? (missing.length === 2 ? 'Twee' : 'Drie') + ' drempels ontbreken.' : missing[0].charAt(0).toUpperCase() + missing[0].slice(1) + ' ontbreekt.')
+    : 'Drempels op orde.';
+  const light = [];
+  if (!lthr || !lthrRun) light.push('Zonder ' + term('lthr', 'LTHR') + ' geen hartslagzones en hrTSS voor ' + (!lthr && !lthrRun ? 'fiets en hardlopen' : !lthr ? 'de fiets' : 'hardlopen') + '.');
+  if (!pace) light.push('Zonder drempeltempo rekent hardlopen met hrTSS in plaats van rTSS.');
+  light.push(ftpInfo
+    ? 'Je ' + term('ftp', 'FTP') + ' komt uit je beste 20 minuten van de afgelopen 60 dagen.'
+    : 'De ' + term('ftp', 'FTP') + ' is je terugval: geen rit met vermogensmeter in 60 dagen.');
   const ftpSug = ftpSuggestion(ftpInfo, cfg);
   const nSug = (ftpSug ? 1 : 0) + ['lthrRide', 'lthrRun', 'thresholdPace'].filter(k => thrSug[k]).length;
-  const sugZin = nSug ? (nSug === 1 ? ' Er staat een drempelsuggestie klaar.' : ' Er staan ' + nSug + ' drempelsuggesties klaar.') : '';
-  const lthrZin = lthr && lthrRun ? '' : ' Zonder LTHR per sport toont PeakForm voor die sport geen hartslagzones en valt hrTSS weg.';
-  const paceZin = pace ? '' : ' Zonder drempeltempo rekent hardlopen met hrTSS in plaats van rTSS.';
-  document.getElementById('stWhy').innerHTML = `<div class="pf-label">Wat nu telt</div><p>${ftpZin}${sugZin}${lthrZin}${paceZin}</p><small>Berekend door engine.js, niet door de AI</small>`;
+  if (nSug) light.push(nSug === 1 ? 'Er staat een drempelsuggestie klaar.' : 'Er staan ' + nSug + ' drempelsuggesties klaar.');
+  document.getElementById('stTitle').innerHTML = _stEsc(heavy) + ' <span class="pf-verdict__light">' + light.join(' ') + '</span>';
 
-  // Kerncijfers
+  // Drempels als legenda in de kop van hun zoneband (geen losse KPI-rij)
   const ftpVal = ftpInfo?.ftp ?? (cfg.ftp || 280);
-  const kpi = (lbl, v, unit, sub) => `<div class="pf-tile"><span class="pf-label">${lbl}</span><div class="pf-tile__value">${v}${v === '–' ? '' : '<small>' + unit + '</small>'}</div><span class="pl-kpi-sub">${sub}</span></div>`;
-  document.getElementById('stKpis').innerHTML =
-    kpi('FTP', ftpVal, 'W', ftpInfo ? 'berekend · beste 20 min × 0,95' : 'terugval · ingesteld') +
-    kpi('LTHR', (lthr || lthrRun) ? (lthr || '–') + ' / ' + (lthrRun || '–') : '–', 'bpm', 'fiets / hardlopen') +
-    kpi('Drempeltempo', pace ? formatSecToPace(pace) : '–', '/km', pace ? 'ingesteld · hardlopen' : 'niet ingesteld');
+  const k = (lbl, val, sub) => '<span class="vd-k"><span class="vd-k-l">' + lbl + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>';
+  const kFtp = k(term('ftp', 'FTP', ftpVal + ' W'), ftpVal, 'W · ' + (ftpInfo ? 'berekend' : 'terugval'));
+  const kLthr = v => k(term('lthr', 'LTHR', v + ' bpm'), v, 'bpm');
+  const kPace = pace ? k('Drempeltempo', formatSecToPace(pace), '/km') : '';
 
   // Zonebanden
   const pz = powerZonePct(cfg);
   const pct = v => v + '%';
   const pwrFoot = `<span>Vermogen genegeerd <b>${dmy(cfg.unreliablePowerStart || '2020-01-01')} tot ${dmy(cfg.unreliablePowerEnd || '2020-12-31')}</b></span><span>Z5 = alles boven Z4</span>`;
   const hrMaxFoot = th.hrMax ? `<span>Max hartslag <b>${th.hrMax}</b>${th.hrMaxIsDefault ? ' (standaard)' : ''} · terugval zonder vermogen en LTHR</span>` : '';
-  const hrRow = (t, b, foot, anchor) => {
-    if (!b || !anchor) return `<div class="st-zrow is-off"><div class="st-zrow-h"><b>${t}</b><span>uit LTHR · Friel</span></div><div class="st-zfoot"><span>Stel je LTHR voor deze sport in om de zones te zien.</span></div></div>`;
+  const hrRow = (t, b, foot, anchor, extra) => {
+    if (!b || !anchor) return `<div class="st-zrow is-off">${_stHead(t, 'uit LTHR · Friel', extra)}<div class="st-zfoot"><span>Stel je LTHR voor deze sport in om de zones te zien.</span></div></div>`;
     const min = Math.round(b[0] * 0.85), max = Math.round(anchor * 1.1);
-    return _stBand(t, 'uit LTHR · Friel', b, min, max, v => v === anchor ? 'LTHR' : v, foot);
+    return _stBand(t, 'uit LTHR · Friel', b, min, max, v => v === anchor ? 'LTHR' : v, foot, kLthr(anchor) + (extra || ''));
   };
   document.getElementById('stZones').innerHTML =
-    _stBand('Vermogen fiets', '% van FTP · aanpasbaar', pz, Math.min(35, pz[0] - 10), Math.max(125, pz[3] + 15), pct, pwrFoot) +
+    _stBand('Vermogen fiets', '% van FTP · aanpasbaar', pz, Math.min(35, pz[0] - 10), Math.max(125, pz[3] + 15), pct, pwrFoot, kFtp) +
     hrRow('Hartslag fiets', th.hrZoneBounds?.ride, hrMaxFoot, lthr) +
-    hrRow('Hartslag hardlopen', th.hrZoneBounds?.run, pace ? '<span>Load via rTSS en IF op gradiënt-gecorrigeerd tempo</span>' : '<span>Zonder drempeltempo valt de loopload terug op hrTSS</span>', lthrRun);
+    hrRow('Hartslag hardlopen', th.hrZoneBounds?.run, pace ? '<span>Load via rTSS en IF op gradiënt-gecorrigeerd tempo</span>' : '<span>Zonder drempeltempo valt de loopload terug op hrTSS</span>', lthrRun, kPace);
 
   // Drempelsuggesties: FTP (verschil engine-FTP en terugval) plus LTHR fiets,
   // LTHR hardlopen en drempeltempo uit engine.suggestThresholds. Alle waarden
@@ -6635,6 +7597,8 @@ function pfRunSplash(syncPromise) {
 // ── Init ──────────────────────────────────────────────────────────────────────
 const _activityPageMatch = window.location.pathname.match(/^\/activity\/(\d+)$/);
 const _workoutPageMatch  = window.location.pathname.match(/^\/workout\/([0-9a-zA-Z-]+)$/);
+// Detailpagina's horen bij het logboek: de tabbalk licht Activiteiten op.
+if (_activityPageMatch || _workoutPageMatch) document.querySelectorAll('.bn-item[data-tab="activiteiten"]').forEach(el => el.classList.add('active'));
 if (_activityPageMatch) {
   loadUserData(); // load settings (needed for zone colors etc.)
   renderActivityPage(_activityPageMatch[1]);
@@ -6656,4 +7620,5 @@ if (_activityPageMatch) {
   }
   pfRunSplash(syncAll());
   showTabFromUrl(tabFromPath(location.pathname) || 'overview');
+  if (location.hash === '#bronnen' && currentTab === 'instellingen') openBronnen();
 }

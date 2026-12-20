@@ -5,7 +5,7 @@
 
 body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, -apple-system, sans-serif; font-size: 14px; line-height: 1.5; min-height: 100vh; -webkit-font-smoothing: antialiased; }
 
-.header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+.header { background: var(--chrome-bg); -webkit-backdrop-filter: var(--chrome-blur); backdrop-filter: var(--chrome-blur); border-bottom: 1px solid var(--chrome-border); padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
 .header-left { display: flex; align-items: center; gap: 10px; }
 .avatar { width: 32px; height: 32px; border-radius: 50%; }
 .avatar-ph { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; font-family: 'Inter Tight', sans-serif; }
@@ -24,7 +24,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
   .pf-wordmark { font-size: 18px; }
 }
 
-.tabs { display: flex; border-bottom: 1px solid var(--border); padding: 0 12px; overflow-x: auto; background: var(--surface); }
+.tabs { display: flex; border-bottom: 1px solid var(--chrome-border); padding: 0 12px; overflow-x: auto; background: var(--chrome-bg); }
 .tab { padding: 11px 13px; background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted); cursor: pointer; font-size: 13px; white-space: nowrap; font-family: inherit; transition: all 0.15s; }
 .tab:hover { color: var(--text); }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
@@ -216,8 +216,9 @@ body { overflow-x: clip; }
 /* ═══ SIDEBAR LAYOUT (paginavullend) ═══ */
 .app-layout { display: flex; min-height: calc(100vh - 53px); }
 .sidebar {
-  width: 198px; flex-shrink: 0; background: var(--surface);
-  border-right: 1px solid var(--border); display: flex; flex-direction: column;
+  width: 198px; flex-shrink: 0; background: var(--chrome-bg);
+  -webkit-backdrop-filter: var(--chrome-blur); backdrop-filter: var(--chrome-blur);
+  border-right: 1px solid var(--chrome-border); display: flex; flex-direction: column;
   position: sticky; top: 53px; height: calc(100vh - 53px); overflow-y: auto;
 }
 .sidebar-head { padding: 16px 14px 4px; }
@@ -237,7 +238,7 @@ body { overflow-x: clip; }
 .nav-item.active { color: var(--accent); background: var(--accent-soft); font-weight: 700; }
 .nav-ico { width: 18px; height: 18px; flex-shrink: 0; }
 .nav-item.active .nav-ico { stroke-width: 2.2; }
-.sidebar-bottom { padding: 10px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; }
+.sidebar-bottom { padding: 10px; border-top: 1px solid var(--chrome-border); display: flex; justify-content: space-between; }
 .nav-sm { background: none; border: none; color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 7px; transition: all 0.15s; }
 .nav-sm:hover { color: var(--text); background: var(--surface2); }
 .nav-sm.active { color: var(--accent); }
@@ -249,6 +250,11 @@ body { overflow-x: clip; }
 .header-left { display: flex; align-items: center; gap: 10px; }
 .pf-icon-btn .ico-sm, .btn .ico-sm { stroke: currentColor; fill: none; }
 
+/* Glasstijl-chrome (G1): bij verminderde transparantie of meer contrast dicht */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .header, .sidebar, .tabs { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
 /* ═══ BOTTOM NAV (mobiel) ═══ */
 .bottom-nav { display: none; }
 @media (max-width: 768px) {
@@ -257,8 +263,8 @@ body { overflow-x: clip; }
   .content { padding: 14px 16px 90px; }
   .bottom-nav {
     display: flex; position: fixed; left: 8px; right: 8px; bottom: 8px;
-    background: var(--nav-bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-    border: 1px solid var(--border); border-radius: 24px;
+    background: var(--chrome-bg-solid); backdrop-filter: var(--chrome-blur); -webkit-backdrop-filter: var(--chrome-blur);
+    border: 1px solid var(--chrome-border); border-radius: 24px;
     box-shadow: 0 10px 30px -10px rgba(1,34,150,0.28);
     padding: 9px 4px; justify-content: space-around; z-index: 200;
     padding-bottom: max(9px, env(safe-area-inset-bottom, 0px));
@@ -672,8 +678,6 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 }
 
 /* ═══ Coach-tab (M6): zelfde opbouw als Planning (.pl-*), plus rapport en notitie ═══ */
-.co .pl-head { grid-template-columns: minmax(0, 1fr); }
-.co .pl-title { max-width: 18ch; }
 .co-back { justify-self: start; margin-bottom: 4px; padding-left: 12px; }
 .co-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .co-sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
@@ -693,11 +697,26 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .co-fact { font-weight: 600; background: var(--ok-soft); color: var(--green); border-radius: 999px; padding: 1px 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .co-act { display: flex; gap: 10px; align-items: flex-start; background: var(--surface2); border-radius: 14px; padding: 12px 14px; font-size: 14px; color: var(--text); }
 .co-act b { color: var(--accent); white-space: nowrap; }
-#coReport.is-stale { opacity: .6; transition: opacity .2s; }
 .co-gen { display: grid; gap: 10px; padding: 8px 0; }
 /* Coachgesprek (M6b) */
-.co-chat { display: grid; gap: 10px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--divider); }
-.co-chat-h { margin-bottom: 0; }
+/* Getallen in het gesprek: licht vet, geen pil (rapport houdt .co-fact). */
+.co-chat-num { font-weight: 600; font-variant-numeric: tabular-nums; }
+.co-chat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.co-chat-h { display: flex; justify-content: space-between; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+.co-chat-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.co-chat-title span { font-size: var(--fs-small); color: var(--subtle); }
+.co-chat-acts { display: flex; align-items: center; gap: 6px; }
+.co-chat-acts .pf-btn-soft[disabled] { opacity: .5; cursor: default; }
+/* Archief (M6h): lijst eerdere gesprekken, titel + laatst actief */
+.co-archive { padding: 6px; border-radius: 18px; background: var(--surface2); }
+.co-archive .pl-note { margin: 8px 10px; }
+.co-arch-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-height: 320px; overflow-y: auto; }
+.co-arch-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--text); font: 500 14px/1.35 var(--font-body); text-align: left; cursor: pointer; transition: background .15s; }
+.co-arch-item:hover { background: var(--bg-alt); }
+.co-arch-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.co-arch-item[aria-current="true"] { background: var(--accent-soft); }
+.co-arch-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.co-arch-d { flex: none; font-size: 12px; color: var(--muted); }
 .co-chat-h h3 { margin: 0; font: 600 17px/1.3 var(--font-tight); letter-spacing: -0.3px; color: var(--text); }
 .co-ctx { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .co-ctx .pl-note { margin: 0; }
@@ -723,6 +742,20 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
   .co-typing i:nth-child(3) { animation-delay: .3s; }
 }
 @keyframes coDot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.co-mem-note { justify-self: start; max-width: 88%; display: flex; align-items: center; gap: 8px; margin-top: -4px; padding: 0 4px; font-size: var(--fs-small); line-height: 1.4; color: var(--muted); }
+.co-mem-note svg { flex: none; color: var(--accent); }
+.co-mem-note b { font-weight: 600; color: var(--text); }
+.co-mem-note .pf-btn-text { flex: none; min-height: 32px; font-size: var(--fs-small); }
+.co-mem-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.co-mem-item { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--divider); }
+.co-mem-item:last-child { border-bottom: 0; }
+.co-mem-item .pf-chip { justify-self: start; }
+.co-mem-item p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+.co-mem-acts { display: flex; gap: 4px; margin-left: -8px; }
+.co-mem-acts .pf-btn-text { min-height: 36px; font-size: 12px; color: var(--muted); }
+.co-mem-item.is-edit form { display: grid; gap: 8px; }
+.co-mem-item textarea { width: 100%; resize: vertical; font: inherit; font-size: 14px; }
+.co-mem-edit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .co-prop { justify-self: start; max-width: 88%; display: grid; gap: 4px; padding: 14px 16px; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--accent-soft); }
 .co-prop.is-closed { opacity: .72; }
 .co-prop-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 600 15px var(--font-tight); color: var(--text); }
@@ -748,18 +781,24 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .co-adj-d { height: 36px; border-radius: 10px; display: grid; place-items: center; font: 600 13px var(--font-tight); background: var(--surface2); color: var(--muted); }
 .co-adj s { color: var(--subtle); }
 .co-adj small { display: block; font-size: 12px; color: var(--muted); }
+/* Gegevenskaart (M6j): veldnaam in plaats van dagletter. */
+.co-adj--field { grid-template-columns: 112px minmax(0, 1fr); }
+.co-adj-new { color: var(--subtle); font-size: 12px; }
+.co-adj-f { padding-top: 1px; font: 600 13px var(--font-tight); color: var(--muted); }
+/* Bon onder een coachantwoord (M6j): zelfde vorm als de geheugenmelding. */
+.co-data-note { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; }
+.co-data-note small { color: var(--subtle); font-size: inherit; }
+.co-data-note.is-undone svg { color: var(--subtle); }
 @container (max-width: 520px) { .co-sec-b { padding-left: 0; } }
 /* ═══ Instellingen-tab (M8): drempels en zones in de moderne opzet ═══
-   Paginaopbouw (kop, kerncijfers, grid, rail, rijen) leent de .pl-klassen van
+   Paginaopbouw (grid, rail, rijen) leent de .pl-klassen van
    Planning; hier staat alleen wat Instellingen extra heeft. */
-@container (min-width: 900px) {
-  .st-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 .st-zones { display: grid; gap: 18px; margin-top: 6px; }
 .st-zrow { display: grid; gap: 8px; }
-.st-zrow-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.st-zrow-h b { font: 600 15px var(--font-tight); color: var(--text); }
-.st-zrow-h span { font-size: var(--fs-small); color: var(--muted); }
+.st-zrow-h { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 16px; flex-wrap: wrap; }
+.st-zrow-h > div:first-child { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
+.st-zrow-h > div:first-child b { font: 600 15px var(--font-tight); color: var(--text); }
+.st-zrow-h > div:first-child span { font-size: var(--fs-small); color: var(--muted); }
 .st-band { display: flex; gap: 3px; height: 30px; }
 .st-band > div { position: relative; overflow: hidden; display: flex; align-items: center; padding-left: 9px; border-radius: 8px; font: 600 12px var(--font-body); }
 .st-band > div::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: .16; }
@@ -768,7 +807,6 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .st-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .st-zfoot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: var(--fs-small); color: var(--muted); }
 .st-zfoot b { color: var(--text); font-weight: 600; }
-.st-zrow.is-off .st-band { opacity: .35; }
 .st-src { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; font-size: 14px; color: var(--text); }
 .st-src-d { display: grid; place-items: center; height: 36px; border-radius: 10px; background: var(--surface2); font: 600 13px var(--font-tight); color: var(--muted); }
 .st-src small { display: block; font-size: 12px; color: var(--muted); }
@@ -787,6 +825,49 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .st-h3 { margin: 0 0 8px; font: 600 15px var(--font-tight); color: var(--text); }
 .st-lit { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 @container (min-width: 900px) { .st-lit { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Bronnen (B3) */
+.st-bron { margin-top: 12px; scroll-margin-top: 96px; }
+.st-bron:focus { outline: none; }
+.st-bron-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 14px; }
+.st-bron-h > div { min-width: 0; flex: 1 1 320px; }
+.st-bron-h .pf-tile__title { font-size: var(--fs-h2); margin: 0; }
+.st-bron-v { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.st-bron-v b { font-weight: 600; color: var(--text); }
+.st-bron-v b.is-warn { color: var(--warn-ink); }
+.st-bron-v b.is-bad { color: var(--red); }
+#stBronMsg { margin-bottom: 12px; }
+.st-bron-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.st-bron-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.st-bron-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px 18px; border-radius: var(--radius-tile); background: var(--surface2); }
+.st-bron-card.is-warn { box-shadow: inset 0 0 0 1px var(--warn-ink); }
+.st-bron-card-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.st-bron-card-h h3 { margin: 0; font: 600 17px var(--font-tight); color: var(--text); }
+.st-bron-when { display: grid; gap: 2px; }
+.st-bron-when b { font: 600 19px var(--font-tight); color: var(--text); font-variant-numeric: tabular-nums; }
+.st-bron-when small { font-size: 12px; color: var(--muted); }
+.st-bron-err { padding: 8px 10px; border-radius: var(--radius-cell); background: var(--warn-soft); font-size: 12px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+.st-bron-err b { font-weight: 600; color: var(--warn-ink); }
+.st-bron-rows { display: grid; gap: 4px; }
+.st-bron-row { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; font-size: 12px; line-height: 1.45; }
+.st-bron-row > span:first-child { color: var(--subtle); }
+.st-bron-row > span:last-child { color: var(--text-soft); }
+.st-bron-risk { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.st-bron-risk b { display: block; font-weight: 600; color: var(--warn-ink); }
+.st-bron-act { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--divider); }
+.st-bron-act .pf-btn-soft { min-height: 44px; }
+.st-bron-log ul { list-style: none; margin: 0; padding: 0; }
+.st-bron-log li { display: grid; gap: 2px; padding: 9px 0; font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.st-bron-log li + li { border-top: 1px solid var(--divider); }
+.st-bron-log li > span { font-size: 12px; color: var(--subtle); }
+.st-bron-log li.is-bad { color: var(--red); }
+.st-bron-log li.st-bron-empty { color: var(--muted); }
+@container (min-width: 1100px) { .st-bron-grid { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; } }
+.vd-bron { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; min-height: 32px; font-size: var(--fs-small); text-decoration: none; }
+a.vd-bron:not(.pf-chip) { color: var(--muted); }
+a.vd-bron:not(.pf-chip):hover { color: var(--text); text-decoration: underline; }
+a.vd-bron.pf-chip { padding: 6px 12px; white-space: normal; }
+a.vd-bron.pf-chip:hover { text-decoration: none; filter: brightness(1.05); }
+.vd-bron:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-pill); }
 
 /* Wijzigen-paneel: schuift van rechts in, op de telefoon over de volle breedte */
 .st-scrim { position: fixed; inset: 0; z-index: 300; background: rgba(6, 17, 46, .28); opacity: 0; pointer-events: none; transition: opacity .2s; }
@@ -801,13 +882,6 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .st-zin { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .st-scrim, .st-sheet, .st-sheet.is-open { transition: none; } }
 .st label { font: 600 14px/1.35 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--text); }
-.st-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 600px) {
-  .st-kpis { gap: 8px; }
-  .st-kpis .pf-tile { padding: 14px 12px; }
-  .st-kpis .pf-tile__value { font-size: 24px; letter-spacing: -0.8px; }
-  .st-kpis .pf-tile__value small { font-size: 12px; margin-left: 2px; }
-}
 
 /* ═══ Voortgang-tab (M5): moderne opzet, kop/kerncijfers/grid/rail lenen de
    .pl-klassen van Planning; hier staat alleen wat Voortgang extra heeft. ═══ */
@@ -862,7 +936,9 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
 .vg-lift small { display: block; font: 400 12px var(--font-body); color: var(--muted); }
 .vg-lift b { font: 600 17px var(--font-tight); font-variant-numeric: tabular-nums; }
 .vg-lift b small { display: inline; margin-left: 3px; font-size: 12px; }
-.vg-lift[aria-pressed="false"] { opacity: .45; }
+.vg-lift[aria-pressed="false"] { color: var(--text-soft); font-weight: 500; }
+.vg-lift[aria-pressed="false"] i { background: transparent !important; box-shadow: inset 0 0 0 2px var(--subtle); }
+.vg-lift[aria-pressed="false"] b { color: var(--text-soft); }
 .vg-lift:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .vg-grens { font-weight: 400; color: var(--subtle); }
 .vg-wkm { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
@@ -903,7 +979,6 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
 .nu .pl-edit .fg label, .co .pl-edit .fg label { font: 600 13px/1.35 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--text); }
 
 /* ═══ Voeding-tab (M7): opbouw .pl-*, dag per maaltijd, invoerpaneel ═══ */
-.nu-kpi-note { margin: -4px 4px 0; }
 .nu-day-acts { display: inline-flex; gap: 4px; }
 .nu-day-acts .pf-btn-text { min-height: 32px; }
 .nu-seg { display: inline-flex; background: var(--surface2); border-radius: var(--radius-pill); padding: 3px; }
@@ -915,8 +990,6 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
 .nu-meter i { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); opacity: .55; border-radius: 1px; }
 .nu-ticks { position: relative; height: 16px; font-size: 11px; color: var(--subtle); }
 .nu-ticks span { position: absolute; white-space: nowrap; transform: translateX(-50%); }
-.nu-meal { padding: 12px 0; }
-.nu-meal + .nu-meal { border-top: 1px solid var(--divider); }
 .nu-meal-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
 .nu-meal-h b { font: 600 16px var(--font-tight); color: var(--text); }
 .nu-meal-h span { font-size: var(--fs-small); color: var(--subtle); }
@@ -953,11 +1026,6 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
 .nu-hit > b { color: var(--green); }
 .nu-sum { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--divider); font-size: 14px; color: var(--muted); }
 .nu-sum b { font: 600 22px var(--font-tight); color: var(--text); font-variant-numeric: tabular-nums; }
-.nu-coach .pf-label { color: var(--accent); font-weight: 600; }
-.nu-coach-t { margin-top: 6px; font: 500 16px/1.45 var(--font-tight); letter-spacing: -0.2px; color: var(--text); }
-.nu-coach-t p { margin: 0 0 8px; }
-.nu-coach > small { display: block; color: var(--subtle); font-size: 12px; margin-top: 8px; }
-.nu-coach .pf-btn-text { padding: 0; }
 .nu-sheet-sec { display: grid; gap: 14px; align-content: start; }
 .nu-sheet-sec .pl-acts { position: sticky; bottom: -24px; padding: 12px 0; margin-top: 0; background: var(--surface); }
 .nu-sheet .fg label, .nu-flabel { font: 600 13px/1.35 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--text); }
@@ -1048,11 +1116,6 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
   .wp-page { padding: 16px 14px 110px; }
 }
 /* ═══ Activiteiten-tab (M2): logboek. Opbouw via .pl-*, filters via .vg-segs. ═══ */
-.ac-why-text { margin-top: 6px; font: 500 15px/1.5 var(--font-body); color: var(--text); }
-.ac-why-text p { margin: 0 0 6px; }
-.ac-why-text p:last-child { margin-bottom: 0; }
-.ac-why-text .insight-loading { color: var(--subtle); font-size: var(--fs-small); }
-.ac-why small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
 .ac-why-sep:first-child, #insight-meta-activiteiten:empty + .ac-why-sep { display: none; }
 .ac-why-btn { min-height: 32px; padding: 0; font-size: 12px; }
 .ac-sw { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; vertical-align: 1px; }
@@ -1098,40 +1161,104 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 }
 @media (prefers-reduced-motion: no-preference) { .ac-row { transition: background .15s; } }
 .ac .ac-search input, .ac .ac-search input:focus, .ac .ac-search input:focus-visible { padding: 0; border: 0; background: none; box-shadow: none; outline: 0; }
-.ac-why .ap-coach-link { min-height: 36px; margin-top: 10px; padding: 0 14px; border: 0; border-radius: var(--radius-pill); background: var(--surface2); color: var(--text); font: 600 13px var(--font-body); }
-.ac-why .ap-coach-link:hover { background: var(--bg-alt); }
 
 /* ═══ Vandaag (M1): moderne opzet van Planning ═══ */
 .vd-secs { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .vd-secs span { display: block; font: 600 12px var(--font-body); color: var(--muted); }
-.vd-coach .vd-secs p, .ac-why .vd-secs p { margin: 2px 0 0; font: 400 15px/1.55 var(--font-body); letter-spacing: 0; color: var(--text); }
-.vd-coach .vd-secs b, .ac-why .vd-secs b { font-weight: 600; color: var(--accent); }
-.vd-coach .vd-empty, .ac-why .vd-empty { font: 400 15px/1.55 var(--font-body); color: var(--muted); }
+.vd-coach .vd-secs p { margin: 2px 0 0; font: 400 15px/1.55 var(--font-body); letter-spacing: 0; color: var(--text); }
+.vd-coach .vd-secs b { font-weight: 600; color: var(--accent); }
+.vd-coach .vd-empty { font: 400 15px/1.55 var(--font-body); color: var(--muted); }
 .vd-coach .ap-coach-link { min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--accent); font: 600 14px var(--font-body); cursor: pointer; }
-.vd-kpi { display: flex; flex-direction: column; gap: 4px; }
-.vd-kpi .pf-label { display: inline-flex; align-items: center; gap: 4px; }
-.vd-spark { display: block; width: 100%; margin: 6px 0 2px; overflow: visible; }
-.vd-seg { position: relative; height: 6px; margin-top: 8px; border-radius: 3px; background: var(--bg-alt); overflow: hidden; }
-.vd-seg u { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--accent); }
-.vd-band { position: relative; display: flex; gap: 3px; height: 6px; margin: 10px 0 6px; }
-.vd-band i { border-radius: 3px; }
-.vd-band em { position: absolute; top: -4px; width: 4px; height: 14px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
-.vd-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
-.vd-tile { padding: 10px clamp(8px, 2cqi, 12px); border-radius: var(--radius-cell); background: var(--surface2); }
 .vd-tile span { font-size: 12px; color: var(--muted); }
 .vd-tile b { display: block; font: 600 22px/1.1 var(--font-tight); letter-spacing: -0.5px; color: var(--text); font-variant-numeric: tabular-nums; }
 .vd-tile b small { margin-left: 2px; font: 500 12px var(--font-body); color: var(--muted); }
 #vdNext { margin-top: 10px; }
-.vd-wk2 { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+
+/* ═══ Vandaag in de glasstijl (G2): oordeelkop plus bento ═══ */
+.vd { gap: 20px; }
+.vd-head { display: grid; gap: 16px; padding: 4px 2px 4px; }
+.vd-head-t { min-width: 0; max-width: 940px; }
+.vd-head .pf-verdict { margin-top: 10px; }
+.vd-head .pf-verdict .pf-term { font: inherit; color: inherit; }
+.vd-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.vd-acts .pf-btn-soft { background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.vd-acts .pf-btn-soft:hover { background: var(--glass-bg-solid); }
+.vd-acts .pf-btn-soft:first-child { background: var(--text); color: var(--bg); box-shadow: none; }
+.vd-acts .pf-btn-soft:first-child:hover { opacity: .9; }
+.vd-acts .pf-btn-soft:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vd-bento { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.vd-bento > .pf-tile { padding: 22px 24px; }
+.vd .pl-tile-h { align-items: center; margin-bottom: 10px; }
+.vd .pl-tile-h h2 { margin: 0; }
+.vd .pl-tile-h > span, .vd .pl-tile-h > small { font-size: 12px; color: var(--muted); }
+.vd-ses-h { margin-bottom: 10px; }
+.vd-ses-h h2 { margin: 0; }
+.vd-ses-name { margin-top: 4px; font: 600 24px/1.2 var(--font-tight); letter-spacing: -0.4px; color: var(--text); }
+.vd-ses-name span { font-weight: 300; color: var(--muted); }
+.vd-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 10px; margin-top: 14px; }
+.vd-tile { border-radius: 14px; }
+.vd-loadk { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.vd-k { display: inline-flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--muted); }
+.vd-k b { font: 600 20px var(--font-tight); color: var(--text); font-variant-numeric: tabular-nums; }
+.vd-k small { font-size: 12px; color: var(--muted); }
+.vd-k-l .pf-term { color: var(--muted); }
+.vd-wk-n { font: 600 20px var(--font-tight); color: var(--text); font-variant-numeric: tabular-nums; }
+.vd .pl-days { gap: 8px; margin-top: 4px; }
+.vd .pl-day { padding: 10px 4px; border-radius: 14px; background: var(--glass-inset); font-size: 12px; color: var(--muted); }
+.vd .pl-day b { margin: 2px 0; font-size: 20px; }
+.vd .pl-day.is-off { background: transparent; box-shadow: inset 0 0 0 1px var(--glass-border); }
+.vd .pl-day.is-ok { background: var(--ok-soft); color: var(--green); }
+.vd .pl-day.is-today { background: color-mix(in srgb, var(--text) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 45%, transparent); color: var(--text); }
+.vd .pl-day.is-today b { color: var(--text); }
+.vd-ring { position: relative; width: 168px; height: 168px; margin: 4px auto 18px; }
+.vd-ring svg { display: block; transform: rotate(-90deg); }
+.vd-ring-track { stroke: color-mix(in srgb, var(--text) 12%, transparent); }
+.vd-ring-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.vd-ring-c b { font: 600 48px/1 var(--font-tight); letter-spacing: -1px; color: var(--text); font-variant-numeric: tabular-nums; }
+.vd-ring-c span { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.vd-ready-note { margin: 16px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.vd-big { margin: 2px 0 6px; font-size: 13px; color: var(--muted); }
+.vd-big b { font: 600 30px var(--font-tight); letter-spacing: -0.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+/* Coach als ankerglas: tekst in de inkt-tinten, ook in het lichte thema */
+.vd-coach { display: flex; flex-direction: column; }
+.vd-coach .pl-tile-h > small { color: var(--ink-card-accent); opacity: .85; }
+.vd-coach #insight-text-vandaag > p:first-child { margin: 0; font: 600 21px/1.3 var(--font-tight); letter-spacing: -0.2px; color: var(--ink-card-text); }
+.vd-coach .vd-secs span { color: var(--ink-card-accent); }
+.vd-coach.pf-card--ink .vd-secs p { font-size: 14px; line-height: 1.6; color: var(--ink-card-text); }
+.vd-coach.pf-card--ink .vd-secs b { color: var(--ink-card-accent); }
+.vd-coach.pf-card--ink .vd-empty { color: var(--ink-card-text); }
+.vd-coach .vd-secs { margin-top: 14px; }
+.vd-coach.pf-card--ink .ap-coach-link { align-self: flex-start; margin-top: 16px; padding: 0 18px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); color: var(--ink-card-text); }
+.vd-coach.pf-card--ink .ap-coach-link:hover { background: rgba(255, 255, 255, .2); }
+.vd-coach.pf-card--ink .ap-coach-link:focus-visible { outline: 2px solid var(--ink-card-accent); outline-offset: 2px; }
+.vd-coach .pf-skel { opacity: .4; }
+@container (max-width: 480px) {
+  .vd .pl-days { gap: 4px; }
+  .vd .pl-day { padding: 8px 1px; font-size: 11px; border-radius: 12px; }
+  .vd .pl-day b { font-size: 17px; }
+}
+@container (min-width: 720px) {
+  .vd-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vd-b-ses, .vd-b-load, .vd-b-week { grid-column: span 2; }
+}
+@container (min-width: 1060px) {
+  .vd-head { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .vd-bento { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .vd-b-ready { grid-column: 1; grid-row: 1; }
+  .vd-b-ses { grid-column: 2 / span 2; grid-row: 1; }
+  .vd-b-coach { grid-column: 4; grid-row: 1 / span 2; }
+  .vd-b-sleep { grid-column: 1; grid-row: 2; }
+  .vd-b-load { grid-column: 2 / span 2; grid-row: 2; }
+  .vd-b-week { grid-column: 1 / span 3; grid-row: 3; }
+  .vd-b-goal { grid-column: 4; grid-row: 3; }
+  .vd-b-wide { grid-column: span 2; }
+}
 .pl-day.is-ok { background: var(--ok-soft); color: var(--green); }
 .pl-day.is-ok b { color: var(--green); }
-.vd-ring { display: flex; gap: 16px; align-items: center; margin: 6px 0 12px; }
-.vd-ring svg { flex: none; }
-.vd-ring b { display: block; font: 600 17px/1.3 var(--font-tight); color: var(--text); }
-.vd-ring small { font-size: var(--fs-small); color: var(--muted); }
 .vd-bars { display: grid; grid-template-columns: 76px minmax(0, 1fr) 40px; gap: 8px 10px; align-items: center; font-size: var(--fs-small); }
 .vd-bars > span:first-child, .vd-bars > span:nth-child(3n+1) { color: var(--muted); }
 .vd-t { height: 6px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
+.vd .vd-t { background: color-mix(in srgb, var(--text) 12%, transparent); }
 .vd-t i { display: block; height: 6px; border-radius: 3px; background: var(--accent); }
 .vd-v { text-align: right; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .vd-link { min-height: 32px; font-size: var(--fs-small); }
@@ -1141,6 +1268,35 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .vd-recent .pl-fix-d svg { width: 18px; height: 18px; }
 .vd-r { text-align: right; line-height: 1.25; font: 600 15px var(--font-tight); color: var(--text); font-variant-numeric: tabular-nums; }
 .vd-r small { display: block; font: 400 12px var(--font-body); color: var(--muted); }
+.vd-recent small { color: var(--muted); }
+/* Tegel Recent: laatste activiteit groot met routelijn (één kleur, geen kaarttegels), rest compact */
+#recentActs { container: vdlast / inline-size; }
+.vd-last { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: center; margin: 0 -10px; padding: 10px; border-radius: 16px; color: var(--text); text-decoration: none; transition: background .15s; }
+.vd-last.has-route { grid-template-columns: 168px minmax(0, 1fr); }
+a.vd-last:hover { background: var(--surface2); }
+a.vd-last:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vd-last + .vd-last { margin-top: 6px; }
+.vd-last-media { display: block; border-radius: 14px; background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.vd-last-map { display: block; width: 100%; height: auto; aspect-ratio: 160 / 132; }
+.vd-route { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.vd-route-dot { fill: none; stroke: currentColor; stroke-width: 9; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.vd-last-b { display: grid; gap: 12px; min-width: 0; }
+.vd-last-h { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.vd-last-h > span:last-child { min-width: 0; }
+.vd-last-ico { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; }
+.vd-last-ico svg { width: 22px; height: 22px; }
+.vd-last-l { display: block; font: 600 11px var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.vd-last-h b { display: block; margin-top: 2px; font: 600 18px/1.25 var(--font-tight); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vd-last-h small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vd-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px 14px; }
+.vd-stat b { display: block; font: 600 17px var(--font-tight); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vd-stat small { display: block; font-size: 12px; line-height: 1.3; color: var(--muted); }
+.vd-recent-more { margin-top: 10px; padding-top: 4px; border-top: 1px solid var(--divider); }
+.vd-recent-more .vd-recent { border-radius: 0; }
+@container vdlast (max-width: 440px) {
+  .vd-last.has-route { grid-template-columns: minmax(0, 1fr); }
+  .vd-last-map { aspect-ratio: 160 / 96; }
+}
 .vd-sync { text-align: center; }
 .vd-sync .pf-btn-text { min-height: 32px; font-size: 12px; }
 .vd-log { display: grid; gap: 16px; margin-top: 8px; }
@@ -1156,9 +1312,6 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .vd-q[aria-checked="true"] b { color: var(--text-inv); }
 .vd-q:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pf-chip i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-@container (min-width: 900px) {
-  .vd-wk2 { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-}
 
 .vd-reg summary, .vd-reg--empty { display: grid; grid-template-columns: 84px minmax(0, 1fr) 40px; gap: 10px; align-items: center; min-height: 32px; font-size: var(--fs-small); list-style: none; }
 .vd-reg summary { cursor: pointer; border-radius: 8px; }
@@ -1173,3 +1326,557 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .vd-reg li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0 3px 8px; font-size: var(--fs-small); color: var(--muted); }
 .vd-reg li b { font-weight: 600; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .vd-reg li small { font-size: 11px; color: var(--subtle); font-weight: 400; }
+.co-mem-item .sr-only, .gh .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ═══ Week in de glasstijl (G3): oordeelkop plus bento ═══
+   Kop en knoppen delen .vd-head/.vd-acts met Vandaag; legenda in de kaartkop via .vd-k. */
+.wk { gap: 20px; }
+.wk-bento { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.wk-bento > .pf-tile { padding: 22px 24px; }
+.wk .pl-tile-h { align-items: center; margin-bottom: 10px; }
+.wk .pl-tile-h h2 { margin: 0; }
+.wk .pl-tile-h > span, .wk .pl-tile-h > small { font-size: 12px; color: var(--muted); }
+.wk .pl-tile-h > .pf-btn-soft { min-height: 36px; }
+/* Dagcellen als glasinset, vandaag als heldere rand */
+.wk-day { background: var(--glass-inset); }
+.wk-day-h { background: transparent; box-shadow: inset 0 0 0 1px var(--glass-border); }
+.wk-day.is-today { background: color-mix(in srgb, var(--text) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 40%, transparent); }
+.wk-day.is-past { opacity: .92; }
+.wk-ses:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.wk-int-bar { background: color-mix(in srgb, var(--text) 12%, transparent); }
+/* Fietsplafond: zelfde dagcellen als Vandaag */
+.wk .pl-days { gap: 8px; margin-top: 4px; }
+.wk .pl-day { padding: 10px 4px; border-radius: 14px; background: var(--glass-inset); font-size: 12px; color: var(--muted); }
+.wk .pl-day b { margin: 2px 0; font-size: 17px; }
+.wk .pl-day.wk-capped { background: var(--warn-soft); color: var(--warn-ink); }
+.wk .pl-day.wk-capped b { color: var(--warn-ink); }
+.wk .pl-day.is-today { background: color-mix(in srgb, var(--text) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 45%, transparent); color: var(--text); }
+.wk .pl-day.is-today b { color: var(--text); }
+/* Waarom deze week als ankerglas: tekst in de inkt-tinten, ook in het lichte thema */
+.wk-why { display: flex; flex-direction: column; }
+.wk-why .pl-tile-h > small { color: var(--ink-card-accent); opacity: .85; }
+.wk-why-t { margin: 0; font: 600 19px/1.35 var(--font-tight); letter-spacing: -0.2px; color: var(--ink-card-text); }
+.wk-why-f { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 10px; margin-top: auto; padding-top: 18px; color: var(--ink-card-text); }
+.wk-why-f > span { grid-column: 1 / -1; font-size: 13px; color: var(--ink-card-accent); }
+.wk-why-f .pf-term { color: inherit; }
+.wk-why-f b { font: 600 40px/1 var(--font-tight); letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.wk-why-f small { font-size: 13px; opacity: .85; }
+.wk-why .pf-skel { opacity: .4; }
+@container (max-width: 480px) {
+  .wk .pl-days { gap: 4px; }
+  .wk .pl-day { padding: 8px 1px; font-size: 11px; border-radius: 12px; }
+  .wk .pl-day b { font-size: 15px; }
+}
+@container (min-width: 720px) {
+  .wk-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wk-b-days, .wk-b-load, .wk-b-avail { grid-column: span 2; }
+}
+@container (min-width: 1060px) {
+  .wk-bento { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wk-b-days { grid-column: 1 / -1; }
+  .wk-b-load { grid-column: 1 / span 3; grid-row: 2; }
+  .wk-b-why { grid-column: 4; grid-row: 2; }
+  .wk-b-int { grid-column: 1 / span 2; grid-row: 3; }
+  .wk-b-ceil { grid-column: 3 / span 2; grid-row: 3; }
+  .wk-b-avail { grid-column: 1 / -1; }
+}
+@container (min-width: 900px) {
+  .wk-day-h { box-shadow: none; }
+  .wk-day { min-height: 200px; border-radius: 16px; }
+}
+/* Compliancechips op glas: tint op een dichte ondergrond, zodat de tekst op elke
+   plek van de scène AA haalt (rood op de lichtste plek in donker zakte naar 4,4:1). */
+.wk-ses .pf-chip--ok { background: linear-gradient(var(--ok-soft), var(--ok-soft)), var(--surface); }
+.wk-ses .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.wk-ses .pf-chip--bad { background: linear-gradient(var(--bad-soft), var(--bad-soft)), var(--surface); }
+@container (max-width: 480px) {
+  .wk .vd-acts { gap: 6px; }
+  .wk .vd-acts .pf-btn-soft { padding-left: 12px; padding-right: 12px; }
+}
+@container (min-width: 1060px) {
+  .wk-bento:has(.wk-b-why.hidden) .wk-b-load { grid-column: 1 / -1; }
+}
+
+/* ═══ Activiteiten in de glasstijl (G4): oordeelkop plus bento ═══
+   Kop deelt .vd-head met Vandaag en Week; uren per sport als legenda in de kop van
+   Volume per week (.vd-k); coach als ankerglas; filterbalk en zoekveld als glasinset. */
+.ac { gap: 20px; }
+.ac-bento { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.ac-bento > .pf-tile { padding: 22px 24px; }
+.ac .pl-tile-h { align-items: center; margin-bottom: 10px; }
+.ac .pl-tile-h h2 { margin: 0; }
+.ac .pl-tile-h > span, .ac .pl-tile-h > small { font-size: 12px; color: var(--muted); }
+.ac .vd-k-l { display: inline-flex; align-items: center; }
+.ac .vd-k .ac-sw { margin-right: 6px; }
+/* Coach als ankerglas: tekst in de inkt-tinten, ook in het lichte thema */
+.ac-coach { display: flex; flex-direction: column; }
+.ac-coach .pl-tile-h > small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; color: var(--ink-card-accent); }
+.ac-coach .ac-why-btn { min-height: 32px; color: var(--ink-card-text); text-decoration: underline; text-underline-offset: 3px; }
+.ac-coach #insight-text-activiteiten > p:first-child { margin: 0; font: 600 19px/1.35 var(--font-tight); letter-spacing: -0.2px; color: var(--ink-card-text); }
+.ac-coach .vd-secs { margin-top: 14px; }
+.ac-coach .vd-secs span { color: var(--ink-card-accent); }
+.ac-coach .vd-secs p { margin: 2px 0 0; font: 400 14px/1.6 var(--font-body); color: var(--ink-card-text); }
+.ac-coach .vd-secs b { font-weight: 600; color: var(--ink-card-accent); }
+.ac-coach .vd-empty, .ac-coach .insight-loading { font: 400 14px/1.55 var(--font-body); color: var(--ink-card-text); }
+.ac-coach .ap-coach-link { align-self: flex-start; min-height: 44px; margin-top: 16px; padding: 0 18px; border: 0; border-radius: var(--radius-pill); background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); color: var(--ink-card-text); font: 600 14px var(--font-body); cursor: pointer; }
+.ac-coach .ap-coach-link:hover { background: rgba(255, 255, 255, .2); }
+.ac-coach .ap-coach-link:focus-visible, .ac-coach .ac-why-btn:focus-visible { outline: 2px solid var(--ink-card-text); outline-offset: 2px; }
+.ac-coach .pf-skel { opacity: .4; }
+/* Filterbalk en zoekveld als glasinset; actieve segment als lichte glaspil */
+.ac .ac-search { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); color: var(--muted); }
+.ac .vg-segs { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.ac .vg-seg[aria-pressed="true"] { background: var(--glass-bg-solid); box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 8px rgba(0, 0, 0, .12); }
+/* Logboekrijen: hover als glastint, weekkop met scheidingslijn */
+.ac .ac-wk { border-bottom: 1px solid var(--divider); padding-bottom: 8px; margin-bottom: 4px; }
+a.ac-row:hover { background: var(--glass-inset); }
+.ac-best-d { background: var(--glass-inset); color: var(--text-soft); }
+/* Plan-chips op een dichte ondergrond, zodat rood en oranje op elke plek van de scène AA halen (zoals G3) */
+.ac-row .pf-chip { background: linear-gradient(var(--surface2), var(--surface2)), var(--surface); }
+.ac-row .pf-chip--ok { background: linear-gradient(var(--ok-soft), var(--ok-soft)), var(--surface); }
+.ac-row .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.ac-row .pf-chip--bad { background: linear-gradient(var(--bad-soft), var(--bad-soft)), var(--surface); }
+@container (min-width: 720px) {
+  .ac-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ac-b-vol, .ac-b-log { grid-column: span 2; }
+}
+@container (min-width: 1060px) {
+  .ac-bento { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ac-b-vol { grid-column: 1 / span 3; grid-row: 1; }
+  .ac-b-coach { grid-column: 4; grid-row: 1; }
+  .ac-b-log { grid-column: 1 / span 3; grid-row: 2; }
+  .ac-b-best { grid-column: 4; grid-row: 2; align-self: start; }
+}
+@container (max-width: 480px) {
+  .ac .vd-loadk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; width: 100%; }
+  .ac .vd-k { flex-wrap: wrap; gap: 0 6px; }
+  .ac .vd-k b, .ac .vd-k small { white-space: nowrap; }
+}
+
+/* ═══ Voeding in de glasstijl (G5): oordeelkop plus bento ═══
+   Kop deelt .vd-head met Vandaag, Week en Activiteiten. De vier dagtotalen staan als
+   insets boven de maaltijden in de dagkaart (geen losse KPI-rij), maaltijdblokken zijn
+   .pf-inset, coach als ankerglas, segmentknoppen en het toevoegpaneel op glas. */
+.nu { gap: 20px; }
+.nu-bento { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.nu-col, .nu-rail { display: contents; }
+.nu-bento .pf-tile { padding: 22px 24px; min-width: 0; }
+.nu-b-day { order: 1; } .nu-b-add { order: 2; } .nu-b-trend { order: 3; }
+.nu-b-coach { order: 4; } .nu-b-score { order: 5; } .nu-b-dinner { order: 6; }
+.nu .pl-tile-h { align-items: center; margin-bottom: 10px; }
+.nu .pl-tile-h h2 { margin: 0; }
+.nu .pl-tile-h > span:not(.nu-day-acts), .nu .pl-tile-h > small { font-size: 12px; color: var(--muted); }
+/* Dagtotalen: vier insets met meter (gegeten vol, gepland licht, doelstreep) */
+.nu-tots { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nu-tot { display: flex; flex-direction: column; padding: 12px 14px; }
+.nu-tot-l { font-size: 12px; color: var(--muted); }
+.nu-tot > b { margin-top: 2px; font: 600 22px/1.1 var(--font-tight); letter-spacing: -0.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+.nu-tot > b small { margin-left: 3px; font: 500 12px var(--font-body); letter-spacing: 0; color: var(--muted); }
+.nu-tot .nu-meter { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.nu-tot-s { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.nu-kpi-note { margin: 8px 2px 14px; }
+/* Maaltijdblokken als inset; rijen hoveren met een lichte tint binnen de inset */
+.nu-meals { display: grid; gap: 8px; }
+.nu-meal { padding: 10px 14px 6px; }
+.nu-item:hover { background: var(--glass-inset); }
+.nu-item.is-ro:hover, .nu-item.is-empty:hover { background: none; }
+.nu-hist { border-bottom: 0; padding: 0 2px 4px; }
+.nu-d { background: var(--glass-inset); }
+/* Segmentknoppen op glas, actief als lichte glaspil (zoals G4) */
+.nu-seg { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.nu-seg button[aria-pressed="true"] { background: var(--glass-bg-solid); box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 8px rgba(0, 0, 0, .12); }
+.nu-logged { margin-left: auto; color: var(--muted); }
+/* Waarschuwingschip in de kop op een dichte ondergrond (AA op elke plek van de scène) */
+.nu .pl-chips .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+/* Coach als ankerglas, tekst in de inkt-tinten (zoals G4) */
+.nu-coach { display: flex; flex-direction: column; }
+.nu-coach .pl-tile-h > small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; color: var(--ink-card-accent); }
+#insight-meta-voeding:empty + .nu-coach-sep { display: none; }
+.nu-coach .nu-coach-btn { min-height: 32px; padding: 0; font-size: 12px; color: var(--ink-card-text); text-decoration: underline; text-underline-offset: 3px; }
+.nu-coach-t { font: 400 14px/1.6 var(--font-body); color: var(--ink-card-text); }
+.nu-coach-t p { margin: 0 0 8px; }
+.nu-coach-t > p:first-child { font: 600 19px/1.35 var(--font-tight); letter-spacing: -0.2px; }
+.nu-coach-t p:last-child { margin-bottom: 0; }
+.nu-coach-t strong, .nu-coach-t b { font-weight: 600; color: var(--ink-card-accent); }
+.nu-coach-t .insight-loading { color: var(--ink-card-text); }
+/* loadInsight zet bij een fout inline --muted; op het ankerglas haalt dat geen AA */
+.nu-coach .nu-coach-t[style*="--muted"] { color: var(--ink-card-accent) !important; }
+/* Geplande regels: geen opacity meer (zakte op glas onder AA), wel zachtere tekst plus het label gepland */
+.nu-item.is-planned { opacity: 1; }
+.nu-item.is-planned b, .nu-item.is-planned .nu-iv { color: var(--text-soft); }
+.nu-coach .nu-coach-btn:focus-visible { outline: 2px solid var(--ink-card-text); outline-offset: 2px; }
+/* Toevoegpaneel op glas: bijna dicht glas met blur; sticky knoppenbalk in dezelfde tint */
+.nu-sheet { background: var(--glass-bg-solid); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-left: 1px solid var(--glass-border); box-shadow: inset 1px 0 0 var(--glass-highlight), var(--glass-shadow); }
+.nu-sheet-sec .pl-acts { background: var(--glass-bg-solid); }
+.nu-res:hover { background: var(--glass-inset); }
+@container (min-width: 720px) {
+  .nu-tots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (min-width: 1060px) {
+  .nu-bento { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); align-items: start; }
+  .nu-col, .nu-rail { display: grid; gap: 16px; min-width: 0; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .nu-sheet, .nu-sheet-sec .pl-acts { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ═══ Coach in de glasstijl (G6): oordeelkop plus bento ═══
+   Kop deelt .vd-head met Vandaag, Week, Activiteiten en Voeding; de vier engine-cijfers
+   staan als legenda in de kop van Belasting en vorm (.vd-k), het weekrapport is het
+   ankerglas, gespreksbubbels, voorstelkaarten en de invoerbalk zijn insets in het glas. */
+.co { gap: 20px; }
+.co-bento { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.co-col, .co-rail { display: contents; }
+.co-bento .pf-tile { padding: 22px 24px; min-width: 0; }
+.co-b-report { order: 1; } .co-b-adj { order: 2; } .co-b-chat { order: 3; } .co-b-load { order: 4; }
+.co-b-mem { order: 5; } .co-b-src { order: 6; } .co-b-lit { order: 7; }
+.co .pl-tile-h { align-items: center; margin-bottom: 10px; }
+.co .pl-tile-h h2 { margin: 0; }
+.co .pl-tile-h > span, .co .pl-tile-h > small { font-size: 12px; color: var(--muted); }
+.co .vd-k-l { display: inline-flex; align-items: center; }
+.co .vd-k .pf-term { font: inherit; color: var(--muted); }
+.co .vd-k .co-sw { margin-right: 6px; vertical-align: 0; }
+.co-b-load .vd-k small .co-sw { width: 7px; height: 7px; margin-right: 4px; }
+/* Weekrapport als ankerglas: prioriteit van de coach als leidende zin, secties in de inkt-tinten */
+.co-report .pl-tile-h > small { color: var(--ink-card-accent); }
+.co-prio { margin: 2px 0 10px; font: 600 21px/1.3 var(--font-tight); letter-spacing: -0.2px; color: var(--ink-card-text); max-width: 46ch; }
+.co-prio:empty { display: none; }
+.co-report .co-sec + .co-sec { border-top: 1px solid rgba(255, 255, 255, .12); }
+.co-report .co-sec summary::after { border-color: var(--ink-card-accent); }
+.co-report .co-sec summary:focus-visible { outline-color: var(--ink-card-text); }
+.co-report .co-num { background: rgba(255, 255, 255, .1); color: var(--ink-card-text); }
+.co-report .co-sec[open] .co-num { background: var(--ink-card-accent); color: var(--ink-card); }
+.co-report .co-sec-t b { color: var(--ink-card-text); }
+.co-report .co-sec-t span { color: var(--ink-card-accent); }
+.co-report .co-sec-b p { color: var(--ink-card-text); font-size: 14px; line-height: 1.6; }
+.co-report .co-fact { background: rgba(255, 255, 255, .12); color: var(--ink-card-text); }
+.co-report .co-act { background: rgba(255, 255, 255, .08); color: var(--ink-card-text); }
+.co-report .co-act b { color: var(--ink-card-accent); }
+.co-report .pl-empty, .co-report .pl-note { color: var(--ink-card-text); }
+.co-report .pf-skel { opacity: .4; }
+.co-report .co-gen .pl-note { text-align: left; }
+.co-report [role="alert"] { color: var(--ink-card-text) !important; text-decoration: underline wavy var(--red) 1px; text-underline-offset: 3px; }
+/* Gesprek: eigen glaskaart; coachbubbels, archief, onderwerp en invoerbalk als inset */
+.co-chat-title span { color: var(--muted); }
+.co-log { max-height: 620px; }
+.co-msg.co, .co-archive, .co-ctx-chip, .co-composer, .co-adj-d { background: var(--glass-inset); }
+.co-composer { box-shadow: inset 0 0 0 1px var(--glass-border); }
+.co-arch-item:hover, .co-ctx-chip button:hover { background: var(--glass-inset); }
+.co-msg-quote, .co-msg-quote small { opacity: 1; }
+/* Voorstelkaarten: inset met accentrand in plaats van dicht --surface; afgehandeld zonder opacity */
+.co-prop { background: var(--glass-inset); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent); }
+.co-prop.is-closed { opacity: 1; box-shadow: inset 0 0 0 1px var(--glass-border); }
+.co-prop.is-closed .co-prop-h b, .co-prop.is-closed .co-adj { color: var(--text-soft); }
+.co-prop > small, .co-adj-new { color: var(--muted); }
+/* Chips en startvragen op een dichte ondergrond (AA op elke plek van de scène) */
+.co .pl-chips .pf-chip--warn, .co-prop .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.co .pl-chips .pf-chip--bad { background: linear-gradient(var(--bad-soft), var(--bad-soft)), var(--surface); }
+.co-prop .pf-chip--info { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); }
+.co-prop .pf-chip--ok { background: linear-gradient(var(--ok-soft), var(--ok-soft)), var(--surface); }
+.co-prop .pf-chip:not([class*="--"]), .co-mem-item .pf-chip { background: var(--surface); }
+.co-starter { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); }
+.co-starter:hover { background: var(--surface); }
+@container (min-width: 1060px) {
+  .co-bento { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
+  .co-col, .co-rail { display: grid; gap: 16px; min-width: 0; }
+  .co-col > *, .co-rail > * { order: 0; }
+}
+@container (max-width: 520px) {
+  .co .vd-loadk { gap: 4px 16px; }
+  .co .vd-k { flex-wrap: wrap; gap: 0 6px; }
+  .co .vd-k b, .co .vd-k small { white-space: nowrap; }
+}
+/* Placeholder op smalle schermen op één regel (de textarea groeit pas bij typen) */
+.co-composer textarea:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ═══ Planning in de glasstijl (G7): oordeelkop, doelkop met bloktijdlijn, bento ═══
+   Kop deelt .vd-head met de andere tabs. Doelkop en bloktijdlijn komen uit
+   engine.computeMacrocycle, knelpunten uit de laatste plannerrun (diagnostics),
+   "Deze week" is het ankerglas. Formulieren (doel, vaste sessie, capaciteit) als
+   glasvelden; tokens.css en components.css ongewijzigd. */
+.pn { gap: 20px; }
+.pn-bento { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.pn-col, .pn-rail { display: contents; }
+.pn-bento .pf-tile { padding: 22px 24px; min-width: 0; }
+.pn-b-goal { order: 1; } .pn-b-diag { order: 2; } .pn-b-why { order: 3; } .pn-b-load { order: 4; }
+.pn-b-goals { order: 5; } .pn-b-fixed { order: 6; } .pn-b-cap { order: 7; } .pn-b-ctx { order: 8; }
+.pn .pl-tile-h { align-items: center; margin-bottom: 10px; }
+.pn .pl-tile-h h2 { margin: 0; }
+.pn .pl-tile-h > span, .pn .pl-tile-h > small { font-size: 12px; color: var(--muted); }
+.pn .pl-tile-h > .pf-btn-soft { min-height: 36px; }
+.pn .pl-chips .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+/* Doelkop */
+.pn-gh { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 24px; }
+.pn-gh-t { min-width: 0; flex: 1 1 320px; }
+.pn-gname { margin-top: 6px; font: 600 clamp(26px, 4.2cqi, 38px)/1.08 var(--font-tight); letter-spacing: -0.8px; color: var(--text); overflow-wrap: anywhere; }
+.pn-gmeta { margin-top: 8px; max-width: 62ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.pn-gcount { text-align: right; }
+.pn-gcount b { display: block; font: 600 60px/0.95 var(--font-tight); letter-spacing: -2px; color: var(--text); font-variant-numeric: tabular-nums; }
+.pn-gcount small { display: block; max-width: 18ch; margin: 6px 0 0 auto; font-size: 12px; line-height: 1.35; color: var(--muted); }
+/* Bloktijdlijn: één kolom per week; fasebalk en weekcellen delen het raster */
+.pn-tl { margin-top: 24px; }
+.pn-tl-ph, .pn-tl-w { display: grid; }
+.pn-tl-ph span { min-width: 0; padding: 0 1.5px; }
+.pn-tl-ph i { display: block; height: 4px; border-radius: 2px; }
+.pn-tl-ph em { display: block; margin-top: 6px; font: 600 12px var(--font-body); color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pn-tl-w { margin-top: 4px; }
+.pn-wk { display: flex; flex-direction: column; min-width: 0; }
+.pn-wk-ev { display: flex; justify-content: center; align-items: flex-end; gap: 2px; height: 24px; padding-bottom: 4px; }
+.pn-ev { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 6px; font: 700 11px/1 var(--font-tight); font-style: normal; }
+.pn-ev--a { background: var(--text); color: var(--bg); }
+.pn-ev--b { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); color: var(--accent); }
+.pn-ev--c { background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.pn-wk > i { display: block; height: 44px; margin: 0 1.5px; border-radius: 6px; }
+.pn-wk.is-deload > i { opacity: .32; }
+.pn-wk.is-block > i { margin-left: 6px; }
+.pn-wk.is-now > i { outline: 2px solid var(--text); outline-offset: 2px; }
+.pn-wk-m { margin-top: 8px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: visible; }
+.pn-wk-m b { font-weight: 700; color: var(--text); }
+.pn-lg-deload { background: color-mix(in srgb, var(--text) 28%, transparent); }
+/* Knelpunten uit de planner */
+.pn-dg { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 14px; border-radius: 14px; background: var(--glass-inset); }
+.pn-dg + .pn-dg { margin-top: 8px; }
+.pn-dg > i { width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--warn-ink); }
+.pn-dg--info > i { background: var(--accent); }
+.pn-dg b { font: 600 15px/1.3 var(--font-tight); color: var(--text); }
+.pn-dg p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-soft); }
+.pn-dg-d { font-size: 12px; color: var(--muted); white-space: nowrap; }
+/* Deze week als ankerglas: tekst in de inkt-tinten, ook in het lichte thema */
+.pn-why { display: flex; flex-direction: column; }
+.pn-why .pl-tile-h > small { color: var(--ink-card-accent); }
+.pn-why-t { margin: 0; font: 600 19px/1.35 var(--font-tight); letter-spacing: -0.2px; color: var(--ink-card-text); }
+.pn-why-f { display: grid; gap: 2px; margin-top: auto; padding-top: 18px; color: var(--ink-card-text); }
+.pn-why-f > span { font-size: 13px; color: var(--ink-card-accent); }
+.pn-why-f .pf-term { font: inherit; color: inherit; }
+.pn-why-f b { font: 600 28px/1.1 var(--font-tight); letter-spacing: -0.5px; }
+.pn-why-f small { font-size: 13px; line-height: 1.4; color: var(--ink-card-text); }
+.pn-why .pf-skel { opacity: .4; }
+/* Doelenlijst, vaste sessies en dagcellen op glas */
+.pn .pl-goal + .pl-goal, .pn .pl-fix + .pl-fix { border-top-color: var(--glass-border); }
+.pn .pl-goal.is-past { opacity: 1; }
+.pn .pl-goal.is-past b, .pn .pl-goal.is-past small { color: var(--text-soft); }
+.pn .pl-goal.is-past .pl-prio { background: var(--glass-inset); color: var(--text-soft); }
+.pn .pl-prio--b { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); }
+.pn .pl-prio--c, .pn .pl-fix-d { background: var(--glass-inset); }
+.pn .pl-fix .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.pn .pl-days { gap: 8px; margin-top: 12px; }
+.pn .pl-day { padding: 10px 4px; border-radius: 14px; background: var(--glass-inset); font-size: 12px; color: var(--muted); }
+.pn .pl-day b { margin: 2px 0; font-size: 17px; }
+.pn .pl-day.is-off { background: transparent; box-shadow: inset 0 0 0 1px var(--glass-border); }
+.pn .pl-day.is-past, .pn .pl-day.is-past b { color: var(--text-soft); }
+.pn .pl-day.is-today { background: color-mix(in srgb, var(--text) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 45%, transparent); color: var(--text); }
+.pn .pl-day.is-today b { color: var(--text); }
+.pn .pl-edit { border-top-color: var(--glass-border); }
+/* Formulieren als glasvelden; labels in zinsvorm, 16px op telefoon (geen zoom in iOS) */
+.pn-form label { font: 500 13px var(--font-body); text-transform: none; letter-spacing: 0; color: var(--muted); }
+.pn-form label .pf-term { font: inherit; color: inherit; }
+.pn-form input, .pn-form select, .pn-form textarea { min-height: 44px; padding: 10px 14px; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--glass-inset); font: 500 15px var(--font-body); color: var(--text); }
+.pn-form textarea { min-height: 88px; }
+.pn-form input::placeholder, .pn-form textarea::placeholder { color: var(--subtle); }
+.pn-form input:focus, .pn-form select:focus, .pn-form textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.pn-form .pl-acts { margin-top: 14px; }
+.pn-daypick { display: flex; flex-wrap: wrap; gap: 6px; }
+.pn-form .pl-note[role="status"]:not(:empty) { color: var(--text); }
+@container (max-width: 480px) {
+  .pn .pl-days { gap: 4px; }
+  .pn .pl-day { padding: 8px 1px; font-size: 11px; border-radius: 12px; }
+  .pn .pl-day b { font-size: 15px; }
+  .pn-wk > i { height: 34px; margin: 0 1px; border-radius: 4px; }
+  .pn-wk.is-block > i { margin-left: 4px; }
+  .pn-tl-ph span { padding: 0 1px; }
+  .pn-ev { width: 16px; height: 16px; border-radius: 5px; }
+  .pn-gcount { display: flex; align-items: baseline; gap: 10px; text-align: left; }
+  .pn-gcount b { font-size: 44px; }
+  .pn-gcount small { margin: 0; }
+  .pn-dg { grid-template-columns: 10px minmax(0, 1fr); }
+  .pn-dg-d { grid-column: 2; }
+}
+@container (min-width: 1060px) {
+  .pn-bento { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
+  .pn-col, .pn-rail { display: grid; gap: 16px; min-width: 0; }
+  .pn-col > *, .pn-rail > * { order: 0; }
+}
+@media (max-width: 600px) {
+  .pn-form input, .pn-form select, .pn-form textarea { font-size: 16px; }
+}
+/* Sync-knop in de kop: icoon op de tekstlijn */
+.btn .ico-sm { vertical-align: -2px; }
+
+/* ═══ Coach › Geheugen (M6m): kaart naast de lijst ═══
+   Kop deelt .vd-head met de andere tabs. Kaart en geselecteerd punt links, de
+   volledige lijst rechts; op smal scherm kaart, punt, lijst onder elkaar.
+   Kleuren alleen uit tokens; identiteit via labels, niet via kleur. */
+.co-mem-open { margin: 4px 0 10px; }
+.gh-crumb { min-height: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.gh-bento { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.gh-bento .pf-tile { padding: 22px 24px; min-width: 0; }
+.gh-bento .pl-tile-h { flex-wrap: wrap; gap: 4px 12px; }
+.gh-b-detail:focus { outline: none; }
+@container (min-width: 1060px) {
+  .gh-bento { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
+  .gh-b-map { grid-column: 1; grid-row: 1; }
+  .gh-b-detail { grid-column: 1; grid-row: 2; }
+  .gh-b-list { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
+}
+/* Kaart */
+.gh-map { display: block; width: 100%; height: auto; font-family: var(--font-body); }
+.gh-e { fill: none; stroke: var(--border2); stroke-width: 1; transition: opacity .15s; }
+.gh-e--cat { stroke: var(--divider); stroke-width: 1.2; }
+.gh-e--link { stroke: var(--accent); stroke-opacity: .55; stroke-dasharray: 4 4; stroke-width: 1.3; }
+.gh-e--bron { stroke: var(--border2); }
+.gh-e--punt { stroke: var(--accent); stroke-width: 1.6; }
+.gh-e.is-on { stroke: var(--accent); stroke-opacity: 1; stroke-width: 1.8; }
+.gh-e.is-dim { opacity: .25; }
+.gh-n { cursor: pointer; transition: opacity .15s; }
+.gh-n:focus { outline: none; }
+.gh-n:focus-visible circle:not(.gh-hit), .gh-n:focus-visible rect { stroke: var(--accent); stroke-width: 3; }
+.gh-n.is-dim { opacity: .35; }
+.gh-n text { font-size: 12px; fill: var(--text); pointer-events: none; }
+.gh-n-cat circle { fill: var(--surface); stroke: var(--border2); stroke-width: 1.5; }
+.gh-n-cat text { font-weight: 600; }
+.gh-n-cat .gh-n-cnt { font-size: 11px; font-weight: 500; fill: var(--muted); }
+.gh-n-cat.is-empty text { fill: var(--muted); }
+.gh-n-cat.is-on circle, .gh-n-cat:hover circle { fill: var(--accent); stroke: var(--accent); }
+.gh-n-cat.is-on text, .gh-n-cat:hover text { fill: var(--text-inv); }
+.gh-n-pt .gh-hit { fill: transparent; stroke: none; }
+.gh-n-pt circle:not(.gh-hit) { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.gh-n-pt.is-exp circle:not(.gh-hit) { fill: var(--surface); stroke: var(--muted); stroke-dasharray: 2.5 2; stroke-width: 1.5; }
+.gh-n-pt:hover circle:not(.gh-hit) { stroke: var(--text); }
+.gh-n-pt[aria-pressed="true"] circle:not(.gh-hit) { stroke: var(--text); stroke-width: 2.5; }
+.gh-n-tg rect { fill: var(--surface); stroke: var(--accent); stroke-dasharray: 4 3; stroke-width: 1.2; }
+.gh-n-tg--conv rect { stroke: var(--border2); stroke-dasharray: none; rx: 7; }
+.gh-n-tg text { font-size: 11.5px; }
+.gh-n-tg.is-on rect, .gh-n-tg:hover rect { stroke: var(--accent); stroke-dasharray: none; stroke-width: 1.8; }
+.gh-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.gh-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.gh-legend i { display: inline-block; flex: none; }
+.gh-lg-cat { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--border2); background: var(--surface); }
+.gh-lg-pt { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.gh-lg-exp { width: 9px; height: 9px; border-radius: 50%; border: 1.5px dashed var(--muted); }
+.gh-lg-tg { width: 20px; height: 11px; border-radius: 6px; border: 1px dashed var(--accent); }
+.gh-lg-src { width: 20px; height: 11px; border-radius: 4px; border: 1px solid var(--border2); }
+#ghMapNote { margin: 6px 0 0; }
+/* Geselecteerd punt */
+.gh-det { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 760px) {
+  .gh-det { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; }
+  .gh-det-side { border-left: 1px solid var(--divider); padding-left: 28px; }
+}
+.gh-fact { margin: 2px 0 0; font: 600 22px/1.3 var(--font-tight); letter-spacing: -0.2px; color: var(--text); overflow-wrap: anywhere; }
+.gh-fact.is-exp { color: var(--text-soft); text-decoration: line-through; text-decoration-thickness: 1px; }
+.gh-meta { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-soft); }
+.gh-meta b { font-weight: 600; color: var(--text); }
+.gh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.gh-h3 { margin: 0; font-size: var(--fs-small); font-weight: 600; color: var(--muted); }
+.gh-h3 + .gh-meta { margin-top: 4px; }
+.gh-det-side .gh-h3:not(:first-child) { margin-top: 20px; }
+.gh-lbl { font-size: var(--fs-small); color: var(--muted); }
+.gh-edit { display: grid; gap: 6px; }
+.gh-edit textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; font-size: 15px; }
+.gh-edit .gh-row { margin-top: 6px; }
+.gh-b-detail input[type="date"], .gh-b-detail select { min-height: 40px; max-width: 100%; }
+.gh-add select:last-of-type { flex: 1 1 160px; min-width: 0; }
+.gh-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--text); }
+.gh-btn-bad { color: var(--red); }
+.gh-links { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.gh-links li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 2px 2px 10px; border-radius: var(--radius-pill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); font-size: 13px; max-width: 100%; }
+.gh-link-k { color: var(--muted); font-size: 11px; }
+.gh-link-l { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.gh-x { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.gh-x:hover { background: var(--bg-alt); color: var(--text); }
+.gh-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Lijst */
+.gh-filter { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; padding: 6px 6px 6px 12px; border-radius: var(--radius-chip); background: var(--glass-inset); font-size: 13px; color: var(--text-soft); }
+.gh-filter b { color: var(--text); font-weight: 600; }
+.gh-grp { padding: 8px 12px 4px; margin: 0 -12px; border-radius: 16px; }
+.gh-grp.is-on { background: var(--glass-inset); }
+.gh-grp + .gh-grp { margin-top: 6px; }
+.gh-grp-h { display: flex; justify-content: space-between; align-items: baseline; }
+.gh-grp-h h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+.gh-grp.is-on .gh-grp-h h3 { color: var(--accent); }
+.gh-grp-h span { font-size: 12px; color: var(--muted); }
+.gh-grp ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.gh-grp li + li { border-top: 1px solid var(--divider); }
+.gh-item { display: grid; gap: 4px; width: 100%; min-height: 44px; margin: 0; padding: 9px 8px; border: 0; border-radius: 10px; background: transparent; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.gh-item:hover { background: var(--glass-inset); }
+.gh-item.is-on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.gh-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gh-item-t { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.gh-item.is-exp .gh-item-t { color: var(--text-soft); text-decoration: line-through; text-decoration-thickness: 1px; }
+.gh-item-m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 11px; color: var(--muted); }
+.gh-item-m .pf-chip, .gh-b-detail .pl-tile-h .pf-chip { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.gh-map.is-narrow .gh-n text { font-size: 13px; }
+.gh-map.is-narrow .gh-n-tg text { font-size: 13px; }
+.gh-map.is-narrow .gh-n-cat .gh-n-cnt { font-size: 12px; }
+/* ═══ Voortgang in de glasstijl (G8): oordeelkop plus glastegels per segment ═══
+   Kop deelt .vd-head met de andere tabs; de losse KPI-rij is opgeheven, de stand
+   staat als legenda (.vd-k) in de kop van de grafiek waar hij bij hoort. Segmentknoppen
+   en tinten binnen een kaart als glasinset (nooit glas op glas); tokens.css en
+   components.css ongewijzigd. */
+.vg { gap: 20px; }
+.vg .pl-grid, .vg .pl-main, .vg .pl-rail, .vg .vg-two { gap: 16px; }
+.vg .pl-grid .pf-tile { padding: 22px 24px; min-width: 0; }
+.vg .pl-tile-h { margin-bottom: 10px; }
+.vg .pl-tile-h h2 { margin: 0; }
+.vg .pl-chips .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.vg-k { margin: -2px 0 12px; }
+.vg-k:empty { display: none; }
+.vg .vd-k-l { display: inline-flex; align-items: center; }
+.vg .vd-k-l .pf-term { color: var(--muted); }
+/* Segmentknoppen op glas, actief segment als lichte glaspil (zoals G4) */
+.vg .vg-segs { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.vg .vg-seg[aria-pressed="true"] { background: var(--glass-bg-solid); box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 8px rgba(0, 0, 0, .12); }
+/* Tinten binnen een glaskaart */
+.vg .vg-lvl { background: var(--glass-inset); }
+.vg .vg-wkm div { background: var(--glass-inset); color: var(--text-soft); }
+.vg .vg-wkm .is-now { background: var(--text); color: var(--bg); }
+.vg button.vg-prof:hover { background: var(--glass-inset); }
+.vg .pf-chip--sm { background: linear-gradient(var(--surface2), var(--surface2)), var(--surface); }
+/* Trendanalyse (AI-tekst) als ankerglas */
+.vg-coach.pf-card--ink .pf-btn-text { min-height: 32px; color: var(--ink-card-text); text-decoration: underline; text-underline-offset: 3px; }
+.vg-coach.pf-card--ink .pf-btn-text:focus-visible { outline: 2px solid var(--ink-card-text); outline-offset: 2px; }
+/* Lichaam: twee grafieken, geen rail */
+.vg .vg-one { grid-template-columns: minmax(0, 1fr); }
+@container (max-width: 480px) {
+  .vg .vg-k { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+  .vg .vd-k { flex-wrap: wrap; gap: 0 6px; }
+}
+/* ═══ Instellingen in de glasstijl (G9): oordeelkop plus glastegels ═══
+   Kop deelt .vd-head met de andere tabs; de losse KPI-rij en de kaart Wat nu telt zijn
+   opgeheven: FTP, LTHR en drempeltempo staan als legenda (.vd-k) in de kop van hun
+   eigen zoneband, de toelichting in de lichte helft van het oordeel. Tinten binnen een
+   kaart als glasinset (nooit glas op glas), het Wijzigen-paneel op bijna dicht glas;
+   tokens.css en components.css ongewijzigd. */
+.st { gap: 20px; }
+.st .pl-grid, .st .pl-main, .st .pl-rail { gap: 16px; }
+.st .pl-grid .pf-tile, .st .st-bron { padding: 22px 24px; min-width: 0; }
+.st .pl-tile-h { margin-bottom: 10px; }
+.st .pl-tile-h h2 { margin: 0; }
+.st .vd-head .pf-verdict .pf-term { font: inherit; color: inherit; }
+.st-k { gap: 4px 18px; }
+.st-k .vd-k b { font-size: 18px; }
+.st-k .vd-k-l { display: inline-flex; align-items: center; }
+.st-k .vd-k-l .pf-term { color: var(--muted); }
+/* Zonder LTHR: zachtere titel, geen band */
+.st-zrow.is-off .st-zrow-h > div:first-child b { color: var(--text-soft); }
+/* Tinten binnen een glaskaart */
+.st-bron-card, .st-src-d { background: var(--glass-inset); }
+.st-bron-card { box-shadow: inset 0 0 0 1px var(--glass-border); }
+.st-bron-card.is-warn { box-shadow: inset 0 0 0 1px var(--warn-ink); }
+.st-bron-err { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.st .upload-zone { border-color: var(--glass-border); background: var(--glass-inset); }
+.st .upload-zone:hover, .st .upload-zone.over { border-color: var(--accent); }
+.st .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.st .pf-chip--bad { background: linear-gradient(var(--bad-soft), var(--bad-soft)), var(--surface); }
+.st .pf-chip--ok { background: linear-gradient(var(--ok-soft), var(--ok-soft)), var(--surface); }
+/* Wijzigen-paneel op glas (zoals G5), velden als glasveld (zoals G7) */
+.st-sheet { background: var(--glass-bg-solid); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-left: 1px solid var(--glass-border); box-shadow: inset 1px 0 0 var(--glass-highlight), var(--glass-shadow); }
+.st-sec .pl-acts { background: var(--glass-bg-solid); }
+.st-sheet .fg input, .st-sheet .fg select { min-height: 44px; padding: 10px 14px; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--glass-inset); font: 500 16px var(--font-body); color: var(--text); }
+.st-sheet .fg input::placeholder { color: var(--subtle); }
+.st-sheet .fg input:focus, .st-sheet .fg select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .st-sheet, .st-sec .pl-acts { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@container (max-width: 480px) {
+  .st-k .vd-k { flex-wrap: wrap; gap: 0 6px; }
+}

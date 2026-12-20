@@ -1,0 +1,15 @@
+{
+  "toelichting": "Domeinketen van het regelregister, in volgorde van omzetting. Status: gepland (oude canontekst geldt nog), in_omzetting of omgezet. Alleen domeinen die niet op gepland staan worden geladen; hun bestand moet dan bestaan.",
+  "domeinen": [
+    { "prefix": "PER",  "naam": "Periodisering: fasen, blokweek, herstel, opbouw", "bestand": "regels/PER.json",  "status": "omgezet" },
+    { "prefix": "TAP",  "naam": "Taper",                                          "bestand": "regels/TAP.json",  "status": "gepland" },
+    { "prefix": "EVT",  "naam": "Eventspecificiteit en piekfase",                 "bestand": "regels/EVT.json",  "status": "gepland" },
+    { "prefix": "BEL",  "naam": "Belasting: TSS, CTL/ATL/TSB, ACWR",              "bestand": "regels/BEL.json",  "status": "gepland" },
+    { "prefix": "ZON",  "naam": "Zones en drempels: FTP, LTHR, drempeltempo",     "bestand": "regels/ZON.json",  "status": "gepland" },
+    { "prefix": "INT",  "naam": "Concurrent training en interferentie",           "bestand": "regels/INT.json",  "status": "gepland" },
+    { "prefix": "KRA",  "naam": "Krachttraining: volume, progressie, e1RM",       "bestand": "regels/KRA.json",  "status": "gepland" },
+    { "prefix": "LOP",  "naam": "Hardlopen: loopbelasting, opbouw, lange loop",   "bestand": "regels/LOP.json",  "status": "gepland" },
+    { "prefix": "VOE",  "naam": "Voeding: energie, macro's, fueling",             "bestand": "regels/VOE.json",  "status": "gepland" },
+    { "prefix": "HER",  "naam": "Herstel en readiness: slaap, HRV, overreaching", "bestand": "regels/HER.json",  "status": "gepland" }
+  ]
+}

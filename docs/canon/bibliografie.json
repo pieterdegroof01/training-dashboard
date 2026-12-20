@@ -1,0 +1,417 @@
+{
+  "toelichting": "Bronnen van het regelregister, per sleutel (auteurjaar, bijvoorbeeld bosquet2007). Wetenschappelijke soorten vereisen een DOI. Soorten: meta_analyse, systematische_review, position_stand, rct, observationeel, praktijkbeschrijving, coachingpraktijk.",
+  "bronnen": {
+    "afonso2019": {
+      "soort": "systematische_review",
+      "auteurs": "Afonso J, Rocha T, Nikolaidis PT, Clemente FM, Rosemann T, Knechtle B",
+      "jaar": 2019,
+      "titel": "A systematic review of meta-analyses comparing periodized and non-periodized exercise programs: why we should go back to original research",
+      "bron": "Front Physiol 10:1023",
+      "doi": "10.3389/fphys.2019.01023"
+    },
+    "allen2019": {
+      "soort": "coachingpraktijk",
+      "auteurs": "Allen H, Coggan AR, McGregor S",
+      "jaar": 2019,
+      "titel": "Training and Racing with a Power Meter, 3rd edition",
+      "bron": "VeloPress",
+      "isbn": "9781937715939"
+    },
+    "barbieri2024": {
+      "soort": "systematische_review",
+      "auteurs": "Barbieri A, Fuk A, Gallo G, Gotti D, Meloni A, La Torre A, Filipas L, Codella R",
+      "jaar": 2024,
+      "titel": "Cardiorespiratory and metabolic consequences of detraining in endurance athletes",
+      "bron": "Front Physiol 14:1334766",
+      "doi": "10.3389/fphys.2023.1334766"
+    },
+    "bell2023": {
+      "soort": "position_stand",
+      "auteurs": "Bell L, Strafford BW, Coleman M, Androulakis Korakakis P, Nolan D",
+      "jaar": 2023,
+      "titel": "Integrating deloading into strength and physique sports training programmes: an international Delphi consensus approach",
+      "bron": "Sports Med Open 9:87",
+      "doi": "10.1186/s40798-023-00633-0"
+    },
+    "billat1999": {
+      "soort": "rct",
+      "auteurs": "Billat VL, Flechet B, Petit B, Muriaux G, Koralsztein JP",
+      "jaar": 1999,
+      "titel": "Interval training at VO2max: effects on aerobic performance and overtraining markers",
+      "bron": "Med Sci Sports Exerc 31(1):156-163",
+      "doi": "10.1097/00005768-199901000-00024",
+      "doi_gecontroleerd": false
+    },
+    "blagrove2018": {
+      "soort": "systematische_review",
+      "auteurs": "Blagrove RC, Howatson G, Hayes PR",
+      "jaar": 2018,
+      "titel": "Effects of strength training on the physiological determinants of middle- and long-distance running performance: a systematic review",
+      "bron": "Sports Med 48(5):1117-1149",
+      "doi": "10.1007/s40279-017-0835-7"
+    },
+    "borges2016": {
+      "soort": "narratieve_review",
+      "auteurs": "Borges N, Reaburn P, Driller M, Argus C",
+      "jaar": 2016,
+      "titel": "Age-related changes in performance and recovery kinetics in masters athletes: a narrative review",
+      "bron": "J Aging Phys Act 24(1):149-157",
+      "doi": "10.1123/japa.2015-0021"
+    },
+    "bosquet2007": {
+      "soort": "meta_analyse",
+      "auteurs": "Bosquet L, Montpetit J, Arvisais D, Mujika I",
+      "jaar": 2007,
+      "titel": "Effects of tapering on performance: a meta-analysis",
+      "bron": "Med Sci Sports Exerc 39(8):1358-1365",
+      "doi": "10.1249/mss.0b013e31806010e0"
+    },
+    "bull2020": {
+      "soort": "position_stand",
+      "auteurs": "Bull FC, Al-Ansari SS, Biddle S, et al.",
+      "jaar": 2020,
+      "titel": "World Health Organization 2020 guidelines on physical activity and sedentary behaviour",
+      "bron": "Br J Sports Med 54(24):1451-1462",
+      "doi": "10.1136/bjsports-2020-102955"
+    },
+    "busso2003": {
+      "soort": "observationeel",
+      "auteurs": "Busso T",
+      "jaar": 2003,
+      "titel": "Variable dose-response relationship between exercise training and performance",
+      "bron": "Med Sci Sports Exerc 35(7):1188-1195",
+      "doi": "10.1249/01.MSS.0000074465.13621.37"
+    },
+    "coggan_pmc": {
+      "soort": "coachingpraktijk",
+      "auteurs": "Coggan AR",
+      "jaar": 2008,
+      "titel": "The science of the Performance Manager",
+      "bron": "TrainingPeaks",
+      "url": "https://www.trainingpeaks.com/learn/articles/the-science-of-the-performance-manager/"
+    },
+    "depauw2013": {
+      "soort": "narratieve_review",
+      "auteurs": "De Pauw K, Roelands B, Cheung SS, de Geus B, Rietjens G, Meeusen R",
+      "jaar": 2013,
+      "titel": "Guidelines to classify subject groups in sport-science research",
+      "bron": "Int J Sports Physiol Perform 8(2):111-122",
+      "doi": "10.1123/ijspp.8.2.111"
+    },
+    "festa2020": {
+      "soort": "rct",
+      "auteurs": "Festa L, Tarperi C, Skroce K, La Torre A, Schena F",
+      "jaar": 2020,
+      "titel": "Effects of different training intensity distribution in recreational runners",
+      "bron": "Front Sports Act Living 1:70",
+      "doi": "10.3389/fspor.2019.00070"
+    },
+    "filipas2022": {
+      "soort": "rct",
+      "auteurs": "Filipas L, Bonato M, Gallo G, Codella R",
+      "jaar": 2022,
+      "titel": "Effects of 16 weeks of pyramidal and polarized training intensity distributions in well-trained endurance runners",
+      "bron": "Scand J Med Sci Sports 32(3):498-511",
+      "doi": "10.1111/sms.14101"
+    },
+    "foster1998": {
+      "soort": "observationeel",
+      "auteurs": "Foster C",
+      "jaar": 1998,
+      "titel": "Monitoring training in athletes with reference to overtraining syndrome",
+      "bron": "Med Sci Sports Exerc 30(7):1164-1168",
+      "doi": "10.1097/00005768-199807000-00023"
+    },
+    "gallant2025": {
+      "soort": "meta_analyse",
+      "auteurs": "Gallant TL, Ong LF, Wong L, Sparks M, Wilson E, Puglisi JL, Gerriets VA",
+      "jaar": 2025,
+      "titel": "Low energy availability and relative energy deficiency in sport: a systematic review and meta-analysis",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-024-02130-0"
+    },
+    "gonzalezrave2022": {
+      "soort": "systematische_review",
+      "auteurs": "González-Ravé JM, González-Mohino F, Rodrigo-Carranza V, Pyne DB",
+      "jaar": 2022,
+      "titel": "Reverse periodization for improving sports performance: a systematic review",
+      "bron": "Sports Med Open 8:56",
+      "doi": "10.1186/s40798-022-00445-8"
+    },
+    "hickson1985": {
+      "soort": "observationeel",
+      "auteurs": "Hickson RC, Foster C, Pollock ML, Galassi TM, Rich S",
+      "jaar": 1985,
+      "titel": "Reduced training intensities and loss of aerobic power, endurance, and cardiac growth",
+      "bron": "J Appl Physiol 58(2):492-499",
+      "doi": "10.1152/jappl.1985.58.2.492"
+    },
+    "kenneally2018": {
+      "soort": "systematische_review",
+      "auteurs": "Kenneally M, Casado A, Santos-Concejero J",
+      "jaar": 2018,
+      "titel": "The effect of periodization and training intensity distribution on middle- and long-distance running performance: a systematic review",
+      "bron": "Int J Sports Physiol Perform 13(9):1114-1121",
+      "doi": "10.1123/ijspp.2017-0327"
+    },
+    "kiely2012": {
+      "soort": "narratieve_review",
+      "auteurs": "Kiely J",
+      "jaar": 2012,
+      "titel": "Periodization paradigms in the 21st century: evidence-led or tradition-driven?",
+      "bron": "Int J Sports Physiol Perform 7(3):242-250",
+      "doi": "10.1123/ijspp.7.3.242",
+      "doi_gecontroleerd": false
+    },
+    "lenk2025": {
+      "soort": "rct",
+      "auteurs": "Lenk M, Matzka M, Lauber B, Kunz P, Sperlich B",
+      "jaar": 2025,
+      "titel": "Impact of weekly frequency of high-intensity interval training on cardiorespiratory, metabolic, and performance measures in recreational runners: an exploratory study",
+      "bron": "Physiol Rep 13(18):e70573",
+      "doi": "10.14814/phy2.70573"
+    },
+    "mckay2022": {
+      "soort": "narratieve_review",
+      "auteurs": "McKay AKA, Stellingwerff T, Smith ES, Martin DT, Mujika I, Goosey-Tolfrey VL, Sheppard J, Burke LM",
+      "jaar": 2022,
+      "titel": "Defining training and performance caliber: a participant classification framework",
+      "bron": "Int J Sports Physiol Perform 17(2):317-331",
+      "doi": "10.1123/ijspp.2021-0451"
+    },
+    "meeusen2013": {
+      "soort": "position_stand",
+      "auteurs": "Meeusen R, Duclos M, Foster C, Fry A, Gleeson M, Nieman D, Raglin J, Rietjens G, Steinacker J, Urhausen A",
+      "jaar": 2013,
+      "titel": "Prevention, diagnosis, and treatment of the overtraining syndrome: joint consensus statement of the European College of Sport Science and the American College of Sports Medicine",
+      "bron": "Med Sci Sports Exerc 45(1):186-205",
+      "doi": "10.1249/MSS.0b013e318279a10a"
+    },
+    "milanovic2015": {
+      "soort": "meta_analyse",
+      "auteurs": "Milanović Z, Sporiš G, Weston M",
+      "jaar": 2015,
+      "titel": "Effectiveness of high-intensity interval training (HIT) and continuous endurance training for VO2max improvements: a systematic review and meta-analysis of controlled trials",
+      "bron": "Sports Med 45:1469-1481",
+      "doi": "10.1007/s40279-015-0365-0"
+    },
+    "molmen2019": {
+      "soort": "meta_analyse",
+      "auteurs": "Mølmen KS, Øfsteng SJ, Rønnestad BR",
+      "jaar": 2019,
+      "titel": "Block periodization of endurance training: a systematic review and meta-analysis",
+      "bron": "Open Access J Sports Med 10:145-160",
+      "doi": "10.2147/OAJSM.S180408"
+    },
+    "mountjoy2023": {
+      "soort": "position_stand",
+      "auteurs": "Mountjoy M, Ackerman KE, Bailey DM, et al.",
+      "jaar": 2023,
+      "titel": "2023 International Olympic Committee's (IOC) consensus statement on Relative Energy Deficiency in Sport (REDs)",
+      "bron": "Br J Sports Med 57(17):1073-1097",
+      "doi": "10.1136/bjsports-2023-106994"
+    },
+    "mujika2000": {
+      "soort": "narratieve_review",
+      "auteurs": "Mujika I, Padilla S",
+      "jaar": 2000,
+      "titel": "Detraining: loss of training-induced physiological and performance adaptations. Part I: short term insufficient training stimulus",
+      "bron": "Sports Med 30(2):79-87",
+      "doi": "10.2165/00007256-200030020-00002"
+    },
+    "munoz2014": {
+      "soort": "rct",
+      "auteurs": "Muñoz I, Seiler S, Bautista J, España J, Larumbe E, Esteve-Lanao J",
+      "jaar": 2014,
+      "titel": "Does polarized training improve performance in recreational runners?",
+      "bron": "Int J Sports Physiol Perform 9(2):265-272",
+      "doi": "10.1123/ijspp.2012-0350"
+    },
+    "neal2013": {
+      "soort": "rct",
+      "auteurs": "Neal CM, Hunter AM, Brennan L, O'Sullivan A, Hamilton DL, De Vito G, Galloway SD",
+      "jaar": 2013,
+      "titel": "Six weeks of a polarized training-intensity distribution leads to greater physiological and performance adaptations than a threshold model in trained cyclists",
+      "bron": "J Appl Physiol 114(4):461-471",
+      "doi": "10.1152/japplphysiol.00652.2012"
+    },
+    "oliveira2024": {
+      "soort": "meta_analyse",
+      "auteurs": "Oliveira PS, Boppre G, Fonseca H",
+      "jaar": 2024,
+      "titel": "Comparison of polarized versus other types of endurance training intensity distribution on athletes' endurance performance: a systematic review with meta-analysis",
+      "bron": "Sports Med 54(8):2071-2095",
+      "doi": "10.1007/s40279-024-02034-z"
+    },
+    "petre2021": {
+      "soort": "meta_analyse",
+      "auteurs": "Petré H, Hemmingsson E, Rosdahl H, Psilander N",
+      "jaar": 2021,
+      "titel": "Development of maximal dynamic strength during concurrent resistance and endurance training in untrained, moderately trained, and trained individuals: a systematic review and meta-analysis",
+      "bron": "Sports Med 51(5):991-1010",
+      "doi": "10.1007/s40279-021-01426-9"
+    },
+    "rogerson2024": {
+      "soort": "observationeel",
+      "auteurs": "Rogerson D, Nolan D, Androulakis Korakakis P, Immonen V, Wolf M, Bell L",
+      "jaar": 2024,
+      "titel": "Deloading practices in strength and physique sports: a cross-sectional survey",
+      "bron": "Sports Med Open 10:26",
+      "doi": "10.1186/s40798-024-00691-y"
+    },
+    "ronnestad2010": {
+      "soort": "observationeel",
+      "auteurs": "Rønnestad BR, Hansen EA, Raastad T",
+      "jaar": 2010,
+      "titel": "In-season strength maintenance training increases well-trained cyclists' performance",
+      "bron": "Eur J Appl Physiol 110(6):1269-1282",
+      "doi": "10.1007/s00421-010-1622-4"
+    },
+    "ronnestad2014": {
+      "soort": "narratieve_review",
+      "auteurs": "Rønnestad BR, Mujika I",
+      "jaar": 2014,
+      "titel": "Optimizing strength training for running and cycling endurance performance: a review",
+      "bron": "Scand J Med Sci Sports 24(4):603-612",
+      "doi": "10.1111/sms.12104"
+    },
+    "ronnestad2015": {
+      "soort": "rct",
+      "auteurs": "Rønnestad BR, Hansen J, Vegge G, Tønnessen E, Slettaløkken G",
+      "jaar": 2015,
+      "titel": "Short intervals induce superior training adaptations compared with long intervals in cyclists: an effort-matched approach",
+      "bron": "Scand J Med Sci Sports 25(2):143-151",
+      "doi": "10.1111/sms.12165"
+    },
+    "rosenblat2019": {
+      "soort": "meta_analyse",
+      "auteurs": "Rosenblat MA, Perrotta AS, Vicenzino B",
+      "jaar": 2019,
+      "titel": "Polarized vs. threshold training intensity distribution on endurance sport performance: a systematic review and meta-analysis of randomized controlled trials",
+      "bron": "J Strength Cond Res 33(12):3491-3500",
+      "doi": "10.1519/JSC.0000000000002618",
+      "doi_gecontroleerd": false
+    },
+    "rosenblat2025": {
+      "soort": "meta_analyse",
+      "auteurs": "Rosenblat MA, Watt JA, Arnold JI, Treff G, Sandbakk ØB, Esteve-Lanao J, Festa L, Filipas L, Galloway SD, Muñoz I, Ramos-Campo DJ, Schneeweiss P, Sellés-Pérez S, Stöggl T, Talsnes RK, Zinner C, Seiler S",
+      "jaar": 2025,
+      "titel": "Which training intensity distribution intervention will produce the greatest improvements in maximal oxygen uptake and time-trial performance in endurance athletes? A systematic review and network meta-analysis of individual participant data",
+      "bron": "Sports Med 55:655-673",
+      "doi": "10.1007/s40279-024-02149-3"
+    },
+    "schoenfeld2016": {
+      "soort": "meta_analyse",
+      "auteurs": "Schoenfeld BJ, Ogborn D, Krieger JW",
+      "jaar": 2016,
+      "titel": "Effects of resistance training frequency on measures of muscle hypertrophy: a systematic review and meta-analysis",
+      "bron": "Sports Med 46:1689-1697",
+      "doi": "10.1007/s40279-016-0543-8"
+    },
+    "schumann2022": {
+      "soort": "meta_analyse",
+      "auteurs": "Schumann M, Feuerbacher JF, Sünkeler M, Freitag N, Rønnestad BR, Doma K, Lundberg TR",
+      "jaar": 2022,
+      "titel": "Compatibility of concurrent aerobic and strength training for skeletal muscle size and function: an updated systematic review and meta-analysis",
+      "bron": "Sports Med 52(3):601-612",
+      "doi": "10.1007/s40279-021-01587-7"
+    },
+    "schwellnus2016": {
+      "soort": "position_stand",
+      "auteurs": "Schwellnus M, Soligard T, Alonso JM, et al.",
+      "jaar": 2016,
+      "titel": "How much is too much? (Part 2) International Olympic Committee consensus statement on load in sport and risk of illness",
+      "bron": "Br J Sports Med 50(17):1043-1052",
+      "doi": "10.1136/bjsports-2016-096572"
+    },
+    "seiler2006": {
+      "soort": "observationeel",
+      "auteurs": "Seiler KS, Kjerland GØ",
+      "jaar": 2006,
+      "titel": "Quantifying training intensity distribution in elite endurance athletes: is there evidence for an \"optimal\" distribution?",
+      "bron": "Scand J Med Sci Sports 16(1):49-56",
+      "doi": "10.1111/j.1600-0838.2004.00418.x"
+    },
+    "seiler2010": {
+      "soort": "narratieve_review",
+      "auteurs": "Seiler S",
+      "jaar": 2010,
+      "titel": "What is best practice for training intensity and duration distribution in endurance athletes?",
+      "bron": "Int J Sports Physiol Perform 5(3):276-291",
+      "doi": "10.1123/ijspp.5.3.276"
+    },
+    "soligard2016": {
+      "soort": "position_stand",
+      "auteurs": "Soligard T, Schwellnus M, Alonso JM, et al.",
+      "jaar": 2016,
+      "titel": "How much is too much? (Part 1) International Olympic Committee consensus statement on load in sport and risk of injury",
+      "bron": "Br J Sports Med 50(17):1030-1041",
+      "doi": "10.1136/bjsports-2016-096581"
+    },
+    "spiering2021": {
+      "soort": "narratieve_review",
+      "auteurs": "Spiering BA, Mujika I, Sharp MA, Foulis SA",
+      "jaar": 2021,
+      "titel": "Maintaining physical performance: the minimal dose of exercise needed to preserve endurance and strength over time",
+      "bron": "J Strength Cond Res 35(5):1449-1458",
+      "doi": "10.1519/JSC.0000000000003964",
+      "doi_gecontroleerd": false
+    },
+    "stanley2013": {
+      "soort": "narratieve_review",
+      "auteurs": "Stanley J, Peake JM, Buchheit M",
+      "jaar": 2013,
+      "titel": "Cardiac parasympathetic reactivation following exercise: implications for training prescription",
+      "bron": "Sports Med 43(12):1259-1277",
+      "doi": "10.1007/s40279-013-0083-4"
+    },
+    "stoggl2014": {
+      "soort": "rct",
+      "auteurs": "Stöggl T, Sperlich B",
+      "jaar": 2014,
+      "titel": "Polarized training has greater impact on key endurance variables than threshold, high intensity, or high volume training",
+      "bron": "Front Physiol 5:33",
+      "doi": "10.3389/fphys.2014.00033"
+    },
+    "stoggl2015": {
+      "soort": "narratieve_review",
+      "auteurs": "Stöggl TL, Sperlich B",
+      "jaar": 2015,
+      "titel": "The training intensity distribution among well-trained and elite endurance athletes",
+      "bron": "Front Physiol 6:295",
+      "doi": "10.3389/fphys.2015.00295"
+    },
+    "sylta2014": {
+      "soort": "observationeel",
+      "auteurs": "Sylta Ø, Tønnessen E, Seiler S",
+      "jaar": 2014,
+      "titel": "From heart-rate data to training quantification: a comparison of 3 methods of training-intensity analysis",
+      "bron": "Int J Sports Physiol Perform 9(1):100-107",
+      "doi": "10.1123/ijspp.2013-0298"
+    },
+    "tonnessen2020": {
+      "soort": "rct",
+      "auteurs": "Tønnessen E, Hisdal J, Rønnestad BR",
+      "jaar": 2020,
+      "titel": "Influence of interval training frequency on time-trial performance in elite endurance athletes",
+      "bron": "Int J Environ Res Public Health 17(9):3190",
+      "doi": "10.3390/ijerph17093190"
+    },
+    "wang2023": {
+      "soort": "meta_analyse",
+      "auteurs": "Wang Z, Wang YT, Gao W, Zhong Y",
+      "jaar": 2023,
+      "titel": "Effects of tapering on performance in endurance athletes: a systematic review and meta-analysis",
+      "bron": "PLoS One 18(5):e0282838",
+      "doi": "10.1371/journal.pone.0282838"
+    },
+    "wen2019": {
+      "soort": "meta_analyse",
+      "auteurs": "Wen D, Utesch T, Wu J, Robertson S, Liu J, Hu G, Chen H",
+      "jaar": 2019,
+      "titel": "Effects of different protocols of high intensity interval training for VO2max improvements in adults: a meta-analysis of randomised controlled trials",
+      "bron": "J Sci Med Sport 22(8):941-947",
+      "doi": "10.1016/j.jsams.2019.01.013"
+    }
+  }
+}
