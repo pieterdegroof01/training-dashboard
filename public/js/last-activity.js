@@ -3,7 +3,8 @@
 // Strava gebruikt voor map.summary_polyline. routeGeometry projecteert de punten
 // equirectangulair (lengtegraad geschaald met cos van de middelste breedtegraad),
 // wat op de schaal van één rit of loop vormgetrouw genoeg is voor een routelijn
-// zonder kaart. pickLatest kiest de bovenste rijen van de tegel.
+// zonder kaart. smoothPath strijkt de grove lijn glad, fitLines projecteert ook
+// de zonesegmenten van de server. pickLatest kiest de bovenste rijen van de tegel.
 (function (root) {
   'use strict';
 
@@ -29,13 +30,14 @@
     return pts;
   }
 
-  // Geeft een SVG-pad in een vak van w × h (met marge pad) of null als er geen
-  // tekenbare route is (indoor zonder kaart, of alles op één punt).
-  function routeGeometry(polyline, w, h, pad) {
-    const ll = decodePolyline(polyline);
-    if (ll.length < 2) return null;
+  // Projecteert een of meer reeksen [lat, lng] samen in een vak van w × h (met
+  // marge pad), noorden boven. Geeft per reeks een lijst [x, y] of null als er
+  // niets tekenbaars is (minder dan twee punten of alles op één punt).
+  function fitLines(lines, w, h, pad) {
+    const all = [].concat(...lines);
+    if (all.length < 2) return null;
     let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
-    for (const [la, ln] of ll) {
+    for (const [la, ln] of all) {
       if (la < minLat) minLat = la; if (la > maxLat) maxLat = la;
       if (ln < minLng) minLng = ln; if (ln > maxLng) maxLng = ln;
     }
@@ -45,16 +47,58 @@
     const p = pad == null ? 8 : pad;
     const s = Math.min((w - 2 * p) / (spanX || Infinity), (h - 2 * p) / (spanY || Infinity));
     const ox = (w - spanX * s) / 2, oy = (h - spanY * s) / 2;
-    const xy = ll.map(([la, ln]) => [ox + (ln - minLng) * k * s, oy + (maxLat - la) * s]);
     const r = v => Math.round(v * 10) / 10;
+    return lines.map(ll => ll.map(([la, ln]) => [r(ox + (ln - minLng) * k * s), r(oy + (maxLat - la) * s)]));
+  }
+
+  // Polyline als SVG-pad; dubbele punten na afronding vallen weg.
+  function linePath(xy) {
     let d = '', prev = null;
     for (const [x, y] of xy) {
-      const q = r(x) + ' ' + r(y);
-      if (q === prev) continue; // dubbele punten na afronding weglaten
+      const q = x + ' ' + y;
+      if (q === prev) continue;
       d += (d ? 'L' : 'M') + q;
       prev = q;
     }
-    return { d, start: xy[0].map(r), end: xy[xy.length - 1].map(r), points: ll.length };
+    return d;
+  }
+
+  // Zelfde punten, gladgestreken met Catmull-Rom omgezet naar kubische Béziers.
+  // summary_polyline is grof (enkele honderden punten), dus een rechte lijn per
+  // stuk oogt hoekig; de kromme gaat wel door elk punt.
+  function smoothPath(xy) {
+    const p = xy.filter((q, i) => !i || q[0] !== xy[i - 1][0] || q[1] !== xy[i - 1][1]);
+    if (p.length < 3) return linePath(p);
+    const r = v => Math.round(v * 10) / 10;
+    let d = 'M' + p[0][0] + ' ' + p[0][1];
+    for (let i = 0; i < p.length - 1; i++) {
+      const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c;
+      d += 'C' + r(b[0] + (c[0] - a[0]) / 6) + ' ' + r(b[1] + (c[1] - a[1]) / 6) + ' ' +
+        r(c[0] - (e[0] - b[0]) / 6) + ' ' + r(c[1] - (e[1] - b[1]) / 6) + ' ' + c[0] + ' ' + c[1];
+    }
+    return d;
+  }
+
+  // Deelt een lijn [x, y] in n opeenvolgende stukken (met een gedeeld punt op de
+  // naad) voor een kleurverloop van start naar finish.
+  function splitLine(xy, n) {
+    const out = [], len = Math.ceil(xy.length / n);
+    for (let k = 0; k < n; k++) {
+      const part = xy.slice(k * len, (k + 1) * len + 1);
+      if (part.length >= 2) out.push(part);
+    }
+    return out;
+  }
+
+  // Geeft een SVG-pad in een vak van w × h (met marge pad) of null als er geen
+  // tekenbare route is (indoor zonder kaart, of alles op één punt).
+  function routeGeometry(polyline, w, h, pad) {
+    const ll = decodePolyline(polyline);
+    if (ll.length < 2) return null;
+    const f = fitLines([ll], w, h, pad);
+    if (!f) return null;
+    const xy = f[0];
+    return { d: linePath(xy), xy, start: xy[0], end: xy[xy.length - 1], points: ll.length };
   }
 
   // feed: nieuwste eerst, items { kind: 'strava' | 'gym', ... } zoals _unifiedFeed.
@@ -75,7 +119,7 @@
     return { featured, compact };
   }
 
-  const api = { decodePolyline, routeGeometry, pickLatest };
+  const api = { decodePolyline, fitLines, linePath, smoothPath, splitLine, routeGeometry, pickLatest };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.PFLastActivity = api;
 })(typeof window !== 'undefined' ? window : this);

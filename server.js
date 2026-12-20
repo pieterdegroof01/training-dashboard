@@ -522,11 +522,12 @@ function calcZoneBreakdown(timeArr, wattsArr, ftp) {
     const dur = timeArr[i + 1] - timeArr[i];
     if (dur <= 0) continue;
     const IF = wattsArr[i] / ftp;
-    if      (IF < 0.55) z1Sec += dur;
-    else if (IF < 0.75) z2Sec += dur;
-    else if (IF < 0.90) z3Sec += dur;
-    else if (IF < 1.05) z4Sec += dur;
-    else                z5Sec += dur;
+    const [b1, b2, b3, b4] = engine.POWER_ZONE_FTP_BOUNDS;
+    if      (IF < b1) z1Sec += dur;
+    else if (IF < b2) z2Sec += dur;
+    else if (IF < b3) z3Sec += dur;
+    else if (IF < b4) z4Sec += dur;
+    else              z5Sec += dur;
   }
   const totalSec = z1Sec + z2Sec + z3Sec + z4Sec + z5Sec;
   const toMin = s => Math.round(s / 60 * 10) / 10;
@@ -2191,6 +2192,35 @@ app.get('/api/activity/:stravaId/detail', async (req, res) => {
       console.warn('Activity extras:', e.message);
     }
     res.json(result);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Tegel Laatste activiteit op Vandaag: routelijn per zone en tijd per zone voor één
+// activiteit. Zelfde bron en dezelfde zoneverdeling als de detailpagina
+// (getActivityDetail, streamcache; alleen bij een lege cache één Strava-call).
+// Vermogenszones bij gemeten vermogen, anders hartslagzones op LTHR; zonder
+// GPS-spoor of zonegrens { zones: null } en valt de tegel terug op één kleur.
+app.get('/api/activity/:stravaId/route-zones', async (req, res) => {
+  try {
+    const user = await getDefaultUser();
+    const activities = await getActivities(user.id);
+    const settings = user.settings || {};
+    const act = activities.find(a => String(a.id) === String(req.params.stravaId));
+    if (!act) return res.status(404).json({ error: 'Activiteit niet gevonden in cache' });
+    const detail = await getActivityDetail(req.params.stravaId, user.id, activities, user.week_plan || {}, settings, user.cp_model || null);
+    const isRun = act.type === 'Run' || act.type === 'TrailRun';
+    const sport = isRun ? 'run' : 'ride';
+    const power = !isRun && act.powerSource === 'measured' && Array.isArray(detail.powerTimeline) && detail.powerTimeline.length && detail.zoneBreakdown;
+    const lthr = engine.lthrFor(settings, sport);
+    const track = power
+      ? engine.routeZoneTrack(detail.gpsTrack, detail.powerTimeline, { basis: 'power', ftp: detail.ftp })
+      : engine.routeZoneTrack(detail.gpsTrack, detail.hrTimeline, { basis: 'hr', lthr, sport });
+    if (!track) return res.json({ zones: null });
+    const zb = power ? detail.zoneBreakdown
+      : isRun ? engine.computeRunHrZones(detail.hrTimeline, settings)
+      : engine.computeRideHrZones(detail.hrTimeline, lthr);
+    if (!zb || (!power && zb.basis !== 'lthr')) return res.json({ zones: null });
+    res.json({ zones: { basis: track.basis, minutes: [zb.z1Min, zb.z2Min, zb.z3Min, zb.z4Min, zb.z5Min], segments: track.segments } });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
