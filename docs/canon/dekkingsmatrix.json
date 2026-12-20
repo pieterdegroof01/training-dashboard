@@ -257,7 +257,8 @@
         "discipline"
       ],
       "regels": [
-        "PER-11"
+        "PER-11",
+        "PER-29"
       ],
       "leeg": []
     },

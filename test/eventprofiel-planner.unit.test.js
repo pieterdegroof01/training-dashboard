@@ -84,16 +84,22 @@ describe('EP4 regressie: zonder event_profile', () => {
     // fiets-TSS over het corpus -1,1%, per week tussen -7,1% en +8,1%
     // (mediaan 0). 137 keer terugval op doel-TSS, vooral drempeldagen van
     // ~35 TSS waar zelfs 2 x 10 te zwaar is.
+    // Bewust bijgewerkt 2026-12-20 (C5n, akkoord Pieter): het weekdoel uit de
+    // engine bouwt de CTL nu echt op met de ramp van PER-06 en taper en
+    // raceweek rekenen vanaf de laatste belastingsweek. Het weekdoel van
+    // vrijwel elke week verandert, dus beide hashes zijn opnieuw vastgelegd op
+    // de uitvoer met WB3 en C5n; vorige (alleen WB3): e8e30393..., zonder
+    // workout 1835a036....
     // Vorige hashes: 35fa060b... (WB2a), 981f60dc... (WB2), zonder workout
     // 29e55302..., zonder sessionType 47f2449f..., 5f74828a..., 07c9cc5e....
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), 'e8e3039376b714c542b513d4cb4e7d7a7cb192d00b9c3782125cd6229757f5aa');
+    assert.equal(sha(out), 'e0f16ea23066275438bffcf7f0f6fbfef68530cd498b357b5a53c1102d9f402c');
     const withoutWorkout = JSON.parse(JSON.stringify(out, (k, v) => (k === 'workout' ? undefined : v)));
     for (const res of withoutWorkout) {
       if (res.diagnostics) res.diagnostics.constraints = res.diagnostics.constraints.filter(c => c.kind !== 'library_no_fit');
     }
-    assert.equal(sha(withoutWorkout), '1835a0367598f83b0f29818bf4aa9a943f0681691959c62e2302a1b04f16e884');
+    assert.equal(sha(withoutWorkout), '73797b4f74d84dd2c4c7997911431b9707eab0e4f5d16053dc9b33c7958bc071');
     for (const res of out) {
       for (const p of res.prescriptions || []) {
         if (p.modality === 'strength') continue;
