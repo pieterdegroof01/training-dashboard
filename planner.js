@@ -440,9 +440,17 @@ const START_WORKOUT_LEVEL = Object.freeze({ novice: 3, intermediate: 5, advanced
 const DEFAULT_WORKOUT_LEVEL = START_WORKOUT_LEVEL.intermediate;
 const MIN_WORKOUT_LEVEL = 1;
 const MAX_WORKOUT_LEVEL = 10;
-// Besluit Pieter 2026-12-20: harde sessies standaard buiten; "ik doe het
-// binnen" per sessie komt in WB5.
+// Besluit Pieter 2026-12-20: harde sessies standaard buiten, per sessie de
+// keuze "ik doe het binnen" (WB5). Binnen kiest de selectie eerst uit de
+// formats die alleen binnen kunnen (30/15, korte over-unders).
 const DEFAULT_WORKOUT_ENVIRONMENT = 'buiten';
+const WORKOUT_ENVIRONMENTS = Object.freeze(['buiten', 'binnen']);
+const indoorOnly = w => Array.isArray(w.omgeving) && !w.omgeving.includes('buiten');
+// Sessietypes waar de omgeving het format verandert: er is minstens één
+// format dat alleen binnen kan. Alleen daar biedt Week en de coach de keuze.
+function workoutEnvironmentApplies(sport, sessionType) {
+  return (WORKOUT_LIBRARY[sport] || []).some(w => w.sessietype === sessionType && indoorOnly(w));
+}
 
 // Kortste sessie die het format nog als zichzelf bouwt (schaal.min herhalingen
 // of de minimale werkduur). Een korter slot past niet.
@@ -484,6 +492,13 @@ function selectWorkout(sport, sessionType, ctx) {
   for (const [reason, keep] of steps) {
     cands = cands.filter(keep);
     if (!cands.length) return { workout: null, reason };
+  }
+  // WB5: binnen gekozen, dan de formats die alleen binnen kunnen, zolang er
+  // één onder het dagplafond en in het slot past. Die keuze gaat voor de
+  // familie van het blok: de atleet wisselt bewust van omgeving.
+  if (ctx.environment === 'binnen') {
+    const indoor = cands.filter(indoorOnly);
+    if (indoor.some(w => w.min_plafond <= ctx.maxZone && workoutMinDuration(w) <= ctx.maxDur)) cands = indoor;
   }
   // WB2a: niveau per energiesysteem uit de uitvoering; zonder uitvoering in
   // dit systeem het startniveau. Bij lage readiness vandaag één lager.
@@ -537,6 +552,34 @@ function selectWorkout(sport, sessionType, ctx) {
   const fitting = famCands.filter(w => w.niveau <= atLevel[0].niveau && fits(w));
   if (fitting.length) return { workout: byDev(nearLevelOf(fitting, atLevel[0].niveau)), doelniveau: target };
   return { workout: null, reason: 'doel-TSS' };
+}
+
+// WB5: omgeving van een dag en modaliteit uit users.workout_environment
+// ({ 'YYYY-MM-DD': { cycling: 'binnen' } }); niets opgeslagen = buiten.
+function environmentFor(store, date, modality) {
+  const v = store && store[date] && store[date][modality];
+  return WORKOUT_ENVIRONMENTS.includes(v) ? v : DEFAULT_WORKOUT_ENVIRONMENT;
+}
+
+// WB5: zelfde fietssessie, format opnieuw gekozen voor een andere omgeving.
+// Gebruikt de selectie die solveWeek op de sessie zette; zonder die selectie
+// (sessie van vóór WB5) null, dan volgt het nieuwe format bij de volgende
+// planning. Herkomst, tijd en coachgegevens blijven staan.
+// ctx: { ftp, progression }.
+function rebuildForEnvironment(session, environment, ctx = {}) {
+  if (!session || !session.selectie || !WORKOUT_ENVIRONMENTS.includes(environment)) return null;
+  if (sessionModality(session) !== 'cycling' || !session.sessionType) return null;
+  const sel = session.selectie;
+  const pick = selectWorkout('fiets', session.sessionType, {
+    ...sel, zones: zoneWatts(ctx.ftp), progression: ctx.progression || null, environment,
+  });
+  const built = buildSession(session.date, session.sessionType, sel.targetTSS, sel.maxDur, ctx.ftp,
+    pick.workout, pick.workout ? pick.doelniveau : null);
+  const out = { ...session, ...built, omgeving: environment, selectie: sel };
+  if (!pick.workout) delete out.workout;
+  // De bouwer zet source 'planner'; een coachsessie blijft een coachsessie.
+  if (session.source !== undefined) out.source = session.source;
+  return out;
 }
 
 // ─── WB2a: uitvoering en progressie (canon:PER-28) ───────────────────────────
@@ -2492,14 +2535,22 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     // WB2a (canon:PER-28): niveau uit de uitvoering; vandaag bij lage
     // readiness of diepe TSB een format één niveau lager.
     const lighter = d.date === today && state.lighterToday ? state.lighterToday : null;
-    const pick = selectWorkout('fiets', sType, {
+    // WB5: omgeving per dag uit users.workout_environment, anders buiten.
+    const envApplies = workoutEnvironmentApplies('fiets', sType);
+    const environment = envApplies ? environmentFor(state.workoutEnvironment, d.date, 'cycling') : DEFAULT_WORKOUT_ENVIRONMENT;
+    const selectie = {
       phase: mesocycle.phase, profile: epBike ? epBike.key : 'geen', level: mesocycle.level,
-      maxZone: d.maxZone, maxDur: d.maxDuration, targetTSS: tTSS, zones: zoneWatts(state.ftp),
-      progression: state.progression || null, lighter: !!lighter,
+      maxZone: d.maxZone, maxDur: d.maxDuration, targetTSS: tTSS, lighter: !!lighter,
+    };
+    const pick = selectWorkout('fiets', sType, {
+      ...selectie, zones: zoneWatts(state.ftp), progression: state.progression || null, environment,
     });
     if (!pick.workout) diagnostics.constraints.push({ kind: 'library_no_fit', date: d.date, detail: `${sType}: ${pick.reason}` });
     else if (lighter) diagnostics.constraints.push({ kind: 'lighter_format', date: d.date, detail: `${sType}: ${lighter.reden}` });
     const session = buildSession(d.date, sType, tTSS, d.maxDuration, state.ftp, pick.workout, pick.workout ? pick.doelniveau : null);
+    // De selectie gaat mee, zodat Week en de coach het format bij een andere
+    // omgeving opnieuw kunnen kiezen zonder de hele week te herplannen.
+    if (envApplies) Object.assign(session, { omgeving: environment, selectie });
     let rationale = cyclingRationale(sType, mesocycle);
     if (pick.workout && lighter) rationale += `, lichter format (${lighter.reden})`;
     if (d.date === climbDate && applyClimbBlocks(session, sType, climb.cadence_rpm)) {
@@ -2958,6 +3009,7 @@ module.exports = {
   goalsToGoalSet, resolveGoalPriority, buildMacrocycle, goalModalityOf, EVENT_DAY_TSS_RESERVE,
   buildRunSession, runPaceZones, runBlockTSS, buildRunSessionBlocks,
   buildSessionBlocks, buildBlocksFromWorkout, selectWorkout, workoutMinDuration,
+  WORKOUT_ENVIRONMENTS, workoutEnvironmentApplies, environmentFor, rebuildForEnvironment,
   scoreWorkoutExecution, computeProgressionLevels, progressionEntry, mergeProgressionLog, START_WORKOUT_LEVEL,
   calcRunBlockTSS, calcRunSessionTSS, recomputeSessionLoad,
   buildSession,

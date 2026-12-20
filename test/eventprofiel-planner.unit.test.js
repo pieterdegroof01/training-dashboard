@@ -328,7 +328,10 @@ describe('TT-piek: racetempo plus VO2max 30/15 (besluit Pieter 2026-12-18)', () 
 
   test('doel zonder profiel plant dezelfde piekweek als het tijdritprofiel', () => {
     const ep = profile({ preset: 'time_trial', duration_min: 40 }, 'peak');
-    assert.deepEqual(peakWeek(null), peakWeek(ep));
+    // WB5: de selectie op de sessie (voor binnen/buiten) noemt het profiel
+    // waarmee gezocht is; dat label verschilt, de geplande week niet.
+    const noSel = res => JSON.parse(JSON.stringify(res, (k, v) => (k === 'selectie' ? undefined : v)));
+    assert.deepEqual(noSel(peakWeek(null)), noSel(peakWeek(ep)));
   });
 
   test('dagplafond Z4 op de tweede harde dag: geen VO2max, wel racetempo', () => {

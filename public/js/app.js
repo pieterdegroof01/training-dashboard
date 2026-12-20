@@ -1881,13 +1881,18 @@ async function openWeekSession(date, idx) {
   const mod = _wkModality(s);
   const canRpe = (mod === 'cycling' || mod === 'running') && !s.missed && (s.completionScore !== undefined || s.unplanned);
   if (canRpe) actions.push({ label: s.rpe ? 'Zwaarte aanpassen (RPE ' + s.rpe + ')' : 'Hoe zwaar was het? (RPE)', value: 'rpe' });
+  // WB5: harde fietssessie standaard buiten; per sessie "ik doe het binnen".
+  const canEnv = mod === 'cycling' && (s.omgeving === 'buiten' || s.omgeving === 'binnen') && s.source !== 'fixed' &&
+    !s.missed && !s.unplanned && s.completionScore === undefined && !actId && date >= today();
+  if (canEnv) actions.push(s.omgeving === 'binnen' ? { label: 'Toch buiten doen', value: 'buiten' } : { label: 'Ik doe het binnen', value: 'binnen' });
   // Vaste sessies v2: een open vaste instantie verwijderen = alleen deze week overslaan.
   const fixedOpen = s.source === 'fixed' && s.fixedId && s.completionScore === undefined && !s.missed;
   actions.push(fixedOpen ? { label: 'Deze week overslaan', value: 'delete', danger: true } : { label: 'Verwijderen', value: 'delete', danger: true });
   const desc = s.title || s.titel || (s.split ? 'Kracht · ' + s.split : s.description || _sessionTypeLabel(s.type));
   const dur = s.duration || s.duur_min;
   const dayLabel = new Date(date + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'short' });
-  const why = s.fixedAdjust ? ' · deze week ' + s.fixedAdjust.toZone + ' in plaats van ' + s.fixedAdjust.fromZone : '';
+  const why = (s.fixedAdjust ? ' · deze week ' + s.fixedAdjust.toZone + ' in plaats van ' + s.fixedAdjust.fromZone : '') +
+    (canEnv ? ' · ' + (s.omgeving === 'binnen' ? 'binnen op de trainer' : 'buiten') + (s.workout && s.workout.naam ? ': ' + s.workout.naam : '') : '');
   const ex = s.execution;
   const EX_LABEL = { gehaald: 'gehaald', deels: 'deels gehaald', niet: 'niet gehaald' };
   const exText = ex ? '. Uitvoering: ' + (ex.totaal ? ex.gehaald + ' van ' + ex.totaal + ' herhalingen op doel, ' : '') + EX_LABEL[ex.uitkomst] +
@@ -1897,7 +1902,16 @@ async function openWeekSession(date, idx) {
   else if (choice === 'workout') navigateToWorkout(s.matchedWorkoutId);
   else if (choice === 'blocks') openAiSession(date, idx);
   else if (choice === 'rpe') setSessionRpe(date, idx);
+  else if (choice === 'binnen' || choice === 'buiten') setSessionEnvironment(date, idx, choice);
   else if (choice === 'delete') removeSession(date, idx, true);
+}
+
+// WB5: binnen of buiten. De server kiest er meteen een passend format bij.
+async function setSessionEnvironment(date, idx, omgeving) {
+  try {
+    await api('/api/weekplan/' + date + '/' + idx + '/omgeving', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ omgeving }) });
+    await loadUserData();
+  } catch (err) { console.error('Omgeving opslaan mislukt:', err); }
 }
 
 // RPE 1-10 (Borg CR10-schaal). De server herrekent het workoutniveau.

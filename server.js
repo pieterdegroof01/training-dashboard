@@ -14,7 +14,8 @@ const foodLog = require('./foodLog');
 const kookboek = require('./kookboek');
 const { activityLoads, strengthRows, feedRows } = require('./activityFeed');
 const { READINESS_LIGHTER_BELOW } = require('./canonConstants.generated');
-const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zoneWatts } = require('./planner');
+const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zoneWatts,
+        WORKOUT_ENVIRONMENTS, rebuildForEnvironment } = require('./planner');
 const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
@@ -3841,6 +3842,14 @@ async function availabilityByDate(user, dates) {
   return out;
 }
 
+// WB5: omgeving per dag voor fietssessies wegschrijven ({ date: 'binnen'|'buiten'|null }).
+async function saveEnvironmentDays(userId, days) {
+  const fresh = await getDefaultUser();
+  let env = fresh.workout_environment || {};
+  for (const [date, omgeving] of Object.entries(days)) env = setEnvironment(env, date, 'cycling', omgeving || 'buiten');
+  await saveUserFields(userId, { workout_environment: env });
+}
+
 async function writeCoachPlan(userId, weekPlan) {
   const fresh = await getDefaultUser();
   const insights = { ...(fresh.ai_insights || {}) };
@@ -3871,6 +3880,7 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
       if (!updated) return res.status(409).json({ error: 'Voorstel is intussen al gewijzigd.' });
       await writeCoachPlan(user.id, undo.weekPlan);
       if (undo.patterns) await saveUserFields(user.id, { patterns: undo.patterns });
+      if (p.toepassing.omgeving_voor) await saveEnvironmentDays(user.id, p.toepassing.omgeving_voor);
       for (const [date, slots] of Object.entries(p.toepassing.beschikbaarheid_voor || {})) {
         if (date >= todayISO) await saveAvailabilityDay(user.id, date, slots);
       }
@@ -3898,6 +3908,8 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
       thresholdPace: ctx.settings.thresholdPace,
       messageId: id,
       slotsByDate,
+      // WB5: niveaus voor een nieuw format bij de actie omgeving.
+      progression: computeProgressionLevels((fresh.progression_levels || {}).log || [], todayISO),
       nowMs: Date.now(),
       hevyWorkouts: ctx.hevyWorkouts,
       templatesById: ctx.templatesById,
@@ -3919,6 +3931,9 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
       voor: result.before, na: result.after, notities: result.notes,
       beschikbaarheid_voor: Object.fromEntries(Object.keys(result.slots).map(d => [d, slotsByDate[d] || []])),
       ...(result.patterns ? { patterns_voor: result.patternsBefore, patterns_na: result.patterns } : {}),
+      // WB5: omgeving per dag vóór het toepassen (null = buiten), voor Ongedaan.
+      ...(result.environment ? { omgeving_voor: Object.fromEntries(Object.keys(result.environment)
+        .map(d => [d, ((fresh.workout_environment || {})[d] || {}).cycling || null])) } : {}),
     };
     const updated = await updateCoachProposal(user.id, id, 'open', { ...p, status: 'toegepast', toepassing });
     if (!updated) return res.status(409).json({ error: 'voorstel is al beslist' });
@@ -3926,6 +3941,7 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
       await writeCoachPlan(user.id, result.weekPlan);
       if (result.patterns) await saveUserFields(user.id, { patterns: result.patterns });
       for (const [date, slots] of Object.entries(result.slots)) await saveAvailabilityDay(user.id, date, slots);
+      if (result.environment) await saveEnvironmentDays(user.id, result.environment);
     } catch (e) {
       await updateCoachProposal(user.id, id, 'toegepast', p).catch(() => {});
       throw e;
@@ -4471,6 +4487,52 @@ app.post('/api/weekplan/:date/:index/rpe', async (req, res) => {
     res.json({ ok: true, session: next, niveaus });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
+
+// WB5: "ik doe het binnen" per geplande fietssessie. Bewaart de keuze per dag
+// in users.workout_environment (zodat een nieuwe planning hem houdt) en kiest
+// het format meteen opnieuw met de selectie die de planner op de sessie zette.
+app.post('/api/weekplan/:date/:index/omgeving', async (req, res) => {
+  try {
+    const omgeving = req.body ? req.body.omgeving : undefined;
+    if (!WORKOUT_ENVIRONMENTS.includes(omgeving)) return res.status(400).json({ error: 'omgeving moet binnen of buiten zijn' });
+    const user = await getDefaultUser();
+    const { date } = req.params;
+    const idx = parseInt(req.params.index, 10);
+    const day = (user.week_plan || {})[date];
+    if (!day || !(idx >= 0 && idx < day.length)) return res.status(404).json({ error: 'Sessie niet gevonden' });
+    const s = day[idx];
+    const todayISO = getISOWeekBounds().today;
+    if (date < todayISO) return res.status(409).json({ error: 'Deze dag ligt in het verleden' });
+    if (s.completionScore !== undefined || s.matchedActivityId || s.missed || s.unplanned) return res.status(409).json({ error: 'Sessie is al uitgevoerd of afgesloten' });
+    if (s.source === 'fixed') return res.status(409).json({ error: 'Een vaste sessie pas je aan onder Planning' });
+    if (!s.omgeving || sessionModality(s) !== 'cycling') return res.status(409).json({ error: 'Voor deze sessie maakt binnen of buiten geen verschil' });
+
+    const ctx = await loadCoachContext();
+    const fresh = await getDefaultUser();
+    const freshDay = (fresh.week_plan || {})[date] || [];
+    if (JSON.stringify(freshDay[idx]) !== JSON.stringify(s)) return res.status(409).json({ error: 'De sessie is intussen veranderd; probeer het opnieuw' });
+    const rebuilt = rebuildForEnvironment(s, omgeving, {
+      ftp: ctx.state.ftpInfo?.ftp || ctx.settings.ftp || null,
+      progression: computeProgressionLevels((fresh.progression_levels || {}).log || [], todayISO),
+    });
+    const next = rebuilt || { ...s, omgeving };
+    const wp = { ...(fresh.week_plan || {}), [date]: freshDay.map((x, i) => (i === idx ? next : x)) };
+    const env = setEnvironment(fresh.workout_environment, date, 'cycling', omgeving);
+    await saveUserFields(user.id, { workout_environment: env });
+    await writeCoachPlan(user.id, wp);
+    res.json({ ok: true, session: next, herkozen: !!rebuilt });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// WB5: keuze per dag en modaliteit bijwerken; buiten is de standaard en wordt
+// niet opgeslagen.
+function setEnvironment(store, date, modality, omgeving) {
+  const out = { ...(store || {}) };
+  const day = { ...(out[date] || {}) };
+  if (omgeving === 'binnen') day[modality] = 'binnen'; else delete day[modality];
+  if (Object.keys(day).length) out[date] = day; else delete out[date];
+  return out;
+}
 
 app.post('/api/literature/upload', upload.single('file'), async (req, res) => {
   try {
@@ -5293,6 +5355,8 @@ app.get('/api/plan/overview', async (req, res) => {
       // uitvoering, en vandaag een lichter format bij lage readiness of diepe TSB.
       progression: computeProgressionLevels((user.progression_levels || {}).log || [], todayISO),
       lighterToday: lighterTodayReason(state, settings),
+      // WB5: binnen of buiten per dag (standaard buiten).
+      workoutEnvironment: user.workout_environment || {},
     };
 
     // M4b: vaste sessies eerst in het weekplan, zodat solveWeek ze als
