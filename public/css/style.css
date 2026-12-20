@@ -1866,7 +1866,7 @@ a.ac-row:hover { background: var(--glass-inset); }
    staat als legenda (.vd-k) in de kop van de grafiek waar hij bij hoort. Segmentknoppen
    en tinten binnen een kaart als glasinset (nooit glas op glas); tokens.css en
    components.css ongewijzigd. */
-.vg { gap: 20px; }
+.vg { gap: 20px; grid-template-columns: minmax(0, 1fr); } /* vijf segmenten: de segmentbalk scrolt op telefoon in plaats van de pagina te verbreden */
 .vg .pl-grid, .vg .pl-main, .vg .pl-rail, .vg .vg-two { gap: 16px; }
 .vg .pl-grid .pf-tile { padding: 22px 24px; min-width: 0; }
 .vg .pl-tile-h { margin-bottom: 10px; }

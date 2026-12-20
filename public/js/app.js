@@ -5121,7 +5121,7 @@ async function switchTrendSeg(seg) {
   VG.seg = seg;
   document.querySelectorAll('#vgSegs .vg-seg').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.seg === seg)));
   document.querySelectorAll('#tab-voortgang .vg-pane').forEach(p => p.classList.toggle('hidden', p.dataset.seg !== seg));
-  const r = { fiets: _vgFiets, kracht: _vgKracht, belasting: _vgBelasting, lichaam: _vgLichaam }[seg];
+  const r = { fiets: _vgFiets, hardlopen: _vgHardlopen, kracht: _vgKracht, belasting: _vgBelasting, lichaam: _vgLichaam }[seg];
   if (r) await r().catch(e => console.error('[voortgang]', seg, e));
 }
 
@@ -5474,6 +5474,53 @@ function _vgChartEf(svg) {
     { label: 'Rit', value: _vgNl(p.ei, 2) + ' W/bpm', color: '--subtle', y: f.y(p.ei) },
     { label: '28-daags gemiddelde', value: _vgNl(p.rollingEI, 2) + ' W/bpm', color: '--accent', y: f.y(p.rollingEI) },
   ], note: p.name || null })) });
+}
+
+// ── Segment Hardlopen ──
+// Engine levert de reeks (computeRunningEfficiencyTrend); hier alleen tekenen.
+// Het 28-daags gemiddelde staat één keer, als legenda in de kop van de grafiek.
+async function _vgHardlopen() {
+  const rt = S.fullState?.runningEfficiencyTrend || null;
+  const ps = (rt?.series || []).map(p => ({ ...p, t: _vgMs(p.date) }));
+  VG.charts.runef = svg => _vgChartRunEf(svg, ps, rt);
+  const term = (k, lbl, v) => window.PFTip ? PFTip.term(k, lbl, v) : lbl;
+  const dir = { improving: 'stijgend', declining: 'dalend', stable: 'stabiel' }[rt?.trend?.trendDirection];
+  const last = ps[ps.length - 1];
+  document.getElementById('vgRunEfK').innerHTML = !last ? '' :
+    _vgK('--accent', term('run_ef', 'Loop-EF', _vgNl(last.rollingEF, 2)), _vgNl(last.rollingEF, 2), 'm/min per slag, 28 d') +
+    _vgK('', 'Richting 8 weken', dir || '–', dir ? rt.trend.n + ' lopen' : 'minder dan 5 lopen') +
+    _vgK('', 'Duurlopen', rt.n, 'in 180 dagen');
+  document.getElementById('vgRunEfNote').textContent = rt
+    ? 'Telt weglopen van minstens 20 minuten met een gemiddelde hartslag onder ' + rt.hrCap + ' bpm (' +
+      (rt.hrBasis === 'lthr' ? '90% van je loop-LTHR' : '83% van je max hartslag; stel je loop-LTHR in voor een scherpere grens') +
+      ') en hoogstens 15 m klim per km. Zonder hellingcorrectie, dus heuvels drukken de EF.'
+    : '';
+  _vgDraw('runef');
+}
+
+function _vgChartRunEf(svg, ps, rt) {
+  if (ps.length < 3) return _vgEmpty(svg, rt?.n ? 'Nog ' + (3 - rt.n) + ' rustige duurloop' + (3 - rt.n > 1 ? 'en' : '') + ' nodig voor een trend.' : 'Minimaal 3 rustige duurlopen van 20+ min met hartslag nodig.', 160);
+  const narrow = svg.clientWidth < 520, H = narrow ? 200 : 260;
+  const xr = [ps[0].t, ps[ps.length - 1].t];
+  const vals = ps.flatMap(p => [p.ef, p.rollingEF]);
+  const yr = _vgNice(Math.min(...vals), Math.max(...vals), 3); yr.fmt = v => _vgNl(v, 2);
+  const f = _vgFrame(svg, H, xr, yr, { left: 40 });
+  let s = f.s;
+  const fmtPace = sec => Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + ' /km';
+  ps.forEach(p => {
+    const X = f.x(p.t), Y = f.y(p.ef);
+    s += '<circle cx="' + X.toFixed(1) + '" cy="' + Y.toFixed(1) + '" r="3.2" style="fill:var(--subtle)" pointer-events="none"/>';
+    s += _vgHit(X, Y, '--subtle', _plDate(p.date) + ': ' + _vgNl(p.ef, 2) + (p.name ? ' · ' + p.name : ''), p.id ? "navigateToActivity('" + _plEsc(p.id) + "')" : null);
+  });
+  const P = ps.map(p => [f.x(p.t), f.y(p.rollingEF)]);
+  s += _vgArea(P, f.top + f.ch, '--accent');
+  s += '<path d="' + _vgPath(P) + '" fill="none" style="stroke:var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>';
+  s += _vgEndDot(P[P.length - 1][0], P[P.length - 1][1], '--accent');
+  s += _vgMonths(f, xr);
+  _vgFinish(svg, f, s, { points: ps.map((p, i) => ({ x: P[i][0], title: _plDate(p.date, true), rows: [
+    { label: 'Loop', value: _vgNl(p.ef, 2), color: '--subtle', y: f.y(p.ef) },
+    { label: '28-daags gemiddelde', value: _vgNl(p.rollingEF, 2), color: '--accent', y: P[i][1] },
+  ], note: [p.name, p.durationMin + ' min', fmtPace(p.paceSecKm), p.avgHR + ' bpm'].filter(Boolean).join(' · ') })) });
 }
 
 // ── Segment Kracht ──
