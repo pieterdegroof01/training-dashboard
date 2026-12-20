@@ -4334,6 +4334,59 @@ function intensityBand(activity, settings) {
   return INTENSITY_BANDS.find(b => ifEq < b.maxIF) || INTENSITY_BANDS[INTENSITY_BANDS.length - 1];
 }
 
+// canon:PER-27. Rol van een vaste fietssessie uit de echte ritten op die
+// weekdag. fixed: { isoWeekday (0 = maandag ... 6 = zondag), duration (min) }.
+// Telt ritten in de FIXED_ROLE_WINDOW_DAYS dagen vóór todayISO op die weekdag
+// (lokale startdatum), van minstens FIXED_ROLE_MIN_DURATION_FRAC van de
+// geplande duur, per dag de langste. Ritten met een belastingschatting op duur
+// of suffer score (tssSource 'fallback') zeggen niets over intensiteit en
+// tellen niet mee. IF per rit uit de belasting per uur (TSS/u = IF² × 100),
+// met de FTP die op die dag gold. Mediane IF >= FIXED_HARD_MIN_IF = hard,
+// mediane duur >= FIXED_LONG_MIN_CYCLING = lang. Minder dan
+// FIXED_ROLE_MIN_RIDES ritten: enough false, de planner valt terug op zone en duur.
+function deriveFixedRideRole(fixed, activities, settings, todayISO) {
+  if (!fixed || !Number.isInteger(fixed.isoWeekday) || !todayISO) return null;
+  const windowDays = CANON.FIXED_ROLE_WINDOW_DAYS;
+  const minRides = CANON.FIXED_ROLE_MIN_RIDES;
+  const minSec = (fixed.duration || 0) * 60 * CANON.FIXED_ROLE_MIN_DURATION_FRAC;
+  const t0 = Date.parse(todayISO + 'T00:00:00Z');
+  const from = new Date(t0 - windowDays * 864e5).toISOString().slice(0, 10);
+  const byDate = {};
+  for (const a of activities || []) {
+    if (!_isRideType(a?.type)) continue;
+    const d = String(a.start_date_local || a.start_date || '').slice(0, 10);
+    if (!d || d < from || d >= todayISO) continue;
+    if (((new Date(d + 'T00:00:00Z').getUTCDay()) + 6) % 7 !== fixed.isoWeekday) continue;
+    if ((a.moving_time || 0) < minSec) continue;
+    if (!byDate[d] || a.moving_time > byDate[d].moving_time) byDate[d] = a;
+  }
+  const ftpMemo = {};
+  const rides = [];
+  for (const [d, a] of Object.entries(byDate)) {
+    const ftp = (ftpMemo[d] ??= ftpForDate(activities, settings, d, 60));
+    const { etl, tssSource } = computeETLForActivity({ ...a, _unreliablePower: isUnreliablePower(d, settings) }, settings, ftp);
+    if (tssSource === 'fallback' || !(etl > 0)) continue;
+    const durH = a.moving_time / 3600;
+    rides.push({ date: d, min: Math.round(a.moving_time / 60), tss: etl, IF: Math.sqrt(etl / durH / 100) });
+  }
+  rides.sort((x, y) => x.date.localeCompare(y.date));
+  const median = xs => {
+    const v = [...xs].sort((p, q) => p - q), m = Math.floor(v.length / 2);
+    return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+  };
+  const base = { rides: rides.length, minRides, windowDays, dates: rides.map(r => r.date),
+                 hardMinIF: CANON.FIXED_HARD_MIN_IF, longMinMin: CANON.FIXED_LONG_MIN_CYCLING };
+  if (rides.length < minRides) return { enough: false, ...base };
+  const medianIF = Math.round(median(rides.map(r => r.IF)) * 100) / 100;
+  const medianMin = Math.round(median(rides.map(r => r.min)));
+  return {
+    enough: true, ...base,
+    hard: medianIF >= CANON.FIXED_HARD_MIN_IF,
+    long: medianMin >= CANON.FIXED_LONG_MIN_CYCLING,
+    medianIF, medianMin, medianTSS: Math.round(median(rides.map(r => r.tss))),
+  };
+}
+
 // Werkblokken samengevat: aantal, totale werktijd en duurgewogen vermogen/hartslag.
 function workBoutSummary(intervals) {
   const bouts = intervals?.bouts || [];
@@ -5270,7 +5323,7 @@ module.exports = {
   POWER_ZONE_FTP_BOUNDS, powerZoneOf, routeZoneTrack,
   detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve, computeRideAnalysis,
   activityTrendContext, weekLoadSoFar, adjacentActivities,
-  similarActivities, activityPlacement, intensityBand, workBoutSummary, INTENSITY_BANDS,
+  similarActivities, activityPlacement, intensityBand, workBoutSummary, INTENSITY_BANDS, deriveFixedRideRole,
   plannedSessionKind, previousPlannedSessionOfKind, boutExecution, plannedRemainingLoads, todayPlacement,
   activityPattern, progressComparison, weekReview,
   THRESHOLD_PEAKS_VERSION, lthrFor, computeThresholdPeaks, suggestThresholds,

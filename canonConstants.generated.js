@@ -27,7 +27,11 @@ const CONSTANTEN = {
     }
   },
   "FATLOSS_TRIGGER_KG": 1,
+  "FIXED_HARD_MIN_IF": 0.76,
   "FIXED_LONG_MIN_CYCLING": 120,
+  "FIXED_ROLE_MIN_DURATION_FRAC": 0.5,
+  "FIXED_ROLE_MIN_RIDES": 2,
+  "FIXED_ROLE_WINDOW_DAYS": 42,
   "GOAL_DIST_SHIFT": {
     "event": {
       "low": 0,
@@ -753,6 +757,15 @@ const CANON_REGELS = {
   },
   "PER-27": {
     "parameters": {
+      "fixedHardMinIF": {
+        "band": [
+          0.7,
+          0.85
+        ],
+        "constante": "FIXED_HARD_MIN_IF",
+        "eenheid": "IF (NP/FTP, uit de belasting per uur)",
+        "waarde": 0.76
+      },
       "fixedLongMinCycling": {
         "band": [
           90,
@@ -761,6 +774,33 @@ const CANON_REGELS = {
         "constante": "FIXED_LONG_MIN_CYCLING",
         "eenheid": "minuten",
         "waarde": 120
+      },
+      "fixedRoleMinDurationFrac": {
+        "band": [
+          0.4,
+          0.8
+        ],
+        "constante": "FIXED_ROLE_MIN_DURATION_FRAC",
+        "eenheid": "fractie van de geplande duur",
+        "waarde": 0.5
+      },
+      "fixedRoleMinRides": {
+        "band": [
+          2,
+          4
+        ],
+        "constante": "FIXED_ROLE_MIN_RIDES",
+        "eenheid": "ritten",
+        "waarde": 2
+      },
+      "fixedRoleWindowDays": {
+        "band": [
+          28,
+          84
+        ],
+        "constante": "FIXED_ROLE_WINDOW_DAYS",
+        "eenheid": "dagen",
+        "waarde": 42
       }
     },
     "sterkte": "standaard",
