@@ -5708,6 +5708,37 @@ app.post('/api/bronnen/sync', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// B4: diagnose van de Garmin-koppeling. Geeft per endpoint alleen de vorm
+// terug (type, sleutels, aantal, sleutels van het eerste element), geen
+// waarden, zodat een afwijkend antwoord zichtbaar wordt zonder data te lekken.
+app.get('/api/garmin/diagnose', async (req, res) => {
+  const shape = (v, depth = 0) => {
+    if (v === null || v === undefined) return v === null ? 'null' : 'undefined';
+    if (Array.isArray(v)) return { array: v.length, eerste: v.length && depth < 2 ? shape(v[0], depth + 1) : null };
+    if (typeof v === 'object') {
+      const out = {};
+      for (const k of Object.keys(v).slice(0, 60)) out[k] = depth < 2 && v[k] && typeof v[k] === 'object' ? shape(v[k], depth + 1) : typeof v[k];
+      return out;
+    }
+    return typeof v;
+  };
+  try {
+    const { date: today } = bronnen.localParts(Date.now());
+    const start = garmin.shiftDate(today, -6);
+    const calls = {
+      sleep: () => garminClient.sleepSummaries(start, today),
+      weight: () => garminClient.weightRange(start, today),
+      hrv: () => garminClient.hrvSummaries(start, today),
+      daily: () => garminClient.dailySummaries(start, today),
+    };
+    const out = { start, end: today };
+    for (const [k, fn] of Object.entries(calls)) {
+      try { out[k] = shape(await fn()); } catch (e) { out[k] = { fout: e.message }; }
+    }
+    res.json(out);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 app.get('/api/admin/integraties', async (req, res) => {
   try {
     // Leest alleen de bestaande cache en env; lokt bewust geen tokenrefresh
