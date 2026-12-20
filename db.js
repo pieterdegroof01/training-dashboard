@@ -942,6 +942,56 @@ async function deleteFoodLogEntry(userId, id) {
   return rowCount > 0;
 }
 
+// Kookboekkoppeling (K2): brengt de kopie van de kookboekmaaltijden in
+// van..tot gelijk met wat het kookboek nu zegt. plan = kookboek.planSync.
+// Schrijft alleen bij verschil, zodat de geheugencache (dataCache) niet bij
+// elke paginalading ongeldig wordt.
+async function applyKookboekSync(userId, van, tot, desired, plan) {
+  const { rows } = await query(
+    `SELECT ${FOOD_LOG_COLS} FROM food_log
+      WHERE user_id = $1 AND source = 'kookboek' AND date BETWEEN $2 AND $3`,
+    [userId, van, tot]
+  );
+  const { insert, update, remove } = plan(rows.map(mapFoodLogRow), desired);
+  const changes = { inserted: insert.length, updated: update.length, removed: remove.length };
+  if (!insert.length && !update.length && !remove.length) return changes;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const id of remove) {
+      await client.query(`DELETE FROM food_log WHERE user_id = $1 AND source = 'kookboek' AND id = $2`, [userId, id]);
+    }
+    for (const { id, entry: e } of update) {
+      const p = e.product;
+      await client.query(
+        `UPDATE food_log SET date = $3, meal = $4, status = $5, product_key = $6, product_name = $7,
+           product_brand = $8, kcal = $9, protein_g = $10, carbs_g = $11, fat_g = $12,
+           quantity = $13, updated_at = now()
+         WHERE user_id = $1 AND id = $2 AND source = 'kookboek'`,
+        [userId, id, e.date, e.meal, e.status, p.key, p.name, p.brand, p.kcal, p.protein, p.carbs, p.fat, e.quantity]
+      );
+    }
+    for (const e of insert) {
+      const p = e.product;
+      await client.query(
+        `INSERT INTO food_log (user_id, date, meal, status, source, external_id, product_key,
+           product_name, product_brand, basis, kcal, protein_g, carbs_g, fat_g, portion_g,
+           portion_label, quantity, unit)
+         VALUES ($1,$2,$3,$4,'kookboek',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+        [userId, e.date, e.meal, e.status, e.externalId, p.key, p.name, p.brand, p.basis,
+         p.kcal, p.protein, p.carbs, p.fat, p.portionG, p.portionLabel, e.quantity, e.unit]
+      );
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+  return changes;
+}
+
 // Recent gebruikte producten (eigen invoer), meest recent eerst, met de laatst
 // gebruikte hoeveelheid en eenheid als voorstel.
 async function getRecentFoods(userId, limit = 20) {
@@ -2024,7 +2074,7 @@ module.exports = {
   getDefaultUser, getSleep, getNutrition, getHevyWorkouts, getWeightMap,
   upsertNutrition, deleteNutrition, upsertSleep, upsertHevyWorkout,
   getNutritionHistory, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry,
-  updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods,
+  updateFoodLogEntry, deleteFoodLogEntry, applyKookboekSync, getRecentFoods, searchFoods,
   getActivityStream, upsertActivityStream,
   insertPrescription, replaceActivePrescriptions, supersedePrescription, getActivePrescriptions,
   upsertSessionOutcome, getLearnedParams, getOutcomeHistory,

@@ -2637,13 +2637,31 @@ function nuRenderMeals() {
         (ro ? '' : ' tabindex="0" role="button" aria-label="' + _plEsc(e.product.name + ', ' + nuQtyLabel(e)) + ' wijzigen" onclick="nuOpenEdit(' + e.id + ', this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();nuOpenEdit(' + e.id + ', this)}"') + '>' +
         '<div><b>' + _plEsc(e.product.name) + '</b><small>' + _plEsc(nuQtyLabel(e)) + (e.status === 'gepland' ? ' · gepland' : '') + (ro ? ' · uit je kookboek' : '') + '</small></div>' +
         '<span class="nu-iv">' + nuNl(e.nutrients.kcal) + '<small>kcal</small></span><span class="nu-iv">' + nuNl(e.nutrients.protein) + '<small>g eiwit</small></span></div>';
-    }).join('') : '<div class="nu-item is-empty"><div>Nog niets<small>' + (isDinner ? 'Diner plan en log je in je kookboek; de koppeling volgt.' : 'Zoek een product of kies er een uit Recent.') + '</small></div></div>';
+    }).join('') : '<div class="nu-item is-empty"><div>Nog niets<small>' + (isDinner ? nuKbEmptyText() : 'Zoek een product of kies er een uit Recent.') + '</small></div></div>';
+    const kbNote = nuKbMealNote(m.key, items.some(e => e.source === 'kookboek'));
     const acts = isDinner
       ? (items.some(e => e.source === 'kookboek' && e.status === 'gepland') ? '<span class="pf-chip pf-chip--sm pf-chip--info">gepland in kookboek</span>' : '') +
         '<a class="pf-btn-text nu-link" href="' + NU_KOOKBOEK_URL + '" target="_blank" rel="noopener">Openen in kookboek</a>'
       : '<button type="button" class="pf-btn-text" onclick="nuOpenAdd(\'' + m.key + '\', this)">Product toevoegen</button>';
-    return '<div class="pf-inset nu-meal"><div class="nu-meal-h"><b>' + _plEsc(m.label) + '</b><span>' + (m.time || '') + '</span><span class="nu-meal-k">' + mk + '</span></div>' + rows + '<div class="nu-meal-a">' + acts + '</div></div>';
+    return '<div class="pf-inset nu-meal"><div class="nu-meal-h"><b>' + _plEsc(m.label) + '</b><span>' + (m.time || '') + '</span><span class="nu-meal-k">' + mk + '</span></div>' + rows + kbNote + '<div class="nu-meal-a">' + acts + '</div></div>';
   }).join('');
+}
+
+// Kookboekkoppeling (K2): status van het ophalen en maaltijden zonder
+// receptmacro's (die tellen niet mee, dus dat moet zichtbaar zijn).
+function nuKbEmptyText() {
+  const st = _nu.day?.kookboek?.status;
+  return st === 'niet_gekoppeld' ? 'Diner plan en log je in je kookboek; de koppeling staat nog niet aan.'
+    : st === 'ok' ? 'Geen maaltijd gepland in je kookboek.'
+    : 'Je kookboek is nu niet bereikbaar.';
+}
+function nuKbMealNote(meal, hasKb) {
+  const kb = _nu.day?.kookboek || {};
+  const miss = (kb.skipped || []).filter(x => x.meal === meal);
+  let note = miss.length ? miss.map(x => _plEsc(x.title)).join(', ') + ': recept zonder macro\'s in je kookboek, telt niet mee.' : '';
+  if (hasKb && (kb.status === 'onbereikbaar' || kb.status === 'fout')) note = 'Kookboek nu niet bereikbaar: laatst opgehaalde stand.' + (note ? ' ' + note : '');
+  if (hasKb && kb.status === 'sleutel_ongeldig') note = 'Kookboeksleutel ongeldig: laatst opgehaalde stand.' + (note ? ' ' + note : '');
+  return note ? '<p class="pl-note nu-kb-note">' + note + '</p>' : '';
 }
 
 function nuRenderSel() {
@@ -2799,11 +2817,11 @@ function nuDayLabel() { const t = nuDt(nuDateOf()); return nuIsToday() ? 'vandaa
 function nuRenderSearch() {
   const sh = _nu.sheet, body = document.getElementById('nuSheetBody');
   body.innerHTML = '<div class="nu-sheet-sec">' +
-    '<div class="fg"><label for="nuQ">Zoek in je producten</label><input type="search" id="nuQ" autocomplete="off" placeholder="bijv. kwark" value="' + _plEsc(sh.q) + '"></div>' +
+    '<div class="fg"><label for="nuQ">Zoek op naam of barcode</label><input type="search" id="nuQ" autocomplete="off" placeholder="bijv. kwark of 8710400011600" value="' + _plEsc(sh.q) + '"></div>' +
     '<div id="nuResults" aria-live="polite"></div>' +
     '<div class="nu-new"><p class="pl-note">Niet gevonden? Neem de waarden één keer over van het etiket. Daarna kies je het product hier en geef je alleen de hoeveelheid op.</p>' +
     '<button type="button" class="pf-btn-soft" onclick="nuRenderNew()">Nieuw product van het etiket</button></div>' +
-    '<p class="pl-note">Zoeken in de productcatalogus en scannen volgen met de koppeling.</p></div>';
+    '<p class="pl-note">Je zoekt in je eigen producten en de catalogus van je kookboek. Scannen met de camera volgt.</p></div>';
   const q = document.getElementById('nuQ');
   q.addEventListener('input', () => { sh.q = q.value; clearTimeout(sh.t); sh.t = setTimeout(nuSearch, 200); });
   q.focus({ preventScroll: true });
@@ -2815,17 +2833,34 @@ async function nuSearch() {
   const el = document.getElementById('nuResults'); if (!el) return;
   const q = sh.q.trim(), seq = ++_nu.searchSeq;
   let list;
+  let catalog = 'ok', miss = '';
   if (q.length < 2) list = _nu.recent.map(r => ({ product: r.product, lastQuantity: r.lastQuantity, lastUnit: r.lastUnit }));
-  else {
-    try { list = (await api('/api/food-log/products?q=' + encodeURIComponent(q))).products || []; }
+  else if (/^\d{8,14}$/.test(q)) {
+    // Barcode: één product uit de kookboekcatalogus.
+    try {
+      const j = await api('/api/food-log/products/barcode/' + q).catch(e => e.body || {});
+      list = j.product ? [{ product: j.product, lastQuantity: j.lastQuantity, lastUnit: j.lastUnit, source: 'catalogus' }] : [];
+      if (!j.product) {
+        catalog = j.catalog || 'ok';
+        miss = j.reden === 'niet_plausibel' ? 'De catalogus kent deze barcode, maar de waarden kloppen niet. Neem ze over van het etiket.'
+          : j.reden === 'onvolledig' ? 'Deze barcode staat in de catalogus zonder volledige waarden. Neem ze over van het etiket.'
+          : 'Barcode ' + _plEsc(q) + ' staat niet in de catalogus.';
+      }
+    } catch (e) { list = []; catalog = 'onbereikbaar'; }
+  } else {
+    try { const j = await api('/api/food-log/products?q=' + encodeURIComponent(q)); list = j.products || []; catalog = j.catalog || 'ok'; }
     catch (e) { if (seq === _nu.searchSeq) el.innerHTML = '<p class="pl-note" role="alert">' + _plEsc(e.message) + '</p>'; return; }
   }
   if (seq !== _nu.searchSeq) return;
   sh.results = list;
+  const catNote = q.length < 2 ? '' : catalog === 'niet_gekoppeld' ? 'Alleen je eigen producten: de kookboekcatalogus is nog niet gekoppeld.'
+    : catalog === 'sleutel_ongeldig' ? 'Alleen je eigen producten: de kookboeksleutel is ongeldig.'
+    : catalog !== 'ok' ? 'Alleen je eigen producten: je kookboek is nu niet bereikbaar.' : '';
   el.innerHTML = (q.length < 2 ? '<div class="nu-sub-h">Recent</div>' : '') + (list.length ? list.map((r, i) =>
     '<button type="button" class="nu-res" onclick="nuPick(' + i + ')"><b>' + _plEsc(r.product.name) + '</b><small>' +
-    (r.product.brand ? _plEsc(r.product.brand) + ' · ' : '') + _plEsc(nuBasisLine(r.product)) + '</small></button>').join('')
-    : '<p class="pl-note">' + (q.length < 2 ? 'Nog geen producten gelogd.' : 'Geen product gevonden voor "' + _plEsc(q) + '".') + '</p>');
+    (r.product.brand ? _plEsc(r.product.brand) + ' · ' : '') + _plEsc(nuBasisLine(r.product)) + (r.source === 'catalogus' ? ' · catalogus' : '') + '</small></button>').join('')
+    : '<p class="pl-note">' + (q.length < 2 ? 'Nog geen producten gelogd.' : miss || 'Geen product gevonden voor "' + _plEsc(q) + '".') + '</p>') +
+    (catNote ? '<p class="pl-note">' + catNote + '</p>' : '');
 }
 
 function nuPick(i) {

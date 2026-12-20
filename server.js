@@ -11,6 +11,7 @@ const compression = require('compression');
 const crypto = require('crypto');
 const engine = require('./engine');
 const foodLog = require('./foodLog');
+const kookboek = require('./kookboek');
 const { activityLoads, strengthRows } = require('./activityFeed');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
@@ -4122,25 +4123,59 @@ app.get('/api/food-log/recent', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Zoeken in eigen producten. Bron wordt later de kookboekcatalogus (K3); de
-// respons heeft dan dezelfde vorm.
+// Zoeken: eerst eigen producten (eerder gelogd, met laatste hoeveelheid),
+// daarna de kookboekcatalogus (K2). Kookboek onbereikbaar of niet gekoppeld:
+// alleen eigen producten, catalog zegt waarom.
 app.get('/api/food-log/products', async (req, res) => {
   try {
     const q = String(req.query.q || '').trim();
-    if (q.length < 2) return res.json({ products: [] });
+    if (q.length < 2) return res.json({ products: [], catalog: kookboek.config().enabled ? 'ok' : 'niet_gekoppeld' });
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
     const user = await getDefaultUser();
-    res.json({ products: await searchFoods(user.id, q.slice(0, 100), limit) });
+    const [own, cat] = await Promise.all([
+      searchFoods(user.id, q.slice(0, 100), limit),
+      kookboek.config().enabled
+        ? kookboek.searchProducts(q.slice(0, 100), limit).then(list => ({ list, status: 'ok' }), err => ({ list: [], status: err.status === 401 ? 'sleutel_ongeldig' : 'onbereikbaar' }))
+        : Promise.resolve({ list: [], status: 'niet_gekoppeld' }),
+    ]);
+    const seen = new Set(own.map(r => r.product.key));
+    const fromCatalog = cat.list.filter(p => !seen.has(p.key)).map(p => ({ product: p, source: 'catalogus' }));
+    res.json({ products: [...own, ...fromCatalog].slice(0, limit), catalog: cat.status });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
+
+// Barcode in de kookboekcatalogus (zelfde productvorm als zoeken). Eerder
+// gelogd product met die barcode heeft voorrang voor de laatste hoeveelheid.
+app.get('/api/food-log/products/barcode/:ean', async (req, res) => {
+  try {
+    const ean = String(req.params.ean || '');
+    if (!kookboek.BARCODE_RE.test(ean)) return res.status(400).json({ error: 'barcode moet 8 tot en met 14 cijfers zijn' });
+    if (!kookboek.config().enabled) return res.status(503).json({ error: 'kookboek niet gekoppeld', catalog: 'niet_gekoppeld' });
+    let r;
+    try { r = await kookboek.productByBarcode(ean); }
+    catch (err) { return res.status(502).json({ error: err.message, catalog: err.status === 401 ? 'sleutel_ongeldig' : 'onbereikbaar' }); }
+    if (!r.product) return res.status(404).json({ product: null, reden: r.reden, toelichting: r.toelichting || null });
+    const user = await getDefaultUser();
+    const recent = (await getRecentFoods(user.id, 50)).find(x => x.product.key === r.product.key);
+    res.json({ product: r.product, lastQuantity: recent?.lastQuantity || null, lastUnit: recent?.lastUnit || null });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Kookboekmaaltijden van van..tot in food_log zetten (hooguit eens per
+// minuut per periode, nooit een fout naar buiten: de status zegt hoe het ging).
+function syncKookboek(userId, van, tot) {
+  return kookboek.syncMeals(userId, van, tot, dbModule);
+}
 
 // Voeding-tab: 7-dagenoordeel, voedingsdeel van readiness en het verloop van
 // 60 dagen, alles uit de engine; dagtotalen via getNutrition (regels > historie).
 app.get('/api/nutrition/overview', async (req, res) => {
   try {
     const user = await getDefaultUser();
-    const [nutrition, weight] = await Promise.all([getNutrition(user.id), getWeightMap(user.id)]);
     const nowMs = Date.now();
+    const todayIso = new Date(nowMs).toISOString().split('T')[0];
+    const kb = await syncKookboek(user.id, kookboek.addDays(todayIso, -13), todayIso);
+    const [nutrition, weight] = await Promise.all([getNutrition(user.id), getWeightMap(user.id)]);
     const summary = engine.nutritionSummary(nutrition, weight, nowMs, user.settings?.targetKcalPerDay);
     const readiness = engine.nutritionReadiness(engine.nutritionWindow(nutrition, nowMs).entries, summary.weightUsed);
     const today = new Date(nowMs).toISOString().split('T')[0];
@@ -4154,7 +4189,7 @@ app.get('/api/nutrition/overview', async (req, res) => {
       series.push(kcal ? { date, kcal, protein: num(v.protein), carbs: num(v.carbs), fat: num(v.fat), fromLog: v.source === 'voedingsregels' }
                        : { date, kcal: null });
     }
-    res.json({ today, summary, readiness, thresholds: engine.NUTRITION_READINESS, series });
+    res.json({ today, summary, readiness, thresholds: engine.NUTRITION_READINESS, series, kookboek: kb.status });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -4163,6 +4198,7 @@ app.get('/api/food-log', async (req, res) => {
     const date = req.query.date;
     if (!foodLog.isValidDate(date)) return res.status(400).json({ error: 'date (YYYY-MM-DD) vereist' });
     const user = await getDefaultUser();
+    const kb = await syncKookboek(user.id, date, date);
     const entries = await getFoodLogEntries(user.id, { date });
     const settings = user.settings || {};
     const isWeekend = [0, 6].includes(new Date(date + 'T12:00:00Z').getUTCDay());
@@ -4172,6 +4208,7 @@ app.get('/api/food-log', async (req, res) => {
       meals: foodLog.MEAL_MOMENTS.map(m => ({ ...m, time: times[m.key] || null })),
       entries: entries.map(foodLogEntryView),
       totals: engine.foodLogDayTotals(entries),
+      kookboek: { status: kb.status, skipped: kb.skipped || [] },
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
