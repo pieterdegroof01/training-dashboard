@@ -332,6 +332,61 @@ function buildSessionBlocks(sessionType, targetTSS, maxDur, zones) {
   }
 }
 
+// WB1: bouwt de fietsblokken van één workout uit de bibliotheek
+// (docs/canon/workouts/fiets.json, getoetst door canonRegister.js). Hergebruikt
+// de bouwers hierboven, zodat een workout die een switch-format één op één
+// beschrijft bit-gelijke blokken oplevert (test/workoutbibliotheek.unit.test.js).
+// Nog niet aangeroepen door solveWeek: de selectie volgt in WB2, daarna wordt de
+// switch de terugval.
+function buildBlocksFromWorkout(workout, targetTSS, maxDur, zones) {
+  const s = workout.structuur;
+  if (s.bouwer === 'herstel') {
+    const z = s.werk.zone, ifv = ZONE_IF[z];
+    const dur = Math.min(maxDur, Math.max(s.werk.min_duur_min, Math.round(targetTSS / (ifv * ifv * 100) * 60)));
+    return [{ type: 'work', zone: z, duration: dur, wattMin: zones[z][0], wattMax: zones[z][1] }];
+  }
+  if (s.bouwer === 'duur' || s.bouwer === 'lange_tempo') {
+    const wu = s.warmup, z = s.werk.zone, ifv = ZONE_IF[z];
+    const remainTSS = Math.max(0, targetTSS - blockTSS(wu.duur_min, wu.zone));
+    const workDur = Math.min(Math.max(s.werk.min_duur_min, Math.round(remainTSS / (ifv * ifv * 100) * 60)), maxDur - wu.duur_min);
+    const blocks = [
+      { type: 'warmup', zone: wu.zone, duration: wu.duur_min, wattMin: zones[wu.zone][0], wattMax: zones[wu.zone][1] },
+      { type: 'work',   zone: z,       duration: workDur,     wattMin: zones[z][0],       wattMax: zones[z][1] },
+    ];
+    if (s.bouwer === 'duur') return blocks;
+    const t = s.staart;
+    const tail = t.herhalingen * (t.werk.duur_min + t.herstel.duur_min);
+    if (workDur < tail + t.min_z2_ervoor_min) return blocks;
+    const work = {
+      type: 'work', zone: t.werk.zone, duration: t.werk.duur_min,
+      wattMin: zones[t.werk.zone][0], wattMax: zones[t.werk.zone][1],
+      herhalingen: t.herhalingen,
+      herstelBlok: { duration: t.herstel.duur_min, zone: t.herstel.zone, wattMin: zones[t.herstel.zone][0], wattMax: zones[t.herstel.zone][1] },
+      _tssZone: t.werk.tss_zone,
+    };
+    if (t.werk.tekst) work.structuur = t.werk.tekst;
+    return [blocks[0], { ...blocks[1], duration: workDur - tail }, work];
+  }
+  // interval
+  const w = s.werk;
+  const cfg = {
+    warmupDur: s.warmup.duur_min, warmupZone: s.warmup.zone,
+    cooldownDur: s.cooldown.duur_min, cooldownZone: s.cooldown.zone,
+    workDur: w.duur_min, workZone: w.zone, workIfKey: w.tss_zone,
+    recoveryDur: s.herstel.duur_min, recoveryZone: s.herstel.zone,
+  };
+  if (w.watt === 'maximaal') cfg.wattRange = maximalWattRange(zones);
+  else if (w.watt) cfg.wattRange = zones[w.watt];
+  if (w.tekst) cfg.structuur = w.tekst;
+  if (!s.slotsprint) return buildIntervalBlocks(cfg, targetTSS, maxDur, zones);
+  const blocks = buildIntervalBlocks(cfg, targetTSS, maxDur - s.slotsprint.duur_min, zones);
+  const [mn, mx] = maximalWattRange(zones);
+  const sprint = { type: 'work', zone: 'Z5', duration: s.slotsprint.duur_min, wattMin: mn, wattMax: mx };
+  if (s.slotsprint.tekst) sprint.structuur = s.slotsprint.tekst;
+  blocks.splice(2, 0, sprint);
+  return blocks;
+}
+
 // ─── Loopblok-bouwers ────────────────────────────────────────────────────────
 // Parallel aan de fietsbouwers hierboven, niet generaliseren: de eenheid (tempo
 // i.p.v. watt) en de zonesemantiek (snelheidsratio i.p.v. vermogensratio) lopen
@@ -2253,6 +2308,7 @@ module.exports = {
   dateToUTCms, daysBetweenUTC, getMondayOf, computePlanWindow,
   goalsToGoalSet, resolveGoalPriority, buildMacrocycle, goalModalityOf, EVENT_DAY_TSS_RESERVE,
   buildRunSession, runPaceZones, runBlockTSS, buildRunSessionBlocks,
+  buildSessionBlocks, buildBlocksFromWorkout,
   calcRunBlockTSS, calcRunSessionTSS, recomputeSessionLoad,
   buildSession,
   modalityInterferenceWeight, clampInterferenceParams,
