@@ -612,54 +612,99 @@ function vdRenderGoal(s) {
   document.getElementById('vdGoal').innerHTML = html || '<div class="pl-empty">Geen event of doelgewicht ingesteld.</div>';
 }
 
-// Tegel Recent: bovenaan de laatste activiteit groot (route uit Strava
-// summary_polyline als statische SVG, één kleur, geen kaarttegels), de rest
-// compact eronder. Is de laatste een Hevy-workout, dan staan de laatste rit of
-// loop én de workout groot. Alle cijfers komen uit de feed (Strava-summary plus
-// etl/tssSource van de server, Hevy plus feed uit de engine); hier niets rekenen.
-const VD_ROUTE_W = 160, VD_ROUTE_H = 132;
-function vdRouteSvg(a, col) {
-  const g = window.PFLastActivity && PFLastActivity.routeGeometry(a.map && a.map.summary_polyline, VD_ROUTE_W, VD_ROUTE_H, 12);
-  if (!g) return '';
-  const dot = (p, cls) => '<path class="' + cls + '" d="M' + p[0] + ' ' + p[1] + 'h0"/>';
-  return '<svg class="vd-last-map" viewBox="0 0 ' + VD_ROUTE_W + ' ' + VD_ROUTE_H + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style="color:var(' + col + ')">' +
-    '<path class="vd-route" d="' + g.d + '"/>' + dot(g.start, 'vd-route-dot') + '</svg>';
+// Tegel Recent: bovenaan de laatste activiteit groot, de rest compact eronder.
+// Route als sticker naast de titel (M1c): eerst de Strava summary_polyline,
+// gladgestreken, met verloop van start naar finish in de sportkleur. Daarna
+// vervangt de zonelijn van /api/activity/:id/route-zones die (vermogenszones bij
+// gemeten vermogen, anders hartslagzones), met de tijd per zone eronder. Zonder
+// zones blijft de verlooplijn staan. Is de laatste een Hevy-workout, dan staan
+// de laatste rit of loop én de workout groot. Alle cijfers komen uit de feed en
+// de engine; hier niets rekenen.
+const VD_ROUTE_S = 118, VD_ROUTE_PAD = 12;
+let _vdUid = 0;
+const _vdZones = {};
+function vdRouteSvg(lines, colors, glowCol) {
+  // lines: lijsten [x, y]; colors: kleur per lijn. Gloed is één wazige kopie.
+  const L = window.PFLastActivity, id = 'vdg' + (++_vdUid), all = [].concat(...lines.map((l, i) => i ? l.slice(1) : l));
+  const s = all[0], e = all[all.length - 1];
+  return '<svg class="vd-last-map" viewBox="0 0 ' + VD_ROUTE_S + ' ' + VD_ROUTE_S + '" aria-hidden="true">' +
+    '<defs><filter id="' + id + '" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter></defs>' +
+    '<path class="vd-route-glow" filter="url(#' + id + ')" stroke="' + glowCol + '" d="' + L.smoothPath(all) + '"/>' +
+    lines.map((l, i) => '<path class="vd-route" stroke="' + colors[i] + '" d="' + L.smoothPath(l) + '"/>').join('') +
+    '<circle class="vd-route-start" cx="' + s[0] + '" cy="' + s[1] + '" r="5.5" stroke="' + colors[0] + '"/>' +
+    '<circle class="vd-route-end" cx="' + e[0] + '" cy="' + e[1] + '" r="3" fill="' + colors[colors.length - 1] + '"/></svg>';
 }
-function vdStat(v, l) { return '<span class="vd-stat"><b>' + v + '</b><small>' + l + '</small></span>'; }
+function vdRouteFallback(a, col) {
+  const L = window.PFLastActivity, g = L && L.routeGeometry(a.map && a.map.summary_polyline, VD_ROUTE_S, VD_ROUTE_S, VD_ROUTE_PAD);
+  if (!g) return '';
+  const parts = L.splitLine(g.xy, 24);
+  const colors = parts.map((_, k) => 'color-mix(in oklab, color-mix(in srgb, var(' + col + ') 45%, var(--surface)), var(' + col + ') ' + Math.round(k / Math.max(1, parts.length - 1) * 100) + '%)');
+  return vdRouteSvg(parts, colors, 'var(' + col + ')');
+}
+function vdRouteZones(z) {
+  const L = window.PFLastActivity, f = L && L.fitLines(z.segments.map(sg => sg.pts), VD_ROUTE_S, VD_ROUTE_S, VD_ROUTE_PAD);
+  if (!f) return '';
+  return vdRouteSvg(f, z.segments.map(sg => 'var(--route-z' + sg.zone + ')'), 'var(--accent)');
+}
+function vdZoneBlock(z) {
+  const m = z.minutes.map(v => v || 0), tot = m.reduce((a, b) => a + b, 0);
+  if (!(tot > 0)) return '';
+  const fmt = v => v >= 59.5 ? Math.floor(Math.round(v) / 60) + 'u' + String(Math.round(v) % 60).padStart(2, '0') : Math.round(v) + 'm';
+  return '<span class="vd-zones"><span class="vd-zcap">' + (z.basis === 'power' ? 'Tijd per vermogenszone' : 'Tijd per hartslagzone') + '</span>' +
+    '<span class="vd-zbar">' + m.map((v, i) => v > 0 ? '<span style="flex:' + v + ';background:var(--route-z' + (i + 1) + ')"></span>' : '').join('') + '</span>' +
+    '<span class="vd-zl">' + m.map((v, i) => '<span><i style="background:var(--route-z' + (i + 1) + ')"></i>Z' + (i + 1) + ' <b>' + fmt(v) + '</b></span>').join('') + '</span></span>';
+}
+function vdBig(v, l) { return '<span><b>' + v + '</b><small>' + l + '</small></span>'; }
 function vdLastStrava(it) {
   const a = it.a, sport = _acSportOf(it), col = AC_SPORT[sport][1];
   const run = _acIsRun(a), ride = _acIsRide(a);
-  const stats = [vdStat(_acDur(a.moving_time), 'duur')];
-  if (a.distance > 0) stats.push(vdStat(vdNl(a.distance / 1000, 1) + ' km', 'afstand'));
+  const big = [vdBig(_acDur(a.moving_time), 'duur')];
+  if (a.distance > 0) big.push(vdBig(vdNl(a.distance / 1000, 1) + '<i>km</i>', 'afstand'));
+  big.push(vdBig(a.etl != null ? String(a.etl) : '–', a.tssSource === 'rtss' ? 'rTSS' : 'TSS' + (a.etl != null && AC_SRC[a.tssSource] ? ', ' + AC_SRC[a.tssSource] : '')));
+  const sub = [];
   if (run && a.distance > 0 && a.moving_time) {
     const sec = a.moving_time / (a.distance / 1000);
-    stats.push(vdStat(Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0') + ' /km', 'tempo'));
+    sub.push(Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0') + ' /km');
   }
-  if (ride && a.device_watts && a.weighted_average_watts) stats.push(vdStat(Math.round(a.weighted_average_watts) + ' W', 'NP'));
-  if (a.has_heartrate !== false && a.average_heartrate) stats.push(vdStat(Math.round(a.average_heartrate) + ' bpm', 'gem. hartslag'));
-  if (a.total_elevation_gain > 0) stats.push(vdStat(vdNl(a.total_elevation_gain) + ' m', 'hoogtemeters'));
-  stats.push(vdStat(a.etl != null ? String(a.etl) : '–', a.tssSource === 'rtss' ? 'rTSS' : 'TSS' + (a.etl != null && AC_SRC[a.tssSource] ? ', ' + AC_SRC[a.tssSource] : '')));
-  const route = vdRouteSvg(a, col);
+  if (ride && a.device_watts && a.weighted_average_watts) sub.push('NP ' + Math.round(a.weighted_average_watts) + ' W');
+  if (a.has_heartrate !== false && a.average_heartrate) sub.push('gem. ' + Math.round(a.average_heartrate) + ' bpm');
+  if (a.total_elevation_gain > 0) sub.push(vdNl(a.total_elevation_gain) + ' hm');
+  const z = _vdZones[a.id];
+  const route = (z && z.segments && vdRouteZones(z)) || vdRouteFallback(a, col);
   const src = (a.device_name ? _plEsc(a.device_name) + ' via ' : '') + 'Strava';
   const lbl = ride ? 'Laatste rit' : run ? 'Laatste loop' : 'Laatste activiteit';
   const href = AC_LINK_TYPES.has(a.type) ? '/activity/' + a.id : null;
-  return vdLastBlock(href, lbl, route, sport, col, a.name || 'Activiteit', vdDayLbl((a.start_date_local || a.start_date || '').slice(0, 10)) + ' · ' + src, stats);
+  return vdLastBlock(href, lbl, route, sport, col, a.name || 'Activiteit', vdDayLbl((a.start_date_local || a.start_date || '').slice(0, 10)) + ' · ' + src, big, sub,
+    z && z.segments ? vdZoneBlock(z) : '');
 }
 function vdLastGym(it) {
   const w = it.w, f = w.feed || {}, col = AC_SPORT.gym[1];
   const dur = _hevyDurMin(w), n = (w.exercises || []).length, sets = f.workingSets ?? _hevySetCount(w);
-  const stats = [vdStat(dur ? _acDur(dur * 60) : '–', 'duur'), vdStat(n || '–', 'oefeningen'), vdStat(sets || '–', 'werksets'),
-    vdStat(f.tonnage ? Math.round(f.tonnage).toLocaleString('nl-NL') + ' kg' : '–', 'volume')];
+  const big = [vdBig(dur ? _acDur(dur * 60) : '–', 'duur'), vdBig(sets || '–', 'werksets'),
+    vdBig(f.tonnage ? Math.round(f.tonnage).toLocaleString('nl-NL') + '<i>kg</i>' : '–', 'volume')];
   const href = w.id ? '/workout/' + encodeURIComponent(w.id) : null;
-  return vdLastBlock(href, 'Laatste krachttraining', '', 'gym', col, _acGymName(w), vdDayLbl((w.start_time || '').slice(0, 10)) + ' · Hevy', stats);
+  return vdLastBlock(href, 'Laatste krachttraining', '', 'gym', col, _acGymName(w), vdDayLbl((w.start_time || '').slice(0, 10)) + ' · Hevy', big, n ? [n + ' oefeningen'] : [], '');
 }
-function vdLastBlock(href, lbl, route, sport, col, name, meta, stats) {
+function vdLastBlock(href, lbl, route, sport, col, name, meta, big, sub, zones) {
   const tag = href ? 'a' : 'div';
   const ico = '<span class="vd-last-ico" style="color:var(' + col + ');background:color-mix(in srgb,var(' + col + ') 14%,transparent)">' + PF_SPORT_ICONS[sport] + '</span>';
-  return '<' + tag + ' class="vd-last' + (route ? ' has-route' : '') + '"' + (href ? ' href="' + href + '"' : '') + '>' +
-    (route ? '<span class="vd-last-media">' + route + '</span>' : '') +
-    '<span class="vd-last-b"><span class="vd-last-h">' + (route ? '' : ico) + '<span><span class="vd-last-l">' + lbl + '</span><b>' + _plEsc(name) + '</b><small>' + meta + '</small></span></span>' +
-    '<span class="vd-stats">' + stats.join('') + '</span></span></' + tag + '>';
+  return '<' + tag + ' class="vd-last"' + (href ? ' href="' + href + '"' : '') + '>' +
+    '<span class="vd-last-h">' + (route ? '<span class="vd-last-media">' + route + '</span>' : ico) +
+    '<span><span class="vd-last-l">' + lbl + '</span><b>' + _plEsc(name) + '</b><small>' + meta + '</small></span></span>' +
+    '<span class="vd-big">' + big.join('') + '</span>' +
+    (sub.length ? '<span class="vd-sub">' + sub.map(t => '<span>' + t + '</span>').join('') + '</span>' : '') +
+    zones + '</' + tag + '>';
+}
+// Zones van de uitgelichte activiteit één keer per sessie ophalen; daarna
+// opnieuw tekenen. Mislukt of leeg: de verlooplijn blijft staan.
+function vdLoadZones(a) {
+  if (!a || !a.id || !(a.map && a.map.summary_polyline) || a.id in _vdZones) return;
+  _vdZones[a.id] = null;
+  api('/api/activity/' + encodeURIComponent(a.id) + '/route-zones').then(d => {
+    if (!d || !d.zones || !Array.isArray(d.zones.segments) || !d.zones.segments.length) return;
+    _vdZones[a.id] = d.zones;
+    vdRenderRecent();
+  }).catch(() => {});
 }
 function vdRecentRow(it) {
   if (it.kind === 'gym') {
@@ -678,6 +723,8 @@ function vdRenderRecent() {
   if (!featured.length) { el.innerHTML = '<div class="pl-empty">Nog geen activiteiten.</div>'; return; }
   el.innerHTML = featured.map(it => it.kind === 'gym' ? vdLastGym(it) : vdLastStrava(it)).join('') +
     (compact.length ? '<div class="vd-recent-more">' + compact.map(vdRecentRow).join('') + '</div>' : '');
+  const strava = featured.find(it => it.kind === 'strava');
+  if (strava) vdLoadZones(strava.a);
 }
 
 // ── Loggen (sheet): slaap, gewicht, notitie ──

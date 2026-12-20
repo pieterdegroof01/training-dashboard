@@ -3811,6 +3811,61 @@ function computeRideHrZones(hrTimeline, lthr) {
   return { z1Min: r(sec[0]), z2Min: r(sec[1]), z3Min: r(sec[2]), z4Min: r(sec[3]), z5Min: r(sec[4]), basis: 'lthr' };
 }
 
+// Canon: docs/PeakForm_Trainingstheorie.md, sectie "Trainingszones".
+// Bovengrenzen van vermogenszone 1..4 als fractie van FTP (Coggan, vereenvoudigd
+// tot vijf zones); zone 5 is alles daarboven. Zelfde grenzen als de zoneverdeling
+// op de detailpagina (calcZoneBreakdown in server.js).
+const POWER_ZONE_FTP_BOUNDS = [0.55, 0.75, 0.90, 1.05];
+
+function powerZoneOf(watts, ftp) {
+  if (!(watts >= 0) || !(ftp > 0)) return null;
+  const pct = watts / ftp;
+  for (let i = 0; i < POWER_ZONE_FTP_BOUNDS.length; i++) if (pct < POWER_ZONE_FTP_BOUNDS[i]) return i + 1;
+  return 5;
+}
+
+// Routelijn per zone voor de tegel Laatste activiteit. gpsTrack: [{t, lat, lng}]
+// op 5s-vensters; timeline: powerTimeline [{t, w}] of hrTimeline [{t, hr}].
+// Elke GPS-positie krijgt de zone van het tijdgecentreerde gemiddelde over
+// smoothSec seconden (weergavekeuze: zonder middeling wordt de lijn bij elke
+// hartslagpiek of trapstop een losse kleurvlek). Opeenvolgende punten met dezelfde
+// zone worden één segment; maxPoints begrenst de payload.
+// Geeft { basis, segments: [{ zone, pts: [[lat, lng], ...] }] } of null.
+function routeZoneTrack(gpsTrack, timeline, opts = {}) {
+  const { basis, ftp, lthr, sport = 'ride', smoothSec = 30, maxPoints = 600 } = opts;
+  if (!Array.isArray(gpsTrack) || gpsTrack.length < 2 || !Array.isArray(timeline) || !timeline.length) return null;
+  const key = basis === 'power' ? 'w' : 'hr';
+  const zoneOf = basis === 'power' ? v => powerZoneOf(v, ftp) : v => hrZoneOf(v, lthr, sport);
+  if (basis === 'power' ? !(ftp > 0) : !(lthr > 0)) return null;
+  const tl = timeline.filter(p => p && Number.isFinite(p.t) && Number.isFinite(p[key]) && (key === 'w' || p[key] > 0));
+  if (!tl.length) return null;
+  const half = smoothSec / 2;
+  // Schuivend venster: lo/hi lopen mee omdat gpsTrack en timeline op t oplopen.
+  let lo = 0, hi = 0, sum = 0;
+  const step = Math.max(1, Math.ceil(gpsTrack.length / maxPoints));
+  const segments = [];
+  let cur = null, last = null;
+  for (let i = 0; i < gpsTrack.length; i++) {
+    const g = gpsTrack[i];
+    if (!g || !Number.isFinite(g.lat) || !Number.isFinite(g.lng)) continue;
+    while (hi < tl.length && tl[hi].t <= g.t + half) sum += tl[hi++][key];
+    while (lo < hi && tl[lo].t < g.t - half) sum -= tl[lo++][key];
+    const keep = i % step === 0 || i === gpsTrack.length - 1;
+    const z = hi > lo ? zoneOf(sum / (hi - lo)) : null;
+    if (!z) continue;
+    if (!keep && cur && cur.zone === z) continue;
+    const pt = [g.lat, g.lng];
+    if (!cur || cur.zone !== z) {
+      cur = { zone: z, pts: last ? [last] : [] };
+      segments.push(cur);
+    }
+    cur.pts.push(pt);
+    last = pt;
+  }
+  const out = segments.filter(s => s.pts.length >= 2);
+  return out.length ? { basis, segments: out } : null;
+}
+
 // ────────────────────────────────────────────────────────────────────────────
 // INTERVALLEN EN SPLITS
 // ────────────────────────────────────────────────────────────────────────────
@@ -5056,6 +5111,7 @@ module.exports = {
   computeHrTSS,
   strengthContextForActivity,
   DEFAULT_HR_MAX, HR_ZONE_LTHR_BOUNDS, hrZoneBounds, hrZoneOf, computeRideHrZones,
+  POWER_ZONE_FTP_BOUNDS, powerZoneOf, routeZoneTrack,
   detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve, computeRideAnalysis,
   activityTrendContext, weekLoadSoFar, adjacentActivities,
   similarActivities, activityPlacement, intensityBand, workBoutSummary, INTENSITY_BANDS,
