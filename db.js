@@ -120,6 +120,9 @@ const COACH_MEMORY_CATEGORY_SQL = `
 const COACH_DATA_SQL = `
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS data_log JSONB;
     ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS settings_proposal JSONB;
+    -- Profielvraag (P5 coachprofiel): de lege profielknoop waarnaar de coach in
+    -- dit antwoord vroeg. Per knoop één keer ooit, per gesprek hoogstens één.
+    ALTER TABLE coach_messages ADD COLUMN IF NOT EXISTS profile_question TEXT;
 `;
 
 // Synclog van de bronnen (B1): elke Strava-sync, Hevy-ophaling, gewichtimport
@@ -1521,11 +1524,12 @@ function mapCoachMessage(r) {
     memory_notes: r.memory_notes ?? null,
     data_log: r.data_log ?? null,
     settings_proposal: r.settings_proposal ?? null,
+    profile_question: r.profile_question ?? null,
     ...(r.tool_trace !== undefined ? { tool_trace: r.tool_trace || null } : {}),
     created_at: r.created_at,
   };
 }
-const COACH_MSG_COLS = 'id, role, content, conversation_id, activity_id, activity_label, proposal, quote, memory_notes, data_log, settings_proposal, created_at';
+const COACH_MSG_COLS = 'id, role, content, conversation_id, activity_id, activity_label, proposal, quote, memory_notes, data_log, settings_proposal, profile_question, created_at';
 
 // De laatste `limit` berichten, oudste eerst. Met conversationId alleen dat
 // gesprek (M6h); zonder alle berichten van de gebruiker.
@@ -1545,15 +1549,23 @@ async function getCoachMessages(userId, { conversationId = null, limit = 60, wit
 // Slaat een bericht op en zet laatst actief van zijn gesprek op nu.
 async function insertCoachMessage(userId, m) {
   const { rows } = await query(
-    `INSERT INTO coach_messages (user_id, conversation_id, role, content, activity_id, activity_label, proposal, quote, tool_trace, data_log, settings_proposal)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ${COACH_MSG_COLS}`,
+    `INSERT INTO coach_messages (user_id, conversation_id, role, content, activity_id, activity_label, proposal, quote, tool_trace, data_log, settings_proposal, profile_question)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING ${COACH_MSG_COLS}`,
     [userId, m.conversation_id ?? null, m.role, m.content, m.activity_id ?? null, m.activity_label ?? null, m.proposal ? JSON.stringify(m.proposal) : null, m.quote ? JSON.stringify(m.quote) : null, m.tool_trace ? JSON.stringify(m.tool_trace) : null,
-     m.data_log && m.data_log.length ? JSON.stringify(m.data_log) : null, m.settings_proposal ? JSON.stringify(m.settings_proposal) : null]
+     m.data_log && m.data_log.length ? JSON.stringify(m.data_log) : null, m.settings_proposal ? JSON.stringify(m.settings_proposal) : null, m.profile_question ?? null]
   );
   if (m.conversation_id != null) {
     await query('UPDATE coach_conversations SET last_active_at = now() WHERE user_id = $1 AND id = $2', [userId, m.conversation_id]);
   }
   return mapCoachMessage(rows[0]);
+}
+
+// Profielknopen waarnaar de coach ooit vroeg (P5), over alle gesprekken.
+async function getAskedProfileNodes(userId) {
+  const { rows } = await query(
+    'SELECT DISTINCT profile_question FROM coach_messages WHERE user_id = $1 AND profile_question IS NOT NULL', [userId]
+  );
+  return rows.map(r => r.profile_question);
 }
 
 function mapCoachConversation(r) {
@@ -1946,7 +1958,7 @@ module.exports = {
   upsertMesocycle, getMesocycles, getMesocycleForWeek,
   insertReview, getReviews,
   replaceProjections, getProjections,
-  getCoachMessages, insertCoachMessage, getCoachMessage, setCoachProposalStatus, updateCoachProposal,
+  getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, setCoachProposalStatus, updateCoachProposal,
   createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations,
   listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, COACH_MEMORY_SQL, COACH_MEMORY_CATEGORY_SQL,
   listCoachMemoryLinks, setCoachMemoryLinks, setCoachMemoryExpiry,

@@ -15,7 +15,7 @@ const { activityLoads, strengthRows } = require('./activityFeed');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, getIntegrationToken, saveIntegrationToken } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, getIntegrationToken, saveIntegrationToken } = require('./db');
 const bronnen = require('./bronnen');
 const { createStravaTokenManager } = require('./stravaToken');
 const { toCsv } = require('./csv');
@@ -28,6 +28,7 @@ const coachChat = require('./coachChat');
 const coachTools = require('./coachTools');
 const coachMemory = require('./coachMemory');
 const coachProfile = require('./coachProfile');
+const coachIntake = require('./coachIntake');
 const coachApply = require('./coachApply');
 const coachData = require('./coachData');
 const coachDataStore = require('./coachDataStore');
@@ -3197,7 +3198,8 @@ function coachActivityFacts(a, activities, settings, aiInsights) {
 }
 
 // profileText: coachProfile.profileForPrompt (P1), vervangt de losse geheugenlijst.
-function buildCoachChatSystem(ctx, topic, topicFacts, athlete, profileText = '') {
+// intakeText: coachIntake.intakeForPrompt (P5), leeg als er niets te vragen is.
+function buildCoachChatSystem(ctx, topic, topicFacts, athlete, profileText = '', intakeText = '') {
   const { user, settings, weekPlan, state, today } = ctx;
   const em = state.enduranceMetrics || {}, sm = state.strengthMetrics;
   const goals = user.goals || {};
@@ -3245,7 +3247,7 @@ Aanpassingen van de engine deze week: ${adj.length ? adj.map(a => `${a.date} ${a
 
 WEEKRAPPORT DAT DE ATLEET AL HEEFT GELEZEN
 ${report ? report.prioriteit + '\n' + report.secties.map(x => x.titel + ': ' + x.samenvatting).join('\n') : 'Nog geen rapport.'}
-${profileText ? '\n' + profileText + '\n' : ''}${topic ? `
+${profileText ? '\n' + profileText + '\n' : ''}${intakeText ? '\n' + intakeText + '\n' : ''}${topic ? `
 ONDERWERP VAN HET GESPREK: ${topic.label}
 Berekende waarden van deze activiteit: ${JSON.stringify(topicFacts?.facts || {})}
 ${topicFacts?.analysis ? 'Eerdere korte analyse op de activiteitpagina: ' + topicFacts.analysis : ''}
@@ -3372,7 +3374,13 @@ app.post('/api/coach/chat', async (req, res) => {
     const topicActivityId = topic?.id ?? [...history].reverse().find(m => m.activity_id)?.activity_id ?? null;
     const memoryKeys = coachMemoryTopicKeys(ctx, topicActivityId, conversation.id);
     const profile = await loadCoachProfile(ctx, memories, memoryKeys);
-    const system = buildCoachChatSystem(ctx, topic, facts, req.body?.athlete, coachProfile.profileForPrompt(profile));
+    // P5: hoogstens één lege profielknoop aanbieden; per knoop één keer ooit,
+    // per gesprek hoogstens één vraag (eerdere berichten uit dit gesprek).
+    const intake = coachIntake.nextIntake(profile, {
+      askedNodes: await getAskedProfileNodes(ctx.user.id),
+      conversationAsked: history.some(m => m.profile_question),
+    });
+    const system = buildCoachChatSystem(ctx, topic, facts, req.body?.athlete, coachProfile.profileForPrompt(profile), coachIntake.intakeForPrompt(intake));
     const tools = [coachChat.PROPOSAL_TOOL, coachData.DATA_TOOL, coachData.SETTINGS_TOOL, ...coachTools.READ_TOOLS];
     // M6j: metingen die de atleet noemt direct vastleggen (bon met Ongedaan
     // maken), instellingen en doelen als kaart met Toepassen/Niet doen.
@@ -3382,7 +3390,7 @@ app.post('/api/coach/chat', async (req, res) => {
       onRecorded: (soort) => logSourceEvent(ctx.user.id, { source: soort, kind: 'coach', ok: true, count: 1 }),
     });
     // Tool-loop (M6f): alleen-lezen tools lezen uit de DB-context, nooit uit de Hevy-API.
-    const { text, toolInput, calls, trace } = await coachTools.runToolLoop({
+    const { text: rawText, toolInput, calls, trace } = await coachTools.runToolLoop({
       messages, proposalToolName: coachChat.PROPOSAL_TOOL.name,
       data: coachToolData(ctx), actions: recorder,
       callModel: async (convo, { final }) => (await axios.post('https://api.anthropic.com/v1/messages', {
@@ -3391,6 +3399,8 @@ app.post('/api/coach/chat', async (req, res) => {
         messages: convo,
       }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } })).data,
     });
+    // P5: markering weg vóór cijfercontrole en opslag; alleen de aangeboden knoop telt.
+    const { text, node: profileQuestion } = coachIntake.takeMarker(rawText, intake?.node || null);
     if (calls.length) console.log('coach chat: opgevraagd', calls.map(c => c.name + (c.fout ? ' (fout: ' + c.fout + ')' : '')).join(', '));
     let proposal = null, rejected = [];
     if (toolInput) ({ proposal, rejected } = coachChat.validateProposal(toolInput, { weekPlan: ctx.weekPlan, todayISO: ctx.today }));
@@ -3407,6 +3417,8 @@ app.post('/api/coach/chat', async (req, res) => {
     const coachMsg = await insertCoachMessage(ctx.user.id, {
       conversation_id: conversation.id, role: 'assistant', content, proposal, tool_trace: coachChat.traceForStorage(trace),
       data_log: recorder.entries, settings_proposal: recorder.settingsProposal,
+      // Alleen als de vraag de cijfercontrole overleefde en echt in het antwoord staat.
+      profile_question: profileQuestion && checked.text && !checked.dropped.some(d => JSON.stringify(d).includes('?')) ? profileQuestion : null,
     });
     recorder = null;
     res.json({ conversation, messages: [userMsg, coachMsg], rejected });
