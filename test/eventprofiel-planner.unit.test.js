@@ -84,11 +84,17 @@ describe('EP4 regressie: zonder event_profile', () => {
     // fiets-TSS over het corpus -1,1%, per week tussen -7,1% en +8,1%
     // (mediaan 0). 137 keer terugval op doel-TSS, vooral drempeldagen van
     // ~35 TSS waar zelfs 2 x 10 te zwaar is.
-    // Vorige hashes: 35fa060b... (WB2a), 981f60dc... (WB2), zonder workout
+    // Bewust bijgewerkt 2026-12-20 (WB4): loopsessies kiezen hun format uit
+    // docs/canon/workouts/lopen.json en dragen het veld workout (met sport
+    // loop). Het corpus heeft geen loopprofiel, dus alleen herstel- en
+    // duurlopen (WB1-formats, blokken bit-gelijk aan de switch) plus 40 keer
+    // library_no_fit voor herstelloopslots korter dan 20 min. Zonder workout
+    // en library_no_fit is de uitvoer bit-gelijk (tweede hash ongewijzigd).
+    // Vorige hashes: e8e30393... (WB3), 35fa060b... (WB2a), 981f60dc... (WB2), zonder workout
     // 29e55302..., zonder sessionType 47f2449f..., 5f74828a..., 07c9cc5e....
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), 'e8e3039376b714c542b513d4cb4e7d7a7cb192d00b9c3782125cd6229757f5aa');
+    assert.equal(sha(out), '38cc71b7adb632e116dfbcc80d4a6338fbfd3514a6c9832575294ca474e4f2b6');
     const withoutWorkout = JSON.parse(JSON.stringify(out, (k, v) => (k === 'workout' ? undefined : v)));
     for (const res of withoutWorkout) {
       if (res.diagnostics) res.diagnostics.constraints = res.diagnostics.constraints.filter(c => c.kind !== 'library_no_fit');

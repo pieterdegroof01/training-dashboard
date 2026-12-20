@@ -90,6 +90,14 @@
       "bron": "TrainingPeaks",
       "url": "https://www.trainingpeaks.com/learn/articles/the-science-of-the-performance-manager/"
     },
+    "daniels2013": {
+      "soort": "coachingpraktijk",
+      "auteurs": "Daniels J",
+      "jaar": 2013,
+      "titel": "Daniels' Running Formula, 3rd edition",
+      "bron": "Human Kinetics",
+      "isbn": "9781450431835"
+    },
     "depauw2013": {
       "soort": "narratieve_review",
       "auteurs": "De Pauw K, Roelands B, Cheung SS, de Geus B, Rietjens G, Meeusen R",
@@ -121,6 +129,14 @@
       "titel": "Monitoring training in athletes with reference to overtraining syndrome",
       "bron": "Med Sci Sports Exerc 30(7):1164-1168",
       "doi": "10.1097/00005768-199807000-00023"
+    },
+    "frandsen2025": {
+      "soort": "observationeel",
+      "auteurs": "Frandsen JSB, Hulme A, Parner ET, Møller M, Lindman I, Abrahamson J, et al.",
+      "jaar": 2025,
+      "titel": "How much running is too much? Identifying high-risk running sessions in a 5200-person cohort study",
+      "bron": "Br J Sports Med 59(17):e109380",
+      "doi": "10.1136/bjsports-2024-109380"
     },
     "gallant2025": {
       "soort": "meta_analyse",
