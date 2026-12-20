@@ -617,7 +617,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Populatie: Lopers en fietsers met hartslag. Ingreep: Trend van EF en ontkoppeling als maat voor aerobe basis. Vergelijking: Alleen tempo of vermogen. Uitkomst: Signaal voor het einde van de basisfase.
 - Cellen: discipline: fiets, loop. Onderscheid: niveau. Modifiers: omgeving, meetmiddelen.
 - Beslissingen nu: B-LOP-08.
-- Leeg, terugval canon: EF en ontkoppeling worden berekend en getoond, maar sturen geen planbeslissing. Bron: canon "Efficiency factor als trend", engine.computeRunningDecoupling, engine.computeAerobicEfficiencyTrend.
+- Leeg, terugval canon: EF en ontkoppeling worden berekend en getoond, maar sturen geen planbeslissing. Bron: canon "Efficiency factor als trend", engine.computeRunningDecoupling, engine.computeAerobicEfficiencyTrend, engine.computeRunningEfficiencyTrend.
 
 ### VOE Voeding: energie, macro's, fueling
 
@@ -1112,7 +1112,7 @@ Voorgestelde extra modifierfactoren, nog niet in assen.json:
 | B-LOP-05 | Loopvolume als tweede sport. | 1 sessie van 45 minuten per week | eigen_keuze | niets | V-LOP-05 |
 | B-LOP-06 | Geen loopsessies zonder drempeltempo. | de planner plaatst geen loopsessie als het drempeltempo ontbreekt; een loopsessie duurt minstens 20 minuten | eigen_keuze: "Hardlopen: het intensiteitsanker" | meetmiddelen | V-LOP-06, M-MTM-02 |
 | B-LOP-07 | Plaats van de kwaliteitsloop. | minstens 2 dagen van de lange loop | eigen_keuze | niets | V-LOP-07 |
-| B-LOP-08 | Aerobe ontkoppeling en efficiency bij lopen. | meter per minuut per hartslag; ontkoppeling tussen eerste en tweede helft | canon: "Hardloopbelasting: rTSS, NGP en decoupling" | niets | V-LOP-08 |
+| B-LOP-08 | Aerobe ontkoppeling en efficiency bij lopen. | meter per minuut per hartslag; ontkoppeling tussen eerste en tweede helft; trend op weglopen van minstens 20 min onder 90% loop-LTHR (zonder LTHR 83% HRmax) en hoogstens 15 m klim per km | canon: "Hardloopbelasting: rTSS, NGP en decoupling" | niets | V-LOP-08 |
 | B-VOE-01 | Macrodoelen per dag. | eiwit 2,0 g per kg, vet 25 procent van de energie, koolhydraten de rest | canon: "Macrodoelen bij concurrent training" | niets | V-VOE-01, V-VOE-02 |
 | B-VOE-02 | Energiedoel. | door de atleet zelf ingesteld; de engine berekent geen energiebehoefte en geen energiebeschikbaarheid | geen | niets | V-VOE-03 |
 | B-VOE-03 | Trainen bij een energietekort. | modus fatloss bij meer dan 1 kg boven het streefgewicht: volume maal 0,85, opbouw maal 0,8, geen harde sessies, verdeling +8 laag | eigen_keuze | doeltype | V-VOE-04 |
