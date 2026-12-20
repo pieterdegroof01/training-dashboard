@@ -15,7 +15,7 @@ const { activityLoads, strengthRows } = require('./activityFeed');
 const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken, dataCache } = require('./db');
 const bronnen = require('./bronnen');
 const { createStravaTokenManager } = require('./stravaToken');
 const { toCsv } = require('./csv');
@@ -392,6 +392,20 @@ function memoSet(fp, endpoint, value) {
   if (_analyticsMemo.size > _ANALYTICS_MEMO_MAX) {
     _analyticsMemo.delete(_analyticsMemo.keys().next().value);
   }
+}
+
+// ── Engine-uitkomsten in het geheugen (laadtijd maatregel 3, LT3) ────────────
+// Antwoorden van de zware GET-endpoints per datastand (dataCache.js: generatie
+// van schrijfacties + invoerstempel uit Postgres), de userrij en de datum.
+// Gelijktijdige aanvragen delen één berekening. De engine rekent ook met de
+// klok (uren sinds een beensessie, slaap van de laatste 14 dagen), daarom
+// hooguit ENGINE_MEMO_TTL_MS oud; nieuwe data maakt hem direct ongeldig.
+const ENGINE_MEMO_TTL_MS = 5 * 60e3;
+function engineMemo(name, user, extraKey, compute) {
+  const userHash = crypto.createHash('md5').update(JSON.stringify(user)).digest('hex');
+  const today = new Date().toISOString().split('T')[0];
+  return dataCache.cached('engine:' + name + ':' + user.id, user.id, compute,
+    { ttlMs: ENGINE_MEMO_TTL_MS, extraKey: [userHash, today, extraKey].join('|'), copy: false });
 }
 
 function calcMetrics(activities, settings) {
@@ -996,11 +1010,13 @@ app.get('/api/strava/activities', async (req, res) => {
     // symmetrisch over Strava en Hevy toegepast. Streams gaan niet mee: de feed gebruikt ze niet
     // en het houdt de payload klein. De detailpagina laadt streams apart via /api/activity/:id/detail.
     // Belasting per activiteit (etl + tssSource) voor de feed, dezelfde rekenweg als de PMC.
-    const light = await getActivitiesLite(userId);
-    const loads = activityLoads(light, user.settings || {});
-    res.json(light.map(a => {
-      const l = loads.get(a.id);
-      return l ? { ...a, etl: l.etl, tssSource: l.tssSource } : a;
+    res.json(await engineMemo('activityFeed', user, '', async () => {
+      const light = await getActivitiesLite(userId);
+      const loads = activityLoads(light, user.settings || {});
+      return light.map(a => {
+        const l = loads.get(a.id);
+        return l ? { ...a, etl: l.etl, tssSource: l.tssSource } : a;
+      });
     }));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -1088,10 +1104,12 @@ app.post('/api/strava/sync-all', async (req, res) => {
 app.get('/api/strava/history-summary', async (req, res) => {
   try {
     const user = await getDefaultUser();
-    const activities = await getActivitiesLite(user.id);
-    const settings = user.settings || {};
-    const summary = buildHistorySummary(activities, settings);
-    res.json({ total: activities.length, lastSync: user.settings?.lastSync || null, summary });
+    res.json(await engineMemo('historySummary', user, '', async () => {
+      const activities = await getActivitiesLite(user.id);
+      const settings = user.settings || {};
+      const summary = buildHistorySummary(activities, settings);
+      return { total: activities.length, lastSync: user.settings?.lastSync || null, summary };
+    }));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -3790,97 +3808,103 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
 app.get('/api/state/full', async (req, res) => {
   try {
     const user = await getDefaultUser();
-    const userId = user.id;
-    const [activities, hevyWorkouts, weight, nutrition, sleep, templatesById] = await Promise.all([
-      getActivitiesLite(userId),
-      getHevyWorkouts(userId),
-      getWeightMap(userId),
-      getNutrition(userId),
-      getSleep(userId),
-      getExerciseTemplates(userId).catch(e => { console.warn('templates voor state/full:', e.message); return {}; }),
-    ]);
-    const data = {
-      activityCache: { lastSync: null, activities },
-      hevyWorkouts,
-      weight,
-      nutrition,
-      sleep,
-      weekPlan: user.week_plan || {},
-      settings: user.settings || {},
-      calibration: user.calibration || { factor: 1.0, count: 0, reliable: false },
-      cpModel: user.cp_model || null,
-      goals: user.goals || {},
-      patterns: user.patterns || [],
-      aiInsights: user.ai_insights || {},
-      weekAvailability: user.week_availability || {},
-      ...(await planInputs(user).catch(e => { console.warn('planInputs:', e.message); return {}; })),
-    };
-    const allActivities = activities;
-    const settings = data.settings;
-    const state = engine.computeFullState(allActivities, hevyWorkouts, data.weight || {}, data.nutrition || {}, data.weekPlan || {}, settings, data);
-    const { enduranceDailyETL, strengthDailyETL, sources, ...rest } = state;
-    // Geprojecteerde TSB aan het einde van de huidige ISO-week (endurance-only,
-    // consistent met de live TSB). Datumvergelijking op ISO-strings = UTC-safe.
-    const { monday: wkMon, sunday: wkSun, today: wkToday } = getISOWeekBounds();
-    const plannedRemainingLoads = {};
-    for (const [date, sessions] of Object.entries(data.weekPlan || {})) {
-      if (date < wkToday || date > wkSun) continue;
-      for (const s of (sessions || [])) {
-        if (s.type !== 'cycling') continue;            // TSB is endurance-only
-        if (s.matchedActivityId || s.completionScore !== undefined) continue; // al voltooid, zit al in actuals
-        const tss = s.targetTSS || s.tss;
-        if (tss) plannedRemainingLoads[date] = (plannedRemainingLoads[date] || 0) + tss;
-      }
-    }
-    const projectedWeekEndTSB = engine.projectWeekEndTSB(enduranceDailyETL, plannedRemainingLoads, wkSun);
-    rest.enduranceMetrics = { ...rest.enduranceMetrics, history: undefined, projectedWeekEndTSB, projectedWeekEndDate: wkSun };
-    rest.metrics = rest.enduranceMetrics;
-    // Slaapdata laatste 14 dagen (ontbrekende dagen = null)
-    const sleepData14 = [];
-    for (let i = 13; i >= 0; i--) {
-      const d = new Date(); d.setDate(d.getDate() - i);
-      const key = d.toISOString().split('T')[0];
-      sleepData14.push(sleep[key] ? { date: key, ...sleep[key] } : null);
-    }
-    res.json({
-      ...rest,
-      strengthDailyETL,
-      hasETLData: (Object.keys(enduranceDailyETL).length + Object.keys(strengthDailyETL).length) > 0,
-      calibration: data.calibration || { factor: 1.0, count: 0, reliable: false },
-      alertThresholds: settings.alerts || {},
-      // Drempels voor de Instellingen-tab: hartslagzonegrenzen (bpm) op LTHR per
-      // sport en de max hartslag waarmee de engine terugvalt. De frontend rekent
-      // ze niet zelf uit.
-      thresholds: {
-        hrZoneBounds: { ride: engine.hrZoneBounds(settings.lthr, 'ride'), run: engine.hrZoneBounds(settings.lthrRun, 'run') },
-        hrMax: settings.hrMax || engine.DEFAULT_HR_MAX,
-        hrMaxIsDefault: !settings.hrMax,
-      },
-      sleepData: sleepData14,
-      // Vandaag-tab: werksets per spiergroep deze week, op de Hevy-spier van het template
-      strengthRegions: engine.weeklyMuscleRegionVolume(hevyWorkouts, templatesById),
-    });
+    res.json(await engineMemo('stateFull', user, '', () => computeStateFull(user)));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
+
+async function computeStateFull(user) {
+  const userId = user.id;
+  const [activities, hevyWorkouts, weight, nutrition, sleep, templatesById] = await Promise.all([
+    getActivitiesLite(userId),
+    getHevyWorkouts(userId),
+    getWeightMap(userId),
+    getNutrition(userId),
+    getSleep(userId),
+    getExerciseTemplates(userId).catch(e => { console.warn('templates voor state/full:', e.message); return {}; }),
+  ]);
+  const data = {
+    activityCache: { lastSync: null, activities },
+    hevyWorkouts,
+    weight,
+    nutrition,
+    sleep,
+    weekPlan: user.week_plan || {},
+    settings: user.settings || {},
+    calibration: user.calibration || { factor: 1.0, count: 0, reliable: false },
+    cpModel: user.cp_model || null,
+    goals: user.goals || {},
+    patterns: user.patterns || [],
+    aiInsights: user.ai_insights || {},
+    weekAvailability: user.week_availability || {},
+    ...(await planInputs(user).catch(e => { console.warn('planInputs:', e.message); return {}; })),
+  };
+  const allActivities = activities;
+  const settings = data.settings;
+  const state = engine.computeFullState(allActivities, hevyWorkouts, data.weight || {}, data.nutrition || {}, data.weekPlan || {}, settings, data);
+  const { enduranceDailyETL, strengthDailyETL, sources, ...rest } = state;
+  // Geprojecteerde TSB aan het einde van de huidige ISO-week (endurance-only,
+  // consistent met de live TSB). Datumvergelijking op ISO-strings = UTC-safe.
+  const { monday: wkMon, sunday: wkSun, today: wkToday } = getISOWeekBounds();
+  const plannedRemainingLoads = {};
+  for (const [date, sessions] of Object.entries(data.weekPlan || {})) {
+    if (date < wkToday || date > wkSun) continue;
+    for (const s of (sessions || [])) {
+      if (s.type !== 'cycling') continue;            // TSB is endurance-only
+      if (s.matchedActivityId || s.completionScore !== undefined) continue; // al voltooid, zit al in actuals
+      const tss = s.targetTSS || s.tss;
+      if (tss) plannedRemainingLoads[date] = (plannedRemainingLoads[date] || 0) + tss;
+    }
+  }
+  const projectedWeekEndTSB = engine.projectWeekEndTSB(enduranceDailyETL, plannedRemainingLoads, wkSun);
+  rest.enduranceMetrics = { ...rest.enduranceMetrics, history: undefined, projectedWeekEndTSB, projectedWeekEndDate: wkSun };
+  rest.metrics = rest.enduranceMetrics;
+  // Slaapdata laatste 14 dagen (ontbrekende dagen = null)
+  const sleepData14 = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const key = d.toISOString().split('T')[0];
+    sleepData14.push(sleep[key] ? { date: key, ...sleep[key] } : null);
+  }
+  return {
+    ...rest,
+    strengthDailyETL,
+    hasETLData: (Object.keys(enduranceDailyETL).length + Object.keys(strengthDailyETL).length) > 0,
+    calibration: data.calibration || { factor: 1.0, count: 0, reliable: false },
+    alertThresholds: settings.alerts || {},
+    // Drempels voor de Instellingen-tab: hartslagzonegrenzen (bpm) op LTHR per
+    // sport en de max hartslag waarmee de engine terugvalt. De frontend rekent
+    // ze niet zelf uit.
+    thresholds: {
+      hrZoneBounds: { ride: engine.hrZoneBounds(settings.lthr, 'ride'), run: engine.hrZoneBounds(settings.lthrRun, 'run') },
+      hrMax: settings.hrMax || engine.DEFAULT_HR_MAX,
+      hrMaxIsDefault: !settings.hrMax,
+    },
+    sleepData: sleepData14,
+    // Vandaag-tab: werksets per spiergroep deze week, op de Hevy-spier van het template
+    strengthRegions: engine.weeklyMuscleRegionVolume(hevyWorkouts, templatesById),
+  };
+}
 
 app.get('/api/state/load-series', async (req, res) => {
   try {
     const user = await getDefaultUser();
     const userId = user.id;
-    const [allActivities, hevyWorkouts] = await Promise.all([
-      getActivities(userId),
-      getHevyWorkouts(userId),
-    ]);
-    const settings = user.settings || {};
-    const { enduranceDailyETL } = engine.buildDailyETLSeries(allActivities, hevyWorkouts, settings);
-    const m = engine.computeLoadMetrics(enduranceDailyETL);
     const days = Math.min(Math.max(parseInt(req.query.days) || 180, 7), 9999);
-    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - days);
-    const series = Object.entries(m.history)
-      .filter(([d]) => new Date(d) >= cutoff)
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([date, v]) => ({ date, ...v }));
-    res.json({ series, current: { atl: m.atl, ctl: m.ctl, tsb: m.tsb, acwr: m.acwr, monotony: m.monotony, strain: m.strain } });
+    res.json(await engineMemo('loadSeries', user, String(days), async () => {
+      const [allActivities, hevyWorkouts] = await Promise.all([
+        getActivities(userId),
+        getHevyWorkouts(userId),
+      ]);
+      const settings = user.settings || {};
+      const { enduranceDailyETL } = engine.buildDailyETLSeries(allActivities, hevyWorkouts, settings);
+      const m = engine.computeLoadMetrics(enduranceDailyETL);
+      const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - days);
+      const series = Object.entries(m.history)
+        .filter(([d]) => new Date(d) >= cutoff)
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([date, v]) => ({ date, ...v }));
+      return { series, current: { atl: m.atl, ctl: m.ctl, tsb: m.tsb, acwr: m.acwr, monotony: m.monotony, strain: m.strain } };
+    }));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

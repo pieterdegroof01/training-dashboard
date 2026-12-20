@@ -1,8 +1,21 @@
 'use strict';
 
 const { Pool } = require('pg');
+const { createDataCache } = require('./dataCache');
 
 let pool = null;
+
+// Laadtijd maatregel 3: geheugencache voor de zware leesfuncties (dataCache.js).
+// DATA_CACHE=off zet hem uit zonder deploy van andere code.
+// Tabellen in INPUT_FINGERPRINT_PARTS (onderaan). Alleen schrijven hiernaar
+// maakt de cache ongeldig; een nieuwe invoertabel hoort op beide plekken.
+const INPUT_TABLES = ['activities', 'hevy_workouts', 'weights', 'nutrition', 'food_log', 'availability_slots',
+  'athlete_model_params', 'exercise_templates', 'goals', 'sleep', 'activity_streams'];
+const dataCache = createDataCache({
+  fingerprint: userId => getInputFingerprint(userId),
+  inputTables: INPUT_TABLES,
+  enabled: process.env.DATA_CACHE !== 'off',
+});
 
 if (process.env.DATABASE_URL) {
   const isInternal = process.env.DATABASE_URL.includes('railway.internal');
@@ -10,13 +23,24 @@ if (process.env.DATABASE_URL) {
     connectionString: process.env.DATABASE_URL,
     ssl: isInternal ? false : { rejectUnauthorized: false },
   });
+  // Elke verbinding volgen, zodat ook transacties via pool.connect() (en
+  // queries buiten db.js om) de cache ongeldig maken.
+  pool.on('connect', client => dataCache.trackClient(client));
 }
 
-// Alleen voor tests: een vervangende pool (pg-mem).
-function _setPoolForTest(p) { pool = p; }
+// Alleen voor tests: een vervangende pool (pg-mem). Cache uit: tests lezen
+// en schrijven buiten de gevolgde verbindingen om.
+function _setPoolForTest(p) { pool = p; dataCache.setEnabled(false); }
 
 async function query(text, params) {
   return pool.query(text, params);
+}
+
+// Leesfunctie met geheugencache. name + argumenten vormen de sleutel.
+function cachedReader(name, fn) {
+  return function (userId, ...args) {
+    return dataCache.cached(name + ':' + userId + ':' + JSON.stringify(args), userId, () => fn(userId, ...args));
+  };
 }
 
 // goals-tabel (C8) plus eventprofiel. Los zodat de test exact dezelfde
@@ -1925,11 +1949,12 @@ async function getSourceLatest(userId, today) {
 // Goedkope vingerafdruk van alle tabellen die computeFullState en de
 // AI-coachkaarten lezen (activiteiten zonder streams, Hevy, gewicht, voeding,
 // voedingsregels, beschikbaarheid, geleerde parameters, oefeningen, doelen,
-// streamcache).
+// slaap, streamcache). De geheugencache (dataCache.js) gebruikt dezelfde
+// stempel om schrijfacties van buiten dit proces te zien.
 // Postgres rekent de hash zelf: één round-trip en een paar bytes terug, in
 // plaats van megabytes rijen over de lijn. Verandert er iets in de inhoud,
 // dan verandert de hash. Een nieuwe invoertabel voor de engine hoort hier
-// ook bij, anders ziet de cache die wijziging niet.
+// ook bij (en in INPUT_TABLES bovenaan), anders ziet de cache die wijziging niet.
 const INPUT_FINGERPRINT_PARTS = [
   `SELECT string_agg(md5(concat_ws('|', strava_id, start_date, type, moving_time, average_watts,
           weighted_average_watts, suffer_score, device_watts, power_source, tss, tss_source,
@@ -1946,6 +1971,7 @@ const INPUT_FINGERPRINT_PARTS = [
           secondary_muscle_groups::text, type, is_custom, raw::text)), '' ORDER BY template_id)
      FROM exercise_templates WHERE user_id = $1`,
   `SELECT string_agg(md5(t::text), '' ORDER BY t.id) FROM goals t WHERE user_id = $1`,
+  `SELECT string_agg(t::text, '' ORDER BY t.date) FROM sleep t WHERE user_id = $1`,
   // Streamcache (werkblokken vorige keer): alleen sleutel en tijdstip, de
   // reeksen zelf zijn te groot om per lading te hashen.
   `SELECT string_agg(strava_id || '@' || cached_at::text, '' ORDER BY strava_id) FROM activity_streams WHERE user_id = $1`,
@@ -1972,6 +1998,21 @@ async function saveIntegrationToken(provider, refreshToken) {
     [provider, refreshToken]
   );
 }
+
+// Gecachete leesfuncties (LT3). Alleen tabellen die in INPUT_FINGERPRINT_PARTS
+// staan, zodat ook een schrijfactie van buiten dit proces opvalt. Binnen db.js
+// roepen functies de ongecachete versie aan.
+const cachedReaders = {
+  getActivities: cachedReader('activities', getActivities),
+  getActivitiesLite: cachedReader('activitiesLite', getActivitiesLite),
+  getHevyWorkouts: cachedReader('hevy', getHevyWorkouts),
+  getWeightMap: cachedReader('weightMap', getWeightMap),
+  getNutrition: cachedReader('nutrition', getNutrition),
+  getSleep: cachedReader('sleep', getSleep),
+  getExerciseTemplates: cachedReader('templates', getExerciseTemplates),
+  getGoalEvents: cachedReader('goalEvents', getGoalEvents),
+  getAvailabilitySlots: cachedReader('availability', getAvailabilitySlots),
+};
 
 module.exports = {
   migrateFixedSessions,
@@ -2003,4 +2044,5 @@ module.exports = {
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
   recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken,
   SOURCE_EVENTS_SQL, SOURCE_EVENTS_MIGRATE_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS,
+  ...cachedReaders, dataCache, INPUT_TABLES,
 };
