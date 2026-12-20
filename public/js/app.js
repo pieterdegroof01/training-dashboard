@@ -7348,11 +7348,12 @@ async function syncBronnen(bron, btn) {
   }
 }
 
-// ── Instellingen-tab (M8) ─────────────────────────────────────────────────────
-// Kop, drie kerncijfers (FTP, LTHR, drempeltempo) en de zonebanden in dezelfde
-// volgorde. Elk getal staat op één plek: de kerncijfers dragen de drempels, de
-// banden alleen de zonegrenzen. FTP komt uit engine (state.ftpInfo), de
-// hartslaggrenzen uit engine.hrZoneBounds via /api/state/full (thresholds).
+// ── Instellingen-tab (M8, glasstijl G9) ──────────────────────────────────────
+// Oordeelkop zonder AI (welke drempels ontbreken en wat dat kost, waar de FTP
+// vandaan komt, hoeveel suggesties klaarstaan) en de zonebanden. Elk getal staat
+// op één plek: de drempel als legenda in de kop van zijn eigen zoneband, de band
+// alleen de zonegrenzen. FTP komt uit engine (state.ftpInfo), de hartslaggrenzen
+// uit engine.hrZoneBounds via /api/state/full (thresholds).
 const PF_POWER_ZONE_DEFAULTS = [55, 75, 91, 105]; // gelijk aan activityZoneClassification in engine.js
 function powerZonePct(cfg) {
   const z = cfg?.zones || {};
@@ -7360,11 +7361,14 @@ function powerZonePct(cfg) {
 }
 
 const ST_ZONE_VARS = ['--z1', '--z2', '--z3', '--z4', '--z5'];
-function _stBand(t, sub, bounds, min, max, fmt, foot, off) {
+function _stHead(t, sub, legend) {
+  return `<div class="st-zrow-h"><div><b>${t}</b><span>${sub}</span></div>${legend ? '<div class="vd-loadk st-k">' + legend + '</div>' : ''}</div>`;
+}
+function _stBand(t, sub, bounds, min, max, fmt, foot, legend) {
   const e = [min, ...bounds, max];
   const lbl = i => i === 0 ? 'onder ' + fmt(e[1]) : i === 4 ? fmt(e[4]) + ' en hoger' : fmt(e[i]) + ' tot ' + fmt(e[i + 1]);
-  return `<div class="st-zrow${off ? ' is-off' : ''}">
-    <div class="st-zrow-h"><b>${t}</b><span>${sub}</span></div>
+  return `<div class="st-zrow">
+    ${_stHead(t, sub, legend)}
     <div class="st-band">${e.slice(0, -1).map((v, i) => `<div style="flex:${Math.max(1, e[i + 1] - v)};color:var(${ST_ZONE_VARS[i]})" title="Z${i + 1}: ${lbl(i)}"><span>Z${i + 1}</span></div>`).join('')}</div>
     <div class="st-ticks" aria-hidden="true">${bounds.map(v => `<span style="left:${(v - min) / (max - min) * 100}%">${fmt(v)}</span>`).join('')}</div>
     <div class="st-zfoot">${foot}</div></div>`;
@@ -7382,46 +7386,46 @@ function renderInstellingenTab() {
   const pace = cfg.thresholdPace || null;
   const thrSug = fs.thresholdSuggestions || {};
   const dmy = iso => new Date(iso).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' });
+  const term = (k, lbl, v) => window.PFTip ? PFTip.term(k, lbl, v) : lbl;
   document.getElementById('stDate').textContent = 'Instellingen · ' + new Date().toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
-  // Kop en coachzin
+  // Oordeelkop: zwaar wat ontbreekt, licht wat dat kost plus de FTP-bron en open suggesties
   const missing = [!lthr && 'LTHR fiets', !lthrRun && 'LTHR hardlopen', !pace && 'drempeltempo'].filter(Boolean);
-  document.getElementById('stTitle').textContent = missing.length ? (missing.length > 1 ? (missing.length === 2 ? 'Twee' : 'Drie') + ' drempels ontbreken' : missing[0].charAt(0).toUpperCase() + missing[0].slice(1) + ' ontbreekt') : 'Drempels op orde';
-  document.getElementById('stSub').innerHTML = missing.length
-    ? 'Zonder <b>' + missing.join('</b> en <b>') + '</b> valt de engine terug op minder precieze schattingen.'
-    : 'Alle drempels zijn ingesteld. De zones hieronder volgen er direct uit.';
-  const ftpZin = ftpInfo
-    ? 'Je FTP komt uit je beste 20 minuten van de afgelopen 60 dagen, dus je ingevulde terugval doet niet mee.'
-    : 'Er is geen rit met vermogensmeter in de afgelopen 60 dagen, dus de engine rekent met je ingevulde terugval.';
+  const heavy = missing.length
+    ? (missing.length > 1 ? (missing.length === 2 ? 'Twee' : 'Drie') + ' drempels ontbreken.' : missing[0].charAt(0).toUpperCase() + missing[0].slice(1) + ' ontbreekt.')
+    : 'Drempels op orde.';
+  const light = [];
+  if (!lthr || !lthrRun) light.push('Zonder ' + term('lthr', 'LTHR') + ' geen hartslagzones en hrTSS voor ' + (!lthr && !lthrRun ? 'fiets en hardlopen' : !lthr ? 'de fiets' : 'hardlopen') + '.');
+  if (!pace) light.push('Zonder drempeltempo rekent hardlopen met hrTSS in plaats van rTSS.');
+  light.push(ftpInfo
+    ? 'Je ' + term('ftp', 'FTP') + ' komt uit je beste 20 minuten van de afgelopen 60 dagen.'
+    : 'De ' + term('ftp', 'FTP') + ' is je terugval: geen rit met vermogensmeter in 60 dagen.');
   const ftpSug = ftpSuggestion(ftpInfo, cfg);
   const nSug = (ftpSug ? 1 : 0) + ['lthrRide', 'lthrRun', 'thresholdPace'].filter(k => thrSug[k]).length;
-  const sugZin = nSug ? (nSug === 1 ? ' Er staat een drempelsuggestie klaar.' : ' Er staan ' + nSug + ' drempelsuggesties klaar.') : '';
-  const lthrZin = lthr && lthrRun ? '' : ' Zonder LTHR per sport toont PeakForm voor die sport geen hartslagzones en valt hrTSS weg.';
-  const paceZin = pace ? '' : ' Zonder drempeltempo rekent hardlopen met hrTSS in plaats van rTSS.';
-  document.getElementById('stWhy').innerHTML = `<div class="pf-label">Wat nu telt</div><p>${ftpZin}${sugZin}${lthrZin}${paceZin}</p><small>Berekend door engine.js, niet door de AI</small>`;
+  if (nSug) light.push(nSug === 1 ? 'Er staat een drempelsuggestie klaar.' : 'Er staan ' + nSug + ' drempelsuggesties klaar.');
+  document.getElementById('stTitle').innerHTML = _stEsc(heavy) + ' <span class="pf-verdict__light">' + light.join(' ') + '</span>';
 
-  // Kerncijfers
+  // Drempels als legenda in de kop van hun zoneband (geen losse KPI-rij)
   const ftpVal = ftpInfo?.ftp ?? (cfg.ftp || 280);
-  const kpi = (lbl, v, unit, sub) => `<div class="pf-tile"><span class="pf-label">${lbl}</span><div class="pf-tile__value">${v}${v === '–' ? '' : '<small>' + unit + '</small>'}</div><span class="pl-kpi-sub">${sub}</span></div>`;
-  document.getElementById('stKpis').innerHTML =
-    kpi('FTP', ftpVal, 'W', ftpInfo ? 'berekend · beste 20 min × 0,95' : 'terugval · ingesteld') +
-    kpi('LTHR', (lthr || lthrRun) ? (lthr || '–') + ' / ' + (lthrRun || '–') : '–', 'bpm', 'fiets / hardlopen') +
-    kpi('Drempeltempo', pace ? formatSecToPace(pace) : '–', '/km', pace ? 'ingesteld · hardlopen' : 'niet ingesteld');
+  const k = (lbl, val, sub) => '<span class="vd-k"><span class="vd-k-l">' + lbl + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>';
+  const kFtp = k(term('ftp', 'FTP', ftpVal + ' W'), ftpVal, 'W · ' + (ftpInfo ? 'berekend' : 'terugval'));
+  const kLthr = v => k(term('lthr', 'LTHR', v + ' bpm'), v, 'bpm');
+  const kPace = pace ? k('Drempeltempo', formatSecToPace(pace), '/km') : '';
 
   // Zonebanden
   const pz = powerZonePct(cfg);
   const pct = v => v + '%';
   const pwrFoot = `<span>Vermogen genegeerd <b>${dmy(cfg.unreliablePowerStart || '2020-01-01')} tot ${dmy(cfg.unreliablePowerEnd || '2020-12-31')}</b></span><span>Z5 = alles boven Z4</span>`;
   const hrMaxFoot = th.hrMax ? `<span>Max hartslag <b>${th.hrMax}</b>${th.hrMaxIsDefault ? ' (standaard)' : ''} · terugval zonder vermogen en LTHR</span>` : '';
-  const hrRow = (t, b, foot, anchor) => {
-    if (!b || !anchor) return `<div class="st-zrow is-off"><div class="st-zrow-h"><b>${t}</b><span>uit LTHR · Friel</span></div><div class="st-zfoot"><span>Stel je LTHR voor deze sport in om de zones te zien.</span></div></div>`;
+  const hrRow = (t, b, foot, anchor, extra) => {
+    if (!b || !anchor) return `<div class="st-zrow is-off">${_stHead(t, 'uit LTHR · Friel', extra)}<div class="st-zfoot"><span>Stel je LTHR voor deze sport in om de zones te zien.</span></div></div>`;
     const min = Math.round(b[0] * 0.85), max = Math.round(anchor * 1.1);
-    return _stBand(t, 'uit LTHR · Friel', b, min, max, v => v === anchor ? 'LTHR' : v, foot);
+    return _stBand(t, 'uit LTHR · Friel', b, min, max, v => v === anchor ? 'LTHR' : v, foot, kLthr(anchor) + (extra || ''));
   };
   document.getElementById('stZones').innerHTML =
-    _stBand('Vermogen fiets', '% van FTP · aanpasbaar', pz, Math.min(35, pz[0] - 10), Math.max(125, pz[3] + 15), pct, pwrFoot) +
+    _stBand('Vermogen fiets', '% van FTP · aanpasbaar', pz, Math.min(35, pz[0] - 10), Math.max(125, pz[3] + 15), pct, pwrFoot, kFtp) +
     hrRow('Hartslag fiets', th.hrZoneBounds?.ride, hrMaxFoot, lthr) +
-    hrRow('Hartslag hardlopen', th.hrZoneBounds?.run, pace ? '<span>Load via rTSS en IF op gradiënt-gecorrigeerd tempo</span>' : '<span>Zonder drempeltempo valt de loopload terug op hrTSS</span>', lthrRun);
+    hrRow('Hartslag hardlopen', th.hrZoneBounds?.run, pace ? '<span>Load via rTSS en IF op gradiënt-gecorrigeerd tempo</span>' : '<span>Zonder drempeltempo valt de loopload terug op hrTSS</span>', lthrRun, kPace);
 
   // Drempelsuggesties: FTP (verschil engine-FTP en terugval) plus LTHR fiets,
   // LTHR hardlopen en drempeltempo uit engine.suggestThresholds. Alle waarden

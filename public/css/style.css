@@ -791,16 +791,14 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .co-data-note.is-undone svg { color: var(--subtle); }
 @container (max-width: 520px) { .co-sec-b { padding-left: 0; } }
 /* ═══ Instellingen-tab (M8): drempels en zones in de moderne opzet ═══
-   Paginaopbouw (kop, kerncijfers, grid, rail, rijen) leent de .pl-klassen van
+   Paginaopbouw (grid, rail, rijen) leent de .pl-klassen van
    Planning; hier staat alleen wat Instellingen extra heeft. */
-@container (min-width: 900px) {
-  .st-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 .st-zones { display: grid; gap: 18px; margin-top: 6px; }
 .st-zrow { display: grid; gap: 8px; }
-.st-zrow-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.st-zrow-h b { font: 600 15px var(--font-tight); color: var(--text); }
-.st-zrow-h span { font-size: var(--fs-small); color: var(--muted); }
+.st-zrow-h { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 16px; flex-wrap: wrap; }
+.st-zrow-h > div:first-child { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
+.st-zrow-h > div:first-child b { font: 600 15px var(--font-tight); color: var(--text); }
+.st-zrow-h > div:first-child span { font-size: var(--fs-small); color: var(--muted); }
 .st-band { display: flex; gap: 3px; height: 30px; }
 .st-band > div { position: relative; overflow: hidden; display: flex; align-items: center; padding-left: 9px; border-radius: 8px; font: 600 12px var(--font-body); }
 .st-band > div::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: .16; }
@@ -809,7 +807,6 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .st-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .st-zfoot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: var(--fs-small); color: var(--muted); }
 .st-zfoot b { color: var(--text); font-weight: 600; }
-.st-zrow.is-off .st-band { opacity: .35; }
 .st-src { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; font-size: 14px; color: var(--text); }
 .st-src-d { display: grid; place-items: center; height: 36px; border-radius: 10px; background: var(--surface2); font: 600 13px var(--font-tight); color: var(--muted); }
 .st-src small { display: block; font-size: 12px; color: var(--muted); }
@@ -885,13 +882,6 @@ a.vd-bron.pf-chip:hover { text-decoration: none; filter: brightness(1.05); }
 .st-zin { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .st-scrim, .st-sheet, .st-sheet.is-open { transition: none; } }
 .st label { font: 600 14px/1.35 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--text); }
-.st-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 600px) {
-  .st-kpis { gap: 8px; }
-  .st-kpis .pf-tile { padding: 14px 12px; }
-  .st-kpis .pf-tile__value { font-size: 24px; letter-spacing: -0.8px; }
-  .st-kpis .pf-tile__value small { font-size: 12px; margin-left: 2px; }
-}
 
 /* ═══ Voortgang-tab (M5): moderne opzet, kop/kerncijfers/grid/rail lenen de
    .pl-klassen van Planning; hier staat alleen wat Voortgang extra heeft. ═══ */
@@ -1849,4 +1839,44 @@ a.ac-row:hover { background: var(--glass-inset); }
 @container (max-width: 480px) {
   .vg .vg-k { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
   .vg .vd-k { flex-wrap: wrap; gap: 0 6px; }
+}
+/* ═══ Instellingen in de glasstijl (G9): oordeelkop plus glastegels ═══
+   Kop deelt .vd-head met de andere tabs; de losse KPI-rij en de kaart Wat nu telt zijn
+   opgeheven: FTP, LTHR en drempeltempo staan als legenda (.vd-k) in de kop van hun
+   eigen zoneband, de toelichting in de lichte helft van het oordeel. Tinten binnen een
+   kaart als glasinset (nooit glas op glas), het Wijzigen-paneel op bijna dicht glas;
+   tokens.css en components.css ongewijzigd. */
+.st { gap: 20px; }
+.st .pl-grid, .st .pl-main, .st .pl-rail { gap: 16px; }
+.st .pl-grid .pf-tile, .st .st-bron { padding: 22px 24px; min-width: 0; }
+.st .pl-tile-h { margin-bottom: 10px; }
+.st .pl-tile-h h2 { margin: 0; }
+.st .vd-head .pf-verdict .pf-term { font: inherit; color: inherit; }
+.st-k { gap: 4px 18px; }
+.st-k .vd-k b { font-size: 18px; }
+.st-k .vd-k-l { display: inline-flex; align-items: center; }
+.st-k .vd-k-l .pf-term { color: var(--muted); }
+/* Zonder LTHR: zachtere titel, geen band */
+.st-zrow.is-off .st-zrow-h > div:first-child b { color: var(--text-soft); }
+/* Tinten binnen een glaskaart */
+.st-bron-card, .st-src-d { background: var(--glass-inset); }
+.st-bron-card { box-shadow: inset 0 0 0 1px var(--glass-border); }
+.st-bron-card.is-warn { box-shadow: inset 0 0 0 1px var(--warn-ink); }
+.st-bron-err { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.st .upload-zone { border-color: var(--glass-border); background: var(--glass-inset); }
+.st .upload-zone:hover, .st .upload-zone.over { border-color: var(--accent); }
+.st .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+.st .pf-chip--bad { background: linear-gradient(var(--bad-soft), var(--bad-soft)), var(--surface); }
+.st .pf-chip--ok { background: linear-gradient(var(--ok-soft), var(--ok-soft)), var(--surface); }
+/* Wijzigen-paneel op glas (zoals G5), velden als glasveld (zoals G7) */
+.st-sheet { background: var(--glass-bg-solid); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-left: 1px solid var(--glass-border); box-shadow: inset 1px 0 0 var(--glass-highlight), var(--glass-shadow); }
+.st-sec .pl-acts { background: var(--glass-bg-solid); }
+.st-sheet .fg input, .st-sheet .fg select { min-height: 44px; padding: 10px 14px; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--glass-inset); font: 500 16px var(--font-body); color: var(--text); }
+.st-sheet .fg input::placeholder { color: var(--subtle); }
+.st-sheet .fg input:focus, .st-sheet .fg select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .st-sheet, .st-sec .pl-acts { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@container (max-width: 480px) {
+  .st-k .vd-k { flex-wrap: wrap; gap: 0 6px; }
 }
