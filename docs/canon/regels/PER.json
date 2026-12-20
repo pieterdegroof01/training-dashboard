@@ -1101,7 +1101,7 @@
     {
       "id": "PER-27",
       "status": "actief",
-      "regel": "Een vaste fietssessie telt mee in de week: met de rol hard vervangt hij een harde sessie en houdt hij de minimale afstand tot andere harde sessies, met de rol lang is hij de lange rit van de week; in een herstel- of taperweek zakt een vaste sessie boven Z2 naar Z2 bij gelijke duur, rond een B- of C-doel geldt het dagplafond en op een wedstrijddag vervalt hij.",
+      "regel": "Een vaste fietssessie telt mee in de week: met de rol hard vervangt hij een harde sessie en houdt hij de minimale afstand tot andere harde sessies, met de rol lang is hij de lange rit van de week; de rol volgt uit de echte ritten op die weekdag (mediane IF uit de belasting op of boven de ondergrens van Z3 = hard, mediane duur vanaf de langeritgrens = lang), zonder genoeg ritten uit de geplande zone en duur, en wat de atleet zelf aanvinkt wint; in een herstel- of taperweek zakt een vaste sessie boven Z2 naar Z2 bij gelijke duur, rond een B- of C-doel geldt het dagplafond en op een wedstrijddag vervalt hij.",
       "toepassing": {
         "discipline": [
           "fiets"
@@ -1116,15 +1116,52 @@
             180
           ],
           "constante": "FIXED_LONG_MIN_CYCLING"
+        },
+        "fixedRoleWindowDays": {
+          "waarde": 42,
+          "eenheid": "dagen",
+          "band": [
+            28,
+            84
+          ],
+          "constante": "FIXED_ROLE_WINDOW_DAYS"
+        },
+        "fixedRoleMinRides": {
+          "waarde": 2,
+          "eenheid": "ritten",
+          "band": [
+            2,
+            4
+          ],
+          "constante": "FIXED_ROLE_MIN_RIDES"
+        },
+        "fixedRoleMinDurationFrac": {
+          "waarde": 0.5,
+          "eenheid": "fractie van de geplande duur",
+          "band": [
+            0.4,
+            0.8
+          ],
+          "constante": "FIXED_ROLE_MIN_DURATION_FRAC"
+        },
+        "fixedHardMinIF": {
+          "waarde": 0.76,
+          "eenheid": "IF (NP/FTP, uit de belasting per uur)",
+          "band": [
+            0.7,
+            0.85
+          ],
+          "constante": "FIXED_HARD_MIN_IF"
         }
       },
       "type": "keuze",
       "sterkte": "standaard",
       "engine": [
+        "engine.deriveFixedRideRole",
         "planner.applyFixedSessions",
         "planner.solveWeek"
       ],
-      "toelichting": "Productkeuze (Pieter, 20 december 2026), naar het model van TrainerRoad (groepsrit krijgt een rol; bij vermoeidheid wordt een harde rit een rustige). Zonder rol telt Z4 en hoger als hard en 120 minuten of langer als lang; de atleet kan beide per sessie zetten. Dat de duur in herstel en taper gelijk blijft is een bewuste afwijking van de taperliteratuur, die volume verlaagt en intensiteit behoudt (Bosquet 2007): een clubrit is niet in te korten, en de planner haalt het volume uit zijn eigen sessies.",
+      "toelichting": "Productkeuze (Pieter, 20 december 2026), naar het model van TrainerRoad (groepsrit krijgt een rol; bij vermoeidheid wordt een harde rit een rustige). De rol volgt uit wat de atleet op die weekdag echt reed (Pieter, 20 december 2026): ritten in de laatste 42 dagen van minstens de helft van de geplande duur, per dag de langste, minstens 2. Een rit telt als hard als zijn IF over de hele rit, afgeleid uit de belasting per uur (TSS/u = IF² × 100, zie Training Stress Score en FTP), op of boven 0,76 ligt, de ondergrens van Z3 (Trainingszones), want Z3 kost duidelijk meer hersteltijd dan Z2. De Z4-grens op een hele rit toepassen zou een clubrit van twee uur of langer vrijwel nooit hard maken: een IF boven 0,91 over zo lang is wedstrijdtempo. Ritten met alleen een schatting op duur of Strava-suffer score tellen niet mee, die zeggen niets over intensiteit. Zonder genoeg ritten telt Z4 en hoger als hard en 120 minuten of langer als lang; de atleet kan beide per sessie zelf zetten, en dat wint. Venster, minimum en IF-grens zijn eigen keuzes zonder bron. Dat de duur in herstel en taper gelijk blijft is een bewuste afwijking van de taperliteratuur, die volume verlaagt en intensiteit behoudt (Bosquet 2007): een clubrit is niet in te korten, en de planner haalt het volume uit zijn eigen sessies.",
       "tests": [
         "test/vastesessiesv2.unit.test.js"
       ],

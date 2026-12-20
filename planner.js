@@ -7,7 +7,7 @@ const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRun
         deriveLevel, historyDaysOf, clampProfileParams, selectPeriodizationProfile, deriveMode,
         phaseForWeeksToEvent, weekDistribution,
         isLegsSession, legLoadHistory, legLoadEvents, estimatePlannedLegLoad,
-        cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING, EVENT_PROFILES } = require('./engine');
+        cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING, EVENT_PROFILES, deriveFixedRideRole } = require('./engine');
 // Periodiseringsconstanten uit het regelregister (docs/canon/regels/PER.json):
 // harde sessies (canon:PER-23) en dagverdeling (canon:PER-26). Niet hier
 // wijzigen: pas het register aan en draai `npm run canon:gen`.
@@ -2390,15 +2390,37 @@ function isReplaceableSession(s, date, monday, sunday, todayISO) {
 
 // canon:PER-27. Rol van een vaste fietssessie: hard (telt als harde sessie in
 // solveWeek) en lang (is de lange rit van de week). Een veld dat de atleet zelf
-// zette wint; anders Z4 en hoger = hard, FIXED_LONG_MIN_CYCLING of langer = lang.
+// zette wint; dan de afleiding uit de echte ritten op die weekdag
+// (engine.deriveFixedRideRole, alleen bij genoeg ritten); anders Z4 en hoger =
+// hard, FIXED_LONG_MIN_CYCLING of langer = lang.
 // Lopen en kracht hebben geen rol: die tellen zoals voorheen (bezetting, budget).
-function fixedSessionRole(f) {
-  if (!f || f.modality !== 'cycling') return { hard: false, long: false };
+function fixedSessionRole(f, derived = null) {
+  const d = fixedRoleDetail(f, derived);
+  return { hard: d.hard, long: d.long };
+}
+
+// Afleiding per vaste fietssessie (id -> engine.deriveFixedRideRole), voor
+// ctx.derivedRoles en het formulier. Lopen en kracht krijgen er geen.
+function fixedDerivedRoles(fixedSessions, activities, settings, todayISO) {
+  const out = {};
+  for (const f of normalizeFixedSessions(fixedSessions)) {
+    if (f.modality !== 'cycling') continue;
+    out[f.id] = deriveFixedRideRole({ isoWeekday: FIXED_DAYS.indexOf(f.day), duration: f.duration }, activities, settings, todayISO);
+  }
+  return out;
+}
+
+// Zelfde als fixedSessionRole, met per veld de bron: 'zelf' (vinkje), 'ritten'
+// (afleiding) of 'regel' (zone en duur), en de afleiding zelf voor het formulier.
+function fixedRoleDetail(f, derived = null) {
+  if (!f || f.modality !== 'cycling') return { hard: false, long: false, bron: { hard: 'regel', long: 'regel' }, afleiding: null };
   const z = Number(String(f.zone || '').slice(1)) || 0;
-  return {
-    hard: typeof f.hard === 'boolean' ? f.hard : z >= 4,
-    long: typeof f.long === 'boolean' ? f.long : (f.duration || 0) >= FIXED_LONG_MIN_CYCLING,
-  };
+  const hist = derived && derived.enough ? derived : null;
+  const pick = (own, fromHist, fromRule) =>
+    typeof own === 'boolean' ? [own, 'zelf'] : hist ? [!!fromHist, 'ritten'] : [fromRule, 'regel'];
+  const [hard, hb] = pick(f.hard, hist && hist.hard, z >= 4);
+  const [long, lb] = pick(f.long, hist && hist.long, (f.duration || 0) >= FIXED_LONG_MIN_CYCLING);
+  return { hard, long, bron: { hard: hb, long: lb }, afleiding: derived || null };
 }
 
 // Puur. Wat er op date met vaste sessie f gebeurt, gegeven de weekcontext:
@@ -2406,14 +2428,15 @@ function fixedSessionRole(f) {
 // (wedstrijddag) of { session } met eventueel session.fixedAdjust als de week
 // de intensiteit verlaagde (canon:PER-27). De duur blijft altijd gelijk.
 // ctx (optioneel): { eventDays: { date: engine.eventDayConstraintForDate },
-//                    weeks: { maandag: { recovery, taper } } }
+//                    weeks: { maandag: { recovery, taper } },
+//                    derivedRoles: { fixedId: engine.deriveFixedRideRole } }
 function fixedInstanceFor(date, f, ctx = null) {
   if ((f.skipDates || []).includes(date)) return { skip: 'user' };
   const ev = ctx && ctx.eventDays ? ctx.eventDays[date] || null : null;
   if (ev && ev.blocked) return { skip: 'event', label: ev.label || null };
   const session = buildFixedSession(date, f);
   if (f.modality !== 'cycling') return { session };
-  const role = fixedSessionRole(f);
+  const role = fixedSessionRole(f, ctx && ctx.derivedRoles ? ctx.derivedRoles[f.id] || null : null);
   const zn = z => Number(String(z).slice(1)) || 0;
   const wk = ctx && ctx.weeks ? ctx.weeks[getMondayOf(date)] || null : null;
   let zone = f.zone, reason = null;
@@ -2561,7 +2584,7 @@ module.exports = {
   DEFAULT_SLOT_HOUR,
   STRENGTH_SPLIT_ORDER, STRENGTH_SESSION_MIN, RUN_WEEK_GROWTH_CAP,
   normalizeFixedSession, normalizeFixedSessions, buildFixedSession, applyFixedSessions,
-  fixedSessionRole, fixedInstanceFor, fixedSkipNotes, refreshFixedInstances,
+  fixedSessionRole, fixedRoleDetail, fixedDerivedRoles, fixedInstanceFor, fixedSkipNotes, refreshFixedInstances,
   fixedSessionConflicts, describeFixedSessions, fixedSessionTitle,
   FIXED_DAYS, FIXED_MODALITIES, FIXED_SPLITS, FIXED_ZONES,
 };

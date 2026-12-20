@@ -977,6 +977,7 @@ const FX_DAY_SHORT = { monday:'Ma', tuesday:'Di', wednesday:'Wo', thursday:'Do',
 const FX_SPLIT_LABEL = { push:'Push', pull:'Pull', legs:'Legs', full:'Full body' };
 const FX_ZONE_LABEL = { Z1:'Z1 herstel', Z2:'Z2 duur', Z3:'Z3 tempo', Z4:'Z4 drempel', Z5:'Z5 VO2max' };
 const FX_SPORT_LABEL = { cycling:'Fiets', running:'Loop', strength:'Kracht' };
+const FX_DAY_LONG = { monday:'maandag', tuesday:'dinsdag', wednesday:'woensdag', thursday:'donderdag', friday:'vrijdag', saturday:'zaterdag', sunday:'zondag' };
 
 function renderFixedSessions() {
   const el = document.getElementById('fixedList');
@@ -987,7 +988,8 @@ function renderFixedSessions() {
   el.innerHTML = list.map((f, i) => {
     const what = f.modality === 'strength' ? FX_SPLIT_LABEL[f.split] : FX_ZONE_LABEL[f.zone];
     const role = (S.data.fixedRoles || {})[f.id];
-    const roleTxt = role && (role.hard || role.long) ? 'telt als ' + [role.hard && 'harde', role.long && 'lange'].filter(Boolean).join(' en ') + ' sessie' : '';
+    const fromRides = role && role.bron && [role.hard && role.bron.hard, role.long && role.bron.long].includes('ritten');
+    const roleTxt = role && (role.hard || role.long) ? 'telt als ' + [role.hard && 'harde', role.long && 'lange'].filter(Boolean).join(' en ') + ' sessie' + (fromRides ? ' (uit je ritten)' : '') : '';
     const meta = [`${f.duration} min`, f.timeOfDay, roleTxt].filter(Boolean).join(' · ');
     const c = conflicts[f.id];
     const skips = (f.skipDates || []).filter(d => d >= today()).map(d =>
@@ -1053,12 +1055,48 @@ function openFixedForm(idx) {
     box.checked = !!(role && role[key]);
     delete box.dataset.dirty;
   }
+  S.fxRoleAuto = false;
+  renderFixedRoleBasis(f, role);
   document.getElementById('fxMsg').textContent = '';
   document.getElementById('btnFixedDel').classList.toggle('hidden', !f);
   syncFixedForm();
   document.getElementById('fixedForm').classList.remove('hidden');
   document.getElementById('btnFixedAdd').classList.add('hidden');
   document.getElementById('fxDay').focus({ preventScroll: true });
+}
+
+// canon:PER-27: wat de engine uit de echte ritten op die weekdag afleidde, en
+// per vinkje of het zelf gezet is. De frontend rekent niets, hij toont alleen.
+function renderFixedRoleBasis(f, role) {
+  const el = document.getElementById('fxRoleBasis');
+  const auto = document.getElementById('btnFxRoleAuto');
+  const dag = f ? (FX_DAY_LONG[f.day] || '') : '';
+  const a = role && role.afleiding;
+  const own = role && role.bron ? ['hard', 'long'].filter(k => role.bron[k] === 'zelf') : [];
+  let txt;
+  if (!f || !role) txt = 'Na opslaan leidt de planner de rol af uit je echte ritten op deze dag.';
+  else if (a && a.enough) {
+    const nr = v => String(v.toFixed(2)).replace('.', ',');
+    txt = `Uit je laatste ${a.rides} ritten op ${dag} (${Math.round(a.windowDays / 7)} weken): IF ${nr(a.medianIF)}, ${a.medianMin} min, ${a.medianTSS} TSS (mediaan). `
+      + `Hard vanaf IF ${nr(a.hardMinIF)}, lang vanaf ${a.longMinMin} min, dus ${a.hard ? 'hard' : 'niet hard'} en ${a.long ? 'lang' : 'niet lang'}.`;
+  } else {
+    txt = a
+      ? `Nog te weinig ritten op ${dag} om de rol af te leiden (${a.rides} van minimaal ${a.minRides} in ${Math.round(a.windowDays / 7)} weken). Tot dan: hard vanaf Z4, lang vanaf ${a.longMinMin} min.`
+      : 'Geen afleiding uit ritten beschikbaar. De planner telt Z4 en hoger als hard en een lange duur als lang.';
+  }
+  if (own.length && !S.fxRoleAuto) txt += ` ${own.map(k => k === 'hard' ? 'Harde sessie' : 'Lange rit').join(' en ')}: zelf ingesteld.`;
+  if (S.fxRoleAuto) txt += ' Bij opslaan bepaalt de planner beide vinkjes weer zelf.';
+  el.textContent = txt;
+  auto.classList.toggle('hidden', !own.length || S.fxRoleAuto);
+}
+
+// Zelf gezette vinkjes loslaten: bij opslaan gaan hard en lang niet mee, de
+// server leidt ze weer af.
+function resetFixedRole() {
+  S.fxRoleAuto = true;
+  for (const id of ['fxHard', 'fxLong']) delete document.getElementById(id).dataset.dirty;
+  const f = S.fixedEditIdx != null ? (S.data.patterns || [])[S.fixedEditIdx] : null;
+  renderFixedRoleBasis(f, f ? (S.data.fixedRoles || {})[f.id] : null);
 }
 
 function closeFixedForm() {
@@ -1090,7 +1128,7 @@ async function saveFixedForm() {
     // Alleen een rol die de atleet zelf zette meesturen; anders leidt de planner hem af.
     for (const [id, key] of [['fxHard', 'hard'], ['fxLong', 'long']]) {
       const box = document.getElementById(id);
-      if (box.dataset.dirty || (prev && typeof prev[key] === 'boolean')) f[key] = box.checked;
+      if (box.dataset.dirty || (!S.fxRoleAuto && prev && typeof prev[key] === 'boolean')) f[key] = box.checked;
     }
   }
   if (S.fixedEditIdx != null && list[S.fixedEditIdx]) {

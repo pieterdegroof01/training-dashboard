@@ -13,7 +13,7 @@ const engine = require('./engine');
 const foodLog = require('./foodLog');
 const kookboek = require('./kookboek');
 const { activityLoads, strengthRows } = require('./activityFeed');
-const { normalizeFixedSessions, applyFixedSessions, fixedSessionRole, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
+const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
 const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken, dataCache } = require('./db');
@@ -519,10 +519,11 @@ async function planInputs(user, dbSlots = null) {
 // C5m: fietsplafond en vaste-sessieconflicten uit beenbelasting (Hevy-oefeningen,
 // RPE, starttijd). Eén plek die de invoer ophaalt; de engine rekent.
 async function legCeilingOutputs(userId, weekPlan, fixedSessions, hevyWorkouts = null) {
-  const [workouts, templatesById, goalEvents] = await Promise.all([
+  const [workouts, templatesById, goalEvents, derivedRoles] = await Promise.all([
     hevyWorkouts ? Promise.resolve(hevyWorkouts) : getHevyWorkouts(userId),
     getExerciseTemplates(userId),
     getGoalEvents(userId),
+    loadFixedDerivedRoles(userId, fixedSessions),
   ]);
   const nowMs = Date.now();
   return {
@@ -530,17 +531,29 @@ async function legCeilingOutputs(userId, weekPlan, fixedSessions, hevyWorkouts =
     cyclingCeilings: engine.cyclingCeilingsForPlan(weekPlan || {}, { hevyWorkouts: workouts, templatesById, nowMs, goalEvents,
       dates: ceilingDatesForPlan(weekPlan, getMondayOf(new Date(nowMs).toISOString().split('T')[0])) }),
     fixedConflicts:  fixedSessionConflicts(fixedSessions, engine.legLoadHistory(workouts, templatesById), nowMs),
-    // Vaste sessies v2: rol per vaste fietssessie (canon:PER-27), zodat het formulier hem toont.
-    fixedRoles:      Object.fromEntries(normalizeFixedSessions(fixedSessions).filter(f => f.modality === 'cycling').map(f => [f.id, fixedSessionRole(f)])),
+    // Vaste sessies v2: rol per vaste fietssessie (canon:PER-27), met per veld de
+    // bron (zelf, ritten, regel) en de afleiding uit de ritten, zodat het formulier hem toont.
+    fixedRoles:      Object.fromEntries(normalizeFixedSessions(fixedSessions).filter(f => f.modality === 'cycling').map(f => [f.id, fixedRoleDetail(f, derivedRoles[f.id])])),
   };
+}
+
+// canon:PER-27: rol van de vaste fietssessies uit de echte ritten op die
+// weekdag (engine.deriveFixedRideRole). Leest de activiteiten zonder streams.
+async function loadFixedDerivedRoles(userId, fixedSessions, todayISO = null) {
+  const cycling = normalizeFixedSessions(fixedSessions).some(f => f.modality === 'cycling');
+  if (!cycling) return {};
+  const [activities, user] = await Promise.all([getActivitiesLite(userId), getDefaultUser()]);
+  return fixedDerivedRoles(fixedSessions, activities, user.settings || {},
+    todayISO || new Date().toISOString().split('T')[0]);
 }
 
 // Vaste sessies v2 (canon:PER-27): weekcontext waarmee planner.applyFixedSessions
 // een vaste rit bijstuurt. Wedstrijddagen en B/C-plafonds komen uit de doelen
 // (engine.eventDayConstraintForDate) voor deze en volgende week; herstel en
 // taper uit de engine-weekrij die de laatste plannerrun van deze week opsloeg
-// (plan_skeleton.weekContext). Zonder run deze week: alleen de doelen.
-function fixedWeekContext(user, goalEvents, monday) {
+// (plan_skeleton.weekContext). Zonder run deze week: alleen de doelen. De rol
+// van een vaste fietsrit volgt uit de echte ritten (derivedRoles).
+async function fixedWeekContext(user, goalEvents, monday, fixedSessions = null) {
   const events = engine.normalizeGoalEvents(goalEvents || []);
   const eventDays = {};
   for (let d = 0; d < 14; d++) {
@@ -550,7 +563,8 @@ function fixedWeekContext(user, goalEvents, monday) {
   }
   const sk = user.plan_skeleton;
   const weeks = sk && sk.weekStart === monday && sk.weekContext ? sk.weekContext.weeks || {} : {};
-  return { eventDays, weeks };
+  const derivedRoles = await loadFixedDerivedRoles(user.id, fixedSessions || user.patterns || []);
+  return { eventDays, weeks, derivedRoles };
 }
 
 // Overgeslagen data ouder dan deze week hebben geen betekenis meer.
@@ -3822,7 +3836,7 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
       templatesById: ctx.templatesById,
       // Vaste sessies v2: de coach mag een vaste sessie overslaan of wijzigen.
       patterns: fresh.patterns || [],
-      fixedCtx: fixedWeekContext(fresh, await getGoalEvents(user.id), getMondayOf(todayISO)),
+      fixedCtx: await fixedWeekContext(fresh, await getGoalEvents(user.id), getMondayOf(todayISO)),
     });
     if (result.conflicts) {
       return res.status(409).json({
@@ -4134,7 +4148,7 @@ app.put('/api/fixed-sessions', async (req, res) => {
       ? { ...f, skipDates: prevById.get(f.id).skipDates } : f);
     const normalized = pruneFixedSkips(normalizeFixedSessions(withSkips), monday);
     if (normalized.length !== list.length) return res.status(400).json({ error: 'Ongeldige of dubbele vaste sessie: kies dag, sport, split of zone en duur' });
-    const ctx = fixedWeekContext(user, await getGoalEvents(user.id), monday);
+    const ctx = await fixedWeekContext(user, await getGoalEvents(user.id), monday, normalized);
     const weekPlan = applyFixedSessions(user.week_plan || {}, normalized, monday, todayISO, ctx);
     await saveUserFields(user.id, { patterns: normalized, week_plan: weekPlan });
     const legs = await legCeilingOutputs(user.id, weekPlan, normalized);
@@ -4162,7 +4176,7 @@ app.post('/api/fixed-sessions/:id/skip', async (req, res) => {
     if (date < todayISO) return res.status(400).json({ error: 'Die dag ligt in het verleden' });
     const result = skipFixedOnDate(user, req.params.id, date, skip, monday);
     if (result.error) return res.status(result.status).json({ error: result.error });
-    const ctx = fixedWeekContext(user, await getGoalEvents(user.id), monday);
+    const ctx = await fixedWeekContext(user, await getGoalEvents(user.id), monday, result.patterns);
     const weekPlan = refreshFixedInstances(applyFixedSessions(user.week_plan || {}, result.patterns, monday, todayISO, ctx),
       result.patterns, todayISO, ctx);
     await saveUserFields(user.id, { patterns: result.patterns, week_plan: weekPlan });
@@ -5159,6 +5173,7 @@ app.get('/api/plan/overview', async (req, res) => {
     const fixedCtx = {
       eventDays: meso.event_days || {},
       weeks: { [monday]: { recovery: !!meso.is_deload, taper: meso.phase === 'taper' || meso.phase === 'race_week' } },
+      derivedRoles: fixedDerivedRoles(patterns, allActivities, settings, todayISO),
     };
     const wpWithFixed = applyFixedSessions(user.week_plan || {}, patterns, monday, todayISO, fixedCtx);
     const existingSessions = {};
