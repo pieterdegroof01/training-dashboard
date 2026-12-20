@@ -760,12 +760,20 @@ function vdRecentRow(it) {
 function vdRenderRecent() {
   const el = document.getElementById('recentActs');
   if (!el || typeof _unifiedFeed !== 'function' || !window.PFLastActivity) return;
-  const { featured, compact } = PFLastActivity.pickLatest(_unifiedFeed(), 2);
-  if (!featured.length) { el.innerHTML = '<div class="pl-empty">Nog geen activiteiten.</div>'; return; }
-  el.innerHTML = featured.map(it => it.kind === 'gym' ? vdLastGym(it) : vdLastStrava(it)).join('') +
-    (compact.length ? '<div class="vd-recent-more">' + compact.map(vdRecentRow).join('') + '</div>' : '');
-  const strava = featured.find(it => it.kind === 'strava');
-  if (strava) vdLoadZones(strava.a);
+  const rows = PFLastActivity.pickLatest(_unifiedFeed(), 2);
+  if (!rows.length) { el.innerHTML = '<div class="pl-empty">Nog geen activiteiten.</div>'; return; }
+  // Rijen in feedvolgorde; opeenvolgende compacte rijen delen één lijstblok.
+  let html = '', run = [];
+  const flush = () => { if (run.length) html += '<div class="vd-recent-more">' + run.map(vdRecentRow).join('') + '</div>'; run = []; };
+  rows.forEach(r => {
+    if (!r.big) { run.push(r.it); return; }
+    flush();
+    html += r.it.kind === 'gym' ? vdLastGym(r.it) : vdLastStrava(r.it);
+  });
+  flush();
+  el.innerHTML = html;
+  const strava = rows.find(r => r.big && r.it.kind === 'strava');
+  if (strava) vdLoadZones(strava.it.a);
 }
 
 // ── Loggen (sheet): slaap, gewicht, notitie ──

@@ -41,19 +41,22 @@ describe('pickLatest', () => {
   const run = { kind: 'strava', a: { id: 2 } };
   const gym = { kind: 'gym', w: { id: 'a' } };
   const gym2 = { kind: 'gym', w: { id: 'b' } };
+  const B = it => ({ it, big: true }), C = it => ({ it, big: false });
   test('rit of loop als laatste: één grote rij, twee compact', () => {
-    assert.deepEqual(pickLatest([ride, gym, run, gym2]), { featured: [ride], compact: [gym, run] });
+    assert.deepEqual(pickLatest([ride, gym, run, gym2]), [B(ride), C(gym), C(run)]);
   });
-  test('kracht als laatste: laatste rit/loop én de workout groot, niets dubbel', () => {
-    const r = pickLatest([gym, gym2, run, ride]);
-    assert.deepEqual(r.featured, [run, gym]);
-    assert.deepEqual(r.compact, [gym2, ride]);
+  test('kracht als laatste: nieuwste bovenaan, rit/loop groot op zijn eigen plek', () => {
+    assert.deepEqual(pickLatest([gym, gym2, run, ride]), [B(gym), C(gym2), B(run), C(ride)]);
+    assert.deepEqual(pickLatest([gym, run, gym2, ride]), [B(gym), B(run), C(gym2), C(ride)]);
+  });
+  test('rit/loop pas na de laatste compacte rij: niet groot, lijst blijft op datum', () => {
+    assert.deepEqual(pickLatest([gym, gym2, gym, ride]), [B(gym), C(gym2), C(gym)]);
   });
   test('alleen kracht', () => {
-    assert.deepEqual(pickLatest([gym, gym2]), { featured: [gym], compact: [gym2] });
+    assert.deepEqual(pickLatest([gym, gym2]), [B(gym), C(gym2)]);
   });
   test('leeg', () => {
-    assert.deepEqual(pickLatest([]), { featured: [], compact: [] });
+    assert.deepEqual(pickLatest([]), []);
   });
 });
 
