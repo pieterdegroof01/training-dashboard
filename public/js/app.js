@@ -2376,12 +2376,28 @@ async function recalibrate() {
 function renderCalibrationInfo(r) {
   const el = document.getElementById('calibrationInfo');
   if (!el || !r) return;
+  el.innerHTML = calibrationInfoHtml(r);
+}
+
+// Kalibratie-kaart (Instellingen). engine.computeCalibrationFactor geeft pas een
+// mediaan vanaf 3 ritten met vermogensmeter; daaronder is de factor de standaard
+// 1,0. Oudere of lege opgeslagen kalibraties hebben soms geen count.
+function calibrationInfoHtml(r) {
+  const count = Number.isFinite(Number(r && r.count)) ? Number(r.count) : 0;
+  if (count <= 0) {
+    return '<div class="pl-empty">Nog geen ritten met vermogensmeter. Tot er minstens 3 zijn, zet PeakForm Strava-inspanning om naar TSS met de standaardfactor 1,00.</div>';
+  }
+  const f = Number(r.factor);
+  const big = `<span class="st-big">${Number.isFinite(f) ? f.toFixed(2).replace('.', ',') : '–'}</span>`;
+  if (count < 3) {
+    return `<div class="st-cal">${big}<span class="pf-chip pf-chip--sm pf-chip--warn">onvoldoende data</span></div>
+    <p class="pl-note" style="margin-top:0">${count} van minimaal 3 ritten met vermogensmeter. Tot dan geldt de standaardfactor voor ritten zonder vermogen.</p>`;
+  }
   const chip = r.reliable
     ? '<span class="pf-chip pf-chip--sm pf-chip--ok">betrouwbaar</span>'
     : '<span class="pf-chip pf-chip--sm pf-chip--warn">onvoldoende data</span>';
-  const f = Number(r.factor);
-  el.innerHTML = `<div class="st-cal"><span class="st-big">${Number.isFinite(f) ? f.toFixed(2).replace('.', ',') : '–'}</span>${chip}</div>
-    <p class="pl-note" style="margin-top:0">Mediaan over ${r.count} ritten met vermogensmeter. Zet Strava-inspanning om naar TSS voor ritten zonder vermogen.</p>`;
+  return `<div class="st-cal">${big}${chip}</div>
+    <p class="pl-note" style="margin-top:0">Mediaan over ${count} ritten met vermogensmeter. Zet Strava-inspanning om naar TSS voor ritten zonder vermogen.</p>`;
 }
 
 // ── Voeding-tab (M7) ──────────────────────────────────────────────────────────
