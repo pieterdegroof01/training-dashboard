@@ -37,9 +37,27 @@ describe('regressie: doelen zonder profielvelden', () => {
     // CAN01-fix 2 voegt per rij discipline toe; zonder dat veld moet alles
     // bit-gelijk blijven, en in deze fietsscenario's is het altijd fiets.
     out.forEach(m => m.rows.forEach(r => assert.strictEqual(r.discipline, 'cycling')));
-    const hash = crypto.createHash('sha256')
-      .update(JSON.stringify(out, (k, v) => (k === 'discipline' ? undefined : v))).digest('hex');
-    assert.strictEqual(hash, '7728233508bbfc442267302fadb38f89d5756b0f8c6b0b0d3efd8e7c6e91f528');
+    const sha = x => crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+    const noDisc = (k, v) => (k === 'discipline' ? undefined : v);
+    // Bewust bijgewerkt 2026-12-20 (C8b, akkoord Pieter): per rij
+    // b_event_factor, race_tss op wedstrijddagen, een openerdag (-1) vóór
+    // elk A-doel uit events en dag -1 van een B-doel heet opener_b_event.
+    // Zonder die vier verschillen is de uitvoer bit-gelijk aan de oude hash.
+    assert.strictEqual(sha(JSON.parse(JSON.stringify(out, noDisc))),
+      '3a5b6dfb7b59bcae74ab21d2eea95f50a88ec30b1a9479639e69171a3457b642');
+    const preC8b = JSON.parse(JSON.stringify(out, (k, v) => {
+      if (k === 'discipline' || k === 'b_event_factor' || k === 'race_tss' || k === 'opener') return undefined;
+      if (k === 'event_days' && v) {
+        const o = {};
+        for (const [d, c] of Object.entries(v)) {
+          if (c.reason === 'opener_a_event') continue;
+          o[d] = c.reason === 'opener_b_event' ? { ...c, reason: 'before_b_event', label: 'vóór B-doel' } : c;
+        }
+        return o;
+      }
+      return v;
+    }));
+    assert.strictEqual(sha(preC8b), '7728233508bbfc442267302fadb38f89d5756b0f8c6b0b0d3efd8e7c6e91f528');
   });
 
   test('lege profielvelden (null, "") geven hetzelfde als geen velden en geen event_profile', () => {
@@ -61,7 +79,11 @@ describe('regressie: doelen zonder profielvelden', () => {
     const b = { name: 'B', date: '2027-03-10', priority: 'B', sport: 'cycling' };
     const m1 = computeMacrocycle({ events: [...base, b], nowMs: NOW, ctl: 55, weeklyHours: 9, goalType: 'event', params: PARAMS });
     const m2 = computeMacrocycle({ events: [...base, { ...b, preset: 'gran_fondo', duration_min: 300 }], nowMs: NOW, ctl: 55, weeklyHours: 9, goalType: 'event', params: PARAMS });
-    assert.deepStrictEqual(m2.rows.map(({ events, ...r }) => r), m1.rows.map(({ events, ...r }) => r));
+    // C8b: alleen de verwachte wedstrijdbelasting (race_tss) leest de duur
+    // van een B-doel; fase, blokweek, weekdoel en verdeling blijven gelijk.
+    const noRace = rows => JSON.parse(JSON.stringify(rows.map(({ events, ...r }) => r), (k, v) => (k === 'race_tss' ? undefined : v)));
+    assert.deepStrictEqual(noRace(m2.rows), noRace(m1.rows));
+    assert.strictEqual(m2.rows.find(r => r.event_days['2027-03-10']).event_days['2027-03-10'].race_tss, 405);
   });
 });
 

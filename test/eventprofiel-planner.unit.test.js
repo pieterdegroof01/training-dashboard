@@ -56,11 +56,21 @@ describe('EP4 regressie: zonder event_profile', () => {
     // uitvoer bit-gelijk aan de vorige hash (07c9cc5e...); het veld staat op
     // alle 2712 fiets- en loopsessies en is gelijk aan session_type van het
     // voorschrift.
+    // Bewust bijgewerkt 2026-12-20 (C8b, akkoord Pieter): wedstrijdbelasting
+    // uit de engine (race_tss, A-doel 0), B-reductie over de mini-taperdagen,
+    // opener de dag vóór A en B. diagnostics.budget.cycling krijgt overal
+    // raceReserve; verder zijn alle weken vóór 2027-03-08 (de week van het
+    // B-doel op zondag 14-03) en het hele blokdoel bit-gelijk. 227 van de 648
+    // weken wijzigen, allemaal fiets- of loop-A-scenario vanaf de B-week: de
+    // B-week en de week erna (factor 0,85 en 0,95 in plaats van 0,80 en 1),
+    // de weken daarna via de CTL-projectie, de raceweek door de opener en
+    // het vervallen van de 70 TSS-reservering voor het A-doel. 40 openers.
+    // Vorige hashes: 5f74828a... en zonder sessionType 07c9cc5e....
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), '5f74828a19c322f5e80a040c293093c6109050b82b3c40b6ab97ab3da4659c90');
+    assert.equal(sha(out), '29e55302f5e3259f85f65dbeb32cb1b5c49b11e58dbdb599afb81b0563bda447');
     const withoutType = JSON.parse(JSON.stringify(out, (k, v) => (k === 'sessionType' ? undefined : v)));
-    assert.equal(sha(withoutType), '07c9cc5ee8d9a2d00bf2fc9b46e6d82a8055890969303c351205b06a6d3610d8');
+    assert.equal(sha(withoutType), '47f2449f7ead9deba724b15133a7cc1525b3d2751d0a4449fa95860465d0f647');
     for (const res of out) {
       for (const p of res.prescriptions || []) {
         if (p.modality === 'strength') continue;

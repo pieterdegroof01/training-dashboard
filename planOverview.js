@@ -109,6 +109,14 @@ const PLAN_NOTES = {
     return { tone: 'warn', title: 'Geen ruimte voor afdaalwerk',
       text: 'De lange loop is te kort om ' + (m ? m[1] + ' min ' : '') + 'bergaf in te passen.' };
   },
+  // C8b: opener de dag vóór een A- of B-doel.
+  opener_no_slot: (c) => {
+    const m = /(Fiets|Loop)slot (\d+) min, opener vraagt (\d+)/.exec(c.detail || '');
+    return { tone: 'info', title: 'Geen opener vóór je doel',
+      text: m ? 'De dag vóór je doel heb je een ' + m[1].toLowerCase() + 'slot van ' + m[2] + ' min; een opener vraagt minstens ' + m[3] + ' min.'
+        : c.detail === 'geen drempeltempo' ? 'Zonder drempeltempo kan de planner geen loopopener voorschrijven.'
+        : 'De dag vóór je doel is er geen slot in de sport van je doel voor een korte opener.' };
+  },
 };
 function planDiagnostics(skeleton, mondayISO) {
   if (!skeleton || skeleton.weekStart !== mondayISO || !skeleton.diagnostics) return null;

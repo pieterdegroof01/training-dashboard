@@ -71,7 +71,8 @@ describe('A-doel: anker van de macrocyclus', () => {
 
 describe('B-doel: mini-taper zonder het blok te onderbreken', () => {
   test('fase en blokweek ongemoeid; weekdoel × 0,80 in een belastingsweek', () => {
-    const B = { name: 'Clubkoers', date: '2027-03-07', priority: 'B' };
+    // Woensdag: alle vier mini-taperdagen (ma-do) vallen in deze week (C8b).
+    const B = { name: 'Clubkoers', date: '2027-03-03', priority: 'B' };
     const without = row(macro([A1]), '2027-03-01');
     const withB = row(macro([A1, B]), '2027-03-01');
     assert.strictEqual(without.is_deload, false, 'testweek moet een belastingsweek zijn');
@@ -204,8 +205,14 @@ describe('solveWeek leest de dagbeperkingen van doelen (C8)', () => {
   test('wedstrijddag houdt TSS vrij en vervangt een harde sessie', () => {
     const without = solveWeek(meso({}), slots, state, {}, planParams(), NOW_MS);
     const withB = solveWeek(meso({ event_days: eventDays }), slots, state, {}, planParams(), NOW_MS);
-    assert.strictEqual(withB.diagnostics.budget.cycling.restTSS, without.diagnostics.budget.cycling.restTSS - EVENT_DAY_TSS_RESERVE);
-    const hard = r => r.prescriptions.filter(p => p.modality === 'cycling' && !['endurance', 'recovery', 'tempo', 'sweetspot'].includes(p.session_type)).length;
+    // C8b: B-doel zonder duur houdt de terugval vrij; de opener op vrijdag
+    // gaat er ook af.
+    const opener = withB.prescriptions.find(p => p.session_type === 'opener');
+    assert.strictEqual(opener.prescribed_date, '2026-07-17');
+    assert.strictEqual(withB.diagnostics.budget.cycling.raceReserve, EVENT_DAY_TSS_RESERVE);
+    assert.strictEqual(withB.diagnostics.budget.cycling.restTSS,
+      without.diagnostics.budget.cycling.restTSS - EVENT_DAY_TSS_RESERVE - opener.target_tss);
+    const hard = r => r.prescriptions.filter(p => p.modality === 'cycling' && !['endurance', 'recovery', 'tempo', 'sweetspot', 'opener'].includes(p.session_type)).length;
     assert.strictEqual(hard(without), 1);
     assert.strictEqual(hard(withB), 0);
   });

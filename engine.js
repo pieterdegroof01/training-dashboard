@@ -1613,11 +1613,18 @@ const B_EVENT_WEEK_FACTOR = 0.80;
 const A_EVENT_MIN_SPACING_WEEKS = 12;
 const MACROCYCLE_MAX_WEEKS = 104;
 
+// offset telt vanaf de eerste wedstrijddag; positieve offsets tellen vanaf de
+// laatste dag van een meerdaags doel (C8b). Alle wedstrijddagen zijn offset 0.
+// opener: de planner zet op die dag één openersessie in de sport van het doel
+// (C8b, canon "Meerdere doelen: A-, B- en C-prioriteit").
 const EVENT_DAY_RULES = Object.freeze({
-  A: [{ offset: 0, blocked: true, maxZone: 5, reason: 'a_event', label: 'A-doel' }],
+  A: [
+    { offset: -1, maxZone: 2, opener: true, reason: 'opener_a_event', label: 'opener vóór A-doel' },
+    { offset: 0, blocked: true, maxZone: 5, reason: 'a_event', label: 'A-doel' },
+  ],
   B: [
     { offset: -2, maxZone: 2, reason: 'before_b_event', label: 'vóór B-doel' },
-    { offset: -1, maxZone: 2, reason: 'before_b_event', label: 'vóór B-doel' },
+    { offset: -1, maxZone: 2, opener: true, reason: 'opener_b_event', label: 'opener vóór B-doel' },
     { offset: 0, blocked: true, maxZone: 5, reason: 'b_event', label: 'B-doel' },
     { offset: 1, maxZone: 2, reason: 'after_b_event', label: 'na B-doel' },
   ],
@@ -1627,6 +1634,44 @@ const EVENT_DAY_RULES = Object.freeze({
   ],
 });
 const NO_EVENT_CONSTRAINT = Object.freeze({ maxZone: 5, reason: 'no_restriction', blocked: false });
+
+// C8b: wedstrijdbelasting per wedstrijddag uit de verwachte duur (per dag) en
+// een IF per duurband. Banden: de IF-richtwaarden van Coggan (TrainingPeaks,
+// "Normalized Power, Intensity Factor and Training Stress Score"): proloog
+// >1,15; korte tijdrit (15 km) 1,05-1,15; 40 km-tijdrit, criterium en
+// wegwedstrijd korter dan 2,5 u 0,95-1,05; wegwedstrijd langer dan 2,5 u
+// 0,85-0,95. PeakForm neemt het midden van elke band. Hardlopen volgt
+// dezelfde banden (drempel = ongeveer het tempo van een uur racen); dat is
+// een aanname, geen gepubliceerde loop-tabel. Zonder duur valt de reservering
+// terug op EVENT_DAY_TSS_FALLBACK (de oude vaste aanname).
+const RACE_IF_BANDS = Object.freeze([
+  Object.freeze({ maxMin: 8, if: 1.20 }),
+  Object.freeze({ maxMin: 30, if: 1.10 }),
+  Object.freeze({ maxMin: 150, if: 1.00 }),
+  Object.freeze({ maxMin: Infinity, if: 0.90 }),
+]);
+const EVENT_DAY_TSS_FALLBACK = 70;
+
+// Puur. Verwachte TSS van één wedstrijddag van dit doel. Een A-doel krijgt 0:
+// de taper- en raceweekfactoren (Bosquet 2007) gaan over het trainingsvolume
+// rond de wedstrijd, de wedstrijd zelf valt daarbuiten. B en C tellen mee in
+// het weekdoel: het blok loopt door en de wedstrijd vervangt een sessie.
+function raceDayTSS(event) {
+  if (!event || event.priority === 'A') return 0;
+  const dur = event.duration_min;
+  if (!(dur > 0)) return EVENT_DAY_TSS_FALLBACK;
+  const band = RACE_IF_BANDS.find(b => dur <= b.maxMin);
+  return Math.round((dur / 60) * band.if * band.if * 100);
+}
+
+// Puur. Offset van dateISO ten opzichte van het doel, met alle dagen van een
+// meerdaags doel als 0 en de dagen erna geteld vanaf de laatste wedstrijddag.
+function _eventOffset(event, dateISO) {
+  const off = _daysBetweenISO(event.date, dateISO);
+  const last = Math.max(1, event.days || 1) - 1;
+  if (off < 0) return off;
+  return off <= last ? 0 : off - last;
+}
 
 // Eventprofiel (stap 2 van 5): optionele velden die het soort doel beschrijven.
 // Canon: docs/PeakForm_Trainingstheorie.md, sectie "Specificiteit per eventtype".
@@ -1924,18 +1969,40 @@ function eventProfileForWeek(derived, phase, isDeload, timeBudget) {
 // zelf, waar de planner niets anders neerzet. Anders het laagste zoneplafond.
 function eventDayConstraintForDate(dateISO, events) {
   let best = NO_EVENT_CONSTRAINT;
+  let opener = null;
   for (const e of events || []) {
-    const off = _daysBetweenISO(e.date, dateISO);
+    const off = _eventOffset(e, dateISO);
     for (const r of EVENT_DAY_RULES[e.priority] || []) {
       if (r.offset !== off) continue;
+      const ev = { date: e.date, name: e.name, priority: e.priority, sport: e.sport };
+      if (r.opener && !opener) opener = ev;
       const better = (r.blocked && !best.blocked) || (!best.blocked && r.maxZone < best.maxZone);
       if (better) {
-        best = { maxZone: r.maxZone, reason: r.reason, label: r.label, blocked: !!r.blocked,
-                 event: { date: e.date, name: e.name, priority: e.priority, sport: e.sport } };
+        best = { maxZone: r.maxZone, reason: r.reason, label: r.label, blocked: !!r.blocked, event: ev };
+        if (r.blocked) best.race_tss = raceDayTSS(e);
       }
     }
   }
+  // Opener alleen op een dag zonder wedstrijd; een strenger plafond van een
+  // ander doel (bv. -2 van een volgend B-doel) houdt de opener niet tegen.
+  if (opener && !best.blocked) best = { ...best, opener };
   return best;
+}
+
+// Puur. Aandeel (0-1) van de mini-taper van B-doelen dat in deze week valt:
+// de dagen -2 en -1, de eerste wedstrijddag en de dag na de laatste
+// wedstrijddag, elk een kwart. Twee B-doelen in één week stapelen niet.
+function bTaperShareForWeek(events, weekStart, weekEnd) {
+  let share = 0;
+  for (const e of events || []) {
+    if (e.priority !== 'B') continue;
+    const last = Math.max(1, e.days || 1) - 1;
+    for (const off of [-2, -1, 0, last + 1]) {
+      const d = _addDaysISO(e.date, off);
+      if (d >= weekStart && d <= weekEnd) share += 0.25;
+    }
+  }
+  return Math.min(1, share);
 }
 
 // Puur. Strengste van fietsplafond (beendag) en doelbeperking.
@@ -2050,7 +2117,7 @@ function computeMacrocycle(input) {
     else if (isDeload && prevWeekWasPostEvent) { isDeload = false; weekIndex = null; }
 
     const weekEvents = events.filter(e => e.date >= weekStart && e.date <= weekEnd);
-    const hasB = weekEvents.some(e => e.priority === 'B');
+    const bShare = bTaperShareForWeek(events, weekStart, weekEnd);
 
     // EP3: eventprofiel van het anker-A-doel, alleen als het doeltype 'event'
     // is (een expliciete modus zoals ftp wint). Zonder profielvelden null en
@@ -2093,9 +2160,12 @@ function computeMacrocycle(input) {
     let target = cap != null ? Math.max(WEEK_TARGET_FLOOR_TSS, Math.min(aim, cap)) : aim;
     const cappedByHours = target < aim;
     // B-mini-taper: alleen in een gewone belastingsweek. In herstel, taper of
-    // raceweek ligt het weekdoel al lager; de lagere van de twee wint.
-    const bReduced = hasB && !inTaper && !isDeload;
-    if (bReduced) target = Math.max(WEEK_TARGET_FLOOR_TSS, Math.round(target * B_EVENT_WEEK_FACTOR));
+    // raceweek ligt het weekdoel al lager; de lagere van de twee wint. C8b: de
+    // reductie volgt de vier mini-taperdagen, dus een B-doel op maandag
+    // verlaagt de week ervoor (twee rustige dagen) en zijn eigen week elk half.
+    const bReduced = bShare > 0 && !inTaper && !isDeload;
+    const bFactor = bReduced ? 1 - (1 - B_EVENT_WEEK_FACTOR) * bShare : 1;
+    if (bReduced) target = Math.max(WEEK_TARGET_FLOOR_TSS, Math.round(target * bFactor));
 
     const eventDays = {};
     for (let d = 0; d < 7; d++) {
@@ -2115,6 +2185,7 @@ function computeMacrocycle(input) {
       events: weekEvents,
       event_days: eventDays,
       b_event_reduced: bReduced,
+      b_event_factor: +bFactor.toFixed(3),
       endurance_tss_target: target,
       tss_aim: aim,
       capped_by_hours: cappedByHours,
@@ -5183,7 +5254,7 @@ module.exports = {
   cyclingCeilingFromEvent, cyclingCeilingAt, cyclingCeilingForDate, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
   EVENT_PRIORITIES, B_EVENT_WEEK_FACTOR, A_EVENT_MIN_SPACING_WEEKS, NO_EVENT_CONSTRAINT,
-  normalizeGoalEvents, validateEventProfile, deriveEventProfile, eventProfileForWeek, eventWorkForWeek, EVENT_PROFILES, EVENT_PROFILE_BOUNDS, EVENT_PROFILE_FIELDS, EVENT_PROFILE_PRESETS, EVENT_PROFILE_SURFACES, EVENT_EFFORT_PATTERNS, eventDayConstraintForDate, mergeDayConstraint, goalEventWarnings,
+  normalizeGoalEvents, validateEventProfile, deriveEventProfile, eventProfileForWeek, eventWorkForWeek, EVENT_PROFILES, EVENT_PROFILE_BOUNDS, EVENT_PROFILE_FIELDS, EVENT_PROFILE_PRESETS, EVENT_PROFILE_SURFACES, EVENT_EFFORT_PATTERNS, eventDayConstraintForDate, mergeDayConstraint, goalEventWarnings, raceDayTSS, bTaperShareForWeek, RACE_IF_BANDS, EVENT_DAY_TSS_FALLBACK,
   goalEventsFrom, effectiveGoals,
   ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   deriveLevel, historyDaysOf, clampProfileParams, selectPeriodizationProfile, deriveMode,

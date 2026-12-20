@@ -7,7 +7,7 @@ const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRun
         deriveLevel, historyDaysOf, clampProfileParams, selectPeriodizationProfile, deriveMode,
         phaseForWeeksToEvent, weekDistribution,
         isLegsSession, legLoadHistory, legLoadEvents, estimatePlannedLegLoad,
-        cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING, EVENT_PROFILES } = require('./engine');
+        cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING, EVENT_PROFILES, EVENT_DAY_TSS_FALLBACK } = require('./engine');
 // Periodiseringsconstanten uit het regelregister (docs/canon/regels/PER.json):
 // harde sessies (canon:PER-23) en dagverdeling (canon:PER-26). Niet hier
 // wijzigen: pas het register aan en draai `npm run canon:gen`.
@@ -270,6 +270,16 @@ function buildSessionBlocks(sessionType, targetTSS, maxDur, zones) {
         warmupDur: 12, warmupZone: 'Z2', cooldownDur: 8, cooldownZone: 'Z1',
         workDur: 4, workZone: 'Z5', workIfKey: 'Z5', recoveryDur: 4, recoveryZone: 'Z1',
       }, targetTSS, maxDur, zones);
+    case 'opener': {
+      // C8b: vaste vorm, geen TSS-doel. 30-45 min: Z2, 3x 1 min op
+      // wedstrijdintensiteit met 3 min rustig, 8 min uitrijden.
+      const warm = Math.max(10, Math.min(maxDur, 45) - 20);
+      return buildIntervalBlocks({
+        warmupDur: warm, warmupZone: 'Z2', cooldownDur: 8, cooldownZone: 'Z1',
+        workDur: 1, workZone: 'Z5', workIfKey: 'Z5', recoveryDur: 3, recoveryZone: 'Z1',
+        structuur: 'Opbouwen naar wedstrijdintensiteit, de laatste 10 s aanzetten; niet tot het gaatje',
+      }, 1e6, warm + 8 + 12, zones);
+    }
     // ── EP4: sessiesleutels uit engine EVENT_PROFILES (hit_types) ──
     // Canon "Specificiteit per eventtype". TSS rekent de werkherhaling op Z5
     // (anaeroob) of op de gemiddelde intensiteit (40/20 ~ drempel), omdat
@@ -437,6 +447,15 @@ function buildRunSessionBlocks(sessionType, targetTSS, maxDur, zones) {
         workDur: 15, workZone: 'Z3', workIfKey: 'Z3', recoveryDur: 3, recoveryZone: 'Z1',
         structuur: 'Racetempo; oefen de fueling van de wedstrijddag',
       }, targetTSS, maxDur, zones);
+    case 'opener': {
+      // C8b: 25-30 min rustig met 4 versnellingen, 5 min uitlopen.
+      const warm = Math.max(8, Math.min(maxDur, 30) - 17);
+      return buildRunIntervalBlocks({
+        warmupDur: warm, warmupZone: 'Z1', cooldownDur: 5, cooldownZone: 'Z1',
+        workDur: 1, workZone: 'Z5', workIfKey: 'Z5', recoveryDur: 2, recoveryZone: 'Z1',
+        structuur: '20-30 s versnellen tot wedstrijdtempo, daarna rustig dribbelen',
+      }, 1e6, warm + 5 + 12, zones);
+    }
     default:
       return buildRunEnduranceBlocks(targetTSS, maxDur, zones);
   }
@@ -460,6 +479,7 @@ function sessionTitle(sessionType, blokken) {
     case 'race_pace':    return w ? `Racetempo ${w.herhalingen}×${w.duration}min` : `Racetempo ${dur}min`;
     case 'vo2max_30_15': return w ? `VO2max 30/15 ${w.herhalingen}×${w.duration}min` : `VO2max 30/15 ${dur}min`;
     case 'long_tempo':   return `Lange rit Z2 ${dur}min met tempo`;
+    case 'opener':       return w ? `Opener ${dur}min met ${w.herhalingen}×${w.duration}min` : `Opener ${dur}min`;
     default:           return `Training ${dur}min`;
   }
 }
@@ -490,6 +510,7 @@ function runSessionTitle(sessionType, blokken) {
     case 'critical_speed': return w ? `Critical speed${paceStr} ${w.herhalingen}×${w.duration}min` : `Critical speed ${dur}min`;
     case 'tempo_blocks':   return w ? `Tempoblokken${paceStr} ${w.herhalingen}×${w.duration}min` : `Tempoblokken ${dur}min`;
     case 'race_sim':       return w ? `Racesimulatie${paceStr} ${w.herhalingen}×${w.duration}min` : `Racesimulatie ${dur}min`;
+    case 'opener':         return w ? `Opener ${dur}min met ${w.herhalingen} versnellingen` : `Opener ${dur}min`;
     default:           return `Duur Z2 ${dur}min`;
   }
 }
@@ -1094,10 +1115,16 @@ const STRENGTH_SPLIT_ORDER = ['push', 'pull', 'legs'];
 // minuten.
 const STRENGTH_SESSION_MIN = 60;
 
-// C8, aanname: TSS die een wedstrijddag van het weekbudget vrijhoudt. Gelijk aan
-// de 70 TSS per harde sessie waarmee hitCount hieronder rekent; de echte
+// C8: terugval voor de TSS die een wedstrijddag van het weekbudget vrijhoudt,
+// voor een rij zonder race_tss. Sinds C8b levert de engine race_tss per
+// wedstrijddag (engine.raceDayTSS: duur x IF-band, A-doel 0); de echte
 // wedstrijdbelasting telt mee zodra de rit binnenkomt.
-const EVENT_DAY_TSS_RESERVE = 70;
+const EVENT_DAY_TSS_RESERVE = EVENT_DAY_TSS_FALLBACK;
+// C8b: opener de dag vóór een A- of B-doel (canon "Meerdere doelen: A-, B- en
+// C-prioriteit"). Coachingpraktijk (TrainerRoad, Friel): korte rit of loop met
+// een paar korte versnellingen op wedstrijdintensiteit; past bij Bosquet 2007
+// (intensiteit behouden in de taper). Korter slot: geen opener, wel melding.
+const OPENER_MIN_SLOT = { cycling: 30, running: 25 };
 
 // Maximaal tien procent weekstijging loopvolume.
 const RUN_WEEK_GROWTH_CAP = 1.10;
@@ -1314,7 +1341,8 @@ function cyclingRationale(sessionType, mesocycle) {
   const sLabel = { recovery: 'herstelrit', endurance: 'duurrit Z2', tempo: 'temporit Z3', sweetspot: 'sweet spot Z3-4', threshold: 'drempelintervals Z4', vo2max: 'VO2max-intervals Z5',
     anaerobic: 'maximale inspanningen en starts', over_under: 'over-unders rond de drempel', surges: 'herhaalde surges met slotsprint',
     tempo_blocks: 'lange tempoblokken', race_sim: 'racesimulatie met klimblokken en fueling', long_tempo: 'lange rit met tempo laat in de rit',
-    race_pace: 'racetempo op tijdritvermogen', vo2max_30_15: 'VO2max-intervallen 30/15' };
+    race_pace: 'racetempo op tijdritvermogen', vo2max_30_15: 'VO2max-intervallen 30/15',
+    opener: 'opener: korte rit met versnellingen de dag vóór het doel' };
   return `${sLabel[sessionType] || sessionType} — ${mesocycle.phase}`;
 }
 
@@ -1405,6 +1433,24 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   // geldt een zoneplafond voor fietsen en geen geplande loop.
   const eventDays = mesocycle.event_days || {};
   const raceDates = Object.keys(eventDays).filter(d => eventDays[d].blocked && inWindow(d) && d >= today);
+  // C8b: openerdagen per sport van het doel.
+  const openerDates = Object.keys(eventDays).filter(d => eventDays[d].opener && inWindow(d) && d >= today).sort();
+  const openerSport = d => (eventDays[d].opener.sport === 'running' ? 'running' : 'cycling');
+  // De opener is de enige sessie van die dag: geen kracht en geen sessie in
+  // de andere duursport ernaast.
+  const openerDateSet = new Set(openerDates);
+  const openerPrescription = (date, session, modality) => ({
+    prescribed_date: date,
+    session_type: 'opener',
+    target_duration_min: session.duration,
+    target_tss: session.targetTSS,
+    target_if: session.duration > 0 ? +Math.sqrt(session.targetTSS / (session.duration / 60 * 100)).toFixed(3) : 0,
+    blocks: session.blokken,
+    mesocycle: { phase: mesocycle.phase, mesocycleWeek: mesocycle.week_index, isRecoveryWeek: mesocycle.is_deload, weeksToEvent: mesocycle.weeks_to_event ?? null },
+    distribution_model: mesocycle.distribution_model,
+    rationale: `opener vóór ${eventDays[date].opener.priority}-doel ${eventDays[date].opener.name || ''}`.trim(),
+    modality,
+  });
 
   // Stap 1: venster.
   const windowSlots = (slots || [])
@@ -1504,7 +1550,8 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const legsBudget = Math.max(0, (mesocycle.dominant_modality === 'strength' ? 2 : 1) - existingLegsInWindow);
 
   let strengthCandidates = windowSlots.filter(s =>
-    (s.modalities || []).includes('strength') && !(occupiedByDate[s.slot_date] || new Set()).has('strength'));
+    (s.modalities || []).includes('strength') && !(occupiedByDate[s.slot_date] || new Set()).has('strength')
+    && !openerDateSet.has(s.slot_date));
   if (longAnchor) {
     // EP4: niet op de dag van de lange sessie, en een niet-lichte
     // (been)sessie nooit binnen no_heavy_legs_hours_before_long ervóór
@@ -1639,6 +1686,22 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     diagnostics.constraints.push({ kind: 'acwr_warn', date: null, detail: `runAcwr=${state.runAcwr.acwr}` });
   }
   diagnostics.budget.running = { budgetMinutes: runBudget };
+
+  // C8b: loopopener vóór een A- of B-loopdoel, vóór de rest van het loopbudget.
+  for (const d of openerDates.filter(x => openerSport(x) === 'running')) {
+    if ((occupiedByDate[d] || new Set()).has('running')) continue;
+    const slot = windowSlots.find(s => s.slot_date === d && (s.modalities || []).includes('running') && !usedStrengthDates.has(d));
+    const session = slot && slot.minutes >= OPENER_MIN_SLOT.running
+      ? buildRunSession(d, 'opener', RUN_TSS_SENTINEL, slot.minutes, state.thresholdPace) : null;
+    if (!session) {
+      diagnostics.constraints.push({ kind: 'opener_no_slot', date: d,
+        detail: slot ? (state.thresholdPace > 0 ? `Loopslot ${slot.minutes} min, opener vraagt ${OPENER_MIN_SLOT.running}` : 'geen drempeltempo') : 'geen loopslot' });
+      continue;
+    }
+    addSession(d, session, 'running');
+    prescriptions.push(openerPrescription(d, session, 'running'));
+    runBudget = Math.max(0, runBudget - session.duration);
+  }
 
   const runCandidatesRaw = windowSlots.filter(s =>
     (s.modalities || []).includes('running')
@@ -1789,9 +1852,11 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     .reduce((s, p) => s + (p.target_tss || 0), 0);
   // C8: elke wedstrijddag in het venster houdt EVENT_DAY_TSS_RESERVE van het
   // weekbudget vrij, zodat de rest van de week niet het hele weekdoel krijgt.
-  const raceReserve = raceDates.length * EVENT_DAY_TSS_RESERVE;
-  const restTSS = Math.max(0, mesocycle.endurance_tss_target - placedRunningTSS - existingEnduranceTSSInWindow - raceReserve);
-  diagnostics.budget.cycling = { restTSS };
+  // C8b: per wedstrijddag de verwachte belasting uit de engine (race_tss).
+  const raceReserve = raceDates.reduce((sum, d) =>
+    sum + (typeof eventDays[d].race_tss === 'number' ? eventDays[d].race_tss : EVENT_DAY_TSS_RESERVE), 0);
+  let restTSS = Math.max(0, mesocycle.endurance_tss_target - placedRunningTSS - existingEnduranceTSSInWindow - raceReserve);
+  diagnostics.budget.cycling = { restTSS, raceReserve };
 
   // Stap 7: distributie. Analoog aan buildPlan stap 7 en 8a-10; buildPlan
   // blijft ongewijzigd en blijft de solver die productie draait tot C5b.
@@ -1818,9 +1883,28 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const hitMinZone = (epBike || ttHits) && hitType ? (HIT_MIN_ZONE[hitType] || 4) : (hitType === 'vo2max' ? 5 : 4);
   const minDaysBetweenHIT = (params.minHoursBetweenHit || MIN_HOURS_BETWEEN_HIT) / 24;
 
-  const cyclingDays = remainingCyclingSlots
+  let cyclingDays = remainingCyclingSlots
     .map(s => ({ date: s.slot_date, maxDuration: s.minutes, maxZone: s.maxZone, timeOfDay: s.time_of_day }))
     .sort((a, b) => a.date.localeCompare(b.date));
+
+  // C8b: fietsopener vóór een A- of B-fietsdoel. De dag doet niet mee in de
+  // verdeling hieronder; de openerbelasting gaat van het weekbudget af.
+  for (const d of openerDates.filter(x => openerSport(x) === 'cycling')) {
+    if ((occupiedByDate[d] || new Set()).has('cycling')) continue;
+    const day = cyclingDays.find(x => x.date === d);
+    if (!day || day.maxDuration < OPENER_MIN_SLOT.cycling) {
+      diagnostics.constraints.push({ kind: 'opener_no_slot', date: d,
+        detail: day ? `Fietsslot ${day.maxDuration} min, opener vraagt ${OPENER_MIN_SLOT.cycling}` : 'geen fietsslot' });
+      continue;
+    }
+    const session = buildSession(d, 'opener', 0, day.maxDuration, state.ftp);
+    addSession(d, session, 'cycling');
+    prescriptions.push(openerPrescription(d, session, 'cycling'));
+    restTSS = Math.max(0, restTSS - session.targetTSS);
+    cyclingDays = cyclingDays.filter(x => x !== day);
+  }
+  cyclingDays = cyclingDays.filter(x => !openerDateSet.has(x.date));
+  diagnostics.budget.cycling.restTSS = restTSS;
 
   let hitCount = 0;
   if (!isDeload) {
