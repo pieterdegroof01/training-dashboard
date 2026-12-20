@@ -1492,6 +1492,10 @@ a.ac-row:hover { background: var(--glass-inset); }
   .ac-bento { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ac-b-vol { grid-column: 1 / span 3; grid-row: 1; }
   .ac-b-coach { grid-column: 4; grid-row: 1; }
+  /* Coach bepaalt de rijhoogte niet: hoogte 0 telt niet mee in de rijmaat, min-height 100% vult daarna
+     het rijvak dat Volume per week bepaalt. Langere coachtekst scrolt binnen de kaart. */
+  .ac-b-coach { height: 0; min-height: 100%; }
+  .ac-b-coach #insight-text-activiteiten { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .ac-b-log { grid-column: 1 / span 3; grid-row: 2; }
   .ac-b-best { grid-column: 4; grid-row: 2; align-self: start; }
 }
