@@ -1,8 +1,7 @@
 .root {
   min-height: 100vh;
-  background: var(--bg);
+  background: transparent; /* bergscène van body.pf-scene schijnt door het glas */
   color: var(--text);
-  transition: background 0.25s, color 0.25s;
 }
 
 /* Pagina container */

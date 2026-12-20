@@ -33,9 +33,9 @@
 .kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
+  background: var(--glass-bg-solid);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-glass);
   overflow: hidden;
 }
 .kpisPhone { grid-template-columns: repeat(2, minmax(0, 1fr)); }

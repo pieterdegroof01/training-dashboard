@@ -29,7 +29,6 @@ export default function App() {
   const [error, setError]   = useState(null)
   const [aiText, setAiText] = useState(null)
   const [aiLoading, setAiLoading] = useState(true)
-  const [aiVerdict, setAiVerdict] = useState(null)
   const [aiSections, setAiSections] = useState(null)
 
   const id = extractActivityId()
@@ -49,7 +48,6 @@ export default function App() {
         .then(async ({ demoNoPowerApi }) => {
           const { demoExtras } = await import('./_demoExtras.js')
           setActivity(transformApiResponse({ ...demoNoPowerApi, ...demoExtras.nopower }))
-          setAiVerdict('Lange duurrit in plaats van de geplande sweet spot')
           setAiSections([
             { key: 'vergelijking', label: 'Vergelijking', text: 'Tegenover je drie vorige duurritten van vergelijkbare lengte lag je hartslag [[6 bpm]] hoger bij een vergelijkbare intensiteit.' },
             { key: 'plaatsing', label: 'Plaatsing in je week', text: 'Morgen staat een beendag gepland en overmorgen de sweet spot die je vandaag oversloeg, dus de week schuift naar achteren.' },
@@ -109,14 +107,19 @@ export default function App() {
       .then(r => r.ok ? r.json() : null)
       .then(data => {
         if (data?.text) setAiText(data.text)
-        if (data?.verdict) setAiVerdict(data.verdict)
         if (Array.isArray(data?.sections)) setAiSections(data.sections)
       })
       .catch(() => {})
       .finally(() => setAiLoading(false))
   }, [id, activity?.id])
 
-  const activityWithAi = activity ? { ...activity, ai: aiText, aiSections, aiVerdict, aiLoading } : null
+  const activityWithAi = activity ? { ...activity, ai: aiText, aiSections, aiLoading } : null
+
+  // De bergscène (body.pf-scene) leest de thematokens van <html>.
+  useEffect(() => {
+    if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark')
+    else document.documentElement.removeAttribute('data-theme')
+  }, [theme])
 
   useEffect(() => {
     if (activity?.name) document.title = `${activity.name} · PeakForm`

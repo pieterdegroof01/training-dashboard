@@ -6538,18 +6538,22 @@ async function renderWorkoutPage(hevyId) {
       '<tbody>' + warm + work + '</tbody></table></div>';
   }).join('') || '<div class="pl-empty">Geen oefeningen gevonden.</div>';
 
+  const vd = _wpVerdict(sm);
   page.innerHTML = _wpShell(
     '<div class="pl-head">' +
       '<div>' + _wpBack() +
+        '<div class="wp-name">' + _plEsc(sm.workoutName || 'Workout') + '</div>' +
         '<div class="pl-date wp-when">' + _plEsc(when) + '</div>' +
-        '<h1 class="pl-title">' + _plEsc(sm.workoutName || 'Workout') + '</h1>' +
-        '<div class="pl-sub">' + (desc ? _plEsc(desc) : 'Krachttraining') + '</div>' +
+        '<h1 class="pf-verdict wp-verdict">' + _plEsc(vd.heavy) + (vd.light ? ' <span class="pf-verdict__light">' + _plEsc(vd.light) + '</span>' : '') + '</h1>' +
+        (desc ? '<div class="pl-sub">' + _plEsc(desc) + '</div>' : '') +
         (chips.length ? '<div class="pl-chips">' + chips.join('') + '</div>' : '') +
       '</div>' +
-      '<div class="pf-tile pl-why wp-coach"><div class="pf-label">Coach</div>' +
+      // Ankerglas; de binnenlaag rekent met de donkere tokens, zodat tekst, chips en
+      // balken in beide thema's op de donkere ondergrond leesbaar blijven.
+      '<div class="pf-tile pf-card--ink pl-why wp-coach"><div class="wp-coach-in" data-theme="dark"><div class="pf-label">Coach</div>' +
         '<p id="ws-ai-content"><span class="pf-skel" style="height:18px;width:90%"></span></p>' +
         _wpCoachBlocks(sm.coach) +
-        '<small>Tekst door AI, getallen uit de engine</small></div>' +
+        '<small>Tekst door AI, getallen uit de engine</small></div></div>' +
     '</div>' +
     '<div class="pl-kpis wp-kpis">' + kpis + '</div>' +
     '<div class="pl-grid">' +
@@ -6625,14 +6629,43 @@ async function _wpLoadProgress(sm) {
       '<span class="wp-prog-bar' + (i === recent.length - 1 ? ' is-last' : '') + '" style="height:' + Math.max(6, Math.round((s.e1rm - lo) / Math.max(1, hi - lo) * 36)) + 'px" title="' + _plDate(s.date) + ': ' + s.e1rm + ' kg"></span>').join('');
     return '<div class="wp-prog"><div class="wp-prog-name">' + _plEsc(t.exercise) + '</div><div class="wp-prog-row">' +
       '<div class="wp-prog-bars" role="img" aria-label="e1RM laatste ' + recent.length + ' sessies">' + bars + '</div>' +
-      '<div><div class="wp-prog-val">' + last.e1rm + '<small>kg</small></div>' +
-      '<span class="pf-chip pf-chip--sm' + tone + '">' + (delta > 0 ? '+' : delta < 0 ? '−' : '±') + Math.abs(delta) + ' kg tegen ' + _plDate(prev.date) + '</span></div></div></div>';
+      '<div><div class="wp-prog-val">' + _wpKg(Math.round(last.e1rm * 10) / 10) + '<small>kg</small></div>' +
+      '<span class="pf-chip pf-chip--sm' + tone + '">' + (delta > 0 ? '+' : delta < 0 ? '−' : '±') + _wpKg(Math.round(Math.abs(delta) * 10) / 10) + ' kg tegen ' + _plDate(prev.date) + '</span></div></div></div>';
   }).join('') + '<p class="pl-note">Beste set per sessie, Epley. Alleen oefeningen met een gemiddeld repbereik tot 12.</p>';
 }
 
 // Coachkaart: alleen wat nergens anders op de pagina staat. Vergelijking met de
 // vorige keer dezelfde routine, weekvolume tegen de richtwaarde, volgende
 // krachtsessie en één advies, allemaal uit engine.workoutCoachContext.
+// Oordeelkop zonder AI (G10): zwaar = progressie tegen de vorige keer dezelfde
+// routine (engine.workoutCoachContext), licht = wat de beenbelasting voor de fiets
+// betekent (engine.computeLegLoad). Geen getallen: die staan in de tegels en de coachkaart.
+const WP_LEG_ADJ = { moderate: 'Matige', heavy: 'Zware', very_heavy: 'Zeer zware' };
+function _wpVerdict(sm) {
+  const c = sm.coach, leg = sm.legLoad || {};
+  const names = list => list.length <= 2 ? list.map(e => e.name).join(' en ') : null;
+  let heavy = 'Krachtsessie gelogd';
+  if (c && c.previous && c.exercises.length) {
+    const pr = c.exercises.filter(e => e.pr);
+    const stalled = c.exercises.filter(e => !e.pr && e.stalled);
+    const up = c.exercises.filter(e => !e.pr && !e.stalled && e.status !== 'nieuw' && !e.withinNoise && e.e1rmDelta > 0);
+    const down = c.exercises.filter(e => !e.pr && !e.stalled && e.status !== 'nieuw' && !e.withinNoise && e.e1rmDelta < 0);
+    if (pr.length) heavy = names(pr) ? 'PR op ' + names(pr) : 'PR\'s op meerdere oefeningen';
+    else if (up.length && !down.length) heavy = 'Sterker dan vorige keer';
+    else if (down.length && !up.length) heavy = 'Zwakker dan vorige keer';
+    else if (stalled.length) heavy = names(stalled) ? 'Stilstand op ' + names(stalled) : 'Stilstand op meerdere oefeningen';
+    else if (up.length) heavy = 'Wisselend tegen vorige keer';
+    else heavy = 'Op niveau van vorige keer';
+  } else if (c && c.exercises && c.exercises.length) {
+    heavy = 'Eerste keer deze routine';
+  }
+  let light;
+  if (!(leg.countedSets > 0)) light = 'Geen beenwerk, de fiets blijft vrij.';
+  else if (leg.loadClass === 'light') light = 'Lichte beenbelasting, geen fietsplafond.';
+  else light = (WP_LEG_ADJ[leg.loadClass] || 'Merkbare') + ' beenbelasting, de fiets houdt een plafond.';
+  return { heavy: heavy + '.', light };
+}
+
 function _wpCoachBlocks(c) {
   if (!c) return '';
   const fmt = v => vdNl(v, v % 1 ? 1 : 0);

@@ -1,31 +1,30 @@
 import s from './AdHero.module.css'
 
-// Eerste zin van de coachtekst: het oordeel in één regel. De volledige tekst
-// staat in de coach-kaart (id="coach").
-function firstSentence(text) {
-  if (!text) return null
-  const m = text.match(/^(.+?[.!?])(\s|$)/)
-  return (m ? m[1] : text).trim()
-}
-
-function fmtTsb(v) {
-  const r = Math.round(v * 10) / 10
-  return String(r).replace('.', ',').replace('-', '−')
+// Oordeelkop zonder AI (.pf-verdict, G10): zwaar = plan tegen uitvoering uit de
+// compliance-score van de engine, licht = hoe je aan de start stond. Geen getallen,
+// die staan in de kerncijfers en de rail. De AI-duiding staat alleen in de coachkaart.
+export function verdictParts({ planned, sessionType, context, kind }) {
+  const compliance = planned?.compliance
+  const noun = kind === 'run' ? 'Loop' : 'Rit'
+  let heavy
+  if (planned && compliance?.tone === 'ok') heavy = `${planned.title} gereden zoals gepland.`
+  else if (planned && compliance?.tone === 'warn') heavy = `${planned.title} deels volgens plan.`
+  else if (planned && compliance?.tone === 'bad') heavy = sessionType && sessionType !== planned.title
+    ? `${sessionType} in plaats van ${planned.title}.`
+    : `Afwijking van ${planned.title}.`
+  else if (planned) heavy = `Gepland: ${planned.title}.`
+  else heavy = `${sessionType || noun} zonder plan.`
+  heavy = heavy.charAt(0).toUpperCase() + heavy.slice(1)
+  const tsbPre = context?.tsbPre
+  const light = tsbPre != null && tsbPre <= -10 ? 'Vermoeid gestart.' : null
+  return { heavy, light }
 }
 
 export function AdHero({ activity, layout = 'desktop', onBack, homeHref }) {
-  const { name, when, where, source, sessionType, planned, context, ai, aiVerdict, aiLoading, prevId, nextId, kind } = activity
+  const { name, when, where, source, prevId, nextId, kind } = activity
   const isPhone = layout === 'phone'
-  const compliance = planned?.compliance
-  const struck = compliance?.tone === 'bad'
-  // Coachkop (max. 10 woorden) uit de analyse-API; oude cache zonder kop: eerste zin.
-  const verdict = aiVerdict || firstSentence(ai)
   const noun = kind === 'run' ? 'loop' : 'rit'
-  const tsbPre = context?.tsbPre
-
-  const toCoach = () => {
-    document.getElementById('coach')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
+  const { heavy, light } = verdictParts(activity)
 
   return (
     <div className={`${s.hero} ${isPhone ? s.phone : ''}`}>
@@ -48,53 +47,13 @@ export function AdHero({ activity, layout = 'desktop', onBack, homeHref }) {
         </nav>
       )}
 
-      <div className="pf-label">{[when, where, source && `via ${source}`].filter(Boolean).join(' · ')}</div>
-      <h1 className={s.title}>{name}</h1>
-
-      {planned && (
-        <div className={s.planLine}>
-          <span className={s.planLabel}>Gepland</span>
-          <span className={struck ? s.planStruck : s.planTitle}>{planned.title}</span>
-          {struck && sessionType && (
-            <>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className={s.arrow}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-              <span className={s.actual}>gereden als {sessionType}</span>
-            </>
-          )}
-        </div>
-      )}
-      {!planned && sessionType && (
-        <div className={s.planLine}><span className={s.actual}>{sessionType}</span></div>
-      )}
-
-      {(compliance || (tsbPre != null && tsbPre <= -10)) && (
-        <div className={s.chips}>
-          {compliance && (
-            <span className={`pf-chip pf-chip--${compliance.tone}`}>
-              <span className={s.dot} aria-hidden="true" />{compliance.label}
-            </span>
-          )}
-          {tsbPre != null && tsbPre <= -10 && (
-            <span className="pf-chip pf-chip--warn">Vermoeid gestart · TSB {fmtTsb(tsbPre)}</span>
-          )}
-        </div>
-      )}
-
-      {(verdict || aiLoading) && (
-        <div className={s.coach}>
-          <div className="pf-label" style={{ color: 'var(--accent)' }}>Coach</div>
-          {aiLoading && !verdict ? (
-            <div className={s.skeleton} aria-label="Coach-analyse wordt gegenereerd">
-              <span /><span />
-            </div>
-          ) : (
-            <p className={s.verdict}>{verdict}</p>
-          )}
-          {verdict && ai && ai.trim() !== verdict.trim() && (
-            <button type="button" className={s.more} onClick={toCoach}>Volledige analyse lezen</button>
-          )}
-        </div>
-      )}
+      <div className={s.meta}>
+        <span className={s.name}>{name}</span>
+        <span className="pf-label">{[when, where, source && `via ${source}`].filter(Boolean).join(' · ')}</span>
+      </div>
+      <h1 className="pf-verdict">
+        {heavy}{light && <> <span className="pf-verdict__light">{light}</span></>}
+      </h1>
     </div>
   )
 }

@@ -101,11 +101,11 @@
   transition: background 0.15s ease, color 0.15s ease;
 }
 
-.legendToggle:hover { background: var(--bg-alt); opacity: 1; }
+.legendToggle:hover { background: var(--glass-inset); opacity: 1; }
 .legendToggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .legendToggle.on {
-  background: var(--bg-alt);
+  background: var(--glass-inset);
   color: var(--text);
   border-color: transparent;
 }
