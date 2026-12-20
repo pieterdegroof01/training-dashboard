@@ -59,16 +59,30 @@ function computeHrTSS(activity, lthr) {
 // ────────────────────────────────────────────────────────────────────────────
 // KALIBRATIE — suffer_score → TSS conversiefactor
 // ────────────────────────────────────────────────────────────────────────────
+// De factor zet Strava Relative Effort (suffer_score) om naar TSS voor ritten
+// zonder vermogen en zonder LTHR-anker (computeETLForActivity, fallbacktak).
+// Hij wordt alleen geijkt op ritten met een echte vermogensmeter
+// (powerSource 'measured', Strava device_watts:true): geschat vermogen kent geen
+// wind of drafting en is geen TSS-referentie, en 'unknown' is niet geverifieerd.
+// TSS per ijkrit gebruikt de FTP die op de ritdatum gold (ftpForDate, 60 dagen,
+// hetzelfde anker als de ETL-tak), niet één globale settings-FTP: bij een
+// globale FTP ijkt een FTP-stijging alle oudere ritten met terugwerkende kracht
+// lager. Canon: docs/PeakForm_Trainingstheorie.md, sectie "Training Stress
+// Score en FTP" (TSS = (NP/FTP)² × uren × 100; een verkeerde FTP maakt alles
+// wat ervan afhangt verkeerd). PROGRESS HC-2.
 function computeCalibrationFactor(activities, settings) {
-  const ftp = settings?.ftp || DEFAULT_FTP;
   const ratios = [];
+  const ftpMemo = {};
 
   activities.forEach(a => {
     if (a.type !== 'Ride' && a.type !== 'VirtualRide') return;
+    if (a.powerSource !== 'measured' && a.device_watts !== true) return;
+    if (a.powerSource === 'estimated') return;
     if (!a.suffer_score || a.suffer_score <= 0) return;
     const date = a.start_date?.split('T')[0] || '';
-    if (isUnreliablePower(date, settings)) return;
+    if (!date || isUnreliablePower(date, settings)) return;
     if (!a.average_watts || a.moving_time < 600) return;
+    const ftp = (ftpMemo[date] ??= ftpForDate(activities, settings, date, 60));
     const durH = a.moving_time / 3600;
     const np = a.weighted_average_watts || a.average_watts;
     const IF = np / ftp;
