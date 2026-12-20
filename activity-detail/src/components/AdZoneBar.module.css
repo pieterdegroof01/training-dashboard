@@ -46,3 +46,10 @@
 .min { text-align: right; font-weight: 600; }
 .unit { color: var(--muted); font-weight: 400; font-size: var(--fs-label); }
 .pct { text-align: right; color: var(--muted); }
+
+/* Telefoonglas (G12): opacity 0,45 zakte op echt glas onder AA; lege zones
+   houden volle dekking, de naam zakt naar --text-soft, 0 min zegt de rest */
+@media (max-width: 768px) {
+  .empty { opacity: 1; }
+  .empty .name, .empty .min { color: var(--text-soft); }
+}

@@ -5,8 +5,8 @@
 /* ═══ Glasstijl (G1, 2026-12-18) ═══
    Kaarten zijn glas boven de bergscène (body.pf-scene). Eén materiaal voor
    .pf-glass, .pf-card, .pf-tile en .pf-kpi; de ankerkaart (--ink) is zwaarder
-   glas. Zonder backdrop-filter, op de telefoon en bij verminderde transparantie
-   wordt het glas (bijna) dicht, zodat tekst altijd AA haalt. Nooit glas op glas:
+   glas. Zonder backdrop-filter en bij verminderde transparantie wordt het glas
+   (bijna) dicht; op de telefoon blijft het glas met kleinere blur (G12). Nooit glas op glas:
    binnen een kaart gebruik je .pf-inset (een tint, geen materiaal). */
 .pf-glass,
 .pf-card,
@@ -404,20 +404,28 @@ body.pf-scene::before {
 .pf-ct-dot { stroke: var(--surface); stroke-width: 2; }
 @media (prefers-reduced-motion: reduce) { .pf-ctip, .pf-ctip.is-open { transition: none; } }
 
-/* ═══ Glas-terugval (G1) ═══
-   Volgorde: zonder backdrop-filter of op de telefoon bijna dicht glas;
-   bij verminderde transparantie of meer contrast volledig dicht. */
+/* ═══ Glas-terugval (G1) en telefoonglas (G12) ═══
+   Zonder backdrop-filter bijna dicht glas. Op de telefoon echt glas met een
+   kleinere blur en een sterkere tint (contrast op AA getoetst op de lichtste
+   plek van de geblurde scène); glas in glas krijgt daar geen eigen blur.
+   Bij verminderde transparantie of meer contrast volledig dicht. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .pf-glass, .pf-card, .pf-tile, .pf-kpi { background: var(--glass-bg-solid); }
   .pf-card--ink, .pf-tile.pf-card--ink { background: var(--ink-card); }
 }
-@media (max-width: 768px) {
-  .pf-glass, .pf-card, .pf-tile, .pf-kpi {
-    background: var(--glass-bg-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (max-width: 768px) {
+    .pf-glass, .pf-card, .pf-tile, .pf-kpi {
+      background: var(--glass-bg-phone);
+      -webkit-backdrop-filter: var(--glass-blur-phone);
+      backdrop-filter: var(--glass-blur-phone);
+    }
+    .pf-card--ink, .pf-tile.pf-card--ink { background: var(--glass-ink); }
+    :is(.pf-glass, .pf-card, .pf-tile, .pf-kpi) :is(.pf-glass, .pf-card, .pf-tile, .pf-kpi) {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
-  .pf-card--ink, .pf-tile.pf-card--ink { background: var(--ink-card); }
 }
 @media (prefers-reduced-transparency: reduce) {
   .pf-glass, .pf-card, .pf-tile, .pf-kpi {

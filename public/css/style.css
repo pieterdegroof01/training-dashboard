@@ -263,7 +263,7 @@ body { overflow-x: clip; }
   .content { padding: 14px 16px 90px; }
   .bottom-nav {
     display: flex; position: fixed; left: 8px; right: 8px; bottom: 8px;
-    background: var(--chrome-bg-solid); backdrop-filter: var(--chrome-blur); -webkit-backdrop-filter: var(--chrome-blur);
+    background: var(--chrome-bg-phone); backdrop-filter: var(--chrome-blur); -webkit-backdrop-filter: var(--chrome-blur);
     border: 1px solid var(--chrome-border); border-radius: 24px;
     box-shadow: 0 10px 30px -10px rgba(1,34,150,0.28);
     padding: 9px 4px; justify-content: space-around; z-index: 200;
@@ -274,6 +274,10 @@ body { overflow-x: clip; }
   .bn-ico { width: 21px; height: 21px; stroke-width: 1.9; }
   .bn-item.active .bn-ico { stroke-width: 2.2; }
   .bn-lbl { font-size: 9px; font-weight: 700; font-family: 'Inter', sans-serif; }
+}
+/* Onderbalk als echt glas (G12), dicht bij verminderde transparantie of meer contrast */
+@media (max-width: 768px) and (prefers-reduced-transparency: reduce), (max-width: 768px) and (prefers-contrast: more) {
+  .bottom-nav { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* ═══ NUTRITION HISTORY CARDS ═══ */
@@ -1885,4 +1889,13 @@ a.ac-row:hover { background: var(--glass-inset); }
 }
 @container (max-width: 480px) {
   .st-k .vd-k { flex-wrap: wrap; gap: 0 6px; }
+}
+
+/* ═══ Telefoonglas (G12) ═══
+   Op de telefoon is het glas nu echt glas (components.css). Op de lichtste plek
+   van de donkere scène (de sneeuwtop achter een kaart) zakten twee teksten in een
+   glasinset onder AA; daar de lichtere tint uit hetzelfde palet. */
+@media (max-width: 768px) {
+  [data-theme="dark"] .wk-rest { color: var(--muted); }
+  [data-theme="dark"] .st-upload b { color: var(--ink-card-accent); }
 }
