@@ -36,11 +36,17 @@ const dbModule = require('./db');
 const _fss = require('fs');
 const _tokensHash = crypto.createHash('sha1').update(_fss.readFileSync(path.join(__dirname, 'public', 'css', 'tokens.css'))).digest('hex').slice(0, 10);
 const _styleHash = crypto.createHash('sha1').update(_fss.readFileSync(path.join(__dirname, 'public', 'css', 'style.css'))).digest('hex').slice(0, 10);
-const _appHash   = crypto.createHash('sha1').update(_fss.readFileSync(path.join(__dirname, 'public', 'js', 'app.js'))).digest('hex').slice(0, 10);
-const INDEX_HTML = _fss.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8')
-  .replace(/\/css\/tokens\.css(\?[^"]*)?/g, `/css/tokens.css?v=${_tokensHash}`)
-  .replace(/\/css\/style\.css(\?[^"]*)?/g, `/css/style.css?v=${_styleHash}`)
-  .replace(/\/js\/app\.js(\?[^"]*)?/g,     `/js/app.js?v=${_appHash}`);
+// Elke lokale /css/ en /js/ in index.html krijgt een inhoudshash: zonder ?v=
+// hield iOS Safari een oude components.css vast (geen glas, geen bergscène).
+function bustLocalAssets(html) {
+  return html.replace(/(href|src)="\/(css|js)\/([\w.-]+\.(?:css|js))(\?[^"]*)?"/g, (m, attr, dir, file) => {
+    const fp = path.join(__dirname, 'public', dir, file);
+    if (!_fss.existsSync(fp)) return m;
+    const h = crypto.createHash('sha1').update(_fss.readFileSync(fp)).digest('hex').slice(0, 10);
+    return `${attr}="/${dir}/${file}?v=${h}"`;
+  });
+}
+const INDEX_HTML = bustLocalAssets(_fss.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8'));
 const NOT_FOUND_HTML = _fss.readFileSync(path.join(__dirname, 'public', '404.html'), 'utf8')
   .replace(/\/css\/tokens\.css(\?[^"]*)?/g, `/css/tokens.css?v=${_tokensHash}`)
   .replace(/\/css\/style\.css(\?[^"]*)?/g, `/css/style.css?v=${_styleHash}`);
