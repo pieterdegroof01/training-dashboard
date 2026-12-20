@@ -21,7 +21,8 @@ describe('PROPOSAL_TOOL', () => {
   test('vaste actielijst en geen TSS-veld in het schema', () => {
     const item = PROPOSAL_TOOL.input_schema.properties.wijzigingen.items;
     assert.deepStrictEqual(item.properties.actie.enum, ACTIONS);
-    assert.deepStrictEqual(ACTIONS, ['verplaatsen', 'inkorten', 'intensiteit_verlagen', 'schrappen', 'beschikbaarheid']);
+    assert.deepStrictEqual(ACTIONS, ['verplaatsen', 'inkorten', 'intensiteit_verlagen', 'schrappen', 'beschikbaarheid',
+      'vaste_sessie_overslaan', 'vaste_sessie_wijzigen']);
     assert.ok(!JSON.stringify(PROPOSAL_TOOL.input_schema).toLowerCase().includes('tss"'));
   });
 });

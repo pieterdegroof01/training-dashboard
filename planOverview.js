@@ -79,7 +79,7 @@ function weightGoalInfo(goals, currentWeight, todayISO) {
 // de Planning-tab. De planner (solveWeek) bepaalt wat er knelt; hier alleen
 // vertaling naar tekst. Alleen de meldingen die over het eventprofiel gaan;
 // een skeleton van een andere week telt niet (dan is er deze week nog niet
-// gepland). Getallen komen uit de detailtekst van de planner zelf.
+// gepland). Getallen komen uit de detailtekst of de structuurvelden van de planner zelf.
 const PLAN_NOTES = {
   long_session_short: (c) => {
     const m = /Langste (fiets|loop)slot (\d+) min, richtlijn (\d+)-(\d+) min/.exec(c.detail || '');
@@ -104,6 +104,26 @@ const PLAN_NOTES = {
     text: 'Er is geen loopslot op twee of meer dagen afstand van de lange loop. Zonder die afstand plant de planner alleen duurlopen.' }),
   back_to_back_no_slot: () => ({ tone: 'warn', title: 'Geen back-to-back naast de lange rit',
     text: 'Voor je meerdaagse event hoort er een tweede duurrit op de dag vóór of na de lange rit, maar daar is geen fietsslot.' }),
+  // Vaste sessies v2 (canon:PER-27). Structuurvelden komen van de planner.
+  fixed_role: (c) => ({ tone: 'info',
+    title: (c.title || 'Vaste rit') + ' telt mee als ' + [c.hard && 'harde', c.long && 'lange'].filter(Boolean).join(' en ') + ' sessie',
+    text: [c.hard && 'De planner zet er geen extra harde sessie bij en houdt de rustafstand tot je andere harde sessies aan.',
+           c.long && 'Er komt geen tweede lange rit in deze week.'].filter(Boolean).join(' ') }),
+  fixed_adjusted: (c) => {
+    const evt = c.label ? c.label.replace(/\b([ABC])-doel/, 'je $1-doel') : 'rond je doel';
+    const why = { recovery: 'Herstelweek', taper: 'Taper', event_ceiling: evt.charAt(0).toUpperCase() + evt.slice(1) }[c.reason] || 'Deze week';
+    return { tone: 'info', title: (c.title || 'Vaste rit') + ' deze week rustiger',
+      text: why + ': rij mee in ' + (c.toZone || 'Z2') + ' in plaats van ' + (c.fromZone || 'je gewone zone') + '. De duur blijft gelijk.' };
+  },
+  fixed_over_budget: (c) => ({ tone: 'warn', title: 'Vaste ritten groter dan het weekdoel',
+    text: (c.fixedTSS != null && c.weekTarget != null
+      ? 'Je vaste ritten zijn samen ' + c.fixedTSS + ' TSS, het weekdoel is ' + c.weekTarget + ' TSS. '
+      : 'Je vaste ritten zijn samen groter dan het weekdoel. ') +
+      'De planner zet er geen eigen duurwerk meer bij. Sla hem deze week over of rij hem rustiger.' }),
+  fixed_skipped: (c) => ({ tone: 'info', title: (c.title || 'Vaste sessie') + ' deze week overgeslagen',
+    text: 'Je hebt hem voor deze dag overgeslagen. Staat er die dag een beschikbaar slot, dan plant de planner daar zelf; volgende week staat hij er weer.' }),
+  fixed_skipped_event: (c) => ({ tone: 'info', title: (c.title || 'Vaste sessie') + ' vervalt op je wedstrijddag',
+    text: 'Op de dag van ' + (c.label ? 'je ' + c.label : 'je wedstrijd') + ' plant PeakForm niets anders. Volgende week staat hij er weer.' }),
   downhill_no_room: (c) => {
     const m = /voor (\d+) min bergaf/.exec(c.detail || '');
     return { tone: 'warn', title: 'Geen ruimte voor afdaalwerk',

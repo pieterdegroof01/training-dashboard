@@ -27,6 +27,7 @@ const CONSTANTEN = {
     }
   },
   "FATLOSS_TRIGGER_KG": 1,
+  "FIXED_LONG_MIN_CYCLING": 120,
   "GOAL_DIST_SHIFT": {
     "event": {
       "low": 0,
@@ -746,6 +747,26 @@ const CANON_REGELS = {
       "discipline": [
         "fiets",
         "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "PER-27": {
+    "parameters": {
+      "fixedLongMinCycling": {
+        "band": [
+          90,
+          180
+        ],
+        "constante": "FIXED_LONG_MIN_CYCLING",
+        "eenheid": "minuten",
+        "waarde": 120
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets"
       ]
     },
     "type": "keuze"

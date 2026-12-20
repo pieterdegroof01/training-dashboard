@@ -12,7 +12,8 @@ const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRun
 // harde sessies (canon:PER-23) en dagverdeling (canon:PER-26). Niet hier
 // wijzigen: pas het register aan en draai `npm run canon:gen`.
 const { MIN_HOURS_BETWEEN_HIT, MAINTENANCE_HIT_SESSIONS, HIT_SESSION_TSS,
-        LONGEST_DAY_LOAD_SHARE, OTHER_DAY_MAX_LOAD_SHARE, GOAL_PRIORITY_WINDOW_DAYS } = require('./canonConstants.generated');
+        LONGEST_DAY_LOAD_SHARE, OTHER_DAY_MAX_LOAD_SHARE, GOAL_PRIORITY_WINDOW_DAYS,
+        FIXED_LONG_MIN_CYCLING } = require('./canonConstants.generated');
 // Sinds C5j zijn fase, blokweek, herstelweek, taper, weekdoel en verdeling
 // engine-uitvoer (computeTrainingPlan/computeMacrocycle). De planner verdeelt
 // die cijfers alleen nog over sessies.
@@ -1524,6 +1525,15 @@ const RUN_TSS_SENTINEL = 9999;
 // thresholdPace, runBaseline, runAcwr, lastWeekRunMinutes }. existingSessions
 // is { 'YYYY-MM-DD': [session] } in week_plan-vorm. Retourneert
 // { sessions, prescriptions, diagnostics }.
+// Rol van een vaste fietsinstantie in het weekplan. Nieuwe instanties dragen
+// fixedRole (fixedInstanceFor); oudere, al opgeslagen instanties niet: dan uit
+// de zwaarste werkzone en de duur, met dezelfde drempels als fixedSessionRole.
+function _fixedRoleOfSession(s) {
+  if (s.fixedRole) return { hard: !!s.fixedRole.hard, long: !!s.fixedRole.long };
+  const zones = (s.blokken || []).map(b => Number(String(b.zone || '').slice(1)) || 0);
+  return fixedSessionRole({ modality: 'cycling', zone: 'Z' + (zones.length ? Math.max(...zones) : 2), duration: s.duration || 0 });
+}
+
 function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const weekStart = mesocycle.week_start;
   const weekEnd = new Date(dateToUTCms(weekStart) + 6 * 86400000).toISOString().split('T')[0];
@@ -1599,10 +1609,39 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     }
   }
 
+  // canon:PER-27: vaste fietssessies met een rol. Hard telt als harde sessie
+  // (stap 7), lang is de lange rit van de week (hieronder en stap 7).
+  const fixedRides = [];
+  for (const [date, sessOnDate] of Object.entries(existingSessions || {})) {
+    if (!inWindow(date)) continue;
+    for (const s of sessOnDate) {
+      if (!s || s.source !== 'fixed' || sessionModality(s) !== 'cycling') continue;
+      fixedRides.push({ date, s, role: _fixedRoleOfSession(s) });
+    }
+  }
+  const fixedHard = fixedRides.filter(r => r.role.hard);
+  const fixedLong = fixedRides.filter(r => r.role.long)
+    .reduce((best, r) => (!best || (r.s.duration || 0) > (best.s.duration || 0)) ? r : best, null);
+  for (const r of fixedRides) {
+    if (r.date < today) continue;
+    if (r.role.hard || r.role.long) {
+      diagnostics.constraints.push({ kind: 'fixed_role', date: r.date, title: r.s.title, hard: r.role.hard, long: r.role.long,
+        detail: `vaste rit telt als ${[r.role.hard && 'harde', r.role.long && 'lange'].filter(Boolean).join(' en ')} sessie` });
+    }
+    if (r.s.fixedAdjust) {
+      diagnostics.constraints.push({ kind: 'fixed_adjusted', date: r.date, ...r.s.fixedAdjust, title: r.s.fixedAdjust.baseTitle || r.s.title,
+        detail: `${r.s.fixedAdjust.fromZone} -> ${r.s.fixedAdjust.toZone} (${r.s.fixedAdjust.reason})` });
+    }
+  }
+
   // EP4: dag van de lange rit (fietsdoel) of lange loop (loopdoel): het
   // langste vrije slot van die modaliteit, bij gelijkstand het vroegste.
+  // Een vaste lange rit is zelf het anker (canon:PER-27).
   let longAnchor = null;
-  if (reserveLong) {
+  if (reserveLong && epSport !== 'running' && fixedLong) {
+    longAnchor = { date: fixedLong.date, minutes: fixedLong.s.duration || 0,
+                   ms: slotStartMs(fixedLong.date, fixedLong.s.timeOfDay) };
+  } else if (reserveLong) {
     const mod = epSport === 'running' ? 'running' : 'cycling';
     for (const s of windowSlots) {
       if (!(s.modalities || []).includes(mod) || (occupiedByDate[s.slot_date] || new Set()).has(mod)) continue;
@@ -1922,6 +1961,11 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const raceReserve = raceDates.length * EVENT_DAY_TSS_RESERVE;
   const restTSS = Math.max(0, mesocycle.endurance_tss_target - placedRunningTSS - existingEnduranceTSSInWindow - raceReserve);
   diagnostics.budget.cycling = { restTSS };
+  const fixedTSS = fixedRides.reduce((t, r) => t + (r.s.targetTSS || 0), 0);
+  if (fixedTSS > 0 && fixedTSS + raceReserve > mesocycle.endurance_tss_target) {
+    diagnostics.constraints.push({ kind: 'fixed_over_budget', date: null, fixedTSS, weekTarget: mesocycle.endurance_tss_target,
+      detail: `vaste ritten ${fixedTSS} TSS boven weekdoel ${mesocycle.endurance_tss_target}` });
+  }
 
   // Stap 7: distributie. Analoog aan buildPlan stap 7 en 8a-10; buildPlan
   // blijft ongewijzigd en blijft de solver die productie draait tot C5b.
@@ -1961,17 +2005,21 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     }
     // C8: een wedstrijd is de harde sessie van die dag; hij vervangt er één.
     hitCount = Math.max(0, hitCount - raceDates.length);
+    // canon:PER-27: een vaste harde rit vervangt er ook één.
+    hitCount = Math.max(0, hitCount - fixedHard.length);
   }
 
   const longBikeDate = epBike && longAnchor ? longAnchor.date : null;
   const b2bDay = epBike && b2bDate ? cyclingDays.find(d => d.date === b2bDate) || null : null;
-  const eligibleHIT = cyclingDays.filter(d => d.maxZone >= hitMinZone && d.date !== longBikeDate && d !== b2bDay);
+  const eligibleHIT = cyclingDays.filter(d => d.maxZone >= hitMinZone && d.date !== longBikeDate && d !== b2bDay
+    && !fixedHard.some(r => Math.abs(daysBetween(r.date, d.date)) < minDaysBetweenHIT));
   const hitDays = selectSpreadDays(eligibleHIT, hitCount, minDaysBetweenHIT);
   const hitDateSet = new Set(hitDays.map(d => d.date));
 
   const nonHitDays = cyclingDays.filter(d => !hitDateSet.has(d.date));
-  const longestDay = (longBikeDate && nonHitDays.find(d => d.date === longBikeDate))
-    || nonHitDays.reduce((best, d) => (!best || d.maxDuration > best.maxDuration) ? d : best, null);
+  // canon:PER-27: met een vaste lange rit plant de planner geen tweede.
+  const longestDay = fixedLong ? null : ((longBikeDate && nonHitDays.find(d => d.date === longBikeDate))
+    || nonHitDays.reduce((best, d) => (!best || d.maxDuration > best.maxDuration) ? d : best, null));
   let longestDayTSS = longestDay ? Math.round(restTSS * LONGEST_DAY_LOAD_SHARE) : 0;
   let longType = 'endurance';
   if (longestDay && epBike && epLong) {
@@ -1991,7 +2039,8 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     if (epLong.grows_to_event && !isDeload && (mesocycle.phase === 'build' || mesocycle.phase === 'peak')) longType = 'long_tempo';
   }
 
-  const b2b = b2bDay && longestDay && longestDay.date === longBikeDate ? b2bDay : null;
+  const fixedLongIsAnchor = !!(fixedLong && fixedLong.date === longBikeDate);
+  const b2b = b2bDay && ((longestDay && longestDay.date === longBikeDate) || fixedLongIsAnchor) ? b2bDay : null;
   const otherNonHit = nonHitDays.filter(d => d !== longestDay && d !== b2b);
   const allOther = [...hitDays, ...otherNonHit];
   const totalOtherDur = allOther.reduce((s, d) => s + d.maxDuration, 0) || 1;
@@ -2009,7 +2058,8 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     // Tweede lange dag: Z2, een vast deel van de lange rit, binnen het slot en
     // uit hetzelfde weekbudget (de rest van de week krijgt dat deel minder).
     const capZ2 = Math.round((b2b.maxDuration / 60) * ZONE_IF['Z2'] ** 2 * 100);
-    const tss = Math.min(Math.round(dayTargetTSS[longestDay.date] * epB2B.second_day_fraction), capZ2, remainingRestTSS);
+    const longTSS = longestDay ? dayTargetTSS[longestDay.date] : (fixedLong.s.targetTSS || 0);
+    const tss = Math.min(Math.round(longTSS * epB2B.second_day_fraction), capZ2, remainingRestTSS);
     dayAssignment[b2b.date] = 'endurance';
     dayTargetTSS[b2b.date] = Math.max(15, tss);
     remainingRestTSS = Math.max(0, remainingRestTSS - tss);
@@ -2165,6 +2215,8 @@ const FIXED_SPLITS = ['push', 'pull', 'legs', 'full'];
 const FIXED_ZONES = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
 const FIXED_DURATION_MIN = 10;
 const FIXED_DURATION_MAX = 360;
+const FIXED_SKIP_MAX = 26;
+const FIXED_REDUCED_ZONE = 'Z2';
 const NL_DAY_TO_EN = { maandag: 'monday', dinsdag: 'tuesday', woensdag: 'wednesday', donderdag: 'thursday', vrijdag: 'friday', zaterdag: 'saturday', zondag: 'sunday' };
 const FIXED_ZONE_LABELS = { Z1: 'herstel', Z2: 'duur', Z3: 'tempo', Z4: 'drempel', Z5: 'VO2max' };
 const FIXED_SPLIT_TITLES = { push: 'Kracht push', pull: 'Kracht pull', legs: 'Kracht benen', full: 'Kracht full body' };
@@ -2233,7 +2285,22 @@ function normalizeFixedSession(p) {
   const tod = _fixedTime(p.timeOfDay);
   if (tod) out.timeOfDay = tod;
   if (reviewZone) out.reviewZone = true;
+  // v2 (canon:PER-27): rol alleen bij fietsen, en alleen als de atleet hem zelf
+  // zette; zonder veld volgt de rol uit zone en duur (fixedSessionRole).
+  if (modality === 'cycling') {
+    if (typeof p.hard === 'boolean') out.hard = p.hard;
+    if (typeof p.long === 'boolean') out.long = p.long;
+  }
+  const skips = _fixedSkipDates(p.skipDates);
+  if (skips.length) out.skipDates = skips;
   return out;
+}
+
+// Data waarop één instantie van de vaste sessie niet doorgaat (week overslaan).
+function _fixedSkipDates(list) {
+  if (!Array.isArray(list)) return [];
+  const ok = list.filter(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(dateToUTCms(d)));
+  return [...new Set(ok)].sort().slice(-FIXED_SKIP_MAX);
 }
 
 // Lijst normaliseren: onplanbare invoer valt weg, dubbelingen (zelfde dag,
@@ -2321,7 +2388,57 @@ function isReplaceableSession(s, date, monday, sunday, todayISO) {
     !s.missed && !s.unplanned && date >= monday && date <= sunday && date >= todayISO;
 }
 
-function applyFixedSessions(weekPlan, fixedSessions, monday, todayISO) {
+// canon:PER-27. Rol van een vaste fietssessie: hard (telt als harde sessie in
+// solveWeek) en lang (is de lange rit van de week). Een veld dat de atleet zelf
+// zette wint; anders Z4 en hoger = hard, FIXED_LONG_MIN_CYCLING of langer = lang.
+// Lopen en kracht hebben geen rol: die tellen zoals voorheen (bezetting, budget).
+function fixedSessionRole(f) {
+  if (!f || f.modality !== 'cycling') return { hard: false, long: false };
+  const z = Number(String(f.zone || '').slice(1)) || 0;
+  return {
+    hard: typeof f.hard === 'boolean' ? f.hard : z >= 4,
+    long: typeof f.long === 'boolean' ? f.long : (f.duration || 0) >= FIXED_LONG_MIN_CYCLING,
+  };
+}
+
+// Puur. Wat er op date met vaste sessie f gebeurt, gegeven de weekcontext:
+// { skip: 'user' } (atleet sloeg deze week over), { skip: 'event', label }
+// (wedstrijddag) of { session } met eventueel session.fixedAdjust als de week
+// de intensiteit verlaagde (canon:PER-27). De duur blijft altijd gelijk.
+// ctx (optioneel): { eventDays: { date: engine.eventDayConstraintForDate },
+//                    weeks: { maandag: { recovery, taper } } }
+function fixedInstanceFor(date, f, ctx = null) {
+  if ((f.skipDates || []).includes(date)) return { skip: 'user' };
+  const ev = ctx && ctx.eventDays ? ctx.eventDays[date] || null : null;
+  if (ev && ev.blocked) return { skip: 'event', label: ev.label || null };
+  const session = buildFixedSession(date, f);
+  if (f.modality !== 'cycling') return { session };
+  const role = fixedSessionRole(f);
+  const zn = z => Number(String(z).slice(1)) || 0;
+  const wk = ctx && ctx.weeks ? ctx.weeks[getMondayOf(date)] || null : null;
+  let zone = f.zone, reason = null;
+  if (wk && (wk.recovery || wk.taper) && zn(zone) > zn(FIXED_REDUCED_ZONE)) {
+    zone = FIXED_REDUCED_ZONE;
+    reason = wk.taper ? 'taper' : 'recovery';
+  }
+  if (ev && Number.isFinite(ev.maxZone) && zn(zone) > ev.maxZone) {
+    zone = 'Z' + ev.maxZone;
+    reason = 'event_ceiling';
+  }
+  if (zone !== f.zone) {
+    const adj = buildFixedSession(date, { ...f, zone });
+    adj.title = fixedSessionTitle({ ...f, zone });
+    adj.fixedAdjust = { reason, fromZone: f.zone, toZone: zone, baseTitle: fixedSessionTitle(f) };
+    if (reason === 'event_ceiling' && ev.label) adj.fixedAdjust.label = ev.label;
+    // Een verlaagde rit is geen harde sessie meer; lang blijft hij wel.
+    adj.fixedRole = { hard: false, long: role.long };
+    return { session: adj };
+  }
+  session.fixedRole = role;
+  return { session };
+}
+
+function applyFixedSessions(weekPlan, fixedSessions, monday, todayISO, ctx = null) {
   const fixed = normalizeFixedSessions(fixedSessions);
   const out = { ...(weekPlan || {}) };
   for (let i = 0; i < 7; i++) {
@@ -2333,9 +2450,52 @@ function applyFixedSessions(weekPlan, fixedSessions, monday, todayISO) {
     for (const f of fixed) {
       if (f.day !== weekday) continue;
       if (kept.some(s => s && s.source === 'fixed' && s.fixedId === f.id)) continue;
-      kept.push(buildFixedSession(date, f));
+      const inst = fixedInstanceFor(date, f, ctx);
+      if (inst.session) kept.push(inst.session);
     }
     if (kept.length) out[date] = kept; else delete out[date];
+  }
+  return out;
+}
+
+// Puur. Meldingen voor de vaste sessies die deze week niet doorgaan (vanaf
+// vandaag): overgeslagen door de atleet of vervallen op een wedstrijddag.
+// De aanpassingen (fixed_adjusted) meldt solveWeek zelf uit session.fixedAdjust.
+function fixedSkipNotes(fixedSessions, monday, todayISO, ctx = null) {
+  const out = [];
+  const fixed = normalizeFixedSessions(fixedSessions);
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(dateToUTCms(monday) + i * 86400000).toISOString().split('T')[0];
+    if (date < todayISO) continue;
+    for (const f of fixed) {
+      if (f.day !== _isoWeekdayName(date)) continue;
+      const inst = fixedInstanceFor(date, f, ctx);
+      if (inst.skip === 'user') out.push({ kind: 'fixed_skipped', date, fixedId: f.id, title: fixedSessionTitle(f), detail: 'overgeslagen door de atleet' });
+      if (inst.skip === 'event') out.push({ kind: 'fixed_skipped_event', date, fixedId: f.id, title: fixedSessionTitle(f), label: inst.label, detail: 'wedstrijddag' });
+    }
+  }
+  return out;
+}
+
+// Puur. Vervangt de open instanties (niet uitgevoerd, niet gemist, vanaf
+// vandaag) van vaste sessies die al in het weekplan staan door de huidige
+// versie, en haalt overgeslagen instanties weg. Zet geen nieuwe instanties in
+// weken die nog niet gegenereerd zijn; gebruikt door Toepassen van de coach.
+function refreshFixedInstances(weekPlan, fixedSessions, todayISO, ctx = null) {
+  const byId = new Map(normalizeFixedSessions(fixedSessions).map(f => [f.id, f]));
+  const out = {};
+  for (const [date, day] of Object.entries(weekPlan || {})) {
+    if (!Array.isArray(day) || date < todayISO) { out[date] = day; continue; }
+    const next = [];
+    for (const s of day) {
+      const open = s && s.source === 'fixed' && s.completionScore === undefined && !s.missed;
+      if (!open) { next.push(s); continue; }
+      const f = byId.get(s.fixedId);
+      if (!f || f.day !== _isoWeekdayName(date)) continue;
+      const inst = fixedInstanceFor(date, f, ctx);
+      if (inst.session) next.push(inst.session);
+    }
+    if (next.length) out[date] = next;
   }
   return out;
 }
@@ -2401,6 +2561,7 @@ module.exports = {
   DEFAULT_SLOT_HOUR,
   STRENGTH_SPLIT_ORDER, STRENGTH_SESSION_MIN, RUN_WEEK_GROWTH_CAP,
   normalizeFixedSession, normalizeFixedSessions, buildFixedSession, applyFixedSessions,
+  fixedSessionRole, fixedInstanceFor, fixedSkipNotes, refreshFixedInstances,
   fixedSessionConflicts, describeFixedSessions, fixedSessionTitle,
   FIXED_DAYS, FIXED_MODALITIES, FIXED_SPLITS, FIXED_ZONES,
 };

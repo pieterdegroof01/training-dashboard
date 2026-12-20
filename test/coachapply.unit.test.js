@@ -180,3 +180,51 @@ test('availabilitySlots houdt modaliteiten en tijd en kapt van achteren af', () 
   assert.deepStrictEqual(availabilitySlots(cur, 150)[0].minutes, 90);
   assert.deepStrictEqual(availabilitySlots([], 45), [{ minutes: 45, modalities: ['cycling'], time_of_day: null }]);
 });
+
+// Vaste sessies v2: de coach mag een vaste sessie één week overslaan of voor
+// elke week wijzigen; de vaste sessie zelf (patterns) verandert, de planner zet
+// de instanties opnieuw, en Ongedaan maken zet beide terug.
+describe('vaste sessie via de coach', () => {
+  const patterns = [{ id: 'fx-sun', day: 'sunday', modality: 'cycling', zone: 'Z2', duration: 90 }];
+  const ctx = { ...ctxBase, patterns };
+
+  test('validateProposal: vaste acties alleen op een vaste sessie, gewone acties niet op een vaste', () => {
+    const wp = plan();
+    const { rejected } = validateProposal({ samenvatting: 's', wijzigingen: [
+      { actie: 'vaste_sessie_overslaan', datum: '2026-12-19', sessie: 0, reden: 'r' },
+      { actie: 'vaste_sessie_wijzigen', datum: '2026-12-20', sessie: 0, reden: 'r' },
+      { actie: 'vaste_sessie_wijzigen', datum: '2026-12-20', sessie: 0, zone: 'Z9', reden: 'r' },
+    ] }, { weekPlan: wp, todayISO: today });
+    assert.deepStrictEqual(rejected.map(r => r.index), [0, 1, 2]);
+    const p = propose(wp, [{ actie: 'vaste_sessie_wijzigen', datum: '2026-12-20', sessie: 0, zone: 'Z3', duur_min: 150, reden: 'clubrit is langer' }]);
+    assert.equal(p.wijzigingen[0].fixedId, 'fx-sun');
+    assert.equal(p.wijzigingen[0].naar, 'voortaan elke week Z3 · 150 min');
+  });
+
+  test('overslaan: instantie weg, skipDate in patterns, ongedaan maken zet alles terug', () => {
+    const wp = plan();
+    const p = propose(wp, [{ actie: 'vaste_sessie_overslaan', datum: '2026-12-20', sessie: 0, reden: 'weekend weg' }]);
+    const r = applyProposal(wp, p, ctx);
+    assert.ok(!r.conflicts);
+    assert.equal(r.weekPlan['2026-12-20'], undefined);
+    assert.deepStrictEqual(r.patterns[0].skipDates, ['2026-12-20']);
+    const rec = { voor: r.before, na: r.after, patterns_voor: r.patternsBefore, patterns_na: r.patterns };
+    const u = undoApplication(r.weekPlan, rec, { todayISO: today, patterns: r.patterns });
+    assert.deepStrictEqual(u.weekPlan, wp);
+    assert.equal(u.patterns[0].skipDates, undefined);
+    assert.ok(undoApplication(r.weekPlan, rec, { todayISO: today, patterns }).conflicts.length, 'patterns intussen veranderd');
+  });
+
+  test('wijzigen: vaste sessie voortaan anders, instantie opnieuw gebouwd; zonder vaste sessie een conflict', () => {
+    const wp = plan();
+    const p = propose(wp, [{ actie: 'vaste_sessie_wijzigen', datum: '2026-12-20', sessie: 0, zone: 'Z3', duur_min: 150, reden: 'r' }]);
+    const r = applyProposal(wp, p, ctx);
+    assert.equal(r.patterns[0].zone, 'Z3');
+    assert.equal(r.patterns[0].duration, 150);
+    const s = r.weekPlan['2026-12-20'][0];
+    assert.equal(s.source, 'fixed');
+    assert.equal(s.duration, 150);
+    assert.equal(s.blokken[0].zone, 'Z3');
+    assert.match(applyProposal(wp, p, { ...ctxBase, patterns: [] }).conflicts[0].reden, /bestaat niet meer/);
+  });
+});
