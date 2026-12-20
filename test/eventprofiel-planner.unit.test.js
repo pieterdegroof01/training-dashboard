@@ -56,10 +56,21 @@ describe('EP4 regressie: zonder event_profile', () => {
     // uitvoer bit-gelijk aan de vorige hash (07c9cc5e...); het veld staat op
     // alle 2712 fiets- en loopsessies en is gelijk aan session_type van het
     // voorschrift.
+    // Bewust bijgewerkt 2026-12-20 (WB2): solveWeek kiest het fietsformat uit
+    // de workoutbibliotheek en de sessie draagt het veld workout {id, naam,
+    // familie, niveau}. De eerste set is de switch één op één, dus zonder dat
+    // veld (en zonder library_no_fit-meldingen, die hier niet voorkomen) is
+    // de uitvoer bit-gelijk aan de vorige hash (5f74828a...).
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), '5f74828a19c322f5e80a040c293093c6109050b82b3c40b6ab97ab3da4659c90');
-    const withoutType = JSON.parse(JSON.stringify(out, (k, v) => (k === 'sessionType' ? undefined : v)));
+    assert.equal(sha(out), '79aa080afce1edb5023c47ed782e1a1dd36a6edcc9da25db2e78b297ad38808b');
+    const withoutWorkout = JSON.parse(JSON.stringify(out, (k, v) => (k === 'workout' ? undefined : v)));
+    for (const res of withoutWorkout) {
+      if (res.diagnostics) res.diagnostics.constraints = res.diagnostics.constraints.filter(c => c.kind !== 'library_no_fit');
+    }
+    assert.equal(sha(withoutWorkout), '5f74828a19c322f5e80a040c293093c6109050b82b3c40b6ab97ab3da4659c90');
+    const out0 = withoutWorkout;
+    const withoutType = JSON.parse(JSON.stringify(out0, (k, v) => (k === 'sessionType' ? undefined : v)));
     assert.equal(sha(withoutType), '07c9cc5ee8d9a2d00bf2fc9b46e6d82a8055890969303c351205b06a6d3610d8');
     for (const res of out) {
       for (const p of res.prescriptions || []) {

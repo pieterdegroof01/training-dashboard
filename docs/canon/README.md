@@ -137,8 +137,16 @@ is dan de hoogste werkzone, een bron of regel niet bestaat of vervallen is, `bew
 of `afleiding` geen bron heeft, of `bewijs` geen wetenschappelijke bron heeft.
 test/workoutbibliotheek.unit.test.js bewaakt daarnaast dat de sessietypes gelijk
 zijn aan de switchsleutels van de planner en dat elke fietsworkout dezelfde
-blokken bouwt als `buildSessionBlocks`. De eerste set is die switch één op één;
-de selectie op niveau volgt in WB2.
+blokken bouwt als `buildSessionBlocks`. De eerste set is die switch één op één.
+
+Sinds WB2 kiest `planner.selectWorkout` in `solveWeek` per fietssessie het format:
+filter op sessietype, fase en profiel, omgeving (standaard `buiten`), dan de familie
+van het blok (afgeleid uit wat binnen een blok vastligt), dan `min_plafond` tegen
+het dagplafond en de kortste formatduur tegen het slot; daarbinnen het niveau op of
+net onder het doelniveau (startniveau uit het engine-niveau van de week,
+`START_WORKOUT_LEVEL`) en de kleinste afwijking van de doel-TSS. Past niets, dan
+bouwt de switch de sessie en krijgt `diagnostics` een `library_no_fit` met reden.
+De gekozen workout staat op de sessie als `workout: {id, naam, familie, niveau}`.
 
 ## Generator en controles
 

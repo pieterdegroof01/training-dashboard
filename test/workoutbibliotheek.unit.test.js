@@ -1,8 +1,9 @@
 'use strict';
 // WB1 workoutbibliotheek (docs/canon/workouts/): toetsing in canonRegister.js en
-// pariteit met de huidige switch. Zolang de selectie (WB2) er niet is, moet elke
-// workout in fiets.json exact de blokken opleveren die buildSessionBlocks nu voor
-// zijn sessietype bouwt, over een raster van doel-TSS, slotduur en FTP.
+// pariteit met de switch: elke workout in fiets.json moet exact de blokken
+// opleveren die buildSessionBlocks voor zijn sessietype bouwt, over een raster
+// van doel-TSS, slotduur en FTP. Sinds WB2 is de switch de terugval van de
+// selectie; die selectie (selectWorkout) staat onderaan getest.
 const { test, describe } = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -90,5 +91,88 @@ describe('toetsing vangt fouten', () => {
   test('dubbel ID', () => {
     const r = { ...reg, workouts: [base, base].map(w => ({ ...w, _sport: 'fiets', _bestand: 'workouts/t.json' })) };
     assert.ok(validateRegister(r, { codeFiles: [] }).errors.some(e => /meer dan één keer/.test(e)));
+  });
+});
+
+describe('WB2: selectWorkout kiest het format', () => {
+  const { selectWorkout, workoutMinDuration, solveWeek, buildSession } = require('../planner');
+  const { deriveEventProfile, eventProfileForWeek } = require('../engine');
+  const { slot, mesoRow, planParams } = require('./helpers');
+  const zones = zoneWatts(250);
+  const ctx = o => ({ phase: 'build', profile: 'geen', level: 'intermediate', maxZone: 5, maxDur: 120, targetTSS: 80, zones, ...o });
+
+  test('elk buitengeschikt sessietype krijgt zijn format; binnenformats alleen binnen', () => {
+    for (const w of fiets) {
+      const buiten = selectWorkout('fiets', w.sessietype, ctx());
+      if (w.omgeving.includes('buiten')) assert.strictEqual(buiten.workout && buiten.workout.id, w.id);
+      else assert.deepStrictEqual(buiten, { workout: null, reason: 'omgeving' });
+      assert.strictEqual(selectWorkout('fiets', w.sessietype, ctx({ environment: 'binnen' })).workout.id, w.id);
+    }
+  });
+
+  test('dagplafond en slotduur sluiten een format uit', () => {
+    assert.strictEqual(selectWorkout('fiets', 'threshold', ctx({ maxZone: 3 })).reason, 'dagplafond');
+    const drempel = fiets.find(w => w.id === 'F-DRE-12');
+    assert.strictEqual(workoutMinDuration(drempel), 12 + 8 + 12 + 5);
+    assert.strictEqual(selectWorkout('fiets', 'threshold', ctx({ maxDur: 36 })).reason, 'slotduur');
+    assert.strictEqual(selectWorkout('fiets', 'threshold', ctx({ maxDur: 37 })).workout.id, 'F-DRE-12');
+    assert.strictEqual(selectWorkout('fiets', 'onbekend', ctx()).reason, 'geen format voor dit sessietype');
+  });
+
+  // Synthetische familie: drie drempelformats op niveau 3, 5 en 7, plus een
+  // tweede familie op niveau 5 die alleen binnen kan.
+  const fam = (id, niveau, familie = 'drempel_lang', extra = {}) => {
+    const w = JSON.parse(JSON.stringify(fiets.find(x => x.id === 'F-DRE-12')));
+    return { ...w, id, niveau, familie, ...extra };
+  };
+  const lib = [fam('A3', 3), fam('A5', 5), fam('A7', 7), fam('B5', 5, 'drempel_kort', { omgeving: ['binnen'] })];
+
+  test('niveau op of net onder het startniveau uit het engine-niveau', () => {
+    const pick = level => selectWorkout('fiets', 'threshold', ctx({ library: lib, level })).workout.id;
+    assert.strictEqual(pick('novice'), 'A3');
+    assert.strictEqual(pick('intermediate'), 'A5');
+    assert.strictEqual(pick('advanced'), 'A7');
+    assert.strictEqual(pick('elite'), 'A7');
+    assert.strictEqual(pick(undefined), 'A5');
+    // Alles boven het doelniveau: het laagste.
+    assert.strictEqual(selectWorkout('fiets', 'threshold', ctx({ library: [fam('A7', 7)], level: 'novice' })).workout.id, 'A7');
+  });
+
+  test('familie van het blok blijft gelijk; buiten wint de buitenfamilie', () => {
+    const binnen = selectWorkout('fiets', 'threshold', ctx({ library: lib, environment: 'binnen' })).workout;
+    assert.strictEqual(binnen.familie, 'drempel_kort');
+    for (const targetTSS of [40, 80, 140]) {
+      assert.strictEqual(selectWorkout('fiets', 'threshold', ctx({ library: lib, targetTSS })).workout.familie, 'drempel_lang');
+    }
+  });
+
+  test('fase- en profielfilter', () => {
+    const l = [fam('P', 5, 'drempel_lang', { fasen: ['peak'], profielen: ['threshold_steady'] })];
+    assert.strictEqual(selectWorkout('fiets', 'threshold', ctx({ library: l })).reason, 'fase of profiel');
+    assert.strictEqual(selectWorkout('fiets', 'threshold', ctx({ library: l, phase: 'peak', profile: 'threshold_steady' })).workout.id, 'P');
+  });
+
+  test('buildSession met workout: blokken gelijk aan de switch, workout op de sessie', () => {
+    const w = fiets.find(x => x.id === 'F-SS-15');
+    const a = buildSession('2026-07-14', 'sweetspot', 70, 90, 250, w);
+    const b = buildSession('2026-07-14', 'sweetspot', 70, 90, 250);
+    assert.deepStrictEqual(a.blokken, b.blokken);
+    assert.deepStrictEqual(a.workout, { id: 'F-SS-15', naam: 'Sweet spot 15 min', familie: 'sweetspot', niveau: 6 });
+    assert.strictEqual(b.workout, undefined);
+  });
+
+  test('solveWeek: binnenformat buiten valt terug op de switch met library_no_fit', () => {
+    const ep = eventProfileForWeek(deriveEventProfile({ sport: 'cycling', duration_min: 60, elevation_m: 0, effort_pattern: 'steady' }), 'peak', false, 'moderate');
+    const meso = mesoRow({ dominant_type: 'event', dominant_modality: 'cycling', strength_sessions: 0, running_minutes_cap: 0,
+      endurance_tss_target: 700, event_profile: ep, level: 'intermediate' });
+    const slots = ['2026-07-14', '2026-07-16', '2026-07-18', '2026-07-19'].map(date => slot({ date, minutes: 90 }));
+    const res = solveWeek(meso, slots, { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0 },
+      [], planParams(), Date.UTC(2026, 6, 13));
+    const bikes = Object.values(res.sessions).flat().filter(s => s.type === 'cycling');
+    const t3015 = bikes.find(s => s.sessionType === 'vo2max_30_15');
+    assert.ok(t3015, `geen 30/15 gepland: ${bikes.map(s => s.sessionType)}`);
+    assert.strictEqual(t3015.workout, undefined);
+    assert.ok(res.diagnostics.constraints.some(c => c.kind === 'library_no_fit' && c.date === t3015.date && /omgeving/.test(c.detail)));
+    for (const s of bikes.filter(x => x !== t3015)) assert.ok(s.workout, `${s.sessionType} zonder workout`);
   });
 });

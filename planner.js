@@ -336,8 +336,7 @@ function buildSessionBlocks(sessionType, targetTSS, maxDur, zones) {
 // (docs/canon/workouts/fiets.json, getoetst door canonRegister.js). Hergebruikt
 // de bouwers hierboven, zodat een workout die een switch-format één op één
 // beschrijft bit-gelijke blokken oplevert (test/workoutbibliotheek.unit.test.js).
-// Nog niet aangeroepen door solveWeek: de selectie volgt in WB2, daarna wordt de
-// switch de terugval.
+// Sinds WB2 kiest selectWorkout het format en is de switch de terugval.
 function buildBlocksFromWorkout(workout, targetTSS, maxDur, zones) {
   const s = workout.structuur;
   if (s.bouwer === 'herstel') {
@@ -385,6 +384,78 @@ function buildBlocksFromWorkout(workout, targetTSS, maxDur, zones) {
   if (s.slotsprint.tekst) sprint.structuur = s.slotsprint.tekst;
   blocks.splice(2, 0, sprint);
   return blocks;
+}
+
+// ─── WB2: formatkeuze uit de workoutbibliotheek ──────────────────────────────
+// Voorstel /mnt/project-files/voorstellen/trainingsbibliotheek.md, §4. Engine en
+// solveWeek bepalen zoals voorheen het sessietype, de doel-TSS en het slot; deze
+// laag kiest alleen welk format uit docs/canon/workouts/<sport>.json die sessie
+// invult. Deterministisch, geen AI. Past niets, dan bouwt de switch de sessie
+// zoals voorheen en meldt solveWeek library_no_fit met de reden.
+const WORKOUT_LIBRARY = Object.freeze({
+  fiets: require('./docs/canon/workouts/fiets.json').workouts.filter(w => w.status === 'actief'),
+});
+
+// Startniveau zolang er geen uitvoering is (progression_levels volgt in WB2a):
+// het engine-niveau van de week (mesocycle.level, CTL tegen LEVEL_CTL_BOUNDS)
+// vertaald naar workoutniveau 1-10. Coachingkeuze, geen bron.
+const START_WORKOUT_LEVEL = Object.freeze({ novice: 3, intermediate: 5, advanced: 7, elite: 8 });
+const DEFAULT_WORKOUT_LEVEL = START_WORKOUT_LEVEL.intermediate;
+// Besluit Pieter 2026-12-20: harde sessies standaard buiten; "ik doe het
+// binnen" per sessie komt in WB5.
+const DEFAULT_WORKOUT_ENVIRONMENT = 'buiten';
+
+// Kortste sessie die het format nog als zichzelf bouwt (schaal.min herhalingen
+// of de minimale werkduur). Een korter slot past niet.
+function workoutMinDuration(w) {
+  const s = w.structuur;
+  if (s.bouwer === 'herstel') return s.werk.min_duur_min;
+  if (s.bouwer === 'duur' || s.bouwer === 'lange_tempo') return s.warmup.duur_min + s.werk.min_duur_min;
+  const reps = (w.schaal && w.schaal.min) || 1;
+  return s.warmup.duur_min + s.cooldown.duur_min + reps * (s.werk.duur_min + s.herstel.duur_min)
+    + (s.slotsprint ? s.slotsprint.duur_min : 0);
+}
+
+const inList = (val, list) => list === 'alle' || (Array.isArray(list) && list.includes(val));
+
+// ctx: { phase, profile, maxZone, maxDur, targetTSS, zones, level, environment,
+// library? (alleen tests) }. Geeft { workout } of { workout: null, reason }.
+function selectWorkout(sport, sessionType, ctx) {
+  let cands = (ctx.library || WORKOUT_LIBRARY[sport] || []).filter(w => w.sessietype === sessionType);
+  if (!cands.length) return { workout: null, reason: 'geen format voor dit sessietype' };
+  const steps = [
+    ['fase of profiel', w => inList(ctx.phase, w.fasen) && inList(ctx.profile || 'geen', w.profielen)],
+    ['omgeving', w => w.omgeving.includes(ctx.environment || DEFAULT_WORKOUT_ENVIRONMENT)],
+  ];
+  for (const [reason, keep] of steps) {
+    cands = cands.filter(keep);
+    if (!cands.length) return { workout: null, reason };
+  }
+  const target = START_WORKOUT_LEVEL[ctx.level] || DEFAULT_WORKOUT_LEVEL;
+  // Op of net onder het doelniveau; ligt alles erboven, dan het laagste.
+  const nearLevel = list => {
+    const below = list.filter(w => w.niveau <= target);
+    const lvl = below.length ? Math.max(...below.map(w => w.niveau)) : Math.min(...list.map(w => w.niveau));
+    return list.filter(w => w.niveau === lvl);
+  };
+  // Familie van het blok: volgt alleen uit wat binnen een blok vastligt
+  // (sessietype, fase, profiel, omgeving, niveau), niet uit slot of doel-TSS,
+  // zodat dezelfde familie de hele blok terugkomt.
+  const family = nearLevel(cands).map(w => w.familie).sort()[0];
+  for (const [reason, keep] of [
+    ['dagplafond', w => w.min_plafond <= ctx.maxZone],
+    ['slotduur', w => workoutMinDuration(w) <= ctx.maxDur],
+  ]) {
+    cands = cands.filter(keep);
+    if (!cands.length) return { workout: null, reason };
+  }
+  const inFamily = cands.filter(w => w.familie === family);
+  const pool = nearLevel(inFamily.length ? inFamily : cands);
+  const dev = w => Math.abs(calcSessionTSS(buildBlocksFromWorkout(w, ctx.targetTSS, ctx.maxDur, ctx.zones)) - ctx.targetTSS);
+  const workout = pool
+    .map(w => ({ w, d: dev(w) }))
+    .sort((a, b) => a.d - b.d || a.w.id.localeCompare(b.w.id))[0].w;
+  return { workout };
 }
 
 // ─── Loopblok-bouwers ────────────────────────────────────────────────────────
@@ -549,9 +620,12 @@ function runSessionTitle(sessionType, blokken) {
   }
 }
 
-function buildSession(date, sessionType, targetTSS, maxDur, ftp) {
+// workout (WB2): format uit selectWorkout; zonder workout bouwt de switch.
+function buildSession(date, sessionType, targetTSS, maxDur, ftp, workout = null) {
   const zones = zoneWatts(ftp);
-  const rawBlokken = buildSessionBlocks(sessionType, targetTSS, maxDur, zones);
+  const rawBlokken = workout
+    ? buildBlocksFromWorkout(workout, targetTSS, maxDur, zones)
+    : buildSessionBlocks(sessionType, targetTSS, maxDur, zones);
 
   // _tssZone bewaren: onderscheidt sweetspot (SS) van threshold (Z4) voor zone-classificatie
   const blokken = rawBlokken.map(b => {
@@ -572,6 +646,7 @@ function buildSession(date, sessionType, targetTSS, maxDur, ftp) {
     targetTSS: targetTSSCalc,
     duration,
     blokken,
+    ...(workout ? { workout: { id: workout.id, naam: workout.naam, familie: workout.familie, niveau: workout.niveau } } : {}),
   };
 }
 
@@ -1990,7 +2065,12 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     const tTSS = b2b && d === b2b
       ? Math.max(15, Math.min(dayTargetTSS[d.date], restTSS - assignedTSSSum))
       : dayTargetTSS[d.date] || 30;
-    const session = buildSession(d.date, sType, tTSS, d.maxDuration, state.ftp);
+    const pick = selectWorkout('fiets', sType, {
+      phase: mesocycle.phase, profile: epBike ? epBike.key : 'geen', level: mesocycle.level,
+      maxZone: d.maxZone, maxDur: d.maxDuration, targetTSS: tTSS, zones: zoneWatts(state.ftp),
+    });
+    if (!pick.workout) diagnostics.constraints.push({ kind: 'library_no_fit', date: d.date, detail: `${sType}: ${pick.reason}` });
+    const session = buildSession(d.date, sType, tTSS, d.maxDuration, state.ftp, pick.workout);
     let rationale = cyclingRationale(sType, mesocycle);
     if (d.date === climbDate && applyClimbBlocks(session, sType, climb.cadence_rpm)) {
       rationale += `, klimblokken op ${climb.cadence_rpm.join('-')} rpm`;
@@ -2308,7 +2388,7 @@ module.exports = {
   dateToUTCms, daysBetweenUTC, getMondayOf, computePlanWindow,
   goalsToGoalSet, resolveGoalPriority, buildMacrocycle, goalModalityOf, EVENT_DAY_TSS_RESERVE,
   buildRunSession, runPaceZones, runBlockTSS, buildRunSessionBlocks,
-  buildSessionBlocks, buildBlocksFromWorkout,
+  buildSessionBlocks, buildBlocksFromWorkout, selectWorkout, workoutMinDuration,
   calcRunBlockTSS, calcRunSessionTSS, recomputeSessionLoad,
   buildSession,
   modalityInterferenceWeight, clampInterferenceParams,
