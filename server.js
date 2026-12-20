@@ -1002,9 +1002,12 @@ app.get('/api/strava/activities', async (req, res) => {
     const user = await getDefaultUser();
     const userId = user.id;
 
-    // Faalt de Strava-call, dan vallen we terug op wat al in de DB staat.
-    try { await syncStravaIncremental(userId); }
-    catch (e) { console.warn('Strava incrementele sync mislukt, val terug op DB:', e.message); }
+    // ?sync=0: alleen de DB lezen (paginalading, LT4); de sync loopt dan op de achtergrond
+    // via POST /api/bronnen/sync. Faalt de Strava-call, dan vallen we terug op wat al in de DB staat.
+    if (req.query.sync !== '0') {
+      try { await syncStravaIncremental(userId); }
+      catch (e) { console.warn('Strava incrementele sync mislukt, val terug op DB:', e.message); }
+    }
 
     // Volledige set uit de DB; het tijdvenster (21d/90d/alles) wordt client-side gekozen en
     // symmetrisch over Strava en Hevy toegepast. Streams gaan niet mee: de feed gebruikt ze niet
@@ -2594,6 +2597,13 @@ app.get('/api/hevy/workouts', async (req, res) => {
     const userId = user.id;
     if (!process.env.HEVY_API_KEY) {
       return res.json(await withStrengthRows(userId, await getHevyWorkouts(userId)));
+    }
+    // ?sync=0: alleen de DB lezen (paginalading, LT4); de sync loopt op de achtergrond
+    // via POST /api/bronnen/sync. Zelfde volgorde als na een sync: nieuwste eerst.
+    if (req.query.sync === '0') {
+      const stored = await getHevyWorkouts(userId);
+      stored.sort((a, b) => b.start_time.localeCompare(a.start_time));
+      return res.json(await withStrengthRows(userId, stored));
     }
 
     await syncHevy(userId);

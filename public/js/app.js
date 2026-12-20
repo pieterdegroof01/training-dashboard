@@ -51,6 +51,47 @@ async function syncAll() {
   }
 }
 
+// Paginalading (LT4): alles uit de database en parallel, Strava- en Hevy-sync
+// daarna op de achtergrond; bij nieuwe data ververst de pagina zich
+// (public/js/load-order.js). De Sync-knop blijft syncAll: eerst ophalen, dan rekenen.
+async function loadPage() {
+  const { loaded } = PFLoadOrder.loadThenSync({
+    loaders: [loadAthlete, loadUserData, loadHistSummary, loadLiterature, loadAvailabilitySlots,
+      () => loadHevy({ sync: false }), () => loadRecentActs({ sync: false }), loadFullState, loadBronnen],
+    sync: syncSourcesInBackground,
+    onNew: refreshAfterSync,
+  });
+  await loaded;
+  renderGreeting();
+  renderWeekGrid();
+  renderActivitiesTab();
+}
+
+// Haalt nieuwe Strava- en Hevy-data op zonder de pagina te blokkeren. De Sync-knop
+// draait mee zolang dit loopt. Geeft het aantal nieuwe items terug.
+async function syncSourcesInBackground() {
+  const btns = document.querySelectorAll('[onclick="syncAll()"]');
+  btns.forEach(b => { b.classList.add('is-syncing'); b.setAttribute('aria-busy', 'true'); b.disabled = true; });
+  try {
+    const r = await api('/api/bronnen/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    S.bronnen = { bronnen: r.bronnen, gebeurtenissen: r.gebeurtenissen, berekendOp: r.berekendOp };
+    renderBronnen();
+    renderVdBron();
+    return Object.values(r.resultaat || {}).reduce((n, v) => n + (v.ok ? (v.nieuw || 0) : 0), 0);
+  } finally {
+    btns.forEach(b => { b.classList.remove('is-syncing'); b.removeAttribute('aria-busy'); b.disabled = false; });
+  }
+}
+
+// Na een achtergrondsync met nieuwe data: feed, Hevy, engine-staat en historie opnieuw
+// uit de database (de servercache is door de schrijfactie al ongeldig).
+async function refreshAfterSync() {
+  await Promise.allSettled([loadRecentActs({ sync: false }), loadHevy({ sync: false }), loadFullState(), loadHistSummary()]);
+  renderGreeting();
+  renderWeekGrid();
+  renderActivitiesTab();
+}
+
 async function loadAthlete() {
   try {
     const a = await api('/api/strava/athlete');
@@ -69,9 +110,9 @@ async function loadAthlete() {
   }
 }
 
-async function loadRecentActs() {
+async function loadRecentActs({ sync = true } = {}) {
   try {
-    S.recentActs = await api('/api/strava/activities');
+    S.recentActs = await api('/api/strava/activities' + (sync ? '' : '?sync=0'));
     renderRecentActs();
   } catch(e) {
     const el = document.getElementById('recentActs');
@@ -79,9 +120,9 @@ async function loadRecentActs() {
   }
 }
 
-async function loadHevy() {
+async function loadHevy({ sync = true } = {}) {
   try {
-    S.hevyWorkouts = await api('/api/hevy/workouts');
+    S.hevyWorkouts = await api('/api/hevy/workouts' + (sync ? '' : '?sync=0'));
   } catch {
     const el = document.getElementById('hevyList'); if (el) el.innerHTML = '<div class="alert alert-info">Hevy niet verbonden</div>';
     return;
@@ -7906,7 +7947,7 @@ if (_activityPageMatch) {
     const _q = PFQuote.take();
     if (_q) _coChat.quote = { text: String(_q.text).slice(0, 1500), source: String(_q.source || 'PeakForm').slice(0, 60) };
   }
-  pfRunSplash(syncAll());
+  pfRunSplash(loadPage());
   showTabFromUrl(tabFromPath(location.pathname) || 'overview');
   if (location.hash === '#bronnen' && currentTab === 'instellingen') openBronnen();
 }

@@ -244,7 +244,7 @@ test('server.js: GET /api/bronnen en POST /api/bronnen/sync bestaan en gebruiken
 
 test('server.js: Strava- en Hevy-ophaling gedeeld door paginalading en Nu synchroniseren, Hevy pageSize 10', () => {
   assert.match(SERVER_JS, /app\.get\('\/api\/strava\/activities'[\s\S]{0,400}await syncStravaIncremental\(userId\)/);
-  assert.match(SERVER_JS, /app\.get\('\/api\/hevy\/workouts'[\s\S]{0,400}await syncHevy\(userId\)/);
+  assert.match(SERVER_JS, /app\.get\('\/api\/hevy\/workouts'[\s\S]{0,900}await syncHevy\(userId\)/);
   const hevy = SERVER_JS.slice(SERVER_JS.indexOf('async function syncHevy'), SERVER_JS.indexOf("app.get('/api/hevy/workout/:hevyId/muscles'"));
   assert.match(hevy, /pageSize: 10/);
   assert.doesNotMatch(hevy, /pageSize: (?!10\b)\d+/);
@@ -284,4 +284,57 @@ test('app.js: loadRecentActs (Strava-sync) en loadHevy lopen vóór loadFullStat
   assert.match(call, /first: \[[^\]]*loadRecentActs[^\]]*\]/);
   assert.doesNotMatch(call.match(/others: \[[^\]]*\]/)[0], /loadRecentActs|loadHevy/);
   assert.match(call, /state: loadFullState/);
+});
+
+// ── Paginalading LT4: eerst uit de database, sync op de achtergrond ────────
+
+const { loadThenSync } = require('../public/js/load-order.js');
+
+test('loadThenSync: pagina staat er zonder op de sync te wachten; sync start daarna', async () => {
+  const log = [];
+  let syncKlaar;
+  const { loaded, synced } = loadThenSync({
+    loaders: [async () => { await tick(5); log.push('db:a'); }, async () => { await tick(10); log.push('db:staat'); }],
+    sync: () => { log.push('sync:start'); return new Promise(r => { syncKlaar = r; }); },
+    onNew: async () => { log.push('ververs'); },
+  });
+  let syncDone = false;
+  synced.then(() => { syncDone = true; });
+  await loaded; // lost op terwijl de sync nog loopt
+  await tick(1);
+  assert.deepStrictEqual(log, ['db:a', 'db:staat', 'sync:start'], 'sync start pas na de database-laders');
+  assert.strictEqual(syncDone, false, 'lading wachtte niet op de sync');
+  syncKlaar(2);
+  assert.strictEqual(await synced, 2);
+  assert.deepStrictEqual(log.slice(3), ['ververs']);
+});
+
+test('loadThenSync: niets nieuw -> geen verversing; sync faalt -> pagina blijft staan', async () => {
+  let ververst = 0;
+  const a = loadThenSync({ loaders: [async () => {}], sync: async () => 0, onNew: () => { ververst++; } });
+  assert.strictEqual(await a.synced, 0);
+  const b = loadThenSync({ loaders: [async () => { throw new Error('db weg'); }], sync: async () => { throw new Error('Strava weg'); }, onNew: () => { ververst++; } });
+  assert.strictEqual(await b.synced, 0);
+  assert.strictEqual(ververst, 0);
+});
+
+test('app.js: paginalading leest bronnen met ?sync=0 parallel aan de staat en synct op de achtergrond', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+  const page = src.match(/async function loadPage\(\) \{[\s\S]*?\n\}/)[0];
+  assert.match(page, /loadThenSync\(/);
+  assert.match(page, /loadHevy\(\{ sync: false \}\)/);
+  assert.match(page, /loadRecentActs\(\{ sync: false \}\)/);
+  assert.match(page, /loadFullState/);
+  assert.match(page, /sync: syncSourcesInBackground/);
+  assert.match(src, /pfRunSplash\(loadPage\(\)\)/);
+  const bg = src.match(/async function syncSourcesInBackground\(\) \{[\s\S]*?\n\}/)[0];
+  assert.match(bg, /\/api\/bronnen\/sync/);
+});
+
+test('server: GET Strava-activiteiten en Hevy-workouts slaan de externe sync over bij ?sync=0', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const strava = src.match(/app\.get\('\/api\/strava\/activities'[\s\S]*?\n\}\);/)[0];
+  assert.match(strava, /if \(req\.query\.sync !== '0'\) \{\s*try \{ await syncStravaIncremental/);
+  const hevy = src.match(/app\.get\('\/api\/hevy\/workouts'[\s\S]*?\n\}\);/)[0];
+  assert.ok(hevy.indexOf("req.query.sync === '0'") < hevy.indexOf('await syncHevy('));
 });

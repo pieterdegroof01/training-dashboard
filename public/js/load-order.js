@@ -1,12 +1,18 @@
-// Laadvolgorde bij paginalading (B1, B2). Hevy-workouts worden opgehaald door
-// GET /api/hevy/workouts en nieuwe Strava-activiteiten door
-// GET /api/strava/activities (incrementele sync); de engine-staat
-// (GET /api/state/full) leest de database. Liepen die parallel, dan telde een
-// net binnengekomen workout of rit pas bij de volgende lading mee. Daarom:
-// eerst de bronnen ophalen (onderling parallel), daarna pas de staat rekenen.
-// De overige laders lopen parallel. Faalt een bron, dan wordt de staat toch
-// gerekend (op wat al in de database staat). Eén bron: de browser leest
-// window.PFLoadOrder, de tests require() dit bestand.
+// Laadvolgorde.
+//
+// Paginalading (LT4, besluit Pieter 2026-12-20): loadThenSync. Alle laders lezen
+// alleen de database (GET /api/strava/activities?sync=0, /api/hevy/workouts?sync=0)
+// en lopen parallel met de engine-staat; de pagina staat er zodra die klaar zijn.
+// Daarna haalt sync() op de achtergrond nieuwe Strava- en Hevy-data op
+// (POST /api/bronnen/sync). Kwam er iets nieuws binnen, dan ververst onNew() de
+// pagina; een nieuwe rit verschijnt dus een paar seconden later. Dit vervangt de
+// B1/B2-keuze "eerst ophalen, dan rekenen" voor de paginalading.
+//
+// Sync-knop: loadSources. Eerst de bronnen ophalen (onderling parallel), daarna pas
+// de staat rekenen, zodat wat je net binnenhaalt meteen meetelt (B1, B2). Faalt een
+// bron, dan wordt de staat toch gerekend (op wat al in de database staat).
+//
+// Eén bron: de browser leest window.PFLoadOrder, de tests require() dit bestand.
 (function (root) {
   'use strict';
 
@@ -19,7 +25,23 @@
     return Promise.allSettled([...others.map(fn => Promise.resolve().then(() => fn())), sourcesThenState]);
   }
 
-  const api = { loadSources };
+  // loaders: parallel, alleen database. sync: achtergrondophaling, geeft het aantal
+  // nieuwe items terug. onNew(n): ververst de pagina als n > 0. Een fout in sync of
+  // onNew breekt de pagina niet. Geeft { loaded, synced }: loaded is klaar zodra de
+  // pagina er staat, synced zodra de achtergrondsync (en eventuele verversing) klaar is.
+  function loadThenSync({ loaders = [], sync = null, onNew = null }) {
+    const loaded = Promise.allSettled(loaders.map(fn => Promise.resolve().then(() => fn())));
+    const synced = loaded.then(async () => {
+      if (!sync) return 0;
+      let nieuw = 0;
+      try { nieuw = Number(await sync()) || 0; } catch { return 0; }
+      if (nieuw > 0 && onNew) { try { await onNew(nieuw); } catch { /* pagina blijft staan */ } }
+      return nieuw;
+    });
+    return { loaded, synced };
+  }
+
+  const api = { loadSources, loadThenSync };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.PFLoadOrder = api;
 })(typeof window !== 'undefined' ? window : this);
