@@ -45,3 +45,9 @@
   font-weight: 800;
   font-family: var(--font-body);
 }
+
+/* Telefoonglas (G13): zonekleur als kleine tekst op dichte --surface, zoals de
+   compliancechips in G3; op de lichtste plek achter het glas zakte die onder AA */
+@media (max-width: 768px) {
+  .zoneTag { background: var(--surface); padding: 1px 5px; border-radius: var(--radius-chip); }
+}

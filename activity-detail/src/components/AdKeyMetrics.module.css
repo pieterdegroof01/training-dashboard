@@ -130,8 +130,12 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .grid { background: var(--glass-bg-solid); }
 }
-@media (max-width: 768px) {
-  .grid { background: var(--glass-bg-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (max-width: 768px) {
+    .grid { background: var(--glass-bg-phone); -webkit-backdrop-filter: var(--glass-blur-phone); backdrop-filter: var(--glass-blur-phone); }
+    /* geen glas op glas: de cellen lenen het glas van de kaart */
+    .grid :global(.pf-kpi) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
 }
 @media (prefers-reduced-transparency: reduce) {
   .grid { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
