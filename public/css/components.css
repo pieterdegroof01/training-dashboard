@@ -6,7 +6,7 @@
    Kaarten zijn glas boven de bergscène (body.pf-scene). Eén materiaal voor
    .pf-glass, .pf-card, .pf-tile en .pf-kpi; de ankerkaart (--ink) is zwaarder
    glas. Zonder backdrop-filter en bij verminderde transparantie wordt het glas
-   (bijna) dicht; op de telefoon blijft het glas met kleinere blur (G12). Nooit glas op glas:
+   (bijna) dicht; op de telefoon blijft het glas met kleinere blur (G13). Nooit glas op glas:
    binnen een kaart gebruik je .pf-inset (een tint, geen materiaal). */
 .pf-glass,
 .pf-card,
@@ -404,7 +404,7 @@ body.pf-scene::before {
 .pf-ct-dot { stroke: var(--surface); stroke-width: 2; }
 @media (prefers-reduced-motion: reduce) { .pf-ctip, .pf-ctip.is-open { transition: none; } }
 
-/* ═══ Glas-terugval (G1) en telefoonglas (G12) ═══
+/* ═══ Glas-terugval (G1) en telefoonglas (G13) ═══
    Zonder backdrop-filter bijna dicht glas. Op de telefoon echt glas met een
    kleinere blur en een sterkere tint (contrast op AA getoetst op de lichtste
    plek van de geblurde scène); glas in glas krijgt daar geen eigen blur.

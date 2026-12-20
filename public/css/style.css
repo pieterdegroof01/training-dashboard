@@ -19,6 +19,14 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 .pf-athlete { display: flex; flex-direction: column; padding-left: 12px; margin-left: 4px; border-left: 1px solid var(--border); }
 .pf-icon-btn { background: transparent; border: 1px solid var(--border2); color: var(--text); cursor: pointer; width: 34px; height: 34px; border-radius: 9px; font-size: 15px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s; }
 .pf-icon-btn:hover { border-color: var(--subtle); background: var(--surface2); }
+/* Sync-knop: zelfde hoogte en rand als de icoonknoppen, vaste breedte; laden = draaiend icoon, geen andere tekst */
+.pf-sync-btn { width: 76px; gap: 6px; padding: 0; font-family: 'Inter', sans-serif; font-size: 12.5px; font-weight: 600; }
+.pf-sync-btn:disabled { cursor: progress; }
+.pf-sync-btn.is-syncing .pf-sync-label { color: var(--muted); }
+.pf-sync-btn.is-syncing .pf-sync-ico { animation: spin 0.9s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .pf-sync-btn.is-syncing .pf-sync-ico { animation: none; opacity: 0.5; }
+}
 @media (max-width: 600px) {
   .pf-athlete { display: none; }
   .pf-wordmark { font-size: 18px; }
@@ -275,7 +283,7 @@ body { overflow-x: clip; }
   .bn-item.active .bn-ico { stroke-width: 2.2; }
   .bn-lbl { font-size: 9px; font-weight: 700; font-family: 'Inter', sans-serif; }
 }
-/* Onderbalk als echt glas (G12), dicht bij verminderde transparantie of meer contrast */
+/* Onderbalk als echt glas (G13), dicht bij verminderde transparantie of meer contrast */
 @media (max-width: 768px) and (prefers-reduced-transparency: reduce), (max-width: 768px) and (prefers-contrast: more) {
   .bottom-nav { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
@@ -1891,7 +1899,7 @@ a.ac-row:hover { background: var(--glass-inset); }
   .st-k .vd-k { flex-wrap: wrap; gap: 0 6px; }
 }
 
-/* ═══ Telefoonglas (G12) ═══
+/* ═══ Telefoonglas (G13) ═══
    Op de telefoon is het glas nu echt glas (components.css). Op de lichtste plek
    van de donkere scène (de sneeuwtop achter een kaart) zakten twee teksten in een
    glasinset onder AA; daar de lichtere tint uit hetzelfde palet. */

@@ -1,5 +1,5 @@
 'use strict';
-// G12: op de telefoon is het glas echt glas (kleinere blur, sterkere tint),
+// G13: op de telefoon is het glas echt glas (kleinere blur, sterkere tint),
 // met terugval zonder backdrop-filter en bij verminderde transparantie.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

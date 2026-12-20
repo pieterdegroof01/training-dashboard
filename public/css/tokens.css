@@ -171,7 +171,7 @@
   /* Glas: vorm en materiaal, gelijk in beide thema's */
   --radius-glass: 24px;
   --glass-blur: blur(22px) saturate(140%);
-  /* Telefoon (G12): kleinere straal houdt scrollen soepel op iPhone Safari,
+  /* Telefoon (G13): kleinere straal houdt scrollen soepel op iPhone Safari,
      de sterkere tint (--glass-bg-phone) houdt tekst op AA */
   --glass-blur-phone: blur(12px) saturate(140%);
   --chrome-blur: blur(20px) saturate(140%);
