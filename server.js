@@ -12,7 +12,7 @@ const crypto = require('crypto');
 const engine = require('./engine');
 const foodLog = require('./foodLog');
 const kookboek = require('./kookboek');
-const { activityLoads, strengthRows } = require('./activityFeed');
+const { activityLoads, strengthRows, feedRows } = require('./activityFeed');
 const { READINESS_LIGHTER_BELOW } = require('./canonConstants.generated');
 const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zoneWatts } = require('./planner');
 const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
@@ -1119,16 +1119,18 @@ app.get('/api/strava/activities', async (req, res) => {
     }
 
     // Volledige set uit de DB; het tijdvenster (21d/90d/alles) wordt client-side gekozen en
-    // symmetrisch over Strava en Hevy toegepast. Streams gaan niet mee: de feed gebruikt ze niet
-    // en het houdt de payload klein. De detailpagina laadt streams apart via /api/activity/:id/detail.
+    // symmetrisch over Strava en Hevy toegepast. Streams, MMP en ruwe Strava-details gaan niet mee:
+    // de feed gebruikt ze niet en het houdt de payload klein. De detailpagina laadt streams apart via /api/activity/:id/detail.
     // Belasting per activiteit (etl + tssSource) voor de feed, dezelfde rekenweg als de PMC.
     res.json(await engineMemo('activityFeed', user, '', async () => {
       const light = await getActivitiesLite(userId);
       const loads = activityLoads(light, user.settings || {});
-      return light.map(a => {
+      // Alleen de velden die de frontend leest (feedRows); MMP en ruwe Strava-details blijven
+      // server-side, de route gaat alleen mee voor de nieuwste activiteiten.
+      return feedRows(light.map(a => {
         const l = loads.get(a.id);
         return l ? { ...a, etl: l.etl, tssSource: l.tssSource } : a;
-      });
+      }));
     }));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -4716,7 +4718,7 @@ async function buildVandaagCoachContext(user, { acts, hevyWkts, weekPlan, settin
 // entry de nieuwe stempel en is de volgende lading weer direct.
 const VANDAAG_AI_TTL_MS = 6 * 3600e3;
 const AI_STAMP_BOOT = Date.now().toString(36);
-async function vandaagInputStamp(user, todayStr) {
+async function aiInputStamp(user, todayStr) {
   try {
     const fp = await getInputFingerprint(user.id);
     if (!fp) return null;
@@ -4725,23 +4727,23 @@ async function vandaagInputStamp(user, todayStr) {
       .digest('hex');
     return [AI_STAMP_BOOT, todayStr, userPart, fp].join(':');
   } catch (e) {
-    console.warn('vandaagInputStamp:', e.message);
+    console.warn('aiInputStamp:', e.message);
     return null;
   }
 }
 
-async function saveVandaagStamp(cacheTag, stamp) {
+async function saveAiStamp(cacheKey, cacheTag, stamp) {
   const fresh = await getDefaultUser();
-  const entry = fresh.ai_insights?.vandaag_ai;
+  const entry = fresh.ai_insights?.[cacheKey];
   if (!entry || entry.tag !== cacheTag || entry.stamp === stamp) return;
-  await saveUserFields(fresh.id, { ai_insights: { ...(fresh.ai_insights || {}), vandaag_ai: { ...entry, stamp } } });
+  await saveUserFields(fresh.id, { ai_insights: { ...(fresh.ai_insights || {}), [cacheKey]: { ...entry, stamp } } });
 }
 
 async function vandaagCoachCard(req, res) {
   const force = req.body?.force === true;
   const user = await getDefaultUser();
   const todayStr = new Date().toISOString().split('T')[0];
-  const stamp = await vandaagInputStamp(user, todayStr);
+  const stamp = await aiInputStamp(user, todayStr);
   const hit = user.ai_insights?.vandaag_ai;
   if (!force && aiBlock.stampHit(hit, stamp, VANDAAG_AI_TTL_MS)) {
     return res.json({ verdict: hit.verdict || null, sections: hit.sections, text: hit.text, cached: true, cachedAt: hit.ts });
@@ -4759,7 +4761,7 @@ async function vandaagCoachCard(req, res) {
   const cacheTag = todayStr + ':' + simpleHash(JSON.stringify(context));
   const fresh = hit?.ts && Date.now() - hit.ts < VANDAAG_AI_TTL_MS && hit.sections && hit.tag === cacheTag;
   if (!force && fresh) {
-    if (stamp) await saveVandaagStamp(cacheTag, stamp).catch(e => console.warn('saveVandaagStamp:', e.message));
+    if (stamp) await saveAiStamp('vandaag_ai', cacheTag, stamp).catch(e => console.warn('saveAiStamp:', e.message));
     return res.json({ verdict: hit.verdict || null, sections: hit.sections, text: hit.text, cached: true, cachedAt: hit.ts });
   }
   if (!process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY.includes('jouw')) {
@@ -4809,9 +4811,17 @@ function buildActiviteitenCoachContext({ acts, hevyWkts, weekPlan, settings, ful
   };
 }
 
+// Stempelcache (laadtijd maatregel 2) zoals Vandaag; ttl ongewijzigd.
+const ACTIVITEITEN_AI_TTL_MS = 24 * 3600e3;
 async function activiteitenCoachCard(req, res) {
   const force = req.body?.force === true;
   const user = await getDefaultUser();
+  const todayStr = new Date().toISOString().split('T')[0];
+  const stamp = await aiInputStamp(user, todayStr);
+  const hit = user.ai_insights?.activiteiten;
+  if (!force && aiBlock.stampHit(hit, stamp, ACTIVITEITEN_AI_TTL_MS)) {
+    return res.json({ verdict: hit.verdict || null, sections: hit.sections, text: hit.text, cached: true, cachedAt: hit.ts });
+  }
   const [nutrition, weight, hevyWkts, acts, inputs] = await Promise.all([
     getNutrition(user.id), getWeightMap(user.id), getHevyWorkouts(user.id), getActivitiesLite(user.id),
     planInputs(user).catch(e => { console.warn('planInputs:', e.message); return {}; }),
@@ -4821,18 +4831,17 @@ async function activiteitenCoachCard(req, res) {
   const settings = user.settings || {};
   const fullState = engine.computeFullState(acts, hevyWkts, weight, nutrition, weekPlan, settings,
     { goals: user.goals || {}, patterns: user.patterns || [], ...inputs });
-  const todayStr = new Date().toISOString().split('T')[0];
   const context = buildActiviteitenCoachContext({ acts, hevyWkts, weekPlan, settings, fullState, todayStr });
   const cacheTag = simpleHash(JSON.stringify(context));
-  const hit = user.ai_insights?.activiteiten;
-  if (!force && hit?.sections && hit.tag === cacheTag && hit.ts && Date.now() - hit.ts < 24 * 3600e3) {
+  if (!force && hit?.sections && hit.tag === cacheTag && hit.ts && Date.now() - hit.ts < ACTIVITEITEN_AI_TTL_MS) {
+    if (stamp) await saveAiStamp('activiteiten', cacheTag, stamp).catch(e => console.warn('saveAiStamp:', e.message));
     return res.json({ verdict: hit.verdict || null, sections: hit.sections, text: hit.text, cached: true, cachedAt: hit.ts });
   }
   if (!process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY.includes('jouw')) {
     return res.json({ text: 'ANTHROPIC_API_KEY niet ingesteld in .env.', cached: false, empty: true });
   }
   const out = await runUserAiBlock({
-    cacheKey: 'activiteiten', cacheTag, ttlMs: 24 * 3600e3, context, force: true,
+    cacheKey: 'activiteiten', cacheTag, cacheStamp: stamp, ttlMs: ACTIVITEITEN_AI_TTL_MS, context, force: true,
     role: 'Je bent de persoonlijke coach van een time-crunched atleet die fietst, krachttraint en hardloopt. Je schrijft de coachkaart boven het activiteitenlogboek, naast tegels met de cijfers van de laatste zeven dagen en een grafiek met het volume per week. Je duidt het trainingspatroon van de laatste weken; het plan van de planner is leidend en je verzint geen sessies.',
     shownText: ACTIVITEITEN_SHOWN_TEXT,
     instructions: {
@@ -4900,9 +4909,16 @@ function buildVoortgangCoachContext({ acts, hevyWkts, weight, settings, fullStat
   };
 }
 
+const VOORTGANG_AI_TTL_MS = 24 * 3600e3;
 async function voortgangCoachCard(req, res) {
   const force = req.body?.force === true;
   const user = await getDefaultUser();
+  const todayStr = new Date().toISOString().split('T')[0];
+  const stamp = await aiInputStamp(user, todayStr);
+  const hit = user.ai_insights?.voortgang_ai;
+  if (!force && aiBlock.stampHit(hit, stamp, VOORTGANG_AI_TTL_MS)) {
+    return res.json({ verdict: hit.verdict || null, sections: hit.sections, text: hit.text, cached: true, cachedAt: hit.ts });
+  }
   const [nutrition, weight, hevyWkts, acts, inputs] = await Promise.all([
     getNutrition(user.id), getWeightMap(user.id), getHevyWorkouts(user.id), getActivitiesLite(user.id),
     planInputs(user).catch(e => { console.warn('planInputs:', e.message); return {}; }),
@@ -4912,18 +4928,17 @@ async function voortgangCoachCard(req, res) {
   const settings = user.settings || {};
   const fullState = engine.computeFullState(acts, hevyWkts, weight, nutrition, weekPlan, settings,
     { goals: user.goals || {}, patterns: user.patterns || [], ...inputs });
-  const todayStr = new Date().toISOString().split('T')[0];
   const context = buildVoortgangCoachContext({ acts, hevyWkts, weight, settings, fullState, todayStr });
   const cacheTag = simpleHash(JSON.stringify(context));
-  const hit = user.ai_insights?.voortgang_ai;
-  if (!force && hit?.sections && hit.tag === cacheTag && hit.ts && Date.now() - hit.ts < 24 * 3600e3) {
+  if (!force && hit?.sections && hit.tag === cacheTag && hit.ts && Date.now() - hit.ts < VOORTGANG_AI_TTL_MS) {
+    if (stamp) await saveAiStamp('voortgang_ai', cacheTag, stamp).catch(e => console.warn('saveAiStamp:', e.message));
     return res.json({ verdict: hit.verdict || null, sections: hit.sections, text: hit.text, cached: true, cachedAt: hit.ts });
   }
   if (!process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY.includes('jouw')) {
     return res.json({ text: 'ANTHROPIC_API_KEY niet ingesteld in .env.', cached: false, empty: true });
   }
   const out = await runUserAiBlock({
-    cacheKey: 'voortgang_ai', cacheTag, ttlMs: 24 * 3600e3, context, force: true,
+    cacheKey: 'voortgang_ai', cacheTag, cacheStamp: stamp, ttlMs: VOORTGANG_AI_TTL_MS, context, force: true,
     sections: VOORTGANG_SECTIONS,
     role: 'Je bent de persoonlijke coach van een time-crunched atleet die fietst, krachttraint en hardloopt. Je schrijft de trendkaart op de pagina Voortgang, naast kerncijfers, een vermogensprofiel en grafieken met de absolute waarden. Je duidt of de atleet fitter wordt door het laatste kwartaal met het kwartaal ervoor te vergelijken; het plan van de planner is leidend en je verzint geen sessies.',
     shownText: VOORTGANG_SHOWN_TEXT,
