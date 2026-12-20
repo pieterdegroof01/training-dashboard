@@ -1874,6 +1874,10 @@ async function openWeekSession(date, idx) {
   if (actId) actions.push({ label: 'Rit openen', value: 'open' });
   else if (s.matchedWorkoutId) actions.push({ label: 'Workout openen', value: 'workout' });
   if (s.aiGenerated && s.blokken && s.blokken.length && !s.unplanned && !actId) actions.push({ label: 'Blokken bekijken', value: 'blocks' });
+  // WB2a: optionele RPE-tik na een uitgevoerde fiets- of loopsessie.
+  const mod = _wkModality(s);
+  const canRpe = (mod === 'cycling' || mod === 'running') && !s.missed && (s.completionScore !== undefined || s.unplanned);
+  if (canRpe) actions.push({ label: s.rpe ? 'Zwaarte aanpassen (RPE ' + s.rpe + ')' : 'Hoe zwaar was het? (RPE)', value: 'rpe' });
   // Vaste sessies v2: een open vaste instantie verwijderen = alleen deze week overslaan.
   const fixedOpen = s.source === 'fixed' && s.fixedId && s.completionScore === undefined && !s.missed;
   actions.push(fixedOpen ? { label: 'Deze week overslaan', value: 'delete', danger: true } : { label: 'Verwijderen', value: 'delete', danger: true });
@@ -1881,11 +1885,30 @@ async function openWeekSession(date, idx) {
   const dur = s.duration || s.duur_min;
   const dayLabel = new Date(date + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'short' });
   const why = s.fixedAdjust ? ' · deze week ' + s.fixedAdjust.toZone + ' in plaats van ' + s.fixedAdjust.fromZone : '';
-  const choice = await openConfirm({ title: desc, message: dayLabel + (dur ? ' · ' + dur + ' min' : '') + why + (fixedOpen ? '. Overslaan geldt alleen voor deze dag; de vaste sessie blijft.' : ''), actions });
+  const ex = s.execution;
+  const EX_LABEL = { gehaald: 'gehaald', deels: 'deels gehaald', niet: 'niet gehaald' };
+  const exText = ex ? '. Uitvoering: ' + (ex.totaal ? ex.gehaald + ' van ' + ex.totaal + ' herhalingen op doel, ' : '') + EX_LABEL[ex.uitkomst] +
+    (ex.bron === 'score' ? ' (zonder vermogen of tempo per herhaling)' : '') : '';
+  const choice = await openConfirm({ title: desc, message: dayLabel + (dur ? ' · ' + dur + ' min' : '') + why + exText + (fixedOpen ? '. Overslaan geldt alleen voor deze dag; de vaste sessie blijft.' : ''), actions });
   if (choice === 'open') navigateToActivity(actId);
   else if (choice === 'workout') navigateToWorkout(s.matchedWorkoutId);
   else if (choice === 'blocks') openAiSession(date, idx);
+  else if (choice === 'rpe') setSessionRpe(date, idx);
   else if (choice === 'delete') removeSession(date, idx, true);
+}
+
+// RPE 1-10 (Borg CR10-schaal). De server herrekent het workoutniveau.
+async function setSessionRpe(date, idx) {
+  const s = S.data.weekPlan?.[date]?.[idx];
+  if (!s) return;
+  const actions = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: String(i + 1) }));
+  if (s.rpe) actions.push({ label: 'Wissen', value: 'wis', danger: true });
+  const choice = await openConfirm({ title: 'Hoe zwaar was het?', message: '1 is heel licht, 10 is maximaal. Optioneel; de planner gebruikt het om je niveau bij te stellen.', actions });
+  if (!choice) return;
+  try {
+    await api('/api/weekplan/' + date + '/' + idx + '/rpe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rpe: choice === 'wis' ? null : Number(choice) }) });
+    await loadUserData();
+  } catch (err) { console.error('RPE opslaan mislukt:', err); }
 }
 
 function _wkDrawChart(svg) {

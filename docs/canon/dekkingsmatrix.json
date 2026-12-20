@@ -578,6 +578,31 @@
       "leeg": []
     },
     {
+      "id": "V-PER-21",
+      "domein": "PER",
+      "vraag": "Hoe stijgt de zwaarte van een kwaliteitssessie binnen een energiesysteem, en wanneer kies je een lichtere?",
+      "pico": {
+        "p": "Hybride atleten met een vaste trainingsbibliotheek per energiesysteem",
+        "i": "Niveau per energiesysteem dat stijgt of daalt op de gemeten uitvoering per herhaling en de sessie-RPE, met een lichter format bij lage readiness",
+        "c": "Vooraf vastgelegde progressie per blokweek",
+        "o": "Haalbaarheid van de sessies, prestatieontwikkeling, overbelasting"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "onderscheid": [
+        "discipline",
+        "niveau"
+      ],
+      "regels": [
+        "PER-28"
+      ],
+      "leeg": []
+    },
+    {
       "id": "V-TAP-01",
       "domein": "TAP",
       "vraag": "Hoe lang duurt de taper?",

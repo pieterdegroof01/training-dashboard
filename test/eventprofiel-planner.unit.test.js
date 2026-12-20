@@ -70,10 +70,16 @@ describe('EP4 regressie: zonder event_profile', () => {
     // B-week en de week erna (factor 0,85 en 0,95 in plaats van 0,80 en 1),
     // de weken daarna via de CTL-projectie, de raceweek door de opener en
     // het vervallen van de 70 TSS-reservering voor het A-doel. 40 openers.
+    // Bewust bijgewerkt 2026-12-20 (WB2a, canon:PER-28): workout op de sessie
+    // draagt ook energiesysteem en doelniveau (het niveau waarop de selectie
+    // zocht). Het corpus heeft geen progressielog en geen lage readiness, dus
+    // zonder die twee velden is de uitvoer bit-gelijk aan de WB2-hash 981f....
     // Vorige hashes: 5f74828a... en zonder sessionType 07c9cc5e....
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), '981f60dccc04c1f8c2b0de38b1d44510eff961fab59c1ed85256b9179702df68');
+    assert.equal(sha(out), '35fa060b3ee49659385e6a2010fcede16f2949d52469b691a686dab9116384ec');
+    const wb2 = JSON.parse(JSON.stringify(out, (k, v) => (k === 'energiesysteem' || k === 'doelniveau' ? undefined : v)));
+    assert.equal(sha(wb2), '981f60dccc04c1f8c2b0de38b1d44510eff961fab59c1ed85256b9179702df68');
     const withoutWorkout = JSON.parse(JSON.stringify(out, (k, v) => (k === 'workout' ? undefined : v)));
     for (const res of withoutWorkout) {
       if (res.diagnostics) res.diagnostics.constraints = res.diagnostics.constraints.filter(c => c.kind !== 'library_no_fit');

@@ -26,6 +26,18 @@ const CONSTANTEN = {
       "high": 0.1
     }
   },
+  "EXEC_COMPLETE_FRAC": 0.9,
+  "EXEC_PARTIAL_FRAC": 0.5,
+  "EXEC_REP_TOLERANCE": 0.03,
+  "EXPECTED_RPE": {
+    "herstel": 2,
+    "duur": 3,
+    "tempo": 5,
+    "sweetspot": 6,
+    "drempel": 7,
+    "vo2max": 8,
+    "anaeroob": 9
+  },
   "FATLOSS_TRIGGER_KG": 1,
   "FIXED_HARD_MIN_IF": 0.76,
   "FIXED_LONG_MIN_CYCLING": 120,
@@ -102,6 +114,7 @@ const CONSTANTEN = {
     "build": 7,
     "peak": 4
   },
+  "PROGRESSION_DETRAIN_DAYS": 14,
   "PYRAMIDAL_PHASE_DIST": {
     "base": {
       "low": 0.8,
@@ -120,8 +133,10 @@ const CONSTANTEN = {
     }
   },
   "RAMP_CAP_CTL_PER_WEEK": 6,
+  "READINESS_LIGHTER_BELOW": 50,
   "RECOVERY_LOAD_FACTOR": 0.6,
   "ROLLING_BLOCK_WEEKS": 12,
+  "RPE_HIGH_MARGIN": 1,
   "TIME_BUDGET_HIGH_MIN_HOURS": 12,
   "TIME_BUDGET_MODERATE_MIN_HOURS": 6,
   "WEEK_TARGET_FLOOR_TSS": 50
@@ -807,6 +822,85 @@ const CANON_REGELS = {
     "toepassing": {
       "discipline": [
         "fiets"
+      ]
+    },
+    "type": "keuze"
+  },
+  "PER-28": {
+    "parameters": {
+      "execCompleteFrac": {
+        "band": [
+          0.8,
+          1
+        ],
+        "constante": "EXEC_COMPLETE_FRAC",
+        "eenheid": "fractie herhalingen binnen bereik",
+        "waarde": 0.9
+      },
+      "execPartialFrac": {
+        "band": [
+          0.3,
+          0.7
+        ],
+        "constante": "EXEC_PARTIAL_FRAC",
+        "eenheid": "fractie herhalingen binnen bereik",
+        "waarde": 0.5
+      },
+      "execRepTolerance": {
+        "band": [
+          0.01,
+          0.06
+        ],
+        "constante": "EXEC_REP_TOLERANCE",
+        "eenheid": "fractie onder de ondergrens van het doelbereik",
+        "waarde": 0.03
+      },
+      "expectedRpe": {
+        "constante": "EXPECTED_RPE",
+        "eenheid": "verwachte sessie-RPE (1-10) per energiesysteem",
+        "waarde": {
+          "herstel": 2,
+          "duur": 3,
+          "tempo": 5,
+          "sweetspot": 6,
+          "drempel": 7,
+          "vo2max": 8,
+          "anaeroob": 9
+        }
+      },
+      "progressionDetrainDays": {
+        "band": [
+          10,
+          28
+        ],
+        "constante": "PROGRESSION_DETRAIN_DAYS",
+        "eenheid": "dagen zonder sessie in het energiesysteem",
+        "waarde": 14
+      },
+      "readinessLighterBelow": {
+        "band": [
+          40,
+          60
+        ],
+        "constante": "READINESS_LIGHTER_BELOW",
+        "eenheid": "readinessscore (0-100)",
+        "waarde": 50
+      },
+      "rpeHighMargin": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "RPE_HIGH_MARGIN",
+        "eenheid": "RPE-punten boven de verwachte RPE",
+        "waarde": 1
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
       ]
     },
     "type": "keuze"

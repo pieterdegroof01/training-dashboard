@@ -13,6 +13,8 @@ const engine = require('./engine');
 const foodLog = require('./foodLog');
 const kookboek = require('./kookboek');
 const { activityLoads, strengthRows } = require('./activityFeed');
+const { READINESS_LIGHTER_BELOW } = require('./canonConstants.generated');
+const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zoneWatts } = require('./planner');
 const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
@@ -680,6 +682,8 @@ async function matchPlannedToActual(data) {
           engine.ftpForDate(activities, settings, actual.start_date?.split('T')[0] || '')).etl;
         session.actualDuration    = Math.round((actual.moving_time || 0) / 60);
         session.matchedActivityId = session.matchedActivityId || actual.id;
+        // WB2a: RPE uit Strava als die ingevuld is; een tik in PeakForm wint.
+        if (Number.isFinite(actual.perceived_exertion)) session.stravaRpe = actual.perceived_exertion;
         changed = true;
       } else {
         // End of day (UTC midnight next day) + 2 h grace period
@@ -805,7 +809,66 @@ async function matchPlannedToActual(data) {
     }
   }
 
+  // ── WB2a: uitvoering per herhaling (canon:PER-28) ───────────────────────────
+  // Alleen sessies met een workout uit de bibliotheek. Stream eerst uit de
+  // cache (activity_streams), anders één Strava-fetch. Zonder stream oordeelt
+  // planner.scoreWorkoutExecution hooguit 'deels'.
+  let execUserId = data.userId;
+  for (const [date, sessions] of Object.entries(data.weekPlan || {})) {
+    if (date < cutoffDate || date > today) continue;
+    for (const session of sessions) {
+      if (!session.workout || session.execution || session.missed || session.completionScore === undefined) continue;
+      const actId = session.matchedActivityId;
+      const act = actId != null ? activities.find(a => String(a.id) === String(actId)) : null;
+      if (!act) continue;
+      const isRun = sessionModality(session) === 'running';
+      const inUnreliable = !isRun && date >= (settings.unreliablePowerStart || '2020-01-01') &&
+                           date <= (settings.unreliablePowerEnd   || '2020-12-31');
+      let samples = null;
+      if (!inUnreliable) {
+        try {
+          if (execUserId == null) execUserId = (await getDefaultUser()).id;
+          const cached = await getActivityStream(execUserId, String(actId));
+          if (isRun && Array.isArray(cached?.velocityTimeline)) samples = cached.velocityTimeline.map(p => ({ t: p.t, v: p.v / 3.6 }));
+          else if (!isRun && Array.isArray(cached?.powerTimeline) && cached.powerTimeline.length && cached.powerTimeline[0].t != null) {
+            samples = cached.powerTimeline.map(p => ({ t: p.t, v: p.w }));
+          }
+          if (!samples && token) {
+            const key = isRun ? 'velocity_smooth' : 'watts';
+            const resp = await axios.get(
+              `https://www.strava.com/api/v3/activities/${actId}/streams?keys=${key},time&series_type=time`,
+              { headers: { Authorization: `Bearer ${token}` } }
+            );
+            const vS = (resp.data || []).find(x => x.type === key);
+            const tS = (resp.data || []).find(x => x.type === 'time');
+            if (vS && tS) samples = tS.data.map((t, i) => ({ t, v: vS.data[i] || 0 }));
+          }
+        } catch (e) { console.warn(`Uitvoering: stream ${actId} niet beschikbaar:`, e.message); }
+      }
+      session.execution = scoreWorkoutExecution(session, samples, {
+        zones: isRun ? null : zoneWatts(engine.ftpForDate(activities, settings, date)),
+        movingMin: (act.moving_time || 0) / 60,
+        fallbackScore: session.completionScore,
+      });
+      changed = true;
+    }
+  }
+
   return data.weekPlan;
+}
+
+// WB2a: progressielog bijwerken uit het weekplan en de niveaus per
+// energiesysteem herrekenen (planner.computeProgressionLevels). Na elke
+// matchronde en na een RPE-tik. Geen AI, geen schatting.
+async function refreshProgression(userId, weekPlan) {
+  const user = await getDefaultUser();
+  const prev = user.progression_levels || {};
+  const log = mergeProgressionLog(prev.log || [], weekPlan || user.week_plan || {});
+  const todayISO = new Date().toISOString().split('T')[0];
+  const niveaus = computeProgressionLevels(log, todayISO);
+  if (JSON.stringify(log) === JSON.stringify(prev.log || []) && JSON.stringify(niveaus) === JSON.stringify(prev.niveaus || {})) return niveaus;
+  await saveUserFields(userId, { progression_levels: { log, niveaus, bijgewerkt: todayISO } });
+  return niveaus;
 }
 
 function computePlannedHighPct(session) {
@@ -1139,6 +1202,7 @@ app.post('/api/strava/sync-all', async (req, res) => {
     } catch(e) { console.warn('computeFullState (sync):', e.message); }
 
     await saveUserFields(userId, { week_plan: wp1 });
+    try { await refreshProgression(userId, wp1); } catch(e) { console.warn('progressie (sync):', e.message); }
     try { await reconcilePrescriptions(data, syncState, userId); } catch(e) { console.warn('reconcile (sync):', e.message); }
 
     res.json({ total: allActivities.length, new: newActs?.length || 0, lastSync: newSettings.lastSync, calibration });
@@ -4373,6 +4437,35 @@ app.delete('/api/weekplan/:date/:index', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// WB2a: optionele RPE-tik (1-10) na een uitgevoerde sessie; null wist hem.
+// Stuurt het workoutniveau bij (canon:PER-28): gehaald met een RPE boven de
+// verwachting voor dat energiesysteem houdt het niveau gelijk.
+app.post('/api/weekplan/:date/:index/rpe', async (req, res) => {
+  try {
+    const raw = req.body ? req.body.rpe : undefined;
+    const rpe = raw === null ? null : Number(raw);
+    if (rpe !== null && !(Number.isInteger(rpe) && rpe >= 1 && rpe <= 10)) {
+      return res.status(400).json({ error: 'RPE moet een heel getal van 1 tot en met 10 zijn' });
+    }
+    const user = await getDefaultUser();
+    const wp = { ...(user.week_plan || {}) };
+    const { date } = req.params;
+    const idx = parseInt(req.params.index, 10);
+    const day = wp[date];
+    if (!day || !(idx >= 0 && idx < day.length)) return res.status(404).json({ error: 'Sessie niet gevonden' });
+    const s = day[idx];
+    if (s.missed || (s.completionScore === undefined && !s.unplanned)) {
+      return res.status(409).json({ error: 'RPE kan pas na een uitgevoerde sessie' });
+    }
+    const next = { ...s };
+    if (rpe === null) delete next.rpe; else next.rpe = rpe;
+    wp[date] = day.map((x, i) => (i === idx ? next : x));
+    await saveUserFields(user.id, { week_plan: wp });
+    const niveaus = await refreshProgression(user.id, wp);
+    res.json({ ok: true, session: next, niveaus });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 app.post('/api/literature/upload', upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Geen bestand ontvangen' });
@@ -5112,6 +5205,18 @@ app.get('/api/plan/overview', async (req, res) => {
 
 // ── Week plan generation ──────────────────────────────────────────────────────
 
+  // WB2a (canon:PER-28): reden voor een lichter format vandaag, of null.
+  // Readinessgrens uit het register; TSB-drempel = waarschuwingsdrempel uit
+  // de instellingen (zelfde default als engine.detectOverreaching).
+  function lighterTodayReason(state, settings) {
+    const r = state.readiness && Number.isFinite(state.readiness.total) ? state.readiness.total : null;
+    const tsb = state.enduranceMetrics && Number.isFinite(state.enduranceMetrics.tsb) ? state.enduranceMetrics.tsb : null;
+    const tsbWarn = settings?.alerts?.tsbWarn ?? -20;
+    if (r != null && r < READINESS_LIGHTER_BELOW) return { reden: `readiness ${Math.round(r)}/100`, readiness: r, tsb };
+    if (tsb != null && tsb < tsbWarn) return { reden: `TSB ${Math.round(tsb)} onder ${tsbWarn}`, readiness: r, tsb };
+    return null;
+  }
+
   async function runWeekplanGeneration() {
     const nowMs    = Date.now(); // enige klok-aanroep; alles eronder krijgt nowMs door
     const todayISO = new Date(nowMs).toISOString().split('T')[0];
@@ -5165,6 +5270,10 @@ app.get('/api/plan/overview', async (req, res) => {
       // C5m: beenbelasting uit Hevy voor het fietsplafond.
       hevyWorkouts,
       templatesById: inputs.templatesById,
+      // WB2a (canon:PER-28): workoutniveau per energiesysteem uit de
+      // uitvoering, en vandaag een lichter format bij lage readiness of diepe TSB.
+      progression: computeProgressionLevels((user.progression_levels || {}).log || [], todayISO),
+      lighterToday: lighterTodayReason(state, settings),
     };
 
     // M4b: vaste sessies eerst in het weekplan, zodat solveWeek ze als
@@ -5345,6 +5454,7 @@ app.post('/webhook/strava', (req, res) => {
           } catch(e) { console.warn('computeFullState (webhook):', e.message); }
 
           await saveUserFields(userId, { week_plan: wp1 });
+          try { await refreshProgression(userId, wp1); } catch(e) { console.warn('progressie (webhook):', e.message); }
           try { await reconcilePrescriptions(data, wbState, userId); } catch(e) { console.warn('reconcile (webhook):', e.message); }
           processThresholdPeaksBacklog().catch(e => console.warn('Drempelpieken (webhook):', e.message));
         }
