@@ -400,6 +400,7 @@
 
     <div class="vg-segs" role="group" aria-label="Segment" id="vgSegs">
       <button type="button" class="vg-seg" data-seg="fiets" aria-pressed="true" onclick="switchTrendSeg('fiets')">Fiets</button>
+      <button type="button" class="vg-seg" data-seg="hardlopen" aria-pressed="false" onclick="switchTrendSeg('hardlopen')">Hardlopen</button>
       <button type="button" class="vg-seg" data-seg="kracht" aria-pressed="false" onclick="switchTrendSeg('kracht')">Kracht</button>
       <button type="button" class="vg-seg" data-seg="belasting" aria-pressed="false" onclick="switchTrendSeg('belasting')">Belasting</button>
       <button type="button" class="vg-seg" data-seg="lichaam" aria-pressed="false" onclick="switchTrendSeg('lichaam')">Lichaam</button>
@@ -446,6 +447,18 @@
           </div>
         </section>
       </aside>
+    </div>
+
+    <!-- Hardlopen: EF-trend op rustige duurlopen (engine.computeRunningEfficiencyTrend) -->
+    <div class="pl-grid vg-pane vg-one hidden" data-seg="hardlopen">
+      <div class="pl-main">
+        <section class="pf-tile">
+          <div class="pl-tile-h pl-tile-h--big"><div><h2 class="pf-tile__title">Aerobe efficiëntie</h2><span>meter per minuut per hartslag op rustige duurlopen, laatste 180 dagen. Klik op een punt voor de loop.</span></div></div>
+          <div class="vd-loadk vg-k" id="vgRunEfK"></div>
+          <svg class="pl-chart" data-vg="runef" role="img" aria-label="Lijngrafiek met de aerobe efficiëntie per loop en het 28-daags gemiddelde"></svg>
+          <p class="pl-note" id="vgRunEfNote"></p>
+        </section>
+      </div>
     </div>
 
     <!-- Kracht -->

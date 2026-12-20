@@ -131,6 +131,11 @@
       body: 'Vermogen per hartslag (NP gedeeld door gemiddelde hartslag) als 28-daags gemiddelde; hoger is beter. Beweegt traag en wordt verstoord door hitte, vermoeidheid en cafeïne, dus lees de trend, niet losse punten.',
       canon: 'Efficiency factor als trend',
     },
+    run_ef: {
+      term: 'Loop-EF', name: 'Efficiency factor hardlopen',
+      body: 'Gemiddelde snelheid in meter per minuut gedeeld door je gemiddelde hartslag; hoger is beter. Telt alleen rustige duurlopen op de weg (minstens 20 minuten, hartslag in Z1 of Z2, weinig klim), zodat lopen onderling vergelijkbaar zijn. Lees de trend, niet losse punten: hitte, vermoeidheid en heuvels verschuiven één loop.',
+      canon: 'Efficiency factor als trend',
+    },
     rtss: {
       term: 'rTSS', name: 'Hardloop-TSS',
       body: 'Dezelfde formule als op de fiets, maar met de hellinggecorrigeerde snelheid (NGP) gedeeld door je drempelsnelheid als intensiteit. Een uur op drempeltempo geeft 100.',

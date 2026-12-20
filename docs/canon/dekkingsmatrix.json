@@ -2490,7 +2490,8 @@
           "canon_sectie": "Efficiency factor als trend",
           "engine": [
             "engine.computeRunningDecoupling",
-            "engine.computeAerobicEfficiencyTrend"
+            "engine.computeAerobicEfficiencyTrend",
+            "engine.computeRunningEfficiencyTrend"
           ]
         }
       ]

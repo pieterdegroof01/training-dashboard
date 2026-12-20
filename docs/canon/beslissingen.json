@@ -1525,10 +1525,11 @@
       "id": "B-LOP-08",
       "domein": "LOP",
       "beslissing": "Aerobe ontkoppeling en efficiency bij lopen.",
-      "waarde_nu": "meter per minuut per hartslag; ontkoppeling tussen eerste en tweede helft",
+      "waarde_nu": "meter per minuut per hartslag; ontkoppeling tussen eerste en tweede helft; trend op weglopen van minstens 20 min onder 90% loop-LTHR (zonder LTHR 83% HRmax) en hoogstens 15 m klim per km",
       "engine": [
         "engine.computeRunningEF",
-        "engine.computeRunningDecoupling"
+        "engine.computeRunningDecoupling",
+        "engine.computeRunningEfficiencyTrend"
       ],
       "onderbouwing": "canon",
       "canon_sectie": "Hardloopbelasting: rTSS, NGP en decoupling",

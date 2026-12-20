@@ -59,16 +59,30 @@ function computeHrTSS(activity, lthr) {
 // ────────────────────────────────────────────────────────────────────────────
 // KALIBRATIE — suffer_score → TSS conversiefactor
 // ────────────────────────────────────────────────────────────────────────────
+// De factor zet Strava Relative Effort (suffer_score) om naar TSS voor ritten
+// zonder vermogen en zonder LTHR-anker (computeETLForActivity, fallbacktak).
+// Hij wordt alleen geijkt op ritten met een echte vermogensmeter
+// (powerSource 'measured', Strava device_watts:true): geschat vermogen kent geen
+// wind of drafting en is geen TSS-referentie, en 'unknown' is niet geverifieerd.
+// TSS per ijkrit gebruikt de FTP die op de ritdatum gold (ftpForDate, 60 dagen,
+// hetzelfde anker als de ETL-tak), niet één globale settings-FTP: bij een
+// globale FTP ijkt een FTP-stijging alle oudere ritten met terugwerkende kracht
+// lager. Canon: docs/PeakForm_Trainingstheorie.md, sectie "Training Stress
+// Score en FTP" (TSS = (NP/FTP)² × uren × 100; een verkeerde FTP maakt alles
+// wat ervan afhangt verkeerd). PROGRESS HC-2.
 function computeCalibrationFactor(activities, settings) {
-  const ftp = settings?.ftp || DEFAULT_FTP;
   const ratios = [];
+  const ftpMemo = {};
 
   activities.forEach(a => {
     if (a.type !== 'Ride' && a.type !== 'VirtualRide') return;
+    if (a.powerSource !== 'measured' && a.device_watts !== true) return;
+    if (a.powerSource === 'estimated') return;
     if (!a.suffer_score || a.suffer_score <= 0) return;
     const date = a.start_date?.split('T')[0] || '';
-    if (isUnreliablePower(date, settings)) return;
+    if (!date || isUnreliablePower(date, settings)) return;
     if (!a.average_watts || a.moving_time < 600) return;
+    const ftp = (ftpMemo[date] ??= ftpForDate(activities, settings, date, 60));
     const durH = a.moving_time / 3600;
     const np = a.weighted_average_watts || a.average_watts;
     const IF = np / ftp;
@@ -2824,6 +2838,76 @@ function computeAerobicEfficiencyTrend(activities, settings) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
+// LOOP-EF ALS TREND
+// Canon: docs/PeakForm_Trainingstheorie.md, secties "Efficiency factor als trend"
+// en "Hardloopbelasting: rTSS, NGP en decoupling".
+// EF = gemiddelde snelheid in meter per minuut per slag, uit de samenvatting en
+// dus zonder hellingcorrectie; dezelfde formule als _runEF op de activiteitpagina.
+// Vergelijkbare duurlopen: weg (geen trail, geen loopband), minstens 20 minuten,
+// gemiddelde hartslag onder de bovenkant van Friel-Z2 (90% loop-LTHR, zonder LTHR
+// 83% HRmax) en hoogstens 15 m klim per km, omdat zonder NGP elke heuvel de EF drukt.
+// Rollend gemiddelde en richting zijn gelijk aan de fietsreeks (28 dagen; richting
+// over 56 dagen bij minstens vijf lopen).
+// ────────────────────────────────────────────────────────────────────────────
+const RUN_EF_TREND = Object.freeze({
+  windowDays: 180, minMovingS: 1200, maxClimbMPerKm: 15,
+  maxLthrFrac: 0.90, maxHrMaxFrac: 0.83, rollingDays: 28, trendDays: 56, trendMinN: 5, minN: 3,
+});
+
+function computeRunningEfficiencyTrend(activities, settings, nowMs = Date.now()) {
+  const C = RUN_EF_TREND;
+  const lthr = lthrFor(settings, 'run');
+  const hrCap = lthr ? lthr * C.maxLthrFrac : (settings?.hrMax || DEFAULT_HR_MAX) * C.maxHrMaxFrac;
+  const DAY = 864e5;
+  const dayMs = d => Date.parse(d + 'T00:00:00Z');
+  const cutoff = nowMs - C.windowDays * DAY;
+
+  const points = [];
+  for (const a of activities || []) {
+    if (!_isRoadRun(a) || !a.start_date) continue;
+    const date = a.start_date.split('T')[0];
+    if (dayMs(date) < cutoff || dayMs(date) > nowMs) continue;
+    if ((a.moving_time || 0) < C.minMovingS) continue;
+    const hr = a.average_heartrate, v = a.average_speed;
+    if (!(hr > 0) || !(v > 0) || hr >= hrCap) continue;
+    if (a.distance > 0 && (a.total_elevation_gain || 0) / (a.distance / 1000) > C.maxClimbMPerKm) continue;
+    points.push({
+      date, id: a.id != null ? String(a.id) : null, name: a.name || '',
+      ef: Math.round(v * 60 / hr * 100) / 100,
+      durationMin: Math.round(a.moving_time / 60), avgHR: Math.round(hr),
+      paceSecKm: Math.round(1000 / v),
+    });
+  }
+  points.sort((p, q) => p.date.localeCompare(q.date));
+  if (!points.length) return null;
+
+  const series = points.map(p => {
+    const from = dayMs(p.date) - (C.rollingDays - 1) * DAY;
+    const win = points.filter(q => dayMs(q.date) >= from && q.date <= p.date);
+    return { ...p, rollingEF: Math.round(win.reduce((s, q) => s + q.ef, 0) / win.length * 100) / 100 };
+  });
+
+  // Richting: lineaire regressie over de laatste 56 dagen, drempel gelijk aan de fiets.
+  const recent = points.filter(p => dayMs(p.date) >= nowMs - C.trendDays * DAY);
+  let trend = { slope: 0, trendDirection: 'insufficient_data', n: recent.length };
+  if (recent.length >= C.trendMinN) {
+    const o = dayMs(recent[0].date), n = recent.length;
+    let sx = 0, sy = 0, sxy = 0, sx2 = 0;
+    recent.forEach(p => { const x = Math.round((dayMs(p.date) - o) / DAY); sx += x; sy += p.ef; sxy += x * p.ef; sx2 += x * x; });
+    const den = n * sx2 - sx * sx;
+    const slope = den !== 0 ? Math.round((n * sxy - sx * sy) / den * 10000) / 10000 : 0;
+    trend = { slope, trendDirection: slope > 0.001 ? 'improving' : slope < -0.001 ? 'declining' : 'stable', n };
+  }
+
+  return {
+    series: series.length >= C.minN ? series : [],
+    n: series.length, trend,
+    hrCap: Math.round(hrCap), hrBasis: lthr ? 'lthr' : 'hrmax',
+    windowDays: C.windowDays, minN: C.minN,
+  };
+}
+
+// ────────────────────────────────────────────────────────────────────────────
 // DREMPELSUGGESTIES — LTHR (fiets en loop) en drempeltempo uit trainingsdata
 // Canon: docs/PeakForm_Trainingstheorie.md, sectie "Drempelsuggesties uit trainingsdata".
 // ────────────────────────────────────────────────────────────────────────────
@@ -3173,6 +3257,7 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
     nutritionSummary: nutrition7d,
     sleepMetrics,
     aerobicEfficiencyTrend: computeAerobicEfficiencyTrend(activities, settings),
+    runningEfficiencyTrend: computeRunningEfficiencyTrend(activities, settings, nowMs),
     trainingPlan: computeTrainingPlan(data, {
       metrics: enduranceMetrics, currentWeight, settings, nowMs,
       runningCtl: computeLoadMetrics(runningDailyETL).ctl,
@@ -5119,7 +5204,7 @@ module.exports = {
   activityPattern, progressComparison, weekReview,
   THRESHOLD_PEAKS_VERSION, lthrFor, computeThresholdPeaks, suggestThresholds,
   computeSleepMetrics,
-  computeAerobicEfficiencyTrend,
+  computeAerobicEfficiencyTrend, computeRunningEfficiencyTrend, RUN_EF_TREND,
   computeMMP,
   computeMMPFull,
   computeCriticalPower,
