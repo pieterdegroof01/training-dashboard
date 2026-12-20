@@ -90,11 +90,18 @@ describe('EP4 regressie: zonder event_profile', () => {
     // vrijwel elke week verandert, dus beide hashes zijn opnieuw vastgelegd op
     // de uitvoer met WB3 en C5n; vorige (alleen WB3): e8e30393..., zonder
     // workout 1835a036....
+    // Bewust bijgewerkt 2026-12-20 (WB4): loopsessies kiezen hun format uit
+    // docs/canon/workouts/lopen.json en dragen het veld workout (met sport
+    // loop). Het corpus heeft geen loopprofiel, dus alleen herstel- en
+    // duurlopen (WB1-formats, blokken bit-gelijk aan de switch) plus
+    // library_no_fit voor herstelloopslots korter dan 20 min. Zonder workout
+    // en library_no_fit is de uitvoer bit-gelijk (tweede hash ongewijzigd);
+    // vorige (WB3 + C5n): e0f16ea2....
     // Vorige hashes: 35fa060b... (WB2a), 981f60dc... (WB2), zonder workout
     // 29e55302..., zonder sessionType 47f2449f..., 5f74828a..., 07c9cc5e....
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), 'e0f16ea23066275438bffcf7f0f6fbfef68530cd498b357b5a53c1102d9f402c');
+    assert.equal(sha(out), 'a5b38594de1ba1fc5a00eb4a1d2a0c86b6511b431752480776e73dd21aba1103');
     const withoutWorkout = JSON.parse(JSON.stringify(out, (k, v) => (k === 'workout' ? undefined : v)));
     for (const res of withoutWorkout) {
       if (res.diagnostics) res.diagnostics.constraints = res.diagnostics.constraints.filter(c => c.kind !== 'library_no_fit');

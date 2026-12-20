@@ -1,0 +1,2318 @@
+{
+  "sport": "loop",
+  "toelichting": "Workoutbibliotheek lopen (WB4). De WB1-formats met vrije schaal zijn één op één de switch in planner.buildRunSessionBlocks (test/workoutbibliotheek.unit.test.js bewaakt die pariteit) en staan voor de harde sessietypes alleen in taper en raceweek. In base, build en piek kiest de planner uit families met vaste herhalingen op niveau 1-10 (schaal.max; vanaf drie herhalingen mag er bij een kort slot één af). Niveauregel (keuze): binnen een familie stijgt het niveau met de tijd in de doelzone en de herhaalduur. Herstel-, duur- en lange loop hebben één format omdat hun duur uit het loopslot en de sprongregel volgt. Schema: docs/canon/README.md, sectie Workoutbibliotheek.",
+  "workouts": [
+    {
+      "id": "L-HER-Z1",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Herstelloop",
+      "familie": "herstel",
+      "sessietype": "recovery",
+      "energiesysteem": "herstel",
+      "niveau": 1,
+      "fasen": "alle",
+      "profielen": "alle",
+      "min_plafond": 1,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "herstel",
+        "werk": {
+          "zone": "Z1",
+          "min_duur_min": 20
+        }
+      },
+      "schaal": {
+        "knop": "duur",
+        "min": 20,
+        "max": null
+      },
+      "uitleg": "Rustig lopen in Z1; de duur volgt uit het loopslot, minstens 20 minuten.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-DUU-Z2",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Duurloop",
+      "familie": "duur",
+      "sessietype": "endurance",
+      "energiesysteem": "duur",
+      "niveau": 3,
+      "fasen": "alle",
+      "profielen": "alle",
+      "min_plafond": 2,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "duur",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "zone": "Z2",
+          "min_duur_min": 10
+        }
+      },
+      "schaal": {
+        "knop": "duur",
+        "min": 20,
+        "max": null
+      },
+      "uitleg": "Tien minuten inlopen in Z1, daarna Z2; de duur volgt uit het loopslot. Ook de lange loop: die heeft een eigen progressiespoor op duur, begrensd door de sprong ten opzichte van de langste loop in dertig dagen (Frandsen 2025), niet op niveau.",
+      "regels": [],
+      "bronnen": [
+        "seiler2010",
+        "frandsen2025"
+      ],
+      "bewijs": "afleiding",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-TEM-20",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Tempoloop 20 min",
+      "familie": "tempo",
+      "sessietype": "tempo",
+      "energiesysteem": "tempo",
+      "niveau": 4,
+      "fasen": "alle",
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 20,
+          "zone": "Z3",
+          "tss_zone": "Z3"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 1,
+        "max": null
+      },
+      "uitleg": "Blokken van 20 minuten in Z3 met 3 minuten Z1 ertussen. Vrije schaal: het aantal herhalingen volgt uit het loopslot.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-SS-20",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Tempoloop 20 min (sweetspot)",
+      "familie": "tempo",
+      "sessietype": "sweetspot",
+      "energiesysteem": "tempo",
+      "niveau": 4,
+      "fasen": "alle",
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 20,
+          "zone": "Z3",
+          "tss_zone": "Z3"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 1,
+        "max": null
+      },
+      "uitleg": "Bij lopen is Z3 het sweetspot-analoog: blokken van 20 minuten in Z3 met 3 minuten Z1 ertussen. Vrije schaal: het aantal herhalingen volgt uit het loopslot.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-DRE-10",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Cruise-intervallen 10 min",
+      "familie": "drempel_cruise",
+      "sessietype": "threshold",
+      "energiesysteem": "drempel",
+      "niveau": 4,
+      "fasen": [
+        "taper",
+        "race_week"
+      ],
+      "profielen": "alle",
+      "min_plafond": 4,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 12,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 10,
+          "zone": "Z4",
+          "tss_zone": "Z4"
+        },
+        "herstel": {
+          "duur_min": 2,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 1,
+        "max": null
+      },
+      "uitleg": "Cruise-intervallen van 10 minuten op drempeltempo met 2 minuten dribbelen ertussen (Daniels). Vrije schaal: het aantal herhalingen volgt uit het loopslot, daarom staat dit format in taper en raceweek, waar het volume omlaag gaat en de intensiteit blijft.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-VO2-4",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "VO2max 4 min",
+      "familie": "vo2max_lang",
+      "sessietype": "vo2max",
+      "energiesysteem": "vo2max",
+      "niveau": 4,
+      "fasen": [
+        "taper",
+        "race_week"
+      ],
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 4,
+          "zone": "Z5",
+          "tss_zone": "Z5"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 1,
+        "max": null
+      },
+      "uitleg": "Intervallen van 4 minuten in Z5 met 3 minuten dribbelen ertussen (Daniels I-tempo). Vrije schaal: het aantal herhalingen volgt uit het loopslot, daarom staat dit format in taper en raceweek, waar het volume omlaag gaat en de intensiteit blijft.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "daniels2013",
+        "wen2019"
+      ],
+      "bewijs": "afleiding",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-REP-1",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Herhalingen 1 min",
+      "familie": "herhaling",
+      "sessietype": "repetition",
+      "energiesysteem": "snelheid",
+      "niveau": 5,
+      "fasen": "alle",
+      "profielen": "alle",
+      "min_plafond": 6,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 1,
+          "zone": "Z6",
+          "tss_zone": "Z6"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 1,
+        "max": null
+      },
+      "uitleg": "Herhalingen van 1 minuut in Z6 met 3 minuten dribbelen ertussen (Daniels R-tempo). Vrije schaal: het aantal herhalingen volgt uit het loopslot.",
+      "regels": [],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-CS-5",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Critical speed 5 min",
+      "familie": "critical_speed",
+      "sessietype": "critical_speed",
+      "energiesysteem": "vo2max",
+      "niveau": 5,
+      "fasen": [
+        "taper",
+        "race_week"
+      ],
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 5,
+          "zone": "Z5",
+          "tss_zone": "Z5",
+          "tekst": "Rond critical speed: de onderkant van dit tempobereik"
+        },
+        "herstel": {
+          "duur_min": 2,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 1,
+        "max": null
+      },
+      "uitleg": "Blokken van 5 minuten rond critical speed, de onderkant van Z5, met 2 minuten dribbelen. Vrije schaal: het aantal herhalingen volgt uit het loopslot, daarom staat dit format in taper en raceweek, waar het volume omlaag gaat en de intensiteit blijft.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-TBL-20",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Tempoblokken 20 min",
+      "familie": "tempoblokken",
+      "sessietype": "tempo_blocks",
+      "energiesysteem": "tempo",
+      "niveau": 4,
+      "fasen": [
+        "taper",
+        "race_week"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 20,
+          "zone": "Z3",
+          "tss_zone": "Z3"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 1,
+        "max": null
+      },
+      "uitleg": "Blokken van 20 minuten in Z3 met 3 minuten Z1 ertussen. Vrije schaal: het aantal herhalingen volgt uit het loopslot, daarom staat dit format in taper en raceweek, waar het volume omlaag gaat en de intensiteit blijft.",
+      "regels": [],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-RSIM-15",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Racesimulatie 15 min",
+      "familie": "racetempo_lang",
+      "sessietype": "race_sim",
+      "energiesysteem": "tempo",
+      "niveau": 4,
+      "fasen": [
+        "taper",
+        "race_week"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 15,
+          "zone": "Z3",
+          "tss_zone": "Z3",
+          "tekst": "Racetempo; oefen de fueling van de wedstrijddag"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 1,
+        "max": null
+      },
+      "uitleg": "Blokken van 15 minuten op racetempo (Z3) met 3 minuten Z1, met de fueling van de wedstrijddag. Vrije schaal: het aantal herhalingen volgt uit het loopslot, daarom staat dit format in taper en raceweek, waar het volume omlaag gaat en de intensiteit blijft.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-OPN-4x1",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Opener met 4 versnellingen",
+      "familie": "opener",
+      "sessietype": "opener",
+      "energiesysteem": "vo2max",
+      "niveau": 1,
+      "fasen": "alle",
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "opener",
+        "totaal_max_min": 30,
+        "warmup": {
+          "min_duur_min": 8,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 1,
+          "zone": "Z5",
+          "tss_zone": "Z5",
+          "herhalingen": 4,
+          "tekst": "20-30 s versnellen tot wedstrijdtempo, daarna rustig dribbelen"
+        },
+        "herstel": {
+          "duur_min": 2,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 5,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "duur",
+        "min": 25,
+        "max": 30
+      },
+      "uitleg": "De dag vóór een A- of B-doel: 25 tot 30 minuten rustig met vier versnellingen tot wedstrijdtempo en 5 minuten uitlopen. Coachingpraktijk; de planner zet deze sessie rechtstreeks op de openerdag, buiten de formatkeuze.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-DRE-4x6",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Cruise-intervallen 4 x 6",
+      "familie": "drempel_cruise",
+      "sessietype": "threshold",
+      "energiesysteem": "drempel",
+      "niveau": 2,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 4,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 12,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 6,
+          "zone": "Z4",
+          "tss_zone": "Z4"
+        },
+        "herstel": {
+          "duur_min": 1,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 3,
+        "max": 4
+      },
+      "uitleg": "4 blokken van 6 minuten op drempeltempo (Z4) met 1 minuut dribbelen ertussen, samen 24 minuten op drempel. Daniels: cruise-intervallen met ongeveer één minuut rust per vijf minuten werk, zodat het tempo stabiel blijft zonder de belasting van een continue drempelloop. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-DRE-5x6",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Cruise-intervallen 5 x 6",
+      "familie": "drempel_cruise",
+      "sessietype": "threshold",
+      "energiesysteem": "drempel",
+      "niveau": 3,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 4,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 12,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 6,
+          "zone": "Z4",
+          "tss_zone": "Z4"
+        },
+        "herstel": {
+          "duur_min": 1,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 4,
+        "max": 5
+      },
+      "uitleg": "5 blokken van 6 minuten op drempeltempo (Z4) met 1 minuut dribbelen ertussen, samen 30 minuten op drempel. Daniels: cruise-intervallen met ongeveer één minuut rust per vijf minuten werk, zodat het tempo stabiel blijft zonder de belasting van een continue drempelloop. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-DRE-3x10",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Cruise-intervallen 3 x 10",
+      "familie": "drempel_cruise",
+      "sessietype": "threshold",
+      "energiesysteem": "drempel",
+      "niveau": 4,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 4,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 12,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 10,
+          "zone": "Z4",
+          "tss_zone": "Z4"
+        },
+        "herstel": {
+          "duur_min": 2,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 3
+      },
+      "uitleg": "3 blokken van 10 minuten op drempeltempo (Z4) met 2 minuuten dribbelen ertussen, samen 30 minuten op drempel. Daniels: cruise-intervallen met ongeveer één minuut rust per vijf minuten werk, zodat het tempo stabiel blijft zonder de belasting van een continue drempelloop. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-DRE-4x8",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Cruise-intervallen 4 x 8",
+      "familie": "drempel_cruise",
+      "sessietype": "threshold",
+      "energiesysteem": "drempel",
+      "niveau": 5,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 4,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 12,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 8,
+          "zone": "Z4",
+          "tss_zone": "Z4"
+        },
+        "herstel": {
+          "duur_min": 2,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 3,
+        "max": 4
+      },
+      "uitleg": "4 blokken van 8 minuten op drempeltempo (Z4) met 2 minuuten dribbelen ertussen, samen 32 minuten op drempel. Daniels: cruise-intervallen met ongeveer één minuut rust per vijf minuten werk, zodat het tempo stabiel blijft zonder de belasting van een continue drempelloop. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-DRE-3x12",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Cruise-intervallen 3 x 12",
+      "familie": "drempel_cruise",
+      "sessietype": "threshold",
+      "energiesysteem": "drempel",
+      "niveau": 6,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 4,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 12,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 12,
+          "zone": "Z4",
+          "tss_zone": "Z4"
+        },
+        "herstel": {
+          "duur_min": 2,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 3
+      },
+      "uitleg": "3 blokken van 12 minuten op drempeltempo (Z4) met 2 minuuten dribbelen ertussen, samen 36 minuten op drempel. Daniels: cruise-intervallen met ongeveer één minuut rust per vijf minuten werk, zodat het tempo stabiel blijft zonder de belasting van een continue drempelloop. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-DRE-4x10",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Cruise-intervallen 4 x 10",
+      "familie": "drempel_cruise",
+      "sessietype": "threshold",
+      "energiesysteem": "drempel",
+      "niveau": 7,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 4,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 12,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 10,
+          "zone": "Z4",
+          "tss_zone": "Z4"
+        },
+        "herstel": {
+          "duur_min": 2,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 3,
+        "max": 4
+      },
+      "uitleg": "4 blokken van 10 minuten op drempeltempo (Z4) met 2 minuuten dribbelen ertussen, samen 40 minuten op drempel. Daniels: cruise-intervallen met ongeveer één minuut rust per vijf minuten werk, zodat het tempo stabiel blijft zonder de belasting van een continue drempelloop. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-DRE-3x15",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Cruise-intervallen 3 x 15",
+      "familie": "drempel_cruise",
+      "sessietype": "threshold",
+      "energiesysteem": "drempel",
+      "niveau": 8,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 4,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 12,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 15,
+          "zone": "Z4",
+          "tss_zone": "Z4"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 3
+      },
+      "uitleg": "3 blokken van 15 minuten op drempeltempo (Z4) met 3 minuuten dribbelen ertussen, samen 45 minuten op drempel. Daniels: cruise-intervallen met ongeveer één minuut rust per vijf minuten werk, zodat het tempo stabiel blijft zonder de belasting van een continue drempelloop. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-DRE-2x20",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Cruise-intervallen 2 x 20",
+      "familie": "drempel_cruise",
+      "sessietype": "threshold",
+      "energiesysteem": "drempel",
+      "niveau": 9,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 4,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 12,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 20,
+          "zone": "Z4",
+          "tss_zone": "Z4"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 2
+      },
+      "uitleg": "2 blokken van 20 minuten op drempeltempo (Z4) met 3 minuuten dribbelen ertussen, samen 40 minuten op drempel. Daniels: cruise-intervallen met ongeveer één minuut rust per vijf minuten werk, zodat het tempo stabiel blijft zonder de belasting van een continue drempelloop. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-VO2-5x3",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "VO2max 5 x 3",
+      "familie": "vo2max_lang",
+      "sessietype": "vo2max",
+      "energiesysteem": "vo2max",
+      "niveau": 2,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 3,
+          "zone": "Z5",
+          "tss_zone": "Z5"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 4,
+        "max": 5
+      },
+      "uitleg": "5 intervallen van 3 minuten in Z5 met 3 minuten dribbelen ertussen, samen 15 minuten. Herhalingen van 3 tot 5 minuten op het tempo van VO2max (Daniels I-tempo); Billat et al. (1999) trainden lopers met herhalingen op die snelheid, en intervallen van 2 minuten of langer met voldoende volume gaven in de meta-analyse de grootste VO2max-winst. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "billat1999",
+        "wen2019",
+        "daniels2013"
+      ],
+      "bewijs": "afleiding",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-VO2-6x3",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "VO2max 6 x 3",
+      "familie": "vo2max_lang",
+      "sessietype": "vo2max",
+      "energiesysteem": "vo2max",
+      "niveau": 3,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 3,
+          "zone": "Z5",
+          "tss_zone": "Z5"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 5,
+        "max": 6
+      },
+      "uitleg": "6 intervallen van 3 minuten in Z5 met 3 minuten dribbelen ertussen, samen 18 minuten. Herhalingen van 3 tot 5 minuten op het tempo van VO2max (Daniels I-tempo); Billat et al. (1999) trainden lopers met herhalingen op die snelheid, en intervallen van 2 minuten of langer met voldoende volume gaven in de meta-analyse de grootste VO2max-winst. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "billat1999",
+        "wen2019",
+        "daniels2013"
+      ],
+      "bewijs": "afleiding",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-VO2-4x4",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "VO2max 4 x 4 (Helgerud)",
+      "familie": "vo2max_lang",
+      "sessietype": "vo2max",
+      "energiesysteem": "vo2max",
+      "niveau": 4,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 4,
+          "zone": "Z5",
+          "tss_zone": "Z5"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 3,
+        "max": 4
+      },
+      "uitleg": "4 intervallen van 4 minuten in Z5 met 3 minuten actief herstel. Helgerud et al. (2007) vonden bij lopers met dit format meer VO2max-winst dan met duur- en drempeltraining. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "helgerud2007"
+      ],
+      "bewijs": "bewijs",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-VO2-5x4",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "VO2max 5 x 4",
+      "familie": "vo2max_lang",
+      "sessietype": "vo2max",
+      "energiesysteem": "vo2max",
+      "niveau": 5,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 4,
+          "zone": "Z5",
+          "tss_zone": "Z5"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 4,
+        "max": 5
+      },
+      "uitleg": "5 intervallen van 4 minuten in Z5 met 3 minuten dribbelen ertussen, samen 20 minuten. Herhalingen van 3 tot 5 minuten op het tempo van VO2max (Daniels I-tempo); Billat et al. (1999) trainden lopers met herhalingen op die snelheid, en intervallen van 2 minuten of langer met voldoende volume gaven in de meta-analyse de grootste VO2max-winst. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "billat1999",
+        "wen2019",
+        "daniels2013"
+      ],
+      "bewijs": "afleiding",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-VO2-4x5",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "VO2max 4 x 5",
+      "familie": "vo2max_lang",
+      "sessietype": "vo2max",
+      "energiesysteem": "vo2max",
+      "niveau": 6,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 5,
+          "zone": "Z5",
+          "tss_zone": "Z5"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 3,
+        "max": 4
+      },
+      "uitleg": "4 intervallen van 5 minuten in Z5 met 3 minuten dribbelen ertussen, samen 20 minuten. Herhalingen van 3 tot 5 minuten op het tempo van VO2max (Daniels I-tempo); Billat et al. (1999) trainden lopers met herhalingen op die snelheid, en intervallen van 2 minuten of langer met voldoende volume gaven in de meta-analyse de grootste VO2max-winst. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "billat1999",
+        "wen2019",
+        "daniels2013"
+      ],
+      "bewijs": "afleiding",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-VO2-6x4",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "VO2max 6 x 4",
+      "familie": "vo2max_lang",
+      "sessietype": "vo2max",
+      "energiesysteem": "vo2max",
+      "niveau": 7,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 4,
+          "zone": "Z5",
+          "tss_zone": "Z5"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 5,
+        "max": 6
+      },
+      "uitleg": "6 intervallen van 4 minuten in Z5 met 3 minuten dribbelen ertussen, samen 24 minuten. Herhalingen van 3 tot 5 minuten op het tempo van VO2max (Daniels I-tempo); Billat et al. (1999) trainden lopers met herhalingen op die snelheid, en intervallen van 2 minuten of langer met voldoende volume gaven in de meta-analyse de grootste VO2max-winst. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "billat1999",
+        "wen2019",
+        "daniels2013"
+      ],
+      "bewijs": "afleiding",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-VO2-5x5",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "VO2max 5 x 5",
+      "familie": "vo2max_lang",
+      "sessietype": "vo2max",
+      "energiesysteem": "vo2max",
+      "niveau": 8,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 5,
+          "zone": "Z5",
+          "tss_zone": "Z5"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 4,
+        "max": 5
+      },
+      "uitleg": "5 intervallen van 5 minuten in Z5 met 3 minuten dribbelen ertussen, samen 25 minuten. Herhalingen van 3 tot 5 minuten op het tempo van VO2max (Daniels I-tempo); Billat et al. (1999) trainden lopers met herhalingen op die snelheid, en intervallen van 2 minuten of langer met voldoende volume gaven in de meta-analyse de grootste VO2max-winst. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [
+        "PER-22"
+      ],
+      "bronnen": [
+        "billat1999",
+        "wen2019",
+        "daniels2013"
+      ],
+      "bewijs": "afleiding",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-CS-4x5",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Critical speed 4 x 5",
+      "familie": "critical_speed",
+      "sessietype": "critical_speed",
+      "energiesysteem": "vo2max",
+      "niveau": 3,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 5,
+          "zone": "Z5",
+          "tss_zone": "Z5",
+          "tekst": "Rond critical speed: de onderkant van dit tempobereik"
+        },
+        "herstel": {
+          "duur_min": 2,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 3,
+        "max": 4
+      },
+      "uitleg": "4 blokken van 5 minuten rond critical speed, de onderkant van Z5, met 2 minuten dribbelen, samen 20 minuten. Coachingpraktijk voor 5 en 10 km; zie de canonsectie \"Critical speed en D'\". Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-CS-5x5",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Critical speed 5 x 5",
+      "familie": "critical_speed",
+      "sessietype": "critical_speed",
+      "energiesysteem": "vo2max",
+      "niveau": 5,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 5,
+          "zone": "Z5",
+          "tss_zone": "Z5",
+          "tekst": "Rond critical speed: de onderkant van dit tempobereik"
+        },
+        "herstel": {
+          "duur_min": 2,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 4,
+        "max": 5
+      },
+      "uitleg": "5 blokken van 5 minuten rond critical speed, de onderkant van Z5, met 2 minuten dribbelen, samen 25 minuten. Coachingpraktijk voor 5 en 10 km; zie de canonsectie \"Critical speed en D'\". Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-CS-6x5",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Critical speed 6 x 5",
+      "familie": "critical_speed",
+      "sessietype": "critical_speed",
+      "energiesysteem": "vo2max",
+      "niveau": 6,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 5,
+          "zone": "Z5",
+          "tss_zone": "Z5",
+          "tekst": "Rond critical speed: de onderkant van dit tempobereik"
+        },
+        "herstel": {
+          "duur_min": 2,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 5,
+        "max": 6
+      },
+      "uitleg": "6 blokken van 5 minuten rond critical speed, de onderkant van Z5, met 2 minuten dribbelen, samen 30 minuten. Coachingpraktijk voor 5 en 10 km; zie de canonsectie \"Critical speed en D'\". Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-CS-4x8",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Critical speed 4 x 8",
+      "familie": "critical_speed",
+      "sessietype": "critical_speed",
+      "energiesysteem": "vo2max",
+      "niveau": 8,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 5,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 15,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 8,
+          "zone": "Z5",
+          "tss_zone": "Z5",
+          "tekst": "Rond critical speed: de onderkant van dit tempobereik"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 3,
+        "max": 4
+      },
+      "uitleg": "4 blokken van 8 minuten rond critical speed, de onderkant van Z5, met 3 minuten dribbelen, samen 32 minuten. Coachingpraktijk voor 5 en 10 km; zie de canonsectie \"Critical speed en D'\". Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-TBL-2x12",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Tempoblokken 2 x 12",
+      "familie": "tempoblokken",
+      "sessietype": "tempo_blocks",
+      "energiesysteem": "tempo",
+      "niveau": 2,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 12,
+          "zone": "Z3",
+          "tss_zone": "Z3"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 2
+      },
+      "uitleg": "2 blokken van 12 minuten in Z3 met 3 minuten Z1 ertussen, samen 24 minuten. Coachingpraktijk (Daniels: tempo- en marathontempoloop); het niveau stijgt met de tijd in Z3 en de bloklengte.",
+      "regels": [],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-TBL-20c",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Tempoloop 20 min",
+      "familie": "tempoblokken",
+      "sessietype": "tempo_blocks",
+      "energiesysteem": "tempo",
+      "niveau": 3,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 20,
+          "zone": "Z3",
+          "tss_zone": "Z3"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 1,
+        "max": 1
+      },
+      "uitleg": "20 minuten aaneengesloten in Z3. Coachingpraktijk (Daniels: tempo- en marathontempoloop); het niveau stijgt met de tijd in Z3 en de bloklengte.",
+      "regels": [],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-TBL-2x15",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Tempoblokken 2 x 15",
+      "familie": "tempoblokken",
+      "sessietype": "tempo_blocks",
+      "energiesysteem": "tempo",
+      "niveau": 4,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 15,
+          "zone": "Z3",
+          "tss_zone": "Z3"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 2
+      },
+      "uitleg": "2 blokken van 15 minuten in Z3 met 3 minuten Z1 ertussen, samen 30 minuten. Coachingpraktijk (Daniels: tempo- en marathontempoloop); het niveau stijgt met de tijd in Z3 en de bloklengte.",
+      "regels": [],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-TBL-25c",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Tempoloop 25 min",
+      "familie": "tempoblokken",
+      "sessietype": "tempo_blocks",
+      "energiesysteem": "tempo",
+      "niveau": 5,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 25,
+          "zone": "Z3",
+          "tss_zone": "Z3"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 1,
+        "max": 1
+      },
+      "uitleg": "25 minuten aaneengesloten in Z3. Coachingpraktijk (Daniels: tempo- en marathontempoloop); het niveau stijgt met de tijd in Z3 en de bloklengte.",
+      "regels": [],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-TBL-2x20",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Tempoblokken 2 x 20",
+      "familie": "tempoblokken",
+      "sessietype": "tempo_blocks",
+      "energiesysteem": "tempo",
+      "niveau": 6,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 20,
+          "zone": "Z3",
+          "tss_zone": "Z3"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 2
+      },
+      "uitleg": "2 blokken van 20 minuten in Z3 met 3 minuten Z1 ertussen, samen 40 minuten. Coachingpraktijk (Daniels: tempo- en marathontempoloop); het niveau stijgt met de tijd in Z3 en de bloklengte.",
+      "regels": [],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-TBL-30c",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Tempoloop 30 min",
+      "familie": "tempoblokken",
+      "sessietype": "tempo_blocks",
+      "energiesysteem": "tempo",
+      "niveau": 7,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 30,
+          "zone": "Z3",
+          "tss_zone": "Z3"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 1,
+        "max": 1
+      },
+      "uitleg": "30 minuten aaneengesloten in Z3. Coachingpraktijk (Daniels: tempo- en marathontempoloop); het niveau stijgt met de tijd in Z3 en de bloklengte.",
+      "regels": [],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-TBL-3x15",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Tempoblokken 3 x 15",
+      "familie": "tempoblokken",
+      "sessietype": "tempo_blocks",
+      "energiesysteem": "tempo",
+      "niveau": 8,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 15,
+          "zone": "Z3",
+          "tss_zone": "Z3"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 3
+      },
+      "uitleg": "3 blokken van 15 minuten in Z3 met 3 minuten Z1 ertussen, samen 45 minuten. Coachingpraktijk (Daniels: tempo- en marathontempoloop); het niveau stijgt met de tijd in Z3 en de bloklengte. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-TBL-40c",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Tempoloop 40 min",
+      "familie": "tempoblokken",
+      "sessietype": "tempo_blocks",
+      "energiesysteem": "tempo",
+      "niveau": 9,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 40,
+          "zone": "Z3",
+          "tss_zone": "Z3"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 1,
+        "max": 1
+      },
+      "uitleg": "40 minuten aaneengesloten in Z3. Coachingpraktijk (Daniels: tempo- en marathontempoloop); het niveau stijgt met de tijd in Z3 en de bloklengte.",
+      "regels": [],
+      "bronnen": [
+        "daniels2013"
+      ],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-RSIM-2x15",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Racesimulatie 2 x 15",
+      "familie": "racetempo_lang",
+      "sessietype": "race_sim",
+      "energiesysteem": "tempo",
+      "niveau": 4,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 15,
+          "zone": "Z3",
+          "tss_zone": "Z3",
+          "tekst": "Racetempo; oefen de fueling van de wedstrijddag"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 2
+      },
+      "uitleg": "2 blokken van 15 minuten op racetempo (Z3) met 3 minuten Z1, samen 30 minuten, met de fueling van de wedstrijddag. Coachingpraktijk voor marathon en trail. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-RSIM-3x15",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Racesimulatie 3 x 15",
+      "familie": "racetempo_lang",
+      "sessietype": "race_sim",
+      "energiesysteem": "tempo",
+      "niveau": 5,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 15,
+          "zone": "Z3",
+          "tss_zone": "Z3",
+          "tekst": "Racetempo; oefen de fueling van de wedstrijddag"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 3
+      },
+      "uitleg": "3 blokken van 15 minuten op racetempo (Z3) met 3 minuten Z1, samen 45 minuten, met de fueling van de wedstrijddag. Coachingpraktijk voor marathon en trail. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-RSIM-2x20",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Racesimulatie 2 x 20",
+      "familie": "racetempo_lang",
+      "sessietype": "race_sim",
+      "energiesysteem": "tempo",
+      "niveau": 6,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 20,
+          "zone": "Z3",
+          "tss_zone": "Z3",
+          "tekst": "Racetempo; oefen de fueling van de wedstrijddag"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 2
+      },
+      "uitleg": "2 blokken van 20 minuten op racetempo (Z3) met 3 minuten Z1, samen 40 minuten, met de fueling van de wedstrijddag. Coachingpraktijk voor marathon en trail. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-RSIM-3x20",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Racesimulatie 3 x 20",
+      "familie": "racetempo_lang",
+      "sessietype": "race_sim",
+      "energiesysteem": "tempo",
+      "niveau": 7,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 20,
+          "zone": "Z3",
+          "tss_zone": "Z3",
+          "tekst": "Racetempo; oefen de fueling van de wedstrijddag"
+        },
+        "herstel": {
+          "duur_min": 3,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 3
+      },
+      "uitleg": "3 blokken van 20 minuten op racetempo (Z3) met 3 minuten Z1, samen 60 minuten, met de fueling van de wedstrijddag. Coachingpraktijk voor marathon en trail. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-RSIM-2x30",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Racesimulatie 2 x 30",
+      "familie": "racetempo_lang",
+      "sessietype": "race_sim",
+      "energiesysteem": "tempo",
+      "niveau": 8,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 30,
+          "zone": "Z3",
+          "tss_zone": "Z3",
+          "tekst": "Racetempo; oefen de fueling van de wedstrijddag"
+        },
+        "herstel": {
+          "duur_min": 5,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 2
+      },
+      "uitleg": "2 blokken van 30 minuten op racetempo (Z3) met 5 minuten Z1, samen 60 minuten, met de fueling van de wedstrijddag. Coachingpraktijk voor marathon en trail. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "L-RSIM-3x25",
+      "status": "actief",
+      "sport": "loop",
+      "naam": "Racesimulatie 3 x 25",
+      "familie": "racetempo_lang",
+      "sessietype": "race_sim",
+      "energiesysteem": "tempo",
+      "niveau": 9,
+      "fasen": [
+        "base",
+        "build",
+        "peak"
+      ],
+      "profielen": "alle",
+      "min_plafond": 3,
+      "omgeving": [
+        "buiten",
+        "binnen"
+      ],
+      "structuur": {
+        "bouwer": "interval",
+        "warmup": {
+          "duur_min": 10,
+          "zone": "Z1"
+        },
+        "werk": {
+          "duur_min": 25,
+          "zone": "Z3",
+          "tss_zone": "Z3",
+          "tekst": "Racetempo; oefen de fueling van de wedstrijddag"
+        },
+        "herstel": {
+          "duur_min": 5,
+          "zone": "Z1"
+        },
+        "cooldown": {
+          "duur_min": 10,
+          "zone": "Z1"
+        }
+      },
+      "schaal": {
+        "knop": "herhalingen",
+        "min": 2,
+        "max": 3
+      },
+      "uitleg": "3 blokken van 25 minuten op racetempo (Z3) met 5 minuten Z1, samen 75 minuten, met de fueling van de wedstrijddag. Coachingpraktijk voor marathon en trail. Bij een kort slot vervalt hoogstens één herhaling.",
+      "regels": [],
+      "bronnen": [],
+      "bewijs": "keuze",
+      "laatste_beoordeling": "2026-12-20"
+    }
+  ]
+}

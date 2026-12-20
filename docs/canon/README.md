@@ -107,7 +107,7 @@ vertakt, en de vragen die de beslissing moeten onderbouwen.
 
 ## Workoutbibliotheek
 
-`workouts/<sport>.json` (nu alleen `fiets.json`) bevat de concrete formats per
+`workouts/<sport>.json` (`fiets.json` en `lopen.json`, sport `loop`) bevat de concrete formats per
 sessietype, in de vorm `{ "sport": "fiets", "workouts": [ ... ] }`. Waar een regel
 zegt wat voor sessie een week nodig heeft (PER-22: drempel, VO2max), zegt een
 workout hoe die sessie eruitziet. Velden: `id` (`F-` fiets, `L-` lopen, uniek,
@@ -138,6 +138,8 @@ of `afleiding` geen bron heeft, of `bewijs` geen wetenschappelijke bron heeft.
 test/workoutbibliotheek.unit.test.js bewaakt daarnaast dat de sessietypes gelijk
 zijn aan de switchsleutels van de planner en dat elke fietsworkout dezelfde
 blokken bouwt als `buildSessionBlocks`. De eerste set is die switch één op één.
+test/loopbibliotheek.unit.test.js doet hetzelfde voor de WB1-loopformats tegen
+`buildRunSessionBlocks`; loopblokken bouwt `planner.buildRunBlocksFromWorkout`.
 
 Sinds WB2 kiest `planner.selectWorkout` in `solveWeek` per fietssessie het format:
 filter op sessietype, fase en profiel, omgeving (standaard `buiten`), dan de familie
