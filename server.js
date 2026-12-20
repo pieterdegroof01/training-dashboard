@@ -12,7 +12,7 @@ const crypto = require('crypto');
 const engine = require('./engine');
 const foodLog = require('./foodLog');
 const kookboek = require('./kookboek');
-const { activityLoads, strengthRows } = require('./activityFeed');
+const { activityLoads, strengthRows, feedRows } = require('./activityFeed');
 const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
@@ -1056,16 +1056,18 @@ app.get('/api/strava/activities', async (req, res) => {
     }
 
     // Volledige set uit de DB; het tijdvenster (21d/90d/alles) wordt client-side gekozen en
-    // symmetrisch over Strava en Hevy toegepast. Streams gaan niet mee: de feed gebruikt ze niet
-    // en het houdt de payload klein. De detailpagina laadt streams apart via /api/activity/:id/detail.
+    // symmetrisch over Strava en Hevy toegepast. Streams, MMP en ruwe Strava-details gaan niet mee:
+    // de feed gebruikt ze niet en het houdt de payload klein. De detailpagina laadt streams apart via /api/activity/:id/detail.
     // Belasting per activiteit (etl + tssSource) voor de feed, dezelfde rekenweg als de PMC.
     res.json(await engineMemo('activityFeed', user, '', async () => {
       const light = await getActivitiesLite(userId);
       const loads = activityLoads(light, user.settings || {});
-      return light.map(a => {
+      // Alleen de velden die de frontend leest (feedRows); MMP en ruwe Strava-details blijven
+      // server-side, de route gaat alleen mee voor de nieuwste activiteiten.
+      return feedRows(light.map(a => {
         const l = loads.get(a.id);
         return l ? { ...a, etl: l.etl, tssSource: l.tssSource } : a;
-      });
+      }));
     }));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
