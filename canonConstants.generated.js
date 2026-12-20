@@ -40,7 +40,9 @@ const CONSTANTEN = {
   },
   "FATLOSS_TRIGGER_KG": 1,
   "FIXED_HARD_MIN_IF": 0.76,
+  "FIXED_HARD_MIN_IF_RUNNING": 0.83,
   "FIXED_LONG_MIN_CYCLING": 120,
+  "FIXED_LONG_MIN_RUNNING": 75,
   "FIXED_ROLE_MIN_DURATION_FRAC": 0.5,
   "FIXED_ROLE_MIN_RIDES": 2,
   "FIXED_ROLE_WINDOW_DAYS": 42,
@@ -781,6 +783,15 @@ const CANON_REGELS = {
         "eenheid": "IF (NP/FTP, uit de belasting per uur)",
         "waarde": 0.76
       },
+      "fixedHardMinIFRunning": {
+        "band": [
+          0.78,
+          0.9
+        ],
+        "constante": "FIXED_HARD_MIN_IF_RUNNING",
+        "eenheid": "IF (NGP/drempeltempo, uit de belasting per uur)",
+        "waarde": 0.83
+      },
       "fixedLongMinCycling": {
         "band": [
           90,
@@ -789,6 +800,15 @@ const CANON_REGELS = {
         "constante": "FIXED_LONG_MIN_CYCLING",
         "eenheid": "minuten",
         "waarde": 120
+      },
+      "fixedLongMinRunning": {
+        "band": [
+          60,
+          120
+        ],
+        "constante": "FIXED_LONG_MIN_RUNNING",
+        "eenheid": "minuten",
+        "waarde": 75
       },
       "fixedRoleMinDurationFrac": {
         "band": [
@@ -821,7 +841,8 @@ const CANON_REGELS = {
     "sterkte": "standaard",
     "toepassing": {
       "discipline": [
-        "fiets"
+        "fiets",
+        "loop"
       ]
     },
     "type": "keuze"

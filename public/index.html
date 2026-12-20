@@ -693,11 +693,11 @@
                 <span class="pf-label">Telt in je week als</span>
                 <div class="pl-checks">
                   <label class="pl-check"><input type="checkbox" id="fxHard" onchange="this.dataset.dirty='1'"> Harde sessie</label>
-                  <label class="pl-check"><input type="checkbox" id="fxLong" onchange="this.dataset.dirty='1'"> Lange rit</label>
+                  <label class="pl-check"><input type="checkbox" id="fxLong" onchange="this.dataset.dirty='1'"> <span id="fxLongLabel">Lange rit</span></label>
                 </div>
                 <small class="pl-note" id="fxRoleBasis" aria-live="polite"></small>
                 <button type="button" class="pf-btn-text hidden" id="btnFxRoleAuto" onclick="resetFixedRole()">Laat de planner het weer afleiden</button>
-                <small class="pl-note">De planner zet er dan geen tweede bij. In een herstel- of taperweek rij je hem in Z2, op je wedstrijddag vervalt hij. Een vinkje dat je zelf zet gaat boven wat je ritten zeggen.</small>
+                <small class="pl-note">De planner zet er dan geen tweede bij. In een herstel- of taperweek doe je hem in Z2, op je wedstrijddag vervalt hij. Een vinkje dat je zelf zet gaat boven wat je echte trainingen op die dag zeggen.</small>
               </div>
             </div>
             <div id="fxMsg" class="pl-note" role="status"></div>

@@ -24,16 +24,21 @@ describe('PER-27: rol', () => {
     assert.deepEqual(fixedSessionRole({ modality: 'cycling', zone: 'Z2', duration: CANON.FIXED_LONG_MIN_CYCLING }), { hard: false, long: true });
     assert.deepEqual(fixedSessionRole(club()[0]), { hard: true, long: true });
     assert.deepEqual(fixedSessionRole({ modality: 'cycling', zone: 'Z5', duration: 200, hard: false, long: false }), { hard: false, long: false });
-    assert.deepEqual(fixedSessionRole({ modality: 'running', zone: 'Z4', duration: 120 }), { hard: false, long: false });
+    // Lopen (Pieter 2026-12-20): zelfde regel met de langeloopgrens; kracht heeft geen rol.
+    assert.deepEqual(fixedSessionRole({ modality: 'running', zone: 'Z4', duration: 40 }), { hard: true, long: false });
+    assert.deepEqual(fixedSessionRole({ modality: 'running', zone: 'Z2', duration: CANON.FIXED_LONG_MIN_RUNNING }), { hard: false, long: true });
+    assert.deepEqual(fixedSessionRole({ modality: 'strength', split: 'legs', duration: 60 }), { hard: false, long: false });
   });
 
-  test('normalisatie bewaart rol (alleen fiets) en skipDates, gesorteerd en uniek', () => {
+  test('normalisatie bewaart rol (fiets en loop) en skipDates, gesorteerd en uniek', () => {
     const [f] = normalizeFixedSessions([{ day: 'sunday', modality: 'cycling', zone: 'Z3', duration: 150, hard: true, long: false,
       skipDates: ['2026-07-26', 'onzin', '2026-07-19', '2026-07-26'] }]);
     assert.equal(f.hard, true); assert.equal(f.long, false);
     assert.deepEqual(f.skipDates, ['2026-07-19', '2026-07-26']);
     const [r] = normalizeFixedSessions([{ day: 'monday', modality: 'running', zone: 'Z4', duration: 40, hard: true }]);
-    assert.equal(r.hard, undefined);
+    assert.equal(r.hard, true);
+    const [k] = normalizeFixedSessions([{ day: 'monday', modality: 'strength', split: 'legs', duration: 60, hard: true }]);
+    assert.equal(k.hard, undefined);
     assert.deepEqual(normalizeFixedSessions(normalizeFixedSessions([f])), normalizeFixedSessions([f]));
   });
 });

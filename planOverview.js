@@ -106,14 +106,14 @@ const PLAN_NOTES = {
     text: 'Voor je meerdaagse event hoort er een tweede duurrit op de dag vóór of na de lange rit, maar daar is geen fietsslot.' }),
   // Vaste sessies v2 (canon:PER-27). Structuurvelden komen van de planner.
   fixed_role: (c) => ({ tone: 'info',
-    title: (c.title || 'Vaste rit') + ' telt mee als ' + [c.hard && 'harde', c.long && 'lange'].filter(Boolean).join(' en ') + ' sessie',
+    title: (c.title || (c.modality === 'running' ? 'Vaste loop' : 'Vaste rit')) + ' telt mee als ' + [c.hard && 'harde', c.long && 'lange'].filter(Boolean).join(' en ') + ' sessie',
     text: [c.hard && 'De planner zet er geen extra harde sessie bij en houdt de rustafstand tot je andere harde sessies aan.',
-           c.long && 'Er komt geen tweede lange rit in deze week.'].filter(Boolean).join(' ') }),
+           c.long && (c.modality === 'running' ? 'Er komt geen tweede lange loop in deze week.' : 'Er komt geen tweede lange rit in deze week.')].filter(Boolean).join(' ') }),
   fixed_adjusted: (c) => {
     const evt = c.label ? c.label.replace(/\b([ABC])-doel/, 'je $1-doel') : 'rond je doel';
     const why = { recovery: 'Herstelweek', taper: 'Taper', event_ceiling: evt.charAt(0).toUpperCase() + evt.slice(1) }[c.reason] || 'Deze week';
-    return { tone: 'info', title: (c.title || 'Vaste rit') + ' deze week rustiger',
-      text: why + ': rij mee in ' + (c.toZone || 'Z2') + ' in plaats van ' + (c.fromZone || 'je gewone zone') + '. De duur blijft gelijk.' };
+    return { tone: 'info', title: (c.title || (c.modality === 'running' ? 'Vaste loop' : 'Vaste rit')) + ' deze week rustiger',
+      text: why + (c.modality === 'running' ? ': loop in ' : ': rij mee in ') + (c.toZone || 'Z2') + ' in plaats van ' + (c.fromZone || 'je gewone zone') + '. De duur blijft gelijk.' };
   },
   fixed_over_budget: (c) => ({ tone: 'warn', title: 'Vaste ritten groter dan het weekdoel',
     text: (c.fixedTSS != null && c.weekTarget != null

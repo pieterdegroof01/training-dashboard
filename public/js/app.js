@@ -1036,7 +1036,7 @@ function renderFixedSessions() {
     const what = f.modality === 'strength' ? FX_SPLIT_LABEL[f.split] : FX_ZONE_LABEL[f.zone];
     const role = (S.data.fixedRoles || {})[f.id];
     const fromRides = role && role.bron && [role.hard && role.bron.hard, role.long && role.bron.long].includes('ritten');
-    const roleTxt = role && (role.hard || role.long) ? 'telt als ' + [role.hard && 'harde', role.long && 'lange'].filter(Boolean).join(' en ') + ' sessie' + (fromRides ? ' (uit je ritten)' : '') : '';
+    const roleTxt = role && (role.hard || role.long) ? 'telt als ' + [role.hard && 'harde', role.long && 'lange'].filter(Boolean).join(' en ') + ' sessie' + (fromRides ? (f.modality === 'running' ? ' (uit je looptrainingen)' : ' (uit je ritten)') : '') : '';
     const meta = [`${f.duration} min`, f.timeOfDay, roleTxt].filter(Boolean).join(' · ');
     const c = conflicts[f.id];
     const skips = (f.skipDates || []).filter(d => d >= today()).map(d =>
@@ -1057,8 +1057,9 @@ function syncFixedForm() {
   const strength = mod === 'strength';
   document.getElementById('fxSplitWrap').classList.toggle('hidden', !strength);
   document.getElementById('fxZoneWrap').classList.toggle('hidden', strength);
-  // Rol (canon:PER-27) geldt alleen voor fietsen.
-  document.getElementById('fxRoleWrap').classList.toggle('hidden', mod !== 'cycling');
+  // Rol (canon:PER-27) geldt voor fietsen en lopen.
+  document.getElementById('fxRoleWrap').classList.toggle('hidden', strength);
+  document.getElementById('fxLongLabel').textContent = mod === 'running' ? 'Lange loop' : 'Lange rit';
 }
 
 function _fxDate(d) {
@@ -1118,20 +1119,22 @@ function renderFixedRoleBasis(f, role) {
   const el = document.getElementById('fxRoleBasis');
   const auto = document.getElementById('btnFxRoleAuto');
   const dag = f ? (FX_DAY_LONG[f.day] || '') : '';
+  const run = (f ? f.modality : document.getElementById('fxModality').value) === 'running';
+  const items = run ? 'looptrainingen' : 'ritten';
   const a = role && role.afleiding;
   const own = role && role.bron ? ['hard', 'long'].filter(k => role.bron[k] === 'zelf') : [];
   let txt;
-  if (!f || !role) txt = 'Na opslaan leidt de planner de rol af uit je echte ritten op deze dag.';
+  if (!f || !role) txt = `Na opslaan leidt de planner de rol af uit je echte ${items} op deze dag.`;
   else if (a && a.enough) {
     const nr = v => String(v.toFixed(2)).replace('.', ',');
-    txt = `Uit je laatste ${a.rides} ritten op ${dag} (${Math.round(a.windowDays / 7)} weken): IF ${nr(a.medianIF)}, ${a.medianMin} min, ${a.medianTSS} TSS (mediaan). `
+    txt = `Uit je laatste ${a.rides} ${items} op ${dag} (${Math.round(a.windowDays / 7)} weken): IF ${nr(a.medianIF)}, ${a.medianMin} min, ${a.medianTSS} TSS (mediaan). `
       + `Hard vanaf IF ${nr(a.hardMinIF)}, lang vanaf ${a.longMinMin} min, dus ${a.hard ? 'hard' : 'niet hard'} en ${a.long ? 'lang' : 'niet lang'}.`;
   } else {
     txt = a
-      ? `Nog te weinig ritten op ${dag} om de rol af te leiden (${a.rides} van minimaal ${a.minRides} in ${Math.round(a.windowDays / 7)} weken). Tot dan: hard vanaf Z4, lang vanaf ${a.longMinMin} min.`
-      : 'Geen afleiding uit ritten beschikbaar. De planner telt Z4 en hoger als hard en een lange duur als lang.';
+      ? `Nog te weinig ${items} op ${dag} om de rol af te leiden (${a.rides} van minimaal ${a.minRides} in ${Math.round(a.windowDays / 7)} weken). Tot dan: hard vanaf Z4, lang vanaf ${a.longMinMin} min.`
+      : `Geen afleiding uit ${items} beschikbaar. De planner telt Z4 en hoger als hard en een lange duur als lang.`;
   }
-  if (own.length && !S.fxRoleAuto) txt += ` ${own.map(k => k === 'hard' ? 'Harde sessie' : 'Lange rit').join(' en ')}: zelf ingesteld.`;
+  if (own.length && !S.fxRoleAuto) txt += ` ${own.map(k => k === 'hard' ? 'Harde sessie' : (run ? 'Lange loop' : 'Lange rit')).join(' en ')}: zelf ingesteld.`;
   if (S.fxRoleAuto) txt += ' Bij opslaan bepaalt de planner beide vinkjes weer zelf.';
   el.textContent = txt;
   auto.classList.toggle('hidden', !own.length || S.fxRoleAuto);
@@ -1171,7 +1174,7 @@ async function saveFixedForm() {
   if (tod) f.timeOfDay = tod;
   const list = [...(S.data.patterns || [])];
   const prev = S.fixedEditIdx != null ? list[S.fixedEditIdx] : null;
-  if (modality === 'cycling') {
+  if (modality === 'cycling' || modality === 'running') {
     // Alleen een rol die de atleet zelf zette meesturen; anders leidt de planner hem af.
     for (const [id, key] of [['fxHard', 'hard'], ['fxLong', 'long']]) {
       const box = document.getElementById(id);

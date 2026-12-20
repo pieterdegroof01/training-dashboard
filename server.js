@@ -535,15 +535,16 @@ async function legCeilingOutputs(userId, weekPlan, fixedSessions, hevyWorkouts =
     fixedConflicts:  fixedSessionConflicts(fixedSessions, engine.legLoadHistory(workouts, templatesById), nowMs),
     // Vaste sessies v2: rol per vaste fietssessie (canon:PER-27), met per veld de
     // bron (zelf, ritten, regel) en de afleiding uit de ritten, zodat het formulier hem toont.
-    fixedRoles:      Object.fromEntries(normalizeFixedSessions(fixedSessions).filter(f => f.modality === 'cycling').map(f => [f.id, fixedRoleDetail(f, derivedRoles[f.id])])),
+    fixedRoles:      Object.fromEntries(normalizeFixedSessions(fixedSessions).filter(f => f.modality === 'cycling' || f.modality === 'running').map(f => [f.id, fixedRoleDetail(f, derivedRoles[f.id])])),
   };
 }
 
-// canon:PER-27: rol van de vaste fietssessies uit de echte ritten op die
-// weekdag (engine.deriveFixedRideRole). Leest de activiteiten zonder streams.
+// canon:PER-27: rol van de vaste fiets- en loopsessies uit de echte
+// activiteiten op die weekdag (engine.deriveFixedSessionRole). Leest de
+// activiteiten zonder streams.
 async function loadFixedDerivedRoles(userId, fixedSessions, todayISO = null) {
-  const cycling = normalizeFixedSessions(fixedSessions).some(f => f.modality === 'cycling');
-  if (!cycling) return {};
+  const endurance = normalizeFixedSessions(fixedSessions).some(f => f.modality === 'cycling' || f.modality === 'running');
+  if (!endurance) return {};
   const [activities, user] = await Promise.all([getActivitiesLite(userId), getDefaultUser()]);
   return fixedDerivedRoles(fixedSessions, activities, user.settings || {},
     todayISO || new Date().toISOString().split('T')[0]);
@@ -3903,6 +3904,9 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
       // Vaste sessies v2: de coach mag een vaste sessie overslaan of wijzigen.
       patterns: fresh.patterns || [],
       fixedCtx: await fixedWeekContext(fresh, await getGoalEvents(user.id), getMondayOf(todayISO)),
+      // canon:PER-27: na een andere dag of duur leidt coachApply de rol opnieuw af.
+      ...(p.wijzigingen.some(w => w.actie === 'vaste_sessie_wijzigen' && (w.dag || w.duur_min))
+        ? { activities: await getActivitiesLite(user.id), settings: fresh.settings || {} } : {}),
     });
     if (result.conflicts) {
       return res.status(409).json({

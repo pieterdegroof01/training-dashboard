@@ -31,40 +31,40 @@ Elke regel is een groep van 12 cellen (niveau × urenbudget). Per domein het aan
 | Doeltype | Discipline | Rol | PER | TAP | EVT | BEL | ZON | INT | KRA | LOP | VOE | HER |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | base | fiets | primair | 19/19 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| base | loop | secundair | 18/18 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
+| base | loop | secundair | 19/19 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
 | base | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
 | ftp | fiets | primair | 19/19 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| ftp | loop | secundair | 18/18 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
+| ftp | loop | secundair | 19/19 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
 | ftp | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
 | vo2max | fiets | primair | 19/19 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| vo2max | loop | secundair | 18/18 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
+| vo2max | loop | secundair | 19/19 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
 | vo2max | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
 | fatloss | fiets | primair | 19/19 | - | 1 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| fatloss | loop | secundair | 18/18 | - | 1 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| fatloss | loop | secundair | 19/19 | - | 1 | 9 | 5 | 4 | - | 8 | 6 | 7 |
 | fatloss | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 5 | 7 |
 | maintenance | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| maintenance | loop | secundair | 19/19 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
+| maintenance | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
 | maintenance | kracht | ondersteunend | 9/9 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
 | short_steady | fiets | primair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| short_steady | loop | secundair | 15/15 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| short_steady | loop | secundair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
 | short_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
 | threshold_steady | fiets | primair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| threshold_steady | loop | secundair | 15/15 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| threshold_steady | loop | secundair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
 | threshold_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
 | variable | fiets | primair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| variable | loop | secundair | 15/15 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| variable | loop | secundair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
 | variable | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
 | long_steady | fiets | primair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| long_steady | loop | secundair | 15/15 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| long_steady | loop | secundair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
 | long_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
 | run_short | fiets | secundair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| run_short | loop | primair | 15/15 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
+| run_short | loop | primair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
 | run_short | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
 | run_threshold | fiets | secundair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| run_threshold | loop | primair | 15/15 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
+| run_threshold | loop | primair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
 | run_threshold | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
 | run_long | fiets | secundair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| run_long | loop | primair | 15/15 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
+| run_long | loop | primair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
 | run_long | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
 
 ## Vragen per domein
@@ -208,10 +208,10 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Beslissingen nu: B-PER-25.
 - Regels: PER-26.
 
-**V-PER-20** Hoe telt een vaste groepsrit mee in de week, en hoe pas je hem aan in herstel, taper en rond een doel?
+**V-PER-20** Hoe telt een vaste groepsrit of looptraining mee in de week, en hoe pas je hem aan in herstel, taper en rond een doel?
 
-- Populatie: Hybride atleten met een vaste wekelijkse clubrit naast een eigen schema. Ingreep: Vaste rit met een rol (hard, lang) die de planner meetelt en die het weektype bijstuurt. Vergelijking: Vaste rit als losse blokkade naast het plan. Uitkomst: Aantal harde sessies per week, herstel tussen harde dagen, belasting in herstel- en taperweken.
-- Cellen: discipline: fiets. Onderscheid: urenbudget. Modifiers: geen.
+- Populatie: Hybride atleten met een vaste wekelijkse clubrit of looptraining naast een eigen schema. Ingreep: Vaste sessie met een rol (hard, lang) die de planner meetelt en die het weektype bijstuurt. Vergelijking: Vaste sessie als losse blokkade naast het plan. Uitkomst: Aantal harde sessies per week, herstel tussen harde dagen, belasting in herstel- en taperweken.
+- Cellen: discipline: fiets, loop. Onderscheid: urenbudget. Modifiers: geen.
 - Beslissingen nu: geen, de engine beslist hier niets.
 - Regels: PER-27.
 
