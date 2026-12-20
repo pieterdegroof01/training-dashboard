@@ -220,6 +220,9 @@ async function initSchema() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS cp_model JSONB NOT NULL DEFAULT '{}'::jsonb;
     -- M4b: kopie van de patronen van vóór de migratie naar vaste sessies.
     ALTER TABLE users ADD COLUMN IF NOT EXISTS patterns_legacy JSONB;
+    -- WB2a: workoutniveau per energiesysteem uit de uitvoering, als
+    -- { log: [...], niveaus: {...}, bijgewerkt }. niveaus is afgeleid uit log.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS progression_levels JSONB NOT NULL DEFAULT '{}'::jsonb;
 
     CREATE TABLE IF NOT EXISTS activities (
       user_id                 BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -522,7 +525,7 @@ ${SOURCE_EVENTS_MIGRATE_SQL}
 const ALLOWED_USER_FIELDS = new Set([
   'goals', 'patterns', 'settings', 'week_plan',
   'ai_insights', 'week_availability', 'calibration', 'literature', 'plan_skeleton',
-  'cp_model',
+  'cp_model', 'progression_levels',
 ]);
 
 async function getUser(username) {

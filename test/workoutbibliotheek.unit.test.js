@@ -157,7 +157,7 @@ describe('WB2: selectWorkout kiest het format', () => {
     const a = buildSession('2026-07-14', 'sweetspot', 70, 90, 250, w);
     const b = buildSession('2026-07-14', 'sweetspot', 70, 90, 250);
     assert.deepStrictEqual(a.blokken, b.blokken);
-    assert.deepStrictEqual(a.workout, { id: 'F-SS-15', naam: 'Sweet spot 15 min', familie: 'sweetspot', niveau: 6 });
+    assert.deepStrictEqual(a.workout, { id: 'F-SS-15', naam: 'Sweet spot 15 min', familie: 'sweetspot', niveau: 6, energiesysteem: 'sweetspot' });
     assert.strictEqual(b.workout, undefined);
   });
 

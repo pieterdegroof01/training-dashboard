@@ -1166,6 +1166,99 @@
         "test/vastesessiesv2.unit.test.js"
       ],
       "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "PER-28",
+      "status": "actief",
+      "regel": "Het workoutniveau (1-10) per energiesysteem volgt uit de uitvoering: een sessie is gehaald als alle herhalingen gestart zijn en minstens 90% ervan gemiddeld binnen het doelbereik viel (met 3% meettolerantie), deels vanaf 50%, anders niet gehaald; gehaald boven het niveau tilt het niveau naar dat van de workout, gehaald op niveau geeft +1, maar een sessie-RPE hoger dan verwacht voor dat energiesysteem houdt het niveau gelijk, deels houdt het niveau en herhaalt het format, niet gehaald geeft -1 en twee keer op rij niet gehaald in dezelfde familie laat de planner een andere familie kiezen; zonder vermogens- of tempostream telt een intervalsessie hooguit als deels; na 14 dagen zonder sessie in een energiesysteem zakt het niveau 1 per volgende 14 dagen; bij readiness onder 50 of TSB onder de waarschuwingsdrempel kiest de planner voor vandaag een format één niveau lager.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "execRepTolerance": {
+          "waarde": 0.03,
+          "eenheid": "fractie onder de ondergrens van het doelbereik",
+          "band": [
+            0.01,
+            0.06
+          ],
+          "constante": "EXEC_REP_TOLERANCE"
+        },
+        "execCompleteFrac": {
+          "waarde": 0.9,
+          "eenheid": "fractie herhalingen binnen bereik",
+          "band": [
+            0.8,
+            1
+          ],
+          "constante": "EXEC_COMPLETE_FRAC"
+        },
+        "execPartialFrac": {
+          "waarde": 0.5,
+          "eenheid": "fractie herhalingen binnen bereik",
+          "band": [
+            0.3,
+            0.7
+          ],
+          "constante": "EXEC_PARTIAL_FRAC"
+        },
+        "progressionDetrainDays": {
+          "waarde": 14,
+          "eenheid": "dagen zonder sessie in het energiesysteem",
+          "band": [
+            10,
+            28
+          ],
+          "constante": "PROGRESSION_DETRAIN_DAYS"
+        },
+        "rpeHighMargin": {
+          "waarde": 1,
+          "eenheid": "RPE-punten boven de verwachte RPE",
+          "band": [
+            1,
+            3
+          ],
+          "constante": "RPE_HIGH_MARGIN"
+        },
+        "expectedRpe": {
+          "waarde": {
+            "herstel": 2,
+            "duur": 3,
+            "tempo": 5,
+            "sweetspot": 6,
+            "drempel": 7,
+            "vo2max": 8,
+            "anaeroob": 9
+          },
+          "eenheid": "verwachte sessie-RPE (1-10) per energiesysteem",
+          "constante": "EXPECTED_RPE"
+        },
+        "readinessLighterBelow": {
+          "waarde": 50,
+          "eenheid": "readinessscore (0-100)",
+          "band": [
+            40,
+            60
+          ],
+          "constante": "READINESS_LIGHTER_BELOW"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "engine": [
+        "planner.scoreWorkoutExecution",
+        "planner.computeProgressionLevels",
+        "planner.selectWorkout"
+      ],
+      "toelichting": "Productkeuze (Pieter, 20 december 2026: progressie vooral op uitvoering, flexibel, met een optionele RPE-tik), naar het model van TrainerRoad (Progression Levels per zone) en Xert (bij vermoeidheid een lichtere workout). Uitvoering wordt per herhaling gemeten op de vermogensstream (lopen: snelheid), niet op het rittotaal, omdat warming-up en rust een ritgemiddelde verdunnen. Bij samengestelde blokken (30/15, 40/20, maximale inspanningen met variabele duur) geldt de ondergrens van de belastingszone van het blok, want het blokgemiddelde ligt per definitie onder het doel van het harde deel. Een herhaling boven het bereik telt als gehaald. De drempels (90%, 50%, 3%), de verwachte RPE per energiesysteem, de detrainingsstap en de readinessgrens zijn eigen keuzes zonder bron; de readinessgrens is dezelfde 50 waaronder de engine al een herstelrit voorstelt, de TSB-drempel is de waarschuwingsdrempel uit de instellingen. Dat bijsturen op de atleet minstens zo goed werkt als een vast plan is onderzocht met HRV-gestuurde duurtraining en RPE-autoregulatie bij kracht (gelijk of iets beter); die studies staan nog niet in de bibliografie, dus deze regel blijft keuze. Een gemiste sessie verandert het niveau niet.",
+      "herbeoordeling": "Uitkomsten over meerdere blokken (stijgt het niveau sneller dan FTP of drempeltempo), of een vergelijkende studie naar autoregulatie bij duurtraining.",
+      "tests": [
+        "test/progressie.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-20"
     }
   ]
 }

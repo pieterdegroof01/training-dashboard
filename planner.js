@@ -13,7 +13,10 @@ const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRun
 // wijzigen: pas het register aan en draai `npm run canon:gen`.
 const { MIN_HOURS_BETWEEN_HIT, MAINTENANCE_HIT_SESSIONS, HIT_SESSION_TSS,
         LONGEST_DAY_LOAD_SHARE, OTHER_DAY_MAX_LOAD_SHARE, GOAL_PRIORITY_WINDOW_DAYS,
-        FIXED_LONG_MIN_CYCLING } = require('./canonConstants.generated');
+        FIXED_LONG_MIN_CYCLING,
+        // WB2a progressie op uitvoering (canon:PER-28).
+        EXEC_REP_TOLERANCE, EXEC_COMPLETE_FRAC, EXEC_PARTIAL_FRAC, PROGRESSION_DETRAIN_DAYS,
+        RPE_HIGH_MARGIN, EXPECTED_RPE } = require('./canonConstants.generated');
 // Sinds C5j zijn fase, blokweek, herstelweek, taper, weekdoel en verdeling
 // engine-uitvoer (computeTrainingPlan/computeMacrocycle). De planner verdeelt
 // die cijfers alleen nog over sessies.
@@ -419,11 +422,14 @@ const WORKOUT_LIBRARY = Object.freeze({
   fiets: require('./docs/canon/workouts/fiets.json').workouts.filter(w => w.status === 'actief'),
 });
 
-// Startniveau zolang er geen uitvoering is (progression_levels volgt in WB2a):
-// het engine-niveau van de week (mesocycle.level, CTL tegen LEVEL_CTL_BOUNDS)
-// vertaald naar workoutniveau 1-10. Coachingkeuze, geen bron.
+// Startniveau zolang er geen uitvoering is in een energiesysteem: het
+// engine-niveau van de week (mesocycle.level, CTL tegen LEVEL_CTL_BOUNDS)
+// vertaald naar workoutniveau 1-10. Coachingkeuze, geen bron. Daarna komt het
+// niveau uit computeProgressionLevels (WB2a, canon:PER-28).
 const START_WORKOUT_LEVEL = Object.freeze({ novice: 3, intermediate: 5, advanced: 7, elite: 8 });
 const DEFAULT_WORKOUT_LEVEL = START_WORKOUT_LEVEL.intermediate;
+const MIN_WORKOUT_LEVEL = 1;
+const MAX_WORKOUT_LEVEL = 10;
 // Besluit Pieter 2026-12-20: harde sessies standaard buiten; "ik doe het
 // binnen" per sessie komt in WB5.
 const DEFAULT_WORKOUT_ENVIRONMENT = 'buiten';
@@ -441,9 +447,12 @@ function workoutMinDuration(w) {
 }
 
 const inList = (val, list) => list === 'alle' || (Array.isArray(list) && list.includes(val));
+const clampLevel = n => Math.max(MIN_WORKOUT_LEVEL, Math.min(MAX_WORKOUT_LEVEL, n));
 
 // ctx: { phase, profile, maxZone, maxDur, targetTSS, zones, level, environment,
-// library? (alleen tests) }. Geeft { workout } of { workout: null, reason }.
+// progression? (uitvoer computeProgressionLevels), lighter? (bool, vandaag
+// lage readiness), library? (alleen tests) }.
+// Geeft { workout, doelniveau } of { workout: null, reason }.
 function selectWorkout(sport, sessionType, ctx) {
   let cands = (ctx.library || WORKOUT_LIBRARY[sport] || []).filter(w => w.sessietype === sessionType);
   if (!cands.length) return { workout: null, reason: 'geen format voor dit sessietype' };
@@ -455,17 +464,28 @@ function selectWorkout(sport, sessionType, ctx) {
     cands = cands.filter(keep);
     if (!cands.length) return { workout: null, reason };
   }
-  const target = START_WORKOUT_LEVEL[ctx.level] || DEFAULT_WORKOUT_LEVEL;
+  // WB2a: niveau per energiesysteem uit de uitvoering; zonder uitvoering in
+  // dit systeem het startniveau. Bij lage readiness vandaag één lager.
+  const prog = (ctx.progression || {})[cands[0].energiesysteem] || null;
+  const base = prog ? prog.niveau : (START_WORKOUT_LEVEL[ctx.level] || DEFAULT_WORKOUT_LEVEL);
+  const target = clampLevel(base - (ctx.lighter ? 1 : 0));
   // Op of net onder het doelniveau; ligt alles erboven, dan het laagste.
   const nearLevel = list => {
     const below = list.filter(w => w.niveau <= target);
     const lvl = below.length ? Math.max(...below.map(w => w.niveau)) : Math.min(...list.map(w => w.niveau));
     return list.filter(w => w.niveau === lvl);
   };
-  // Familie van het blok: volgt alleen uit wat binnen een blok vastligt
-  // (sessietype, fase, profiel, omgeving, niveau), niet uit slot of doel-TSS,
-  // zodat dezelfde familie de hele blok terugkomt.
-  const family = nearLevel(cands).map(w => w.familie).sort()[0];
+  // Familie van het blok (besluit Pieter 2026-12-20: één familie per blok).
+  // Met uitvoering: de familie van de laatste sessie in dit systeem, tenzij
+  // die twee keer op rij niet gehaald is. Zonder: alleen uit wat binnen een
+  // blok vastligt (sessietype, fase, profiel, omgeving, niveau), niet uit slot
+  // of doel-TSS, zodat dezelfde familie de hele blok terugkomt.
+  const avoid = prog && prog.mijdFamilie;
+  const open = cands.filter(w => w.familie !== avoid);
+  const famPool = open.length ? open : cands;
+  const family = prog && prog.familie && prog.familie !== avoid && famPool.some(w => w.familie === prog.familie)
+    ? prog.familie
+    : nearLevel(famPool).map(w => w.familie).sort()[0];
   for (const [reason, keep] of [
     ['dagplafond', w => w.min_plafond <= ctx.maxZone],
     ['slotduur', w => workoutMinDuration(w) <= ctx.maxDur],
@@ -473,13 +493,210 @@ function selectWorkout(sport, sessionType, ctx) {
     cands = cands.filter(keep);
     if (!cands.length) return { workout: null, reason };
   }
+  // Deels gehaald: hetzelfde format nog een keer, als het past.
+  const again = prog && prog.herhaal && !ctx.lighter ? cands.find(w => w.id === prog.herhaal) : null;
+  if (again) return { workout: again, doelniveau: target };
   const inFamily = cands.filter(w => w.familie === family);
   const pool = nearLevel(inFamily.length ? inFamily : cands);
   const dev = w => Math.abs(calcSessionTSS(buildBlocksFromWorkout(w, ctx.targetTSS, ctx.maxDur, ctx.zones)) - ctx.targetTSS);
   const workout = pool
     .map(w => ({ w, d: dev(w) }))
     .sort((a, b) => a.d - b.d || a.w.id.localeCompare(b.w.id))[0].w;
-  return { workout };
+  return { workout, doelniveau: target };
+}
+
+// ─── WB2a: uitvoering en progressie (canon:PER-28) ───────────────────────────
+// Voorstel trainingsbibliotheek §5. Puur en deterministisch: de server levert
+// de stream en de sessie, deze laag oordeelt. scoreEnduranceSession blijft
+// voor de completionScore; die kijkt naar de hele rit en is te grof om een
+// herhaling te beoordelen.
+
+const ZONE_RANK = { Z1: 1, Z2: 2, Z3: 3, Z4: 4, Z5: 5, Z6: 6 };
+
+// Doelbereik per herhaling in de eenheid van de stream: watt (fiets) of m/s
+// (lopen, uit paceMinSec/paceMaxSec in s/km; sneller tempo = hogere snelheid).
+// Samengestelde blokken (structuurtekst, zoals 30/15 of 40/20) krijgen de
+// ondergrens van hun belastingszone en geen bovengrens: het blokgemiddelde
+// ligt per definitie onder het doel van het harde deel.
+function repTarget(block, zones) {
+  if (block.paceMinSec !== undefined || block.paceMaxSec !== undefined) {
+    const lo = block.paceMaxSec > 0 ? 1000 / block.paceMaxSec : 0;
+    const hi = block.paceMinSec > 0 ? 1000 / block.paceMinSec : null;
+    return lo > 0 ? [lo, hi] : null;
+  }
+  if (block.structuur && block._tssZone && zones && zones[block._tssZone] && zones[block._tssZone][0] != null) {
+    return [zones[block._tssZone][0], null];
+  }
+  return block.wattMin > 0 ? [block.wattMin, block.wattMax != null ? block.wattMax : null] : null;
+}
+
+// Herhalingen uit de geplande blokken: werkblokken vanaf Z3; Z1/Z2-werk
+// (duurrit, herstelrit) heeft geen herhalingen en wordt op duur beoordeeld.
+function plannedReps(planned, zones) {
+  const groups = [];
+  for (const b of planned.blokken || []) {
+    if (b.type !== 'work' || (ZONE_RANK[b.zone] || 0) < 3 || !(b.duration > 0)) continue;
+    groups.push({ sec: Math.round(b.duration * 60), n: b.herhalingen || 1, target: repTarget(b, zones), zone: b.zone });
+  }
+  return groups;
+}
+
+// Stream naar 1 Hz. Gaten tot 10 s (bemonsterde cache) vullen met de vorige
+// waarde; langere gaten (pauze) tellen als 0.
+const STREAM_FILL_MAX_SEC = 10;
+function toPerSecond(samples) {
+  const pts = (samples || []).filter(p => Number.isFinite(p.t) && Number.isFinite(p.v)).sort((a, b) => a.t - b.t);
+  if (!pts.length) return null;
+  const t0 = pts[0].t, len = Math.round(pts[pts.length - 1].t - t0) + 1;
+  const out = new Float64Array(len);
+  for (let i = 0; i < pts.length; i++) {
+    const a = Math.round(pts[i].t - t0);
+    out[a] = pts[i].v;
+    const next = i + 1 < pts.length ? Math.round(pts[i + 1].t - t0) : a + 1;
+    if (next - a <= STREAM_FILL_MAX_SEC) for (let k = a + 1; k < next; k++) out[k] = pts[i].v;
+  }
+  return out;
+}
+
+// planned: sessie met blokken. samples: [{ t (s), v (watt of m/s) }] of null.
+// opts: { zones (zoneWatts(ftp), fiets), movingMin, fallbackScore
+// (completionScore uit scoreEnduranceSession) }.
+// Geeft { uitkomst: 'gehaald'|'deels'|'niet', bron: 'stream'|'duur'|'score',
+// gehaald, totaal, herhalingen: [{ doel, gemiddeld, status }] }.
+function scoreWorkoutExecution(planned, samples, opts = {}) {
+  const groups = plannedReps(planned, opts.zones);
+  const verdict = frac => (frac >= EXEC_COMPLETE_FRAC ? 'gehaald' : frac >= EXEC_PARTIAL_FRAC ? 'deels' : 'niet');
+  if (!groups.length) {
+    // Duur en herstel: alleen de duur telt, met of zonder stream.
+    const plannedMin = planned.duration || 0;
+    const ratio = plannedMin > 0 ? (opts.movingMin || 0) / plannedMin : 0;
+    return { uitkomst: verdict(ratio), bron: 'duur', gehaald: null, totaal: null, herhalingen: [] };
+  }
+  const series = groups.every(g => g.target) ? toPerSecond(samples) : null;
+  if (!series) {
+    // Zonder stream (of zonder wattdoel) kan een intervalsessie het niveau
+    // nooit opdrijven: hooguit deels.
+    const sc = opts.fallbackScore;
+    return { uitkomst: Number.isFinite(sc) && sc >= 4 ? 'deels' : 'niet', bron: 'score', gehaald: null, totaal: null, herhalingen: [] };
+  }
+  const prefix = new Float64Array(series.length + 1);
+  for (let i = 0; i < series.length; i++) prefix[i + 1] = prefix[i] + series[i];
+  const used = new Uint8Array(series.length);
+  const usedPrefix = () => { const u = new Int32Array(used.length + 1); for (let i = 0; i < used.length; i++) u[i + 1] = u[i] + used[i]; return u; };
+  const reps = [];
+  // Langste herhalingen eerst, zodat korte herhalingen geen stuk uit een lang
+  // blok halen. Per herhaling het beste vrije venster van de geplande duur.
+  for (const g of groups.slice().sort((a, b) => b.sec - a.sec)) {
+    for (let r = 0; r < g.n; r++) {
+      const u = usedPrefix();
+      let best = -1, bestMean = -Infinity;
+      for (let s = 0; s + g.sec <= series.length; s++) {
+        if (u[s + g.sec] - u[s] > 0) continue;
+        const m = (prefix[s + g.sec] - prefix[s]) / g.sec;
+        if (m > bestMean) { bestMean = m; best = s; }
+      }
+      const [lo, hi] = g.target;
+      if (best < 0) { reps.push({ doel: g.target, gemiddeld: null, status: 'niet_gestart' }); continue; }
+      used.fill(1, best, best + g.sec);
+      const mean = Math.round(bestMean * 100) / 100;
+      const status = bestMean >= lo * (1 - EXEC_REP_TOLERANCE)
+        ? (hi != null && bestMean > hi * (1 + EXEC_REP_TOLERANCE) ? 'boven' : 'binnen')
+        : 'onder';
+      reps.push({ doel: g.target, gemiddeld: mean, status });
+    }
+  }
+  const totaal = reps.length;
+  const ok = reps.filter(r => r.status === 'binnen' || r.status === 'boven').length;
+  const allStarted = reps.every(r => r.status !== 'niet_gestart');
+  let uitkomst = verdict(ok / totaal);
+  if (uitkomst === 'gehaald' && !allStarted) uitkomst = 'deels';
+  return { uitkomst, bron: 'stream', gehaald: ok, totaal, herhalingen: reps };
+}
+
+// Eén stap van de niveautabel (voorstel §5). entry: { niveau (van de
+// workout), systeem, uitkomst, rpe? }.
+function progressionStep(current, entry) {
+  if (entry.uitkomst === 'niet') return clampLevel(current - 1);
+  if (entry.uitkomst !== 'gehaald') return current;
+  const expected = EXPECTED_RPE[entry.systeem];
+  const hard = Number.isFinite(entry.rpe) && expected != null && entry.rpe > expected + RPE_HIGH_MARGIN;
+  if (hard) return current;
+  if (entry.niveau > current) return clampLevel(entry.niveau);
+  if (entry.niveau === current) return clampLevel(current + 1);
+  return current;
+}
+
+// Detraining: na PROGRESSION_DETRAIN_DAYS zonder sessie in een systeem 1
+// niveau omlaag per volgende PROGRESSION_DETRAIN_DAYS.
+function detrain(level, gapDays) {
+  if (!(gapDays > PROGRESSION_DETRAIN_DAYS)) return level;
+  return clampLevel(level - Math.ceil((gapDays - PROGRESSION_DETRAIN_DAYS) / PROGRESSION_DETRAIN_DAYS));
+}
+
+// log: [{ datum, workoutId, familie, systeem, niveau, basis (doelniveau bij
+// het plannen), uitkomst, rpe? }]. Herrekent alles vanaf het begin, zodat een
+// RPE die later binnenkomt de keten eerlijk bijstelt.
+// Geeft per systeem { niveau, laatst, bron, familie, herhaal, mijdFamilie }.
+function computeProgressionLevels(log, today) {
+  const bySystem = {};
+  for (const e of (log || []).filter(x => x && x.systeem && x.datum && x.uitkomst)) {
+    (bySystem[e.systeem] = bySystem[e.systeem] || []).push(e);
+  }
+  const out = {};
+  for (const [systeem, entries] of Object.entries(bySystem)) {
+    entries.sort((a, b) => a.datum.localeCompare(b.datum) || String(a.workoutId).localeCompare(String(b.workoutId)));
+    let level = clampLevel(Number.isFinite(entries[0].basis) ? entries[0].basis : DEFAULT_WORKOUT_LEVEL);
+    let last = null;
+    for (const e of entries) {
+      if (last) level = detrain(level, daysBetweenUTC(last, e.datum));
+      level = progressionStep(level, e);
+      last = e.datum;
+    }
+    if (today && today > last) level = detrain(level, daysBetweenUTC(last, today));
+    const lastE = entries[entries.length - 1], prevE = entries[entries.length - 2];
+    out[systeem] = {
+      niveau: level,
+      laatst: last,
+      bron: 'uitvoering',
+      familie: lastE.familie || null,
+      herhaal: lastE.uitkomst === 'deels' ? lastE.workoutId : null,
+      mijdFamilie: lastE.uitkomst === 'niet' && prevE && prevE.uitkomst === 'niet' && prevE.familie === lastE.familie
+        ? lastE.familie : null,
+    };
+  }
+  return out;
+}
+
+// Logregel uit een uitgevoerde plannersessie, of null als die niet meetelt
+// (geen workout, geen oordeel, gemist).
+function progressionEntry(date, session) {
+  if (!session || session.missed || !session.workout || !session.execution) return null;
+  const w = session.workout;
+  if (!w.energiesysteem) return null;
+  const rpe = Number.isFinite(session.rpe) ? session.rpe : (Number.isFinite(session.stravaRpe) ? session.stravaRpe : null);
+  return {
+    datum: date, workoutId: w.id, familie: w.familie, systeem: w.energiesysteem, niveau: w.niveau,
+    basis: Number.isFinite(w.doelniveau) ? w.doelniveau : w.niveau,
+    uitkomst: session.execution.uitkomst, rpe,
+    activiteit: session.matchedActivityId != null ? String(session.matchedActivityId) : null,
+  };
+}
+
+// Voegt de uitgevoerde sessies uit het weekplan samen met de bestaande log
+// (sleutel datum + workout). Een regel uit het weekplan wint, want daar komt
+// een latere RPE binnen; regels van verwijderde sessies blijven staan.
+const PROGRESSION_LOG_MAX = 400;
+function mergeProgressionLog(log, weekPlan) {
+  const key = e => e.datum + '|' + e.workoutId;
+  const map = new Map((log || []).map(e => [key(e), e]));
+  for (const [date, sessions] of Object.entries(weekPlan || {})) {
+    for (const s of sessions || []) {
+      const e = progressionEntry(date, s);
+      if (e) map.set(key(e), e);
+    }
+  }
+  return [...map.values()].sort((a, b) => a.datum.localeCompare(b.datum) || String(a.workoutId).localeCompare(String(b.workoutId)))
+    .slice(-PROGRESSION_LOG_MAX);
 }
 
 // ─── Loopblok-bouwers ────────────────────────────────────────────────────────
@@ -656,7 +873,9 @@ function runSessionTitle(sessionType, blokken) {
 }
 
 // workout (WB2): format uit selectWorkout; zonder workout bouwt de switch.
-function buildSession(date, sessionType, targetTSS, maxDur, ftp, workout = null) {
+// doelniveau (WB2a): het niveau waarop de selectie zocht; de progressielog
+// start daar als dit systeem nog geen uitvoering heeft.
+function buildSession(date, sessionType, targetTSS, maxDur, ftp, workout = null, doelniveau = null) {
   const zones = zoneWatts(ftp);
   const rawBlokken = workout
     ? buildBlocksFromWorkout(workout, targetTSS, maxDur, zones)
@@ -681,7 +900,10 @@ function buildSession(date, sessionType, targetTSS, maxDur, ftp, workout = null)
     targetTSS: targetTSSCalc,
     duration,
     blokken,
-    ...(workout ? { workout: { id: workout.id, naam: workout.naam, familie: workout.familie, niveau: workout.niveau } } : {}),
+    ...(workout ? { workout: {
+      id: workout.id, naam: workout.naam, familie: workout.familie, niveau: workout.niveau,
+      energiesysteem: workout.energiesysteem, ...(Number.isFinite(doelniveau) ? { doelniveau } : {}),
+    } } : {}),
   };
 }
 
@@ -2212,13 +2434,19 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     const tTSS = b2b && d === b2b
       ? Math.max(15, Math.min(dayTargetTSS[d.date], restTSS - assignedTSSSum))
       : dayTargetTSS[d.date] || 30;
+    // WB2a (canon:PER-28): niveau uit de uitvoering; vandaag bij lage
+    // readiness of diepe TSB een format één niveau lager.
+    const lighter = d.date === today && state.lighterToday ? state.lighterToday : null;
     const pick = selectWorkout('fiets', sType, {
       phase: mesocycle.phase, profile: epBike ? epBike.key : 'geen', level: mesocycle.level,
       maxZone: d.maxZone, maxDur: d.maxDuration, targetTSS: tTSS, zones: zoneWatts(state.ftp),
+      progression: state.progression || null, lighter: !!lighter,
     });
     if (!pick.workout) diagnostics.constraints.push({ kind: 'library_no_fit', date: d.date, detail: `${sType}: ${pick.reason}` });
-    const session = buildSession(d.date, sType, tTSS, d.maxDuration, state.ftp, pick.workout);
+    else if (lighter) diagnostics.constraints.push({ kind: 'lighter_format', date: d.date, detail: `${sType}: ${lighter.reden}` });
+    const session = buildSession(d.date, sType, tTSS, d.maxDuration, state.ftp, pick.workout, pick.workout ? pick.doelniveau : null);
     let rationale = cyclingRationale(sType, mesocycle);
+    if (pick.workout && lighter) rationale += `, lichter format (${lighter.reden})`;
     if (d.date === climbDate && applyClimbBlocks(session, sType, climb.cadence_rpm)) {
       rationale += `, klimblokken op ${climb.cadence_rpm.join('-')} rpm`;
     }
@@ -2669,6 +2897,7 @@ module.exports = {
   goalsToGoalSet, resolveGoalPriority, buildMacrocycle, goalModalityOf, EVENT_DAY_TSS_RESERVE,
   buildRunSession, runPaceZones, runBlockTSS, buildRunSessionBlocks,
   buildSessionBlocks, buildBlocksFromWorkout, selectWorkout, workoutMinDuration,
+  scoreWorkoutExecution, computeProgressionLevels, progressionEntry, mergeProgressionLog, START_WORKOUT_LEVEL,
   calcRunBlockTSS, calcRunSessionTSS, recomputeSessionLoad,
   buildSession,
   modalityInterferenceWeight, clampInterferenceParams,
