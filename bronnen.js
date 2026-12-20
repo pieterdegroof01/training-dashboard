@@ -7,7 +7,7 @@
 //   slaap    verouderd als de nieuwste nacht ouder is dan 1 dag
 //   gewicht  verouderd als de nieuwste meting ouder is dan 7 dagen
 //   voeding  verouderd als er vandaag na 14:00 nog niets gegeten is gelogd
-//   strava, hevy  alleen verouderd als de laatste poging mislukte
+//   strava, hevy, garmin  alleen verouderd als de laatste poging mislukte
 // Handmatig en coach zijn invoerkanalen zonder eigen versheidsregel; ze zijn
 // alleen verouderd als hun laatste invoer mislukte.
 
@@ -32,15 +32,22 @@ const BRONNEN = Object.freeze([
     synchroniseerbaar: true,
   },
   {
-    id: 'gewicht', label: 'Gewicht', manier: 'Garmin Connect CSV-import, handmatig of via de coach',
+    id: 'garmin', label: 'Garmin', manier: 'Personal API, automatisch ophalen (hooguit elke 3 uur) en Nu synchroniseren',
+    levert: 'Slaapuren en slaapscore, gewicht, HRV en rusthartslag (HRV en rusthartslag alleen opgeslagen)',
+    voedt: ['Vandaag', 'Voeding', 'Voortgang', 'Planning', 'Coach'],
+    raakt: 'Slaap en gewicht komen niet meer vanzelf binnen; readiness en kcal-doelen rekenen met oude waarden.',
+    synchroniseerbaar: true,
+  },
+  {
+    id: 'gewicht', label: 'Gewicht', manier: 'Garmin (automatisch), Garmin Connect CSV-import, handmatig of via de coach',
     levert: 'Lichaamsgewicht per dag',
     voedt: ['Voeding', 'Voortgang', 'Planning', 'Coach'],
     raakt: 'Kcal- en macrodoelen, W/kg en het gewichtsdoel rekenen met een oud gewicht.',
     synchroniseerbaar: false,
   },
   {
-    id: 'slaap', label: 'Slaap', manier: 'Handmatig op Vandaag of via de coach',
-    levert: 'Slaapuren en -kwaliteit per nacht',
+    id: 'slaap', label: 'Slaap', manier: 'Garmin (automatisch), handmatig op Vandaag of via de coach',
+    levert: 'Slaapuren, kwaliteit (zelf ingevuld) en Garmin-slaapscore per nacht',
     voedt: ['Vandaag', 'Coach'],
     raakt: 'Hersteloordeel op Vandaag en de coach missen de afgelopen nacht.',
     synchroniseerbaar: false,
@@ -130,8 +137,8 @@ function evaluateBronnen({ nowMs = Date.now(), events = [], latest = {}, lastSyn
     let status = 'ok';
     let reden = null;
 
-    if (def.id === 'strava' || def.id === 'hevy') {
-      nieuwsteData = toIso(latest[def.id]);
+    if (def.id === 'strava' || def.id === 'hevy' || def.id === 'garmin') {
+      nieuwsteData = def.id === 'garmin' ? null : toIso(latest[def.id]);
       if (def.id === 'strava' && lastSync) {
         const ls = toIso(lastSync);
         if (ls && (!laatstBinnen || ls > laatstBinnen)) laatstBinnen = ls;

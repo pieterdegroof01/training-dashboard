@@ -53,7 +53,7 @@ test('recordSourceEvent: gelukte en mislukte poging, nieuwste eerst', async () =
 
 test('recordSourceEvent: onbekende bron of soort wordt geweigerd, foutreden ingekort', async () => {
   await freshDb();
-  await assert.rejects(db.recordSourceEvent(1, { source: 'garmin', kind: 'sync', ok: true }), /onbekende bron/);
+  await assert.rejects(db.recordSourceEvent(1, { source: 'fitbit', kind: 'sync', ok: true }), /onbekende bron/);
   await assert.rejects(db.recordSourceEvent(1, { source: 'hevy', kind: 'cron', ok: true }), /onbekende soort/);
   const row = await db.recordSourceEvent(1, { source: 'gewicht', kind: 'import', ok: false, error: 'x'.repeat(1000) });
   assert.strictEqual(row.error.length, 300);

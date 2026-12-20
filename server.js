@@ -19,8 +19,9 @@ const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zo
 const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken, dataCache } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getInputFingerprint, getIntegrationToken, saveIntegrationToken, dataCache } = require('./db');
 const bronnen = require('./bronnen');
+const garmin = require('./garmin');
 const { createStravaTokenManager } = require('./stravaToken');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
@@ -338,6 +339,49 @@ async function getStravaToken() {
 async function logSourceEvent(userId, ev) {
   try { await recordSourceEvent(userId, ev); }
   catch (e) { console.warn(`synclog ${ev.source}/${ev.kind}:`, e.message); }
+}
+
+// ── Garmin Personal API (B4) ─────────────────────────────────────────────────
+// Slaap (uren + score), gewicht, HRV en rusthartslag; zie garmin.js. Key uit
+// env GARMIN_API_KEY, bearer-token alleen in het geheugen.
+const garminClient = garmin.createGarminClient({
+  get: (url, opts) => axios.get(url, opts),
+  post: (url, body, opts) => axios.post(url, body, opts),
+  apiKey: () => process.env.GARMIN_API_KEY,
+});
+
+// Eén ophaling van het venster (laatste 14 dagen). Logt in de synclog en geeft
+// het aantal nieuwe of gewijzigde slaap- en gewichtsrijen terug.
+let garminBusy = null;
+function syncGarmin(userId) {
+  if (garminBusy) return garminBusy;
+  garminBusy = (async () => {
+    try {
+      const { date: today } = bronnen.localParts(Date.now());
+      const win = await garmin.fetchGarminWindow(garminClient, today);
+      if (win.errors.length) console.warn('Garmin: deels mislukt:', win.errors.join(' | '));
+      const res = await applyGarminSync(userId, win);
+      const nieuw = res.sleep + res.weights;
+      await logSourceEvent(userId, { source: 'garmin', kind: 'ophalen', ok: true, count: nieuw });
+      return nieuw;
+    } catch (e) {
+      await logSourceEvent(userId, { source: 'garmin', kind: 'ophalen', ok: false, error: e.message });
+      throw e;
+    }
+  })().finally(() => { garminBusy = null; });
+  return garminBusy;
+}
+
+// Paginalading en uurtimer: alleen als er een key is en de laatste gelukte
+// ophaling minstens garmin.MIN_INTERVAL_MS geleden is. Geeft null als hij
+// niet aan de beurt was.
+async function syncGarminIfDue(userId) {
+  if (!process.env.GARMIN_API_KEY) return null;
+  const events = await listSourceEvents(userId, { since: new Date(Date.now() - 2 * 86400000).toISOString(), limit: 500 });
+  const lastOk = events.find(e => e.source === 'garmin' && e.ok);
+  const lastOkIso = lastOk ? new Date(lastOk.occurred_at).toISOString() : null;
+  if (!garmin.garminDue(lastOkIso)) return null;
+  return syncGarmin(userId);
 }
 
 // ── Full history fetch with pagination ───────────────────────────────────────
@@ -5621,9 +5665,10 @@ app.get('/api/bronnen', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Nu synchroniseren: haalt Strava en Hevy (of één ervan via body.bron) direct
-// op en geeft het bijgewerkte overzicht terug. Gewicht, slaap en voeding
-// hebben geen koppeling om op te halen. Een mislukte bron staat in de synclog
+// Nu synchroniseren: haalt Strava, Hevy en Garmin (of één ervan via body.bron)
+// op en geeft het bijgewerkte overzicht terug. Garmin alleen als hij aan de
+// beurt is, tenzij body.bron 'garmin' is. Gewicht en slaap komen via Garmin
+// binnen; voeding heeft geen koppeling om op te halen. Een mislukte bron staat in de synclog
 // en dus in het overzicht; het verzoek zelf slaagt.
 app.post('/api/bronnen/sync', async (req, res) => {
   try {
@@ -5638,6 +5683,17 @@ app.post('/api/bronnen/sync', async (req, res) => {
     for (const id of doel) {
       try {
         if (id === 'strava') resultaat.strava = { ok: true, nieuw: await syncStravaIncremental(user.id) };
+        else if (id === 'garmin') {
+          // Expliciet gevraagd (Nu synchroniseren bij Garmin): altijd ophalen.
+          // Alle bronnen (paginalading, Sync-knop): alleen als hij aan de beurt is.
+          if (gevraagd === 'garmin') {
+            if (!process.env.GARMIN_API_KEY) resultaat.garmin = { ok: false, fout: 'GARMIN_API_KEY ontbreekt' };
+            else resultaat.garmin = { ok: true, nieuw: await syncGarmin(user.id) };
+          } else {
+            const nieuw = await syncGarminIfDue(user.id);
+            resultaat.garmin = nieuw === null ? { ok: true, nieuw: 0, overgeslagen: true } : { ok: true, nieuw };
+          }
+        }
         else if (!process.env.HEVY_API_KEY) resultaat.hevy = { ok: false, fout: 'HEVY_API_KEY ontbreekt' };
         else {
           resultaat.hevy = { ok: true, nieuw: await syncHevy(user.id) };
@@ -5873,4 +5929,13 @@ app.listen(PORT, () => {
     .then(() => migrateCoachConversations(coachChat.groupLegacyByWeek))
     .then(n => { if (n) console.info(`Coachgesprek: ${n} weekgesprek(ken) aangemaakt voor bestaande berichten`); })
     .catch(err => console.error('DB schema-initialisatie mislukt:', err.message));
+  // B4: dagelijkse Garmin-ophaling ook zonder paginalading (de app draait
+  // altijd aan). Elk uur kijken; syncGarminIfDue haalt hooguit elke 3 uur op.
+  if (process.env.GARMIN_API_KEY && process.env.DATABASE_URL) {
+    const tick = () => getDefaultUser()
+      .then(u => syncGarminIfDue(u.id))
+      .catch(e => console.warn('Garmin-timer:', e.message));
+    setTimeout(tick, 60 * 1000).unref();
+    setInterval(tick, 60 * 60 * 1000).unref();
+  }
 });

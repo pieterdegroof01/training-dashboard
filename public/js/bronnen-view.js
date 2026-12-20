@@ -65,7 +65,7 @@
   }
 
   const SOORT = { webhook: 'Webhook', sync: 'Synchronisatie', ophalen: 'Ophalen', import: 'CSV-import', handmatig: 'Handmatig', coach: 'Via de coach' };
-  const BRON = { strava: 'Strava', hevy: 'Hevy', gewicht: 'Gewicht', slaap: 'Slaap', voeding: 'Voeding' };
+  const BRON = { strava: 'Strava', hevy: 'Hevy', garmin: 'Garmin', gewicht: 'Gewicht', slaap: 'Slaap', voeding: 'Voeding' };
 
   // Synclog-regel als zin. Een geslaagde ophaling zonder nieuwe items is ruis
   // (Hevy haalt bij elke paginalading op) en valt weg in relevant().

@@ -1126,7 +1126,12 @@ function computeSleepMetrics(sleepData) {
   } else {
     lastNight = yesterday;
     const normalizedHours = Math.min(yesterday.hours / sleepNeed, 1.0);
-    sleepScore = Math.round((normalizedHours * 0.6 + (yesterday.quality / 5) * 0.4) * 100);
+    // Canon "SleepScore": uren en subjectieve kwaliteit. Ontbreekt de kwaliteit
+    // (nacht van Garmin, of alleen uren ingevuld), dan telt alleen de duur; een
+    // lege kwaliteit is geen 0. De Garmin-slaapscore telt hier bewust niet mee.
+    sleepScore = yesterday.quality == null
+      ? Math.round(normalizedHours * 100)
+      : Math.round((normalizedHours * 0.6 + (yesterday.quality / 5) * 0.4) * 100);
   }
 
   return { sleepNeed, reliable, sleepDebt, debtCategory, sleepScore, lastNight, availableNights };

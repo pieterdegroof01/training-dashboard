@@ -22,14 +22,14 @@ const ev = (source, kind, ok, occurred_at, extra = {}) => ({ source, kind, ok, o
 
 // ── Algemeen ───────────────────────────────────────────────────────────────
 
-test('overzicht bevat de zeven bronnen met levert, voedt en manier', () => {
+test('overzicht bevat de acht bronnen met levert, voedt en manier', () => {
   const out = bronnen.evaluateBronnen({ nowMs: at('2026-12-18T10:00:00') });
-  assert.deepStrictEqual(out.map(b => b.id), ['strava', 'hevy', 'gewicht', 'slaap', 'voeding', 'handmatig', 'coach']);
+  assert.deepStrictEqual(out.map(b => b.id), ['strava', 'hevy', 'garmin', 'gewicht', 'slaap', 'voeding', 'handmatig', 'coach']);
   for (const b of out) {
     assert.ok(b.levert && b.manier && b.voedt.length, b.id);
     assert.ok(['ok', 'verouderd', 'geen_data'].includes(b.status), b.id);
   }
-  assert.deepStrictEqual(out.filter(b => b.synchroniseerbaar).map(b => b.id), ['strava', 'hevy']);
+  assert.deepStrictEqual(out.filter(b => b.synchroniseerbaar).map(b => b.id), ['strava', 'hevy', 'garmin']);
 });
 
 test('lokale tijd is Europe/Amsterdam, ook rond middernacht UTC', () => {

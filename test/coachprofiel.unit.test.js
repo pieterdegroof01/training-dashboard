@@ -111,7 +111,8 @@ test('Voorkeur: maaltijdtijden; Achtergrond: bronnen, achterlopende bron, vermog
   assert.ok(v.includes('Maaltijdtijden weekend: ontbijt 09:00'));
   const a = texts(build(), 'achtergrond');
   assert.ok(a.some(x => x.startsWith('Gekoppelde bronnen: Strava') && x.includes('Hevy')));
-  assert.ok(a.some(x => x.startsWith('Zonder automatische koppeling') && x.includes('Gewicht (Garmin Connect CSV-import') && /geen slaaptracker/.test(x)));
+  assert.ok(a.some(x => x.startsWith('Gekoppelde bronnen:') && x.includes('Garmin (Slaapuren en slaapscore')));
+  assert.ok(a.some(x => x.startsWith('Zonder automatische koppeling') && x.includes('Gewicht (Garmin (automatisch), Garmin Connect CSV-import') && /nog nergens in meegerekend/.test(x)));
   assert.ok(a.includes('Slaap loopt achter: Laatste nacht is 5 dagen oud (grens 1 dag).'));
   assert.ok(!a.some(x => x.startsWith('Strava')));
   assert.ok(a.includes('Voeding: nog geen gegevens binnen'));

@@ -157,7 +157,7 @@ const SOURCE_EVENTS_SQL = `
     CREATE TABLE IF NOT EXISTS source_events (
       id          BIGSERIAL PRIMARY KEY,
       user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      source      TEXT NOT NULL CHECK (source IN ('strava','hevy','gewicht','slaap','voeding')),
+      source      TEXT NOT NULL CHECK (source IN ('strava','hevy','gewicht','slaap','voeding','garmin')),
       kind        TEXT NOT NULL CHECK (kind IN ('webhook','sync','ophalen','import','handmatig','coach')),
       occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       ok          BOOLEAN NOT NULL,
@@ -172,7 +172,7 @@ const SOURCE_EVENTS_SQL = `
     );
 `;
 
-const SOURCE_EVENT_SOURCES = Object.freeze(['strava', 'hevy', 'gewicht', 'slaap', 'voeding']);
+const SOURCE_EVENT_SOURCES = Object.freeze(['strava', 'hevy', 'gewicht', 'slaap', 'voeding', 'garmin']);
 const SOURCE_EVENT_KINDS = Object.freeze(['webhook', 'sync', 'ophalen', 'import', 'handmatig', 'coach']);
 
 // B2: soort 'coach' (invoer via het coachgesprek) kwam na B1. Een bestaande
@@ -189,7 +189,35 @@ const SOURCE_EVENTS_MIGRATE_SQL = `
         ALTER TABLE source_events ADD CONSTRAINT source_events_kind_check
           CHECK (kind IN ('webhook','sync','ophalen','import','handmatig','coach'));
       END IF;
+      -- B4: bron 'garmin' (Personal API) kwam na B2.
+      IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'source_events_source_check'
+          AND pg_get_constraintdef(oid) NOT LIKE '%garmin%'
+      ) THEN
+        ALTER TABLE source_events DROP CONSTRAINT source_events_source_check;
+        ALTER TABLE source_events ADD CONSTRAINT source_events_source_check
+          CHECK (source IN ('strava','hevy','gewicht','slaap','voeding','garmin'));
+      END IF;
     END $$;
+`;
+
+// B4: Garmin Personal API. Slaapscore (0-100) als extra kolom bij sleep; HRV
+// en rusthartslag per dag in garmin_daily, alleen opgeslagen (nog niet in
+// readiness, eerst een canonsectie). garmin_daily is bewust geen invoertabel
+// van de engine en staat dus niet in INPUT_TABLES.
+const GARMIN_SQL = `
+    ALTER TABLE sleep ADD COLUMN IF NOT EXISTS score SMALLINT;
+    CREATE TABLE IF NOT EXISTS garmin_daily (
+      user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      date           DATE NOT NULL,
+      hrv_last_night REAL,
+      hrv_weekly_avg REAL,
+      hrv_status     TEXT,
+      resting_hr     SMALLINT,
+      updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (user_id, date)
+    );
 `;
 const SOURCE_EVENTS_RETENTION_DAYS = 180;
 
@@ -522,6 +550,7 @@ ${COACH_MEMORY_CATEGORY_SQL}
 ${COACH_DATA_SQL}
 ${SOURCE_EVENTS_SQL}
 ${SOURCE_EVENTS_MIGRATE_SQL}
+${GARMIN_SQL}
   `);
 }
 
@@ -726,7 +755,7 @@ async function getDefaultUser() {
 
 async function getSleep(userId) {
   const { rows } = await query(
-    'SELECT date, hours, quality, source FROM sleep WHERE user_id = $1',
+    'SELECT date, hours, quality, score, source FROM sleep WHERE user_id = $1',
     [userId]
   );
   const result = {};
@@ -735,6 +764,7 @@ async function getSleep(userId) {
     result[key] = {
       hours: Number(row.hours),
       quality: row.quality !== null ? Number(row.quality) : null,
+      score: row.score != null ? Number(row.score) : null,
       source: row.source,
     };
   }
@@ -1060,6 +1090,83 @@ async function upsertSleep(userId, date, obj) {
        source  = EXCLUDED.source`,
     [userId, date, hours, quality, source]
   );
+}
+
+// ── Garmin Personal API (B4) ─────────────────────────────────────────────────
+// Schrijft alleen wat nieuw of anders is: een ongewijzigde ophaling raakt
+// sleep en weights niet en laat de geheugencache (dataCache) dus heel.
+// Voorrang: wat Pieter zelf invoerde (manual, coach) blijft staan. Bij zo'n
+// slaaprij vult Garmin alleen de slaapscore aan; een handmatig gewicht wordt
+// niet overschreven. Rijen van Garmin, de CSV-import of zonder bron mogen
+// Garmin bijwerken. Bij slaap blijft de subjectieve kwaliteit altijd staan.
+const OWN_INPUT_SOURCES = new Set(['manual', 'coach']);
+
+async function applyGarminSync(userId, { start, end, sleep = [], weights = [], daily = [] }) {
+  const dateKey = v => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+  const [sRows, wRows] = await Promise.all([
+    query(`SELECT date, hours, quality, score, source FROM sleep WHERE user_id = $1 AND date BETWEEN $2 AND $3`, [userId, start, end]),
+    query(`SELECT date, weight_kg, source FROM weights WHERE user_id = $1 AND date BETWEEN $2 AND $3`, [userId, start, end]),
+  ]);
+  const sleepNow = new Map(sRows.rows.map(r => [dateKey(r.date), r]));
+  const weightNow = new Map(wRows.rows.map(r => [dateKey(r.date), r]));
+  let sleepChanged = 0;
+  let weightChanged = 0;
+
+  for (const n of sleep) {
+    const cur = sleepNow.get(n.date);
+    const own = cur && OWN_INPUT_SOURCES.has(cur.source) && cur.hours !== null;
+    const hours = own ? Number(cur.hours) : n.hours;
+    const source = own ? cur.source : 'garmin';
+    const score = n.score ?? (cur && cur.score !== null ? Number(cur.score) : null);
+    if (cur && cur.hours !== null && Math.abs(Number(cur.hours) - hours) < 0.005
+      && (cur.score === null ? null : Number(cur.score)) === score && cur.source === source) continue;
+    await query(
+      `INSERT INTO sleep (user_id, date, hours, quality, score, source)
+       VALUES ($1, $2, $3, NULL, $4, $5)
+       ON CONFLICT (user_id, date) DO UPDATE SET
+         hours = EXCLUDED.hours, score = EXCLUDED.score, source = EXCLUDED.source`,
+      [userId, n.date, hours, score, source]
+    );
+    sleepChanged++;
+  }
+
+  for (const n of weights) {
+    const cur = weightNow.get(n.date);
+    if (cur && OWN_INPUT_SOURCES.has(cur.source) && cur.weight_kg !== null) continue;
+    if (cur && cur.weight_kg !== null && Math.abs(Number(cur.weight_kg) - n.kg) < 0.05 && cur.source === 'garmin') continue;
+    await upsertWeight(userId, n.date, n.kg, 'garmin');
+    weightChanged++;
+  }
+
+  for (const d of daily) {
+    await query(
+      `INSERT INTO garmin_daily (user_id, date, hrv_last_night, hrv_weekly_avg, hrv_status, resting_hr, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, now())
+       ON CONFLICT (user_id, date) DO UPDATE SET
+         hrv_last_night = EXCLUDED.hrv_last_night, hrv_weekly_avg = EXCLUDED.hrv_weekly_avg,
+         hrv_status = EXCLUDED.hrv_status, resting_hr = EXCLUDED.resting_hr, updated_at = now()`,
+      [userId, d.date, d.hrvLastNight, d.hrvWeeklyAvg, d.hrvStatus, d.restingHr]
+    );
+  }
+
+  return { sleep: sleepChanged, weights: weightChanged, daily: daily.length };
+}
+
+async function getGarminDaily(userId, { since = null } = {}) {
+  const params = [userId];
+  let where = 'user_id = $1';
+  if (since) { params.push(since); where += ` AND date >= $${params.length}`; }
+  const { rows } = await query(
+    `SELECT date, hrv_last_night, hrv_weekly_avg, hrv_status, resting_hr FROM garmin_daily WHERE ${where} ORDER BY date`,
+    params
+  );
+  return rows.map(r => ({
+    date: r.date instanceof Date ? r.date.toISOString().slice(0, 10) : String(r.date).slice(0, 10),
+    hrvLastNight: r.hrv_last_night !== null ? Number(r.hrv_last_night) : null,
+    hrvWeeklyAvg: r.hrv_weekly_avg !== null ? Number(r.hrv_weekly_avg) : null,
+    hrvStatus: r.hrv_status,
+    restingHr: r.resting_hr !== null ? Number(r.resting_hr) : null,
+  }));
 }
 
 async function insertPrescription(userId, p) {
@@ -2106,6 +2213,7 @@ module.exports = {
   COACH_CONVERSATIONS_SQL, GOALS_SQL, _setPoolForTest,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
   recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken,
-  SOURCE_EVENTS_SQL, SOURCE_EVENTS_MIGRATE_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS,
+  SOURCE_EVENTS_SQL, SOURCE_EVENTS_MIGRATE_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS, GARMIN_SQL,
+  applyGarminSync, getGarminDaily,
   ...cachedReaders, dataCache, INPUT_TABLES,
 };

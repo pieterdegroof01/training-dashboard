@@ -201,8 +201,13 @@ function achtergrondLines({ settings = {}, literature = [], bronStatus = null })
   const manual = defs.filter(b => !b.synchroniseerbaar);
   if (linked.length) out.push(site('achtergrond', 'bronnen.gekoppeld', HREF.instellingen,
     `Gekoppelde bronnen: ${linked.map(b => `${b.label} (${b.levert})`).join('; ')}`));
+  // B4: met Garmin gekoppeld is er wel een slaaptracker; HRV en rusthartslag
+  // worden alleen opgeslagen (nog niet in readiness, eerst een canonsectie).
+  const tracker = linked.some(b => b.id === 'garmin')
+    ? 'Slaap komt via Garmin binnen; HRV en rusthartslag worden alleen opgeslagen en nog nergens in meegerekend.'
+    : 'Er is geen slaaptracker of hartslagvariabiliteit gekoppeld.';
   if (manual.length) out.push(site('achtergrond', 'bronnen.zonder_koppeling', HREF.instellingen,
-    `Zonder automatische koppeling: ${manual.map(b => `${b.label} (${b.manier})`).join('; ')}. Er is geen slaaptracker of hartslagvariabiliteit gekoppeld.`));
+    `Zonder automatische koppeling: ${manual.map(b => `${b.label} (${b.manier})`).join('; ')}. ${tracker}`));
   for (const b of bronStatus || []) {
     if (!b || b.id === 'handmatig' || b.id === 'coach') continue;
     if (b.status === 'verouderd') out.push(site('achtergrond', `bronnen.${b.id}`, HREF.instellingen, `${b.label} loopt achter: ${str(b.reden) || 'verouderd'}`));
