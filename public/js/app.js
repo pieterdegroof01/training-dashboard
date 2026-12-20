@@ -30,7 +30,8 @@ async function api(path, opts={}) {
 // ── Load ──────────────────────────────────────────────────────────────────────
 async function syncAll() {
   const btns = document.querySelectorAll('[onclick="syncAll()"]');
-  btns.forEach(b => { b.dataset.orig ??= b.innerHTML; b.textContent = '↻ Laden...'; b.disabled = true; });
+  // Laadstaat binnen dezelfde maat: draaiend icoon, tekst blijft staan (.pf-sync-btn in style.css).
+  btns.forEach(b => { b.classList.add('is-syncing'); b.setAttribute('aria-busy', 'true'); b.disabled = true; });
   const brandMark = document.querySelector('.pf-brand .pf-mark');
   if (brandMark && window.PFMark) PFMark.loop(brandMark);
   try {
@@ -45,7 +46,7 @@ async function syncAll() {
     renderWeekGrid(); // re-render now that availabilitySlots is guaranteed loaded
     renderActivitiesTab();
   } finally {
-    btns.forEach(b => { b.innerHTML = b.dataset.orig; b.disabled = false; });
+    btns.forEach(b => { b.classList.remove('is-syncing'); b.removeAttribute('aria-busy'); b.disabled = false; });
     if (brandMark && window.PFMark) PFMark.stop(brandMark);
   }
 }
