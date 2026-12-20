@@ -105,6 +105,49 @@ onderbouwing (`canon`, `literatuur_in_code`, `coachingpraktijk`, `afleiding`,
 `eigen_keuze`, `geen`), de canonsectie, de assen en factoren waarop de code nu
 vertakt, en de vragen die de beslissing moeten onderbouwen.
 
+## Workoutbibliotheek
+
+`workouts/<sport>.json` (nu alleen `fiets.json`) bevat de concrete formats per
+sessietype, in de vorm `{ "sport": "fiets", "workouts": [ ... ] }`. Waar een regel
+zegt wat voor sessie een week nodig heeft (PER-22: drempel, VO2max), zegt een
+workout hoe die sessie eruitziet. Velden: `id` (`F-` fiets, `L-` lopen, uniek,
+nooit hergebruikt), `status`, `sport`, `naam`, `familie` (formats die op elkaar
+voortbouwen), `sessietype` (een sleutel die de planner uitgeeft; de lijst staat in
+`WORKOUT_SPORTS` in canonRegister.js), `energiesysteem`, `niveau` 1 tot en met 10
+binnen het energiesysteem, `fasen` en `profielen` (`alle` of een lijst; profielen
+uit de as doeltype plus `geen`), `min_plafond` (het laagste dagplafond, als
+zonenummer, waarop het format past), `omgeving` (`buiten`, `binnen`), `structuur`,
+`schaal` (welke knop de planner mag draaien: `herhalingen` of `duur`, met min en
+max of `null`), `uitleg`, `regels` (regel-ID's), `bronnen` (sleutels uit
+bibliografie.json), `bewijs` (`bewijs`: vergelijkende studie op dit format;
+`afleiding`: volgt uit een principe; `keuze`: coachingpraktijk) en
+`laatste_beoordeling`.
+
+`structuur.bouwer` kiest de vorm: `herstel` en `duur` (duur volgt uit de doel-TSS,
+`werk.min_duur_min` als ondergrens), `interval` (`warmup`, `werk` met `duur_min`,
+`zone`, `tss_zone` en optioneel `watt` (`maximaal` of een zone) en `tekst`,
+`herstel`, `cooldown`, optioneel `slotsprint`) en `lange_tempo` (duurrit met een
+`staart` van tempoblokken). TSS en duur worden niet opgeslagen maar door de planner
+berekend (`planner.buildBlocksFromWorkout`), zodat er één rekenbron blijft.
+
+De toetsing faalt als: een veld onbekend is of ontbreekt, een ID dubbel staat of
+de verkeerde prefix heeft, een sessietype, energiesysteem, fase, profiel of
+omgeving niet bestaat, het niveau buiten 1 tot en met 10 valt, `min_plafond` lager
+is dan de hoogste werkzone, een bron of regel niet bestaat of vervallen is, `bewijs`
+of `afleiding` geen bron heeft, of `bewijs` geen wetenschappelijke bron heeft.
+test/workoutbibliotheek.unit.test.js bewaakt daarnaast dat de sessietypes gelijk
+zijn aan de switchsleutels van de planner en dat elke fietsworkout dezelfde
+blokken bouwt als `buildSessionBlocks`. De eerste set is die switch één op één.
+
+Sinds WB2 kiest `planner.selectWorkout` in `solveWeek` per fietssessie het format:
+filter op sessietype, fase en profiel, omgeving (standaard `buiten`), dan de familie
+van het blok (afgeleid uit wat binnen een blok vastligt), dan `min_plafond` tegen
+het dagplafond en de kortste formatduur tegen het slot; daarbinnen het niveau op of
+net onder het doelniveau (startniveau uit het engine-niveau van de week,
+`START_WORKOUT_LEVEL`) en de kleinste afwijking van de doel-TSS. Past niets, dan
+bouwt de switch de sessie en krijgt `diagnostics` een `library_no_fit` met reden.
+De gekozen workout staat op de sessie als `workout: {id, naam, familie, niveau}`.
+
 ## Generator en controles
 
 `npm run canon:gen` toetst het register en de matrix en schrijft

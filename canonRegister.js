@@ -5,7 +5,8 @@
 //
 // Het register in docs/canon/ is de enige normatieve bron voor trainings-
 // wetenschappelijke getallen. Dit bestand:
-//   loadRegister(dir)        leest assen, domeinen, bibliografie en regels
+//   loadRegister(dir)        leest assen, domeinen, bibliografie, regels en
+//                            de workoutbibliotheek (docs/canon/workouts/*.json)
 //   validateRegister(reg, o) geeft { errors, warnings } (de conflicttests)
 //   generateModule(reg)      levert de broncode van canonConstants.generated.js
 //   loadMatrix(dir)          leest de dekkingsmatrix en de beslissingeninventaris
@@ -55,6 +56,39 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CITATION_RE = /canon:([A-Z]{2,6}-\d{2,3})\b/g;
 const REVIEW_MAX_DAYS = 365;
 
+// ─── Workoutbibliotheek (WB1) ────────────────────────────────────────────────
+// Concrete formats per sessietype, als docs/canon/workouts/<sport>.json. De
+// sessietypes zijn de sleutels die de planner nu uitgeeft (buildSessionBlocks
+// en buildRunSessionBlocks); test/workoutbibliotheek.unit.test.js bewaakt dat
+// die lijst en de switch gelijk blijven.
+const WORKOUT_SPORTS = {
+  fiets: {
+    prefix: 'F',
+    sessietypes: ['recovery', 'endurance', 'tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic',
+      'over_under', 'surges', 'tempo_blocks', 'race_sim', 'race_pace', 'vo2max_30_15', 'long_tempo', 'opener'],
+    energiesystemen: ['herstel', 'duur', 'tempo', 'sweetspot', 'drempel', 'vo2max', 'anaeroob'],
+    zones: ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'],
+    tssZones: ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'SS'],
+  },
+  loop: {
+    prefix: 'L',
+    sessietypes: ['recovery', 'endurance', 'tempo', 'sweetspot', 'threshold', 'vo2max', 'repetition',
+      'critical_speed', 'tempo_blocks', 'race_sim', 'opener'],
+    energiesystemen: ['herstel', 'duur', 'tempo', 'drempel', 'vo2max', 'snelheid', 'heuvels'],
+    zones: ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'],
+    tssZones: ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'],
+  },
+};
+const WORKOUT_PHASES = ['base', 'build', 'peak', 'taper', 'race_week'];
+const WORKOUT_ENVIRONMENTS = ['buiten', 'binnen'];
+const WORKOUT_EVIDENCE = ['bewijs', 'afleiding', 'keuze'];
+const WORKOUT_BUILDERS = ['herstel', 'duur', 'interval', 'lange_tempo', 'opener'];
+const WORKOUT_SCALE_KNOBS = ['herhalingen', 'duur'];
+const WORKOUT_ID_RE = /^([A-Z])-[A-Z0-9]{2,5}(?:-[A-Za-z0-9]+)*$/;
+const WORKOUT_FIELDS = new Set(['id', 'status', 'sport', 'naam', 'familie', 'sessietype', 'energiesysteem',
+  'niveau', 'fasen', 'profielen', 'min_plafond', 'omgeving', 'structuur', 'schaal', 'uitleg', 'regels',
+  'bronnen', 'bewijs', 'laatste_beoordeling', 'toelichting']);
+
 // ─── Laden ───────────────────────────────────────────────────────────────────
 
 function readJson(file) {
@@ -75,7 +109,18 @@ function loadRegister(dir = DEFAULT_DIR) {
     if (content.domein !== d.prefix) loadErrors.push(`${d.bestand}: veld domein is ${content.domein}, verwacht ${d.prefix}`);
     for (const r of content.regels || []) regels.push({ ...r, _domein: d.prefix, _bestand: d.bestand });
   }
-  return { assen, domeinen, bibliografie, regels, loadErrors };
+  const workouts = [];
+  const workoutDir = path.join(dir, 'workouts');
+  if (fs.existsSync(workoutDir)) {
+    for (const f of fs.readdirSync(workoutDir).filter(n => n.endsWith('.json')).sort()) {
+      const content = readJson(path.join(workoutDir, f));
+      const bestand = `workouts/${f}`;
+      if (WORKOUT_SPORTS[content.sport] === undefined) { loadErrors.push(`${bestand}: onbekende sport ${content.sport}`); continue; }
+      if (!Array.isArray(content.workouts)) { loadErrors.push(`${bestand}: veld workouts moet een lijst zijn`); continue; }
+      for (const w of content.workouts) workouts.push({ ...w, _sport: content.sport, _bestand: bestand });
+    }
+  }
+  return { assen, domeinen, bibliografie, regels, workouts, loadErrors };
 }
 
 // ─── Hulpfuncties ────────────────────────────────────────────────────────────
@@ -350,6 +395,8 @@ function validateRegister(reg, options = {}) {
     }
   }
 
+  validateWorkouts(reg, byId, today, errors, warnings);
+
   // Regel-ID's in code moeten bestaan en actief zijn.
   const codeFiles = options.codeFiles || listCodeFiles(root).map(file => ({ file, src: fs.readFileSync(file, 'utf8') }));
   for (const { file, src } of codeFiles) {
@@ -362,6 +409,139 @@ function validateRegister(reg, options = {}) {
   }
 
   return { errors, warnings };
+}
+
+// Workoutbibliotheek: elk format volledig beschreven, bronnen in de
+// bibliografie, regel-ID's actief, het bewijslabel eerlijk (bewijs en afleiding
+// vragen een bron, bewijs een wetenschappelijke) en de structuur bouwbaar door
+// planner.buildBlocksFromWorkout. Het dagplafond moet de hoogste werkzone
+// toelaten, anders zou de selectie een format kiezen dat de dag verbiedt.
+function validateWorkouts(reg, byId, today, errors, warnings) {
+  const seen = new Set();
+  const doeltypes = new Set([...(reg.assen.assen.doeltype || []), 'geen']);
+  for (const w of reg.workouts || []) {
+    const id = w && w.id ? w.id : '?';
+    const err = msg => errors.push(`workout ${id} (${w._bestand}): ${msg}`);
+    const sport = WORKOUT_SPORTS[w._sport];
+    const m = WORKOUT_ID_RE.exec(w.id || '');
+    if (!m) err('ongeldig ID (verwacht bijvoorbeeld F-DRE-12)');
+    else if (m[1] !== sport.prefix) err(`prefix ${m[1]} hoort niet bij sport ${w._sport} (verwacht ${sport.prefix})`);
+    if (seen.has(w.id)) err('ID komt meer dan één keer voor');
+    seen.add(w.id);
+    for (const k of Object.keys(w)) if (!k.startsWith('_') && !WORKOUT_FIELDS.has(k)) err(`onbekend veld ${k}`);
+    if (!STATUSES.includes(w.status)) err(`status moet een van ${STATUSES.join('/')} zijn`);
+    if (w.status === 'vervallen') continue;
+    if (w.sport !== w._sport) err(`sport ${w.sport} wijkt af van het bestand (${w._sport})`);
+
+    for (const k of ['naam', 'familie', 'uitleg']) if (typeof w[k] !== 'string' || !w[k].trim()) err(`veld ${k} ontbreekt`);
+    if (!sport.sessietypes.includes(w.sessietype)) err(`onbekend sessietype ${w.sessietype}`);
+    if (!sport.energiesystemen.includes(w.energiesysteem)) err(`onbekend energiesysteem ${w.energiesysteem}`);
+    if (!Number.isInteger(w.niveau) || w.niveau < 1 || w.niveau > 10) err('niveau moet een geheel getal van 1 tot en met 10 zijn');
+
+    const list = (veld, allowed) => {
+      const v = w[veld];
+      if (v === 'alle') return;
+      if (!Array.isArray(v) || v.length === 0) { err(`${veld}: geef 'alle' of een niet-lege lijst`); return; }
+      for (const x of v) if (!allowed.has(x)) err(`${veld}: onbekende waarde ${x}`);
+    };
+    list('fasen', new Set(WORKOUT_PHASES));
+    list('profielen', doeltypes);
+    if (!Array.isArray(w.omgeving) || w.omgeving.length === 0) err('omgeving: geef een niet-lege lijst');
+    else for (const x of w.omgeving) if (!WORKOUT_ENVIRONMENTS.includes(x)) err(`omgeving: onbekende waarde ${x}`);
+    if (!Number.isInteger(w.min_plafond) || w.min_plafond < 1 || w.min_plafond > sport.zones.length) {
+      err(`min_plafond moet een zonenummer van 1 tot en met ${sport.zones.length} zijn`);
+    }
+
+    // Structuur
+    const s = w.structuur;
+    const workZones = [];
+    const part = (p, naam, { duur = true, tss = false, vrij = false } = {}) => {
+      if (!isObj(p)) { err(`structuur.${naam} ontbreekt`); return; }
+      if (!sport.zones.includes(p.zone)) err(`structuur.${naam}: onbekende zone ${p.zone}`);
+      if (duur && !(typeof p.duur_min === 'number' && p.duur_min > 0)) err(`structuur.${naam}: duur_min moet positief zijn`);
+      if (vrij && !(Number.isInteger(p.min_duur_min) && p.min_duur_min > 0)) err(`structuur.${naam}: min_duur_min moet een positief geheel getal zijn`);
+      if (tss && !sport.tssZones.includes(p.tss_zone)) err(`structuur.${naam}: onbekende tss_zone ${p.tss_zone}`);
+      if (p.watt !== undefined && p.watt !== 'maximaal' && !sport.zones.includes(p.watt)) err(`structuur.${naam}: watt moet maximaal of een zone zijn`);
+      if (p.tekst !== undefined && (typeof p.tekst !== 'string' || !p.tekst.trim())) err(`structuur.${naam}: tekst is leeg`);
+    };
+    if (!isObj(s) || !WORKOUT_BUILDERS.includes(s.bouwer)) err(`structuur.bouwer moet een van ${WORKOUT_BUILDERS.join('/')} zijn`);
+    else if (s.bouwer === 'herstel') {
+      part(s.werk, 'werk', { duur: false, vrij: true });
+      if (isObj(s.werk)) workZones.push(s.werk.zone);
+    } else if (s.bouwer === 'duur' || s.bouwer === 'lange_tempo') {
+      part(s.warmup, 'warmup');
+      part(s.werk, 'werk', { duur: false, vrij: true });
+      if (isObj(s.werk)) workZones.push(s.werk.zone);
+      if (s.bouwer === 'lange_tempo') {
+        const t = s.staart;
+        if (!isObj(t)) err('structuur.staart ontbreekt');
+        else {
+          if (!Number.isInteger(t.herhalingen) || t.herhalingen < 1) err('structuur.staart.herhalingen moet een positief geheel getal zijn');
+          if (!Number.isInteger(t.min_z2_ervoor_min) || t.min_z2_ervoor_min < 0) err('structuur.staart.min_z2_ervoor_min ontbreekt');
+          part(t.werk, 'staart.werk', { tss: true });
+          part(t.herstel, 'staart.herstel');
+          if (isObj(t.werk)) workZones.push(t.werk.zone);
+        }
+      }
+    } else if (s.bouwer === 'opener') {
+      // C8b: vast aantal korte inspanningen, de warming-up vangt de slotduur op.
+      part(s.warmup, 'warmup', { duur: false, vrij: true });
+      part(s.werk, 'werk', { tss: true });
+      part(s.herstel, 'herstel');
+      part(s.cooldown, 'cooldown');
+      if (isObj(s.werk)) {
+        workZones.push(s.werk.zone);
+        if (!Number.isInteger(s.werk.herhalingen) || s.werk.herhalingen < 1) err('structuur.werk.herhalingen moet een positief geheel getal zijn');
+      }
+      if (!Number.isInteger(s.totaal_max_min) || s.totaal_max_min < 1) err('structuur.totaal_max_min moet een positief geheel getal zijn');
+    } else {
+      part(s.warmup, 'warmup');
+      part(s.werk, 'werk', { tss: true });
+      part(s.herstel, 'herstel');
+      part(s.cooldown, 'cooldown');
+      if (isObj(s.werk)) workZones.push(s.werk.zone);
+      if (s.slotsprint !== undefined) {
+        const sp = s.slotsprint;
+        if (!isObj(sp) || !(typeof sp.duur_min === 'number' && sp.duur_min > 0)) err('structuur.slotsprint: duur_min moet positief zijn');
+      }
+    }
+    if (isObj(s)) for (const k of Object.keys(s)) {
+      if (!['bouwer', 'warmup', 'werk', 'herstel', 'cooldown', 'slotsprint', 'staart', 'totaal_max_min'].includes(k)) err(`structuur: onbekend veld ${k}`);
+    }
+    const hoogste = Math.max(0, ...workZones.map(z => sport.zones.indexOf(z) + 1));
+    if (Number.isInteger(w.min_plafond) && hoogste > w.min_plafond) {
+      err(`min_plafond ${w.min_plafond} is lager dan de hoogste werkzone Z${hoogste}`);
+    }
+
+    // Schaal
+    const sc = w.schaal;
+    if (!isObj(sc) || !WORKOUT_SCALE_KNOBS.includes(sc.knop)) err(`schaal.knop moet een van ${WORKOUT_SCALE_KNOBS.join('/')} zijn`);
+    else {
+      if (!Number.isInteger(sc.min) || sc.min < 1) err('schaal.min moet een positief geheel getal zijn');
+      if (sc.max !== null && !(Number.isInteger(sc.max) && sc.max >= sc.min)) err('schaal.max moet null of minstens schaal.min zijn');
+      if (sc.knop === 'herhalingen' && isObj(s) && s.bouwer !== 'interval') err('schaal op herhalingen kan alleen bij bouwer interval');
+    }
+
+    // Regels, bronnen en bewijslabel
+    const regels = Array.isArray(w.regels) ? w.regels : (err('regels moet een lijst zijn'), []);
+    for (const r of regels) {
+      const rr = byId.get(r);
+      if (!rr) err(`regel ${r} staat niet in het register`);
+      else if (rr.status === 'vervallen') err(`regel ${r} is vervallen`);
+    }
+    const bronnen = Array.isArray(w.bronnen) ? w.bronnen : (err('bronnen moet een lijst sleutels zijn'), []);
+    for (const b of bronnen) if (!reg.bibliografie[b]) err(`bron ${b} staat niet in bibliografie.json`);
+    if (!WORKOUT_EVIDENCE.includes(w.bewijs)) err(`bewijs moet een van ${WORKOUT_EVIDENCE.join('/')} zijn`);
+    if ((w.bewijs === 'bewijs' || w.bewijs === 'afleiding') && bronnen.length === 0) err(`bewijs ${w.bewijs} vereist minstens één bron`);
+    if (w.bewijs === 'bewijs' && !bronnen.some(b => reg.bibliografie[b] && SCIENTIFIC_KINDS.has(reg.bibliografie[b].soort))) {
+      err('bewijs bewijs vereist minstens één wetenschappelijke bron');
+    }
+
+    if (!DATE_RE.test(w.laatste_beoordeling || '')) err('laatste_beoordeling (YYYY-MM-DD) ontbreekt');
+    else if ((Date.parse(today) - Date.parse(w.laatste_beoordeling)) / 86400000 > REVIEW_MAX_DAYS) {
+      warnings.push(`workout ${id}: laatste beoordeling ${w.laatste_beoordeling} is ouder dan twaalf maanden`);
+    }
+  }
 }
 
 // ─── Generator ───────────────────────────────────────────────────────────────
@@ -799,7 +979,7 @@ function run(argv) {
   if (argv.includes('--write')) {
     fs.writeFileSync(GENERATED_FILE, src);
     fs.writeFileSync(COVERAGE_FILE, doc);
-    console.log(`geschreven: ${path.relative(ROOT, GENERATED_FILE)} (${reg.regels.length} regels) en ${path.relative(ROOT, COVERAGE_FILE)}`);
+    console.log(`geschreven: ${path.relative(ROOT, GENERATED_FILE)} (${reg.regels.length} regels, ${reg.workouts.length} workouts getoetst) en ${path.relative(ROOT, COVERAGE_FILE)}`);
     return 0;
   }
   const read = f => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null);
@@ -816,5 +996,5 @@ if (require.main === module) process.exitCode = run(process.argv.slice(2));
 module.exports = {
   loadRegister, validateRegister, generateModule, listCodeFiles,
   loadMatrix, validateMatrix, generateCoverageDoc, allCells,
-  GENERATED_FILE, COVERAGE_FILE, DEFAULT_DIR,
+  GENERATED_FILE, COVERAGE_FILE, DEFAULT_DIR, WORKOUT_SPORTS,
 };

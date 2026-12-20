@@ -1097,6 +1097,38 @@
         "test/canonper.unit.test.js"
       ],
       "laatste_beoordeling": "2026-12-18"
+    },
+    {
+      "id": "PER-27",
+      "status": "actief",
+      "regel": "Een vaste fietssessie telt mee in de week: met de rol hard vervangt hij een harde sessie en houdt hij de minimale afstand tot andere harde sessies, met de rol lang is hij de lange rit van de week; in een herstel- of taperweek zakt een vaste sessie boven Z2 naar Z2 bij gelijke duur, rond een B- of C-doel geldt het dagplafond en op een wedstrijddag vervalt hij.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "parameters": {
+        "fixedLongMinCycling": {
+          "waarde": 120,
+          "eenheid": "minuten",
+          "band": [
+            90,
+            180
+          ],
+          "constante": "FIXED_LONG_MIN_CYCLING"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "engine": [
+        "planner.applyFixedSessions",
+        "planner.solveWeek"
+      ],
+      "toelichting": "Productkeuze (Pieter, 20 december 2026), naar het model van TrainerRoad (groepsrit krijgt een rol; bij vermoeidheid wordt een harde rit een rustige). Zonder rol telt Z4 en hoger als hard en 120 minuten of langer als lang; de atleet kan beide per sessie zetten. Dat de duur in herstel en taper gelijk blijft is een bewuste afwijking van de taperliteratuur, die volume verlaagt en intensiteit behoudt (Bosquet 2007): een clubrit is niet in te korten, en de planner haalt het volume uit zijn eigen sessies.",
+      "tests": [
+        "test/vastesessiesv2.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-20"
     }
   ]
 }

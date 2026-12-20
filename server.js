@@ -13,7 +13,7 @@ const engine = require('./engine');
 const foodLog = require('./foodLog');
 const kookboek = require('./kookboek');
 const { activityLoads, strengthRows } = require('./activityFeed');
-const { normalizeFixedSessions, applyFixedSessions, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
+const { normalizeFixedSessions, applyFixedSessions, fixedSessionRole, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
 const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken, dataCache } = require('./db');
@@ -530,7 +530,38 @@ async function legCeilingOutputs(userId, weekPlan, fixedSessions, hevyWorkouts =
     cyclingCeilings: engine.cyclingCeilingsForPlan(weekPlan || {}, { hevyWorkouts: workouts, templatesById, nowMs, goalEvents,
       dates: ceilingDatesForPlan(weekPlan, getMondayOf(new Date(nowMs).toISOString().split('T')[0])) }),
     fixedConflicts:  fixedSessionConflicts(fixedSessions, engine.legLoadHistory(workouts, templatesById), nowMs),
+    // Vaste sessies v2: rol per vaste fietssessie (canon:PER-27), zodat het formulier hem toont.
+    fixedRoles:      Object.fromEntries(normalizeFixedSessions(fixedSessions).filter(f => f.modality === 'cycling').map(f => [f.id, fixedSessionRole(f)])),
   };
+}
+
+// Vaste sessies v2 (canon:PER-27): weekcontext waarmee planner.applyFixedSessions
+// een vaste rit bijstuurt. Wedstrijddagen en B/C-plafonds komen uit de doelen
+// (engine.eventDayConstraintForDate) voor deze en volgende week; herstel en
+// taper uit de engine-weekrij die de laatste plannerrun van deze week opsloeg
+// (plan_skeleton.weekContext). Zonder run deze week: alleen de doelen.
+function fixedWeekContext(user, goalEvents, monday) {
+  const events = engine.normalizeGoalEvents(goalEvents || []);
+  const eventDays = {};
+  for (let d = 0; d < 14; d++) {
+    const date = addDaysISO(monday, d);
+    const c = engine.eventDayConstraintForDate(date, events);
+    if (c.reason !== 'no_restriction') eventDays[date] = c;
+  }
+  const sk = user.plan_skeleton;
+  const weeks = sk && sk.weekStart === monday && sk.weekContext ? sk.weekContext.weeks || {} : {};
+  return { eventDays, weeks };
+}
+
+// Overgeslagen data ouder dan deze week hebben geen betekenis meer.
+function pruneFixedSkips(list, monday) {
+  return (list || []).map(f => {
+    if (!f.skipDates) return f;
+    const keep = f.skipDates.filter(d => d >= monday);
+    const out = { ...f };
+    if (keep.length) out.skipDates = keep; else delete out.skipDates;
+    return out;
+  });
 }
 
 function calcZoneBreakdown(timeArr, wattsArr, ftp) {
@@ -3751,17 +3782,18 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
     if (besluit === 'ongedaan') {
       if (p.status !== 'toegepast' || !p.toepassing) return res.status(409).json({ error: 'Alleen een toegepast voorstel kan ongedaan worden gemaakt.', message: msg });
       const fresh = await getDefaultUser();
-      const undo = coachApply.undoApplication(fresh.week_plan || {}, p.toepassing, { todayISO });
+      const undo = coachApply.undoApplication(fresh.week_plan || {}, p.toepassing, { todayISO, patterns: fresh.patterns || [] });
       if (undo.conflicts) {
         return res.status(409).json({ error: 'Ongedaan maken kan niet meer: ' + undo.conflicts.map(c => c.reden).join(' ') + ' Pas het zo nodig aan in Week.', conflicts: undo.conflicts, message: msg });
       }
       const updated = await updateCoachProposal(user.id, id, 'toegepast', { ...p, status: 'teruggedraaid', teruggedraaid_op: new Date().toISOString() });
       if (!updated) return res.status(409).json({ error: 'Voorstel is intussen al gewijzigd.' });
       await writeCoachPlan(user.id, undo.weekPlan);
+      if (undo.patterns) await saveUserFields(user.id, { patterns: undo.patterns });
       for (const [date, slots] of Object.entries(p.toepassing.beschikbaarheid_voor || {})) {
         if (date >= todayISO) await saveAvailabilityDay(user.id, date, slots);
       }
-      const legs = await legCeilingOutputs(user.id, undo.weekPlan, fresh.patterns || []);
+      const legs = await legCeilingOutputs(user.id, undo.weekPlan, undo.patterns || fresh.patterns || []);
       return res.json({ message: updated, weekPlan: undo.weekPlan, cyclingCeilings: legs.cyclingCeilings });
     }
 
@@ -3788,6 +3820,9 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
       nowMs: Date.now(),
       hevyWorkouts: ctx.hevyWorkouts,
       templatesById: ctx.templatesById,
+      // Vaste sessies v2: de coach mag een vaste sessie overslaan of wijzigen.
+      patterns: fresh.patterns || [],
+      fixedCtx: fixedWeekContext(fresh, await getGoalEvents(user.id), getMondayOf(todayISO)),
     });
     if (result.conflicts) {
       return res.status(409).json({
@@ -3799,18 +3834,21 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
       op: new Date().toISOString(),
       voor: result.before, na: result.after, notities: result.notes,
       beschikbaarheid_voor: Object.fromEntries(Object.keys(result.slots).map(d => [d, slotsByDate[d] || []])),
+      ...(result.patterns ? { patterns_voor: result.patternsBefore, patterns_na: result.patterns } : {}),
     };
     const updated = await updateCoachProposal(user.id, id, 'open', { ...p, status: 'toegepast', toepassing });
     if (!updated) return res.status(409).json({ error: 'voorstel is al beslist' });
     try {
       await writeCoachPlan(user.id, result.weekPlan);
+      if (result.patterns) await saveUserFields(user.id, { patterns: result.patterns });
       for (const [date, slots] of Object.entries(result.slots)) await saveAvailabilityDay(user.id, date, slots);
     } catch (e) {
       await updateCoachProposal(user.id, id, 'toegepast', p).catch(() => {});
       throw e;
     }
-    const legs = await legCeilingOutputs(user.id, result.weekPlan, fresh.patterns || [], ctx.hevyWorkouts);
-    res.json({ message: updated, notes: result.notes, weekPlan: result.weekPlan, cyclingCeilings: legs.cyclingCeilings });
+    const legs = await legCeilingOutputs(user.id, result.weekPlan, result.patterns || fresh.patterns || [], ctx.hevyWorkouts);
+    res.json({ message: updated, notes: result.notes, weekPlan: result.weekPlan, cyclingCeilings: legs.cyclingCeilings,
+               ...(result.patterns ? { patterns: result.patterns, fixedConflicts: legs.fixedConflicts, fixedRoles: legs.fixedRoles } : {}) });
   } catch (err) { console.error('coach proposal error:', err.message); res.status(500).json({ error: err.message }); }
 });
 
@@ -3948,6 +3986,7 @@ app.get('/api/data', async (req, res) => {
       goalEvents,
       patterns:         normalizeFixedSessions(user.patterns),
       fixedConflicts:   legs.fixedConflicts,
+      fixedRoles:       legs.fixedRoles,
       settings:         user.settings         || {},
       weekPlan:         user.week_plan         || {},
       cyclingCeilings:  legs.cyclingCeilings,
@@ -4085,23 +4124,63 @@ app.put('/api/fixed-sessions', async (req, res) => {
   try {
     const list = req.body?.fixedSessions;
     if (!Array.isArray(list) || list.length > 21) return res.status(400).json({ error: 'fixedSessions moet een lijst van maximaal 21 vaste sessies zijn' });
-    const normalized = normalizeFixedSessions(list);
-    if (normalized.length !== list.length) return res.status(400).json({ error: 'Ongeldige of dubbele vaste sessie: kies dag, sport, split of zone en duur' });
     const user = await getDefaultUser(); // vers, net als elke andere write
     const nowMs = Date.now();
     const todayISO = new Date(nowMs).toISOString().split('T')[0];
     const monday = getMondayOf(todayISO);
-    const weekPlan = applyFixedSessions(user.week_plan || {}, normalized, monday, todayISO);
+    // Het formulier stuurt geen skipDates mee: een bewaarde week overslaan blijft staan.
+    const prevById = new Map(normalizeFixedSessions(user.patterns).map(f => [f.id, f]));
+    const withSkips = list.map(f => (f && f.id && f.skipDates === undefined && prevById.get(f.id)?.skipDates)
+      ? { ...f, skipDates: prevById.get(f.id).skipDates } : f);
+    const normalized = pruneFixedSkips(normalizeFixedSessions(withSkips), monday);
+    if (normalized.length !== list.length) return res.status(400).json({ error: 'Ongeldige of dubbele vaste sessie: kies dag, sport, split of zone en duur' });
+    const ctx = fixedWeekContext(user, await getGoalEvents(user.id), monday);
+    const weekPlan = applyFixedSessions(user.week_plan || {}, normalized, monday, todayISO, ctx);
     await saveUserFields(user.id, { patterns: normalized, week_plan: weekPlan });
     const legs = await legCeilingOutputs(user.id, weekPlan, normalized);
     res.json({
       patterns: normalized,
       fixedConflicts: legs.fixedConflicts,
+      fixedRoles: legs.fixedRoles,
       weekPlan,
       cyclingCeilings: legs.cyclingCeilings,
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
+
+// Vaste sessies v2: één week overslaan of terugzetten. Alleen de instantie op
+// die datum verandert; de vaste sessie zelf blijft.
+app.post('/api/fixed-sessions/:id/skip', async (req, res) => {
+  try {
+    const date = String(req.body?.date || '');
+    const skip = req.body?.skip !== false;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'date moet YYYY-MM-DD zijn' });
+    const user = await getDefaultUser();
+    const nowMs = Date.now();
+    const todayISO = new Date(nowMs).toISOString().split('T')[0];
+    const monday = getMondayOf(todayISO);
+    if (date < todayISO) return res.status(400).json({ error: 'Die dag ligt in het verleden' });
+    const result = skipFixedOnDate(user, req.params.id, date, skip, monday);
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    const ctx = fixedWeekContext(user, await getGoalEvents(user.id), monday);
+    const weekPlan = refreshFixedInstances(applyFixedSessions(user.week_plan || {}, result.patterns, monday, todayISO, ctx),
+      result.patterns, todayISO, ctx);
+    await saveUserFields(user.id, { patterns: result.patterns, week_plan: weekPlan });
+    const legs = await legCeilingOutputs(user.id, weekPlan, result.patterns);
+    res.json({ patterns: result.patterns, fixedConflicts: legs.fixedConflicts, fixedRoles: legs.fixedRoles, weekPlan, cyclingCeilings: legs.cyclingCeilings });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Puur: patterns met date toegevoegd aan (of weg uit) skipDates van vaste sessie id.
+function skipFixedOnDate(user, id, date, skip, monday) {
+  const list = normalizeFixedSessions(user.patterns);
+  const f = list.find(x => x.id === id);
+  if (!f) return { status: 404, error: 'Vaste sessie niet gevonden' };
+  const set = new Set(f.skipDates || []);
+  if (skip) set.add(date); else set.delete(date);
+  const next = list.map(x => (x.id === id ? { ...x, skipDates: [...set] } : x));
+  return { patterns: pruneFixedSkips(normalizeFixedSessions(next), monday) };
+}
 
 // ── Voedingsregels (M7 stap 2) ──────────────────────────────────────────────
 // Waarden van een regel zijn altijd product maal hoeveelheid (engine); er is
@@ -4264,10 +4343,19 @@ app.delete('/api/weekplan/:date/:index', async (req, res) => {
     const idx = parseInt(req.params.index, 10);
     const day = wp[date];
     if (!day || idx < 0 || idx >= day.length) return res.status(404).json({ error: 'Sessie niet gevonden' });
+    const target = day[idx];
     wp[date] = day.filter((_, i) => i !== idx);
     if (!wp[date].length) delete wp[date];
-    await saveUserFields(user.id, { week_plan: wp });
-    res.json({ ok: true, removed: true });
+    // Vaste sessies v2: een open vaste instantie verwijderen = die week overslaan,
+    // anders zet de volgende generatie hem terug.
+    const fields = { week_plan: wp };
+    let skipped = false;
+    if (target && target.source === 'fixed' && target.fixedId && target.completionScore === undefined && !target.missed) {
+      const r = skipFixedOnDate(user, target.fixedId, date, true, getMondayOf(new Date().toISOString().split('T')[0]));
+      if (r.patterns) { fields.patterns = r.patterns; skipped = true; }
+    }
+    await saveUserFields(user.id, fields);
+    res.json({ ok: true, removed: true, skipped });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -5066,8 +5154,13 @@ app.get('/api/plan/overview', async (req, res) => {
     };
 
     // M4b: vaste sessies eerst in het weekplan, zodat solveWeek ze als
-    // bestaande sessies krijgt en eromheen plant.
-    const wpWithFixed = applyFixedSessions(user.week_plan || {}, patterns, monday, todayISO);
+    // bestaande sessies krijgt en eromheen plant. v2 (canon:PER-27): de
+    // weekrij van de engine stuurt ze bij (herstel, taper, wedstrijddag, B/C).
+    const fixedCtx = {
+      eventDays: meso.event_days || {},
+      weeks: { [monday]: { recovery: !!meso.is_deload, taper: meso.phase === 'taper' || meso.phase === 'race_week' } },
+    };
+    const wpWithFixed = applyFixedSessions(user.week_plan || {}, patterns, monday, todayISO, fixedCtx);
     const existingSessions = {};
     for (const [date, sessOnDate] of Object.entries(wpWithFixed)) {
       const kept = (sessOnDate || []).filter(s => !isReplaceableSession(s, date, monday, sunday, todayISO));
@@ -5075,10 +5168,11 @@ app.get('/api/plan/overview', async (req, res) => {
     }
 
     const plan = solveWeek(meso, slots, solverState, existingSessions, params, nowMs);
+    plan.diagnostics.constraints.push(...fixedSkipNotes(patterns, monday, todayISO, fixedCtx));
 
     // Defensieve write: verse user vlak voor de merge.
     const freshUser = await getDefaultUser();
-    const updatedWp = applyFixedSessions(freshUser.week_plan || {}, freshUser.patterns || [], monday, todayISO);
+    const updatedWp = applyFixedSessions(freshUser.week_plan || {}, freshUser.patterns || [], monday, todayISO, fixedCtx);
     for (const [date, sessOnDate] of Object.entries(updatedWp)) {
       updatedWp[date] = (sessOnDate || []).filter(s => !isReplaceableSession(s, date, monday, sunday, todayISO));
     }
@@ -5095,6 +5189,7 @@ app.get('/api/plan/overview', async (req, res) => {
       realizedDistribution: summary.realizedDistribution,
       tidMinutes: summary.tidMinutes,
       diagnostics: plan.diagnostics,
+      weekContext: { weeks: fixedCtx.weeks },
     };
 
     const planInvalidatePages = ['vandaag_ai', 'vandaag', 'integratie', 'activiteiten', 'voeding', 'week', 'weekplanning', 'trends', 'voortgang_ai', 'voorspelling'];

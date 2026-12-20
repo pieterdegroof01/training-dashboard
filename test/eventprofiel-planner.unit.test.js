@@ -56,6 +56,11 @@ describe('EP4 regressie: zonder event_profile', () => {
     // uitvoer bit-gelijk aan de vorige hash (07c9cc5e...); het veld staat op
     // alle 2712 fiets- en loopsessies en is gelijk aan session_type van het
     // voorschrift.
+    // Bewust bijgewerkt 2026-12-20 (WB2): solveWeek kiest het fietsformat uit
+    // de workoutbibliotheek en de sessie draagt het veld workout {id, naam,
+    // familie, niveau}. De eerste set is de switch één op één, dus zonder dat
+    // veld (en zonder library_no_fit-meldingen, die hier niet voorkomen) is
+    // de uitvoer bit-gelijk aan de C8b-hash hieronder.
     // Bewust bijgewerkt 2026-12-20 (C8b, akkoord Pieter): wedstrijdbelasting
     // uit de engine (race_tss, A-doel 0), B-reductie over de mini-taperdagen,
     // opener de dag vóór A en B. diagnostics.budget.cycling krijgt overal
@@ -68,8 +73,13 @@ describe('EP4 regressie: zonder event_profile', () => {
     // Vorige hashes: 5f74828a... en zonder sessionType 07c9cc5e....
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), '29e55302f5e3259f85f65dbeb32cb1b5c49b11e58dbdb599afb81b0563bda447');
-    const withoutType = JSON.parse(JSON.stringify(out, (k, v) => (k === 'sessionType' ? undefined : v)));
+    assert.equal(sha(out), '981f60dccc04c1f8c2b0de38b1d44510eff961fab59c1ed85256b9179702df68');
+    const withoutWorkout = JSON.parse(JSON.stringify(out, (k, v) => (k === 'workout' ? undefined : v)));
+    for (const res of withoutWorkout) {
+      if (res.diagnostics) res.diagnostics.constraints = res.diagnostics.constraints.filter(c => c.kind !== 'library_no_fit');
+    }
+    assert.equal(sha(withoutWorkout), '29e55302f5e3259f85f65dbeb32cb1b5c49b11e58dbdb599afb81b0563bda447');
+    const withoutType = JSON.parse(JSON.stringify(withoutWorkout, (k, v) => (k === 'sessionType' ? undefined : v)));
     assert.equal(sha(withoutType), '47f2449f7ead9deba724b15133a7cc1525b3d2751d0a4449fa95860465d0f647');
     for (const res of out) {
       for (const p of res.prescriptions || []) {

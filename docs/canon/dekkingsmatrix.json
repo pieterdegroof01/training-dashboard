@@ -555,6 +555,29 @@
       "leeg": []
     },
     {
+      "id": "V-PER-20",
+      "domein": "PER",
+      "vraag": "Hoe telt een vaste groepsrit mee in de week, en hoe pas je hem aan in herstel, taper en rond een doel?",
+      "pico": {
+        "p": "Hybride atleten met een vaste wekelijkse clubrit naast een eigen schema",
+        "i": "Vaste rit met een rol (hard, lang) die de planner meetelt en die het weektype bijstuurt",
+        "c": "Vaste rit als losse blokkade naast het plan",
+        "o": "Aantal harde sessies per week, herstel tussen harde dagen, belasting in herstel- en taperweken"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "onderscheid": [
+        "urenbudget"
+      ],
+      "regels": [
+        "PER-27"
+      ],
+      "leeg": []
+    },
+    {
       "id": "V-TAP-01",
       "domein": "TAP",
       "vraag": "Hoe lang duurt de taper?",

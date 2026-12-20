@@ -7,8 +7,10 @@
 // De AI levert alleen de actie en de duur die de atleet vroeg; blokken, TSS,
 // zones en titels komen hier uit de plannerbouwers (planner.buildSession en
 // buildRunSession), het fietsplafond uit engine.legLoadEvents en
-// cyclingCeilingForDate (C5m: beenbelasting uit Hevy en geplande sessies). Vaste
-// sessies (M4b) en uitgevoerde sessies raakt Toepassen nooit aan.
+// cyclingCeilingForDate (C5m: beenbelasting uit Hevy en geplande sessies).
+// Uitgevoerde sessies raakt Toepassen nooit aan; vaste sessies (M4b) alleen via
+// vaste_sessie_overslaan en vaste_sessie_wijzigen, die de vaste sessie zelf
+// (users.patterns) aanpassen en de instanties met de planner opnieuw zetten.
 
 const engine = require('./engine');
 const planner = require('./planner');
@@ -25,6 +27,7 @@ const dayLabel = iso => DAY[new Date(iso + 'T12:00:00Z').getUTCDay()] + ' ' + Nu
 const isDone = s => !!s && (s.completionScore !== undefined || !!s.matchedActivityId || !!s.missed || !!s.unplanned);
 const isFixed = s => !!s && s.source === 'fixed';
 const isRebuildable = s => !!s && REBUILD_SOURCES.has(s.source) && !isDone(s);
+const FIXED_ACTIONS = new Set(['vaste_sessie_overslaan', 'vaste_sessie_wijzigen']);
 
 function sameSnapshot(s, snap) {
   if (!s || !snap) return false;
@@ -113,7 +116,8 @@ function locate(plan, w) {
 
 // Controleert of het voorstel nog op het huidige weekplan past. Retourneert
 // een lijst conflicten in woorden; leeg betekent toepasbaar.
-function checkProposal(weekPlan, proposal, { todayISO }) {
+function checkProposal(weekPlan, proposal, { todayISO, patterns = null }) {
+  const fixedIds = new Set(planner.normalizeFixedSessions(patterns || []).map(f => f.id));
   const conflicts = [];
   for (const w of proposal?.wijzigingen || []) {
     const c = reden => conflicts.push({ id: w.id, reden });
@@ -122,6 +126,10 @@ function checkProposal(weekPlan, proposal, { todayISO }) {
     const s = locate(weekPlan, w);
     if (!s) { c('De sessie ' + (w.van ? '"' + w.van + '" ' : '') + 'op ' + dayLabel(w.datum) + ' is sinds het voorstel veranderd of verwijderd.'); continue; }
     if (isDone(s)) { c((w.van || 'De sessie') + ' op ' + dayLabel(w.datum) + ' is al uitgevoerd of afgesloten.'); continue; }
+    if (FIXED_ACTIONS.has(w.actie)) {
+      if (!isFixed(s) || !fixedIds.has(s.fixedId)) c('De vaste sessie op ' + dayLabel(w.datum) + ' bestaat niet meer.');
+      continue;
+    }
     if (isFixed(s)) { c((w.van || 'De sessie') + ' op ' + dayLabel(w.datum) + ' is een vaste sessie; die pas je aan onder Planning.'); continue; }
     if (w.actie === 'verplaatsen' && w.naar_datum < todayISO) c('De nieuwe dag ' + dayLabel(w.naar_datum) + ' ligt inmiddels in het verleden.');
   }
@@ -156,7 +164,9 @@ function applyProposal(weekPlan, proposal, ctx) {
   if (conflicts.length) return { conflicts };
 
   const original = weekPlan || {};
-  const plan = JSON.parse(JSON.stringify(original));
+  let plan = JSON.parse(JSON.stringify(original));
+  const patternsBefore = planner.normalizeFixedSessions(ctx.patterns || []);
+  let patterns = patternsBefore.map(f => ({ ...f }));
   const notes = [];
   const touched = new Set();
   const slotsOut = {};
@@ -177,6 +187,20 @@ function applyProposal(weekPlan, proposal, ctx) {
   for (const w of changes) {
     if (w.actie === 'beschikbaarheid') continue;
     const s = refs.get(w.id);
+    if (w.actie === 'vaste_sessie_overslaan') {
+      patterns = patterns.map(f => (f.id === s.fixedId ? { ...f, skipDates: [...(f.skipDates || []), w.datum] } : f));
+      continue;
+    }
+    if (w.actie === 'vaste_sessie_wijzigen') {
+      patterns = patterns.map(f => {
+        if (f.id !== s.fixedId) return f;
+        const neu = { ...f };
+        if (w.zone && f.modality !== 'strength') { neu.zone = w.zone; delete neu.reviewZone; }
+        if (w.duur_min) neu.duration = w.duur_min;
+        return neu;
+      });
+      continue;
+    }
     if (w.actie === 'schrappen') { remove(w.datum, s); continue; }
     if (w.actie === 'verplaatsen') {
       remove(w.datum, s);
@@ -198,6 +222,12 @@ function applyProposal(weekPlan, proposal, ctx) {
       replace(w.datum, s, neu);
     }
   }
+
+  // Vaste sessies: de planner zet de open instanties opnieuw met de nieuwe
+  // versie (weektype stuurt bij, canon:PER-27) en haalt overgeslagen weg.
+  patterns = planner.normalizeFixedSessions(patterns);
+  const patternsChanged = JSON.stringify(patterns) !== JSON.stringify(patternsBefore);
+  if (patternsChanged) plan = planner.refreshFixedInstances(plan, patterns, ctx.todayISO, ctx.fixedCtx || null);
 
   // Beschikbaarheid: slots van die dag en de open plannersessies erbinnen.
   // Vaste en zelf ingevoerde sessies blijven staan en gaan eerst van het budget af.
@@ -254,12 +284,14 @@ function applyProposal(weekPlan, proposal, ctx) {
     const a = original[d] ?? null, b = plan[d] ?? null;
     if (JSON.stringify(a) !== JSON.stringify(b)) { beforeDays[d] = a; afterDays[d] = b; }
   }
-  return { weekPlan: plan, slots: slotsOut, notes, before: beforeDays, after: afterDays };
+  const out = { weekPlan: plan, slots: slotsOut, notes, before: beforeDays, after: afterDays };
+  if (patternsChanged) { out.patterns = patterns; out.patternsBefore = patternsBefore; }
+  return out;
 }
 
 // Ongedaan maken: alleen als de geraakte dagen nog precies zo zijn als na het
 // toepassen. Anders weigeren, want dan zou een latere wijziging verdwijnen.
-function undoApplication(weekPlan, record, { todayISO }) {
+function undoApplication(weekPlan, record, { todayISO, patterns = null }) {
   const after = record?.na || {}, before = record?.voor || {};
   const dates = Object.keys(after);
   const conflicts = [];
@@ -270,12 +302,17 @@ function undoApplication(weekPlan, record, { todayISO }) {
   }
   const past = dates.filter(d => d < todayISO && JSON.stringify(before[d] ?? null) !== JSON.stringify(after[d] ?? null));
   if (past.length) conflicts.push({ datum: past[0], reden: dayLabel(past[0]) + ' ligt inmiddels in het verleden.' });
+  // Vaste sessies: alleen terugzetten als ze sinds het toepassen niet meer veranderden.
+  const fixedChanged = Array.isArray(record?.patterns_na);
+  if (fixedChanged && JSON.stringify(planner.normalizeFixedSessions(patterns || [])) !== JSON.stringify(record.patterns_na)) {
+    conflicts.push({ datum: null, reden: 'De vaste sessies zijn na het toepassen nog veranderd.' });
+  }
   if (conflicts.length) return { conflicts };
   const plan = { ...(weekPlan || {}) };
   for (const d of dates) {
     if (before[d] == null) delete plan[d]; else plan[d] = before[d];
   }
-  return { weekPlan: plan };
+  return fixedChanged ? { weekPlan: plan, patterns: record.patterns_voor || [] } : { weekPlan: plan };
 }
 
 module.exports = {

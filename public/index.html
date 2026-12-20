@@ -688,6 +688,14 @@
               <div class="fg"><label for="fxTime">Tijd (optioneel)</label>
                 <select id="fxTime"><option value="">Geen vaste tijd</option></select>
               </div>
+              <div class="fg full" id="fxRoleWrap">
+                <span class="pf-label">Telt in je week als</span>
+                <div class="pl-checks">
+                  <label class="pl-check"><input type="checkbox" id="fxHard" onchange="this.dataset.dirty='1'"> Harde sessie</label>
+                  <label class="pl-check"><input type="checkbox" id="fxLong" onchange="this.dataset.dirty='1'"> Lange rit</label>
+                </div>
+                <small class="pl-note">De planner zet er dan geen tweede bij. In een herstel- of taperweek rij je hem in Z2, op je wedstrijddag vervalt hij. Zet je niets, dan leidt de planner het af uit intensiteit en duur.</small>
+              </div>
             </div>
             <div id="fxMsg" class="pl-note" role="status"></div>
             <div class="pl-acts">

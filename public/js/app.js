@@ -986,23 +986,53 @@ function renderFixedSessions() {
   if (!list.length) { el.innerHTML = '<div class="pl-empty">Nog geen vaste sessies. De planner verdeelt de hele week zelf.</div>'; return; }
   el.innerHTML = list.map((f, i) => {
     const what = f.modality === 'strength' ? FX_SPLIT_LABEL[f.split] : FX_ZONE_LABEL[f.zone];
-    const meta = [`${f.duration} min`, f.timeOfDay].filter(Boolean).join(' · ');
+    const role = (S.data.fixedRoles || {})[f.id];
+    const roleTxt = role && (role.hard || role.long) ? 'telt als ' + [role.hard && 'harde', role.long && 'lange'].filter(Boolean).join(' en ') + ' sessie' : '';
+    const meta = [`${f.duration} min`, f.timeOfDay, roleTxt].filter(Boolean).join(' · ');
     const c = conflicts[f.id];
+    const skips = (f.skipDates || []).filter(d => d >= today()).map(d =>
+      `<button type="button" class="pf-btn-text" onclick="unskipFixed('${_esc(f.id)}','${d}')" aria-label="${_esc(_fxDate(d))} weer meedoen">${_esc(_fxDate(d))} overgeslagen · terugzetten</button>`).join('');
     const chip = c
       ? `<span class="pf-chip pf-chip--sm pf-chip--warn" title="Fietsplafond na een beensessie: max Z${c.maxZone}">botst, max Z${c.maxZone}</span>`
       : f.reviewZone
         ? `<span class="pf-chip pf-chip--sm pf-chip--info" title="Overgenomen uit je oude patronen; kies de echte intensiteit">controleer zone</span>`
         : ''; // chips alleen bij een waarschuwing (M4-regel)
     return `<div class="pl-fix"><span class="pl-fix-d">${FX_DAY_SHORT[f.day] || ''}</span>
-      <div><b>${FX_SPORT_LABEL[f.modality] || ''} · ${_esc(what || '')}</b><small>${_esc(meta)}</small>${chip}</div>
+      <div><b>${FX_SPORT_LABEL[f.modality] || ''} · ${_esc(what || '')}</b><small>${_esc(meta)}</small>${chip}${skips ? `<div class="pl-fix-skip">${skips}</div>` : ''}</div>
       <button type="button" class="pf-btn-text" onclick="openFixedForm(${i})" aria-label="Vaste sessie op ${FX_DAY_SHORT[f.day] || ''} wijzigen">Wijzig</button></div>`;
   }).join('');
 }
 
 function syncFixedForm() {
-  const strength = document.getElementById('fxModality').value === 'strength';
+  const mod = document.getElementById('fxModality').value;
+  const strength = mod === 'strength';
   document.getElementById('fxSplitWrap').classList.toggle('hidden', !strength);
   document.getElementById('fxZoneWrap').classList.toggle('hidden', strength);
+  // Rol (canon:PER-27) geldt alleen voor fietsen.
+  document.getElementById('fxRoleWrap').classList.toggle('hidden', mod !== 'cycling');
+}
+
+function _fxDate(d) {
+  return new Date(d + 'T12:00:00Z').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+function _fxApply(res) {
+  S.data.patterns = res.patterns;
+  S.data.fixedConflicts = res.fixedConflicts;
+  if (res.fixedRoles) S.data.fixedRoles = res.fixedRoles;
+  S.data.weekPlan = res.weekPlan;
+  S.data.cyclingCeilings = res.cyclingCeilings;
+  renderFixedSessions();
+  renderWeekGrid();
+}
+
+// Vaste sessies v2: een overgeslagen week terugzetten.
+async function unskipFixed(id, date) {
+  try {
+    const res = await api('/api/fixed-sessions/' + encodeURIComponent(id) + '/skip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, skip: false }) });
+    if (!res || res.error) throw new Error(res?.error || 'Terugzetten mislukt');
+    _fxApply(res);
+  } catch (e) { console.error('unskipFixed mislukt:', e); }
 }
 
 function openFixedForm(idx) {
@@ -1017,6 +1047,12 @@ function openFixedForm(idx) {
   document.getElementById('fxZone').value = f?.zone || 'Z2';
   document.getElementById('fxDur').value = f?.duration || 60;
   timeSel.value = f?.timeOfDay || '';
+  const role = f ? (S.data.fixedRoles || {})[f.id] : null;
+  for (const [id, key] of [['fxHard', 'hard'], ['fxLong', 'long']]) {
+    const box = document.getElementById(id);
+    box.checked = !!(role && role[key]);
+    delete box.dataset.dirty;
+  }
   document.getElementById('fxMsg').textContent = '';
   document.getElementById('btnFixedDel').classList.toggle('hidden', !f);
   syncFixedForm();
@@ -1034,12 +1070,7 @@ function closeFixedForm() {
 async function putFixedSessions(list) {
   const res = await api('/api/fixed-sessions', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ fixedSessions: list }) });
   if (!res || res.error) throw new Error(res?.error || 'Opslaan mislukt');
-  S.data.patterns = res.patterns;
-  S.data.fixedConflicts = res.fixedConflicts;
-  S.data.weekPlan = res.weekPlan;
-  S.data.cyclingCeilings = res.cyclingCeilings;
-  renderFixedSessions();
-  renderWeekGrid();
+  _fxApply(res);
 }
 
 async function saveFixedForm() {
@@ -1054,6 +1085,14 @@ async function saveFixedForm() {
   const tod = document.getElementById('fxTime').value;
   if (tod) f.timeOfDay = tod;
   const list = [...(S.data.patterns || [])];
+  const prev = S.fixedEditIdx != null ? list[S.fixedEditIdx] : null;
+  if (modality === 'cycling') {
+    // Alleen een rol die de atleet zelf zette meesturen; anders leidt de planner hem af.
+    for (const [id, key] of [['fxHard', 'hard'], ['fxLong', 'long']]) {
+      const box = document.getElementById(id);
+      if (box.dataset.dirty || (prev && typeof prev[key] === 'boolean')) f[key] = box.checked;
+    }
+  }
   if (S.fixedEditIdx != null && list[S.fixedEditIdx]) {
     f.id = list[S.fixedEditIdx].id; // id blijft, reviewZone vervalt: de atleet koos zelf
     list[S.fixedEditIdx] = f;
@@ -1750,11 +1789,14 @@ async function openWeekSession(date, idx) {
   if (actId) actions.push({ label: 'Rit openen', value: 'open' });
   else if (s.matchedWorkoutId) actions.push({ label: 'Workout openen', value: 'workout' });
   if (s.aiGenerated && s.blokken && s.blokken.length && !s.unplanned && !actId) actions.push({ label: 'Blokken bekijken', value: 'blocks' });
-  actions.push({ label: 'Verwijderen', value: 'delete', danger: true });
+  // Vaste sessies v2: een open vaste instantie verwijderen = alleen deze week overslaan.
+  const fixedOpen = s.source === 'fixed' && s.fixedId && s.completionScore === undefined && !s.missed;
+  actions.push(fixedOpen ? { label: 'Deze week overslaan', value: 'delete', danger: true } : { label: 'Verwijderen', value: 'delete', danger: true });
   const desc = s.title || s.titel || (s.split ? 'Kracht · ' + s.split : s.description || _sessionTypeLabel(s.type));
   const dur = s.duration || s.duur_min;
   const dayLabel = new Date(date + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'short' });
-  const choice = await openConfirm({ title: desc, message: dayLabel + (dur ? ' · ' + dur + ' min' : ''), actions });
+  const why = s.fixedAdjust ? ' · deze week ' + s.fixedAdjust.toZone + ' in plaats van ' + s.fixedAdjust.fromZone : '';
+  const choice = await openConfirm({ title: desc, message: dayLabel + (dur ? ' · ' + dur + ' min' : '') + why + (fixedOpen ? '. Overslaan geldt alleen voor deze dag; de vaste sessie blijft.' : ''), actions });
   if (choice === 'open') navigateToActivity(actId);
   else if (choice === 'workout') navigateToWorkout(s.matchedWorkoutId);
   else if (choice === 'blocks') openAiSession(date, idx);
@@ -4172,6 +4214,7 @@ async function decideCoachProposal(id, besluit) {
       // Week, Planning en Vandaag lezen S.data en de engine-staat: meteen verversen.
       S.data.weekPlan = r.weekPlan;
       if (r.cyclingCeilings) S.data.cyclingCeilings = r.cyclingCeilings;
+      if (r.patterns) { S.data.patterns = r.patterns; S.data.fixedConflicts = r.fixedConflicts; S.data.fixedRoles = r.fixedRoles; }
       if (S.data.aiInsights) ['vandaag_ai', 'voeding', 'activiteiten', 'trends', 'voortgang_ai'].forEach(k => delete S.data.aiInsights[k]);
       Promise.allSettled([loadUserData(), loadFullState(), loadAvailabilitySlots()]).then(() => {
         if (typeof renderWeekGrid === 'function') renderWeekGrid();
