@@ -1907,3 +1907,12 @@ a.ac-row:hover { background: var(--glass-inset); }
   [data-theme="dark"] .wk-rest { color: var(--muted); }
   [data-theme="dark"] .st-upload b { color: var(--ink-card-accent); }
 }
+
+/* ═══ Geen inzoomen op iPhone (G13) ═══
+   iOS Safari zoomt in op een invoerveld onder 16px en blijft daarna ingezoomd:
+   de pagina oogt te breed en schuift horizontaal (gezien op Coach › Geheugen na
+   het gespreksveld van 15px). Op de telefoon daarom alle velden minstens 16px. */
+@media (max-width: 768px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select { font-size: max(16px, 1em); }
+  .co-composer textarea, .gh-edit textarea, .gh-b-detail input, .gh-b-detail select, .gh-add select, .gh-add input { font-size: 16px; }
+}
