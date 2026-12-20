@@ -1,6 +1,6 @@
-// Kaart van het coachgeheugen (M6m): vaste, deterministische opmaak, geen
-// krachtensimulatie. Vijf categorieën op een vijfhoek rond het midden, de
-// punten in een waaier rond hun categorie, en de koppeldoelen (oefening,
+// Kaart van het coachgeheugen (M6m, coachprofiel P2): vaste, deterministische
+// opmaak, geen krachtensimulatie. De knopen (categorieën) op een ellips rond het
+// midden, de punten (geheugen en site-regels) in een waaier rond hun knoop, en de koppeldoelen (oefening,
 // sessietype, doel, gesprek, ...) op een buitenring in de richting van de
 // punten die ernaar wijzen. Zelfde invoer geeft altijd dezelfde kaart.
 // Browser: window.PFMemoryMap. Node (tests): module.exports.
@@ -8,15 +8,17 @@
   // Breed (desktop) en smal (telefoon): smal is hoger dan breed, met minder
   // en kortere labels, zodat tekst op 390 px breed nog minstens 11 px is.
   const SIZES = {
-    wide:   { W: 760, H: 520, catRx: 150, catRy: 112, outRx: 318, outRy: 226, maxTargets: 24, labelMax: 18, charW: 6.3 },
-    narrow: { W: 400, H: 600, catRx: 104, catRy: 150, outRx: 160, outRy: 266, maxTargets: 12, labelMax: 13, charW: 7.2 },
+    wide:   { W: 760, H: 520, catRx: 212, catRy: 150, outRx: 318, outRy: 226, maxTargets: 24, labelMax: 18, charW: 6.3 },
+    narrow: { W: 400, H: 600, catRx: 106, catRy: 170, outRx: 164, outRy: 272, maxTargets: 12, labelMax: 13, charW: 7.2 },
   };
   const MAX_TARGETS = SIZES.wide.maxTargets;
+  const CAT_R = 38; // straal van een knoop; app.js tekent dezelfde maat
 
   const rad = d => d * Math.PI / 180;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-  // items: [{ id, category, expired, links:[{kind,target,label}], source_conversation_id }]
+  // items: [{ id, category, expired, site, links:[{kind,target,label}], source_conversation_id }]
+  // site: true = regel uit de site (alleen-lezen, geen koppelingen).
   // opts.categories: volgorde; opts.catLabel(key); opts.convLabel(id) voor bronnen
   // die niet als koppeling in de lijst staan.
   function layout(items, opts = {}) {
@@ -36,19 +38,23 @@
     });
     const catByKey = new Map(cats.map(c => [c.key, c]));
 
-    // Punten: per categorie ringen van hoogstens 9, waaier naar buiten gericht.
+    // Punten: per categorie ringen van hoogstens 7, als halve waaier naar
+    // buiten gericht zodat ze niet tussen de buurknopen vallen (P2: acht
+    // knopen, met site-regels erbij). Site-regels (m.site) staan vooraan.
+    const PER_RING = 5, STEP = 28;
     const points = [];
     for (const c of cats) {
       const mine = items.filter(m => m.category === c.key);
       c.count = mine.length;
+      c.siteCount = mine.filter(m => m.site).length;
       mine.forEach((m, j) => {
-        const ring = Math.floor(j / 9);
-        const inRing = Math.min(9, mine.length - ring * 9);
-        const k = j - ring * 9;
-        const span = inRing === 1 ? 0 : Math.min(300, (inRing - 1) * 36);
-        const a = c.angle + (inRing === 1 ? 0 : -span / 2 + k * span / (inRing - 1)) + ring * 18;
-        const r = 54 + ring * 22;
-        points.push({ id: m.id, cat: c.key, expired: !!m.expired,
+        const ring = Math.floor(j / PER_RING);
+        const inRing = Math.min(PER_RING, mine.length - ring * PER_RING);
+        const k = j - ring * PER_RING;
+        const span = (inRing - 1) * STEP;
+        const a = c.angle + (inRing === 1 ? 0 : -span / 2 + k * STEP) + (ring % 2 ? STEP / 2 : 0);
+        const r = CAT_R + 16 + ring * 20;
+        points.push({ id: m.id, cat: c.key, expired: !!m.expired, site: !!m.site,
           x: clamp(c.x + r * Math.cos(rad(a)), 10, W - 10), y: clamp(c.y + r * 0.82 * Math.sin(rad(a)), 10, H - 10) });
       });
     }
@@ -124,8 +130,13 @@
         }
         const t = targets[i];
         for (const c of cats) {
-          const ox = t.w / 2 + 34 + PAD - Math.abs(t.x - c.x), oy = 13 + 34 + PAD - Math.abs(t.y - c.y);
+          const ox = t.w / 2 + CAT_R + PAD - Math.abs(t.x - c.x), oy = 13 + CAT_R + PAD - Math.abs(t.y - c.y);
           if (ox > 0 && oy > 0) { t.y += (t.y >= c.y ? 1 : -1) * oy; moved = true; }
+        }
+        // Punten ontwijken alleen in de eerste helft: labels en knopen gaan voor.
+        if (it < 20) for (const p of points) {
+          const ox = t.w / 2 + 8 - Math.abs(t.x - p.x), oy = 13 + 8 - Math.abs(t.y - p.y);
+          if (ox > 0 && oy > 0) { t.y += (t.y >= p.y ? 1 : -1) * oy; moved = true; }
         }
         t.y = clamp(t.y, 16, H - 16);
       }
@@ -138,7 +149,25 @@
     return { W, H, cats, points, targets, edges: keptEdges, hidden };
   }
 
-  const api = { layout, MAX_TARGETS, SIZES };
+  // Knooplabel in hoogstens twee regels zodat het binnen de cirkel past:
+  // splitsen op de spatie die het dichtst bij het midden ligt, anders een
+  // lang woord met koppelteken.
+  const BREAKS = { Beschikbaarheid: ['Beschik-', 'baarheid'], Achtergrond: ['Achter-', 'grond'] };
+  function labelLines(label, max = 10) {
+    label = String(label || '');
+    if (label.length <= max) return [label];
+    if (BREAKS[label]) return BREAKS[label];
+    const spaces = [...label.matchAll(/ /g)].map(m => m.index);
+    if (spaces.length) {
+      const mid = label.length / 2;
+      const at = spaces.reduce((a, b) => (Math.abs(b - mid) < Math.abs(a - mid) ? b : a));
+      return [label.slice(0, at), label.slice(at + 1)];
+    }
+    const cut = Math.ceil(label.length / 2);
+    return [label.slice(0, cut) + '-', label.slice(cut)];
+  }
+
+  const api = { layout, labelLines, MAX_TARGETS, SIZES, CAT_R };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PFMemoryMap = api;
 })(typeof window !== 'undefined' ? window : globalThis);

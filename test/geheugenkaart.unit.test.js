@@ -83,3 +83,37 @@ test('labels van koppeldoelen overlappen niet bij een gewone hoeveelheid', () =>
     }
   }
 });
+
+// Coachprofiel P2: site-regels als eigen punten op de kaart, acht knopen.
+const { labelLines } = require('../public/js/memory-map.js');
+const NODES8 = ['doel', 'lichaam', 'beschikbaarheid', 'voorkeur', 'achtergrond', 'blessure', 'gevoel', 'afspraak'];
+
+test('site-regels worden punten met vlag, tellen mee per knoop, zonder koppelingen', () => {
+  const items = [
+    { id: 's0', category: 'doel', site: true, links: [] },
+    { id: 's1', category: 'doel', site: true, links: [] },
+    mem(5, 'doel'),
+  ];
+  const l = layout(items, { categories: NODES8 });
+  const doel = l.cats.find(c => c.key === 'doel');
+  assert.strictEqual(doel.count, 3);
+  assert.strictEqual(doel.siteCount, 2);
+  assert.deepStrictEqual(l.points.filter(p => p.site).map(p => p.id), ['s0', 's1']);
+  assert.strictEqual(l.targets.length, 0);
+  assert.strictEqual(l.cats.length, 8);
+});
+
+test('veel site-regels in acht knopen blijven binnen beeld, breed en smal', () => {
+  const items = NODES8.flatMap(k => Array.from({ length: 9 }, (_, i) => ({ id: 's' + k + i, category: k, site: true, links: [] })));
+  for (const size of ['wide', 'narrow']) {
+    const l = layout(items, { categories: NODES8, size });
+    for (const p of l.points) assert.ok(p.x >= 0 && p.x <= l.W && p.y >= 0 && p.y <= l.H);
+  }
+});
+
+test('knooplabel in hoogstens twee regels', () => {
+  assert.deepStrictEqual(labelLines('Doel'), ['Doel']);
+  assert.deepStrictEqual(labelLines('Lichaam en drempels'), ['Lichaam en', 'drempels']);
+  assert.deepStrictEqual(labelLines('Beschikbaarheid'), ['Beschik-', 'baarheid']);
+  assert.ok(labelLines('Supercalifragilistisch').length === 2);
+});

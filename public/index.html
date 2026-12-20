@@ -911,7 +911,7 @@
    </div>
   </div>
 
-  <!-- Coach > Geheugen (M6m): kaart van de koppelingen naast de bewerkbare lijst -->
+  <!-- Coach > Geheugen (M6m, coachprofiel P2): kaart van het profiel (site-regels + geheugen) naast de lijst -->
   <div id="tab-geheugen" class="section hidden">
    <div class="pl co gh" id="ghRoot">
     <header class="vd-head">
@@ -928,11 +928,12 @@
     <!-- Volgorde in de DOM is de telefoonvolgorde: kaart, geselecteerd punt, lijst -->
     <div class="gh-bento">
       <section class="pf-tile gh-b-map" aria-labelledby="ghMapH">
-        <div class="pl-tile-h"><h2 class="pf-label" id="ghMapH">Kaart van het geheugen</h2><span>Klik een categorie, punt of koppeling</span></div>
-        <svg class="gh-map" id="ghMap" viewBox="0 0 760 520" role="group" aria-label="Kaart: onthouden punten per categorie en waar ze aan gekoppeld zijn"></svg>
+        <div class="pl-tile-h"><h2 class="pf-label" id="ghMapH">Kaart van het profiel</h2><span>Klik een knoop, punt of koppeling</span></div>
+        <svg class="gh-map" id="ghMap" viewBox="0 0 760 520" role="group" aria-label="Kaart: wat de coach weet per knoop, uit de site en uit gesprekken, en waar het aan gekoppeld is"></svg>
         <div class="gh-legend" aria-hidden="true">
-          <span><i class="gh-lg-cat"></i>Categorie</span>
-          <span><i class="gh-lg-pt"></i>Onthouden punt</span>
+          <span><i class="gh-lg-cat"></i>Knoop</span>
+          <span><i class="gh-lg-site"></i>Uit de site (alleen-lezen)</span>
+          <span><i class="gh-lg-pt"></i>Uit gesprek</span>
           <span><i class="gh-lg-exp"></i>Verlopen</span>
           <span><i class="gh-lg-tg"></i>Koppeling (oefening, sessietype, doel, ...)</span>
           <span><i class="gh-lg-src"></i>Gesprek waar het uit komt</span>
@@ -941,7 +942,7 @@
       </section>
       <section class="pf-tile gh-b-detail" id="ghDetail" aria-labelledby="ghDetailH" tabindex="-1"></section>
       <section class="pf-tile gh-b-list" aria-labelledby="ghListH">
-        <div class="pl-tile-h"><h2 class="pf-label" id="ghListH">Alles wat de coach onthoudt</h2><span id="ghListCount"></span></div>
+        <div class="pl-tile-h"><h2 class="pf-label" id="ghListH">Alles wat de coach van je weet</h2><span id="ghListCount"></span></div>
         <div id="ghFilter"></div>
         <div id="ghList"><span class="pf-skel" style="height:120px"></span></div>
       </section>

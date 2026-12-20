@@ -72,7 +72,8 @@ function paceText(sec) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} per km`;
 }
 
-const site = (node, sourceKey, href, text) => ({ node, text, origin: 'site', sourceKey, href });
+// display: optionele kortere tekst voor de kaart (P2) waar text promptwoorden bevat.
+const site = (node, sourceKey, href, text, display) => ({ node, text, origin: 'site', sourceKey, href, ...(display ? { display } : {}) });
 
 // ── Doel ────────────────────────────────────────────────────────────────────
 function goalEventLine(g, todayISO) {
@@ -212,7 +213,8 @@ function achtergrondLines({ settings = {}, literature = [], bronStatus = null })
     `Vermogensmeter onbetrouwbaar van ${ps} t/m ${pe}: vermogen uit die periode telt niet mee`));
   const titles = (literature || []).map(l => str(l?.title)).filter(Boolean);
   if (titles.length) out.push(site('achtergrond', 'literature', HREF.coach,
-    `Eigen literatuur van de atleet (inhoud op te vragen met haal_literatuur): ${titles.map(t => `"${t}"`).join('; ')}`));
+    `Eigen literatuur van de atleet (inhoud op te vragen met haal_literatuur): ${titles.map(t => `"${t}"`).join('; ')}`,
+    `Eigen literatuur: ${titles.map(t => `"${t}"`).join('; ')}`));
   return out;
 }
 

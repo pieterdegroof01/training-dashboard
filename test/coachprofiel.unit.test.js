@@ -119,6 +119,10 @@ test('Voorkeur: maaltijdtijden; Achtergrond: bronnen, achterlopende bron, vermog
   assert.ok(a.some(x => x.includes('2024-03-01 t/m 2024-05-15')));
   assert.ok(a.some(x => x.includes('"Seiler 2010 polarized"') && x.includes('haal_literatuur')));
   assert.ok(!a.join(' ').includes('xxxx'), 'literatuurinhoud gaat niet mee in het profiel');
+  // Kaart (P2) toont een tekst zonder toolnaam; de prompt houdt de volledige tekst.
+  const lit = node(build(), 'achtergrond').lines.find(l => l.sourceKey === 'literature');
+  assert.strictEqual(lit.display, 'Eigen literatuur: "Seiler 2010 polarized"; "Rønnestad concurrent"');
+  assert.ok(!node(build(), 'achtergrond').lines.some(l => l.sourceKey !== 'literature' && 'display' in l));
 });
 
 test('leeg veld = regel weggelaten, nooit "onbekend"; lege knopen blijven leeg', () => {
