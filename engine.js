@@ -793,6 +793,119 @@ function projectWeekEndTSB(enduranceDailyETL, plannedRemainingLoads, weekEndISO)
   return typeof tsbAtEnd === 'number' ? tsbAtEnd : null;
 }
 
+// M5 stap 3: CTL/ATL/TSB-prognose tot het A-doel volgens plan. Zelfde EWMA als
+// computeLoadMetrics (canon "Het Fitness-Vermoeidheidsmodel"). Dagbelasting
+// vanaf vandaag, per week in deze volgorde:
+// 1. Week met sessies in het weekschema: de nog niet uitgevoerde fiets- en
+//    loopsessies (targetTSS), bovenop wat er al gedaan is.
+// 2. Anders het weekdoel uit trainingPlan.macrocycle (endurance_tss_target),
+//    minus wat deze week al gedaan is, gelijk verdeeld over de resterende
+//    dagen; een B/C-wedstrijddag krijgt zijn race_tss uit event_days.
+// Vorm op de wedstrijddag = stand aan het eind van de dag ervoor (ochtend van
+// de wedstrijd), zodat de A-wedstrijd zelf niet meetelt.
+// Op racedag een TSB tussen +5 en +25 (canon "Tapering: de kunst van het aftapereren").
+const RACE_DAY_TSB_BAND = Object.freeze({ min: 5, max: 25 });
+
+function _plannedEnduranceTSS(sessions) {
+  let t = 0;
+  for (const s of (sessions || [])) {
+    if (!s || (s.type !== 'cycling' && s.type !== 'running')) continue;
+    if (s.missed || s.matchedActivityId || s.completionScore !== undefined) continue;
+    t += Number(s.targetTSS || s.tss) || 0;
+  }
+  return t;
+}
+
+function projectCtl({ enduranceDailyETL = {}, trainingPlan = null, weekPlan = {}, nowMs = Date.now() } = {}) {
+  const rows = trainingPlan?.macrocycle || [];
+  if (!rows.length) return null;
+  const todayISO = new Date(nowMs).toISOString().slice(0, 10);
+  const eventDate = trainingPlan.eventDate && trainingPlan.eventDate >= todayISO ? trainingPlan.eventDate : null;
+  const lastRow = rows[rows.length - 1];
+  const endDate = eventDate || _addDaysISO(lastRow.week_start, 6);
+  if (endDate < todayISO) return null;
+
+  // Stand aan het eind van gisteren uit de echte reeks.
+  const k_atl = 1 - Math.exp(-1 / ATL_TAU);
+  const k_ctl = 1 - Math.exp(-1 / CTL_TAU);
+  let atl = 0, ctl = 0;
+  const first = Object.keys(enduranceDailyETL).sort()[0];
+  if (first && first < todayISO) {
+    for (let d = first; d < todayISO; d = _addDaysISO(d, 1)) {
+      const load = enduranceDailyETL[d] || 0;
+      atl += k_atl * (load - atl);
+      ctl += k_ctl * (load - ctl);
+    }
+  }
+  const r1 = v => Math.round(v * 10) / 10;
+  const start = { date: _addDaysISO(todayISO, -1), ctl: r1(ctl), atl: r1(atl), tsb: r1(ctl - atl) };
+
+  // Dagbelasting per dag vanaf vandaag tot en met endDate.
+  const rowByMonday = new Map(rows.map(r => [r.week_start, r]));
+  const loads = {}, source = {};
+  for (let mon = _mondayOfISO(todayISO); mon <= endDate; mon = _addDaysISO(mon, 7)) {
+    const days = [0, 1, 2, 3, 4, 5, 6].map(i => _addDaysISO(mon, i));
+    const left = days.filter(d => d >= todayISO && d <= endDate);
+    const done = days.filter(d => d <= todayISO).reduce((t, d) => t + (enduranceDailyETL[d] || 0), 0);
+    left.forEach(d => { loads[d] = d === todayISO ? (enduranceDailyETL[d] || 0) : 0; });
+    const planned = days.some(d => Array.isArray(weekPlan?.[d]) && weekPlan[d].length);
+    if (planned) {
+      left.forEach(d => { loads[d] += _plannedEnduranceTSS(weekPlan[d]); source[d] = 'plan'; });
+      continue;
+    }
+    const row = rowByMonday.get(mon);
+    if (!row) { left.forEach(d => { source[d] = 'none'; }); continue; }
+    const race = {};
+    for (const [d, c] of Object.entries(row.event_days || {})) {
+      if (left.includes(d) && c && c.blocked && typeof c.race_tss === 'number' && c.race_tss > 0) race[d] = c.race_tss;
+    }
+    const raceSum = Object.values(race).reduce((a, b) => a + b, 0);
+    const spreadDays = left.filter(d => !(d in race));
+    const rest = Math.max(0, row.endurance_tss_target - done - raceSum);
+    left.forEach(d => {
+      loads[d] += d in race ? race[d] : (spreadDays.length ? rest / spreadDays.length : 0);
+      source[d] = 'macro';
+    });
+  }
+
+  const daily = [];
+  let peak = { date: start.date, ctl: start.ctl };
+  for (let d = todayISO; d <= endDate; d = _addDaysISO(d, 1)) {
+    const load = loads[d] || 0;
+    atl += k_atl * (load - atl);
+    ctl += k_ctl * (load - ctl);
+    const p = { date: d, ctl: r1(ctl), atl: r1(atl), tsb: r1(ctl - atl), load: Math.round(load), source: source[d] || 'none' };
+    daily.push(p);
+    if (p.ctl > peak.ctl) peak = { date: d, ctl: p.ctl };
+  }
+
+  // Ochtend van de wedstrijd = eind van de dag ervoor.
+  let atEvent = null;
+  if (eventDate) {
+    const prev = _addDaysISO(eventDate, -1);
+    const p = prev < todayISO ? start : daily.find(x => x.date === prev);
+    const tsb = p.tsb;
+    atEvent = { date: eventDate, ctl: p.ctl, atl: p.atl, tsb,
+      tsbVerdict: tsb < RACE_DAY_TSB_BAND.min ? 'below' : tsb > RACE_DAY_TSB_BAND.max ? 'above' : 'in_band' };
+  }
+  const last = daily[daily.length - 1];
+  return {
+    asOf: todayISO,
+    endDate,
+    eventDate,
+    eventName: eventDate ? (trainingPlan.eventName || '') : '',
+    start,
+    end: { date: last.date, ctl: last.ctl, atl: last.atl, tsb: last.tsb },
+    atEvent,
+    peak,
+    deltaCtl: r1((atEvent ? atEvent.ctl : last.ctl) - start.ctl),
+    raceTsbBand: RACE_DAY_TSB_BAND,
+    planDays: daily.filter(p => p.source === 'plan').length,
+    cappedWeeks: rows.filter(r => r.week_start <= endDate && r.capped_by_hours).length,
+    daily,
+  };
+}
+
 // ────────────────────────────────────────────────────────────────────────────
 // WEEKLY ZONE BREAKDOWN
 // ────────────────────────────────────────────────────────────────────────────
@@ -3313,6 +3426,11 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
     sleepMetrics = computeSleepMetrics(sleepArr);
   }
 
+  const trainingPlan = computeTrainingPlan(data, {
+    metrics: enduranceMetrics, currentWeight, settings, nowMs,
+    runningCtl: computeLoadMetrics(runningDailyETL).ctl,
+  });
+
   const readiness = readinessScore(enduranceMetrics, strengthMetrics, recentNutrition, currentWeight, personalModel, settings, sleepMetrics);
   const adaptivePlan = adaptiveWeekAdjustments(weekPlan, readiness, overreaching, plateaus, currentZoneModel);
 
@@ -3329,10 +3447,8 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
     sleepMetrics,
     aerobicEfficiencyTrend: computeAerobicEfficiencyTrend(activities, settings),
     runningEfficiencyTrend: computeRunningEfficiencyTrend(activities, settings, nowMs),
-    trainingPlan: computeTrainingPlan(data, {
-      metrics: enduranceMetrics, currentWeight, settings, nowMs,
-      runningCtl: computeLoadMetrics(runningDailyETL).ctl,
-    })
+    trainingPlan,
+    ctlProjection: projectCtl({ enduranceDailyETL, trainingPlan, weekPlan, nowMs }),
   };
 }
 
@@ -5292,7 +5408,7 @@ module.exports = {
   computeETLForHevyWorkout,
   buildDailyETLSeries,
   computeLoadMetrics,
-  projectWeekEndTSB,
+  projectWeekEndTSB, projectCtl, RACE_DAY_TSB_BAND,
   computeStrengthMetrics,
   computeStrengthTrends,
   computeCalibrationFactor,

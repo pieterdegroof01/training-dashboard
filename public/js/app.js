@@ -5440,6 +5440,34 @@ async function vgRenderHead() {
     _vgK('--accent', term('ctl', 'Fitheid', _vgNl(Math.round(em.ctl))), Math.round(em.ctl), 'CTL'),
     em.atl != null ? _vgK('--chart-hr', term('atl', 'Vermoeidheid', _vgNl(Math.round(em.atl))), Math.round(em.atl), 'ATL') : '',
   ].join('');
+  vgRenderPrognosis(fs.ctlProjection, term);
+}
+
+// Prognosekaart (M5 stap 3): engine.projectCtl rekent, hier alleen tekst.
+// Met A-doel: fitheid en vorm op de ochtend van de wedstrijd tegen de canonband;
+// zonder A-doel: fitheid aan het eind van de macrocyclus.
+function vgRenderPrognosis(pr, term) {
+  const box = document.getElementById('vgWhy');
+  if (!pr || !pr.daily?.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  const dt = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const d = Math.round(pr.deltaCtl);
+  const diff = d === 0 ? 'gelijk aan nu' : (d > 0 ? d + ' hoger' : Math.abs(d) + ' lager') + ' dan nu';
+  let p, warn = '';
+  if (pr.atEvent) {
+    const ev = pr.atEvent, b = pr.raceTsbBand;
+    const name = pr.eventName ? ' (' + _plEsc(pr.eventName) + ')' : '';
+    p = 'Volg je het plan, dan staat je ' + term('ctl', 'fitheid', _vgNl(Math.round(ev.ctl))) + ' op ' + dt(ev.date) + name + ' rond ' +
+      Math.round(ev.ctl) + ', ' + diff + '. ' + cap1(term('tsb', 'vorm', _vgNl(Math.round(ev.tsb)))) + ' die ochtend ' + _vgSigned(Math.round(ev.tsb)) + ', ' +
+      (ev.tsbVerdict === 'in_band' ? 'binnen' : ev.tsbVerdict === 'below' ? 'onder' : 'boven') + ' de racedagband van +' + b.min + ' tot +' + b.max + '.';
+  } else {
+    p = 'Volg je het plan, dan staat je ' + term('ctl', 'fitheid', _vgNl(Math.round(pr.end.ctl))) + ' op ' + dt(pr.end.date) + ' rond ' + Math.round(pr.end.ctl) + ', ' + diff + '. Er staat geen A-doel, dus geen wedstrijdvorm.';
+  }
+  if (d < 0 && pr.atEvent) warn = '<p class="pl-note vg-prog-warn">Het weekdoel van de macrocyclus bouwt je fitheid niet op richting het doel.</p>';
+  box.innerHTML = '<div class="pf-label">Prognose volgens plan</div><p>' + p + '</p>' + warn +
+    '<small>Berekend door de engine met je weekschema en de geplande weekbelasting, niet door de AI' +
+    (pr.cappedWeeks ? '. ' + pr.cappedWeeks + (pr.cappedWeeks === 1 ? ' week is' : ' weken zijn') + ' begrensd op je urenbudget' : '') + '.</small>';
+  box.classList.remove('hidden');
+  function cap1(t) { return t.replace(/^(<[^>]*>)?([a-z])/, (m, tag, c) => (tag || '') + c.toUpperCase()); }
 }
 // Eén legenda-item: stip in de lijnkleur, label, waarde, eenheid.
 function _vgK(col, lbl, val, unit) {
@@ -5890,15 +5918,32 @@ function _vgChartPmc(svg, load) {
   const cut = _vgCut('pmc');
   const L = load.filter(p => p.t >= cut);
   if (L.length < 2) return _vgEmpty(svg, 'Nog geen belastingsdata.', 200);
+  // Prognose (engine.projectCtl) als stippellijn na de laatste echte dag.
+  const pr = S.fullState?.ctlProjection;
+  const lastT = L[L.length - 1].t;
+  const P = (pr?.daily || []).map(p => ({ ...p, t: _vgMs(p.date) })).filter(p => p.t > lastT);
   const narrow = svg.clientWidth < 520, H = narrow ? 200 : 280;
-  const xr = [L[0].t, L[L.length - 1].t];
-  const vals = L.flatMap(p => [p.ctl, p.atl]);
+  const xr = [L[0].t, P.length ? P[P.length - 1].t : lastT];
+  const vals = L.concat(P).flatMap(p => [p.ctl, p.atl]);
   const yr = _vgNice(0, Math.max(...vals), 3);
   const f = _vgFrame(svg, H, xr, yr);
   const C = L.map(p => [f.x(p.t), f.y(p.ctl)]), A = L.map(p => [f.x(p.t), f.y(p.atl)]);
   let s = f.s + _vgArea(C, f.top + f.ch, '--accent');
   s += '<path d="' + _vgPath(A) + '" fill="none" style="stroke:var(--chart-hr)" stroke-width="1.3" opacity=".75"/>';
   s += '<path d="' + _vgPath(C) + '" fill="none" style="stroke:var(--accent)" stroke-width="2.2"/>';
+  const PC = P.map(p => [f.x(p.t), f.y(p.ctl)]), PA = P.map(p => [f.x(p.t), f.y(p.atl)]);
+  if (P.length) {
+    const join = (arr, last) => [last].concat(arr);
+    s += '<path d="' + _vgPath(join(PA, A[A.length - 1])) + '" fill="none" style="stroke:var(--chart-hr)" stroke-width="1.2" stroke-dasharray="2 4" opacity=".55"/>';
+    s += '<path d="' + _vgPath(join(PC, C[C.length - 1])) + '" fill="none" style="stroke:var(--accent)" stroke-width="2" stroke-dasharray="4 4" opacity=".6"/>';
+    const tx = f.x(lastT).toFixed(1);
+    s += '<line x1="' + tx + '" x2="' + tx + '" y1="' + f.top + '" y2="' + (f.top + f.ch) + '" style="stroke:var(--divider)"/>';
+    if (pr.eventDate) {
+      const ex = f.x(_vgMs(pr.eventDate));
+      s += '<line x1="' + ex.toFixed(1) + '" x2="' + ex.toFixed(1) + '" y1="' + f.top + '" y2="' + (f.top + f.ch) + '" style="stroke:var(--accent)" stroke-dasharray="2 3" opacity=".7"/>' +
+        '<text x="' + (ex - 4).toFixed(1) + '" y="' + (f.top + 10) + '" text-anchor="end" style="fill:var(--accent)">' + _plEsc(pr.eventName || 'A-doel') + '</text>';
+    }
+  }
   const step = Math.max(1, Math.round(L.length / (narrow ? 40 : 80)));
   L.forEach((p, i) => {
     if (i % step && i !== L.length - 1) return;
@@ -5906,11 +5951,17 @@ function _vgChartPmc(svg, load) {
   });
   s += _vgEndDot(C[C.length - 1][0], C[C.length - 1][1], '--accent');
   s += _vgMonths(f, xr);
-  _vgFinish(svg, f, s, { points: L.map((p, i) => ({ x: C[i][0], title: _plDate(p.date, true), rows: [
+  const pts = L.map((p, i) => ({ x: C[i][0], title: _plDate(p.date, true), rows: [
     { label: 'Fitheid (CTL)', value: _vgNl(p.ctl, 1), color: '--accent', y: C[i][1] },
     { label: 'Vermoeidheid (ATL)', value: _vgNl(p.atl, 1), color: '--chart-hr', y: A[i][1] },
     { label: 'Vorm (TSB)', value: _vgNl(p.tsb, 1) },
-  ] })) });
+  ] }));
+  P.forEach((p, i) => pts.push({ x: PC[i][0], title: _plDate(p.date, true) + ' · prognose', rows: [
+    { label: 'Fitheid (CTL)', value: _vgNl(p.ctl, 1), color: '--accent', y: PC[i][1] },
+    { label: 'Vermoeidheid (ATL)', value: _vgNl(p.atl, 1), color: '--chart-hr', y: PA[i][1] },
+    { label: 'Vorm (TSB)', value: _vgNl(p.tsb, 1) },
+  ], note: p.source === 'plan' ? 'Uit je weekschema' : 'Uit het weekdoel van de macrocyclus' }));
+  _vgFinish(svg, f, s, { points: pts });
 }
 
 // ── Segment Lichaam ──
