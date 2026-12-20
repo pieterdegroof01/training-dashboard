@@ -33,7 +33,7 @@
 
 .bandLabel { color: var(--muted); }
 
-.bandTrack { height: 10px; border-radius: 5px; background: var(--surface2); overflow: hidden; }
+.bandTrack { height: 10px; border-radius: 5px; background: var(--glass-inset); overflow: hidden; }
 
 .bandFill {
   display: block;

@@ -3,7 +3,7 @@
   height: 24px;
   border-radius: 8px;
   overflow: hidden;
-  background: var(--bg-alt);
+  background: var(--glass-inset);
 }
 
 .barCompact { height: 12px; border-radius: 6px; }

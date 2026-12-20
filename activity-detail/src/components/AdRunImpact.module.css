@@ -5,7 +5,7 @@
 }
 
 .banner {
-  background: var(--surface2);
+  background: var(--glass-inset);
   border-radius: 12px;
   padding: 10px 14px;
   display: flex;
@@ -50,7 +50,7 @@
   font-size: 11px;
   line-height: 1.5;
   color: var(--muted);
-  background: var(--surface2);
+  background: var(--glass-inset);
   border-radius: 10px;
   padding: 8px 12px;
   font-style: italic;

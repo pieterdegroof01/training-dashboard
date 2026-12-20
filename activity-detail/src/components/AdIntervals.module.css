@@ -6,7 +6,7 @@
   gap: 4px;
   padding: 4px;
   border-radius: var(--radius-pill);
-  background: var(--bg-alt);
+  background: var(--glass-inset);
 }
 
 .tab {
@@ -50,8 +50,8 @@
 }
 
 .table tbody tr:last-child td { border-bottom: 0; }
-.table tbody tr:hover td { background: var(--bg-alt); }
-.sel td { background: var(--accent-soft, var(--bg-alt)); }
+.table tbody tr:hover td { background: var(--glass-inset); }
+.sel td { background: var(--accent-soft); }
 
 .num { width: 44px; }
 
@@ -60,7 +60,7 @@
   min-height: 32px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface);
+  background: transparent;
   color: var(--text);
   font: 600 var(--fs-small) var(--font-body);
   cursor: pointer;
