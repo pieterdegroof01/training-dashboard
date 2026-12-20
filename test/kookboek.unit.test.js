@@ -196,3 +196,56 @@ describe('syncMeals tegen pg-mem', () => {
     assert.match(calls[0].url, /\?van=2026-12-07&tot=2026-12-20$/);
   });
 });
+
+// Vaste dagproducten (Week > Elke dag in het kookboek).
+function daily(over = {}) {
+  return {
+    id: 'dagelijks:d1:2026-12-20', dailyId: 'd1', date: '2026-12-20', moment: 'slapen', peakformMeal: 'bedtime',
+    name: 'Magere kwark', product: KWARK, grams: 500, status: 'gepland',
+    nutrients: { kcal: 285, protein: 50, carbs: 19.5, fat: 1 }, ...over,
+  };
+}
+
+describe('dagproducten', () => {
+  beforeEach(() => kookboek._resetForTest());
+  const day = '/api/peakform/maaltijden?datum=2026-12-20';
+
+  test('product per 100 g maal jouw gram, op het gekozen moment', () => {
+    const { entry } = kookboek.toDailyEntry(daily());
+    assert.equal(entry.meal, 'bedtime');
+    assert.equal(entry.externalId, 'dagelijks:d1:2026-12-20');
+    assert.equal(entry.unit, 'g');
+    assert.equal(entry.quantity, 500);
+    assert.equal(entry.product.key, 'kookboek:off:8710400011600');
+    const n = foodEntryNutrients(entry);
+    assert.equal(n.kcal, 285);
+    assert.equal(n.protein, 50);
+  });
+  test('zonder logbaar product overgeslagen met naam', () => {
+    assert.deepEqual(kookboek.toDailyEntry(daily({ product: null })), { skip: 'geen_macros', title: 'Magere kwark' });
+  });
+  test('zelf gelogd met hetzelfde product: dagproduct valt weg, maaltijden niet', () => {
+    const d = kookboek.toDailyEntry(daily()).entry;
+    const m = kookboek.toFoodLogEntry(meal()).entry;
+    const manual = [{ date: '2026-12-20', productKey: 'kookboek:off:8710400011600' }];
+    assert.deepEqual(kookboek.dropLoggedDaily([d, m], manual), [m]);
+    assert.deepEqual(kookboek.dropLoggedDaily([d], [{ date: '2026-12-21', productKey: d.product.key }]), [d]);
+  });
+
+  test('sync: dagproduct erbij, en weg zodra je hem zelf logt', async () => {
+    await freshDb();
+    const body = { maaltijden: [], dagproducten: [daily({ status: 'gegeten' }), daily({ id: 'dagelijks:d2:2026-12-20', name: 'Melk', product: null })] };
+    let r = await kookboek.syncMeals(1, '2026-12-20', '2026-12-20', db, { env: ENV, fetchImpl: fakeFetch({ [day]: { body } }) });
+    assert.deepEqual(r.changes, { inserted: 1, updated: 0, removed: 0 });
+    assert.deepEqual(r.skipped, [{ date: '2026-12-20', meal: 'bedtime', title: 'Melk', kind: 'dagproduct' }]);
+    let rows = await db.getFoodLogEntries(1, { date: '2026-12-20' });
+    assert.equal(foodLogDayTotals(rows).gegeten.kcal, 285);
+
+    await db.insertFoodLogEntry(1, { date: '2026-12-20', meal: 'breakfast', status: 'gegeten', source: 'peakform',
+      product: kookboek.toPeakformProduct(KWARK), quantity: 250, unit: 'g' });
+    r = await kookboek.syncMeals(1, '2026-12-20', '2026-12-20', db, { env: ENV, force: true, fetchImpl: fakeFetch({ [day]: { body } }) });
+    assert.equal(r.changes.removed, 1);
+    rows = await db.getFoodLogEntries(1, { date: '2026-12-20' });
+    assert.deepEqual(rows.map(e => e.source), ['peakform']);
+  });
+});

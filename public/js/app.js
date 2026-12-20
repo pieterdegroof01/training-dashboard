@@ -2785,7 +2785,11 @@ function nuKbEmptyText() {
 function nuKbMealNote(meal, hasKb) {
   const kb = _nu.day?.kookboek || {};
   const miss = (kb.skipped || []).filter(x => x.meal === meal);
-  let note = miss.length ? miss.map(x => _plEsc(x.title)).join(', ') + ': recept zonder macro\'s in je kookboek, telt niet mee.' : '';
+  const missRec = miss.filter(x => x.kind !== 'dagproduct'), missDaily = miss.filter(x => x.kind === 'dagproduct');
+  let note = [
+    missRec.length ? missRec.map(x => _plEsc(x.title)).join(', ') + ': recept zonder macro\'s in je kookboek, telt niet mee.' : '',
+    missDaily.length ? missDaily.map(x => _plEsc(x.title)).join(', ') + ': dagproduct zonder volledige voedingswaarde in je kookboek, telt niet mee.' : '',
+  ].filter(Boolean).join(' ');
   if (hasKb && (kb.status === 'onbereikbaar' || kb.status === 'fout')) note = 'Kookboek nu niet bereikbaar: laatst opgehaalde stand.' + (note ? ' ' + note : '');
   if (hasKb && kb.status === 'sleutel_ongeldig') note = 'Kookboeksleutel ongeldig: laatst opgehaalde stand.' + (note ? ' ' + note : '');
   return note ? '<p class="pl-note nu-kb-note">' + note + '</p>' : '';

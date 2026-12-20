@@ -128,6 +128,39 @@ function toFoodLogEntry(m) {
   };
 }
 
+// Vast dagproduct uit het kookboek (Week > Elke dag: kwark, melk) -> gewenste
+// voedingsregel: het product per 100 g maal jouw deel in gram, op het moment
+// dat je er in het kookboek bij kiest. Status zoals het kookboek hem geeft
+// (een voorbije dag is gegeten). Zonder logbaar product geen regel.
+function toDailyEntry(d) {
+  if (!d || !d.id || !d.date || !MEAL_KEYS.includes(d.peakformMeal)) return { skip: 'ongeldig' };
+  const title = d.name || (d.product && d.product.name) || 'Dagproduct';
+  const product = toPeakformProduct(d.product);
+  const grams = num(d.grams);
+  if (!product || !(grams > 0)) return { skip: 'geen_macros', title };
+  return {
+    entry: {
+      date: d.date,
+      meal: d.peakformMeal,
+      status: d.status === 'gegeten' ? 'gegeten' : 'gepland',
+      source: 'kookboek',
+      externalId: String(d.id),
+      product,
+      quantity: Math.round(grams * 100) / 100,
+      unit: 'g',
+    },
+  };
+}
+
+const DAILY_PREFIX = 'dagelijks:';
+
+// Een dagproduct dat je die dag zelf al met hetzelfde kookboekproduct hebt
+// gelogd, telt niet dubbel: dan wint je eigen regel. manual = [{ date, productKey }].
+function dropLoggedDaily(desired, manual) {
+  const own = new Set((manual || []).map(m => m.date + '|' + m.productKey));
+  return desired.filter(d => !String(d.externalId).startsWith(DAILY_PREFIX) || !own.has(d.date + '|' + d.product.key));
+}
+
 const r2 = v => Math.round(Number(v) * 100) / 100;
 function sameEntry(a, b) {
   const pa = a.product, pb = b.product;
@@ -139,8 +172,10 @@ function sameEntry(a, b) {
 
 // Verschil tussen de kopie in food_log (bestaande kookboekregels in de
 // periode) en het antwoord van het kookboek. Een id die uit het antwoord
-// verdwijnt, is uit de planning gehaald: die regel gaat weg.
-function planSync(existing, desired) {
+// verdwijnt, is uit de planning gehaald: die regel gaat weg. Een dagproduct
+// dat je zelf al gelogd hebt (manual), valt eerst weg.
+function planSync(existing, desired, manual) {
+  desired = dropLoggedDaily(desired, manual);
   const byId = new Map(existing.map(e => [e.externalId, e]));
   const seen = new Set();
   const insert = [], update = [];
@@ -183,6 +218,11 @@ async function syncMeals(userId, van, tot, store, opts = {}) {
         if (r.entry) desired.push(r.entry);
         else if (r.skip === 'geen_macros') skipped.push({ date: m.date, meal: m.peakformMeal, title: r.title });
       }
+      for (const d of (body && body.dagproducten) || []) {
+        const r = toDailyEntry(d);
+        if (r.entry) desired.push(r.entry);
+        else if (r.skip === 'geen_macros') skipped.push({ date: d.date, meal: d.peakformMeal, title: r.title, kind: 'dagproduct' });
+      }
       // Na elkaar per gebruiker: Voeding vraagt dag en overzicht tegelijk op,
       // en twee overlappende syncs zouden anders dezelfde regel invoegen.
       const run = (_locks.get(userId) || Promise.resolve()).then(() => store.applyKookboekSync(userId, van, tot, desired, planSync));
@@ -205,5 +245,5 @@ function _resetForTest() { _recent.clear(); _locks.clear(); }
 
 module.exports = {
   config, getJson, KookboekError, toPeakformProduct, searchProducts, productByBarcode,
-  toFoodLogEntry, planSync, syncMeals, addDays, BARCODE_RE, _resetForTest,
+  toFoodLogEntry, toDailyEntry, dropLoggedDaily, planSync, syncMeals, addDays, BARCODE_RE, _resetForTest,
 };

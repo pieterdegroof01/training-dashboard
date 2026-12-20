@@ -952,7 +952,14 @@ async function applyKookboekSync(userId, van, tot, desired, plan) {
       WHERE user_id = $1 AND source = 'kookboek' AND date BETWEEN $2 AND $3`,
     [userId, van, tot]
   );
-  const { insert, update, remove } = plan(rows.map(mapFoodLogRow), desired);
+  // Eigen regels met een kookboekproduct: een dagproduct dat je zelf logde, telt niet dubbel.
+  const own = await query(
+    `SELECT date::text AS date, product_key FROM food_log
+      WHERE user_id = $1 AND source = 'peakform' AND product_key LIKE 'kookboek:%' AND date BETWEEN $2 AND $3`,
+    [userId, van, tot]
+  );
+  const manual = own.rows.map(r => ({ date: r.date, productKey: r.product_key }));
+  const { insert, update, remove } = plan(rows.map(mapFoodLogRow), desired, manual);
   const changes = { inserted: insert.length, updated: update.length, removed: remove.length };
   if (!insert.length && !update.length && !remove.length) return changes;
   const client = await pool.connect();
