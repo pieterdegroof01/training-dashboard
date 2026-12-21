@@ -2448,8 +2448,6 @@ async function buildActivityContext(stravaId, userId, activities, settings) {
   const { enduranceDailyETL } = engine.buildDailyETLSeries(activities, hevyWorkouts, settings);
   const history = engine.computeLoadMetrics(enduranceDailyETL).history || {};
   const day = act.start_date.split('T')[0];
-  const dayBefore = new Date(new Date(day + 'T12:00:00Z').getTime() - 864e5).toISOString().split('T')[0];
-  const tsbPre = history[dayBefore]?.tsb ?? null;
 
   let sessionOrder = null;
   const sameDay = (hevyWorkouts || []).filter(w => w?.start_time?.split('T')[0] === day);
@@ -2465,7 +2463,7 @@ async function buildActivityContext(stravaId, userId, activities, settings) {
     hoursSinceStrength: strength?.hoursSinceStrength ?? null,
     lastStrengthWasLegs: strength?.lastStrengthWasLegs ?? null,
     lastStrengthTitle: strength?.lastStrengthTitle ?? null,
-    tsbPre,
+    ...engine.preActivityForm(history, act.start_date),
     sessionOrder,
     weekSoFar: engine.weekLoadSoFar(enduranceDailyETL, act.start_date, activities),
   };
@@ -3408,7 +3406,8 @@ function buildCoachContext(ctx, note, prevReport) {
   const targetLoss = nutritionPhase.isCut(phase) ? (settings.targetWeightLossPerWeek || 0.7) : null;
   const review = engine.weekReview(activities, hevyWorkouts, weekPlan, weight || {}, settings, today,
     { dailyETL: state.enduranceDailyETL, targetLossPerWeek: targetLoss });
-  const tsbWord = em.tsb == null ? 'onbekend' : em.tsb < opt.min ? 'onder je optimum' : em.tsb > opt.max ? 'boven je optimum' : 'binnen je optimum';
+  const form = engine.judgedTsb(em); // null bij te weinig historie
+  const tsbWord = form == null ? 'onbekend' : form < opt.min ? 'onder je optimum' : form > opt.max ? 'boven je optimum' : 'binnen je optimum';
   return {
     vandaag: today,
     vorigRapport: prevReport,
@@ -3644,7 +3643,7 @@ BEREKEND DOOR DE ENGINE
 - Readiness ${readinessCore ? JSON.stringify(readinessCore) : 'onbekend'} (onderdelen als score/max; totaal is hun som)
 - Periodisering (engine trainingPlan; duur_tss_tot_nu = duur-TSS ma t/m vandaag): ${periodization ? JSON.stringify(periodization) : 'geen actief trainingsplan'}. Herstelweek = minder belasting, geen extra sessies voorstellen om het weekdoel te halen.
 - Duur: ATL ${em.atl ?? '–'} · CTL ${em.ctl ?? '–'} · TSB ${em.tsb ?? '–'} (persoonlijk optimum ${opt.min} tot ${opt.max}) · ACWR ${em.acwr ?? '–'} (${coachReport.acwrStatus(em.acwr, settings.alerts) || 'onbekend'}) · monotony ${em.monotony ?? '–'} · ETL 7 dagen ${em.weeklyLoad ?? '–'}
-- Overreaching: ${state.overreaching?.level || 'none'}${state.overreaching?.flags?.length ? ' (' + state.overreaching.flags.join('; ') + ')' : ''}
+${em.reliability && em.reliability !== 'ok' ? `- Let op: korte trainingshistorie (${em.historyDays} dagen). ATL, CTL en TSB beginnen op 0, dus een lage TSB is hier geen teken van vermoeidheid. Vorm voor een oordeel: ${engine.judgedTsb(em) ?? 'nog niet te beoordelen (vanaf 28 dagen)'}\n` : ''}- Overreaching: ${state.overreaching?.level || 'none'}${state.overreaching?.flags?.length ? ' (' + state.overreaching.flags.join('; ') + ')' : ''}
 - Plateaus: ${(state.plateaus || []).length ? state.plateaus.map(p => p.domain + (p.exercise ? ' ' + p.exercise : '') + ': ' + p.detail).join('; ') : 'geen'}
 - Verdeling 8 weken: ${dist ? `${dist.lowPct}% laag / ${dist.midPct}% midden / ${dist.highPct}% hoog (${dist.model})` : 'onvoldoende data'}
 - Rolling FTP: ${state.ftpInfo ? state.ftpInfo.ftp + ' W' : 'onbekend'}
@@ -5098,6 +5097,8 @@ async function buildVandaagCoachContext(user, { acts, hevyWkts, weekPlan, settin
   }
 
   const tAdj = ((fullState?.adaptivePlan || {})[todayStr] || [])[0];
+  const reliability = fullState?.enduranceMetrics?.reliability;
+  const shortHistory = !!reliability && reliability !== 'ok';
   return {
     sessie: target ? {
       wanneer: nlWhen(target.offset, target.date),
@@ -5109,8 +5110,9 @@ async function buildVandaagCoachContext(user, { acts, hevyWkts, weekPlan, settin
     vorigeKeer: target ? (vorigeKeer || { opmerking: 'deze sessiesoort stond de afgelopen acht weken niet beoordeeld op het plan' }) : null,
     plaatsing: {
       fase: fullState?.trainingPlan?.phase || null,
-      TSBeindeWeek: placement.tsbWeekEnd,
-      TSBeindeWeekZonderRitVandaag: placement.tsbWeekEndWithoutToday,
+      // Tijdens de opstart van de PMC lijkt elke belasting vermoeidheid; dan alleen het effect van vandaag.
+      TSBeindeWeek: shortHistory ? null : placement.tsbWeekEnd,
+      TSBeindeWeekZonderRitVandaag: shortHistory ? null : placement.tsbWeekEndWithoutToday,
       effectRitVandaagOpTSBeindeWeek: placement.todayEffect,
       beendag: placement.legs ? {
         wanneer: nlWhen(placement.legs.dayOffset, placement.legs.date), belasting: LOAD_CLASS_WORDS[placement.legs.loadClass] || placement.legs.loadClass,

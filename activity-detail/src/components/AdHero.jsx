@@ -15,7 +15,7 @@ export function verdictParts({ planned, sessionType, context, kind }) {
   else if (planned) heavy = `Gepland: ${planned.title}.`
   else heavy = `${sessionType || noun} zonder plan.`
   heavy = heavy.charAt(0).toUpperCase() + heavy.slice(1)
-  const tsbPre = context?.tsbPre
+  const tsbPre = context?.tsbPreJudge // oordeel; null bij te weinig historie
   const light = tsbPre != null && tsbPre <= -10 ? 'Vermoeid gestart.' : null
   return { heavy, light }
 }

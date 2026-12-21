@@ -13,7 +13,7 @@ function fmtTsb(v) {
 
 export function AdContext({ context, kind = 'ride' }) {
   if (!context) return null
-  const { hoursSinceStrength, lastStrengthWasLegs, lastStrengthTitle, tsbPre, sessionOrder, weekSoFar } = context
+  const { hoursSinceStrength, lastStrengthWasLegs, lastStrengthTitle, tsbPre, tsbPreJudge, sessionOrder, weekSoFar } = context
 
   const hasStrength = hoursSinceStrength != null
   const legStatus = !hasStrength || !lastStrengthWasLegs ? 'ok'
@@ -25,7 +25,7 @@ export function AdContext({ context, kind = 'ride' }) {
     rows.push({
       label: 'Vorm (TSB) vóór de activiteit',
       value: fmtTsb(tsbPre),
-      tone: tsbPre <= -10 ? 'warn' : 'neutral',
+      tone: tsbPreJudge != null && tsbPreJudge <= -10 ? 'warn' : 'neutral',
       note: 'Fiets- en loopbelasting, los van kracht (fysiologisch niet optelbaar).',
     })
   }

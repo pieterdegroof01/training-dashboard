@@ -776,6 +776,15 @@ function judgedTsb(point) {
   return point && point.tsbJudge !== undefined ? point.tsbJudge : point?.tsb;
 }
 
+// Vorm aan het eind van de dag vóór een activiteit: tsbPre is het getal,
+// tsbPreJudge de waarde voor een oordeel (null = te weinig historie).
+function preActivityForm(history, startDate) {
+  const day = String(startDate).split('T')[0];
+  const dayBefore = new Date(new Date(day + 'T12:00:00Z').getTime() - 864e5).toISOString().split('T')[0];
+  const point = history?.[dayBefore];
+  return { tsbPre: point?.tsb ?? null, tsbPreJudge: judgedTsb(point) ?? null };
+}
+
 // historyStartISO: eerste dag waarvan de belasting bekend is; standaard de
 // eerste dag in de reeks. Voor een deelreeks (alleen lopen) is dat de start van
 // de hele historie: nul loopbelasting daarvoor is dan bekend, niet onbekend.
@@ -5962,7 +5971,7 @@ module.exports = {
   computeWorkoutStrengthSummary,
   gradeAdjustFactor, computeNGP,
   computeRunningLoad, computeRunningEF, computeRunningDecoupling,
-  computeRunHrZones, computeEccentricLoad, knownFtpForDate, judgedTsb,
+  computeRunHrZones, computeEccentricLoad, knownFtpForDate, judgedTsb, preActivityForm,
   LOAD_MIN_HISTORY_DAYS, LOAD_STARTUP_DAYS,
   RUN_ZONE_BOUNDS, RUN_ZONE_IF, RUN_ZONE_NAMES,
   runZoneFromSpeedRatio, computeRunPaceZones, runZoneFromActivity,

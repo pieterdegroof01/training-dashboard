@@ -41,7 +41,7 @@ export const demoApi = {
   },
   sessionClassification: { sessionType: 'Tempo', boutCount: 2 },
   activityMmpCurve: mmpAct, bestMmpCurve: mmpBest,
-  context: { hoursSinceStrength: 20, lastStrengthWasLegs: true, lastStrengthTitle: 'Legs', tsbPre: -8.4, sessionOrder: null, weekSoFar: { from: '2026-06-15', to: '2026-06-20', etl: 312, sessions: 4 } },
+  context: { hoursSinceStrength: 20, lastStrengthWasLegs: true, lastStrengthTitle: 'Legs', tsbPre: -8.4, tsbPreJudge: -8.4, sessionOrder: null, weekSoFar: { from: '2026-06-15', to: '2026-06-20', etl: 312, sessions: 4 } },
 }
 
 // Rit zonder vermogensmeter (geschat vermogen, hrTSS/fallback), geplande sweet spot
@@ -68,5 +68,5 @@ export const demoNoPowerApi = {
   },
   sessionClassification: { sessionType: 'steady endurance', boutCount: 0 },
   activityMmpCurve: null, bestMmpCurve: null,
-  context: { hoursSinceStrength: 41, lastStrengthWasLegs: false, lastStrengthTitle: 'Push', tsbPre: -16.8, sessionOrder: null, weekSoFar: { from: '2026-12-08', to: '2026-12-12', etl: 405, sessions: 3 } },
+  context: { hoursSinceStrength: 41, lastStrengthWasLegs: false, lastStrengthTitle: 'Push', tsbPre: -16.8, tsbPreJudge: -16.8, sessionOrder: null, weekSoFar: { from: '2026-12-08', to: '2026-12-12', etl: 405, sessions: 3 } },
 }

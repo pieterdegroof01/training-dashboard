@@ -105,3 +105,29 @@ describe('zelfde cijfers op elke pagina', () => {
     assert.equal(z.z5Min, 1, JSON.stringify(z));
   });
 });
+
+describe('vorm vóór een activiteit', () => {
+  const { preActivityForm } = engine;
+  test('nieuwe gebruiker: wel het getal, geen oordeel "vermoeid gestart"', () => {
+    const m = metrics(20, 80); // 1 t/m 20 januari
+    const f = preActivityForm(m.history, '2026-01-20T08:00:00Z');
+    assert.ok(f.tsbPre <= -10, `ruwe TSB ${f.tsbPre}`);
+    assert.equal(f.tsbPreJudge, null);
+  });
+  test('opstart: gelijke belasting is geen vermoeidheid', () => {
+    const f = preActivityForm(metrics(40, 80).history, '2026-02-09T08:00:00Z');
+    assert.ok(f.tsbPre <= -10 && Math.abs(f.tsbPreJudge) < 1, JSON.stringify(f));
+  });
+  test('lange historie: oordeel en getal zijn gelijk; onbekende dag geeft null', () => {
+    const e = impulseDailyETL('2026-01-01', LOAD_STARTUP_DAYS + 30, LOAD_STARTUP_DAYS + 20, 50, 300);
+    const f = preActivityForm(computeLoadMetrics(e, last(e)).history, last(e));
+    assert.equal(f.tsbPreJudge, f.tsbPre);
+    assert.deepEqual(preActivityForm({}, '2026-01-01'), { tsbPre: null, tsbPreJudge: null });
+  });
+  test('coach stelt geen startvraag over lage vorm bij korte historie', () => {
+    const { buildStarters } = require('../coachChat');
+    const vraag = em => buildStarters({ state: { enduranceMetrics: em, personalModel: { optimalTSB: { min: -10, max: 5 } } } }).includes('Waarom is mijn vorm zo laag?');
+    assert.equal(vraag({ tsb: -20, tsbJudge: null }), false);
+    assert.equal(vraag({ tsb: -20 }), true);
+  });
+});

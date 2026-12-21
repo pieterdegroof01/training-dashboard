@@ -15,6 +15,7 @@ const { addDaysISO } = require('./planOverview');
 const aiBlock = require('./aiBlock');
 const coachData = require('./coachData');
 const { sessionCompliance } = require('./public/js/compliance.js');
+const { judgedTsb } = require('./engine');
 
 const ACTIONS = ['verplaatsen', 'inkorten', 'intensiteit_verlagen', 'schrappen', 'beschikbaarheid',
   'vaste_sessie_overslaan', 'vaste_sessie_wijzigen', 'omgeving'];
@@ -251,7 +252,7 @@ function buildStarters({ state, adjustments, activity, acwrStatus } = {}) {
   const out = [];
   if (activity) out.push(activity.noun === 'krachtsessie' ? 'Wat zegt deze sessie over mijn herstel?' : 'Wat valt je op aan deze ' + activity.noun + '?');
   const or = state?.overreaching?.level;
-  const tsb = Number(state?.enduranceMetrics?.tsb);
+  const tsb = judgedTsb(state?.enduranceMetrics) ?? NaN; // geen vraag over lage vorm bij te weinig historie
   const opt = state?.personalModel?.optimalTSB;
   if (or && or !== 'none') out.push('Moet ik deze week gas terugnemen?');
   else if (Number.isFinite(tsb) && opt && tsb < opt.min) out.push('Waarom is mijn vorm zo laag?');
