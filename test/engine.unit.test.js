@@ -498,6 +498,7 @@ describe('runMinutesInWeek', () => {
 describe('strengthContextForActivity', () => {
   const { strengthContextForActivity } = engine;
   const ride = '2026-12-12T08:00:00Z';
+  const squats = n => [{ title: 'Squat (Barbell)', sets: Array.from({ length: n }, () => ({ type: 'normal', reps: 6, weight_kg: 100, rpe: 9 })) }];
   test('geen workouts geeft null', () => {
     assert.strictEqual(strengthContextForActivity([], ride), null);
     assert.strictEqual(strengthContextForActivity(null, ride), null);
@@ -508,11 +509,18 @@ describe('strengthContextForActivity', () => {
   test('Legs 20 uur ervoor', () => {
     const r = strengthContextForActivity([
       { start_time: '2026-12-10T08:00:00Z', title: 'Push' },
-      { start_time: '2026-12-11T12:00:00Z', title: 'Legs' },
+      { start_time: '2026-12-11T12:00:00Z', title: 'Legs', exercises: squats(8) },
     ], ride);
     assert.strictEqual(r.hoursSinceStrength, 20);
     assert.strictEqual(r.lastStrengthWasLegs, true);
     assert.strictEqual(r.lastStrengthTitle, 'Legs');
+  });
+  test('benen volgen de oefeningen (C5m), niet de titel', () => {
+    const at = start_time => ({ start_time });
+    const full = strengthContextForActivity([{ ...at('2026-12-11T12:00:00Z'), title: 'Full body', exercises: squats(8) }], ride);
+    assert.strictEqual(full.lastStrengthWasLegs, true);
+    const naam = strengthContextForActivity([{ ...at('2026-12-11T12:00:00Z'), title: 'Legendary push', exercises: [] }], ride);
+    assert.strictEqual(naam.lastStrengthWasLegs, false);
   });
   test('ouder dan 7 dagen geeft null', () => {
     assert.strictEqual(strengthContextForActivity([{ start_time: '2026-12-01T08:00:00Z', title: 'Pull' }], ride), null);
@@ -556,5 +564,12 @@ describe('detectPlateau: relatieve krachtdrempel (M5)', () => {
   test('2,5 kg op een zware squat is binnen de meetruis, dus plateau', () => {
     const r = detectPlateau({ liftTrends: [lift('Squat', [120, 121, 122.5])] }, true);
     assert.strictEqual(r.filter(p => p.domain === 'strength').length, 1);
+  });
+  test('een oefening die maanden geleden stopte is geen plateau meer', () => {
+    const t = { liftTrends: [lift('Squat', [120, 121, 122.5])] }; // jan t/m mrt
+    assert.strictEqual(detectPlateau(t, true, '2026-04-10').length, 1);
+    assert.strictEqual(detectPlateau(t, true, '2026-09-10').length, 0);
+    const gaten = { liftTrends: [{ exercise: 'Squat', months: ['2025-03', '2025-10', '2026-04'].map(month => ({ month, e1rm: 120 })) }] };
+    assert.strictEqual(detectPlateau(gaten, true, '2026-04-10').length, 0);
   });
 });

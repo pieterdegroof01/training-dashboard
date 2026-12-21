@@ -149,9 +149,13 @@ function rollingFtp(activities, settings, asOfDate = null, windowDays = 60) {
   return { ftp: Math.round(best.np * 0.95), basedOn: top3, best, uncertainCount, method: 'best measured 20min (mmp[1199]) × 0.95, ride-NP fallback' };
 }
 
+// Gemeten of ingestelde FTP op een datum; null als geen van beide er is.
+function knownFtpForDate(activities, settings, date, windowDays = 60) {
+  return rollingFtp(activities, settings, date, windowDays)?.ftp || settings?.ftp || null;
+}
+
 function ftpForDate(activities, settings, date, windowDays = 60) {
-  const r = rollingFtp(activities, settings, date, windowDays);
-  return r?.ftp || settings?.ftp || DEFAULT_FTP;
+  return knownFtpForDate(activities, settings, date, windowDays) || DEFAULT_FTP;
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -177,7 +181,7 @@ function activityZoneClassification(activity, ftp, hrMax, settings) {
     if (rz) return rz;
   }
 
-  if (activity.average_watts && !inUnreliable && !isRun) {
+  if (activity.average_watts && ftp > 0 && !inUnreliable && !isRun) {
     const np = activity.weighted_average_watts || activity.average_watts;
     const IF = np / ftp;
     if (IF < z1) return { zone: 'Z1', method: 'power', IF: +IF.toFixed(2) };
@@ -732,7 +736,36 @@ function computeWorkoutStrengthSummary(workout) {
 // ────────────────────────────────────────────────────────────────────────────
 // ATL / CTL / TSB / ACWR / MONOTONY / STRAIN
 // ────────────────────────────────────────────────────────────────────────────
-function computeLoadMetrics(dailyETL, asOfDate = null) {
+// Korte historie. ATL en CTL starten op 0, dus bij een nieuwe gebruiker loopt
+// de CTL (tau 42) weken achter op de ATL (tau 7) en lijkt elke belasting een
+// spike: bij een volkomen gelijke dagbelasting is ATL/CTL op dag 14 nog 3,05
+// en op dag 28 nog 2,02. Canon "Readiness Score" gebruikt ACWR als
+// trendindicator, en een ratio zonder chronische basis is geen trend.
+// 1. Minder dan LOAD_MIN_HISTORY_DAYS: geen ACWR en geen oordeel op TSB.
+//    Gabbett (2016) rekent chronische belasting over 3 tot 6 weken; vier weken
+//    is de gangbare keuze daarbinnen.
+// 2. Daarna, tot LOAD_STARTUP_DAYS (5 x tau 42, dan is de startfout < 1%):
+//    deel ATL en CTL door 1 - e^(-n/tau), het deel van de EWMA dat al data
+//    gezien heeft. Een gelijke belasting geeft dan 1,0.
+// 3. Langer: ongewijzigd.
+// atl, ctl, tsb en history.tsb blijven de gewone PMC-waarden; tsbJudge is de
+// TSB waarop oordelen (overreaching, readiness, lichter format) rusten.
+const LOAD_MIN_HISTORY_DAYS = 28;
+const LOAD_STARTUP_DAYS     = 5 * CTL_TAU;
+
+function _startupCorrected(atl, ctl, n) {
+  return { atl: atl / (1 - Math.exp(-n / ATL_TAU)), ctl: ctl / (1 - Math.exp(-n / CTL_TAU)) };
+}
+// TSB voor een oordeel; null = te weinig historie. Punten zonder tsbJudge
+// (lange historie) gebruiken de gewone TSB.
+function judgedTsb(point) {
+  return point && point.tsbJudge !== undefined ? point.tsbJudge : point?.tsb;
+}
+
+// historyStartISO: eerste dag waarvan de belasting bekend is; standaard de
+// eerste dag in de reeks. Voor een deelreeks (alleen lopen) is dat de start van
+// de hele historie: nul loopbelasting daarvoor is dan bekend, niet onbekend.
+function computeLoadMetrics(dailyETL, asOfDate = null, { historyStartISO = null } = {}) {
   const dates = Object.keys(dailyETL).sort();
   if (!dates.length) return { atl: 0, ctl: 0, tsb: 0, acwr: 0, monotony: 0, strain: 0, history: {} };
 
@@ -745,8 +778,11 @@ function computeLoadMetrics(dailyETL, asOfDate = null) {
 
   let atl = 0, ctl = 0;
   const history = {};
+  const known0 = historyStartISO && historyStartISO < dates[0] ? _daysBetweenISO(historyStartISO, dates[0]) : 0;
+  let n = known0; // dagen historie tot en met deze dag
 
   for (const day of allDays) {
+    n++;
     const load = dailyETL[day] || 0;
     atl = atl + k_atl * (load - atl);
     ctl = ctl + k_ctl * (load - ctl);
@@ -756,9 +792,16 @@ function computeLoadMetrics(dailyETL, asOfDate = null) {
       tsb: Math.round((ctl - atl) * 10) / 10,
       load: Math.round(load * 10) / 10
     };
+    if (n < LOAD_MIN_HISTORY_DAYS) history[day].tsbJudge = null;
+    else if (n < LOAD_STARTUP_DAYS) {
+      const c = _startupCorrected(atl, ctl, n);
+      history[day].tsbJudge = Math.round((c.ctl - c.atl) * 10) / 10;
+    }
   }
 
-  const acwr = ctl > 0 ? +(atl / ctl).toFixed(2) : 0;
+  const reliability = n < LOAD_MIN_HISTORY_DAYS ? 'insufficient' : n < LOAD_STARTUP_DAYS ? 'startup' : 'ok';
+  const ratio = reliability === 'startup' ? _startupCorrected(atl, ctl, n) : { atl, ctl };
+  const acwr = reliability === 'insufficient' ? null : ctl > 0 ? +(ratio.atl / ratio.ctl).toFixed(2) : 0;
   const last7Days = allDays.slice(-7);
   const last7Loads = last7Days.map(d => dailyETL[d] || 0);
   const meanLoad = last7Loads.reduce((a, b) => a + b, 0) / 7;
@@ -774,6 +817,8 @@ function computeLoadMetrics(dailyETL, asOfDate = null) {
     tsb: Math.round((ctl - atl) * 10) / 10,
     acwr, monotony, strain,
     weeklyLoad: Math.round(totalLoad7),
+    historyDays: n, reliability,
+    ...(reliability === 'ok' ? {} : { tsbJudge: history[allDays[allDays.length - 1]].tsbJudge }),
     history
   };
 }
@@ -909,18 +954,24 @@ function projectCtl({ enduranceDailyETL = {}, trainingPlan = null, weekPlan = {}
 // ────────────────────────────────────────────────────────────────────────────
 // WEEKLY ZONE BREAKDOWN
 // ────────────────────────────────────────────────────────────────────────────
-function weeklyZoneBreakdown(activities, settings) {
+// fromISO begrenst alleen welke activiteiten geteld worden. De FTP op de
+// ritdatum kijkt 60 dagen terug en heeft daarvoor de volledige lijst nodig;
+// knip activities dus niet zelf af vóór de aanroep.
+function weeklyZoneBreakdown(activities, settings, { fromISO = null } = {}) {
   const weeks = {};
+  const ftpMemo = {};
   activities.forEach(a => {
     if (!['Ride','VirtualRide','Run','TrailRun'].includes(a.type)) return;
     const date = a.start_date?.split('T')[0] || '';
-    if (!date) return;
+    if (!date || (fromISO && date < fromISO)) return;
     const d = new Date(date);
     const dow = (d.getDay() + 6) % 7;
     const mon = new Date(d); mon.setDate(d.getDate() - dow);
     const wk = mon.toISOString().split('T')[0];
     a._unreliablePower = isUnreliablePower(date, settings);
-    const ftp = ftpForDate(activities, settings, date);
+    // Zonder bekende FTP (null) telt vermogen niet mee en beslist de hartslag.
+    if (ftpMemo[date] === undefined) ftpMemo[date] = knownFtpForDate(activities, settings, date);
+    const ftp = ftpMemo[date];
     const hrMax = settings?.hrMax || DEFAULT_HR_MAX;
     const z = activityZoneClassification(a, ftp, hrMax, settings);
     const cat = zoneToCategory(z.zone);
@@ -1035,23 +1086,35 @@ function performanceTrends(activities, hevyWorkouts, settings) {
 // een zware squat niet. Canon: "e1RM en krachtprogressie".
 const STRENGTH_PLATEAU_REL = 0.042;
 
-function detectPlateau(performanceTrend, hasIncreasingLoad) {
+// Een plateau vraagt drie maanden met data die samen hooguit vier
+// kalendermaanden beslaan en waarvan de laatste deze of vorige maand is.
+// Anders meldt een oefening of sport die lang geleden stopte zich voorgoed.
+function _recentMonths(months, asOfISO) {
+  const last3 = (months || []).slice(-3);
+  if (last3.length < 3) return null;
+  if (!asOfISO) return last3;
+  const idx = m => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
+  const last = idx(last3[2].month);
+  return idx(asOfISO) - last <= 1 && last - idx(last3[0].month) <= 3 ? last3 : null;
+}
+
+function detectPlateau(performanceTrend, hasIncreasingLoad, asOfISO = null) {
   const plateaus = [];
-  if (performanceTrend.cyclingMonthly?.length >= 3) {
-    const last3 = performanceTrend.cyclingMonthly.slice(-3);
-    const tops = last3.map(m => m.topNP);
+  const cycling3 = _recentMonths(performanceTrend.cyclingMonthly, asOfISO);
+  const running3 = _recentMonths(performanceTrend.runMonthly, asOfISO);
+  if (cycling3) {
+    const tops = cycling3.map(m => m.topNP);
     if (Math.abs(tops[tops.length - 1] - tops[0]) < 5 && hasIncreasingLoad)
       plateaus.push({ domain: 'cycling', detail: `Top NP stagneert rond ${tops[0]}W over 3+ maanden ondanks gelijkblijvende of stijgende load.` });
   }
-  if (performanceTrend.runMonthly?.length >= 3) {
-    const last3 = performanceTrend.runMonthly.slice(-3);
-    const paces = last3.map(m => m.topPaceMinPerKm);
+  if (running3) {
+    const paces = running3.map(m => m.topPaceMinPerKm);
     if (Math.abs(paces[0] - paces[paces.length - 1]) < 0.05 && hasIncreasingLoad)
       plateaus.push({ domain: 'running', detail: `Top pace stagneert rond ${paces[0]} min/km over 3+ maanden.` });
   }
   performanceTrend.liftTrends?.forEach(lift => {
-    if (lift.months.length < 3) return;
-    const last3 = lift.months.slice(-3);
+    const last3 = _recentMonths(lift.months, asOfISO);
+    if (!last3) return;
     if (last3[0].e1rm > 0 && Math.abs(last3[last3.length - 1].e1rm - last3[0].e1rm) < STRENGTH_PLATEAU_REL * last3[0].e1rm)
       plateaus.push({ domain: 'strength', exercise: lift.exercise, detail: `e1RM ${lift.exercise} stagneert rond ${last3[0].e1rm}kg.` });
   });
@@ -1072,12 +1135,14 @@ function detectOverreaching(metrics, history, settings) {
   const flags = [];
   const dates = Object.keys(history).sort().slice(-14);
 
-  if (metrics.tsb < tsbCrit) flags.push(`TSB ${metrics.tsb} < ${tsbCrit} (zwaar overbelast)`);
+  // null = te weinig historie voor een oordeel, dus geen vlag.
+  const tsb = judgedTsb(metrics);
+  if (tsb != null && tsb < tsbCrit) flags.push(`TSB ${tsb} < ${tsbCrit} (zwaar overbelast)`);
   if (metrics.acwr > acwrCrit) flags.push(`ACWR ${metrics.acwr} > ${acwrCrit} (acute spike, blessurerisico)`);
   if (metrics.monotony > monoWarn + 0.5) flags.push(`Monotony ${metrics.monotony} > ${monoWarn + 0.5} (te eentonig)`);
   if (metrics.strain > 6000) flags.push(`Strain ${metrics.strain} > 6000 (zeer hoge weekbelasting × eentonigheid)`);
 
-  const negativeDays = dates.filter(d => history[d]?.tsb < tsbWarn).length;
+  const negativeDays = dates.filter(d => { const v = judgedTsb(history[d]); return v != null && v < tsbWarn; }).length;
   if (negativeDays >= 7) flags.push(`TSB < ${tsbWarn} op ${negativeDays}/14 dagen (chronische vermoeidheid)`);
 
   let level = 'none';
@@ -1562,17 +1627,21 @@ function readinessScore(enduranceMetrics, strengthMetrics, recentNutrition, curr
   const optimalTSB = personalModel?.optimalTSB ?? { min: -10, max: 5 };
 
   // TSB component (×0.8 → max 28) — alleen duurtraining
+  // null = te weinig historie voor een oordeel: geen aftrek.
+  const tsb = judgedTsb(enduranceMetrics);
   let tsbRaw = 35;
-  if (enduranceMetrics.tsb < optimalTSB.min - 25) tsbRaw = 0;
-  else if (enduranceMetrics.tsb < optimalTSB.min - 10) tsbRaw = 8;
-  else if (enduranceMetrics.tsb < optimalTSB.min) tsbRaw = 22;
-  else if (enduranceMetrics.tsb > optimalTSB.max + 15) tsbRaw = 26;
-  else if (enduranceMetrics.tsb > optimalTSB.max + 5) tsbRaw = 30;
+  if (tsb == null) tsbRaw = 35;
+  else if (tsb < optimalTSB.min - 25) tsbRaw = 0;
+  else if (tsb < optimalTSB.min - 10) tsbRaw = 8;
+  else if (tsb < optimalTSB.min) tsbRaw = 22;
+  else if (tsb > optimalTSB.max + 15) tsbRaw = 26;
+  else if (tsb > optimalTSB.max + 5) tsbRaw = 30;
   const tsbScore = Math.round(tsbRaw * 0.8);
 
   // ACWR component (×0.8 → max 16) — alleen duurtraining
   let acwrRaw = 20;
-  if (enduranceMetrics.acwr > 1.5) acwrRaw = 0;
+  if (enduranceMetrics.acwr == null) acwrRaw = 20;      // te weinig historie: geen aftrek
+  else if (enduranceMetrics.acwr > 1.5) acwrRaw = 0;
   else if (enduranceMetrics.acwr > 1.3) acwrRaw = 8;
   else if (enduranceMetrics.acwr > 1.2) acwrRaw = 14;
   else if (enduranceMetrics.acwr < 0.6) acwrRaw = 12;
@@ -3727,7 +3796,7 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
   const currentZoneModel = zoneBreakdown[zoneBreakdown.length - 1] || null;
   const perfTrends = performanceTrends(activities, hevyWorkouts, settings);
   const recentLoadSlope = computeLoadSlope(enduranceDailyETL);
-  const plateaus = detectPlateau(perfTrends, recentLoadSlope >= 0);
+  const plateaus = detectPlateau(perfTrends, recentLoadSlope >= 0, new Date(nowMs).toISOString().slice(0, 10));
   const overreaching = detectOverreaching(enduranceMetrics, enduranceMetrics.history, settings);
 
   const recentNutrition = nutritionWindow(nutrition, nowMs).entries;
@@ -4393,8 +4462,8 @@ function computeRunHrZones(hrTimeline, settings) {
       const pct = hr / hrMax;
       if      (pct < 0.68) zone = 1;
       else if (pct < 0.83) zone = 2;
-      else if (pct < 0.94) zone = 3;
-      else if (pct < 1.05) zone = 4;
+      else if (pct < 0.90) zone = 3;   // zelfde %HRmax-grenzen als activityZoneClassification
+      else if (pct < 0.95) zone = 4;
       else                  zone = 5;
     }
     if (zone === 1) z1s += 5;
@@ -4733,8 +4802,9 @@ function activityTrendContext(activity, activities, settings, { windowDays = 30,
         basis: isRide ? 'np_hr' : 'speed_hr' }
     : null;
 
-  const loadVal = computeETLForActivity(activity, settings).etl;
-  const loadPrior = prior.map(a => computeETLForActivity(a, settings).etl).filter(v => v > 0);
+  const etlOf = a => computeETLForActivity(a, settings, _ftpOn(activities, settings, a)).etl;
+  const loadVal = etlOf(activity);
+  const loadPrior = prior.map(etlOf).filter(v => v > 0);
   const loadMed = loadPrior.length >= minN ? _median(loadPrior) : null;
   const load = loadMed != null
     ? { value: loadVal, median: Math.round(loadMed), n: loadPrior.length, deltaPct: Math.round((loadVal / loadMed - 1) * 1000) / 10 }
@@ -4806,15 +4876,22 @@ const INTENSITY_BANDS = Object.freeze([
   Object.freeze({ key: 'drempel', label: 'drempel en hoger', maxIF: Infinity }),
 ]);
 
-function _equivalentIF(activity, settings) {
+// FTP op de datum van de activiteit, zoals buildDailyETLSeries: anders wijkt
+// de belasting op de detailpagina af van die in de vormcurve.
+function _ftpOn(activities, settings, activity) {
+  return ftpForDate(activities || [], settings, (activity?.start_date || '').split('T')[0]);
+}
+
+// ftp: FTP op de ritdatum; zonder waarde geldt de ingestelde FTP.
+function _equivalentIF(activity, settings, ftp = null) {
   const durH = (activity?.moving_time || 0) / 3600;
   if (durH < 0.25) return null;
-  const etl = computeETLForActivity(activity, settings).etl;
+  const etl = computeETLForActivity(activity, settings, ftp).etl;
   if (!(etl > 0)) return null;
   return Math.sqrt(etl / durH / 100);
 }
-function intensityBand(activity, settings) {
-  const ifEq = _equivalentIF(activity, settings);
+function intensityBand(activity, settings, ftp = null) {
+  const ifEq = _equivalentIF(activity, settings, ftp);
   if (ifEq == null) return null;
   return INTENSITY_BANDS.find(b => ifEq < b.maxIF) || INTENSITY_BANDS[INTENSITY_BANDS.length - 1];
 }
@@ -4905,7 +4982,9 @@ function similarActivities(activity, activities, settings, { boutsById = {}, cur
   if (!activity?.start_date) return null;
   const isRide = _isRideType(activity.type), isRun = _isRunType(activity.type);
   if (!isRide && !isRun) return null;
-  const band = intensityBand(activity, settings);
+  const ftpMemo = {};
+  const ftpOn = a => (ftpMemo[(a.start_date || '').split('T')[0]] ??= _ftpOn(activities, settings, a));
+  const band = intensityBand(activity, settings, ftpOn(activity));
   if (!band) return { band: null, sessions: [], delta: null };
   const t0 = new Date(activity.start_date).getTime();
   const dur = activity.moving_time || 0;
@@ -4919,17 +4998,17 @@ function similarActivities(activity, activities, settings, { boutsById = {}, cur
       const t = new Date(a.start_date).getTime();
       if (!(t < t0 && t >= t0 - SIMILAR_WINDOW_DAYS * 864e5)) return false;
       if (Math.abs((a.moving_time || 0) - dur) > dur * SIMILAR_DURATION_TOLERANCE) return false;
-      return intensityBand(a, settings)?.key === band.key;
+      return intensityBand(a, settings, ftpOn(a))?.key === band.key;
     })
     .sort((a, b) => new Date(b.start_date) - new Date(a.start_date))
     .slice(0, SIMILAR_MAX)
     .map(a => ({
       id: String(a.id), date: a.start_date.split('T')[0], name: a.name || null,
       durationMin: Math.round((a.moving_time || 0) / 60),
-      ifEq: r2(_equivalentIF(a, settings)),
+      ifEq: r2(_equivalentIF(a, settings, ftpOn(a))),
       ef: r2(efFn(a)),
       avgHR: a.average_heartrate ? Math.round(a.average_heartrate) : null,
-      load: computeETLForActivity(a, settings).etl,
+      load: computeETLForActivity(a, settings, ftpOn(a)).etl,
       bouts: boutsById[String(a.id)] || null,
     }));
   if (!sessions.length) return { band: band.label, sessions, delta: null };
@@ -4939,7 +5018,7 @@ function similarActivities(activity, activities, settings, { boutsById = {}, cur
   const efPrior = mean(sessions.map(s => s.ef).filter(v => v != null));
   const hrPrior = mean(sessions.map(s => s.avgHR).filter(v => v != null));
   const ifPrior = mean(sessions.map(s => s.ifEq).filter(v => v != null));
-  const ifNow = _equivalentIF(activity, settings);
+  const ifNow = _equivalentIF(activity, settings, ftpOn(activity));
   const lastWithBouts = sessions.find(s => s.bouts);
   const delta = {
     efPct: efNow != null && efPrior ? Math.round((efNow / efPrior - 1) * 1000) / 10 : null,
@@ -5089,13 +5168,17 @@ function boutExecution(intervals, plannedReps = null) {
 // Geplande resterende duurbelasting deze week voor de TSB-projectie. Alleen
 // fietsen en alleen nog niet uitgevoerde sessies (zelfde regel als de
 // projectie in /api/state/full). skipDate: die dag niet meetellen.
+// Fietsen en lopen: de TSB-reeks (enduranceDailyETL) telt beide.
+function _isOpenEnduranceSession(s) {
+  return !!s && (s.type === 'cycling' || s.type === 'running') && !s.unplanned && !s.missed
+    && !s.matchedActivityId && s.completionScore === undefined;
+}
 function plannedRemainingLoads(weekPlan, fromISO, toISO, { skipDate = null } = {}) {
   const out = {};
   for (const [date, sessions] of Object.entries(weekPlan || {})) {
     if (date < fromISO || date > toISO || date === skipDate) continue;
     for (const s of (sessions || [])) {
-      if (s.type !== 'cycling') continue;
-      if (s.matchedActivityId || s.completionScore !== undefined) continue;
+      if (!_isOpenEnduranceSession(s)) continue;
       const tss = s.targetTSS || s.tss;
       if (tss) out[date] = (out[date] || 0) + tss;
     }
@@ -5111,7 +5194,7 @@ function todayPlacement(weekPlan, todayISO, { enduranceDailyETL = {}, legEvents 
   const t = new Date(todayISO + 'T12:00:00Z');
   const sunday = _addDaysISO(todayISO, 6 - ((t.getUTCDay() + 6) % 7));
   const withPlan = projectWeekEndTSB(enduranceDailyETL, plannedRemainingLoads(weekPlan, todayISO, sunday), sunday);
-  const todayRide = (weekPlan?.[todayISO] || []).some(s => s && s.type === 'cycling' && !s.matchedActivityId && s.completionScore === undefined && (s.targetTSS || s.tss));
+  const todayRide = (weekPlan?.[todayISO] || []).some(s => _isOpenEnduranceSession(s) && (s.targetTSS || s.tss));
   const without = todayRide ? projectWeekEndTSB(enduranceDailyETL, plannedRemainingLoads(weekPlan, todayISO, sunday, { skipDate: todayISO }), sunday) : null;
   const r1 = v => (v == null ? null : Math.round(v * 10) / 10);
 
@@ -5281,11 +5364,14 @@ const RUN_ACWR_MIN_CTL      = 5;
 
 // ACWR op de hardloop-only ETL-reeks (Gabbett 2016). asOfISO wordt door de
 // aanroeper meegegeven: deze functie erft geen klok en mag nooit "vandaag" raden.
-function computeRunAcwr(runningDailyETL, asOfISO) {
+function computeRunAcwr(runningDailyETL, asOfISO, { historyStartISO = null } = {}) {
   if (!asOfISO || !runningDailyETL || !Object.keys(runningDailyETL).length) {
     return { acwr: null, atl: null, ctl: null, status: 'insufficient', reliability: 'insufficient', reason: 'Geen loopdata of geen peildatum om ACWR op te ankeren' };
   }
-  const m = computeLoadMetrics(runningDailyETL, asOfISO);
+  const m = computeLoadMetrics(runningDailyETL, asOfISO, { historyStartISO });
+  if (m.reliability === 'insufficient') {
+    return { acwr: null, atl: m.atl, ctl: m.ctl, status: 'insufficient', reliability: 'insufficient', reason: `Minder dan ${LOAD_MIN_HISTORY_DAYS} dagen historie: nog geen chronische belasting om een ratio op te ankeren` };
+  }
   if (m.ctl < RUN_ACWR_MIN_CTL) {
     return { acwr: m.acwr, atl: m.atl, ctl: m.ctl, status: 'insufficient', reliability: 'insufficient', reason: 'Te weinig chronische loopbelasting om een ratio op te ankeren: ACWR is een ratio en een kleine noemer maakt hem betekenisloos' };
   }
@@ -5380,7 +5466,9 @@ function runMinutesInWeek(activities, weekStartISO) {
 // ═══════════════════════════════════════════════════════════════════════════
 const STRENGTH_CONTEXT_WINDOW_H = 7 * 24;
 
-function strengthContextForActivity(hevyWorkouts, activityStartIso) {
+// lastStrengthWasLegs volgt computeLegLoad (oefeningen, sets en RPE, C5m), niet
+// de titel: 'Full body' met zware squats telt, 'Leg day' met alleen kuiten niet.
+function strengthContextForActivity(hevyWorkouts, activityStartIso, templatesById = {}) {
   if (!Array.isArray(hevyWorkouts) || !hevyWorkouts.length || !activityStartIso) return null;
   const startMs = new Date(activityStartIso).getTime();
   if (!isFinite(startMs)) return null;
@@ -5396,7 +5484,7 @@ function strengthContextForActivity(hevyWorkouts, activityStartIso) {
   const title = last.title || '';
   return {
     hoursSinceStrength: hours,
-    lastStrengthWasLegs: /leg/i.test(title),
+    lastStrengthWasLegs: computeLegLoad(last, templatesById).loadClass !== 'light',
     lastStrengthTitle: title || null,
   };
 }
@@ -5596,7 +5684,7 @@ function activityPattern(activities, hevyWorkouts, weekPlan, settings, todayISO,
   const thisMon = _addDaysISO(todayISO, -((d.getUTCDay() + 6) % 7));
   const recentFrom = _addDaysISO(thisMon, -28), recentTo = _addDaysISO(thisMon, -1);
   const prevFrom = _addDaysISO(thisMon, -56), prevTo = _addDaysISO(thisMon, -29);
-  const weeks = weeklyZoneBreakdown((activities || []).filter(a => (a.start_date || '').slice(0, 10) >= prevFrom), settings || {});
+  const weeks = weeklyZoneBreakdown(activities || [], settings || {}, { fromISO: prevFrom });
   const recent = _patternPeriod(weeks, recentFrom, recentTo, activities, hevyWorkouts, weekPlan);
   const previous = _patternPeriod(weeks, prevFrom, prevTo, activities, hevyWorkouts, weekPlan);
   let vsPlan = null;
@@ -5767,7 +5855,7 @@ function weekReview(activities, hevyWorkouts, weekPlan, weightMap, settings, tod
   const thisMon = _addDaysISO(todayISO, -((d.getUTCDay() + 6) % 7));
   const lastFrom = _addDaysISO(thisMon, -7), lastTo = _addDaysISO(thisMon, -1);
   const prevFrom = _addDaysISO(thisMon, -14), prevTo = _addDaysISO(thisMon, -8);
-  const weeks = weeklyZoneBreakdown((activities || []).filter(a => (a.start_date || '').slice(0, 10) >= prevFrom), settings || {});
+  const weeks = weeklyZoneBreakdown(activities || [], settings || {}, { fromISO: prevFrom });
   const last = _reviewWeek(weeks, lastFrom, lastTo, activities, hevyWorkouts, weekPlan, dailyETL, weightMap);
   const prev = _reviewWeek(weeks, prevFrom, prevTo, activities, hevyWorkouts, weekPlan, dailyETL, weightMap);
   const current = _patternPeriod(weeks, thisMon, todayISO, activities, hevyWorkouts, weekPlan);
@@ -5860,7 +5948,8 @@ module.exports = {
   computeWorkoutStrengthSummary,
   gradeAdjustFactor, computeNGP,
   computeRunningLoad, computeRunningEF, computeRunningDecoupling,
-  computeRunHrZones, computeEccentricLoad,
+  computeRunHrZones, computeEccentricLoad, knownFtpForDate, judgedTsb,
+  LOAD_MIN_HISTORY_DAYS, LOAD_STARTUP_DAYS,
   RUN_ZONE_BOUNDS, RUN_ZONE_IF, RUN_ZONE_NAMES,
   runZoneFromSpeedRatio, computeRunPaceZones, runZoneFromActivity,
   RUN_TYPES, RUN_ACWR_BAND, RUN_SPIKE_BAND,
