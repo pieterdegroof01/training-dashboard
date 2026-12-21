@@ -19,7 +19,7 @@ const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zo
 const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getInputFingerprint, getIntegrationToken, saveIntegrationToken, dataCache } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, dataCache } = require('./db');
 const bronnen = require('./bronnen');
 const garmin = require('./garmin');
 const { createStravaTokenManager } = require('./stravaToken');
@@ -3178,17 +3178,20 @@ app.post('/api/weight/import', upload.single('csvfile'), async (req, res) => {
 async function loadCoachContext() {
   const user = await getDefaultUser();
   const userId = user.id;
-  const [activities, hevyWorkouts, weight, nutrition, sleep, templatesById, goalEvents] = await Promise.all([
+  // planInputs (C5j): zelfde urenbudget en leerlaag als de planner, zodat de
+  // fase, het weekdoel en de herstelweek in de coach gelijk zijn aan Week/Planning.
+  const [activities, hevyWorkouts, weight, nutrition, sleep, inputs] = await Promise.all([
     getActivitiesLite(userId), getHevyWorkouts(userId), getWeightMap(userId), getNutrition(userId), getSleep(userId),
-    getExerciseTemplates(userId), getGoalEvents(userId),
+    planInputs(user),
   ]);
+  const { templatesById, goalEvents } = inputs;
   const settings = user.settings || {};
   const weekPlan = user.week_plan || {};
   const data = {
     activityCache: { lastSync: null, activities }, hevyWorkouts, weight, nutrition, sleep, weekPlan, settings,
     calibration: user.calibration || { factor: 1.0, count: 0, reliable: false }, cpModel: user.cp_model || null,
     goals: user.goals || {}, patterns: user.patterns || [], weekAvailability: user.week_availability || {},
-    goalEvents,
+    ...inputs,
   };
   const state = engine.computeFullState(activities, hevyWorkouts, weight || {}, nutrition || {}, weekPlan, settings, data);
   const { monday, sunday, today } = getISOWeekBounds();
@@ -3412,10 +3415,25 @@ function buildCoachChatSystem(ctx, topic, topicFacts, athlete, profileText = '',
   const report = user.ai_insights?.coach_report?.report;
   const opt = state.personalModel?.optimalTSB || { min: -10, max: 5 };
   const dn = new Date(today + 'T12:00:00Z').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  // CG6: gemiddeld gewicht van de laatste twee volle weken (engine.weightByWeek), voor de check na een faseswitch.
+  const thisMon = addDaysISO(today, -((new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7));
+  const wWeeks = engine.weightByWeek(ctx.weight || {}, addDaysISO(thisMon, -14), addDaysISO(thisMon, -1));
+  const weightWeeksTxt = wWeeks.some(w => w.avgKg != null)
+    ? 'weekgemiddelde vorige volle weken (engine): ' + wWeeks.map(w => `week vanaf ${w.weekStart} ${w.avgKg ?? 'geen weging'}${w.avgKg != null ? ' kg (' + w.weighIns + ' wegingen)' : ''}`).join(', ') + (wWeeks[1].diffKg != null ? `, verschil ${wWeeks[1].diffKg} kg` : '') + '; langer verloop: haal_gewicht'
+    : 'geen wegingen in de vorige twee volle weken; verloop: haal_gewicht';
   const strengthCore = coachTools.strengthCore(ctx.hevyWorkouts || [], today);
   const sleepCore = coachTools.sleepCore(ctx.sleep || {}, state.sleepMetrics, today);
   const sessionsCore = coachTools.sessionsCore(ctx.activities || [], ctx.hevyWorkouts || [], today);
   const execCore = coachTools.executionCore((ctx.user.progression_levels || {}).log || [], weekPlan, today);
+  const monday = getMondayOf(today);
+  const plannedWeekTSS = Object.entries(weekPlan || {}).filter(([d]) => d >= monday && d <= addDaysISO(monday, 6))
+    .reduce((t, [, ss]) => t + (ss || []).reduce((u, x) => u + (x && !x.unplanned && x.type !== 'rest' ? Number(x.targetTSS || x.tss) || 0 : 0), 0), 0);
+  const periodization = coachTools.phaseCore(state.trainingPlan, today, {
+    doneTSS: engine.weekLoadSoFar(state.enduranceDailyETL, today, ctx.activities || [])?.etl ?? null,
+    plannedTSS: plannedWeekTSS ? Math.round(plannedWeekTSS) : null,
+  });
+  const readinessCore = coachTools.readinessCore(state.readiness);
+  const planDone = coachChat.planVsDone(weekPlan, today);
 
   const phase = nutritionPhase.nutritionPhase(settings, today);
   const mt = ns.macroTargets;
@@ -3433,7 +3451,8 @@ Meer uit de canon (per sectiekop, citeer op sectiekop): haal_canon.
 VANDAAG: ${dn} (${today})
 
 BEREKEND DOOR DE ENGINE
-- Readiness ${state.readiness?.total ?? '–'}/100 (${state.readiness?.interpretation || '–'})
+- Readiness ${readinessCore ? JSON.stringify(readinessCore) : 'onbekend'} (onderdelen als score/max; totaal is hun som)
+- Periodisering (engine trainingPlan; duur_tss_tot_nu = duur-TSS ma t/m vandaag): ${periodization ? JSON.stringify(periodization) : 'geen actief trainingsplan'}. Herstelweek = minder belasting, geen extra sessies voorstellen om het weekdoel te halen.
 - Duur: ATL ${em.atl ?? '–'} · CTL ${em.ctl ?? '–'} · TSB ${em.tsb ?? '–'} (persoonlijk optimum ${opt.min} tot ${opt.max}) · ACWR ${em.acwr ?? '–'} (${coachReport.acwrStatus(em.acwr, settings.alerts) || 'onbekend'}) · monotony ${em.monotony ?? '–'} · ETL 7 dagen ${em.weeklyLoad ?? '–'}
 - Overreaching: ${state.overreaching?.level || 'none'}${state.overreaching?.flags?.length ? ' (' + state.overreaching.flags.join('; ') + ')' : ''}
 - Plateaus: ${(state.plateaus || []).length ? state.plateaus.map(p => p.domain + (p.exercise ? ' ' + p.exercise : '') + ': ' + p.detail).join('; ') : 'geen'}
@@ -3443,7 +3462,7 @@ BEREKEND DOOR DE ENGINE
 - Voedingsfase: ${nutritionPhase.phaseLine(phase)}
 - Voedingsdoel (engine): ${macroTxt}
 - Voeding 7 dagen: ${ns.daysLogged ? `${ns.avgKcal} kcal/dag, ${ns.avgProtein} g eiwit (${ns.proteinPerKg ?? '–'} g/kg), ${ns.daysLogged} dagen gelogd` : 'niet gelogd'}
-- Gewicht: ${state.currentWeight ?? 'onbekend'} kg (doelen, streefgewicht en drempels staan in het coachprofiel)
+- Gewicht: ${state.currentWeight ?? 'onbekend'} kg (doelen, streefgewicht en drempels staan in het coachprofiel); ${weightWeeksTxt}
 - Laatste uitvoeringen intervalworkouts (planner, 14 dagen; inhoud en uitvoering per herhaling: haal_sessie_inhoud, niveaus: haal_progressie): ${execCore.length ? JSON.stringify(execCore) : 'geen'}
 
 KRACHT: WERKSETS LAATSTE 2 SESSIES PER OEFENING (Hevy, laatste 4 weken; e1rm = engine, Epley op de beste werkset)
@@ -3455,6 +3474,9 @@ ${sessionsCore.length ? JSON.stringify(sessionsCore) : 'Geen sessies in de laats
 
 SLAAP LAATSTE 7 DAGEN (uren, kwaliteit 1-5; engine = behoefte, schuld, nachtscore)
 ${sleepCore.nachten.length || sleepCore.engine ? JSON.stringify(sleepCore) : 'Geen slaap gelogd.'}
+
+GEPLAND TEGENOVER GEDAAN DEZE WEEK (maandag t/m gisteren; status uit dezelfde regel als de Week-tab: binnen 20% van plan-TSS op plan, 21-50% afwijking, meer dan 50% of gemist ver naast plan)
+${planDone.length ? JSON.stringify(planDone) : (today === monday ? 'Vandaag is maandag: nog geen eerdere dagen deze week.' : 'Geen sessies gepland op eerdere dagen deze week.')}
 
 WEEKPLAN (vandaag t/m ${end}, sessienummers tussen [ ])
 ${coachChat.planForPrompt(weekPlan, today) || 'Geen sessies gepland.'}
@@ -3509,7 +3531,8 @@ function coachToolData(ctx) {
   return {
     hevyWorkouts: ctx.hevyWorkouts || [], activities: ctx.activities || [], sleepMap: ctx.sleep || {},
     nutrition: ctx.nutrition || {}, weightKg: ctx.state.currentWeight ?? null, todayISO: ctx.today,
-    literature: ctx.user.literature || [],
+    literature: ctx.user.literature || [], weightMap: ctx.weight || {}, templatesById: ctx.templatesById || {},
+    garminDaily: ctx.garminDaily || [],
     weekPlan: ctx.weekPlan || {}, progressionLog: (ctx.user.progression_levels || {}).log || [], canonText: canonText(),
     activityFacts: a => coachActivityFacts(a, ctx.activities, ctx.settings, null).facts,
   };
@@ -3616,6 +3639,8 @@ app.post('/api/coach/chat', async (req, res) => {
       // B2: invoer via de coach in de synclog (bron = soort, kanaal coach).
       onRecorded: (soort) => logSourceEvent(ctx.user.id, { source: soort, kind: 'coach', ok: true, count: 1 }),
     });
+    // Garmin HRV/rusthartslag alleen voor haal_hrv_rusthartslag (ruwe waarden, niet in de engine).
+    ctx.garminDaily = await getGarminDaily(ctx.user.id, { since: addDaysISO(ctx.today, -400) }).catch(() => []);
     // Tool-loop (M6f): alleen-lezen tools lezen uit de DB-context, nooit uit de Hevy-API.
     const { text: rawText, toolInput, calls, trace } = await coachTools.runToolLoop({
       messages, proposalToolName: coachChat.PROPOSAL_TOOL.name,

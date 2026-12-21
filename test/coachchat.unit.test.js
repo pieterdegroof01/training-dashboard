@@ -243,3 +243,27 @@ describe('tooltrace (natuurlijk gesprek)', () => {
     assert.ok(!g.includes('—'));
   });
 });
+
+// ── Gepland tegenover gedaan deze week (coach-gaten 3) ──────────────────────
+test('planVsDone: maandag t/m gisteren met compliance-status, vandaag niet', () => {
+  const { planVsDone } = require('../coachChat');
+  const plan = {
+    '2026-12-13': [{ type: 'cycling', title: 'Vorige week', targetTSS: 50, matchedActivityId: 1, actualTSS: 50 }],
+    '2026-12-15': [{ type: 'cycling', title: 'Drempel', targetTSS: 80, matchedActivityId: 2, actualTSS: 84 }],
+    '2026-12-16': [{ type: 'cycling', title: 'Over-under', targetTSS: 90, missed: true }, { type: 'rest' }],
+    '2026-12-17': [{ type: 'cycling', title: 'Duur', targetTSS: 100, matchedActivityId: 3, actualTSS: 135 },
+      { type: 'strength', split: 'upper', matchedWorkoutId: 'w', completionScore: 1 }],
+    '2026-12-18': [{ type: 'running', title: 'Loop', targetTSS: 40 }, { type: 'cycling', title: 'Extra rit', unplanned: true, actualTSS: 30, matchedActivityId: 4 }],
+    '2026-12-19': [{ type: 'cycling', title: 'Vandaag', targetTSS: 60 }],
+  };
+  const rows = planVsDone(plan, '2026-12-19');
+  assert.deepEqual(rows.map(r => [r.datum, r.status]), [
+    ['2026-12-15', 'op plan'], ['2026-12-16', 'gemist'], ['2026-12-17', 'afwijking'], ['2026-12-17', 'op plan'],
+    ['2026-12-18', 'niet gekoppeld aan een activiteit'], ['2026-12-18', 'extra, niet gepland'],
+  ]);
+  assert.equal(rows[0].afwijking_pct, 5);
+  assert.equal(rows[1].gedaan_tss, undefined);
+  assert.equal(rows[2].afwijking_pct, 35);
+  assert.equal(rows[5].plan_tss, undefined);
+  assert.deepEqual(planVsDone(plan, '2026-12-14'), []);
+});

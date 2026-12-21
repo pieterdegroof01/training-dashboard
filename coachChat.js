@@ -14,6 +14,7 @@ const nutritionPhase = require('./nutritionPhase');
 const { addDaysISO } = require('./planOverview');
 const aiBlock = require('./aiBlock');
 const coachData = require('./coachData');
+const { sessionCompliance } = require('./public/js/compliance.js');
 
 const ACTIONS = ['verplaatsen', 'inkorten', 'intensiteit_verlagen', 'schrappen', 'beschikbaarheid',
   'vaste_sessie_overslaan', 'vaste_sessie_wijzigen', 'omgeving'];
@@ -110,6 +111,35 @@ function planForPrompt(weekPlan, todayISO) {
       ? ss.map((s, i) => `[${i}] ${sessionLabel(s)}${s.targetTSS ? ' · plan-TSS ' + s.targetTSS : ''}${lockLabel(s)}`).join(' | ')
       : 'rust'))
     .join('\n');
+}
+
+// Gepland tegenover gedaan (coach-gaten 3): de sessies van maandag t/m gisteren
+// met de status uit compliance.js (zelfde banden als de Week-tab). "gemist"
+// alleen als de server dat na de matchgrens heeft gezet; anders "niet
+// gekoppeld". Vandaag en later staan in planForPrompt.
+const COMPLIANCE_NL = { ok: 'op plan', warn: 'afwijking', bad: 'ver naast plan' };
+function planVsDone(weekPlan, todayISO) {
+  const dow = (new Date(todayISO + 'T12:00:00Z').getUTCDay() + 6) % 7;
+  const monday = addDaysISO(todayISO, -dow);
+  const rows = [];
+  for (const [d, ss] of Object.entries(weekPlan || {}).sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (!DATE_RE.test(d) || d < monday || d >= todayISO) continue;
+    for (const s of ss || []) {
+      if (!s || s.type === 'rest') continue;
+      const c = sessionCompliance(s);
+      const plan = Number(s.targetTSS || s.tss) || null;
+      const actual = Number(s.actualTSS) || null;
+      const status = s.unplanned ? 'extra, niet gepland' : s.missed ? 'gemist'
+        : c.tone === 'plan' ? 'niet gekoppeld aan een activiteit' : COMPLIANCE_NL[c.tone] || c.tone;
+      rows.push({
+        datum: d, dag: dayLabel(d), sessie: sessionLabel(s), status,
+        ...(plan && !s.unplanned ? { plan_tss: plan } : {}),
+        ...(actual && !s.missed ? { gedaan_tss: Math.round(actual) } : {}),
+        ...(c.ratio != null ? { afwijking_pct: Math.round((c.ratio - 1) * 100) } : {}),
+      });
+    }
+  }
+  return rows;
 }
 
 // Toetst het tool-voorstel van de AI. Retourneert { proposal, rejected }.
@@ -381,7 +411,7 @@ Houd het kort, meestal twee tot vier zinnen. De atleet leest dit tussendoor, en 
 
 Het is een gesprek, geen rapport. Reageert de atleet kort (ok, ja, goed idee, voelde zwaar), reageer dan ook kort en precies daarop: bevestig, stel de ene vervolgvraag die ertoe doet, of zeg wat de volgende stap is. Herhaal niets wat je eerder in dit gesprek al zei, ook geen getallen of sets: de atleet heeft het net gelezen. Noem bij een krachtvraag alleen de set die je punt draagt, niet alle sets.
 
-Je kent de data hieronder en je kunt meer ophalen met haal_krachtoefening, haal_activiteiten, haal_slaap, haal_voeding, haal_sessie_inhoud (blokken, wattdoelen, workout en uitvoering van een geplande sessie), haal_progressie (niveaus per energiesysteem en uitvoeringslog) en haal_canon (de trainingscanon per sectie). Gebruik die tools stil: zeg nooit dat je iets opzoekt, ophaalt, bekijkt of niet direct kon zien, en verontschuldig je niet voor een eerder antwoord. Wat je in eerdere beurten ophaalde staat in het gesprek; haal het niet opnieuw op. Vraag de atleet alleen naar wat niet gemeten wordt: gevoel, pijn, tijd, plannen. Mis je zoiets en verandert het je antwoord, stel dan één gerichte vraag in plaats van te gokken.
+Je kent de data hieronder en je kunt meer ophalen met haal_krachtoefening, haal_activiteiten, haal_slaap, haal_voeding, haal_sessie_inhoud (blokken, wattdoelen, workout en uitvoering van een geplande sessie), haal_progressie (niveaus per energiesysteem en uitvoeringslog) haal_canon (de trainingscanon per sectie), haal_gewicht (metingen en weekgemiddelden), haal_krachtvolume (werksets per spiergroep per week), haal_e1rm_trend en haal_hrv_rusthartslag. HRV en rusthartslag zijn ruwe Garmin-waarden die niet in de readiness zitten: noem ze als wat Garmin meet, trek er geen eigen herstelconclusie of norm uit. Gebruik die tools stil: zeg nooit dat je iets opzoekt, ophaalt, bekijkt of niet direct kon zien, en verontschuldig je niet voor een eerder antwoord. Wat je in eerdere beurten ophaalde staat in het gesprek; haal het niet opnieuw op. Vraag de atleet alleen naar wat niet gemeten wordt: gevoel, pijn, tijd, plannen. Mis je zoiets en verandert het je antwoord, stel dan één gerichte vraag in plaats van te gokken.
 
 Getallen komen alleen uit de context hieronder, uit een toolresultaat of uit wat de atleet zelf zei, want een atleet haakt af zodra een coach een getal verzint. Reken of schat niets zelf: geen TSS, watt, zones, CTL, gemiddelden, e1RM, tonnage of trends. Zet elk getal tussen [[ en ]], bijvoorbeeld [[TSB -14]] of [[100 kg × 8 @ RPE 8]]. De server controleert elk getal en schrapt een zin met een getal dat nergens vandaan komt. Schrijf daarom tellingen, dagen en datums in woorden (drie sets, dinsdag, overmorgen) en gebruik geen duizendtalpunt. Noem alleen de getallen die je punt dragen, meestal één of twee. Staat iets niet in de data, zeg dat eerlijk. Een RPE van null betekent dat die niet gelogd is.
 
@@ -443,7 +473,7 @@ function groupLegacyByWeek(rows) {
 
 module.exports = {
   ACTIONS, INTENSITIES, HORIZON_DAYS, PROPOSAL_TOOL,
-  sessionLabel, snapshot, planForPrompt, validateProposal, buildStarters, activityTopic,
+  sessionLabel, snapshot, planForPrompt, planVsDone, validateProposal, buildStarters, activityTopic,
   historyToMessages, parseChatResponse, normalizeQuote, quoteForPrompt,
   traceForStorage, verifyChatReply, chatGuide, CHAT_EXAMPLES, TRACE_TURNS,
   conversationTitle, weekStartOf, groupLegacyByWeek,

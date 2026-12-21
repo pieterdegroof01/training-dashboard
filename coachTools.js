@@ -22,6 +22,12 @@ const MAX_RANGE_DAYS = 92;
 const MAX_SLEEP_DAYS = 92;
 const MAX_FOOD_DAYS = 92;
 const MAX_ROUNDS = 4;
+const MAX_WEIGHT_DAYS = 365;
+const MAX_VOLUME_WEEKS = 26;
+const MAX_E1RM_WEEKS = 52;
+const MAX_E1RM_EXERCISES = 20;
+const MAX_E1RM_SESSIONS = 16;
+const MAX_GARMIN_DAYS = 92;
 
 const LIT_CHUNK = 12000;   // tekens per deel van haal_literatuur en haal_canon
 const MAX_SESSION_DAYS = 14;     // haal_sessie_inhoud: dagen per aanroep
@@ -126,6 +132,47 @@ const READ_TOOLS = [
         sectie: { type: 'string', description: 'Sectiekop zoals in de lijst; een deel van de kop mag ook.' },
         deel: { type: 'integer', minimum: 1, description: 'Welk deel (standaard 1).' },
       },
+    },
+  },
+  {
+    name: 'haal_gewicht',
+    description: 'Haal gewichtsmetingen in een periode op, plus per week (maandag t/m zondag) het gemiddelde van de wegingen en het verschil met de vorige week met wegingen, berekend door de engine. ' +
+      'Maximaal ' + MAX_WEIGHT_DAYS + ' dagen per aanroep.',
+    input_schema: {
+      type: 'object',
+      properties: { van: { type: 'string', description: 'YYYY-MM-DD' }, tot: { type: 'string', description: 'YYYY-MM-DD (tot en met)' } },
+      required: ['van', 'tot'],
+    },
+  },
+  {
+    name: 'haal_krachtvolume',
+    description: 'Haal per week de werksets per spiergroep (borst, rug, schouders, armen, benen, core) op, geteld door de engine: primaire spier 1, meewerkende spier 0,5, warming-ups tellen niet. ' +
+      'Met de richtwaarde per spiergroep per week. Weken zonder krachtsessie staan erin met 0.',
+    input_schema: {
+      type: 'object',
+      properties: { weken: { type: 'integer', minimum: 1, maximum: MAX_VOLUME_WEEKS, description: 'Aantal weken terug inclusief de lopende week (max ' + MAX_VOLUME_WEEKS + ', standaard 8).' } },
+    },
+  },
+  {
+    name: 'haal_e1rm_trend',
+    description: 'Haal de e1RM-trend van krachtoefeningen op: per sessie de e1RM van de engine (beste werkset), en eerste tegen laatste sessie in de periode met verschil in kg en procent en of dat binnen de meetruis van 4,2% valt. ' +
+      'Zonder oefening: alle oefeningen met minstens twee sessies in de periode, alleen van/naar.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        oefening: { type: 'string', description: 'Naam van de oefening (deel mag); leeg = alle oefeningen.' },
+        weken: { type: 'integer', minimum: 2, maximum: MAX_E1RM_WEEKS, description: 'Aantal weken terug vanaf vandaag (max ' + MAX_E1RM_WEEKS + ', standaard 8).' },
+      },
+    },
+  },
+  {
+    name: 'haal_hrv_rusthartslag',
+    description: 'Haal de ruwe Garmin-waarden per dag op: HRV afgelopen nacht, HRV-weekgemiddelde en HRV-status zoals Garmin ze geeft, en rusthartslag. ' +
+      'Deze waarden zitten niet in de readiness-score en PeakForm geeft er geen eigen oordeel over. Maximaal ' + MAX_GARMIN_DAYS + ' dagen per aanroep.',
+    input_schema: {
+      type: 'object',
+      properties: { van: { type: 'string', description: 'YYYY-MM-DD' }, tot: { type: 'string', description: 'YYYY-MM-DD (tot en met)' } },
+      required: ['van', 'tot'],
     },
   },
 ];
@@ -255,6 +302,56 @@ function sessionsCore(activities, hevyWorkouts, todayISO, days = CORE_SESSION_DA
     prevEnd = prevEnd == null ? r.win.end : Math.max(prevEnd, r.win.end);
   }
   return out;
+}
+
+const PHASE_NL = { base: 'basis', build: 'opbouw', peak: 'piek', taper: 'taper', race_week: 'wedstrijdweek', transition: 'overgang' };
+const daysBetween = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+
+// Periodisering voor de vaste kern (coach-gaten 2). Alles uit
+// engine.computeTrainingPlan; doneTSS = duur-TSS maandag t/m vandaag
+// (engine.weekLoadSoFar), plannedTSS = som plan-TSS van het weekplan deze week.
+function phaseCore(trainingPlan, todayISO, { doneTSS = null, plannedTSS = null } = {}) {
+  const tp = trainingPlan;
+  if (!tp) return null;
+  const out = {
+    doelmodus: tp.goalType || null,
+    fase: PHASE_NL[tp.phase] || tp.phase || null,
+    blokweek: tp.mesocycleWeek ? tp.mesocycleWeek + ' van ' + tp.cadence : null,
+    herstelweek: !!tp.isRecoveryWeek,
+  };
+  if (tp.eventDate) {
+    out.a_doel = { naam: tp.eventName || null, datum: tp.eventDate, dagen_tot: todayISO ? daysBetween(todayISO, tp.eventDate) : null,
+      weken_tot: tp.weeksToEvent ?? null };
+  } else out.a_doel = null;
+  out.weekdoel_duur_tss = tp.weeklyTSSTarget ?? null;
+  out.duur_tss_tot_nu = doneTSS;
+  out.plan_tss_week = plannedTSS;
+  if (tp.weeklyTSSTarget > 0 && doneTSS != null) out.resterend_tot_weekdoel_tss = Math.max(0, Math.round(tp.weeklyTSSTarget - doneTSS));
+  out.verdelingsmodel = tp.distributionModel || null;
+  if (tp.distribution) out.streefverdeling_pct = { laag: Math.round(tp.distribution.low * 100), midden: Math.round(tp.distribution.mid * 100), hoog: Math.round(tp.distribution.high * 100) };
+  const warn = (tp.goalWarnings || []).map(w => w.kind === 'a_events_close'
+    ? 'A-doelen ' + w.first + ' en ' + w.second + ' liggen ' + w.weeks + ' weken uit elkaar (minder dan ' + engine.A_EVENT_MIN_SPACING_WEEKS + ')'
+    : JSON.stringify(w));
+  if (warn.length) out.waarschuwingen = warn;
+  return out;
+}
+
+const READINESS_NAMES = { tsb: 'vorm (TSB)', sleep: 'slaap', acwr: 'ACWR', monotony: 'monotony', loadSlope: 'opbouw (helling belasting)', nutrition: 'voeding', strengthFatigue: 'krachtherstel' };
+
+// Readiness-opbouw (coach-gaten 5): elk onderdeel als score/max uit
+// engine.readinessScore, plus welk onderdeel de meeste punten kost.
+function readinessCore(readiness) {
+  if (!readiness || !Number.isFinite(readiness.total)) return null;
+  const b = readiness.breakdown || {};
+  const parts = Object.entries(engine.READINESS_PART_MAX).map(([k, max]) => ({ k, max, v: Number.isFinite(b[k]) ? b[k] : null }));
+  const onderdelen = {};
+  for (const p of parts) onderdelen[READINESS_NAMES[p.k]] = p.v == null ? null : p.v + '/' + p.max;
+  const known = parts.filter(p => p.v != null);
+  const worst = known.reduce((a, p) => (!a || (p.max - p.v) > (a.max - a.v) ? p : a), null);
+  return {
+    totaal: readiness.total, oordeel: readiness.interpretation || null, onderdelen,
+    meeste_puntverlies: worst && worst.v < worst.max ? READINESS_NAMES[worst.k] + ' (' + worst.v + '/' + worst.max + ')' : null,
+  };
 }
 
 function sleepSummary(m) {
@@ -550,6 +647,105 @@ function toolCanon(input, { canonText } = {}) {
   return { sectie: doc.kop, deel, delen, inhoud: doc.tekst.slice((deel - 1) * LIT_CHUNK, deel * LIT_CHUNK) };
 }
 
+// Gewicht (coachtool): metingen uit de weights-tabel, weekgemiddelden uit de engine.
+function toolGewicht(input, { weightMap }) {
+  const { van, tot } = input || {};
+  const err = rangeError(van, tot, MAX_WEIGHT_DAYS);
+  if (err) return { fout: err };
+  const metingen = Object.entries(weightMap || {})
+    .filter(([d, v]) => d >= van && d <= tot && Number(v) > 0)
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([d, v]) => ({ datum: d, kg: r1(v) }));
+  const weken = engine.weightByWeek(weightMap || {}, van, tot)
+    .map(w => ({ week_vanaf: w.weekStart, wegingen: w.weighIns, gem_kg: w.avgKg, verschil_vorige_week_kg: w.diffKg }));
+  return { van, tot, aantal_metingen: metingen.length, metingen, weken };
+}
+
+// Werksets per spiergroep per week (engine.muscleRegionVolumeByWeek).
+function toolKrachtvolume(input, { hevyWorkouts, templatesById, todayISO }) {
+  const weeks = Math.min(MAX_VOLUME_WEEKS, Math.max(1, Number.parseInt(input?.weken, 10) || 8));
+  const t = new Date(todayISO + 'T12:00:00Z');
+  const monday = addDaysISO(todayISO, -((t.getUTCDay() + 6) % 7));
+  const from = addDaysISO(monday, -(weeks - 1) * 7);
+  const v = engine.muscleRegionVolumeByWeek(hevyWorkouts || [], templatesById || {}, from, todayISO);
+  const labels = Object.fromEntries(v.regions.map(r => [r.key, r.label.toLowerCase()]));
+  return {
+    van: from, tot: todayISO, richtwaarde_sets_per_spiergroep_per_week: v.target,
+    lopende_week_tot_en_met: todayISO,
+    weken: v.weeks.map(w => ({
+      week_vanaf: w.weekStart, krachtsessies: w.sessions,
+      sets: Object.fromEntries(Object.entries(w.regions).map(([k, n]) => [labels[k] || k, n])),
+    })),
+    ...(v.unmapped.length ? { niet_toegewezen_oefeningen: v.unmapped } : {}),
+  };
+}
+
+// e1RM-trend: e1RM per sessie uit exerciseSessions (engine), verschil via engine.e1rmChange.
+function toolE1rmTrend(input, { hevyWorkouts, todayISO }) {
+  const weeks = Math.min(MAX_E1RM_WEEKS, Math.max(2, Number.parseInt(input?.weken, 10) || 8));
+  const from = addDaysISO(todayISO, -(weeks * 7 - 1));
+  const q = String(input?.oefening || '').trim().toLowerCase();
+  const byName = new Map();
+  const match = !q ? () => true : t => t.trim().toLowerCase() === q;
+  let sessions = exerciseSessions(hevyWorkouts, match, from, todayISO);
+  if (q && !sessions.length) sessions = exerciseSessions(hevyWorkouts, t => t.toLowerCase().includes(q), from, todayISO);
+  for (const s of sessions) {
+    if (!(s.e1rm > 0)) continue;
+    const list = byName.get(s.oefening) || [];
+    const last = list[list.length - 1];
+    if (last && last.datum === s.datum) last.e1rm = Math.max(last.e1rm, s.e1rm);
+    else list.push({ datum: s.datum, e1rm: s.e1rm });
+    byName.set(s.oefening, list);
+  }
+  const trend = list => {
+    const a = list[0], b = list[list.length - 1];
+    const c = list.length >= 2 ? engine.e1rmChange(a.e1rm, b.e1rm) : null;
+    return {
+      sessies: list.length, van: { datum: a.datum, e1rm_kg: a.e1rm }, naar: { datum: b.datum, e1rm_kg: b.e1rm },
+      ...(c ? { verschil_kg: c.diffKg, verschil_pct: c.diffPct, binnen_meetruis: c.withinNoise } : {}),
+    };
+  };
+  if (q) {
+    if (!byName.size) {
+      const known = [...new Set((hevyWorkouts || []).flatMap(w => (w.exercises || []).map(e => String(e.title || '').trim())))].filter(Boolean).sort();
+      return { oefening: input.oefening, weken: weeks, van: from, tot: todayISO, oefeningen: [], bekende_oefeningen: known.slice(0, 60) };
+    }
+    return {
+      weken: weeks, van: from, tot: todayISO,
+      oefeningen: [...byName.entries()].map(([name, list]) => ({
+        oefening: name, ...trend(list),
+        ...(list.length > MAX_E1RM_SESSIONS ? { ingekort_tot_laatste: MAX_E1RM_SESSIONS } : {}),
+        per_sessie: list.slice(-MAX_E1RM_SESSIONS),
+      })),
+    };
+  }
+  const all = [...byName.entries()].filter(([, list]) => list.length >= 2)
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  return {
+    weken: weeks, van: from, tot: todayISO, aantal: all.length,
+    ...(all.length > MAX_E1RM_EXERCISES ? { ingekort_tot: MAX_E1RM_EXERCISES } : {}),
+    oefeningen: all.slice(0, MAX_E1RM_EXERCISES).map(([name, list]) => ({ oefening: name, ...trend(list) })),
+  };
+}
+
+// Garmin HRV en rusthartslag: alleen opgeslagen ruwe waarden uit garmin_daily,
+// geen berekening en geen oordeel (geen canonsectie, niet in readiness).
+function toolHrvRusthartslag(input, { garminDaily }) {
+  const { van, tot } = input || {};
+  const err = rangeError(van, tot, MAX_GARMIN_DAYS);
+  if (err) return { fout: err };
+  const dagen = (garminDaily || [])
+    .filter(r => r && r.date >= van && r.date <= tot)
+    .filter(r => r.hrvLastNight != null || r.hrvWeeklyAvg != null || r.hrvStatus || r.restingHr != null)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(r => ({ datum: r.date, hrv_nacht_ms: r1(r.hrvLastNight), hrv_weekgem_ms: r1(r.hrvWeeklyAvg), hrv_status_garmin: r.hrvStatus || null, rusthartslag: r.restingHr ?? null }));
+  return {
+    van, tot, bron: 'Garmin, ruwe waarden', in_readiness: false,
+    let_op: 'Niet meegerekend in readiness of planning; PeakForm heeft hier geen eigen norm voor.',
+    dagen_met_data: dagen.length, dagen,
+  };
+}
+
 // Voert één alleen-lezen tool uit. Onbekende tool of fout = { fout }.
 function runReadTool(name, input, data) {
   try {
@@ -561,6 +757,10 @@ function runReadTool(name, input, data) {
     if (name === 'haal_sessie_inhoud') return toolSessieInhoud(input, data);
     if (name === 'haal_progressie') return toolProgressie(input, data);
     if (name === 'haal_canon') return toolCanon(input, data);
+    if (name === 'haal_gewicht') return toolGewicht(input, data);
+    if (name === 'haal_krachtvolume') return toolKrachtvolume(input, data);
+    if (name === 'haal_e1rm_trend') return toolE1rmTrend(input, data);
+    if (name === 'haal_hrv_rusthartslag') return toolHrvRusthartslag(input, data);
     return { fout: 'onbekende tool' };
   } catch (e) {
     return { fout: 'ophalen mislukt: ' + e.message };
@@ -617,7 +817,8 @@ async function runToolLoop({ messages, callModel, data, proposalToolName, maxRou
 
 module.exports = {
   READ_TOOLS, READ_TOOL_NAMES, MAX_ROUNDS, MAX_EXERCISE_WEEKS, MAX_ACTIVITIES,
-  strengthCore, sleepCore, sessionsCore, stravaWindow, hevyWindow, clockFields, runReadTool, runToolLoop,
+  strengthCore, sleepCore, sessionsCore, phaseCore, readinessCore, stravaWindow, hevyWindow, clockFields, runReadTool, runToolLoop,
   toolKrachtoefening, toolActiviteiten, toolSlaap, toolVoeding, toolLiteratuur, LIT_CHUNK,
   toolSessieInhoud, toolProgressie, toolCanon, executionCore, canonSections,
+  toolGewicht, toolKrachtvolume, toolE1rmTrend, toolHrvRusthartslag,
 };
