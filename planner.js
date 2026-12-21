@@ -1883,6 +1883,25 @@ function applyHillWork(session) {
   session.title = `Heuvel: ${session.title}`;
   return true;
 }
+// Loopvolume na WB4 (besluit Pieter 2026-12-21): een vast loopformat vult het
+// slot niet meer, dus de kwaliteitsloop houdt minuten over van wat het
+// loopbudget hem toekende. Die minuten komen als Z2-blok direct na de laatste
+// herhaling, vóór de uitloop. Ze blijven zo binnen het slot (dagplafond) en
+// binnen het weekbudget, en de lange loop houdt zijn eigen regels (EP4-lengte
+// en sprongregel); de andere lopen zijn herstellopen in Z1 en blijven dat.
+const RUN_Z2_TAIL_MIN = 5; // keuze: korter dan 5 min is geen zinvol Z2-blok
+function addRunZ2Tail(session, minutes, thresholdPace) {
+  if (!session || !(minutes >= RUN_Z2_TAIL_MIN)) return false;
+  const i = session.blokken.findIndex(b => b.type === 'cooldown');
+  if (i < 0) return false;
+  const z = runPaceZones(thresholdPace).Z2;
+  session.blokken.splice(i, 0, { type: 'work', zone: 'Z2', duration: minutes, paceMinSec: z[0], paceMaxSec: z[1],
+    structuur: 'Z2 aansluitend: rustig duurtempo, houdt je loopvolume op peil' });
+  session.duration = calcSessionDuration(session.blokken);
+  session.targetTSS = Math.round(calcRunSessionTSS(session.blokken));
+  session.title = `${runSessionTitle(session.sessionType, session.blokken)} + ${minutes} min Z2`;
+  return true;
+}
 // Splitst minuten bergaf af van het Z2-blok van de lange loop. Zelfde zone en
 // tempo, dus duur, afstand en TSS blijven gelijk. Te kort: geen afdaalblok.
 function applyDownhill(session, minutes) {
@@ -2409,8 +2428,16 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       }
 
       let runNote = '';
+      // Vrijgekomen minuten van een kwaliteitsformat als Z2 (niet bij een
+      // lichter format vandaag: dat is juist bedoeld om minder te doen).
+      const lighterHere = p.cand.slot_date === today && state.lighterToday;
+      const freed = session ? duration - session.duration : 0;
+      if (session && p.isQuality && pick.workout && !lighterHere && addRunZ2Tail(session, freed, state.thresholdPace)) {
+        runNote = `, ${freed} min Z2 aansluitend`;
+        diagnostics.constraints.push({ kind: 'run_z2_tail', date: p.cand.slot_date, detail: `${freed} min Z2 aansluitend` });
+      }
       if (session && epWork && epRun) {
-        if (p.isQuality && epWork.hill_work && applyHillWork(session)) runNote = ', bergop';
+        if (p.isQuality && epWork.hill_work && applyHillWork(session)) runNote += ', bergop';
         if (p.isLong && epWork.downhill_min) {
           if (applyDownhill(session, epWork.downhill_min)) runNote = `, ${epWork.downhill_min} min bergaf`;
           else diagnostics.constraints.push({ kind: 'downhill_no_room', date: p.cand.slot_date,
