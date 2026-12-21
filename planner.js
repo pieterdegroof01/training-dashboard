@@ -1948,8 +1948,11 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
 
   // C8: dagbeperkingen door doelen (engine computeMacrocycle, event_days).
   // Op een wedstrijddag (blocked) plant de planner niets; rond B- en C-doelen
-  // geldt een zoneplafond voor fietsen en geen geplande loop.
+  // geldt een zoneplafond voor fietsen en geen geplande loop. canon:PER-30:
+  // in het herstelvenster na een doel (reason after_event) mag een rustige
+  // loop, behalve op een dag zonder lopen (noRun); geen lange of kwaliteitsloop.
   const eventDays = mesocycle.event_days || {};
+  const recoveryRunOnly = d => !!eventDays[d] && eventDays[d].reason === 'after_event' && !eventDays[d].noRun && !eventDays[d].opener;
   const raceDates = Object.keys(eventDays).filter(d => eventDays[d].blocked && inWindow(d) && d >= today);
   // C8b: openerdagen per sport van het doel.
   const openerDates = Object.keys(eventDays).filter(d => eventDays[d].opener && inWindow(d) && d >= today).sort();
@@ -2250,6 +2253,10 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   // C8b: loopopener vóór een A- of B-loopdoel, vóór de rest van het loopbudget.
   for (const d of openerDates.filter(x => openerSport(x) === 'running')) {
     if ((occupiedByDate[d] || new Set()).has('running')) continue;
+    if (eventDays[d].noRun) {
+      diagnostics.constraints.push({ kind: 'opener_no_slot', date: d, detail: 'herstel na vorig doel' });
+      continue;
+    }
     const slot = windowSlots.find(s => s.slot_date === d && (s.modalities || []).includes('running') && !usedStrengthDates.has(d));
     const session = slot && slot.minutes >= OPENER_MIN_SLOT.running
       ? buildRunSession(d, 'opener', RUN_TSS_SENTINEL, slot.minutes, state.thresholdPace) : null;
@@ -2267,7 +2274,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     (s.modalities || []).includes('running')
     && !(occupiedByDate[s.slot_date] || new Set()).has('running')
     && !usedStrengthDates.has(s.slot_date)
-    && !eventDays[s.slot_date]);
+    && (!eventDays[s.slot_date] || recoveryRunOnly(s.slot_date)));
 
   const runnableCandidates = [];
   for (const cand of runCandidatesRaw) {
@@ -2307,10 +2314,12 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     const epRun = epSport === 'running' ? ep : null;
     const anchored = epRun && longAnchor ? sortedCands.find(c => c.slot_date === longAnchor.date) : null;
     // canon:PER-27: een vaste lange loop is de lange loop van de week; de
-    // planner zet de overige looptijd in duurlopen.
-    const longCand = fixedLongRun ? null : (anchored || sortedCands[0]);
+    // planner zet de overige looptijd in duurlopen. canon:PER-30: niet in het
+    // herstelvenster na een doel.
+    const longPool = sortedCands.filter(c => !recoveryRunOnly(c.slot_date));
+    const longCand = fixedLongRun ? null : (anchored || longPool[0] || null);
     const restCands = sortedCands.filter(c => c !== longCand).sort((a, b) => a.slot_date.localeCompare(b.slot_date));
-    const longRunDate = fixedLongRun ? fixedLongRun.date : longCand.slot_date;
+    const longRunDate = fixedLongRun ? fixedLongRun.date : longCand ? longCand.slot_date : null;
 
     let remaining = runBudget;
     const placements = [];
@@ -2343,7 +2352,8 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     const runHit = runHitReplaced ? null : runHitWanted;
     let qualityCand = null;
     if (runHit) {
-      qualityCand = restCands.find(c => Math.abs(daysBetween(c.slot_date, longRunDate)) >= 2
+      qualityCand = restCands.find(c => !recoveryRunOnly(c.slot_date)
+        && (longRunDate == null || Math.abs(daysBetween(c.slot_date, longRunDate)) >= 2)
         && !fixedHardRides.some(r => Math.abs(daysBetween(r.date, c.slot_date)) < hitGapDays)) || null;
       if (!qualityCand) diagnostics.constraints.push({ kind: 'run_quality_no_slot', date: null, detail: `Geen loopslot voor ${runHit} op 2+ dagen van de lange loop` });
     }
@@ -2953,6 +2963,8 @@ function fixedInstanceFor(date, f, ctx = null) {
   if ((f.skipDates || []).includes(date)) return { skip: 'user' };
   const ev = ctx && ctx.eventDays ? ctx.eventDays[date] || null : null;
   if (ev && ev.blocked) return { skip: 'event', label: ev.label || null };
+  // canon:PER-30: dag zonder lopen na een doel; een vaste loop vervalt.
+  if (ev && ev.noRun && f.modality === 'running') return { skip: 'after_event', label: ev.label || null };
   const session = buildFixedSession(date, f);
   if (!FIXED_ROLE_MODALITIES.has(f.modality)) return { session };
   const role = fixedSessionRole(f, ctx && ctx.derivedRoles ? ctx.derivedRoles[f.id] || null : null);
@@ -2963,8 +2975,10 @@ function fixedInstanceFor(date, f, ctx = null) {
     zone = FIXED_REDUCED_ZONE;
     reason = wk.taper ? 'taper' : 'recovery';
   }
-  // Het B/C-dagplafond is een fietsplafond; voor een vaste loop geldt het niet.
-  if (f.modality === 'cycling' && ev && Number.isFinite(ev.maxZone) && zn(zone) > ev.maxZone) {
+  // Het B/C-dagplafond vóór een doel is een fietsplafond; voor een vaste loop
+  // geldt het niet. Het herstelplafond na een doel (canon:PER-30) geldt voor beide.
+  const ceilingApplies = f.modality === 'cycling' || (ev && ev.reason === 'after_event');
+  if (ceilingApplies && ev && Number.isFinite(ev.maxZone) && zn(zone) > ev.maxZone) {
     zone = 'Z' + ev.maxZone;
     reason = 'event_ceiling';
   }
@@ -3015,6 +3029,7 @@ function fixedSkipNotes(fixedSessions, monday, todayISO, ctx = null) {
       const inst = fixedInstanceFor(date, f, ctx);
       if (inst.skip === 'user') out.push({ kind: 'fixed_skipped', date, fixedId: f.id, title: fixedSessionTitle(f), detail: 'overgeslagen door de atleet' });
       if (inst.skip === 'event') out.push({ kind: 'fixed_skipped_event', date, fixedId: f.id, title: fixedSessionTitle(f), label: inst.label, detail: 'wedstrijddag' });
+      if (inst.skip === 'after_event') out.push({ kind: 'run_blocked_after_event', date, fixedId: f.id, title: fixedSessionTitle(f), label: inst.label, detail: 'dag zonder lopen na doel' });
     }
   }
   return out;

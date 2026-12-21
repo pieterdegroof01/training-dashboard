@@ -24,6 +24,7 @@ const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, inse
 const bronnen = require('./bronnen');
 const garmin = require('./garmin');
 const { createStravaTokenManager } = require('./stravaToken');
+const { STRAVA_API_BASE } = require('./stravaApi');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan, planDiagnostics } = require('./planOverview');
@@ -461,7 +462,7 @@ async function fetchActivitiesFromStrava(token, afterTimestamp = null) {
   while (true) {
     const params = { per_page: 200, page };
     if (afterTimestamp) params.after = afterTimestamp;
-    const resp = await axios.get('https://www.strava.com/api/v3/athlete/activities', {
+    const resp = await axios.get(`${STRAVA_API_BASE}/athlete/activities`, {
       headers: { Authorization: `Bearer ${token}` }, params
     });
     if (!resp.data?.length) break;
@@ -843,7 +844,7 @@ async function matchPlannedToActual(data, userId) {
                              date <= (settings.unreliablePowerEnd   || '2020-12-31');
         try {
           const streamResp = await axios.get(
-            `https://www.strava.com/api/v3/activities/${actId}/streams?keys=watts,time&series_type=time`,
+            `${STRAVA_API_BASE}/activities/${actId}/streams?keys=watts,time&series_type=time`,
             { headers: { Authorization: `Bearer ${token}` } }
           );
           const wattsStream = streamResp.data.find(s => s.type === 'watts');
@@ -900,7 +901,7 @@ async function matchPlannedToActual(data, userId) {
                              date <= (settings.unreliablePowerEnd   || '2020-12-31');
         try {
           const streamResp = await axios.get(
-            `https://www.strava.com/api/v3/activities/${act.id}/streams?keys=watts,time&series_type=time`,
+            `${STRAVA_API_BASE}/activities/${act.id}/streams?keys=watts,time&series_type=time`,
             { headers: { Authorization: `Bearer ${token}` } }
           );
           const wattsStream = streamResp.data.find(s => s.type === 'watts');
@@ -958,7 +959,7 @@ async function matchPlannedToActual(data, userId) {
           if (!samples && token) {
             const key = isRun ? 'velocity_smooth' : 'watts';
             const resp = await axios.get(
-              `https://www.strava.com/api/v3/activities/${actId}/streams?keys=${key},time&series_type=time`,
+              `${STRAVA_API_BASE}/activities/${actId}/streams?keys=${key},time&series_type=time`,
               { headers: { Authorization: `Bearer ${token}` } }
             );
             const vS = (resp.data || []).find(x => x.type === key);
@@ -1202,7 +1203,7 @@ async function syncExerciseTemplates(userId, workouts) {
 app.get('/api/strava/athlete', async (req, res) => {
   try {
     const token = await getStravaToken();
-    const resp = await axios.get('https://www.strava.com/api/v3/athlete', { headers: { Authorization: `Bearer ${token}` } });
+    const resp = await axios.get(`${STRAVA_API_BASE}/athlete`, { headers: { Authorization: `Bearer ${token}` } });
     res.json(resp.data);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -1361,7 +1362,7 @@ async function computeMMPForActivity(userId, activityObj, token) {
   if (!activityObj.average_watts) return false;
   try {
     const resp = await axios.get(
-      `https://www.strava.com/api/v3/activities/${id}/streams?keys=watts&key_by_type=true`,
+      `${STRAVA_API_BASE}/activities/${id}/streams?keys=watts&key_by_type=true`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
     const wattsData = resp.data?.watts?.data;
@@ -1469,7 +1470,7 @@ async function computeThresholdPeaksForActivity(userId, act, token, hrMax) {
   const id = String(act.id);
   try {
     const resp = await axios.get(
-      `https://www.strava.com/api/v3/activities/${id}/streams?keys=time,heartrate,watts,distance,altitude,grade_smooth,latlng&key_by_type=true&series_type=time`,
+      `${STRAVA_API_BASE}/activities/${id}/streams?keys=time,heartrate,watts,distance,altitude,grade_smooth,latlng&key_by_type=true&series_type=time`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
     const peaks = engine.computeThresholdPeaks(resp.data || {}, {
@@ -2001,7 +2002,7 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
   if (await isOwnerId(userId)) try {
     const token = await getStravaToken();
     const resp  = await axios.get(
-      `https://www.strava.com/api/v3/activities/${sid}/streams?keys=watts,time,heartrate,cadence,altitude,distance,velocity_smooth,grade_smooth,latlng&series_type=time`,
+      `${STRAVA_API_BASE}/activities/${sid}/streams?keys=watts,time,heartrate,cadence,altitude,distance,velocity_smooth,grade_smooth,latlng&series_type=time`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
     streams = resp.data || [];
@@ -5693,7 +5694,7 @@ app.post('/webhook/strava', (req, res) => {
         userId = user.id;
         const token = await getStravaToken();
         const { data: activity } = await axios.get(
-          `https://www.strava.com/api/v3/activities/${object_id}`,
+          `${STRAVA_API_BASE}/activities/${object_id}`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
 

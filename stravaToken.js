@@ -1,4 +1,5 @@
 'use strict';
+const { STRAVA_OAUTH_TOKEN_URL } = require('./stravaApi');
 // Strava-tokenbeheer (B1). Strava roteert het refresh token: elke refresh kan
 // een nieuw token teruggeven en het oude vervalt dan. Het nieuwste token staat
 // daarom in de database (integration_tokens) en overleeft zo een redeploy.
@@ -8,11 +9,11 @@
 // handmatig vernieuwd token in Railway zonder dat iemand de database leegt.
 // Tokens worden nooit gelogd; foutmeldingen bevatten alleen de HTTP-status.
 
-function createStravaTokenManager({ post, loadToken, saveToken, envToken, clientId, clientSecret, nowSec = () => Math.floor(Date.now() / 1000), warn = console.warn }) {
+function createStravaTokenManager({ post, tokenUrl = STRAVA_OAUTH_TOKEN_URL, loadToken, saveToken, envToken, clientId, clientSecret, nowSec = () => Math.floor(Date.now() / 1000), warn = console.warn }) {
   const cache = { accessToken: null, expiresAt: 0, refreshToken: null };
 
   async function refreshWith(refreshToken) {
-    const resp = await post('https://www.strava.com/oauth/token', {
+    const resp = await post(tokenUrl, {
       client_id: clientId(),
       client_secret: clientSecret(),
       refresh_token: refreshToken,

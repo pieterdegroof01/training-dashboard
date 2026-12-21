@@ -1443,6 +1443,7 @@ async function renderPlanningTab() {
   if (evPast) chips.push('<span class="pf-chip pf-chip--warn">Je A-doel ligt achter je: stel een nieuw doel in</span>');
   (d.goalWarnings || []).forEach(w => {
     if (w.kind === 'a_events_close') chips.push('<span class="pf-chip pf-chip--warn">Twee A-doelen ' + w.weeks + ' weken uit elkaar: de tweede piek is beperkt</span>');
+    if (w.kind === 'event_recovery_breaks_block') chips.push('<span class="pf-chip pf-chip--warn">' + _plEsc((w.name || 'Je ' + w.priority + '-doel') + ': ' + w.easyDays + ' rustige dagen erna, dat onderbreekt in de praktijk je blok') + '</span>');
   });
   document.getElementById('plChips').innerHTML = chips.join('');
 
@@ -1668,7 +1669,7 @@ function _shiftISO(iso, delta){ const d = new Date(iso + 'T12:00:00'); d.setDate
 // uit PFCompliance. Hier wordt niets berekend behalve opmaak en optellen.
 const WK_DAYS = ['Ma','Di','Wo','Do','Vr','Za','Zo'];
 const WK_MOD_COL = { cycling: '--accent2', running: '--chart-hr', strength: '--chart-cad', other: '--muted' };
-const WK_CEIL_LBL = { legs_within_6h_before: 'voor been', legs_z2: 'been', legs_z3: 'herstel', before_b_event: 'voor B', after_b_event: 'na B', before_c_event: 'voor C' };
+const WK_CEIL_LBL = { legs_within_6h_before: 'voor been', legs_z2: 'been', legs_z3: 'herstel', before_b_event: 'voor B', after_event: 'na doel', before_c_event: 'voor C' };
 const WK_MODEL_LBL = { pyramidal: 'Piramidaal', polarized: 'Gepolariseerd', 'threshold-heavy': 'Drempelzwaar', 'volume-only': 'Alleen volume', gemengd: 'Gemengd', 'mixed/onbekend': 'Gemengd' };
 const WK_TONE_CHIP = { ok: 'pf-chip--ok', warn: 'pf-chip--warn', bad: 'pf-chip--bad', plan: '', extra: 'pf-chip--info' };
 let _wkChartObs = null;

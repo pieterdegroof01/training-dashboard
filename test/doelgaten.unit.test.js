@@ -54,12 +54,14 @@ describe('meerdaagse doelen', () => {
       assert.strictEqual(c(d).race_tss, Math.round(3 * 0.9 * 0.9 * 100));
     }
     assert.strictEqual(c('2027-03-15').maxZone, 2);
-    assert.strictEqual(c('2027-03-15').reason, 'after_b_event');
-    assert.strictEqual(c('2027-03-16').reason, 'no_restriction');
+    assert.strictEqual(c('2027-03-15').reason, 'after_event');
+    // canon:PER-30: fiets langer dan 150 min 2 Z2-dagen, meerdaags +1.
+    assert.strictEqual(c('2027-03-17').reason, 'after_event');
+    assert.strictEqual(c('2027-03-18').reason, 'no_restriction');
   });
   test('eendaags doel blijft zoals het was', () => {
     const one = normalizeGoalEvents([{ name: 'B', date: '2027-03-12', priority: 'B' }]);
-    assert.strictEqual(eventDayConstraintForDate('2027-03-13', one).reason, 'after_b_event');
+    assert.strictEqual(eventDayConstraintForDate('2027-03-13', one).reason, 'after_event');
     assert.strictEqual(eventDayConstraintForDate('2027-03-14', one).reason, 'no_restriction');
   });
 });

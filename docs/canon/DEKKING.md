@@ -7,11 +7,11 @@ Niet met de hand wijzigen: pas de bronbestanden aan en draai `npm run canon:gen`
 
 De vier assen spannen 432 cellen op (3 × discipline, 4 × niveau, 3 × urenbudget, 12 × doeltype).
 Per domein is elke cel gevuld, expliciet leeg met een terugval, of niet van toepassing: 144 gevuld, 3504 leeg, 672 niet van toepassing.
-De inventaris telt 100 beslissingen, de matrix 92 vragen en 31 modifiervragen.
+De inventaris telt 100 beslissingen, de matrix 93 vragen en 31 modifiervragen.
 
 | Domein | Status | Beslissingen | Vragen | Gevuld | Leeg: canon | Leeg: alleen engine | Leeg: engine beslist niets | Cellen gevuld | Cellen leeg | Cellen n.v.t. |
 |---|---|---|---|---|---|---|---|---|---|---|
-| PER Periodisering: fasen, blokweek, herstel, opbouw | omgezet | 26 | 21 | 21 | 0 | 0 | 0 | 144 | 288 | 0 |
+| PER Periodisering: fasen, blokweek, herstel, opbouw | omgezet | 26 | 22 | 22 | 0 | 0 | 0 | 144 | 288 | 0 |
 | TAP Taper | gepland | 6 | 6 | 0 | 6 | 0 | 0 | 0 | 252 | 180 |
 | EVT Eventspecificiteit en piekfase | gepland | 16 | 10 | 0 | 7 | 4 | 0 | 0 | 372 | 60 |
 | BEL Belasting: TSS, CTL/ATL/TSB, ACWR | gepland | 10 | 10 | 0 | 5 | 5 | 0 | 0 | 432 | 0 |
@@ -30,41 +30,41 @@ Elke regel is een groep van 12 cellen (niveau × urenbudget). Per domein het aan
 
 | Doeltype | Discipline | Rol | PER | TAP | EVT | BEL | ZON | INT | KRA | LOP | VOE | HER |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| base | fiets | primair | 19/19 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| base | loop | secundair | 19/19 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
+| base | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
+| base | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
 | base | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| ftp | fiets | primair | 19/19 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| ftp | loop | secundair | 19/19 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
+| ftp | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
+| ftp | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
 | ftp | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| vo2max | fiets | primair | 19/19 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| vo2max | loop | secundair | 19/19 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
+| vo2max | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
+| vo2max | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
 | vo2max | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| fatloss | fiets | primair | 19/19 | - | 1 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| fatloss | loop | secundair | 19/19 | - | 1 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| fatloss | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| fatloss | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 6 | 7 |
 | fatloss | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 5 | 7 |
-| maintenance | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| maintenance | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
+| maintenance | fiets | primair | 21/21 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
+| maintenance | loop | secundair | 21/21 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
 | maintenance | kracht | ondersteunend | 9/9 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| short_steady | fiets | primair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| short_steady | loop | secundair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| short_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| short_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
 | short_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| threshold_steady | fiets | primair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| threshold_steady | loop | secundair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| threshold_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| threshold_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
 | threshold_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| variable | fiets | primair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| variable | loop | secundair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| variable | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| variable | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
 | variable | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| long_steady | fiets | primair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| long_steady | loop | secundair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
+| long_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| long_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
 | long_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| run_short | fiets | secundair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| run_short | loop | primair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
+| run_short | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| run_short | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
 | run_short | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| run_threshold | fiets | secundair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| run_threshold | loop | primair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
+| run_threshold | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| run_threshold | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
 | run_threshold | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| run_long | fiets | secundair | 16/16 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| run_long | loop | primair | 16/16 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
+| run_long | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
+| run_long | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
 | run_long | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
 
 ## Vragen per domein
@@ -221,6 +221,13 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Cellen: discipline: fiets, loop. Onderscheid: discipline, niveau. Modifiers: geen.
 - Beslissingen nu: geen, de engine beslist hier niets.
 - Regels: PER-28.
+
+**V-PER-22** Hoe lang en hoe rustig is het herstel na een wedstrijd, per sport en duur?
+
+- Populatie: Hybride atleten na een loop- of fietswedstrijd van A-, B- of C-prioriteit. Ingreep: Herstelvenster naar sport en duur, met dagen zonder lopen. Vergelijking: Eén vaste rustige dag na een B-doel, niets na een C-doel. Uitkomst: Herstel van kracht, arbeidsvermogen en VO2max, prestatie in de weken erna.
+- Cellen: discipline: fiets, loop. Onderscheid: discipline. Modifiers: geen.
+- Beslissingen nu: geen, de engine beslist hier niets.
+- Regels: PER-30.
 
 ### TAP Taper
 

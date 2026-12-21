@@ -468,6 +468,54 @@
       "titel": "Effects of different protocols of high intensity interval training for VO2max improvements in adults: a meta-analysis of randomised controlled trials",
       "bron": "J Sci Med Sport 22(8):941-947",
       "doi": "10.1016/j.jsams.2019.01.013"
+    },
+    "sherman1984": {
+      "soort": "observationeel",
+      "auteurs": "Sherman WM, Armstrong LE, Murray TM, Hagerman FC, Costill DL, Staron RC, Ivy JL",
+      "jaar": 1984,
+      "titel": "Effect of a 42.2-km footrace and subsequent rest or exercise on muscular strength and work capacity",
+      "bron": "J Appl Physiol 57(6):1668-1673",
+      "doi": "10.1152/jappl.1984.57.6.1668"
+    },
+    "petersen2007": {
+      "soort": "observationeel",
+      "auteurs": "Petersen K, Hansen CB, Aagaard P, Madsen K",
+      "jaar": 2007,
+      "titel": "Muscle mechanical characteristics in fatigue and recovery from a marathon race in highly trained runners",
+      "bron": "Eur J Appl Physiol 101(3):385-396",
+      "doi": "10.1007/s00421-007-0504-x"
+    },
+    "takayama2017": {
+      "soort": "observationeel",
+      "auteurs": "Takayama F, Aoyagi A, Shimazu W, Nabekura Y",
+      "jaar": 2017,
+      "titel": "Effects of marathon running on aerobic fitness and performance in recreational runners one week after a race",
+      "bron": "J Sports Med 2017:9402386",
+      "doi": "10.1155/2017/9402386"
+    },
+    "macchi2021": {
+      "soort": "observationeel",
+      "auteurs": "Macchi R et al.",
+      "jaar": 2021,
+      "titel": "Sex Influence on the Functional Recovery Pattern After a Graded Running Race: Original Analysis to Identify the Recovery Profiles",
+      "bron": "Front Physiol 12:649396",
+      "doi": "10.3389/fphys.2021.649396"
+    },
+    "wiewelhove2018": {
+      "soort": "rct",
+      "auteurs": "Wiewelhove T, Schneider C, Schmidt A et al.",
+      "jaar": 2018,
+      "titel": "Effects of different recovery strategies following a half-marathon on fatigue markers in recreational runners",
+      "bron": "PLoS ONE 13(11):e0207313",
+      "doi": "10.1371/journal.pone.0207313"
+    },
+    "murray2018": {
+      "soort": "narratieve_review",
+      "auteurs": "Murray B, Rosenbloom C",
+      "jaar": 2018,
+      "titel": "Fundamentals of glycogen metabolism for coaches and athletes",
+      "bron": "Nutr Rev 76(4):243-259",
+      "doi": "10.1093/nutrit/nuy001"
     }
   }
 }

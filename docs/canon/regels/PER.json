@@ -1322,6 +1322,94 @@
         "test/periodisering.unit.test.js"
       ],
       "laatste_beoordeling": "2026-12-20"
+    },
+    {
+      "id": "PER-30",
+      "status": "actief",
+      "regel": "Na elke wedstrijd (A, B of C) volgt een herstelvenster waarvan de lengte afhangt van sport en verwachte duur per dag: lopen tot 30 min 2 dagen plafond Z2, 30 tot 75 min 1 dag zonder lopen en 3 dagen Z2, 75 tot 150 min 2 en 4, langer 3 en 7; fietsen tot 150 min 1 dag Z2, langer 2; trail +1 op beide, meerdaags +1 Z2-dag; zonder duur de typische duur van de snelkeuze, anders 1 dag Z2. Op een dag zonder lopen mag fietsen tot Z2.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "recoveryBands": {
+          "waarde": {
+            "running": [
+              {
+                "maxMin": 30,
+                "noRunDays": 0,
+                "easyDays": 2
+              },
+              {
+                "maxMin": 75,
+                "noRunDays": 1,
+                "easyDays": 3
+              },
+              {
+                "maxMin": 150,
+                "noRunDays": 2,
+                "easyDays": 4
+              },
+              {
+                "maxMin": null,
+                "noRunDays": 3,
+                "easyDays": 7
+              }
+            ],
+            "cycling": [
+              {
+                "maxMin": 150,
+                "noRunDays": 0,
+                "easyDays": 1
+              },
+              {
+                "maxMin": null,
+                "noRunDays": 0,
+                "easyDays": 2
+              }
+            ],
+            "downhillExtraDays": 1,
+            "multiDayExtraEasyDays": 1,
+            "fallbackEasyDays": 1,
+            "presetMinutes": {
+              "5k": 25,
+              "10k": 50,
+              "half_marathon": 110,
+              "marathon": 240,
+              "trail": 180
+            }
+          },
+          "eenheid": "dagen na de (laatste) wedstrijddag; maxMin = bovengrens verwachte duur per dag in minuten, null = open",
+          "constante": "RECOVERY_BANDS"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "waarschuwing",
+        "tekst": "Een marathon als B- of C-doel geeft zeven rustige dagen en onderbreekt in de praktijk het blok."
+      },
+      "bronnen": [
+        "sherman1984",
+        "petersen2007",
+        "takayama2017",
+        "macchi2021",
+        "wiewelhove2018",
+        "murray2018"
+      ],
+      "engine": [
+        "engine.postEventRecovery",
+        "engine.eventDayConstraintForDate"
+      ],
+      "toelichting": "Besluit Pieter 21 december 2026 (voorstel herstel-na-b-c-doel): de prioriteit bepaalt alleen de voorbereiding, het herstel hangt af van sport en duur; C krijgt dezelfde hersteldagen als B en de dagregels gelden ook binnen de herstelweek na een A-doel. Lopen: na een marathon herstelt kracht en arbeidsvermogen bij volledige rust beter dan bij dagelijks rustig lopen (Sherman 1984); sprongvermogen is na vijf dagen nog 12% lager (Petersen 2007); VO2max en drempelsnelheid zijn na zeven dagen terug (Takayama 2017). Na een heuvelachtige 20 km is de kracht van de beenstrekkers na vier dagen nog ongeveer 11% lager, ook zonder spierpijn (Macchi 2021); na een halve marathon minstens 24 uur vermoeidheid (Wiewelhove 2018). 5 en 10 km zijn afgeleid, zonder directe studie. Fietsen is vrijwel concentrisch; het herstel is vooral glycogeen, 24 uur en 24 tot 36 uur na zeer lange inspanning (Murray en Rosenbloom 2018). Trail volgt de canonsectie Excentrische belasting en spierschade. Het weekdoel gaat niet extra omlaag; het zoneplafond beperkt al wat haalbaar is.",
+      "herbeoordeling": "Een studie die het herstel na 5 of 10 km of na een eendaagse wegwedstrijd dag voor dag volgt, of leerlaagdata over hoe snel de atleet na een wedstrijd weer belastbaar is.",
+      "tests": [
+        "test/herstelnadoel.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-21"
     }
   ]
 }
