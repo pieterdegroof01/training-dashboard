@@ -7,6 +7,7 @@
 
 const engine = require('./engine');
 const { addDaysISO } = require('./planOverview');
+const { computeProgressionLevels } = require('./planner');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CORE_WEEKS = 4;            // oefeningen uit de laatste 4 weken
@@ -22,7 +23,12 @@ const MAX_SLEEP_DAYS = 92;
 const MAX_FOOD_DAYS = 92;
 const MAX_ROUNDS = 4;
 
-const LIT_CHUNK = 12000;   // tekens per deel van haal_literatuur
+const LIT_CHUNK = 12000;   // tekens per deel van haal_literatuur en haal_canon
+const MAX_SESSION_DAYS = 14;     // haal_sessie_inhoud: dagen per aanroep
+const PROGRESS_LOG_DEFAULT = 10; // haal_progressie: logregels standaard
+const PROGRESS_LOG_MAX = 40;
+const CORE_EXEC_DAYS = 14;       // vaste regel laatste uitvoeringen
+const CORE_EXEC_MAX = 3;
 
 const READ_TOOLS = [
   {
@@ -81,6 +87,45 @@ const READ_TOOLS = [
         deel: { type: 'integer', minimum: 1, description: 'Welk deel (standaard 1).' },
       },
       required: ['titel'],
+    },
+  },
+  {
+    name: 'haal_sessie_inhoud',
+    description: 'Haal de inhoud van geplande sessies op uit het weekplan: blokken (zone, duur, wattdoel of tempodoel, herhalingen, herstel, structuur), ' +
+      'de workout uit de bibliotheek (naam, familie, niveau, energiesysteem, doelniveau) en plan-TSS. Bij uitgevoerde sessies ook de uitvoering: ' +
+      'uitvoeringsscore per herhaling (gehaald/deels/niet), RPE, werkelijke duur en TSS, of gemist. Maximaal ' + MAX_SESSION_DAYS + ' dagen per aanroep.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        van: { type: 'string', description: 'YYYY-MM-DD' },
+        tot: { type: 'string', description: 'YYYY-MM-DD (tot en met); weglaten = alleen van.' },
+        sessie: { type: 'integer', minimum: 0, description: 'Alleen deze sessie (nummer tussen [ ] uit het weekplan); alleen samen met één dag.' },
+      },
+      required: ['van'],
+    },
+  },
+  {
+    name: 'haal_progressie',
+    description: 'Haal de progressie van de intervalworkouts op: het huidige niveau per energiesysteem (berekend door de planner uit uitvoering en RPE, met detraining) ' +
+      'en de laatste regels van de progressielog (datum, workout, niveau, uitkomst, RPE). Hiermee leg je uit waarom de planner een format of niveau kiest.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        aantal: { type: 'integer', minimum: 1, maximum: PROGRESS_LOG_MAX, description: 'Aantal logregels, nieuwste eerst (standaard ' + PROGRESS_LOG_DEFAULT + ').' },
+        systeem: { type: 'string', description: 'Alleen dit energiesysteem (sleutel zoals in het resultaat); weglaten = alle.' },
+      },
+    },
+  },
+  {
+    name: 'haal_canon',
+    description: 'Haal een sectie op uit de trainingscanon van PeakForm (PeakForm_Trainingstheorie.md), de wetenschappelijke basis van engine en planner. ' +
+      'Zonder sectie krijg je de lijst met sectiekoppen. Citeer de canon op sectiekop. Lange secties komen in delen van ' + LIT_CHUNK + ' tekens.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        sectie: { type: 'string', description: 'Sectiekop zoals in de lijst; een deel van de kop mag ook.' },
+        deel: { type: 'integer', minimum: 1, description: 'Welk deel (standaard 1).' },
+      },
     },
   },
 ];
@@ -343,6 +388,168 @@ function toolLiteratuur(input, { literature = [] } = {}) {
   };
 }
 
+// ── Sessie-inhoud, uitvoering en progressie (coach-gaten §4) ────────────────
+// Alles komt uit het opgeslagen weekplan (planner) en users.progression_levels;
+// niveaus herrekent planner.computeProgressionLevels, zoals de server dat doet.
+const isNum = v => typeof v === 'number' && Number.isFinite(v);
+// Tempo in s/km als m:ss (alleen opmaak, geen rekenwerk op de inhoud).
+const fmtPace = sec => (isNum(sec) && sec > 0 ? Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0') : null);
+const paceFromSpeed = v => (isNum(v) && v > 0 ? fmtPace(1000 / v) : null);
+const SESSION_TYPE = { cycling: 'fiets', running: 'loop', strength: 'kracht', gym: 'kracht', swimming: 'zwem', rest: 'rust' };
+
+function blockTargets(b) {
+  const out = {};
+  if (isNum(b.wattMin) && b.wattMin > 0) out.watt = [b.wattMin, isNum(b.wattMax) ? b.wattMax : null];
+  if (isNum(b.paceMinSec) || isNum(b.paceMaxSec)) out.tempo_per_km = [fmtPace(b.paceMinSec), fmtPace(b.paceMaxSec)];
+  return out;
+}
+
+function compactBlock(b) {
+  if (!b || typeof b !== 'object') return null;
+  const out = { soort: b.type || null, zone: b.zone || null, duur_min: isNum(b.duration) ? b.duration : null, ...blockTargets(b) };
+  if (isNum(b.herhalingen) && b.herhalingen > 1) {
+    out.herhalingen = b.herhalingen;
+    if (b.herstelBlok) out.herstel = { duur_min: b.herstelBlok.duration ?? null, zone: b.herstelBlok.zone || null, ...blockTargets(b.herstelBlok) };
+  }
+  if (b.structuur) out.structuur = b.structuur;
+  return out;
+}
+
+function sessionStatus(s, date, todayISO) {
+  if (s.missed) return 'gemist';
+  if (s.unplanned) return 'ongepland uitgevoerd';
+  if (s.completionScore !== undefined || s.matchedActivityId || s.matchedWorkoutId) return 'uitgevoerd';
+  if (date < todayISO) return 'niet gekoppeld';
+  return 'gepland';
+}
+
+function compactExecution(ex, isRun) {
+  if (!ex) return null;
+  const val = v => (isRun ? paceFromSpeed(v) : v);
+  return {
+    uitkomst: ex.uitkomst, bron: ex.bron, gehaald: ex.gehaald ?? null, totaal: ex.totaal ?? null,
+    ...(Array.isArray(ex.herhalingen) && ex.herhalingen.length ? {
+      eenheid: isRun ? 'tempo per km' : 'watt',
+      herhalingen: ex.herhalingen.map(r => ({
+        doel: Array.isArray(r.doel) ? (isRun ? r.doel.map(paceFromSpeed) : r.doel) : null,
+        gemiddeld: val(r.gemiddeld), status: r.status,
+      })),
+    } : {}),
+  };
+}
+
+function sessionContent(date, index, s, todayISO) {
+  const isRun = s.type === 'running';
+  const status = sessionStatus(s, date, todayISO);
+  const rpe = isNum(s.rpe) ? { rpe: s.rpe, rpe_bron: 'PeakForm' } : isNum(s.stravaRpe) ? { rpe: s.stravaRpe, rpe_bron: 'Strava' } : {};
+  const w = s.workout;
+  return {
+    datum: date, sessie: index, titel: s.title || null, type: SESSION_TYPE[s.type] || s.type || null,
+    ...(s.split ? { split: s.split } : {}), ...(s.sessionType ? { sessietype: s.sessionType } : {}),
+    ...(s.source === 'fixed' ? { vast: true } : {}), ...(s.omgeving ? { omgeving: s.omgeving } : {}),
+    duur_min: isNum(Number(s.duration)) && s.duration != null ? Math.round(Number(s.duration)) : null,
+    plan_tss: isNum(Number(s.targetTSS)) && s.targetTSS != null ? Number(s.targetTSS) : null,
+    ...(w ? { workout: {
+      naam: w.naam || null, familie: w.familie || null, niveau: w.niveau ?? null, energiesysteem: w.energiesysteem || null,
+      ...(isNum(w.doelniveau) ? { doelniveau: w.doelniveau } : {}),
+    } } : {}),
+    blokken: (s.blokken || []).map(compactBlock).filter(Boolean),
+    status,
+    ...(status === 'uitgevoerd' || status === 'ongepland uitgevoerd' ? {
+      uitvoering: {
+        compliance_score: s.completionScore ?? null,
+        werkelijke_duur_min: s.actualDuration ?? null,
+        werkelijke_tss: s.actualTSS ?? null,
+        ...rpe,
+        ...(s.execution ? { herhalingen_oordeel: compactExecution(s.execution, isRun) } : {}),
+      },
+    } : {}),
+  };
+}
+
+function toolSessieInhoud(input, { weekPlan, todayISO }) {
+  const van = input?.van;
+  const tot = input?.tot || van;
+  const err = rangeError(van, tot, MAX_SESSION_DAYS);
+  if (err) return { fout: err };
+  const idx = input?.sessie;
+  const wantIdx = idx !== undefined && idx !== null;
+  if (wantIdx && van !== tot) return { fout: 'sessie kan alleen met één dag (laat tot weg)' };
+  const sessies = [];
+  for (const [d, ss] of Object.entries(weekPlan || {}).filter(([d]) => DATE_RE.test(d) && d >= van && d <= tot).sort((a, b) => a[0].localeCompare(b[0]))) {
+    (ss || []).forEach((s, i) => { if (s && (!wantIdx || i === Number(idx))) sessies.push(sessionContent(d, i, s, todayISO)); });
+  }
+  if (wantIdx && !sessies.length) return { fout: 'geen sessie [' + idx + '] op ' + van };
+  return { van, tot, aantal: sessies.length, sessies };
+}
+
+// Workoutnaam bij een logregel: uit het weekplan (de log bewaart alleen het id).
+function workoutNames(weekPlan) {
+  const names = new Map();
+  for (const [d, ss] of Object.entries(weekPlan || {})) {
+    for (const s of ss || []) if (s?.workout?.id) names.set(d + '|' + s.workout.id, s.workout.naam || null);
+  }
+  return names;
+}
+
+function logRow(e, names) {
+  return {
+    datum: e.datum, workout: names.get(e.datum + '|' + e.workoutId) || e.workoutId || null, familie: e.familie || null,
+    systeem: e.systeem, niveau: e.niveau ?? null, uitkomst: e.uitkomst, rpe: isNum(e.rpe) ? e.rpe : null,
+  };
+}
+
+function toolProgressie(input, { progressionLog = [], weekPlan, todayISO }) {
+  const log = (progressionLog || []).filter(e => e && e.datum && e.systeem && e.uitkomst);
+  if (!log.length) return { fout: 'nog geen uitgevoerde workouts uit de bibliotheek in de progressielog' };
+  const niveaus = computeProgressionLevels(log, todayISO);
+  const sys = String(input?.systeem || '').trim();
+  if (sys && !niveaus[sys]) return { fout: 'onbekend energiesysteem', systemen: Object.keys(niveaus) };
+  const n = Math.min(PROGRESS_LOG_MAX, Math.max(1, Number.parseInt(input?.aantal, 10) || PROGRESS_LOG_DEFAULT));
+  const names = workoutNames(weekPlan);
+  const rows = log.filter(e => !sys || e.systeem === sys).sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, n);
+  const pick = sys ? { [sys]: niveaus[sys] } : niveaus;
+  return {
+    berekend_op: todayISO,
+    niveaus: Object.fromEntries(Object.entries(pick).map(([k, v]) => [k, {
+      niveau: v.niveau, laatst: v.laatst, familie: v.familie,
+      ...(v.herhaal ? { herhaal_workout: v.herhaal } : {}), ...(v.mijdFamilie ? { mijd_familie: v.mijdFamilie } : {}),
+    }])),
+    log_totaal: log.length, log: rows.map(e => logRow(e, names)),
+  };
+}
+
+// Vaste regel (coach-gaten §4): de laatste uitgevoerde bibliotheekworkouts,
+// nieuwste eerst. Leeg = geen regel.
+function executionCore(progressionLog, weekPlan, todayISO, days = CORE_EXEC_DAYS, max = CORE_EXEC_MAX) {
+  const from = addDaysISO(todayISO, -(days - 1));
+  const names = workoutNames(weekPlan);
+  return (progressionLog || []).filter(e => e && e.uitkomst && e.datum >= from && e.datum <= todayISO)
+    .sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, max).map(e => logRow(e, names));
+}
+
+// Trainingscanon (docs/PeakForm_Trainingstheorie.md), per ##-sectie. De tekst
+// komt van de aanroeper (server leest het bestand één keer).
+function canonSections(text) {
+  const parts = String(text || '').split(/^(?=## )/m).filter(p => p.startsWith('## '));
+  return parts.map(p => ({ kop: p.slice(3, p.indexOf('\n') < 0 ? undefined : p.indexOf('\n')).trim(), tekst: p.trim() }));
+}
+
+function toolCanon(input, { canonText } = {}) {
+  const secs = canonSections(canonText);
+  if (!secs.length) return { fout: 'canon niet beschikbaar' };
+  const q = String(input?.sectie || '').trim().toLowerCase();
+  if (!q) return { secties: secs.map(s => s.kop) };
+  const exact = secs.filter(s => s.kop.toLowerCase() === q);
+  const hits = exact.length ? exact : secs.filter(s => s.kop.toLowerCase().includes(q));
+  if (!hits.length) return { fout: 'geen sectie met deze kop', secties: secs.map(s => s.kop) };
+  if (hits.length > 1) return { fout: 'meerdere treffers, kies een sectie', secties: hits.map(s => s.kop) };
+  const doc = hits[0];
+  const delen = Math.max(1, Math.ceil(doc.tekst.length / LIT_CHUNK));
+  const deel = Math.min(Math.max(1, Math.floor(Number(input?.deel) || 1)), delen);
+  return { sectie: doc.kop, deel, delen, inhoud: doc.tekst.slice((deel - 1) * LIT_CHUNK, deel * LIT_CHUNK) };
+}
+
 // Voert één alleen-lezen tool uit. Onbekende tool of fout = { fout }.
 function runReadTool(name, input, data) {
   try {
@@ -351,6 +558,9 @@ function runReadTool(name, input, data) {
     if (name === 'haal_slaap') return toolSlaap(input, data);
     if (name === 'haal_voeding') return toolVoeding(input, data);
     if (name === 'haal_literatuur') return toolLiteratuur(input, data);
+    if (name === 'haal_sessie_inhoud') return toolSessieInhoud(input, data);
+    if (name === 'haal_progressie') return toolProgressie(input, data);
+    if (name === 'haal_canon') return toolCanon(input, data);
     return { fout: 'onbekende tool' };
   } catch (e) {
     return { fout: 'ophalen mislukt: ' + e.message };
@@ -409,4 +619,5 @@ module.exports = {
   READ_TOOLS, READ_TOOL_NAMES, MAX_ROUNDS, MAX_EXERCISE_WEEKS, MAX_ACTIVITIES,
   strengthCore, sleepCore, sessionsCore, stravaWindow, hevyWindow, clockFields, runReadTool, runToolLoop,
   toolKrachtoefening, toolActiviteiten, toolSlaap, toolVoeding, toolLiteratuur, LIT_CHUNK,
+  toolSessieInhoud, toolProgressie, toolCanon, executionCore, canonSections,
 };

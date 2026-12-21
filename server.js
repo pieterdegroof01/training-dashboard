@@ -3415,6 +3415,7 @@ function buildCoachChatSystem(ctx, topic, topicFacts, athlete, profileText = '',
   const strengthCore = coachTools.strengthCore(ctx.hevyWorkouts || [], today);
   const sleepCore = coachTools.sleepCore(ctx.sleep || {}, state.sleepMetrics, today);
   const sessionsCore = coachTools.sessionsCore(ctx.activities || [], ctx.hevyWorkouts || [], today);
+  const execCore = coachTools.executionCore((ctx.user.progression_levels || {}).log || [], weekPlan, today);
 
   const phase = nutritionPhase.nutritionPhase(settings, today);
   const mt = ns.macroTargets;
@@ -3427,6 +3428,7 @@ function buildCoachChatSystem(ctx, topic, topicFacts, athlete, profileText = '',
 
 WETENSCHAPPELIJK KADER (canon: docs/PeakForm_Trainingstheorie.md)
 Banister: TSB = CTL − ATL. ACWR optimaal 0,8–1,3 (Gabbett 2016), boven 1,5 verhoogd blessurerisico. Monotony boven 2,0 = te weinig variatie (Foster 1998). Gepolariseerd ~80% laag (Seiler 2010). Concurrent training: duurvolume is de sterkste interferentiebron (Wilson 2012), kracht vóór duur met minimaal 6 uur herstel. ${nutritionPhase.phaseKader(phase)}
+Meer uit de canon (per sectiekop, citeer op sectiekop): haal_canon.
 
 VANDAAG: ${dn} (${today})
 
@@ -3442,6 +3444,7 @@ BEREKEND DOOR DE ENGINE
 - Voedingsdoel (engine): ${macroTxt}
 - Voeding 7 dagen: ${ns.daysLogged ? `${ns.avgKcal} kcal/dag, ${ns.avgProtein} g eiwit (${ns.proteinPerKg ?? '–'} g/kg), ${ns.daysLogged} dagen gelogd` : 'niet gelogd'}
 - Gewicht: ${state.currentWeight ?? 'onbekend'} kg (doelen, streefgewicht en drempels staan in het coachprofiel)
+- Laatste uitvoeringen intervalworkouts (planner, 14 dagen; inhoud en uitvoering per herhaling: haal_sessie_inhoud, niveaus: haal_progressie): ${execCore.length ? JSON.stringify(execCore) : 'geen'}
 
 KRACHT: WERKSETS LAATSTE 2 SESSIES PER OEFENING (Hevy, laatste 4 weken; e1rm = engine, Epley op de beste werkset)
 ${strengthCore.length ? JSON.stringify(strengthCore) : 'Geen krachtsessies in de laatste 4 weken.'}
@@ -3491,12 +3494,23 @@ function coachMemoryTopicKeys(ctx, activityId, conversationId) {
   return coachMemory.topicKeys({ activity, hevyWorkouts: ctx.hevyWorkouts, templatesById: ctx.templatesById, weekPlan: ctx.weekPlan, conversationId });
 }
 
+// Trainingscanon voor haal_canon: één keer lezen, daarna uit het geheugen.
+let _canonText = null;
+function canonText() {
+  if (_canonText === null) {
+    try { _canonText = _fss.readFileSync(path.join(__dirname, 'docs', 'PeakForm_Trainingstheorie.md'), 'utf8'); }
+    catch (e) { console.warn('haal_canon: canon niet leesbaar', e.message); _canonText = ''; }
+  }
+  return _canonText;
+}
+
 // Data voor de alleen-lezen coachtools: alles uit loadCoachContext (DB), activiteitfeiten via de engine.
 function coachToolData(ctx) {
   return {
     hevyWorkouts: ctx.hevyWorkouts || [], activities: ctx.activities || [], sleepMap: ctx.sleep || {},
     nutrition: ctx.nutrition || {}, weightKg: ctx.state.currentWeight ?? null, todayISO: ctx.today,
     literature: ctx.user.literature || [],
+    weekPlan: ctx.weekPlan || {}, progressionLog: (ctx.user.progression_levels || {}).log || [], canonText: canonText(),
     activityFacts: a => coachActivityFacts(a, ctx.activities, ctx.settings, null).facts,
   };
 }
