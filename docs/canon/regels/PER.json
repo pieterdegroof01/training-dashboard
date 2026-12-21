@@ -1002,7 +1002,18 @@
     {
       "id": "PER-24",
       "status": "actief",
-      "regel": "De hoofddiscipline krijgt 4 sessies per week, kracht 2 in base en build en 1 vanaf de piek, de tweede duursport 1; bij kracht als hoofddoel 3 kracht, 2 fiets en 1 loop.",
+      "regel": "De hoofddiscipline krijgt 4 sessies per week, kracht 2 in base en build en 1 vanaf de piek, de tweede duursport 1; bij kracht als hoofddoel 3 kracht, 2 fiets en 1 loop. Hoofddiscipline is de sport van het A-doel; zonder wedstrijddoel de duursport met de meeste uren in de laatste 12 weken (gelijk of zonder data: fietsen), en bij een FTP-doel fietsen.",
+      "parameters": {
+        "mainSportWeeks": {
+          "waarde": 12,
+          "eenheid": "weken terug",
+          "band": [
+            6,
+            26
+          ],
+          "constante": "MAIN_SPORT_WEEKS"
+        }
+      },
       "type": "keuze",
       "sterkte": "standaard",
       "bronnen": [
@@ -1012,14 +1023,17 @@
         "spiering2021"
       ],
       "engine": [
-        "planner.SESSION_TABLE"
+        "planner.SESSION_TABLE",
+        "planner.goalModalityOf",
+        "athleteProfile.mainEnduranceSport"
       ],
-      "toelichting": "De krachtaantallen hebben steun: twee sessies bouwen op en één houdt vast in de wedstrijdfase (Rønnestad 2010; Blagrove 2018 beveelt 2 tot 3 aan; Schoenfeld 2016: elke spiergroep minstens twee keer per week). Dat één duursessie in de tweede sport iets vasthoudt is niet aangetoond: Spiering 2021 vindt behoud bij twee sessies. De verdeling 4 om 1 tussen eerste en tweede duursport is door geen bron getoetst. Het urenbudget verandert de aantallen niet, en kracht of lopen als hoofddoel zonder event is niet te kiezen; beide staan in PROGRESS.md. De krachtfrequentie per fase wordt in het domein KRA uitgewerkt.",
+      "toelichting": "De krachtaantallen hebben steun: twee sessies bouwen op en één houdt vast in de wedstrijdfase (Rønnestad 2010; Blagrove 2018 beveelt 2 tot 3 aan; Schoenfeld 2016: elke spiergroep minstens twee keer per week). Dat één duursessie in de tweede sport iets vasthoudt is niet aangetoond: Spiering 2021 vindt behoud bij twee sessies. De verdeling 4 om 1 tussen eerste en tweede duursport is door geen bron getoetst. Het urenbudget verandert de aantallen niet, en kracht als hoofddoel zonder event is niet te kiezen; beide staan in PROGRESS.md. Dat de hoofdsport uit de gesporte uren volgt is een besluit van Pieter (21 december 2026): wie vooral loopt kreeg zonder loopwedstrijd een fietsweek met 45 minuten lopen. Het venster van 12 weken is een keuze. De krachtfrequentie per fase wordt in het domein KRA uitgewerkt.",
       "herbeoordeling": "Besluit over sessieaantallen per urenbudget en over een tweede sessie in de tweede duursport.",
       "tests": [
-        "test/canonper.unit.test.js"
+        "test/canonper.unit.test.js",
+        "test/hoofdsport.unit.test.js"
       ],
-      "laatste_beoordeling": "2026-12-18"
+      "laatste_beoordeling": "2026-12-21"
     },
     {
       "id": "PER-25",

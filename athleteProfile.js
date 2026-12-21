@@ -41,6 +41,13 @@ function sportHours(activities, hevyWorkouts, todayISO, weeks = 12) {
   return h;
 }
 
+// Hoofdsport van de duurtraining voor de planner (canon:PER-24): de sport met
+// de meeste uren in het venster. Te weinig loopuren of gelijke stand: fietsen.
+function mainEnduranceSport(activities, todayISO, weeks) {
+  const { ride, run } = sportHours(activities, [], todayISO, weeks);
+  return run >= 0.5 && run > ride ? 'running' : 'cycling';
+}
+
 // Sporten met minstens een half uur in het venster, aflopend op uren.
 function sportOrder(hours) {
   return Object.keys(hours).filter(k => hours[k] >= 0.5).sort((a, b) => hours[b] - hours[a]);
@@ -76,4 +83,4 @@ function athleteProfile(activities, hevyWorkouts, todayISO) {
   return { hours, order: sportOrder(hours), description: describeAthlete(hours), sports: sportList(hours) };
 }
 
-module.exports = { sportHours, sportOrder, describeAthlete, sportList, athleteProfile };
+module.exports = { sportHours, mainEnduranceSport, sportOrder, describeAthlete, sportList, athleteProfile };

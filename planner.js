@@ -1491,16 +1491,17 @@ function separationLevel(hoursBetween, required, params) {
 }
 
 // C8: een A-loopdoel (event met sport running) verschuift de dominante
-// modaliteit naar hardlopen; verder bepaalt het doeltype de modaliteit.
+// modaliteit naar hardlopen. Een doel zonder wedstrijd krijgt zijn sport van de
+// weekrij (engine-discipline, canon:PER-24); zie buildMacrocycle.
 function goalModalityOf(goal) {
-  if (goal && goal.type === 'event' && goal.sport === 'running') return 'running';
+  if (goal && goal.sport === 'running' && goal.type !== 'strength') return 'running';
   return goalModality(goal && goal.type);
 }
 
 function goalModality(type) {
   if (type === 'strength') return 'strength';
   if (type === 'running')  return 'running';
-  return 'cycling'; // event, composition, ftp, vo2max, base, maintenance zijn fiets-doelen
+  return 'cycling'; // event, composition, ftp, vo2max, base, maintenance: fiets, tenzij het doel een loopsport draagt
 }
 
 // Fase van een event-doel t.o.v. weekStartISO, voor de kracht/uithouding-
@@ -1579,9 +1580,10 @@ function buildMacrocycle(goalSet, trainingPlan, nowMs) {
   const active = (goalSet || []).filter(g => g.status === 'active');
   return ((trainingPlan && trainingPlan.macrocycle) || []).map(row => {
     // C8: van de A-doelen telt alleen het anker van deze week (engine anchor_date).
-    const rowGoals = row.anchor_date && active.some(g => g.type === 'event' && g.target_date === row.anchor_date)
+    const rowGoals = (row.anchor_date && active.some(g => g.type === 'event' && g.target_date === row.anchor_date)
       ? active.filter(g => g.type !== 'event' || g.target_date === row.anchor_date)
-      : active;
+      : active)
+      .map(g => (g.type === 'event' || !row.discipline ? g : { ...g, sport: row.discipline }));
     const priority = resolveGoalPriority(rowGoals, row.week_start, nowMs);
     const dominantType = priority.dominant ? priority.dominant.type : 'base';
     const dominantModality = priority.dominant ? goalModalityOf(priority.dominant) : 'cycling';
@@ -2273,7 +2275,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   // een vaste harde loop is die kwaliteitsloop al.
   const runHitWanted = epSport === 'running' && !mesocycle.is_deload && (ep.hit_types || []).find(t => RUN_HIT_TYPES.has(t));
   const runHitReplaced = !!(runHitWanted && fixedHardRuns.length);
-  const growthCap = state.lastWeekRunMinutes > 0 ? state.lastWeekRunMinutes * RUN_WEEK_GROWTH_CAP : Infinity;
+  const growthCap = state.lastWeekRunMinutes > 0 ? Math.floor(state.lastWeekRunMinutes * RUN_WEEK_GROWTH_CAP) : Infinity;
   let runBudget = Math.max(0, Math.min(mesocycle.running_minutes_cap, growthCap) - existingRunMinutesInWindow);
 
   if (state.runAcwr && state.runAcwr.status === 'high') {

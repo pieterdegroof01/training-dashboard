@@ -6,6 +6,7 @@
 // canonRegister.js. Domeinen verhuizen hun constanten hierheen bij omzetting;
 // tot dan geldt de waarde in deze file en citeert commentaar de oude canon.
 const CANON = require('./canonConstants.generated');
+const { mainEnduranceSport } = require('./athleteProfile');
 
 const ATL_TAU = 7;
 const CTL_TAU = 42;
@@ -1847,7 +1848,7 @@ const {
   ROLLING_BLOCK_WEEKS, PHASE_RAMP_CTL, RAMP_CAP_CTL_PER_WEEK, NOVICE_RAMP_CAP_CTL_PER_WEEK,
   WEEK_TARGET_FLOOR_TSS, RECOVERY_LOAD_FACTOR, PYRAMIDAL_PHASE_DIST,
   BUILD_MAX_WEEKS_TO_EVENT, PEAK_MAX_WEEKS_TO_EVENT, FATLOSS_TRIGGER_KG,
-  MAINTENANCE_MIN_SESSIONS, MAINTENANCE_MAX_SESSIONS, DEFAULT_BUDGET_WEEKS, DEFAULT_BUDGET_MARGIN, CANON_REGELS,
+  MAINTENANCE_MIN_SESSIONS, MAINTENANCE_MAX_SESSIONS, DEFAULT_BUDGET_WEEKS, DEFAULT_BUDGET_MARGIN, MAIN_SPORT_WEEKS, CANON_REGELS,
 } = CANON;
 // Modifiers leveren geen eigen constante: masters (vanaf 50 jaar) lezen hun
 // waarde uit de regel zelf. canon:PER-03 canon:PER-08
@@ -2553,6 +2554,7 @@ function computeMacrocycle(input) {
   const {
     eventDate = null, nowMs = Date.now(), ctl = 0, historyDays = null, runningCtl = null,
     weeklyHours = null, masters = false, goalType = 'base', lastEventDate = null,
+    mainSport = 'cycling',
     events: eventsIn = [], params: paramsIn = {},
   } = input || {};
   // Populatie-priors als vangnet; geleerde of meegegeven waarden winnen.
@@ -2624,13 +2626,16 @@ function computeMacrocycle(input) {
     const anchorEvent = anchorDate && goalType === 'event'
       ? events.find(e => e.priority === 'A' && e.date === anchorDate) : null;
     // Niveau en verdelingsmodel in de discipline van het anker-A-doel: lopen
-    // bij een loopdoel, anders fiets. Het loopniveau gebruikt de loop-CTL
+    // bij een loopdoel, anders fiets. Zonder wedstrijddoel de hoofdsport uit de
+    // gesporte uren (canon:PER-24); FTP is per definitie een fietsdoel. De
+    // planner leest deze discipline voor de sessieverdeling. Het loopniveau gebruikt de loop-CTL
     // tegen de loopgrenzen van LEVEL_CTL_BOUNDS, meegeschaald met de
     // geprojecteerde duur-CTL (aandeel lopen blijft gelijk). Zonder loop-CTL
     // is het loopniveau onbekend: dan blijft het niveau de duur-CTL tegen de
     // fietsgrenzen (het oude gedrag), want de duur-CTL tegen de lagere
     // loopgrenzen zou het niveau overschatten.
-    const discipline = anchorEvent && anchorEvent.sport === 'running' ? 'running' : 'cycling';
+    const sport = goalType === 'event' ? anchorEvent?.sport : goalType === 'ftp' ? 'cycling' : mainSport;
+    const discipline = sport === 'running' ? 'running' : 'cycling';
     const level = discipline === 'running' && typeof runningCtl === 'number'
       ? deriveLevel({ ctl: ctl > 0 ? runningCtl * ctlProj / ctl : runningCtl, historyDays }, 'running')
       : deriveLevel({ ctl: ctlProj, historyDays }, 'cycling');
@@ -3068,7 +3073,7 @@ function computeTrainingPlan(data, state) {
     events,
     nowMs, ctl, historyDays: historyDaysOf(metrics.history),
     runningCtl: typeof state?.runningCtl === 'number' ? state.runningCtl : null,
-    weeklyHours, masters, goalType, params,
+    weeklyHours, masters, goalType, params, mainSport: state?.mainSport,
   });
   const now = macro.rows[0];
   const pcts = now.distribution;
@@ -3845,6 +3850,7 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
     metrics: enduranceMetrics, currentWeight, settings, nowMs,
     runningCtl: computeLoadMetrics(runningDailyETL).ctl,
     recentEnduranceHours: defaultWeeklyHours(activities, nowMs),
+    mainSport: mainEnduranceSport(activities, new Date(nowMs).toISOString().slice(0, 10), MAIN_SPORT_WEEKS),
   });
 
   const readiness = readinessScore(enduranceMetrics, strengthMetrics, recentNutrition, currentWeight, personalModel, settings, sleepMetrics);

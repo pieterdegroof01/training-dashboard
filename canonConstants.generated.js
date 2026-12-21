@@ -178,6 +178,7 @@ const CONSTANTEN = {
   "MAINTENANCE_HIT_SESSIONS": 2,
   "MAINTENANCE_MAX_SESSIONS": 3,
   "MAINTENANCE_MIN_SESSIONS": 2,
+  "MAIN_SPORT_WEEKS": 12,
   "MAX_HIT_SESSIONS_PER_WEEK": 3,
   "MIN_HOURS_BETWEEN_HIT": 48,
   "NOVICE_RAMP_CAP_CTL_PER_WEEK": 4,
@@ -843,7 +844,17 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "PER-24": {
-    "parameters": {},
+    "parameters": {
+      "mainSportWeeks": {
+        "band": [
+          6,
+          26
+        ],
+        "constante": "MAIN_SPORT_WEEKS",
+        "eenheid": "weken terug",
+        "waarde": 12
+      }
+    },
     "sterkte": "standaard",
     "type": "keuze"
   },
