@@ -123,7 +123,7 @@ describe('runToolLoop', () => {
     assert.equal(r.text, 'klaar');
   });
   test('tooldefinities zijn alleen-lezen en hebben een schema', () => {
-    assert.deepStrictEqual(READ_TOOLS.map(t => t.name), ['haal_krachtoefening', 'haal_activiteiten', 'haal_slaap', 'haal_voeding', 'haal_literatuur']);
+    assert.deepStrictEqual(READ_TOOLS.map(t => t.name), ['haal_krachtoefening', 'haal_activiteiten', 'haal_slaap', 'haal_voeding', 'haal_literatuur', 'haal_sessie_inhoud', 'haal_progressie', 'haal_canon']);
     assert.ok(READ_TOOLS.every(t => t.input_schema.type === 'object'));
   });
 });
