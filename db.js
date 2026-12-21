@@ -577,7 +577,7 @@ async function saveUserFields(userId, fields) {
   const values = keys.map(key => JSON.stringify(fields[key]));
   values.push(userId);
   await query(`UPDATE users SET ${setClauses} WHERE id = $${keys.length + 1}`, values);
-  _defaultUser = null;
+  _resetUserCache();
 }
 
 // M4b: zet users.patterns (PPL-vinkjes en het oude patronenformulier) om naar
@@ -601,7 +601,7 @@ async function migrateFixedSessions(normalize) {
     );
     migrated++;
   }
-  if (migrated) _defaultUser = null;
+  if (migrated) _resetUserCache();
   return migrated;
 }
 
@@ -739,6 +739,24 @@ async function deleteSleep(userId, date) {
 }
 
 let _defaultUser = null;
+// MU2: userrijen per id, zelfde levensduur als _defaultUser (elke schrijfactie
+// op users via deze module wist beide).
+const _usersById = new Map();
+function _resetUserCache() { _defaultUser = null; _usersById.clear(); }
+
+// De userrij van één gebruiker (SELECT *). Routes gebruiken deze met
+// req.userId; getDefaultUser is alleen nog voor de eigenaar (bypass-IP,
+// webhook en integraties met sleutels uit env, admin).
+async function getUserById(id) {
+  if (id === null || id === undefined || id === '') throw new Error('getUserById: geen user-id');
+  const key = String(id);
+  const hit = _usersById.get(key);
+  if (hit) return hit;
+  const { rows } = await query('SELECT * FROM users WHERE id = $1', [id]);
+  if (!rows[0]) throw new Error('getUserById: user ' + key + ' bestaat niet');
+  _usersById.set(key, rows[0]);
+  return rows[0];
+}
 
 async function getDefaultUser() {
   if (_defaultUser) return _defaultUser;
@@ -1524,7 +1542,7 @@ async function migrateGoalEvents() {
       [r.id]
     );
   }
-  _defaultUser = null;
+  _resetUserCache();
   return migrated;
 }
 
@@ -2191,7 +2209,7 @@ module.exports = {
   getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks,
   getWeights, upsertWeight, deleteWeight, getWeightOn, getSleepOn, deleteSleep,
   updateCoachDataLog, updateCoachSettingsProposal, COACH_DATA_SQL,
-  getDefaultUser, getSleep, getNutrition, getHevyWorkouts, getWeightMap,
+  getDefaultUser, getUserById, getSleep, getNutrition, getHevyWorkouts, getWeightMap,
   upsertNutrition, deleteNutrition, upsertSleep, upsertHevyWorkout,
   getNutritionHistory, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry,
   updateFoodLogEntry, deleteFoodLogEntry, applyKookboekSync, getRecentFoods, searchFoods,

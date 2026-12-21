@@ -20,7 +20,7 @@ const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zo
 const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, dataCache } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, getUserById, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, dataCache } = require('./db');
 const bronnen = require('./bronnen');
 const garmin = require('./garmin');
 const { createStravaTokenManager } = require('./stravaToken');
@@ -170,6 +170,30 @@ async function attachSession(req) {
   return true;
 }
 
+// MU2: de userrij van de ingelogde gebruiker. Routes lezen nooit
+// getDefaultUser(); die is alleen nog voor de eigenaar (bypass-IP, webhook,
+// achtergrondtimers en integraties met sleutels uit env).
+function reqUser(req) {
+  return getUserById(req.userId);
+}
+
+// De eigenaar is de default user (AUTH_USERNAME). Strava (token in
+// integration_tokens), Hevy, Garmin en kookboek draaien tot MU3 op Pieters
+// sleutels uit env: alleen voor hem ophalen, anders zou een andere gebruiker
+// zijn data in haar account krijgen.
+async function isOwnerId(userId) {
+  if (userId === null || userId === undefined) return false;
+  try { return String((await getDefaultUser()).id) === String(userId); }
+  catch { return false; }
+}
+
+async function requireOwner(req, res, next) {
+  try {
+    if (await isOwnerId(req.userId)) return next();
+    return res.status(403).json({ error: 'Alleen voor de eigenaar' });
+  } catch (err) { return next(err); }
+}
+
 app.use(async (req, res, next) => {
   // Alleen HTML-pagina's en API-aanroepen vereisen een sessie; statische
   // assets (CSS, JS, afbeeldingen) mogen altijd door. De rootroute regelt
@@ -187,6 +211,11 @@ app.use(async (req, res, next) => {
   const hadToken = !!req.cookies?.peakform_session;
   return res.status(401).json({ error: hadToken ? 'Sessie verlopen' : 'Niet ingelogd' });
 });
+
+// Beheer en integraties die alleen Pieters env-sleutels kennen (MU2).
+app.use('/api/admin', requireOwner);
+app.use(['/api/strava/athlete', '/api/strava/sync-all', '/api/strava/mmp-batch', '/api/strava/threshold-batch',
+  '/api/garmin/diagnose', '/api/garmin/backfill'], requireOwner);
 
 app.post('/api/login', async (req, res) => {
   try {
@@ -388,7 +417,12 @@ const garminClient = garmin.createGarminClient({
 // Eén ophaling van het venster (laatste 14 dagen). Logt in de synclog en geeft
 // het aantal nieuwe of gewijzigde slaap- en gewichtsrijen terug.
 let garminBusy = null;
-function syncGarmin(userId) {
+async function syncGarmin(userId) {
+  // MU3: GARMIN_API_KEY is van Pieter; voor een ander account niets ophalen.
+  if (!(await isOwnerId(userId))) return 0;
+  return syncGarminOwner(userId);
+}
+function syncGarminOwner(userId) {
   if (garminBusy) return garminBusy;
   garminBusy = (async () => {
     try {
@@ -411,7 +445,7 @@ function syncGarmin(userId) {
 // ophaling minstens garmin.MIN_INTERVAL_MS geleden is. Geeft null als hij
 // niet aan de beurt was.
 async function syncGarminIfDue(userId) {
-  if (!process.env.GARMIN_API_KEY) return null;
+  if (!process.env.GARMIN_API_KEY || !(await isOwnerId(userId))) return null;
   const events = await listSourceEvents(userId, { since: new Date(Date.now() - 2 * 86400000).toISOString(), limit: 500 });
   const lastOk = events.find(e => e.source === 'garmin' && e.ok);
   const lastOkIso = lastOk ? new Date(lastOk.occurred_at).toISOString() : null;
@@ -467,11 +501,13 @@ function analyticsFingerprint(activities, weightMap, settings) {
   const wCount = weightMap ? Object.keys(weightMap).length : 0;
   return `${n}|${last}|${wCount}|${_settingsHash(settings)}`;
 }
-function memoGet(fp, endpoint) {
-  return _analyticsMemo.get(`${fp}::${endpoint}`);
+// MU2: de sleutel draagt de user-id, want twee gebruikers kunnen dezelfde
+// vingerafdruk hebben (bijvoorbeeld allebei nul workouts).
+function memoGet(userId, fp, endpoint) {
+  return _analyticsMemo.get(`${userId}::${fp}::${endpoint}`);
 }
-function memoSet(fp, endpoint, value) {
-  _analyticsMemo.set(`${fp}::${endpoint}`, value);
+function memoSet(userId, fp, endpoint, value) {
+  _analyticsMemo.set(`${userId}::${fp}::${endpoint}`, value);
   if (_analyticsMemo.size > _ANALYTICS_MEMO_MAX) {
     _analyticsMemo.delete(_analyticsMemo.keys().next().value);
   }
@@ -629,7 +665,7 @@ async function legCeilingOutputs(userId, weekPlan, fixedSessions, hevyWorkouts =
 async function loadFixedDerivedRoles(userId, fixedSessions, todayISO = null) {
   const endurance = normalizeFixedSessions(fixedSessions).some(f => f.modality === 'cycling' || f.modality === 'running');
   if (!endurance) return {};
-  const [activities, user] = await Promise.all([getActivitiesLite(userId), getDefaultUser()]);
+  const [activities, user] = await Promise.all([getActivitiesLite(userId), getUserById(userId)]);
   return fixedDerivedRoles(fixedSessions, activities, user.settings || {},
     todayISO || new Date().toISOString().split('T')[0]);
 }
@@ -689,7 +725,7 @@ function calcZoneBreakdown(timeArr, wattsArr, ftp) {
   };
 }
 
-async function matchPlannedToActual(data) {
+async function matchPlannedToActual(data, userId) {
   const activities = data.activityCache?.activities || [];
   const settings   = data.settings || {};
   const ftp        = settings.ftp || 280;
@@ -783,8 +819,10 @@ async function matchPlannedToActual(data) {
 
   // ── Stream fetch & unplanned detection (current ISO week only) ───────────────
   let token = null;
-  try { token = await getStravaToken(); } catch(e) {
-    console.warn('matchPlannedToActual: geen Strava token:', e.message);
+  if (await isOwnerId(userId)) {
+    try { token = await getStravaToken(); } catch(e) {
+      console.warn('matchPlannedToActual: geen Strava token:', e.message);
+    }
   }
 
   if (token) {
@@ -898,7 +936,7 @@ async function matchPlannedToActual(data) {
   // Alleen sessies met een workout uit de bibliotheek. Stream eerst uit de
   // cache (activity_streams), anders één Strava-fetch. Zonder stream oordeelt
   // planner.scoreWorkoutExecution hooguit 'deels'.
-  let execUserId = data.userId;
+  const execUserId = userId ?? data.userId;
   for (const [date, sessions] of Object.entries(data.weekPlan || {})) {
     if (date < cutoffDate || date > today) continue;
     for (const session of sessions) {
@@ -912,7 +950,6 @@ async function matchPlannedToActual(data) {
       let samples = null;
       if (!inUnreliable) {
         try {
-          if (execUserId == null) execUserId = (await getDefaultUser()).id;
           const cached = await getActivityStream(execUserId, String(actId));
           if (isRun && Array.isArray(cached?.velocityTimeline)) samples = cached.velocityTimeline.map(p => ({ t: p.t, v: p.v / 3.6 }));
           else if (!isRun && Array.isArray(cached?.powerTimeline) && cached.powerTimeline.length && cached.powerTimeline[0].t != null) {
@@ -946,7 +983,7 @@ async function matchPlannedToActual(data) {
 // energiesysteem herrekenen (planner.computeProgressionLevels). Na elke
 // matchronde en na een RPE-tik. Geen AI, geen schatting.
 async function refreshProgression(userId, weekPlan) {
-  const user = await getDefaultUser();
+  const user = await getUserById(userId);
   const prev = user.progression_levels || {};
   const log = mergeProgressionLog(prev.log || [], weekPlan || user.week_plan || {});
   const todayISO = new Date().toISOString().split('T')[0];
@@ -1129,6 +1166,7 @@ async function reconcilePrescriptions(data, state, userId) {
 // ── Exercise template sync ────────────────────────────────────────────────────
 
 async function syncExerciseTemplates(userId, workouts) {
+  if (!(await isOwnerId(userId))) return; // MU3: Hevy-sleutel per gebruiker
   const knownIds = new Set(Object.keys(await getExerciseTemplates(userId)));
 
   const neededIds = new Set();
@@ -1174,6 +1212,7 @@ app.get('/api/strava/athlete', async (req, res) => {
 // van Strava respecteert scopes anders en mist soms prive of handmatige activiteiten, daarom DB-read.
 // Logt elke poging in de synclog; gooit bij een fout door naar de aanroeper.
 async function syncStravaIncremental(userId) {
+  if (!(await isOwnerId(userId))) return 0; // MU3: Strava per gebruiker
   try {
     const latestStart = await getLatestActivityStartDate(userId);
     const token = await getStravaToken();
@@ -1193,7 +1232,7 @@ async function syncStravaIncremental(userId) {
 
 app.get('/api/strava/activities', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const userId = user.id;
 
     // ?sync=0: alleen de DB lezen (paginalading, LT4); de sync loopt dan op de achtergrond
@@ -1224,7 +1263,7 @@ app.post('/api/strava/sync-all', async (req, res) => {
   let userId = null;
   let fetched = false; // ophalen gelukt: een latere fout is nabewerking, geen bronfout
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     userId = user.id;
     const token = await getStravaToken();
     const force = req.body?.force === true;
@@ -1253,7 +1292,7 @@ app.post('/api/strava/sync-all', async (req, res) => {
     await saveUserFields(userId, { settings: newSettings, calibration });
 
     // Naweeën — verse user na cache-invalidatie door saveUserFields
-    const freshUser = await getDefaultUser();
+    const freshUser = await reqUser(req);
     const [hevyWorkouts, weight, nutrition, sleep] = await Promise.all([
       getHevyWorkouts(userId),
       getWeightMap(userId),
@@ -1276,7 +1315,7 @@ app.post('/api/strava/sync-all', async (req, res) => {
     };
     try { Object.assign(data, await planInputs(freshUser)); } catch (e) { console.warn('planInputs (sync):', e.message); }
 
-    const wp1 = await matchPlannedToActual(data);
+    const wp1 = await matchPlannedToActual(data, userId);
     data.weekPlan = wp1;
 
     // Na een sync markeert matchPlannedToActual alleen wat gedaan en gemist is.
@@ -1303,7 +1342,7 @@ app.post('/api/strava/sync-all', async (req, res) => {
 
 app.get('/api/strava/history-summary', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     res.json(await engineMemo('historySummary', user, '', async () => {
       const activities = await getActivitiesLite(user.id);
       const settings = user.settings || {};
@@ -1348,7 +1387,7 @@ async function computeMMPForActivity(userId, activityObj, token) {
 
 async function recomputeCpModel(userId) {
   try {
-    const user = await getDefaultUser();
+    const user = await getUserById(userId);
     const allActivities = await getActivities(userId);
     const mmpEntries = allActivities.map(a => a.mmp).filter(Boolean);
     const ftp = (user.settings || {}).ftp || 280;
@@ -1367,7 +1406,7 @@ app.post('/api/strava/mmp-batch', async (req, res) => {
   try {
     const limit = Math.min(parseInt(req.body?.limit) || 25, 50);
     const days  = parseInt(req.body?.days) || 3650;
-    const user  = await getDefaultUser();
+    const user  = await reqUser(req);
     const userId = user.id;
     const token = await getStravaToken();
     const activities = await getActivities(userId);
@@ -1455,6 +1494,7 @@ async function computeThresholdPeaksForActivity(userId, act, token, hrMax) {
 
 // Verwerkt openstaande activiteiten uit de laatste 60 dagen, nieuwste eerst.
 // Stopt bij een rate limit; de volgende sync gaat verder.
+// Bewust de eigenaar: draait op Pieters Strava-token (per gebruiker in MU3).
 async function processThresholdPeaksBacklog(limit = 60) {
   if (thresholdBacklogRunning) return { processed: 0, remaining: null, busy: true };
   thresholdBacklogRunning = true;
@@ -1498,13 +1538,13 @@ const MMP_DURATIONS = [5,10,30,60,120,300,600,1200,1800,3600];
 
 app.get('/api/charts/power-trends', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const settings = user.settings || {};
     const ftp = settings.ftp || 280;
     const activities = await getActivitiesLite(user.id);
     const weightMap = await getWeightMap(user.id);
     const _fp = analyticsFingerprint(activities, weightMap, settings);
-    if (req.query.force !== '1') { const hit = memoGet(_fp, 'power-trends'); if (hit) return res.json(hit); }
+    if (req.query.force !== '1') { const hit = memoGet(req.userId, _fp, 'power-trends'); if (hit) return res.json(hit); }
 
     const DAY = 86400000;
     const now = Date.now();
@@ -1583,19 +1623,19 @@ app.get('/api/charts/power-trends', async (req, res) => {
     }
 
     const _payload = { ftpSeries, cpSeries };
-    memoSet(_fp, 'power-trends', _payload);
+    memoSet(req.userId, _fp, 'power-trends', _payload);
     res.json(_payload);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.get('/api/state/mmp-curve', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const settings = user.settings || {};
     const activities = await getActivitiesLite(user.id);
     const weightMap = await getWeightMap(user.id);
     const _fp = analyticsFingerprint(activities, weightMap, settings);
-    if (req.query.force !== '1') { const hit = memoGet(_fp, 'mmp-curve'); if (hit) return res.json(hit); }
+    if (req.query.force !== '1') { const hit = memoGet(req.userId, _fp, 'mmp-curve'); if (hit) return res.json(hit); }
     const cache = {};
     for (const a of activities) {
       if (a.mmp) cache[String(a.id)] = a.mmp;
@@ -1695,19 +1735,19 @@ app.get('/api/state/mmp-curve', async (req, res) => {
       allTimePRs,
       totalActivities: Object.keys(cache).length
     };
-    memoSet(_fp, 'mmp-curve', _payload);
+    memoSet(req.userId, _fp, 'mmp-curve', _payload);
     res.json(_payload);
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
 app.get('/api/state/power-profile', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const settings = user.settings || {};
     const acts = await getActivitiesLite(user.id);
     const weightMap = await getWeightMap(user.id);
     const _fp = analyticsFingerprint(acts, weightMap, settings);
-    if (req.query.force !== '1') { const hit = memoGet(_fp, 'power-profile'); if (hit) return res.json(hit); }
+    if (req.query.force !== '1') { const hit = memoGet(req.userId, _fp, 'power-profile'); if (hit) return res.json(hit); }
 
     // Gewichtsinvoer gesorteerd op datum; nodig voor gewicht-op-datum lookup.
     const wEntries = Object.entries(weightMap)
@@ -1800,7 +1840,7 @@ app.get('/api/state/power-profile', async (req, res) => {
       weightDataFrom,
       measuredCount: measured.length,
     };
-    memoSet(_fp, 'power-profile', _payload);
+    memoSet(req.userId, _fp, 'power-profile', _payload);
     res.json(_payload);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1813,6 +1853,9 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
   const sid  = String(stravaId);
   const acts = activities || [];
   const activity = acts.find(a => String(a.id) === sid);
+  // MU2: alleen activiteiten van deze gebruiker; nooit een Strava-fetch voor een
+  // id buiten zijn eigen lijst.
+  if (!activity) return { activity: null };
   const actDate  = activity?.start_date?.split('T')[0] || '';
   const FTP  = actDate
     ? engine.ftpForDate(acts, settings, actDate)
@@ -1955,7 +1998,7 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
                        actDate <= (settings.unreliablePowerEnd   || '2020-12-31');
 
   let streams = [];
-  try {
+  if (await isOwnerId(userId)) try {
     const token = await getStravaToken();
     const resp  = await axios.get(
       `https://www.strava.com/api/v3/activities/${sid}/streams?keys=watts,time,heartrate,cadence,altitude,distance,velocity_smooth,grade_smooth,latlng&series_type=time`,
@@ -2395,7 +2438,7 @@ function buildActivityExtras(result, stravaId, activities, settings) {
 
 app.get('/api/activity/:stravaId/detail', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const activities = await getActivities(user.id);
     const settings = user.settings || {};
     const result = await getActivityDetail(req.params.stravaId, user.id, activities, user.week_plan || {}, settings, user.cp_model || null);
@@ -2422,7 +2465,7 @@ app.get('/api/activity/:stravaId/detail', async (req, res) => {
 // GPS-spoor of zonegrens { zones: null } en valt de tegel terug op één kleur.
 app.get('/api/activity/:stravaId/route-zones', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const activities = await getActivities(user.id);
     const settings = user.settings || {};
     const act = activities.find(a => String(a.id) === String(req.params.stravaId));
@@ -2445,12 +2488,12 @@ app.get('/api/activity/:stravaId/route-zones', async (req, res) => {
 });
 
 // AI-blok via aiBlock.js: cache in users.ai_insights, model uit ANTHROPIC_MODEL.
-function runUserAiBlock(opts) {
+function runUserAiBlock(userId, opts) {
   return aiBlock.runAiBlock(opts, {
     callModel: callClaude,
-    readCache: async key => (await getDefaultUser()).ai_insights?.[key] || null,
+    readCache: async key => (await getUserById(userId)).ai_insights?.[key] || null,
     writeCache: async (key, entry) => {
-      const fresh = await getDefaultUser();
+      const fresh = await getUserById(userId);
       await saveUserFields(fresh.id, { ai_insights: { ...(fresh.ai_insights || {}), [key]: entry } });
     },
   });
@@ -2543,7 +2586,7 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
   try {
     if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
     const { stravaId } = req.params;
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const cacheKey = 'activity_v10_' + stravaId;
     const hit = user.ai_insights?.[cacheKey];
     if (hit?.ts && Date.now() - hit.ts < 7 * 864e5 && hit.sections) {
@@ -2554,7 +2597,7 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
     const context = await buildActivityCoachContext(user, stravaId, activities, settings);
     if (!context) return res.status(404).json({ error: 'Activiteit niet gevonden in cache' });
     const isRun = context.sport === 'hardlopen';
-    const out = await runUserAiBlock({
+    const out = await runUserAiBlock(req.userId, {
       cacheKey, context, force: true,
       role: `Je bent een persoonlijke ${isRun ? 'hardloop' : 'wielren'}coach van een time-crunched atleet die fietst, krachttraint en hardloopt. Je schrijft het coachblok onder de cijfers van één ${isRun ? 'loop' : 'rit'}.`,
       shownText: ACTIVITY_SHOWN_TEXT,
@@ -2571,14 +2614,14 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
 
 app.get('/api/calibration', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     res.json(user.calibration || { factor: 1.0, count: 0, reliable: false });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.post('/api/calibration/recompute', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const activities = await getActivities(user.id);
     const calibration = engine.computeCalibrationFactor(activities, user.settings || {});
     await saveUserFields(user.id, {
@@ -2591,7 +2634,7 @@ app.post('/api/calibration/recompute', async (req, res) => {
 
 app.post('/api/cp-model/recompute', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const userId = user.id;
     const cpModel = await recomputeCpModel(userId);
     res.json(cpModel || { source: 'none' });
@@ -2601,7 +2644,7 @@ app.post('/api/cp-model/recompute', async (req, res) => {
 app.get('/api/charts/compliance', async (req, res) => {
   try {
     const weeks = parseInt(req.query.weeks) || 26;
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const rows = await getOutcomeHistory(user.id);
     // UTC-maandag als weekanker, DST-veilig en consistent met reconcilePrescriptions.
     const weekKey = (dateVal) => {
@@ -2643,7 +2686,7 @@ app.get('/api/charts/compliance', async (req, res) => {
 app.get('/api/charts/sleep-trend', async (req, res) => {
   try {
     const days = parseInt(req.query.days) || 180;
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const sleep = await getSleep(user.id);
     const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - days);
     const series = Object.entries(sleep || {})
@@ -2657,7 +2700,7 @@ app.get('/api/charts/sleep-trend', async (req, res) => {
 app.get('/api/charts/data', async (req, res) => {
   try {
     const days = parseInt(req.query.days) || 365;
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const userId = user.id;
     const [activities, weightMap, nutrition] = await Promise.all([
       getActivitiesLite(userId),
@@ -2769,12 +2812,12 @@ app.get('/api/charts/data', async (req, res) => {
 
 app.get('/api/charts/strength-trends', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const hevyWorkouts = await getHevyWorkouts(user.id);
     const fp = `strength|${hevyWorkouts.length}|${hevyWorkouts.reduce((mx, w) => (w.start_time > mx ? w.start_time : mx), '')}`;
-    if (req.query.force !== '1') { const hit = memoGet(fp, 'strength-trends'); if (hit) return res.json(hit); }
+    if (req.query.force !== '1') { const hit = memoGet(req.userId, fp, 'strength-trends'); if (hit) return res.json(hit); }
     const payload = engine.computeStrengthTrends(hevyWorkouts, { weeks: 26, minSessions: 3 });
-    memoSet(fp, 'strength-trends', payload);
+    memoSet(req.userId, fp, 'strength-trends', payload);
     res.json(payload);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -2790,9 +2833,9 @@ async function withStrengthRows(userId, workouts) {
 
 app.get('/api/hevy/workouts', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const userId = user.id;
-    if (!process.env.HEVY_API_KEY) {
+    if (!process.env.HEVY_API_KEY || !(await isOwnerId(userId))) {
       return res.json(await withStrengthRows(userId, await getHevyWorkouts(userId)));
     }
     // ?sync=0: alleen de DB lezen (paginalading, LT4); de sync loopt op de achtergrond
@@ -2818,6 +2861,7 @@ app.get('/api/hevy/workouts', async (req, res) => {
 // Nieuwe Hevy-workouts ophalen tot de nieuwste bekende. Logt elke poging in de
 // synclog; gooit bij een fout door. Vereist HEVY_API_KEY.
 async function syncHevy(userId) {
+  if (!(await isOwnerId(userId))) return 0; // MU3: Hevy-sleutel per gebruiker
   const existing = await getHevyWorkouts(userId);
   const cutoff = existing.length > 0
     ? existing.reduce((max, w) => (w.start_time > max ? w.start_time : max), existing[0].start_time)
@@ -2861,7 +2905,7 @@ async function syncHevy(userId) {
 
 app.get('/api/hevy/workout/:hevyId/muscles', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const userId = user.id;
     const { rows } = await query(
       'SELECT raw FROM hevy_workouts WHERE user_id = $1 AND hevy_id = $2',
@@ -2877,7 +2921,7 @@ app.get('/api/hevy/workout/:hevyId/muscles', async (req, res) => {
 
 app.get('/api/hevy/workout/:hevyId/summary', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const { rows } = await query(
       'SELECT raw FROM hevy_workouts WHERE user_id = $1 AND hevy_id = $2',
       [user.id, req.params.hevyId]
@@ -2947,7 +2991,7 @@ app.post('/api/hevy/workout/:hevyId/analyse', async (req, res) => {
   try {
     if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
     const { hevyId } = req.params;
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
 
     const cacheKey = 'workout_v2_' + hevyId;
     const cached   = user.ai_insights?.[cacheKey];
@@ -2973,7 +3017,7 @@ app.post('/api/hevy/workout/:hevyId/analyse', async (req, res) => {
     }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });
 
     const responseText = anthropicText(aiResp.data);
-    const freshUser = await getDefaultUser();
+    const freshUser = await reqUser(req);
     const updatedInsights = { ...(freshUser.ai_insights || {}) };
     updatedInsights[cacheKey] = { text: responseText, ts: Date.now() };
     await saveUserFields(freshUser.id, { ai_insights: updatedInsights });
@@ -2988,7 +3032,7 @@ app.post('/api/sleep', async (req, res) => {
   try {
     const { date, hours, quality } = req.body || {};
     if (!date || typeof hours !== 'number' || isNaN(hours)) return res.status(400).json({ error: 'date en hours vereist' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     await upsertSleep(user.id, date, { hours, quality, source: 'manual' });
     await logSourceEvent(user.id, { source: 'slaap', kind: 'handmatig', ok: true, count: 1 });
     res.json({ ok: true });
@@ -2997,7 +3041,7 @@ app.post('/api/sleep', async (req, res) => {
 
 app.get('/api/sleep/today', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const sleep = await getSleep(user.id);
     const today = new Date().toISOString().split('T')[0];
     res.json(sleep[today] || null);
@@ -3172,7 +3216,7 @@ app.post('/api/weight/import', upload.single('csvfile'), async (req, res) => {
     return res.status(status).json({ error });
   };
   try {
-    userId = (await getDefaultUser()).id;
+    userId = (await reqUser(req)).id;
     if (!req.file) return fail(400, 'Geen bestand ontvangen');
 
     const parsed = parseWeightCsv(req.file.buffer);
@@ -3209,9 +3253,8 @@ app.post('/api/weight/import', upload.single('csvfile'), async (req, res) => {
 // wordt bewaard in users.ai_insights.coach_report en pas opnieuw gemaakt als de
 // vingerafdruk (coachReport.coachFingerprint) verandert of als Pieter een
 // notitie meegeeft.
-async function loadCoachContext() {
-  const user = await getDefaultUser();
-  const userId = user.id;
+async function loadCoachContext(userId) {
+  const user = await getUserById(userId);
   // planInputs (C5j): zelfde urenbudget en leerlaag als de planner, zodat de
   // fase, het weekdoel en de herstelweek in de coach gelijk zijn aan Week/Planning.
   const [activities, hevyWorkouts, weight, nutrition, sleep, inputs] = await Promise.all([
@@ -3335,7 +3378,7 @@ Antwoord met ÉÉN JSON-object zonder tekst eromheen:
 
 app.get('/api/coach', async (req, res) => {
   try {
-    const ctx = await loadCoachContext();
+    const ctx = await loadCoachContext(req.userId);
     const { state, settings, monday, sunday, today, fp, user } = ctx;
     const em = state.enduranceMetrics || {};
     const saved = user.ai_insights?.coach_report || null;
@@ -3372,7 +3415,7 @@ app.post('/api/coach/report', async (req, res) => {
   try {
     if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
     const note = String(req.body?.note || '').trim().slice(0, 1000);
-    const ctx = await loadCoachContext();
+    const ctx = await loadCoachContext(req.userId);
     const saved = ctx.user.ai_insights?.coach_report || null;
     if (!note && saved && saved.key === ctx.fp.key && saved.report) {
       return res.json({ report: saved.report, reportTs: saved.ts, reportReason: saved.reason, fresh: true, cached: true });
@@ -3391,7 +3434,7 @@ app.post('/api/coach/report', async (req, res) => {
     const reason = note ? 'met je notitie' : coachReport.refreshReason(saved?.parts || null, ctx.fp.parts,
       ctx.lastActivity ? { type: ctx.lastActivity.type, start_date: ctx.lastActivity.start_date } : null);
     const entry = { key: ctx.fp.key, parts: ctx.fp.parts, report, reason, note: note || null, ts: Date.now() };
-    const freshUser = await getDefaultUser();
+    const freshUser = await reqUser(req);
     const insights = { ...(freshUser.ai_insights || {}), coach_report: entry };
     // Het rapport van een eerdere week blijft bewaard voor de terugblik.
     if (saved?.report && saved.parts?.week && saved.parts.week < ctx.monday) insights.coach_report_prev = saved;
@@ -3588,7 +3631,7 @@ function coachTopicFor(ctx, activityId) {
 // gesprek. Een nieuw gesprek bestaat pas in de DB na het eerste bericht.
 app.get('/api/coach/chat', async (req, res) => {
   try {
-    const ctx = await loadCoachContext();
+    const ctx = await loadCoachContext(req.userId);
     const { topic } = coachTopicFor(ctx, req.query.activity);
     const convId = Number(req.query.conversation);
     let conversation = null;
@@ -3616,7 +3659,7 @@ app.get('/api/coach/chat', async (req, res) => {
 // Site-regels live met href naar de bronpagina, geheugenregels met id.
 app.get('/api/coach/profile', async (req, res) => {
   try {
-    const ctx = await loadCoachContext();
+    const ctx = await loadCoachContext(req.userId);
     const profile = await loadCoachProfile(ctx, await listCoachMemory(ctx.user.id));
     res.json({ ...profile, today: ctx.today });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -3625,7 +3668,7 @@ app.get('/api/coach/profile', async (req, res) => {
 // Archief: eerdere gesprekken, laatst actief eerst (alleen met berichten).
 app.get('/api/coach/conversations', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     res.json({ conversations: await listCoachConversations(user.id, { limit: 100 }) });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -3636,7 +3679,7 @@ app.post('/api/coach/chat', async (req, res) => {
     if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
     const message = String(req.body?.message || '').trim().slice(0, 2000);
     if (!message) return res.status(400).json({ error: 'Leeg bericht' });
-    const ctx = await loadCoachContext();
+    const ctx = await loadCoachContext(req.userId);
     const { topic, facts } = coachTopicFor(ctx, req.body?.activityId);
     const quote = coachChat.normalizeQuote(req.body?.quote);
     // Alleen het huidige gesprek gaat mee; zonder conversationId begint hier een nieuw.
@@ -3713,7 +3756,7 @@ app.post('/api/coach/chat', async (req, res) => {
     // Al vastgelegde metingen krijgen toch een bon, zodat Ongedaan maken kan.
     if (recorder && conversation && recorder.entries.length) {
       try {
-        const coachMsg = await insertCoachMessage((await getDefaultUser()).id, {
+        const coachMsg = await insertCoachMessage((await reqUser(req)).id, {
           conversation_id: conversation.id, role: 'assistant', content: 'Dit heb ik vastgelegd, maar verder antwoorden lukte niet. Probeer je vraag zo nog eens.',
           data_log: recorder.entries,
         });
@@ -3745,7 +3788,7 @@ app.post('/api/coach/chat/:id/memory', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
     if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const msg = await getCoachMessage(user.id, id);
     if (!msg || msg.role !== 'assistant') return res.status(404).json({ error: 'coachbericht niet gevonden' });
     if (Array.isArray(msg.memory_notes)) return res.json({ notes: msg.memory_notes, memory: await listCoachMemory(user.id) });
@@ -3786,7 +3829,7 @@ app.post('/api/coach/conversations/:id/memory-review', async (req, res) => {
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
     if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key niet ingesteld' });
     const dry = req.query.dry === '1';
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const convo = await getCoachMessages(user.id, { conversationId: id, limit: 200 });
     const lastCoach = [...convo].reverse().find(m => m.role === 'assistant');
     if (!lastCoach) return res.status(404).json({ error: 'gesprek zonder coachbericht' });
@@ -3834,7 +3877,7 @@ function presentCoachMemory(memories, targets, todayISO) {
 // De lijst "Wat de coach onthoudt": lezen, aanpassen, verwijderen.
 app.get('/api/coach/memory', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const memories = await listCoachMemory(user.id);
     const targets = await coachMemoryLinkTargets(user.id, memories);
     res.json({ memory: presentCoachMemory(memories, targets, getISOWeekBounds().today), categories: coachMemory.CATEGORIES, link_kinds: coachMemory.LINK_KINDS });
@@ -3844,7 +3887,7 @@ app.get('/api/coach/memory', async (req, res) => {
 // Alle geldige koppeldoelen per soort, als [{ target, label }].
 app.get('/api/coach/memory/targets', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const targets = await coachMemoryLinkTargets(user.id, await listCoachMemory(user.id));
     res.json({ targets: Object.fromEntries(Object.entries(targets).map(([k, map]) => [k, [...map].map(([target, label]) => ({ target, label }))])) });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -3855,7 +3898,7 @@ app.get('/api/coach/memory/targets', async (req, res) => {
 // alles, bij een fout komt er niets in de database.
 app.post('/api/coach/memory', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const memories = await listCoachMemory(user.id);
     const targets = req.body?.links != null ? await coachMemoryLinkTargets(user.id, memories) : null;
     const v = coachMemory.validateNewFact(req.body, { memories, targets, todayISO: getISOWeekBounds().today });
@@ -3881,7 +3924,7 @@ app.patch('/api/coach/memory/:id', async (req, res) => {
     if (v?.error) return res.status(400).json({ error: v.error });
     const e = hasExpiry ? coachMemory.validateExpiry(body.expires_at, getISOWeekBounds().today) : null;
     if (e?.error) return res.status(400).json({ error: e.error });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     let row = null;
     if (v) row = await updateCoachMemory(user.id, id, { fact: v.fact, category: v.category });
     if (e && (!v || row)) row = await setCoachMemoryExpiry(user.id, id, e.expires_at);
@@ -3896,7 +3939,7 @@ app.put('/api/coach/memory/:id/links', async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const memories = await listCoachMemory(user.id);
     if (!memories.some(m => m.id === id)) return res.status(404).json({ error: 'feit niet gevonden' });
     const targets = await coachMemoryLinkTargets(user.id, memories);
@@ -3912,7 +3955,7 @@ app.delete('/api/coach/memory/:id', async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     if (!(await deleteCoachMemory(user.id, id))) return res.status(404).json({ error: 'feit niet gevonden' });
     res.json({ ok: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -3927,7 +3970,7 @@ app.post('/api/coach/data/:id', async (req, res) => {
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
     const entryId = String(req.body?.entry || '');
     if (!/^d\d+$/.test(entryId)) return res.status(400).json({ error: 'entry vereist' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const message = await getCoachMessage(user.id, id);
     if (!message || message.role !== 'assistant') return res.status(404).json({ error: 'coachbericht niet gevonden' });
     const updated = await coachDataStore.undoEntry({ db: dbModule, userId: user.id, message, entryId });
@@ -3945,7 +3988,7 @@ app.post('/api/coach/settings-proposal/:id', async (req, res) => {
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
     const besluit = req.body?.besluit;
     if (!['toepassen', 'afwijzen', 'ongedaan'].includes(besluit)) return res.status(400).json({ error: 'besluit moet toepassen, afwijzen of ongedaan zijn' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const message = await getCoachMessage(user.id, id);
     if (!message || !message.settings_proposal) return res.status(404).json({ error: 'voorstel niet gevonden' });
     const updated = await coachDataStore.decideSettings({ db: dbModule, userId: user.id, message, besluit });
@@ -3969,7 +4012,7 @@ async function saveAvailabilityDay(userId, date, slots) {
   const toStore = slots.map(s => ({ ...s, source: 'concrete' }));
   await replaceAvailabilitySlotsForDate(userId, date, toStore);
   // Zelfde dubbelschrijf-brug als POST /api/availability-slots.
-  const fresh = await getDefaultUser();
+  const fresh = await getUserById(userId);
   const wa = { ...(fresh.week_availability || {}) };
   const mirror = slotsToLegacyDay(toStore);
   if (mirror !== null) wa[date] = mirror; else delete wa[date];
@@ -3988,14 +4031,14 @@ async function availabilityByDate(user, dates) {
 
 // WB5: omgeving per dag voor fietssessies wegschrijven ({ date: 'binnen'|'buiten'|null }).
 async function saveEnvironmentDays(userId, days) {
-  const fresh = await getDefaultUser();
+  const fresh = await getUserById(userId);
   let env = fresh.workout_environment || {};
   for (const [date, omgeving] of Object.entries(days)) env = setEnvironment(env, date, 'cycling', omgeving || 'buiten');
   await saveUserFields(userId, { workout_environment: env });
 }
 
 async function writeCoachPlan(userId, weekPlan) {
-  const fresh = await getDefaultUser();
+  const fresh = await getUserById(userId);
   const insights = { ...(fresh.ai_insights || {}) };
   COACH_PLAN_PAGES.forEach(k => { delete insights[k]; });
   await saveUserFields(userId, { week_plan: weekPlan, ai_insights: insights });
@@ -4007,7 +4050,7 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ongeldig id' });
     const besluit = req.body?.besluit;
     if (!['toepassen', 'afwijzen', 'ongedaan'].includes(besluit)) return res.status(400).json({ error: 'besluit moet toepassen, afwijzen of ongedaan zijn' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const msg = await getCoachMessage(user.id, id);
     if (!msg || !msg.proposal) return res.status(404).json({ error: 'voorstel niet gevonden' });
     const p = msg.proposal;
@@ -4015,7 +4058,7 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
 
     if (besluit === 'ongedaan') {
       if (p.status !== 'toegepast' || !p.toepassing) return res.status(409).json({ error: 'Alleen een toegepast voorstel kan ongedaan worden gemaakt.', message: msg });
-      const fresh = await getDefaultUser();
+      const fresh = await reqUser(req);
       const undo = coachApply.undoApplication(fresh.week_plan || {}, p.toepassing, { todayISO, patterns: fresh.patterns || [] });
       if (undo.conflicts) {
         return res.status(409).json({ error: 'Ongedaan maken kan niet meer: ' + undo.conflicts.map(c => c.reden).join(' ') + ' Pas het zo nodig aan in Week.', conflicts: undo.conflicts, message: msg });
@@ -4042,8 +4085,8 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
 
     // Toepassen. Ankers zoals runWeekplanGeneration ze leest; de verse user
     // direct ervoor levert het weekplan waartegen getoetst wordt.
-    const ctx = await loadCoachContext();
-    const fresh = await getDefaultUser();
+    const ctx = await loadCoachContext(req.userId);
+    const fresh = await reqUser(req);
     const availDates = p.wijzigingen.filter(w => w.actie === 'beschikbaarheid').map(w => w.datum);
     const slotsByDate = await availabilityByDate(fresh, availDates);
     const result = coachApply.applyProposal(fresh.week_plan || {}, p, {
@@ -4100,7 +4143,7 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
 
 app.get('/api/state/full', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     res.json(await engineMemo('stateFull', user, '', () => computeStateFull(user)));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -4180,7 +4223,7 @@ async function computeStateFull(user) {
 
 app.get('/api/state/load-series', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const userId = user.id;
     const days = Math.min(Math.max(parseInt(req.query.days) || 180, 7), 9999);
     res.json(await engineMemo('loadSeries', user, String(days), async () => {
@@ -4203,7 +4246,7 @@ app.get('/api/state/load-series', async (req, res) => {
 
 app.get('/api/state/zones', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const userId = user.id;
     const allActivities = await getActivities(userId);
     const settings = user.settings || {};
@@ -4215,7 +4258,7 @@ app.get('/api/state/zones', async (req, res) => {
 
 app.get('/api/data', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const userId = user.id;
     const [nutrition, weight, sleep, hevyWorkouts, goalEvents] = await Promise.all([
       getNutrition(userId),
@@ -4248,7 +4291,7 @@ app.get('/api/data', async (req, res) => {
 
 app.post('/api/data', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const body = req.body || {};
     const fields = {};
     if (body.goals     !== undefined) fields.goals     = { ...(user.goals     || {}), ...body.goals };
@@ -4334,7 +4377,7 @@ app.post('/api/data', async (req, res) => {
 
 app.get('/api/literature', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     res.json(user.literature || []);
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
@@ -4343,7 +4386,7 @@ app.post('/api/literature', async (req, res) => {
   try {
     const { title, content } = req.body;
     if (!title || !content) return res.status(400).json({ error: 'Titel en inhoud zijn verplicht' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const entry = { id: Date.now().toString(), title, content, addedDate: new Date().toISOString().split('T')[0] };
     const literature = [...(user.literature || []), entry];
     await saveUserFields(user.id, { literature });
@@ -4353,7 +4396,7 @@ app.post('/api/literature', async (req, res) => {
 
 app.delete('/api/literature/:id', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const literature = (user.literature || []).filter(l => l.id !== req.params.id);
     await saveUserFields(user.id, { literature });
     res.json({ ok: true });
@@ -4362,7 +4405,7 @@ app.delete('/api/literature/:id', async (req, res) => {
 
 app.delete('/api/weight/:date', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     await deleteWeight(user.id, req.params.date);
     res.json({ ok: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -4370,7 +4413,7 @@ app.delete('/api/weight/:date', async (req, res) => {
 
 app.delete('/api/nutrition/:date', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     await deleteNutrition(user.id, req.params.date);
     res.json({ ok: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -4383,7 +4426,7 @@ app.put('/api/fixed-sessions', async (req, res) => {
   try {
     const list = req.body?.fixedSessions;
     if (!Array.isArray(list) || list.length > 21) return res.status(400).json({ error: 'fixedSessions moet een lijst van maximaal 21 vaste sessies zijn' });
-    const user = await getDefaultUser(); // vers, net als elke andere write
+    const user = await reqUser(req); // vers, net als elke andere write
     const nowMs = Date.now();
     const todayISO = new Date(nowMs).toISOString().split('T')[0];
     const monday = getMondayOf(todayISO);
@@ -4414,7 +4457,7 @@ app.post('/api/fixed-sessions/:id/skip', async (req, res) => {
     const date = String(req.body?.date || '');
     const skip = req.body?.skip !== false;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'date moet YYYY-MM-DD zijn' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const nowMs = Date.now();
     const todayISO = new Date(nowMs).toISOString().split('T')[0];
     const monday = getMondayOf(todayISO);
@@ -4456,7 +4499,7 @@ function parseFoodLogId(raw) {
 app.get('/api/food-log/recent', async (req, res) => {
   try {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     res.json({ products: await getRecentFoods(user.id, limit) });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -4467,12 +4510,13 @@ app.get('/api/food-log/recent', async (req, res) => {
 app.get('/api/food-log/products', async (req, res) => {
   try {
     const q = String(req.query.q || '').trim();
-    if (q.length < 2) return res.json({ products: [], catalog: kookboek.config().enabled ? 'ok' : 'niet_gekoppeld' });
+    const catalogOn = await kookboekEnabledFor(req.userId);
+    if (q.length < 2) return res.json({ products: [], catalog: catalogOn ? 'ok' : 'niet_gekoppeld' });
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const [own, cat] = await Promise.all([
       searchFoods(user.id, q.slice(0, 100), limit),
-      kookboek.config().enabled
+      catalogOn
         ? kookboek.searchProducts(q.slice(0, 100), limit).then(list => ({ list, status: 'ok' }), err => ({ list: [], status: err.status === 401 ? 'sleutel_ongeldig' : 'onbereikbaar' }))
         : Promise.resolve({ list: [], status: 'niet_gekoppeld' }),
     ]);
@@ -4488,12 +4532,12 @@ app.get('/api/food-log/products/barcode/:ean', async (req, res) => {
   try {
     const ean = String(req.params.ean || '');
     if (!kookboek.BARCODE_RE.test(ean)) return res.status(400).json({ error: 'barcode moet 8 tot en met 14 cijfers zijn' });
-    if (!kookboek.config().enabled) return res.status(503).json({ error: 'kookboek niet gekoppeld', catalog: 'niet_gekoppeld' });
+    if (!(await kookboekEnabledFor(req.userId))) return res.status(503).json({ error: 'kookboek niet gekoppeld', catalog: 'niet_gekoppeld' });
     let r;
     try { r = await kookboek.productByBarcode(ean); }
     catch (err) { return res.status(502).json({ error: err.message, catalog: err.status === 401 ? 'sleutel_ongeldig' : 'onbereikbaar' }); }
     if (!r.product) return res.status(404).json({ product: null, reden: r.reden, toelichting: r.toelichting || null });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const recent = (await getRecentFoods(user.id, 50)).find(x => x.product.key === r.product.key);
     res.json({ product: r.product, lastQuantity: recent?.lastQuantity || null, lastUnit: recent?.lastUnit || null });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -4501,15 +4545,21 @@ app.get('/api/food-log/products/barcode/:ean', async (req, res) => {
 
 // Kookboekmaaltijden van van..tot in food_log zetten (hooguit eens per
 // minuut per periode, nooit een fout naar buiten: de status zegt hoe het ging).
-function syncKookboek(userId, van, tot) {
+async function syncKookboek(userId, van, tot) {
+  if (!(await isOwnerId(userId))) return { status: 'niet_gekoppeld' }; // MU3: kb_-sleutel per gebruiker
   return kookboek.syncMeals(userId, van, tot, dbModule);
+}
+
+// Kookboekcatalogus (zoeken, barcode) draait op Pieters sleutel: tot MU3 alleen voor hem.
+async function kookboekEnabledFor(userId) {
+  return kookboek.config().enabled && await isOwnerId(userId);
 }
 
 // Voeding-tab: 7-dagenoordeel, voedingsdeel van readiness en het verloop van
 // 60 dagen, alles uit de engine; dagtotalen via getNutrition (regels > historie).
 app.get('/api/nutrition/overview', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const nowMs = Date.now();
     const todayIso = new Date(nowMs).toISOString().split('T')[0];
     const kb = await syncKookboek(user.id, kookboek.addDays(todayIso, -13), todayIso);
@@ -4535,7 +4585,7 @@ app.get('/api/food-log', async (req, res) => {
   try {
     const date = req.query.date;
     if (!foodLog.isValidDate(date)) return res.status(400).json({ error: 'date (YYYY-MM-DD) vereist' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const kb = await syncKookboek(user.id, date, date);
     const entries = await getFoodLogEntries(user.id, { date });
     const settings = user.settings || {};
@@ -4555,7 +4605,7 @@ app.post('/api/food-log', async (req, res) => {
   try {
     const { entry, error } = foodLog.validateNewEntry(req.body);
     if (error) return res.status(400).json({ error });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const saved = await insertFoodLogEntry(user.id, entry);
     await logSourceEvent(user.id, { source: 'voeding', kind: 'handmatig', ok: true, count: 1 });
     res.status(201).json({ entry: foodLogEntryView(saved) });
@@ -4566,7 +4616,7 @@ app.patch('/api/food-log/:id', async (req, res) => {
   try {
     const id = parseFoodLogId(req.params.id);
     if (id == null) return res.status(400).json({ error: 'ongeldig id' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const existing = await getFoodLogEntry(user.id, id);
     if (!existing) return res.status(404).json({ error: 'regel niet gevonden' });
     if (existing.source !== 'peakform') return res.status(403).json({ error: 'kookboekregels pas je aan in het kookboek' });
@@ -4582,7 +4632,7 @@ app.delete('/api/food-log/:id', async (req, res) => {
   try {
     const id = parseFoodLogId(req.params.id);
     if (id == null) return res.status(400).json({ error: 'ongeldig id' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const existing = await getFoodLogEntry(user.id, id);
     if (!existing) return res.status(404).json({ error: 'regel niet gevonden' });
     if (existing.source !== 'peakform') return res.status(403).json({ error: 'kookboekregels verwijder je in het kookboek' });
@@ -4596,7 +4646,7 @@ app.delete('/api/weekplan/:date/:index', async (req, res) => {
     // Vers laden om stale-snapshot race te voorkomen.
     // De gekoppelde training_prescription wordt hier bewust niet aangeraakt;
     // prescription-status (cancelled) is een aparte commit na inspectie van reconcilePrescriptions.
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const wp  = { ...(user.week_plan || {}) };
     const { date } = req.params;
     const idx = parseInt(req.params.index, 10);
@@ -4628,7 +4678,7 @@ app.post('/api/weekplan/:date/:index/rpe', async (req, res) => {
     if (rpe !== null && !(Number.isInteger(rpe) && rpe >= 1 && rpe <= 10)) {
       return res.status(400).json({ error: 'RPE moet een heel getal van 1 tot en met 10 zijn' });
     }
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const wp = { ...(user.week_plan || {}) };
     const { date } = req.params;
     const idx = parseInt(req.params.index, 10);
@@ -4654,7 +4704,7 @@ app.post('/api/weekplan/:date/:index/omgeving', async (req, res) => {
   try {
     const omgeving = req.body ? req.body.omgeving : undefined;
     if (!WORKOUT_ENVIRONMENTS.includes(omgeving)) return res.status(400).json({ error: 'omgeving moet binnen of buiten zijn' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const { date } = req.params;
     const idx = parseInt(req.params.index, 10);
     const day = (user.week_plan || {})[date];
@@ -4666,8 +4716,8 @@ app.post('/api/weekplan/:date/:index/omgeving', async (req, res) => {
     if (s.source === 'fixed') return res.status(409).json({ error: 'Een vaste sessie pas je aan onder Planning' });
     if (!s.omgeving || sessionModality(s) !== 'cycling') return res.status(409).json({ error: 'Voor deze sessie maakt binnen of buiten geen verschil' });
 
-    const ctx = await loadCoachContext();
-    const fresh = await getDefaultUser();
+    const ctx = await loadCoachContext(req.userId);
+    const fresh = await reqUser(req);
     const freshDay = (fresh.week_plan || {})[date] || [];
     if (JSON.stringify(freshDay[idx]) !== JSON.stringify(s)) return res.status(409).json({ error: 'De sessie is intussen veranderd; probeer het opnieuw' });
     const rebuilt = rebuildForEnvironment(s, omgeving, {
@@ -4717,7 +4767,7 @@ app.post('/api/literature/upload', upload.single('file'), async (req, res) => {
       content = req.file.buffer.toString('utf8').substring(0, 4000);
     }
 
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const entry = { id: Date.now().toString(), title, content, addedDate: new Date().toISOString().split('T')[0], source: req.file.originalname };
     const literature = [...(user.literature || []), entry];
     await saveUserFields(user.id, { literature });
@@ -4729,14 +4779,14 @@ app.post('/api/literature/upload', upload.single('file'), async (req, res) => {
 
 app.get('/api/week-availability', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     res.json(user.week_availability || {});
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
 app.post('/api/week-availability', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     await saveUserFields(user.id, { week_availability: req.body });
     res.json(req.body);
   } catch(err) { res.status(500).json({ error: err.message }); }
@@ -4750,7 +4800,7 @@ app.get('/api/availability-slots', async (req, res) => {
     if (!DATE_RE.test(from || '') || !DATE_RE.test(to || '')) {
       return res.status(400).json({ error: 'from en to (YYYY-MM-DD) zijn verplicht' });
     }
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const slots = await getAvailabilitySlots(user.id, from, to);
 
     // Leesadapter-union: dagen die nog niet in availability_slots staan maar wel
@@ -4767,14 +4817,14 @@ app.post('/api/availability-slots', async (req, res) => {
     if (!DATE_RE.test(date || '') || !Array.isArray(slots)) {
       return res.status(400).json({ error: 'date (YYYY-MM-DD) en slots (array) zijn verplicht' });
     }
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const toStore = slots.map(s => ({ ...s, source: 'concrete' }));
     await replaceAvailabilitySlotsForDate(user.id, date, toStore);
 
     // Dubbelschrijf-brug: spiegel naar week_availability zodat
     // mergeAvailabilityView gevoed blijft; blijft bestaan tot C5f de
     // spiegel opruimt (C5b-besluitlog: vervalt niet zoals C4a aannam).
-    const freshUser = await getDefaultUser();
+    const freshUser = await reqUser(req);
     const wa = { ...(freshUser.week_availability || {}) };
     const mirror = slotsToLegacyDay(toStore);
     if (mirror !== null) wa[date] = mirror;
@@ -4957,8 +5007,8 @@ async function aiInputStamp(user, todayStr) {
   }
 }
 
-async function saveAiStamp(cacheKey, cacheTag, stamp) {
-  const fresh = await getDefaultUser();
+async function saveAiStamp(userId, cacheKey, cacheTag, stamp) {
+  const fresh = await getUserById(userId);
   const entry = fresh.ai_insights?.[cacheKey];
   if (!entry || entry.tag !== cacheTag || entry.stamp === stamp) return;
   await saveUserFields(fresh.id, { ai_insights: { ...(fresh.ai_insights || {}), [cacheKey]: { ...entry, stamp } } });
@@ -4966,7 +5016,7 @@ async function saveAiStamp(cacheKey, cacheTag, stamp) {
 
 async function vandaagCoachCard(req, res) {
   const force = req.body?.force === true;
-  const user = await getDefaultUser();
+  const user = await reqUser(req);
   const todayStr = new Date().toISOString().split('T')[0];
   const stamp = await aiInputStamp(user, todayStr);
   const hit = user.ai_insights?.vandaag_ai;
@@ -4986,13 +5036,13 @@ async function vandaagCoachCard(req, res) {
   const cacheTag = todayStr + ':' + simpleHash(JSON.stringify(context));
   const fresh = hit?.ts && Date.now() - hit.ts < VANDAAG_AI_TTL_MS && hit.sections && hit.tag === cacheTag;
   if (!force && fresh) {
-    if (stamp) await saveAiStamp('vandaag_ai', cacheTag, stamp).catch(e => console.warn('saveAiStamp:', e.message));
+    if (stamp) await saveAiStamp(req.userId, 'vandaag_ai', cacheTag, stamp).catch(e => console.warn('saveAiStamp:', e.message));
     return res.json({ verdict: hit.verdict || null, sections: hit.sections, text: hit.text, cached: true, cachedAt: hit.ts });
   }
   if (!process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY.includes('jouw')) {
     return res.json({ text: 'ANTHROPIC_API_KEY niet ingesteld in .env.', cached: false, empty: true });
   }
-  const out = await runUserAiBlock({
+  const out = await runUserAiBlock(req.userId, {
     cacheKey: 'vandaag_ai', cacheTag, cacheStamp: stamp, ttlMs: VANDAAG_AI_TTL_MS, context, force: true,
     role: 'Je bent de persoonlijke coach van een time-crunched atleet die fietst, krachttraint en hardloopt. Je schrijft de coachkaart bovenaan de pagina Vandaag, naast tegels met de cijfers van vandaag. Het plan van de planner is leidend: spreek het niet tegen en verzin geen andere sessie.',
     shownText: VANDAAG_SHOWN_TEXT,
@@ -5040,7 +5090,7 @@ function buildActiviteitenCoachContext({ acts, hevyWkts, weekPlan, settings, ful
 const ACTIVITEITEN_AI_TTL_MS = 24 * 3600e3;
 async function activiteitenCoachCard(req, res) {
   const force = req.body?.force === true;
-  const user = await getDefaultUser();
+  const user = await reqUser(req);
   const todayStr = new Date().toISOString().split('T')[0];
   const stamp = await aiInputStamp(user, todayStr);
   const hit = user.ai_insights?.activiteiten;
@@ -5059,13 +5109,13 @@ async function activiteitenCoachCard(req, res) {
   const context = buildActiviteitenCoachContext({ acts, hevyWkts, weekPlan, settings, fullState, todayStr });
   const cacheTag = simpleHash(JSON.stringify(context));
   if (!force && hit?.sections && hit.tag === cacheTag && hit.ts && Date.now() - hit.ts < ACTIVITEITEN_AI_TTL_MS) {
-    if (stamp) await saveAiStamp('activiteiten', cacheTag, stamp).catch(e => console.warn('saveAiStamp:', e.message));
+    if (stamp) await saveAiStamp(req.userId, 'activiteiten', cacheTag, stamp).catch(e => console.warn('saveAiStamp:', e.message));
     return res.json({ verdict: hit.verdict || null, sections: hit.sections, text: hit.text, cached: true, cachedAt: hit.ts });
   }
   if (!process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY.includes('jouw')) {
     return res.json({ text: 'ANTHROPIC_API_KEY niet ingesteld in .env.', cached: false, empty: true });
   }
-  const out = await runUserAiBlock({
+  const out = await runUserAiBlock(req.userId, {
     cacheKey: 'activiteiten', cacheTag, cacheStamp: stamp, ttlMs: ACTIVITEITEN_AI_TTL_MS, context, force: true,
     role: 'Je bent de persoonlijke coach van een time-crunched atleet die fietst, krachttraint en hardloopt. Je schrijft de coachkaart boven het activiteitenlogboek, naast tegels met de cijfers van de laatste zeven dagen en een grafiek met het volume per week. Je duidt het trainingspatroon van de laatste weken; het plan van de planner is leidend en je verzint geen sessies.',
     shownText: ACTIVITEITEN_SHOWN_TEXT,
@@ -5137,7 +5187,7 @@ function buildVoortgangCoachContext({ acts, hevyWkts, weight, settings, fullStat
 const VOORTGANG_AI_TTL_MS = 24 * 3600e3;
 async function voortgangCoachCard(req, res) {
   const force = req.body?.force === true;
-  const user = await getDefaultUser();
+  const user = await reqUser(req);
   const todayStr = new Date().toISOString().split('T')[0];
   const stamp = await aiInputStamp(user, todayStr);
   const hit = user.ai_insights?.voortgang_ai;
@@ -5156,13 +5206,13 @@ async function voortgangCoachCard(req, res) {
   const context = buildVoortgangCoachContext({ acts, hevyWkts, weight, settings, fullState, todayStr });
   const cacheTag = simpleHash(JSON.stringify(context));
   if (!force && hit?.sections && hit.tag === cacheTag && hit.ts && Date.now() - hit.ts < VOORTGANG_AI_TTL_MS) {
-    if (stamp) await saveAiStamp('voortgang_ai', cacheTag, stamp).catch(e => console.warn('saveAiStamp:', e.message));
+    if (stamp) await saveAiStamp(req.userId, 'voortgang_ai', cacheTag, stamp).catch(e => console.warn('saveAiStamp:', e.message));
     return res.json({ verdict: hit.verdict || null, sections: hit.sections, text: hit.text, cached: true, cachedAt: hit.ts });
   }
   if (!process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY.includes('jouw')) {
     return res.json({ text: 'ANTHROPIC_API_KEY niet ingesteld in .env.', cached: false, empty: true });
   }
-  const out = await runUserAiBlock({
+  const out = await runUserAiBlock(req.userId, {
     cacheKey: 'voortgang_ai', cacheTag, cacheStamp: stamp, ttlMs: VOORTGANG_AI_TTL_MS, context, force: true,
     sections: VOORTGANG_SECTIONS,
     role: 'Je bent de persoonlijke coach van een time-crunched atleet die fietst, krachttraint en hardloopt. Je schrijft de trendkaart op de pagina Voortgang, naast kerncijfers, een vermogensprofiel en grafieken met de absolute waarden. Je duidt of de atleet fitter wordt door het laatste kwartaal met het kwartaal ervoor te vergelijken; het plan van de planner is leidend en je verzint geen sessies.',
@@ -5191,7 +5241,7 @@ app.post('/api/insights/:page', async (req, res) => {
   try {
     const { page } = req.params;
     const force = req.body?.force === true;
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const [nutrition, weight, hevyWkts, acts] = await Promise.all([
       getNutrition(user.id),
       getWeightMap(user.id),
@@ -5301,7 +5351,7 @@ CTL (activiteitenniveau): ${m.ctl||'–'}`;
 
     const payload = { text };
 
-    const freshUser = await getDefaultUser();
+    const freshUser = await reqUser(req);
     const updatedInsights = { ...(freshUser.ai_insights || {}) };
     updatedInsights[page] = { ...payload, hash, ts: Date.now() };
     await saveUserFields(freshUser.id, { ai_insights: updatedInsights });
@@ -5317,7 +5367,7 @@ CTL (activiteitenniveau): ${m.ctl||'–'}`;
 
 app.post('/api/goals', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const goals = { ...(user.goals || {}), ...req.body };
     await saveUserFields(user.id, { goals });
     res.json({ ok: true });
@@ -5345,7 +5395,7 @@ function goalEventProfileErrors(body) {
 
 app.get('/api/goal-events', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     res.json(await goalEventsResponse(user.id));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -5356,7 +5406,7 @@ app.post('/api/goal-events', async (req, res) => {
     if (!e) return res.status(400).json({ error: 'Kies een datum en een prioriteit A, B of C' });
     const profileErrors = goalEventProfileErrors(req.body);
     if (profileErrors.length) return res.status(400).json({ error: 'Ongeldig eventprofiel: ' + profileErrors.join('; ') });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     await insertGoalEvent(user.id, e);
     res.json(await goalEventsResponse(user.id));
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -5369,7 +5419,7 @@ app.put('/api/goal-events/:id', async (req, res) => {
     if (!Number.isInteger(id) || !e) return res.status(400).json({ error: 'Kies een datum en een prioriteit A, B of C' });
     const profileErrors = goalEventProfileErrors(req.body);
     if (profileErrors.length) return res.status(400).json({ error: 'Ongeldig eventprofiel: ' + profileErrors.join('; ') });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const profileKeys = engine.EVENT_PROFILE_FIELDS.filter(k => req.body && Object.prototype.hasOwnProperty.call(req.body, k));
     if (!(await updateGoalEvent(user.id, id, e, profileKeys))) return res.status(404).json({ error: 'Doel niet gevonden' });
     res.json(await goalEventsResponse(user.id));
@@ -5380,7 +5430,7 @@ app.delete('/api/goal-events/:id', async (req, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.status(400).json({ error: 'Ongeldig doel' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     if (!(await deleteGoalEvent(user.id, id))) return res.status(404).json({ error: 'Doel niet gevonden' });
     res.json(await goalEventsResponse(user.id));
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -5396,7 +5446,7 @@ app.get('/api/plan/overview', async (req, res) => {
     const monday   = getMondayOf(todayISO);
     const sunday   = addDaysISO(monday, 6);
 
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const [activities, hevyWorkouts, weight, nutrition, sleep, dbSlots] = await Promise.all([
       getActivitiesLite(user.id),
       getHevyWorkouts(user.id),
@@ -5463,7 +5513,7 @@ app.get('/api/plan/overview', async (req, res) => {
     const monday   = getMondayOf(todayISO);
     const sunday   = new Date(new Date(monday + 'T00:00:00Z').getTime() + 6 * 86400000).toISOString().split('T')[0];
 
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const [allActivities, hevyWorkouts, weight, nutrition, sleep, dbSlots] = await Promise.all([
       getActivities(user.id),
       getHevyWorkouts(user.id),
@@ -5537,7 +5587,7 @@ app.get('/api/plan/overview', async (req, res) => {
     plan.diagnostics.constraints.push(...fixedSkipNotes(patterns, monday, todayISO, fixedCtx));
 
     // Defensieve write: verse user vlak voor de merge.
-    const freshUser = await getDefaultUser();
+    const freshUser = await reqUser(req);
     const updatedWp = applyFixedSessions(freshUser.week_plan || {}, freshUser.patterns || [], monday, todayISO, fixedCtx);
     for (const [date, sessOnDate] of Object.entries(updatedWp)) {
       updatedWp[date] = (sessOnDate || []).filter(s => !isReplaceableSession(s, date, monday, sunday, todayISO));
@@ -5638,6 +5688,7 @@ app.post('/webhook/strava', (req, res) => {
     let fetched = false; // activiteit binnen: een latere fout is nabewerking, geen bronfout
     try {
       if (aspect_type === 'create') {
+        // Tot MU3 (koppeling op owner_id) hoort elke webhook bij de eigenaar.
         const user = await getDefaultUser();
         userId = user.id;
         const token = await getStravaToken();
@@ -5685,7 +5736,7 @@ app.post('/webhook/strava', (req, res) => {
           };
           try { Object.assign(data, await planInputs(freshUser)); } catch (e) { console.warn('planInputs (webhook):', e.message); }
 
-          const wp1 = await matchPlannedToActual(data);
+          const wp1 = await matchPlannedToActual(data, userId);
           data.weekPlan = wp1;
 
           // Zelfde regel als sync-all: alleen gedaan/gemist markeren, het plan
@@ -5772,7 +5823,7 @@ async function bronnenOverzicht(user, nowMs = Date.now()) {
 
 app.get('/api/bronnen', async (req, res) => {
   try {
-    res.json(await bronnenOverzicht(await getDefaultUser()));
+    res.json(await bronnenOverzicht(await reqUser(req)));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -5783,7 +5834,7 @@ app.get('/api/bronnen', async (req, res) => {
 // en dus in het overzicht; het verzoek zelf slaagt.
 app.post('/api/bronnen/sync', async (req, res) => {
   try {
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const gevraagd = req.body?.bron;
     const syncbaar = bronnen.BRONNEN.filter(b => b.synchroniseerbaar).map(b => b.id);
     if (gevraagd != null && !syncbaar.includes(gevraagd)) {
@@ -5815,7 +5866,7 @@ app.post('/api/bronnen/sync', async (req, res) => {
         resultaat[id] = { ok: false, fout: e.message };
       }
     }
-    res.json({ resultaat, ...(await bronnenOverzicht(await getDefaultUser())) });
+    res.json({ resultaat, ...(await bronnenOverzicht(await reqUser(req))) });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -5855,7 +5906,7 @@ app.get('/api/garmin/diagnose', async (req, res) => {
 app.post('/api/garmin/backfill', async (req, res) => {
   try {
     if (!process.env.GARMIN_API_KEY) return res.status(400).json({ error: 'GARMIN_API_KEY ontbreekt' });
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const { date: today } = bronnen.localParts(Date.now());
     let totaal;
     try {
@@ -5885,7 +5936,7 @@ app.get('/api/admin/integraties', async (req, res) => {
       verifyTokenConfigured: !!process.env.STRAVA_VERIFY_TOKEN,
     };
 
-    const user = await getDefaultUser();
+    const user = await reqUser(req);
     const lastSyncValue = user.settings?.lastSync || null;
     const lastSync = {
       value: lastSyncValue,
@@ -6093,7 +6144,7 @@ app.listen(PORT, () => {
   // B4: dagelijkse Garmin-ophaling ook zonder paginalading (de app draait
   // altijd aan). Elk uur kijken; syncGarminIfDue haalt hooguit elke 3 uur op.
   if (process.env.GARMIN_API_KEY && process.env.DATABASE_URL) {
-    const tick = () => getDefaultUser()
+    const tick = () => getDefaultUser() // GARMIN_API_KEY is van de eigenaar
       .then(u => syncGarminIfDue(u.id))
       .catch(e => console.warn('Garmin-timer:', e.message));
     setTimeout(tick, 60 * 1000).unref();

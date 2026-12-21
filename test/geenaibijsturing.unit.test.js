@@ -34,7 +34,7 @@ describe('server.js: geen AI-schrijfweg naar week_plan bij sync', () => {
   test('sync-all roept geen Anthropic aan en schrijft het gematchte plan terug', () => {
     const body = routeBody(SERVER_JS, "app.post('/api/strava/sync-all'", "app.get('/api/strava/history-summary'");
     assert.ok(!body.includes('api.anthropic.com'));
-    assert.ok(body.includes('matchPlannedToActual(data)'));
+    assert.ok(body.includes('matchPlannedToActual(data, userId)'));
     assert.ok(/saveUserFields\(userId, \{ week_plan: wp1 \}\)/.test(body));
   });
 

@@ -11,10 +11,9 @@
 // { username } worden via de users-tabel naar een id vertaald, zodat niemand
 // bij deze deploy wordt uitgelogd.
 //
-// Zolang de getDefaultUser-aanroepen niet vervangen zijn (MU2) leest elke route
-// de data van de eigenaar. Een tweede gebruiker zou dan Pieters data zien.
-// Daarom weigert login en sessie voor elke andere gebruiker dan de eigenaar,
-// tenzij MULTI_USER_LOGIN=1 staat. MU2 zet die poort open.
+// Sinds MU2 lezen de routes req.userId. Login en sessie van andere gebruikers
+// dan de eigenaar blijven geweigerd tot MULTI_USER_LOGIN=1 staat; die gaat pas
+// aan als haar Strava-koppeling er is (MU3).
 
 const USER_CACHE_MS = 60 * 1000;
 
