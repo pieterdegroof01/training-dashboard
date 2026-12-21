@@ -221,6 +221,36 @@
       body: 'Het gewicht dat je naar schatting één keer kunt heffen, berekend uit je beste set van de sessie met de Epley-formule: gewicht maal (1 + herhalingen/30). Een stijgende lijn over vier tot acht weken laat zien dat de training werkt.',
       canon: 'e1RM en krachtprogressie',
     },
+    fuel_day: {
+      term: 'Dagklasse', name: 'Dagklasse en koolhydraatband',
+      body: 'De geplande minuten fietsen en lopen bepalen of een dag licht, matig of zwaar is, en daarmee de band koolhydraten in gram per kg lichaamsgewicht. Koolhydraten volgen zo de training van die dag in plaats van een vast gemiddelde; kracht telt niet mee voor de klasse.',
+      canon: 'Fueling rond sessies',
+    },
+    fuel_daytarget: {
+      term: 'Dagdoel', name: 'Kcal-doel van een trainingsdag',
+      body: 'Je eigen kcal-doel plus een deel van het geschatte verbruik van de geplande sessies, en dat extra volledig als koolhydraten; eiwit en vet blijven gelijk. Dit is een overbrugging tot het dagdoel uit je inname en trendgewicht wordt afgeleid.',
+      canon: 'Fueling rond sessies',
+    },
+    fuel_energy: {
+      term: 'Verbruik', name: 'Geschat verbruik van een sessie',
+      body: 'Fietsen: de mechanische arbeid uit doel-TSS, duur en FTP, waarbij een kJ arbeid ongeveer een kcal verbruik is. Lopen: afstand uit duur en drempeltempo maal je gewicht. Kracht krijgt geen getal, omdat elke schatting daar te onzeker is.',
+      canon: 'Fueling rond sessies',
+    },
+    fuel_pre: {
+      term: 'Voor', name: 'Koolhydraten voor de sessie',
+      body: 'Koolhydraten op het maaltijdmoment enkele uren voor de start, meer naarmate dat moment verder voor de start ligt. Valt er geen moment in dat venster, dan een losse snack kort ervoor. Alleen bij duursessies die niet licht zijn.',
+      canon: 'Fueling rond sessies',
+    },
+    fuel_during: {
+      term: 'Tijdens', name: 'Koolhydraten en vocht tijdens de sessie',
+      body: 'Glijdende schaal op de duur van de sessie (Jeukendrup, bijgewerkt door Podlogar en Wallis): kort alleen water, middellang kleine hoeveelheden of mondspoelen bij hoge intensiteit, langer een vaste hoeveelheid per uur, en bij de langste sessies glucose plus fructose. Vocht als algemene band per uur, zonder natriumgetal zolang er geen zweettest is.',
+      canon: 'Fueling rond sessies',
+    },
+    fuel_post: {
+      term: 'Na', name: 'Herstel na de sessie',
+      body: 'Eiwit op het eerste maaltijdmoment na de sessie, na kracht iets meer. Snel koolhydraten bijvullen alleen als de volgende kwaliteitssessie binnen enkele uren volgt; anders vullen gewone maaltijden je glycogeen binnen een dag aan. Op kracht- en zware dagen caseïne voor het slapen.',
+      canon: 'Fueling rond sessies',
+    },
   };
   root.PF_GLOSSARY = G;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2694,7 +2694,7 @@ async function nuLoadDay() {
   try { _nu.day = await api('/api/food-log?date=' + date); }
   catch (e) { console.error('[voeding] dag', e); _nu.dayTitle = 'De dag kon niet geladen worden'; nuRenderTitle(); document.getElementById('nuMeals').innerHTML = '<p class="pl-empty">De dag kon niet geladen worden: ' + _plEsc(e.message) + '</p>'; return; }
   if (date !== nuDateOf()) return;
-  nuRenderMeals(); nuRenderKpis(); nuRenderHead();
+  nuRenderFuel(); nuRenderMeals(); nuRenderKpis(); nuRenderHead();
 }
 
 async function nuLoadRecent() {
@@ -2778,7 +2778,10 @@ function nuRenderWhy() {
 
 function nuRenderKpis() {
   const d = _nu.day; if (!d) return;
-  const t = _nu.overview?.summary?.macroTargets || null;
+  // Op een dag met fueling (F2) is het doel het dagdoel van de engine
+  // (canon:VOE-04): eigen doel plus een deel van het sessieverbruik.
+  const dd = d.fueling?.dagdoel || null;
+  const t = dd || _nu.overview?.summary?.macroTargets || null;
   const E = d.totals.gegeten, P = d.totals.gepland;
   const tile = (lbl, k, unit, target) => {
     const e = E[k] || 0, p = P[k] || 0;
@@ -2795,9 +2798,13 @@ function nuRenderKpis() {
   document.getElementById('nuKpis').innerHTML =
     tile('Energie', 'kcal', 'kcal', t?.kcal) + tile('Eiwit', 'protein', 'g', t?.proteinG) +
     tile('Koolhydraten', 'carbs', 'g', t?.carbsG) + tile('Vet', 'fat', 'g', t?.fatG);
-  document.getElementById('nuKpiNote').textContent = t && t.feasible
-    ? 'Doel ' + nuNl(t.kcal) + ' kcal = ' + t.proteinG + ' g eiwit × 4 + ' + t.carbsG + ' g koolhydraten × 4 + ' + t.fatG + ' g vet × 9. Lichte balk: gepland.'
-    : t ? 'Lichte balk: gepland. Zonder weging geen eiwit- en koolhydraatdoel.' : 'Lichte balk: gepland. Stel een kcal-doel in bij Doelen voor de streep per macro.';
+  const extra = dd && dd.extraKcal > 0
+    ? PFTip.term('fuel_daytarget', 'Dagdoel ' + nuNl(dd.kcal) + ' kcal') + ': je doel ' + nuNl(dd.basisKcal) + ' plus ' + nuNl(dd.extraKcal) +
+      ' voor de training (' + nuNl(dd.extraFractie * 100) + '% van het geschatte verbruik), extra als koolhydraten. '
+    : '';
+  document.getElementById('nuKpiNote').innerHTML = t && t.feasible
+    ? extra + (extra ? 'Samen ' : 'Doel ' + nuNl(t.kcal) + ' kcal = ') + t.proteinG + ' g eiwit × 4 + ' + t.carbsG + ' g koolhydraten × 4 + ' + t.fatG + ' g vet × 9. Lichte balk: gepland.'
+    : t ? extra + 'Lichte balk: gepland. Zonder weging geen eiwit- en koolhydraatdoel.' : 'Lichte balk: gepland. Stel een kcal-doel in bij Doelen voor de streep per macro.';
 }
 
 function nuRenderMeals() {
@@ -2827,8 +2834,95 @@ function nuRenderMeals() {
       ? (items.some(e => e.source === 'kookboek' && e.status === 'gepland') ? '<span class="pf-chip pf-chip--sm pf-chip--info">gepland in kookboek</span>' : '') +
         '<a class="pf-btn-text nu-link" href="' + NU_KOOKBOEK_URL + '" target="_blank" rel="noopener">Openen in kookboek</a>'
       : '<button type="button" class="pf-btn-text" onclick="nuOpenAdd(\'' + m.key + '\', this)">Product toevoegen</button>';
-    return '<div class="pf-inset nu-meal"><div class="nu-meal-h"><b>' + _plEsc(m.label) + '</b><span>' + (m.time || '') + '</span><span class="nu-meal-k">' + mk + '</span></div>' + rows + kbNote + '<div class="nu-meal-a">' + acts + '</div></div>';
+    return '<div class="pf-inset nu-meal"><div class="nu-meal-h"><b>' + _plEsc(m.label) + '</b><span>' + (m.time || '') + '</span><span class="nu-meal-k">' + mk + '</span></div>' + nuFuelTags(m.key) + rows + kbNote + '<div class="nu-meal-a">' + acts + '</div></div>';
   }).join('');
+}
+
+// ── Fueling rond sessies (F2, canon VOE) ─────────────────────────────────────
+// Alleen weergave van engine.dayFueling (GET /api/food-log → fueling): de
+// frontend rekent geen grammen, kcal of banden uit, hij kiest alleen woorden.
+const NU_FUEL_DAY = { licht: 'Lichte dag', matig: 'Matige trainingsdag', zwaar: 'Zware trainingsdag' };
+const NU_FUEL_KLASSE = { licht: 'licht', matig: 'matig', kwaliteit: 'kwaliteit', lang: 'lang' };
+const nuFuelNoun = f => f.type === 'cycling' ? 'rit' : f.type === 'running' ? 'loop' : 'krachttraining';
+const nuFuelName = f => f.title || (f.type === 'cycling' ? 'Rit' : f.type === 'running' ? 'Loop' : 'Krachttraining');
+const nuFuelG = (g, perKg) => g != null ? nuNl(g) + ' g' : perKg != null ? nuNl(perKg, perKg % 1 ? 2 : 0) + ' g/kg' : '–';
+const nuFuelRange = (a, unit) => nuNl(a[0]) + ' tot ' + nuNl(a[1]) + ' ' + unit;
+const nuFuelDur = min => min >= 60 ? nuNl(min / 60, min % 60 ? 1 : 0) + ' u' : min + ' min';
+
+function nuRenderFuel() {
+  const el = document.getElementById('nuFuel'); if (!el) return;
+  const f = _nu.day?.fueling;
+  if (!f) { el.innerHTML = ''; return; }
+  const ses = f.sessies || [];
+  const band = f.koolhydraatBand;
+  const dayLbl = !ses.length ? 'Rustdag' : NU_FUEL_DAY[f.dagklasse] || 'Trainingsdag';
+  const bandTxt = 'koolhydraten ' + nuFuelRange(band.gPerKg, 'g/kg') + (band.g ? ' (' + nuFuelRange(band.g, 'g') + ')' : '');
+  const verbruik = f.verbruikKcal > 0
+    ? '<span>' + PFTip.term('fuel_energy', 'verbruik ca. ' + nuNl(f.verbruikKcal) + ' kcal') + (f.verbruikOnvolledig ? ', niet elke sessie geschat' : '') + '</span>'
+    : f.verbruikOnvolledig ? '<span>verbruik niet te schatten zonder FTP of drempeltempo</span>' : '';
+  let h = '<div class="nu-fuel-h"><b>' + PFTip.term('fuel_day', dayLbl, f.dagklasse) + '</b><span>' + bandTxt + '</span>' + verbruik + '</div>';
+  h += ses.map(nuFuelSession).join('');
+  el.innerHTML = h;
+}
+
+function nuFuelSession(f) {
+  const endurance = f.type === 'cycling' || f.type === 'running';
+  const cell = (term, lbl, big, small) => '<div class="nu-fc"><span class="nu-fc-l">' + PFTip.term(term, lbl) + '</span><b>' + big + '</b><small>' + small + '</small></div>';
+  const momentTxt = (key, tijd) => key ? 'bij ' + _plEsc(nuMealLabel(key).toLowerCase()) + ' (' + tijd + ')' : 'rond ' + tijd;
+
+  let voor;
+  if (f.voor) {
+    voor = cell('fuel_pre', 'Voor', nuFuelG(f.voor.carbsG, f.voor.carbsGPerKg),
+      'koolhydraten ' + (f.voor.moment ? momentTxt(f.voor.moment, f.voor.tijd) + ', ' + nuNl(f.voor.urenVoorStart, f.voor.urenVoorStart % 1 ? 1 : 0) + ' u voor de start' : 'als snack rond ' + f.voor.tijd));
+  } else {
+    voor = cell('fuel_pre', 'Voor', '–', endurance ? 'niet nodig bij deze ' + nuFuelNoun(f) : 'gewone maaltijd');
+  }
+
+  let tijdens;
+  const t = f.tijdens;
+  const vocht = t?.vocht ? nuFuelRange(t.vocht.mlPerH, 'ml') + ' vocht per uur' : '';
+  if (!t) tijdens = cell('fuel_during', 'Tijdens', '–', 'water');
+  else if (t.advies === 'water') tijdens = cell('fuel_during', 'Tijdens', 'water', vocht || 'geen koolhydraten nodig');
+  else if (t.advies === 'mondspoelen') tijdens = cell('fuel_during', 'Tijdens', 'spoelen', 'sportdrank mondspoelen' + (vocht ? ', ' + vocht : ''));
+  else tijdens = cell('fuel_during', 'Tijdens', nuNl(t.totalG) + ' g',
+    'koolhydraten, ' + nuNl(t.gPerH) + ' g per uur' + (t.advies === 'glucose_fructose' ? ' glucose plus fructose' : '') + (vocht ? ', ' + vocht : ''));
+
+  const n = f.na;
+  let naSmall = 'eiwit ' + (n.moment ? momentTxt(n.moment, n.tijd) : 'direct na afloop (' + n.tijd + ')');
+  if (n.herstel) naSmall += '; plus ' + nuFuelG(n.herstel.carbsG, null) + ' koolhydraten in ' + nuNl(n.herstel.uren) + ' u, volgende zware sessie over ' + nuNl(n.herstel.volgendeOverUren, n.herstel.volgendeOverUren % 1 ? 1 : 0) + ' u';
+  const na = cell('fuel_post', 'Na', nuFuelG(n.proteinG, n.proteinGPerKg), naSmall);
+
+  const meta = [f.start + ' tot ' + f.end, nuFuelDur(f.durationMin)];
+  if (f.energie) meta.push(PFTip.term('fuel_energy', 'ca. ' + nuNl(f.energie.kcal) + ' kcal'));
+  const chip = f.klasse ? ' <span class="pf-chip pf-chip--sm pf-chip--info">' + NU_FUEL_KLASSE[f.klasse] + '</span>' : '';
+  const assumed = f.startAssumed ? '<p class="pl-note nu-fs-note">Geen starttijd in je beschikbaarheid: PeakForm gaat uit van ' + f.start + '. Klopt dat niet, dan schuiven voor en na naar andere momenten.</p>' : '';
+  return '<div class="pf-inset nu-fs"><div class="nu-fs-h"><b>' + _plEsc(nuFuelName(f)) + '</b>' + chip + '<span>' + meta.join(' · ') + '</span></div>' +
+    '<div class="nu-fs-g">' + voor + tijdens + na + '</div>' + assumed + '</div>';
+}
+
+// Labels op een maaltijdmoment (Hexis-idee): welke rol het moment rond een
+// sessie heeft, met het doel uit dayFueling.momenten.
+function nuFuelTags(key) {
+  const f = _nu.day?.fueling; if (!f) return '';
+  const ses = f.sessies || [];
+  const nm = i => nuFuelNoun(ses[i] || {});
+  const chip = (txt, kind) => '<span class="pf-chip pf-chip--sm pf-chip--' + (kind || 'info') + '">' + txt + '</span>';
+  const tags = (f.momenten?.[key] || []).map(x => {
+    if (x.rol === 'voor') return chip('voor ' + nm(x.sessie) + ': ' + nuFuelG(x.carbsG, x.carbsGPerKg) + ' koolhydraten');
+    if (x.rol === 'na') return chip('na ' + nm(x.sessie) + ': ' + nuFuelG(x.proteinG, x.proteinGPerKg) + ' eiwit');
+    if (x.rol === 'herstel') return chip('snel bijvullen: ' + nuFuelG(x.carbsG, null) + ' koolhydraten');
+    if (x.rol === 'slapen') return chip(nuNl(x.proteinG) + ' g eiwit als caseïne');
+    if (x.rol === 'valt_in_sessie') {
+      const s = ses[x.sessie] || {};
+      return chip('valt in je ' + nm(x.sessie) + (s.start ? ' (' + s.start + ' tot ' + s.end + ')' : ''), 'warn');
+    }
+    return '';
+  });
+  if (key === 'during' && f.tijdensMoment?.open) {
+    const s = ses[f.tijdensMoment.sessie] || {};
+    if (f.tijdensMoment.carbsG) tags.unshift(chip('tijdens ' + nuFuelNoun(s) + ': ' + nuNl(f.tijdensMoment.carbsG) + ' g koolhydraten'));
+  }
+  return tags.length ? '<div class="nu-ftags">' + tags.join('') + '</div>' : '';
 }
 
 // Kookboekkoppeling (K2): status van het ophalen en maaltijden zonder

@@ -1551,6 +1551,31 @@ a.ac-row:hover { background: var(--glass-inset); }
 .nu-tot .nu-meter { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-border); }
 .nu-tot-s { font-size: 12px; line-height: 1.35; color: var(--muted); }
 .nu-kpi-note { margin: 8px 2px 14px; }
+/* Fueling rond sessies (F2): dagregel plus een inset per sessie met voor, tijdens, na */
+.nu-fuel { display: grid; gap: 8px; margin-bottom: 12px; }
+.nu-fuel:empty { display: none; }
+.nu-fuel-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 0 2px; font-size: 13px; color: var(--muted); }
+.nu-fuel-h > b { font: 600 16px var(--font-tight); color: var(--text); }
+.nu-fuel-h .pf-term { font: inherit; color: inherit; }
+.nu-fs { padding: 12px 14px; }
+.nu-fs-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px; }
+.nu-fs-h > b { font: 600 15px var(--font-tight); color: var(--text); }
+.nu-fs-h > span:last-child { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.nu-fs-g { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nu-fc { display: flex; flex-direction: column; min-width: 0; }
+.nu-fc-l { font-size: 12px; color: var(--muted); }
+.nu-fc > b { font: 600 20px/1.15 var(--font-tight); letter-spacing: -0.3px; color: var(--text); font-variant-numeric: tabular-nums; }
+.nu-fc > small { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.nu-fs-note { margin: 8px 0 0; }
+.nu-ftags { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 4px; }
+/* Chips op glas: dichte ondergrond, zodat de tekst AA haalt op elke plek van de scène */
+.nu-ftags .pf-chip--info, .nu-fs-h .pf-chip--info { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); }
+.nu-ftags .pf-chip--warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); }
+@media (max-width: 560px) {
+  .nu-fs-g { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .nu-fc { display: grid; grid-template-columns: 56px 64px minmax(0, 1fr); align-items: baseline; gap: 0 8px; }
+  .nu-fc > b { font-size: 17px; }
+}
 /* Maaltijdblokken als inset; rijen hoveren met een lichte tint binnen de inset */
 .nu-meals { display: grid; gap: 8px; }
 .nu-meal { padding: 10px 14px 6px; }
