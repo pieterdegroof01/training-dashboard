@@ -126,12 +126,16 @@ async function loadRecentActs({ sync = true } = {}) {
 async function loadHevy({ sync = true } = {}) {
   try {
     S.hevyWorkouts = await api('/api/hevy/workouts' + (sync ? '' : '?sync=0'));
+    _vd.hevyKlaar = true;
   } catch {
     const el = document.getElementById('hevyList'); if (el) el.innerHTML = '<div class="alert alert-info">Hevy niet verbonden</div>';
+    _vd.hevyKlaar = true;
+    if (S.fullState) vdRenderSession(S.fullState);
     return;
   }
   renderHevy();
   vdRenderRecent(); // Hevy kan na Strava binnenkomen: tegel Recent opnieuw opbouwen
+  if (S.fullState) vdRenderSession(S.fullState); // krachtdag toont de vorige workout
   try { renderHevyProgression(); } catch(e) {
     const el = document.getElementById('hevyProgression'); if (el) el.innerHTML = '<div class="alert alert-info">Progressieanalyse niet beschikbaar.</div>';
   }
@@ -400,6 +404,19 @@ function vdExpandBlocks(ses) {
 }
 const VD_ZONE_PCT = { Z1: 50, Z2: 68, Z3: 83, Z4: 95, Z5: 112, Z6: 130 };
 
+// Krachtdag: de sessie heeft geen blokken, dus tonen we per oefening de beste werkset van
+// de vorige training van dezelfde split. Leeg zolang Hevy nog laadt.
+function vdStrengthHtml(ses) {
+  if (!_vd.hevyKlaar) return '';
+  const prev = PFStrengthSession.previous(ses, S.hevyWorkouts, new Date(_todayISO() + 'T00:00:00').getTime());
+  if (!prev) return '';
+  if (!prev.exercises.length) return '<div class="pl-empty">Nog geen eerdere ' + prev.label + ' in Hevy. Daarna staat hier per oefening je beste werkset.</div>';
+  const show = prev.exercises.slice(0, 6), rest = prev.exercises.length - show.length;
+  return '<h3 class="vd-ses-sub">Beste werkset van je vorige ' + prev.label + ', ' + vdDayLbl(prev.date) + '</h3><ul class="vd-ex">' +
+    show.map(e => '<li><b>' + _plEsc(e.name) + '</b><span>' + e.sets + (e.sets === 1 ? ' werkset' : ' werksets') + '</span><strong>' + _plEsc(e.best) + '</strong></li>').join('') + '</ul>' +
+    (rest > 0 ? '<p class="pl-note">En nog ' + rest + (rest === 1 ? ' oefening.' : ' oefeningen.') + '</p>' : '');
+}
+
 function vdRenderSession(s) {
   const t = _todayISO();
   const plan = S.data?.weekPlan || {};
@@ -422,7 +439,8 @@ function vdRenderSession(s) {
     const workMin = blocks.filter(b => b.work && _zoneIdx(b.zone) >= 2).reduce((a, b) => a + (b.duration || 0), 0);
     if (workMin) tiles.push(['Werk', workMin, 'min']);
     box.innerHTML = (blocks.length ? '<svg class="pl-chart" id="vdProf" role="img" aria-label="Opbouw van de sessie per blok"></svg>' : '') +
-      (tiles.length ? '<div class="vd-tiles">' + tiles.map(([l, v, u]) => '<div class="vd-tile pf-inset"><span>' + l + '</span><b>' + v + (u ? '<small>' + u + '</small>' : '') + '</b></div>').join('') + '</div>' : '');
+      (tiles.length ? '<div class="vd-tiles">' + tiles.map(([l, v, u]) => '<div class="vd-tile pf-inset"><span>' + l + '</span><b>' + v + (u ? '<small>' + u + '</small>' : '') + '</b></div>').join('') + '</div>' : '') +
+      (vdIsStrength(ses) ? vdStrengthHtml(ses) : '');
     _vd.prof = { blocks, ftp: ses.type === 'cycling' ? ftp : null, running: ses.type === 'running' };
   }
   // Hierna: overige sessies van vandaag en de eerstvolgende twee dagen met een sessie
@@ -431,7 +449,7 @@ function vdRenderSession(s) {
     const date = _shiftISO(t, i);
     (plan[date] || []).forEach(x => { if (next.length < 2) next.push({ date, ses: x }); });
   }
-  document.getElementById('vdNext').innerHTML = next.map(({ date, ses: x }) => {
+  document.getElementById('vdNext').innerHTML = (next.length ? '<h3 class="vd-ses-sub">Hierna</h3>' : '') + next.map(({ date, ses: x }) => {
     const diff = Math.round((Date.parse(date + 'T12:00:00') - Date.parse(t + 'T12:00:00')) / 86400000);
     const when = diff === 0 ? 'vandaag' : diff === 1 ? 'morgen' : 'over ' + diff + ' d';
     const meta = [vdSesDur(x) ? vdSesDur(x) + ' min' : null, vdSesTSS(x) ? 'TSS ' + vdSesTSS(x) : null, vdIsStrength(x) ? 'Hevy' : null].filter(Boolean).join(' · ');

@@ -1218,6 +1218,13 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .vd-tile b { display: block; font: 600 22px/1.1 var(--font-tight); letter-spacing: -0.5px; color: var(--text); font-variant-numeric: tabular-nums; }
 .vd-tile b small { margin-left: 2px; font: 500 12px var(--font-body); color: var(--muted); }
 #vdNext { margin-top: 10px; }
+.vd-ses-sub { margin: 18px 0 4px; font: 600 12px/1.4 var(--font-body); letter-spacing: 0; color: var(--muted); }
+.vd-ex { margin: 0; padding: 0; list-style: none; }
+.vd-ex li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 22px; align-items: baseline; padding: 11px 0; font-size: 14px; color: var(--text); }
+.vd-ex li + li { border-top: 1px solid var(--divider); }
+.vd-ex b { font-weight: 600; }
+.vd-ex span { font-size: 13px; color: var(--muted); }
+.vd-ex strong { min-width: 104px; font: 600 18px var(--font-tight); font-variant-numeric: tabular-nums; text-align: right; }
 
 /* ═══ Vandaag in de glasstijl (G2): oordeelkop plus bento ═══ */
 .vd { gap: 20px; }
@@ -1279,6 +1286,8 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .vd-coach.pf-card--ink .ap-coach-link:focus-visible { outline: 2px solid var(--ink-card-accent); outline-offset: 2px; }
 .vd-coach .pf-skel { opacity: .4; }
 @container (max-width: 480px) {
+  .vd-ex li { grid-template-columns: minmax(0, 1fr) auto; }
+  .vd-ex b { grid-column: 1 / -1; }
   .vd .pl-days { gap: 4px; }
   .vd .pl-day { padding: 8px 1px; font-size: 11px; border-radius: 12px; }
   .vd .pl-day b { font-size: 17px; }
@@ -1292,11 +1301,11 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
   .vd-bento { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .vd-b-ready { grid-column: 1; grid-row: 1; }
   .vd-b-ses { grid-column: 2 / span 2; grid-row: 1; }
-  .vd-b-coach { grid-column: 4; grid-row: 1 / span 2; }
+  .vd-b-coach { grid-column: 4; grid-row: 1; }
   .vd-b-sleep { grid-column: 1; grid-row: 2; }
   .vd-b-load { grid-column: 2 / span 2; grid-row: 2; }
-  .vd-b-week { grid-column: 1 / span 3; grid-row: 3; }
-  .vd-b-goal { grid-column: 4; grid-row: 3; }
+  .vd-b-goal { grid-column: 4; grid-row: 2; }
+  .vd-b-week { grid-column: 1 / -1; grid-row: 3; }
   .vd-b-wide { grid-column: span 2; }
 }
 .pl-day.is-ok { background: var(--ok-soft); color: var(--green); }
@@ -1517,12 +1526,14 @@ a.ac-row:hover { background: var(--glass-inset); }
   /* Coach (Activiteiten en Vandaag) bepaalt de rijhoogte niet: hoogte 0 telt niet mee in de rijmaat, min-height 100% vult daarna
      het rijvak dat Volume per week bepaalt. Langere coachtekst scrolt binnen de kaart. */
   .ac-b-coach, .vd-b-coach { height: 0; min-height: 100%; }
-  .ac-b-coach #insight-text-activiteiten, .vd-b-coach #insight-text-vandaag { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-  .ac-b-coach #insight-text-activiteiten::-webkit-scrollbar, .vd-b-coach #insight-text-vandaag::-webkit-scrollbar { display: none; }
+  /* Vandaag: alleen de onderdelen scrollen, kop en knop blijven staan. */
+  .vd-b-coach #insight-text-vandaag { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  .ac-b-coach #insight-text-activiteiten, .vd-b-coach .vd-secs { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .ac-b-coach #insight-text-activiteiten::-webkit-scrollbar, .vd-b-coach .vd-secs::-webkit-scrollbar { display: none; }
   /* Geen scrollbalk maar een vervaging als hint: onderaan zolang er meer tekst is, bovenaan zodra je gescrold hebt.
      De scrolltijdlijn is alleen actief als de tekst echt overloopt, dus korte coachtekst blijft scherp. */
   @supports (animation-timeline: scroll()) {
-    .ac-b-coach #insight-text-activiteiten, .vd-b-coach #insight-text-vandaag {
+    .ac-b-coach #insight-text-activiteiten, .vd-b-coach .vd-secs {
       -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--ac-fade-t), #000 calc(100% - var(--ac-fade-b)), transparent);
       mask-image: linear-gradient(to bottom, transparent, #000 var(--ac-fade-t), #000 calc(100% - var(--ac-fade-b)), transparent);
       animation: ac-coach-fade linear both; animation-timeline: scroll(self);
