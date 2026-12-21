@@ -8100,6 +8100,7 @@ function renderInstellingenTab() {
   if (!document.getElementById('stTitle')) return;
   renderBronnen();
   loadAiUsage();
+  loadAccount();
   const cfg = S.data?.settings || {};
   const fs = S.fullState || {};
   const th = fs.thresholds || {};
@@ -8237,6 +8238,69 @@ function dismissFtpSuggestion() {
 // MU4: AI-gebruik deze maand (GET /api/ai-usage). De eigenaar ziet iedereen
 // en zet per gebruiker een maandlimiet in dollars; leeg = standaardlimiet.
 const _aiUsd = v => '$' + Number(v || 0).toFixed(2).replace('.', ',');
+// ── Eigen account (MU5) ─────────────────────────────────────────────────────
+// Wachtwoord en gebruikersnaam wijzigen; beide vragen het huidige wachtwoord.
+// De eigenaar wijzigt zijn naam niet hier (AUTH_USERNAME op de server).
+async function loadAccount() {
+  try {
+    S.account = await api('/api/account');
+    document.getElementById('stAccNaam').textContent = S.account.username || '–';
+    document.getElementById('stAccPwUser').value = S.account.username || '';
+    document.getElementById('stAccNaamBtn').classList.toggle('hidden', !S.account.naamWijzigbaar);
+  } catch (e) { accMelding('error', 'Account niet geladen: ' + e.message); }
+}
+
+function accMelding(soort, tekst) {
+  const msg = document.getElementById('stAccMsg');
+  if (!msg) return;
+  msg.className = soort ? 'alert alert-' + soort : 'hidden';
+  msg.textContent = tekst || '';
+}
+
+function toonAccForm(welke) {
+  const pw = document.getElementById('stAccPwForm');
+  const naam = document.getElementById('stAccNaamForm');
+  pw.reset(); naam.reset();
+  document.getElementById('stAccPwUser').value = S.account?.username || '';
+  pw.classList.toggle('hidden', welke !== 'pw');
+  naam.classList.toggle('hidden', welke !== 'naam');
+  document.getElementById('stAccActs').classList.toggle('hidden', !!welke);
+  if (welke) { accMelding(null); (welke === 'pw' ? document.getElementById('stAccPwHuidig') : document.getElementById('stAccNaamNieuw')).focus(); }
+}
+
+async function wijzigWachtwoord(ev) {
+  ev.preventDefault();
+  const huidig = document.getElementById('stAccPwHuidig').value;
+  const nieuw = document.getElementById('stAccPwNieuw').value;
+  if (nieuw !== document.getElementById('stAccPwHerhaal').value) { accMelding('error', 'De twee nieuwe wachtwoorden verschillen.'); return false; }
+  const btn = ev.target.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  try {
+    await api('/api/account/wachtwoord', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ huidig, nieuw }) });
+    toonAccForm(null);
+    accMelding('success', 'Wachtwoord gewijzigd. Log voortaan in met het nieuwe wachtwoord.');
+  } catch (e) { accMelding('error', e.message); }
+  btn.disabled = false;
+  return false;
+}
+
+async function wijzigGebruikersnaam(ev) {
+  ev.preventDefault();
+  const nieuw = document.getElementById('stAccNaamNieuw').value.trim();
+  const wachtwoord = document.getElementById('stAccNaamPw').value;
+  const btn = ev.target.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/account/gebruikersnaam', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nieuw, wachtwoord }) });
+    S.account = { ...S.account, username: r.username };
+    document.getElementById('stAccNaam').textContent = r.username;
+    toonAccForm(null);
+    accMelding('success', 'Gebruikersnaam gewijzigd. Log voortaan in als ' + r.username + '.');
+  } catch (e) { accMelding('error', e.message); }
+  btn.disabled = false;
+  return false;
+}
+
 async function loadAiUsage() {
   const el = document.getElementById('stAiUsage');
   if (!el) return;

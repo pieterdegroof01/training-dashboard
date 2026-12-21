@@ -773,6 +773,29 @@
           <div class="pl-acts"><button type="button" class="pf-btn-soft" onclick="recalibrate()" id="btnRecalibrate">Opnieuw berekenen</button></div>
         </section>
 
+        <!-- MU5: eigen account, wachtwoord en gebruikersnaam (account.js) -->
+        <section class="pf-tile st-acc" id="account" aria-labelledby="stAccTitle">
+          <div class="pl-tile-h"><h2 class="pf-tile__title" id="stAccTitle">Account</h2></div>
+          <div class="pl-row"><span>Gebruikersnaam</span><b id="stAccNaam">–</b></div>
+          <div id="stAccMsg" class="hidden" role="status"></div>
+          <form class="st-acc-form hidden" id="stAccPwForm" onsubmit="return wijzigWachtwoord(event)">
+            <input type="text" name="username" id="stAccPwUser" autocomplete="username" hidden>
+            <div class="fg"><label for="stAccPwHuidig">Huidig wachtwoord</label><input type="password" id="stAccPwHuidig" autocomplete="current-password" required></div>
+            <div class="fg"><label for="stAccPwNieuw">Nieuw wachtwoord</label><input type="password" id="stAccPwNieuw" autocomplete="new-password" minlength="10" required><small>Minstens 10 tekens.</small></div>
+            <div class="fg"><label for="stAccPwHerhaal">Nieuw wachtwoord nogmaals</label><input type="password" id="stAccPwHerhaal" autocomplete="new-password" minlength="10" required></div>
+            <div class="pl-acts"><button type="submit" class="pf-btn-soft pf-btn-soft--primary">Wachtwoord opslaan</button><button type="button" class="pf-btn-text" onclick="toonAccForm(null)">Annuleren</button></div>
+          </form>
+          <form class="st-acc-form hidden" id="stAccNaamForm" onsubmit="return wijzigGebruikersnaam(event)">
+            <div class="fg"><label for="stAccNaamNieuw">Nieuwe gebruikersnaam</label><input type="text" id="stAccNaamNieuw" autocomplete="username" autocapitalize="none" spellcheck="false" required><small>3 tot 60 tekens: letters, cijfers, punt, @, streepje of underscore.</small></div>
+            <div class="fg"><label for="stAccNaamPw">Huidig wachtwoord</label><input type="password" id="stAccNaamPw" autocomplete="current-password" required></div>
+            <div class="pl-acts"><button type="submit" class="pf-btn-soft pf-btn-soft--primary">Naam opslaan</button><button type="button" class="pf-btn-text" onclick="toonAccForm(null)">Annuleren</button></div>
+          </form>
+          <div class="pl-acts" id="stAccActs">
+            <button type="button" class="pf-btn-soft" onclick="toonAccForm('pw')">Wachtwoord wijzigen</button>
+            <button type="button" class="pf-btn-soft hidden" id="stAccNaamBtn" onclick="toonAccForm('naam')">Gebruikersnaam wijzigen</button>
+          </div>
+        </section>
+
         <section class="pf-tile" id="stAiTile">
           <div class="pl-tile-h"><h2 class="pf-tile__title">AI-gebruik</h2><span id="stAiMonth">deze maand</span></div>
           <div id="stAiUsage"><span class="pl-note">Laden…</span></div>
