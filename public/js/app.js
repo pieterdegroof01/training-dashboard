@@ -1443,6 +1443,7 @@ async function renderPlanningTab() {
   if (evPast) chips.push('<span class="pf-chip pf-chip--warn">Je A-doel ligt achter je: stel een nieuw doel in</span>');
   (d.goalWarnings || []).forEach(w => {
     if (w.kind === 'a_events_close') chips.push('<span class="pf-chip pf-chip--warn">Twee A-doelen ' + w.weeks + ' weken uit elkaar: de tweede piek is beperkt</span>');
+    if (w.kind === 'event_recovery_breaks_block') chips.push('<span class="pf-chip pf-chip--warn">' + _plEsc((w.name || 'Je ' + w.priority + '-doel') + ': ' + w.easyDays + ' rustige dagen erna, dat onderbreekt in de praktijk je blok') + '</span>');
   });
   document.getElementById('plChips').innerHTML = chips.join('');
 
@@ -1668,7 +1669,7 @@ function _shiftISO(iso, delta){ const d = new Date(iso + 'T12:00:00'); d.setDate
 // uit PFCompliance. Hier wordt niets berekend behalve opmaak en optellen.
 const WK_DAYS = ['Ma','Di','Wo','Do','Vr','Za','Zo'];
 const WK_MOD_COL = { cycling: '--accent2', running: '--chart-hr', strength: '--chart-cad', other: '--muted' };
-const WK_CEIL_LBL = { legs_within_6h_before: 'voor been', legs_z2: 'been', legs_z3: 'herstel', before_b_event: 'voor B', after_b_event: 'na B', before_c_event: 'voor C' };
+const WK_CEIL_LBL = { legs_within_6h_before: 'voor been', legs_z2: 'been', legs_z3: 'herstel', before_b_event: 'voor B', after_event: 'na doel', before_c_event: 'voor C' };
 const WK_MODEL_LBL = { pyramidal: 'Piramidaal', polarized: 'Gepolariseerd', 'threshold-heavy': 'Drempelzwaar', 'volume-only': 'Alleen volume', gemengd: 'Gemengd', 'mixed/onbekend': 'Gemengd' };
 const WK_TONE_CHIP = { ok: 'pf-chip--ok', warn: 'pf-chip--warn', bad: 'pf-chip--bad', plan: '', extra: 'pf-chip--info' };
 let _wkChartObs = null;
@@ -7932,6 +7933,115 @@ function renderBronnen() {
     : '<li class="st-bron-empty">Geen fouten of nieuwe data in de laatste 30 dagen.</li>';
 }
 
+// ── Koppelingen per gebruiker (MU3) ──────────────────────────────────────────
+// GET /api/koppelingen zegt per bron of hij gekoppeld is en waarvandaan
+// ('eigen' of 'server' = sleutel van de eigenaar op de server). Sleutels gaan
+// alleen de server in, nooit terug naar de browser.
+const KOP_BRONNEN = [
+  { id: 'strava', label: 'Strava', uitleg: 'Ritten en loopjes. Koppelen gaat via Strava zelf; PeakForm vraagt alleen leestoegang tot je activiteiten.' },
+  { id: 'hevy', label: 'Hevy', uitleg: 'Krachttraining per oefening. Vereist Hevy Pro: maak de API-sleutel aan op hevy.com, Settings, Developer.' },
+  { id: 'kookboek', label: 'Kookboek', uitleg: 'Maaltijden en productcatalogus. Maak in het kookboek bij Account een sleutel (begint met kb_).' },
+  { id: 'garmin', label: 'Garmin', uitleg: 'Slaap, gewicht, HRV en rusthartslag. Optioneel; API-sleutel uit Garmin Connect.' },
+];
+const KOP_MELDING = {
+  strava_ok: ['success', 'Strava is gekoppeld. Je activiteiten komen binnen bij de volgende synchronisatie.'],
+  strava_geweigerd: ['error', 'Strava-koppeling afgebroken: je gaf geen toestemming.'],
+  strava_verlopen: ['error', 'Strava-koppeling verlopen of gestart door een andere sessie. Probeer het opnieuw.'],
+  strava_geen_activiteiten: ['error', 'Zet bij Strava het vinkje voor het lezen van je activiteiten aan, anders kan PeakForm niets ophalen.'],
+  strava_al_gekoppeld: ['error', 'Dit Strava-account is al aan een andere PeakForm-gebruiker gekoppeld.'],
+  strava_geen_opslag: ['error', 'Koppelen kan nog niet: de server heeft geen sleutel voor versleutelde opslag.'],
+  strava_niet_ingesteld: ['error', 'Strava-koppeling is op de server niet ingesteld.'],
+  strava_fout: ['error', 'Strava koppelen mislukt. Probeer het later opnieuw.'],
+};
+
+async function loadKoppelingen() {
+  try { S.koppelingen = await api('/api/koppelingen'); }
+  catch (e) { S.koppelingen = { fout: e.message }; }
+  renderKoppelingen();
+  const uitkomst = new URLSearchParams(location.search).get('koppeling');
+  if (uitkomst && KOP_MELDING[uitkomst]) {
+    kopMelding(...KOP_MELDING[uitkomst]);
+    history.replaceState(null, '', location.pathname + location.hash);
+    if (uitkomst === 'strava_ok') syncBronnen('strava');
+    document.getElementById('koppelingen')?.scrollIntoView({ block: 'start' });
+  }
+}
+
+function kopMelding(soort, tekst) {
+  const msg = document.getElementById('stKopMsg');
+  if (!msg) return;
+  msg.className = soort ? 'alert alert-' + soort : 'hidden';
+  msg.textContent = tekst || '';
+}
+
+function renderKoppelingen() {
+  const cards = document.getElementById('stKopCards');
+  if (!cards) return;
+  const k = S.koppelingen;
+  if (!k) return;
+  if (k.fout) { cards.innerHTML = ''; kopMelding('error', 'Koppelingen niet geladen: ' + k.fout); return; }
+  cards.innerHTML = KOP_BRONNEN.map(b => {
+    const st = k[b.id] || {};
+    const chip = st.gekoppeld
+      ? `<span class="pf-chip pf-chip--sm pf-chip--ok">${st.bron === 'server' ? 'Gekoppeld (server)' : 'Gekoppeld'}</span>`
+      : '<span class="pf-chip pf-chip--sm">Niet gekoppeld</span>';
+    const naam = b.id === 'strava' && st.naam ? `<div class="st-bron-row"><span>Account</span><span>${_plEsc(st.naam)}</span></div>` : '';
+    const beperkt = b.id === 'strava' && st.volledig === false ? '<div class="st-bron-err">Alleen openbare activiteiten: koppel opnieuw en geef toegang tot alle activiteiten.</div>' : '';
+    let actie;
+    if (b.id === 'strava') {
+      actie = `<div class="st-kop-act">${k.stravaKoppelbaar ? `<a class="pf-btn-soft pf-btn-soft--primary" href="/api/strava/koppel">${st.bron === 'eigen' ? 'Opnieuw koppelen' : 'Koppel Strava'}</a>` : ''}${st.bron === 'eigen' ? `<button type="button" class="pf-btn-soft" onclick="ontkoppel('strava', this)">Ontkoppelen</button>` : ''}</div>`;
+    } else {
+      actie = `<form class="st-kop-form" onsubmit="return bewaarSleutel(event, '${b.id}')">
+        <label class="sr-only" for="kop-${b.id}">${_plEsc(b.label)}-sleutel</label>
+        <input type="password" id="kop-${b.id}" autocomplete="off" spellcheck="false" placeholder="${st.gekoppeld ? 'Nieuwe sleutel plakken' : 'Sleutel plakken'}">
+        <button type="submit" class="pf-btn-soft pf-btn-soft--primary">Bewaren</button>
+        ${st.bron === 'eigen' ? `<button type="button" class="pf-btn-soft" onclick="ontkoppel('${b.id}', this)">Ontkoppelen</button>` : ''}
+      </form>`;
+    }
+    return `<article class="st-bron-card">
+      <div class="st-bron-card-h"><h3>${_plEsc(b.label)}</h3>${chip}</div>
+      <p class="pl-note">${_plEsc(b.uitleg)}</p>
+      ${naam}${beperkt}
+      <div class="st-bron-act">${actie}</div>
+    </article>`;
+  }).join('');
+  if (!k.sleutelOpslag) kopMelding('error', 'Sleutels opslaan kan nog niet: op de server ontbreekt INTEGRATIONS_KEY.');
+}
+
+async function bewaarSleutel(ev, bron) {
+  ev.preventDefault();
+  const input = document.getElementById('kop-' + bron);
+  const btn = ev.target.querySelector('button[type="submit"]');
+  const sleutel = (input?.value || '').trim();
+  if (!sleutel) { input?.focus(); return false; }
+  btn.disabled = true;
+  try {
+    const r = await api('/api/koppelingen/' + bron, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sleutel }) });
+    S.koppelingen = r;
+    renderKoppelingen();
+    const label = KOP_BRONNEN.find(b => b.id === bron)?.label || bron;
+    kopMelding('success', r.gecontroleerd ? `${label} gekoppeld en gecontroleerd.` : `${label}-sleutel bewaard; controleren lukte nu niet, de volgende synchronisatie laat zien of hij werkt.`);
+    if (bron === 'hevy' || bron === 'garmin') syncBronnen(bron);
+  } catch (e) {
+    kopMelding('error', e.message);
+    btn.disabled = false;
+  }
+  return false;
+}
+
+async function ontkoppel(bron, btn) {
+  const label = KOP_BRONNEN.find(b => b.id === bron)?.label || bron;
+  if (btn) btn.disabled = true;
+  try {
+    S.koppelingen = await api('/api/koppelingen/' + bron, { method: 'DELETE' });
+    renderKoppelingen();
+    kopMelding('success', `${label} ontkoppeld. Wat al binnen was, blijft staan.`);
+  } catch (e) {
+    kopMelding('error', e.message);
+    if (btn) btn.disabled = false;
+  }
+}
+
 // Nu synchroniseren: één bron (strava, hevy) of alles. Het verzoek geeft het
 // bijgewerkte overzicht terug; bij nieuwe data rekent de pagina opnieuw.
 async function syncBronnen(bron, btn) {
@@ -7989,6 +8099,7 @@ function _stBand(t, sub, bounds, min, max, fmt, foot, legend) {
 function renderInstellingenTab() {
   if (!document.getElementById('stTitle')) return;
   renderBronnen();
+  loadAiUsage();
   const cfg = S.data?.settings || {};
   const fs = S.fullState || {};
   const th = fs.thresholds || {};
@@ -8123,6 +8234,44 @@ function dismissFtpSuggestion() {
 // LTHR- en drempeltempo-suggesties (engine.suggestThresholds). Overnemen schrijft
 // de waarde in settings, Negeren onthoudt hem; de engine toont pas weer een
 // suggestie bij een betere waarde.
+// MU4: AI-gebruik deze maand (GET /api/ai-usage). De eigenaar ziet iedereen
+// en zet per gebruiker een maandlimiet in dollars; leeg = standaardlimiet.
+const _aiUsd = v => '$' + Number(v || 0).toFixed(2).replace('.', ',');
+async function loadAiUsage() {
+  const el = document.getElementById('stAiUsage');
+  if (!el) return;
+  let d;
+  try { d = await api('/api/ai-usage'); }
+  catch (e) { el.innerHTML = '<span class="pl-note">Niet geladen: ' + _stEsc(e.message) + '</span>'; return; }
+  const [y, m] = String(d.month).split('-');
+  const monthEl = document.getElementById('stAiMonth');
+  if (monthEl) monthEl.textContent = new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
+  el.innerHTML = (d.users || []).map(u => {
+    const name = d.isOwner ? _stEsc(u.username) + (u.isOwner ? ' (jij)' : '') : 'Verbruikt';
+    const of = u.limitUsd === null ? ' · onbegrensd' : ' van ' + _aiUsd(u.limitUsd) + (u.limitIsDefault ? ' (standaard)' : '');
+    const row = '<div class="pl-row"><span>' + name + '</span><b>' + _aiUsd(u.costUsd) + of + '</b></div>'
+      + '<div class="pl-note">' + u.calls + ' aanroep' + (u.calls === 1 ? '' : 'en') + ' · '
+      + Math.round((u.inputTokens + u.outputTokens) / 1000).toLocaleString('nl-NL') + 'k tokens</div>';
+    if (!d.isOwner || u.isOwner) return row;
+    const val = u.limitIsDefault ? '' : String(u.limitUsd);
+    return row + '<div class="pl-acts st-ai-limit"><label class="pl-note" for="stAiLim' + u.userId + '">Maandlimiet ($)</label> '
+      + '<input type="number" min="0" max="1000" step="0.5" inputmode="decimal" id="stAiLim' + u.userId + '" value="' + _stEsc(val) + '" placeholder="' + _stEsc(String(d.defaultLimitUsd)) + '" style="width:6em"> '
+      + '<button type="button" class="pf-btn-soft" onclick="saveAiLimit(' + u.userId + ', this)">Opslaan</button></div>';
+  }).join('') + (d.isOwner ? '<p class="pl-note">Kosten volgens de Anthropic-prijslijst. Leeg veld = standaardlimiet. Bij het bereiken van de limiet stopt de AI tot de eerste van de volgende maand.</p>' : '');
+}
+async function saveAiLimit(userId, btn) {
+  const inp = document.getElementById('stAiLim' + userId);
+  const raw = inp ? inp.value.trim().replace(',', '.') : '';
+  btn.disabled = true;
+  try {
+    await api('/api/ai-usage/' + userId + '/limit', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ limitUsd: raw === '' ? null : Number(raw) }) });
+    await loadAiUsage();
+  } catch (e) {
+    btn.disabled = false;
+    btn.insertAdjacentHTML('afterend', '<span class="pl-note" role="alert"> ' + _stEsc(e.message) + '</span>');
+  }
+}
+
 const _stEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const ST_THR_SUG = {
   lthrRide:      { title: 'LTHR fiets',      key: 'lthr',          dismissKey: 'lthrSuggestionDismissed' },
@@ -8231,6 +8380,7 @@ if (_activityPageMatch) {
     if (_q) _coChat.quote = { text: String(_q.text).slice(0, 1500), source: String(_q.source || 'PeakForm').slice(0, 60) };
   }
   pfRunSplash(loadPage());
+  loadKoppelingen();
   showTabFromUrl(tabFromPath(location.pathname) || 'overview');
   if (location.hash === '#bronnen' && currentTab === 'instellingen') openBronnen();
 }

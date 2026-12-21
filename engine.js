@@ -1747,7 +1747,6 @@ const EVENT_DAY_RULES = Object.freeze({
     { offset: -2, maxZone: 2, reason: 'before_b_event', label: 'vóór B-doel' },
     { offset: -1, maxZone: 2, opener: true, reason: 'opener_b_event', label: 'opener vóór B-doel' },
     { offset: 0, blocked: true, maxZone: 5, reason: 'b_event', label: 'B-doel' },
-    { offset: 1, maxZone: 2, reason: 'after_b_event', label: 'na B-doel' },
   ],
   C: [
     { offset: -1, maxZone: 2, reason: 'before_c_event', label: 'vóór C-doel' },
@@ -1755,6 +1754,32 @@ const EVENT_DAY_RULES = Object.freeze({
   ],
 });
 const NO_EVENT_CONSTRAINT = Object.freeze({ maxZone: 5, reason: 'no_restriction', blocked: false });
+
+// Herstel na een wedstrijd (canon:PER-30, canon "Meerdere doelen: A-, B- en
+// C-prioriteit", alinea Herstel na een wedstrijd). Geldt voor A, B en C: de
+// prioriteit bepaalt alleen de voorbereiding. Puur. Geeft het aantal dagen na
+// de (laatste) wedstrijddag met plafond Z2 (easyDays) en daarvan de eerste
+// dagen zonder lopen (noRunDays); fietsen tot Z2 mag dan wel. Duur is per dag
+// (C8b). Zonder duur de typische duur van de loopsnelkeuze, anders de terugval
+// van één Z2-dag (het oude B-gedrag).
+const { RECOVERY_BANDS } = CANON;
+function postEventRecovery(event) {
+  const B = RECOVERY_BANDS;
+  const e = event || {};
+  const running = e.sport === 'running';
+  const minutes = Number(e.duration_min) > 0 ? Number(e.duration_min)
+    : running && B.presetMinutes[e.preset] ? B.presetMinutes[e.preset] : null;
+  if (minutes == null) return { easyDays: B.fallbackEasyDays, noRunDays: 0, minutes: null };
+  const band = (running ? B.running : B.cycling).find(b => b.maxMin == null || minutes <= b.maxMin);
+  let { easyDays, noRunDays } = band;
+  // Trail: afdalen verlengt het functieverlies (canon "Excentrische belasting en spierschade").
+  if (running && (e.surface === 'trail' || e.preset === 'trail')) {
+    easyDays += B.downhillExtraDays;
+    noRunDays += B.downhillExtraDays;
+  }
+  if ((e.days || 1) > 1) easyDays += B.multiDayExtraEasyDays;
+  return { easyDays, noRunDays: Math.min(noRunDays, easyDays), minutes };
+}
 
 // C8b: wedstrijdbelasting per wedstrijddag uit de verwachte duur (per dag) en
 // een IF per duurband. Banden: de IF-richtwaarden van Coggan (TrainingPeaks,
@@ -2091,9 +2116,21 @@ function eventProfileForWeek(derived, phase, isDeload, timeBudget) {
 function eventDayConstraintForDate(dateISO, events) {
   let best = NO_EVENT_CONSTRAINT;
   let opener = null;
+  let noRun = false;
   for (const e of events || []) {
     const off = _eventOffset(e, dateISO);
-    for (const r of EVENT_DAY_RULES[e.priority] || []) {
+    const rules = [...(EVENT_DAY_RULES[e.priority] || [])];
+    // canon:PER-30: herstelvenster na de wedstrijd, dag 1 t/m easyDays plafond
+    // Z2, de eerste noRunDays daarvan zonder lopen.
+    if (off >= 1) {
+      const rec = postEventRecovery(e);
+      if (off <= rec.easyDays) {
+        rules.push({ offset: off, maxZone: 2, reason: 'after_event',
+          label: `herstel na ${e.priority}-doel (dag ${off} van ${rec.easyDays})` });
+        if (off <= rec.noRunDays) noRun = true;
+      }
+    }
+    for (const r of rules) {
       if (r.offset !== off) continue;
       const ev = { date: e.date, name: e.name, priority: e.priority, sport: e.sport };
       if (r.opener && !opener) opener = ev;
@@ -2107,6 +2144,7 @@ function eventDayConstraintForDate(dateISO, events) {
   // Opener alleen op een dag zonder wedstrijd; een strenger plafond van een
   // ander doel (bv. -2 van een volgend B-doel) houdt de opener niet tegen.
   if (opener && !best.blocked) best = { ...best, opener };
+  if (noRun && !best.blocked) best = { ...best, noRun: true };
   return best;
 }
 
@@ -2143,6 +2181,14 @@ function goalEventWarnings(events, todayISO) {
     if (weeks < A_EVENT_MIN_SPACING_WEEKS) {
       out.push({ kind: 'a_events_close', first: a[i - 1].date, second: a[i].date, weeks });
     }
+  }
+  // canon:PER-30 (atleetmelding): een lange loopwedstrijd als B- of C-doel
+  // geeft een herstelvenster van een week; het weekdoel daalt niet extra
+  // (besluit Pieter 2026-12-21), maar het blok wordt in de praktijk onderbroken.
+  for (const e of events || []) {
+    if (e.priority === 'A' || e.date < todayISO || e.sport !== 'running') continue;
+    const rec = postEventRecovery(e);
+    if (rec.easyDays >= 7) out.push({ kind: 'event_recovery_breaks_block', date: e.date, name: e.name || null, priority: e.priority, easyDays: rec.easyDays, noRunDays: rec.noRunDays });
   }
   return out;
 }
@@ -5542,7 +5588,7 @@ module.exports = {
   cyclingCeilingFromEvent, cyclingCeilingAt, cyclingCeilingForDate, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
   EVENT_PRIORITIES, B_EVENT_WEEK_FACTOR, A_EVENT_MIN_SPACING_WEEKS, NO_EVENT_CONSTRAINT,
-  normalizeGoalEvents, validateEventProfile, deriveEventProfile, eventProfileForWeek, eventWorkForWeek, EVENT_PROFILES, EVENT_PROFILE_BOUNDS, EVENT_PROFILE_FIELDS, EVENT_PROFILE_PRESETS, EVENT_PROFILE_SURFACES, EVENT_EFFORT_PATTERNS, eventDayConstraintForDate, mergeDayConstraint, goalEventWarnings, raceDayTSS, bTaperShareForWeek, RACE_IF_BANDS, EVENT_DAY_TSS_FALLBACK,
+  normalizeGoalEvents, validateEventProfile, deriveEventProfile, eventProfileForWeek, eventWorkForWeek, EVENT_PROFILES, EVENT_PROFILE_BOUNDS, EVENT_PROFILE_FIELDS, EVENT_PROFILE_PRESETS, EVENT_PROFILE_SURFACES, EVENT_EFFORT_PATTERNS, eventDayConstraintForDate, postEventRecovery, mergeDayConstraint, goalEventWarnings, raceDayTSS, bTaperShareForWeek, RACE_IF_BANDS, EVENT_DAY_TSS_FALLBACK,
   goalEventsFrom, effectiveGoals,
   ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   deriveLevel, historyDaysOf, clampProfileParams, selectPeriodizationProfile, deriveMode,

@@ -605,6 +605,30 @@
       "leeg": []
     },
     {
+      "id": "V-PER-22",
+      "domein": "PER",
+      "vraag": "Hoe lang en hoe rustig is het herstel na een wedstrijd, per sport en duur?",
+      "pico": {
+        "p": "Hybride atleten na een loop- of fietswedstrijd van A-, B- of C-prioriteit",
+        "i": "Herstelvenster naar sport en duur, met dagen zonder lopen",
+        "c": "Eén vaste rustige dag na een B-doel, niets na een C-doel",
+        "o": "Herstel van kracht, arbeidsvermogen en VO2max, prestatie in de weken erna"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "onderscheid": [
+        "discipline"
+      ],
+      "regels": [
+        "PER-30"
+      ],
+      "leeg": []
+    },
+    {
       "id": "V-TAP-01",
       "domein": "TAP",
       "vraag": "Hoe lang duurt de taper?",

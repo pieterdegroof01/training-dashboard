@@ -331,7 +331,9 @@ function phaseCore(trainingPlan, todayISO, { doneTSS = null, plannedTSS = null }
   if (tp.distribution) out.streefverdeling_pct = { laag: Math.round(tp.distribution.low * 100), midden: Math.round(tp.distribution.mid * 100), hoog: Math.round(tp.distribution.high * 100) };
   const warn = (tp.goalWarnings || []).map(w => w.kind === 'a_events_close'
     ? 'A-doelen ' + w.first + ' en ' + w.second + ' liggen ' + w.weeks + ' weken uit elkaar (minder dan ' + engine.A_EVENT_MIN_SPACING_WEEKS + ')'
-    : JSON.stringify(w));
+    : w.kind === 'event_recovery_breaks_block'
+      ? w.priority + '-doel ' + (w.name || '') + ' op ' + w.date + ' geeft ' + w.easyDays + ' hersteldagen (Z2, waarvan ' + w.noRunDays + ' zonder lopen): onderbreekt in de praktijk het blok'
+      : JSON.stringify(w));
   if (warn.length) out.waarschuwingen = warn;
   return out;
 }

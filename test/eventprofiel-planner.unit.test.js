@@ -97,16 +97,24 @@ describe('EP4 regressie: zonder event_profile', () => {
     // library_no_fit voor herstelloopslots korter dan 20 min. Zonder workout
     // en library_no_fit is de uitvoer bit-gelijk (tweede hash ongewijzigd);
     // vorige (WB3 + C5n): e0f16ea2....
+    // Bewust bijgewerkt 2026-12-21 (canon:PER-30, akkoord Pieter): de dag
+    // na het B-doel heet after_event met een dagteller in het label, en in
+    // dat herstelvenster mag een herstelloop (geen lange of kwaliteitsloop)
+    // behalve op een dag zonder lopen. 2 van de 648 weken wijzigen (week
+    // 2027-03-15, loop-A-scenario, sjabloon runner, tweede toestand): de
+    // herstelloop van 30 min schuift van woensdag naar maandag, de dag na het
+    // fiets-B-doel. Al het andere is bit-gelijk. Vorige: a5b38594...,
+    // zonder workout 73797b4f....
     // Vorige hashes: 35fa060b... (WB2a), 981f60dc... (WB2), zonder workout
     // 29e55302..., zonder sessionType 47f2449f..., 5f74828a..., 07c9cc5e....
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), 'a5b38594de1ba1fc5a00eb4a1d2a0c86b6511b431752480776e73dd21aba1103');
+    assert.equal(sha(out), '2907779a0bd85dcb7aaae316a4e599cb51853c84ed1d63813c01fe46ab6264fd');
     const withoutWorkout = JSON.parse(JSON.stringify(out, (k, v) => (k === 'workout' ? undefined : v)));
     for (const res of withoutWorkout) {
       if (res.diagnostics) res.diagnostics.constraints = res.diagnostics.constraints.filter(c => c.kind !== 'library_no_fit');
     }
-    assert.equal(sha(withoutWorkout), '73797b4f74d84dd2c4c7997911431b9707eab0e4f5d16053dc9b33c7958bc071');
+    assert.equal(sha(withoutWorkout), '7801a37434da40ccc77d8e8b617edd422be29e4e53fed67af068e69dcbc58a94');
     for (const res of out) {
       for (const p of res.prescriptions || []) {
         if (p.modality === 'strength') continue;

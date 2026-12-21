@@ -179,7 +179,8 @@ test('server: elk gesprek krijgt het geheugen mee in de systeemprompt, via het c
 
 test('server: extractie gebruikt ANTHROPIC_MODEL en toetst via validateOps', () => {
   const fn = between('async function extractCoachMemory(', "app.get('/api/coach/memory'");
-  assert.match(fn, /model: ANTHROPIC_MODEL/);
+  // MU4: model en budget via de centrale anthropicMessages (model: ANTHROPIC_MODEL daar).
+  assert.match(fn, /anthropicMessages\(userId, 'coachgeheugen'/);
   assert.doesNotMatch(fn, /model: 'claude-/);
   assert.match(fn, /coachMemory\.validateOps\(raw, memories, \{ targets, todayISO: today \}\)/);
   assert.match(fn, /applyCoachMemoryOps\(/);

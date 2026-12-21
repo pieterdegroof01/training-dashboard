@@ -138,6 +138,52 @@ const CONSTANTEN = {
   },
   "RAMP_CAP_CTL_PER_WEEK": 6,
   "READINESS_LIGHTER_BELOW": 50,
+  "RECOVERY_BANDS": {
+    "running": [
+      {
+        "maxMin": 30,
+        "noRunDays": 0,
+        "easyDays": 2
+      },
+      {
+        "maxMin": 75,
+        "noRunDays": 1,
+        "easyDays": 3
+      },
+      {
+        "maxMin": 150,
+        "noRunDays": 2,
+        "easyDays": 4
+      },
+      {
+        "maxMin": null,
+        "noRunDays": 3,
+        "easyDays": 7
+      }
+    ],
+    "cycling": [
+      {
+        "maxMin": 150,
+        "noRunDays": 0,
+        "easyDays": 1
+      },
+      {
+        "maxMin": null,
+        "noRunDays": 0,
+        "easyDays": 2
+      }
+    ],
+    "downhillExtraDays": 1,
+    "multiDayExtraEasyDays": 1,
+    "fallbackEasyDays": 1,
+    "presetMinutes": {
+      "5k": 25,
+      "10k": 50,
+      "half_marathon": 110,
+      "marathon": 240,
+      "trail": 180
+    }
+  },
   "RECOVERY_LOAD_FACTOR": 0.6,
   "ROLLING_BLOCK_WEEKS": 12,
   "RPE_HIGH_MARGIN": 1,
@@ -957,6 +1003,72 @@ const CANON_REGELS = {
       ]
     },
     "type": "keuze"
+  },
+  "PER-30": {
+    "atleetmelding": {
+      "niveau": "waarschuwing",
+      "tekst": "Een marathon als B- of C-doel geeft zeven rustige dagen en onderbreekt in de praktijk het blok."
+    },
+    "parameters": {
+      "recoveryBands": {
+        "constante": "RECOVERY_BANDS",
+        "eenheid": "dagen na de (laatste) wedstrijddag; maxMin = bovengrens verwachte duur per dag in minuten, null = open",
+        "waarde": {
+          "running": [
+            {
+              "maxMin": 30,
+              "noRunDays": 0,
+              "easyDays": 2
+            },
+            {
+              "maxMin": 75,
+              "noRunDays": 1,
+              "easyDays": 3
+            },
+            {
+              "maxMin": 150,
+              "noRunDays": 2,
+              "easyDays": 4
+            },
+            {
+              "maxMin": null,
+              "noRunDays": 3,
+              "easyDays": 7
+            }
+          ],
+          "cycling": [
+            {
+              "maxMin": 150,
+              "noRunDays": 0,
+              "easyDays": 1
+            },
+            {
+              "maxMin": null,
+              "noRunDays": 0,
+              "easyDays": 2
+            }
+          ],
+          "downhillExtraDays": 1,
+          "multiDayExtraEasyDays": 1,
+          "fallbackEasyDays": 1,
+          "presetMinutes": {
+            "5k": 25,
+            "10k": 50,
+            "half_marathon": 110,
+            "marathon": 240,
+            "trail": 180
+          }
+        }
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "afleiding"
   }
 };
 
