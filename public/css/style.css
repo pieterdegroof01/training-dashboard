@@ -1997,3 +1997,38 @@ a.ac-row:hover { background: var(--glass-inset); }
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select { font-size: max(16px, 1em); }
   .co-composer textarea, .gh-edit textarea, .gh-b-detail input, .gh-b-detail select, .gh-add select, .gh-add input { font-size: 16px; }
 }
+
+/* ── Welkomstappen (/welkom, onboarding nieuwe gebruiker) ─────────────────── */
+body.pf-welkom-on .sidebar,
+body.pf-welkom-on .bottom-nav { display: none; }
+.wl { width: 100%; max-width: 760px; margin: 0 auto; }
+.wl-steps { list-style: none; display: flex; gap: 10px; margin: 4px 0 16px; padding: 0; overflow-x: auto; scrollbar-width: none; }
+.wl-step { flex: 1 1 0; min-width: 64px; }
+.wl-step button { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 0 4px; border: 0; border-top: 3px solid var(--glass-border); background: none; color: var(--muted); font: 500 13px var(--font-body); cursor: pointer; text-align: left; transition: color .15s, border-color .15s; }
+.wl-step button:disabled { cursor: default; opacity: .55; }
+.wl-step.is-gedaan button { border-top-color: var(--green); color: var(--text); }
+.wl-step.is-nu button { border-top-color: var(--accent); color: var(--text); font-weight: 600; }
+.wl-step-n { font: 700 12px var(--font-body); font-variant-numeric: tabular-nums; }
+.wl-step-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.wl-stap .pf-tile__title { margin-bottom: 6px; }
+.wl-form { margin-top: 14px; }
+.wl-grid2, .wl-grid3 { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wl-grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wl-full { grid-column: 1 / -1; }
+.wl-form .fg select { min-height: 44px; padding: 10px 14px; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--glass-inset); font: 500 16px var(--font-body); color: var(--text); }
+.wl-lbl { font: 600 13px/1.35 var(--font-body); color: var(--text); }
+.wl-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.wl-day { min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 22px; border: 1px solid var(--glass-border); background: var(--glass-inset); color: var(--muted); font: 600 14px var(--font-body); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.wl-day:hover { border-color: var(--accent); }
+.wl-day.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.wl-gedaan { margin-top: 12px; }
+.wl-stap .st-bron-cards { margin-top: 14px; }
+.wl-nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 16px 0 32px; }
+.wl-nav-r { display: flex; gap: 8px; align-items: center; }
+.wl-nav .invisible { visibility: hidden; }
+#wlMsg { margin-bottom: 12px; }
+@media (max-width: 640px) {
+  .wl-grid2, .wl-grid3 { grid-template-columns: 1fr; }
+  .wl-step-l { display: none; }
+  .wl-step { min-width: 32px; }
+}

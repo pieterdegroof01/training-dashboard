@@ -4447,12 +4447,12 @@ const TAB_INSIGHTS = {
 const TAB_SLUGS = {
   overview: '', week: 'week', activiteiten: 'activiteiten', nutrition: 'voeding',
   analyse: 'coach', planning: 'doelen', voortgang: 'voortgang', instellingen: 'instellingen',
-  geheugen: 'coach/geheugen'
+  geheugen: 'coach/geheugen', welkom: 'start'
 };
 const TAB_TITLES = {
   overview: 'Vandaag', week: 'Week', activiteiten: 'Activiteiten', nutrition: 'Voeding',
   analyse: 'Coach', planning: 'Doelen', voortgang: 'Voortgang', instellingen: 'Instellingen',
-  geheugen: 'Coachgeheugen'
+  geheugen: 'Coachgeheugen', welkom: 'Welkom'
 };
 const SLUG_TABS = { ...Object.fromEntries(Object.entries(TAB_SLUGS).map(([k, v]) => [v, k])), trends: 'voortgang' }; // oude /trends-links blijven werken
 function tabPath(name) { return '/' + (TAB_SLUGS[name] || ''); }
@@ -4481,6 +4481,8 @@ function showTab(name, btn) {
   if (name === 'analyse') renderCoachTab();
   if (name === 'nutrition') renderNutritionTab();
   if (name === 'geheugen') renderMemoryPage(true);
+  document.body.classList.toggle('pf-welkom-on', name === 'welkom');
+  if (name === 'welkom' && typeof openWelkom === 'function') openWelkom(); // welkom.js laadt na app.js en opent zelf bij de eerste keer
   if (name !== 'analyse') {
     _coachReturnContext = null;
     _coTopicId = null;
@@ -7963,24 +7965,40 @@ async function loadKoppelingen() {
     kopMelding(...KOP_MELDING[uitkomst]);
     history.replaceState(null, '', location.pathname + location.hash);
     if (uitkomst === 'strava_ok') syncBronnen('strava');
-    document.getElementById('koppelingen')?.scrollIntoView({ block: 'start' });
+    if (currentTab === 'instellingen') document.getElementById('koppelingen')?.scrollIntoView({ block: 'start' });
   }
 }
 
+// Dezelfde kaarten staan in Instellingen › Koppelingen en in de welkomstap
+// (/start, zonder Garmin). Strava komt na OAuth terug waar hij begon.
+const KOP_PLEKKEN = [
+  { cards: 'stKopCards', msg: 'stKopMsg', prefix: 'kop-', terug: '' },
+  { cards: 'wlKopCards', msg: 'wlKopMsg', prefix: 'wlkop-', terug: '?terug=welkom', zonder: ['garmin'] },
+];
+
 function kopMelding(soort, tekst) {
-  const msg = document.getElementById('stKopMsg');
-  if (!msg) return;
-  msg.className = soort ? 'alert alert-' + soort : 'hidden';
-  msg.textContent = tekst || '';
+  for (const plek of KOP_PLEKKEN) {
+    const msg = document.getElementById(plek.msg);
+    if (!msg) continue;
+    msg.className = soort ? 'alert alert-' + soort : 'hidden';
+    msg.textContent = tekst || '';
+  }
 }
 
 function renderKoppelingen() {
-  const cards = document.getElementById('stKopCards');
-  if (!cards) return;
   const k = S.koppelingen;
   if (!k) return;
-  if (k.fout) { cards.innerHTML = ''; kopMelding('error', 'Koppelingen niet geladen: ' + k.fout); return; }
-  cards.innerHTML = KOP_BRONNEN.map(b => {
+  if (k.fout) { KOP_PLEKKEN.forEach(p => { const c = document.getElementById(p.cards); if (c) c.innerHTML = ''; }); kopMelding('error', 'Koppelingen niet geladen: ' + k.fout); return; }
+  for (const plek of KOP_PLEKKEN) {
+    const cards = document.getElementById(plek.cards);
+    if (cards) cards.innerHTML = _kopKaarten(k, plek);
+  }
+  if (!k.sleutelOpslag) kopMelding('error', 'Sleutels opslaan kan nog niet: op de server ontbreekt INTEGRATIONS_KEY.');
+  if (typeof renderWelkom === 'function' && currentTab === 'welkom') renderWelkom();
+}
+
+function _kopKaarten(k, plek) {
+  return KOP_BRONNEN.filter(b => !(plek.zonder || []).includes(b.id)).map(b => {
     const st = k[b.id] || {};
     const chip = st.gekoppeld
       ? `<span class="pf-chip pf-chip--sm pf-chip--ok">${st.bron === 'server' ? 'Gekoppeld (server)' : 'Gekoppeld'}</span>`
@@ -7989,11 +8007,11 @@ function renderKoppelingen() {
     const beperkt = b.id === 'strava' && st.volledig === false ? '<div class="st-bron-err">Alleen openbare activiteiten: koppel opnieuw en geef toegang tot alle activiteiten.</div>' : '';
     let actie;
     if (b.id === 'strava') {
-      actie = `<div class="st-kop-act">${k.stravaKoppelbaar ? `<a class="pf-btn-soft pf-btn-soft--primary" href="/api/strava/koppel">${st.bron === 'eigen' ? 'Opnieuw koppelen' : 'Koppel Strava'}</a>` : ''}${st.bron === 'eigen' ? `<button type="button" class="pf-btn-soft" onclick="ontkoppel('strava', this)">Ontkoppelen</button>` : ''}</div>`;
+      actie = `<div class="st-kop-act">${k.stravaKoppelbaar ? `<a class="pf-btn-soft pf-btn-soft--primary" href="/api/strava/koppel${plek.terug}">${st.bron === 'eigen' ? 'Opnieuw koppelen' : 'Koppel Strava'}</a>` : ''}${st.bron === 'eigen' ? `<button type="button" class="pf-btn-soft" onclick="ontkoppel('strava', this)">Ontkoppelen</button>` : ''}</div>`;
     } else {
       actie = `<form class="st-kop-form" onsubmit="return bewaarSleutel(event, '${b.id}')">
-        <label class="sr-only" for="kop-${b.id}">${_plEsc(b.label)}-sleutel</label>
-        <input type="password" id="kop-${b.id}" autocomplete="off" spellcheck="false" placeholder="${st.gekoppeld ? 'Nieuwe sleutel plakken' : 'Sleutel plakken'}">
+        <label class="sr-only" for="${plek.prefix}${b.id}">${_plEsc(b.label)}-sleutel</label>
+        <input type="password" id="${plek.prefix}${b.id}" autocomplete="off" spellcheck="false" placeholder="${st.gekoppeld ? 'Nieuwe sleutel plakken' : 'Sleutel plakken'}">
         <button type="submit" class="pf-btn-soft pf-btn-soft--primary">Bewaren</button>
         ${st.bron === 'eigen' ? `<button type="button" class="pf-btn-soft" onclick="ontkoppel('${b.id}', this)">Ontkoppelen</button>` : ''}
       </form>`;
@@ -8005,12 +8023,11 @@ function renderKoppelingen() {
       <div class="st-bron-act">${actie}</div>
     </article>`;
   }).join('');
-  if (!k.sleutelOpslag) kopMelding('error', 'Sleutels opslaan kan nog niet: op de server ontbreekt INTEGRATIONS_KEY.');
 }
 
 async function bewaarSleutel(ev, bron) {
   ev.preventDefault();
-  const input = document.getElementById('kop-' + bron);
+  const input = ev.target.querySelector('input[type="password"]');
   const btn = ev.target.querySelector('button[type="submit"]');
   const sleutel = (input?.value || '').trim();
   if (!sleutel) { input?.focus(); return false; }
@@ -8247,6 +8264,7 @@ async function loadAccount() {
     document.getElementById('stAccNaam').textContent = S.account.username || '–';
     document.getElementById('stAccPwUser').value = S.account.username || '';
     document.getElementById('stAccNaamBtn').classList.toggle('hidden', !S.account.naamWijzigbaar);
+    document.getElementById('stAccWelkom')?.classList.toggle('hidden', !!S.account.isOwner);
   } catch (e) { accMelding('error', 'Account niet geladen: ' + e.message); }
 }
 

@@ -287,7 +287,11 @@ function setSessionCookie(res, session) {
 app.get('/api/account', async (req, res) => {
   try {
     const isOwner = await isOwnerId(req.userId);
-    res.json({ username: req.username, isOwner, naamWijzigbaar: !isOwner && req.userId != null });
+    // Onboarding (/start): de eigenaar slaat hem over, andere gebruikers tot
+    // settings.onboardingDone gezet is (de laatste welkomstap schrijft hem).
+    let onboardingKlaar = isOwner || req.userId == null;
+    if (!onboardingKlaar) onboardingKlaar = !!(await reqUser(req))?.settings?.onboardingDone;
+    res.json({ username: req.username, isOwner, naamWijzigbaar: !isOwner && req.userId != null, onboardingKlaar });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -372,7 +376,7 @@ app.post('/api/waitlist', async (req, res) => {
     res.json({ ok: true });
   }
 });
-const TAB_ROUTES = ['week', 'activiteiten', 'voeding', 'coach', 'coach/geheugen', 'doelen', 'voortgang', 'trends', 'instellingen'];
+const TAB_ROUTES = ['week', 'activiteiten', 'voeding', 'coach', 'coach/geheugen', 'doelen', 'voortgang', 'trends', 'instellingen', 'start'];
 TAB_ROUTES.forEach(slug => {
   app.get('/' + slug, (req, res) => res.type('html').send(INDEX_HTML));
 });
@@ -6006,8 +6010,18 @@ function publicBase(req) {
   return `${proto}://${req.get('host')}`;
 }
 
+// ?terug=welkom: na Strava terug naar de onboarding (/start) in plaats van Instellingen.
+// Strava geeft alleen state terug, dus het doel reist mee in een korte cookie.
+const KOPPEL_TERUG = { welkom: '/start?stap=koppelingen&' };
+function koppelTerug(req, uitkomst) {
+  const basis = KOPPEL_TERUG[req.cookies?.pf_koppel_terug] || '/instellingen?';
+  return `${basis}koppeling=${encodeURIComponent(uitkomst)}#koppelingen`;
+}
+
 app.get('/api/strava/koppel', (req, res) => {
-  if (!process.env.STRAVA_CLIENT_ID || !JWT_SECRET) return res.redirect('/instellingen?koppeling=strava_niet_ingesteld#koppelingen');
+  if (KOPPEL_TERUG[req.query.terug]) res.cookie('pf_koppel_terug', req.query.terug, { httpOnly: true, sameSite: 'lax', secure: req.secure || req.headers['x-forwarded-proto'] === 'https', maxAge: 15 * 60 * 1000 });
+  else res.clearCookie('pf_koppel_terug');
+  if (!process.env.STRAVA_CLIENT_ID || !JWT_SECRET) return res.redirect(koppelTerug({ cookies: { pf_koppel_terug: req.query.terug } }, 'strava_niet_ingesteld'));
   const params = new URLSearchParams({
     client_id: process.env.STRAVA_CLIENT_ID,
     redirect_uri: `${publicBase(req)}/api/strava/callback`,
@@ -6020,7 +6034,7 @@ app.get('/api/strava/koppel', (req, res) => {
 });
 
 app.get('/api/strava/callback', async (req, res) => {
-  const terug = (uitkomst) => res.redirect(`/instellingen?koppeling=${encodeURIComponent(uitkomst)}#koppelingen`);
+  const terug = (uitkomst) => { const url = koppelTerug(req, uitkomst); res.clearCookie('pf_koppel_terug'); res.redirect(url); };
   try {
     if (req.query.error) return terug('strava_geweigerd');
     const uid = integrations.verifyState(req.query.state, JWT_SECRET || '');
