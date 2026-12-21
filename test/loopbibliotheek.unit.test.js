@@ -133,4 +133,43 @@ describe('WB4 loopsessie draagt een workout', () => {
     assert.strictEqual(q.workout.sport, 'loop');
     for (const s of runs) assert.ok(s.workout, `${s.sessionType} zonder workout`);
   });
+
+  test('vrijgekomen minuten van de kwaliteitsloop komen als Z2 vóór de uitloop (loopvolume gelijk)', () => {
+    const ep = eventProfileForWeek(deriveEventProfile({ sport: 'running', preset: 'half_marathon', duration_min: 105 }), 'build', false, 'moderate');
+    const meso = mesoRow({ phase: 'build', dominant_type: 'event', dominant_modality: 'running', strength_sessions: 0,
+      running_minutes_cap: 300, endurance_tss_target: 400, event_profile: ep, level: 'intermediate' });
+    const slots = [
+      slot({ date: '2026-07-13', modalities: ['running'], minutes: 60, hour: '07:00' }),
+      slot({ date: '2026-07-15', modalities: ['running'], minutes: 75, hour: '07:00' }),
+      slot({ date: '2026-07-19', modalities: ['running'], minutes: 120, hour: '08:00' }),
+    ];
+    const res = solveWeek(meso, slots, { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0 },
+      {}, planParams(), Date.UTC(2026, 6, 13));
+    const q = Object.values(res.sessions).flat().find(s => s.type === 'running' && s.sessionType === 'threshold');
+    assert.ok(q && q.workout, 'geen drempelloop uit de bibliotheek');
+    // Het slot (60 min) is wat het budget gaf; het format alleen is korter.
+    assert.strictEqual(q.duration, 60);
+    const i = q.blokken.findIndex(b => b.type === 'work' && b.zone === 'Z2');
+    assert.ok(i > 0, 'geen Z2-blok');
+    assert.strictEqual(q.blokken[i + 1].type, 'cooldown');
+    assert.ok(q.blokken[i - 1].herhalingen > 0, 'Z2 staat niet direct na de herhalingen');
+    assert.strictEqual(q.workout.familie, 'drempel_cruise');
+    assert.ok(res.diagnostics.constraints.some(c => c.kind === 'run_z2_tail' && c.date === '2026-07-13'));
+  });
+
+  test('lichter format vandaag krijgt geen Z2 erbij', () => {
+    const meso = mesoRow({ phase: 'build', dominant_type: 'event', dominant_modality: 'running', strength_sessions: 0,
+      running_minutes_cap: 300, endurance_tss_target: 400,
+      event_profile: eventProfileForWeek(deriveEventProfile({ sport: 'running', preset: 'half_marathon', duration_min: 105 }), 'build', false, 'moderate'),
+      level: 'intermediate' });
+    const slots = [
+      slot({ date: '2026-07-13', modalities: ['running'], minutes: 60, hour: '07:00' }),
+      slot({ date: '2026-07-19', modalities: ['running'], minutes: 120, hour: '08:00' }),
+    ];
+    const res = solveWeek(meso, slots, { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0,
+      lighterToday: { reden: 'readiness 40' } }, {}, planParams(), Date.UTC(2026, 6, 13));
+    const q = Object.values(res.sessions).flat().find(s => s.type === 'running' && s.sessionType === 'threshold');
+    assert.ok(q, 'geen drempelloop');
+    assert.ok(!q.blokken.some(b => b.type === 'work' && b.zone === 'Z2'));
+  });
 });
