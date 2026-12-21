@@ -1446,8 +1446,6 @@ a.vd-last:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
   .wk-bento:has(.wk-b-why.hidden) .wk-b-load { grid-column: 1 / -1; }
 }
 
-@property --ac-fade-t { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@property --ac-fade-b { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes ac-coach-fade { 0% { --ac-fade-t: 0px; --ac-fade-b: 40px; } 8% { --ac-fade-t: 28px; } 92% { --ac-fade-b: 40px; } 100% { --ac-fade-t: 28px; --ac-fade-b: 0px; } }
 /* ═══ Activiteiten in de glasstijl (G4): oordeelkop plus bento ═══
    Kop deelt .vd-head met Vandaag en Week; uren per sport als legenda in de kop van

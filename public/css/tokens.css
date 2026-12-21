@@ -190,3 +190,9 @@
   --fs-verdict: 46px;
   --fs-verdict-phone: 30px;
 }
+
+/* ═══ GEREGISTREERDE PROPERTIES ═══
+   Geregistreerd met @property zodat ze in een animatie vloeiend interpoleren.
+   Scrollhint-vervaging van de Coach-kaart op Activiteiten (boven/onder). */
+@property --ac-fade-t { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --ac-fade-b { syntax: '<length>'; inherits: false; initial-value: 0px; }

@@ -14,8 +14,13 @@ const TOKENS_CSS = read('public', 'css', 'tokens.css');
 const STYLE_CSS = read('public', 'css', 'style.css');
 const LANDING_CSS = read('public', 'css', 'landing.css');
 
+// Een custom property is gedefinieerd als declaratie (--x: ...) of als registratie
+// met @property --x { initial-value: ... } (geregistreerd, dus animeerbaar).
 function tokenNames(css) {
-  return [...css.matchAll(/^\s*(--[a-z0-9-]+):/gm)].map(m => m[1]);
+  return [
+    ...[...css.matchAll(/^\s*(--[a-z0-9-]+):/gm)].map(m => m[1]),
+    ...[...css.matchAll(/@property\s+(--[a-z0-9-]+)\s*\{/g)].map(m => m[1]),
+  ];
 }
 
 function topLevelBlock(css, selectorRegex) {
