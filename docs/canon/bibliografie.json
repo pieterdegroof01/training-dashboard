@@ -516,6 +516,124 @@
       "titel": "Fundamentals of glycogen metabolism for coaches and athletes",
       "bron": "Nutr Rev 76(4):243-259",
       "doi": "10.1093/nutrit/nuy001"
+    },
+    "thomas2016": {
+      "soort": "position_stand",
+      "auteurs": "Thomas DT, Erdman KA, Burke LM",
+      "jaar": 2016,
+      "titel": "Position of the Academy of Nutrition and Dietetics, Dietitians of Canada, and the American College of Sports Medicine: Nutrition and Athletic Performance",
+      "bron": "Can J Diet Pract Res 77(1):54 (ook Med Sci Sports Exerc 48(3):543-568)",
+      "doi": "10.3148/cjdpr-2015-047"
+    },
+    "burke2011": {
+      "soort": "narratieve_review",
+      "auteurs": "Burke LM, Hawley JA, Wong SH, Jeukendrup AE",
+      "jaar": 2011,
+      "titel": "Carbohydrates for training and competition",
+      "bron": "J Sports Sci 29 Suppl 1:S17-27",
+      "doi": "10.1080/02640414.2011.585473"
+    },
+    "impey2018": {
+      "soort": "narratieve_review",
+      "auteurs": "Impey SG, Hearris MA, Hammond KM, Bartlett JD, Louis J, Close GL, Morton JP",
+      "jaar": 2018,
+      "titel": "Fuel for the Work Required: A Theoretical Framework for Carbohydrate Periodization and the Glycogen Threshold Hypothesis",
+      "bron": "Sports Med 48(5):1031-1048",
+      "doi": "10.1007/s40279-018-0867-7"
+    },
+    "jeukendrup2014": {
+      "soort": "narratieve_review",
+      "auteurs": "Jeukendrup A",
+      "jaar": 2014,
+      "titel": "A step towards personalized sports nutrition: carbohydrate intake during exercise",
+      "bron": "Sports Med 44 Suppl 1:S25-33",
+      "doi": "10.1007/s40279-014-0148-z"
+    },
+    "podlogar2022": {
+      "soort": "narratieve_review",
+      "auteurs": "Podlogar T, Wallis GA",
+      "jaar": 2022,
+      "titel": "New Horizons in Carbohydrate Research and Application for Endurance Athletes",
+      "bron": "Sports Med 52(Suppl 1):5-23",
+      "doi": "10.1007/s40279-022-01757-1"
+    },
+    "sawka2007": {
+      "soort": "position_stand",
+      "auteurs": "Sawka MN, Burke LM, Eichner ER, Maughan RJ, Montain SJ, Stachenfeld NS",
+      "jaar": 2007,
+      "titel": "American College of Sports Medicine position stand. Exercise and fluid replacement",
+      "bron": "Med Sci Sports Exerc 39(2):377-390",
+      "doi": "10.1249/mss.0b013e31802ca597",
+      "doi_gecontroleerd": false
+    },
+    "moore2009": {
+      "soort": "rct",
+      "auteurs": "Moore DR, Robinson MJ, Fry JL, Tang JE, Glover EI, Wilkinson SB, Prior T, Tarnopolsky MA, Phillips SM",
+      "jaar": 2009,
+      "titel": "Ingested protein dose response of muscle and albumin protein synthesis after resistance exercise in young men",
+      "bron": "Am J Clin Nutr 89(1):161-168",
+      "doi": "10.3945/ajcn.2008.26401",
+      "doi_gecontroleerd": false
+    },
+    "witard2014": {
+      "soort": "rct",
+      "auteurs": "Witard OC, Jackman SR, Breen L, Smith K, Selby A, Tipton KD",
+      "jaar": 2014,
+      "titel": "Myofibrillar muscle protein synthesis rates subsequent to a meal in response to increasing doses of whey protein at rest and after resistance exercise",
+      "bron": "Am J Clin Nutr 99(1):86-95",
+      "doi": "10.3945/ajcn.112.055517"
+    },
+    "macnaughton2016": {
+      "soort": "rct",
+      "auteurs": "Macnaughton LS, Wardle SL, Witard OC, McGlory C, Hamilton DL, Jeromson S, Lawrence CE, Wallis GA, Tipton KD",
+      "jaar": 2016,
+      "titel": "The response of muscle protein synthesis following whole-body resistance exercise is greater following 40 g than 20 g of ingested whey protein",
+      "bron": "Physiol Rep 4(15):e12893",
+      "doi": "10.14814/phy2.12893",
+      "doi_gecontroleerd": false
+    },
+    "res2012": {
+      "soort": "rct",
+      "auteurs": "Res PT, Groen B, Pennings B, Beelen M, Wallis GA, Gijsen AP, Senden JM, Van Loon LJ",
+      "jaar": 2012,
+      "titel": "Protein ingestion before sleep improves postexercise overnight recovery",
+      "bron": "Med Sci Sports Exerc 44(8):1560-1569",
+      "doi": "10.1249/MSS.0b013e31824cc363"
+    },
+    "snijders2015": {
+      "soort": "rct",
+      "auteurs": "Snijders T, Res PT, Smeets JS, van Vliet S, van Kranenburg J, Maase K, Kies AK, Verdijk LB, van Loon LJ",
+      "jaar": 2015,
+      "titel": "Protein Ingestion before Sleep Increases Muscle Mass and Strength Gains during Prolonged Resistance-Type Exercise Training in Healthy Young Men",
+      "bron": "J Nutr 145(6):1178-1184",
+      "doi": "10.3945/jn.114.208371",
+      "doi_gecontroleerd": false
+    },
+    "trommelen2016": {
+      "soort": "narratieve_review",
+      "auteurs": "Trommelen J, van Loon LJ",
+      "jaar": 2016,
+      "titel": "Pre-Sleep Protein Ingestion to Improve the Skeletal Muscle Adaptive Response to Exercise Training",
+      "bron": "Nutrients 8(12):763",
+      "doi": "10.3390/nu8120763"
+    },
+    "ettema2009": {
+      "soort": "narratieve_review",
+      "auteurs": "Ettema G, Lorås HW",
+      "jaar": 2009,
+      "titel": "Efficiency in cycling: a review",
+      "bron": "Eur J Appl Physiol 106(1):1-14",
+      "doi": "10.1007/s00421-009-1008-7",
+      "doi_gecontroleerd": false
+    },
+    "margaria1963": {
+      "soort": "observationeel",
+      "auteurs": "Margaria R, Cerretelli P, Aghemo P, Sassi G",
+      "jaar": 1963,
+      "titel": "Energy cost of running",
+      "bron": "J Appl Physiol 18:367-370",
+      "doi": "10.1152/jappl.1963.18.2.367",
+      "doi_gecontroleerd": false
     }
   }
 }

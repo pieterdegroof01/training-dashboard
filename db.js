@@ -139,6 +139,15 @@ const COACH_MEMORY_CATEGORY_SQL = `
       CHECK (category IN ('blessure','voorkeur','afspraak','gevoel','doel','lichaam','beschikbaarheid','achtergrond'));
 `;
 
+// Fueling F1: maaltijdmoment 'during' (tijdens training, canon VOE-12). Een
+// bestaande tabel heeft nog de CHECK met vijf momenten; Postgres noemt die
+// food_log_meal_check. Weggooien en opnieuw zetten is herhaalbaar bij elke start.
+const FOOD_LOG_MEAL_SQL = `
+    ALTER TABLE food_log DROP CONSTRAINT IF EXISTS food_log_meal_check;
+    ALTER TABLE food_log ADD CONSTRAINT food_log_meal_check
+      CHECK (meal IN ('breakfast','snack','lunch','dinner','bedtime','during'));
+`;
+
 // Gegevens uit het gesprek (M6j): data_log = bon van wat de coach direct
 // vastlegde (gewicht, slaap, voedingsregel) met de oude waarde voor Ongedaan
 // maken; settings_proposal = bevestigingskaart voor instellingen en doelen.
@@ -335,7 +344,7 @@ async function initSchema() {
       id             BIGSERIAL PRIMARY KEY,
       user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       date           DATE NOT NULL,
-      meal           TEXT NOT NULL CHECK (meal IN ('breakfast','snack','lunch','dinner','bedtime')),
+      meal           TEXT NOT NULL CHECK (meal IN ('breakfast','snack','lunch','dinner','bedtime','during')),
       status         TEXT NOT NULL CHECK (status IN ('gegeten','gepland')),
       source         TEXT NOT NULL CHECK (source IN ('peakform','kookboek')),
       external_id    TEXT,
@@ -566,6 +575,7 @@ ${AI_USAGE_SQL}
 ${COACH_CONVERSATIONS_SQL}
 ${COACH_MEMORY_SQL}
 ${COACH_MEMORY_CATEGORY_SQL}
+${FOOD_LOG_MEAL_SQL}
 ${COACH_DATA_SQL}
 ${SOURCE_EVENTS_SQL}
 ${SOURCE_EVENTS_MIGRATE_SQL}

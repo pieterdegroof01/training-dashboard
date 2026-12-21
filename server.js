@@ -4699,6 +4699,37 @@ app.get('/api/nutrition/overview', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Fueling F1 (canon VOE): engine.dayFueling op het weekplan van die dag en de
+// volgende (snel bijvullen kijkt 8 uur vooruit), met de weging op of voor de
+// datum en de FTP per datum. De engine rekent; hier wordt alleen verzameld.
+async function foodLogFueling(user, date, mealTimings) {
+  const settings = user.settings || {};
+  const weekPlan = user.week_plan || {};
+  const [weightMap, ftp] = await Promise.all([
+    getWeightMap(user.id),
+    engineMemo('ftpForDate', user, date, async () => engine.ftpForDate(await getActivitiesLite(user.id), settings, date)),
+  ]);
+  const weighDate = Object.keys(weightMap).filter(d => d <= date).sort().pop();
+  return engine.dayFueling(date, weekPlan, {
+    weightKg: weighDate ? weightMap[weighDate] : null,
+    ftp, thresholdPace: settings.thresholdPace || null,
+    mealTimings, targetKcal: settings.targetKcalPerDay ?? null,
+  });
+}
+
+// Maaltijdmomenten van een dag. Tijdens training (canon:VOE-12) alleen als de
+// engine het moment opent of als er al iets op staat, op de tijd van de sessie
+// en daarmee op zijn plek tussen de vaste momenten.
+function foodLogMeals(times, fueling, entries) {
+  const fixed = foodLog.MEAL_MOMENTS.filter(m => m.key !== 'during').map(m => ({ ...m, time: times[m.key] || null }));
+  const open = fueling?.tijdensMoment?.open || entries.some(e => e.meal === 'during');
+  if (!open) return fixed;
+  const during = { ...foodLog.MEAL_MOMENTS.find(m => m.key === 'during'), time: fueling?.tijdensMoment?.tijd || null };
+  const at = during.time ? fixed.findIndex(m => m.time && m.time > during.time) : -1;
+  if (at < 0) fixed.push(during); else fixed.splice(at, 0, during);
+  return fixed;
+}
+
 app.get('/api/food-log', async (req, res) => {
   try {
     const date = req.query.date;
@@ -4708,12 +4739,15 @@ app.get('/api/food-log', async (req, res) => {
     const entries = await getFoodLogEntries(user.id, { date });
     const settings = user.settings || {};
     const isWeekend = [0, 6].includes(new Date(date + 'T12:00:00Z').getUTCDay());
-    const times = getMealTimings(settings)[isWeekend ? 'weekend' : 'weekday'];
+    const mealTimings = getMealTimings(settings);
+    const times = mealTimings[isWeekend ? 'weekend' : 'weekday'];
+    const fueling = await foodLogFueling(user, date, mealTimings);
     res.json({
       date,
-      meals: foodLog.MEAL_MOMENTS.map(m => ({ ...m, time: times[m.key] || null })),
+      meals: foodLogMeals(times, fueling, entries),
       entries: entries.map(foodLogEntryView),
       totals: engine.foodLogDayTotals(entries),
+      fueling,
       kookboek: { status: kb.status, skipped: kb.skipped || [] },
     });
   } catch (err) { res.status(500).json({ error: err.message }); }

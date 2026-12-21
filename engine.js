@@ -1200,6 +1200,244 @@ function macroTargets(targetKcal, weightKg) {
   return { ...base, proteinG, carbsG, carbsGPerKg: Math.round(carbsG / w * 10) / 10, feasible: true };
 }
 
+// ── Fueling rond sessies (F1, canon VOE) ────────────────────────────────────
+// Puur deterministisch: per geplande sessie het geschatte verbruik en vier
+// adviezen (voor, tijdens, na, voor het slapen), per dag de dagklasse met de
+// koolhydraatband en het kcal-doel van die dag. De AI rekent hier niets aan.
+const {
+  FUEL_DAY_CARB_G_PER_KG, FUEL_DAY_MODERATE_MIN, FUEL_DAY_HEAVY_MIN,
+  CYCLING_KCAL_PER_KJ, RUN_KCAL_PER_KG_KM, TRAINING_DAY_EXTRA_KCAL_FRACTION,
+  FUEL_LIGHT_MAX_MIN, FUEL_LONG_MIN,
+  FUEL_PRE_MIN_DURATION, FUEL_PRE_WINDOW_H, FUEL_PRE_G_PER_KG_PER_H, FUEL_PRE_SNACK_G_PER_KG,
+  FUEL_DURING_BANDS, FUEL_DURING_START_MIN, FUEL_FLUID_ML_PER_H,
+  FUEL_POST_PROTEIN_G_PER_KG, FUEL_POST_PROTEIN_STRENGTH_G_PER_KG, FUEL_POST_MOMENT_MAX_H,
+  FUEL_REFUEL_WINDOW_H, FUEL_REFUEL_G_PER_KG_PER_H, FUEL_REFUEL_HOURS,
+  FUEL_BEDTIME_CASEIN_G, FUEL_DURING_MOMENT_MIN,
+} = CANON;
+
+// Zelfde terugval als de planner voor een sessie zonder tijd.
+const FUEL_DEFAULT_START = '18:00';
+// Maaltijdmomenten waar voor- en na-advies op kan landen; voor het slapen
+// krijgt alleen het caseïne-advies (VOE-11) en eventueel eiwit na een late sessie.
+const FUEL_MEAL_KEYS = ['breakfast', 'snack', 'lunch', 'dinner', 'bedtime'];
+
+function _hmToMin(t) {
+  const m = typeof t === 'string' && t.match(/^(\d{1,2}):(\d{2})$/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+function _minToHm(min) {
+  const m = ((Math.round(min) % 1440) + 1440) % 1440;
+  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+}
+const _gPerKg = (w, perKg) => (w > 0 ? Math.round(w * perKg) : null);
+
+function _isFuelSession(s) {
+  return !!s && !s.unplanned && !s.missed && s.type !== 'rest' && (Number(s.duration) || 0) > 0;
+}
+function _isEnduranceType(s) { return s?.type === 'cycling' || s?.type === 'running'; }
+
+// Geschat energieverbruik van een geplande duursessie (canon:VOE-03). IF volgt
+// uit doel-TSS en duur; voor intervallen ligt het gemiddelde vermogen iets
+// onder NP, dus de schatting zit daar een paar procent hoog. Kracht: geen getal.
+function sessionEnergyKcal(s, { weightKg = null, ftp = null, thresholdPace = null } = {}) {
+  if (!_isEnduranceType(s)) return null;
+  const tss = Number(s.targetTSS ?? s.tss), min = Number(s.duration);
+  if (!(tss > 0) || !(min > 0)) return null;
+  const sec = min * 60;
+  const IF = Math.sqrt(tss / (sec / 3600 * 100));
+  if (s.type === 'cycling') {
+    if (!(ftp > 0)) return null;
+    const avgW = IF * ftp;
+    const kj = avgW * sec / 1000;
+    return { kcal: Math.round(kj * CYCLING_KCAL_PER_KJ), method: 'kj', IF: Math.round(IF * 100) / 100, avgW: Math.round(avgW), kj: Math.round(kj) };
+  }
+  if (!(thresholdPace > 0) || !(weightKg > 0)) return null;
+  const km = IF * (1000 / thresholdPace) * sec / 1000;
+  return { kcal: Math.round(km * weightKg * RUN_KCAL_PER_KG_KM), method: 'km', IF: Math.round(IF * 100) / 100, km: Math.round(km * 10) / 10 };
+}
+
+// Fuelingklasse van een duursessie (canon:VOE-05): lang, kwaliteit, matig, licht.
+function fuelClass(s) {
+  if (!_isEnduranceType(s)) return null;
+  const dur = Number(s.duration) || 0;
+  if (dur >= FUEL_LONG_MIN) return 'lang';
+  const rank = plannedSessionKind(s)?.rank ?? null;
+  if (rank != null && rank >= _KIND_RANK.SS) return 'kwaliteit';
+  if ((rank == null || rank <= _KIND_RANK.Z2) && dur < FUEL_LIGHT_MAX_MIN) return 'licht';
+  return 'matig';
+}
+
+// Koolhydraten en vocht tijdens de sessie (canon:VOE-07, canon:VOE-08).
+function _duringAdvice(s, klasse) {
+  const dur = Number(s.duration) || 0;
+  const band = FUEL_DURING_BANDS.find(b => b.maxMin == null || dur < b.maxMin);
+  const [lo, hi] = band.gPerH;
+  const fluid = dur >= FUEL_DURING_BANDS[0].maxMin ? { mlPerH: FUEL_FLUID_ML_PER_H.slice(), regel: 'VOE-08' } : null;
+  const base = { rangeGPerH: [lo, hi], vocht: fluid, regel: 'VOE-07' };
+  if (hi === 0) return { ...base, advies: 'water', gPerH: 0, totalG: 0 };
+  if (band.alleenKwaliteit) {
+    return klasse === 'kwaliteit'
+      ? { ...base, advies: 'mondspoelen', gPerH: null, totalG: null }
+      : { ...base, advies: 'water', gPerH: 0, totalG: 0 };
+  }
+  const top = klasse === 'kwaliteit' || s.sessionType === 'race_sim';
+  const gPerH = top ? hi : Math.round((lo + hi) / 2);
+  const totalG = Math.round(gPerH * Math.max(0, dur - FUEL_DURING_START_MIN) / 60);
+  return { ...base, advies: band.maxMin == null ? 'glucose_fructose' : 'koolhydraten', gPerH, totalG };
+}
+
+// Adviezen voor één sessie. ctx: { weightKg, ftp, thresholdPace, mealTimes
+// (één dag: { breakfast: 'HH:MM', ... }), later: [{ startMin, klasse }] met
+// de sessies erna (startMin in minuten vanaf middernacht van deze dag, de
+// volgende dag dus vanaf 1440) }.
+function sessionFueling(s, ctx = {}) {
+  if (!_isFuelSession(s)) return null;
+  const w = _num(ctx.weightKg);
+  const meals = FUEL_MEAL_KEYS
+    .map(key => ({ key, min: _hmToMin(ctx.mealTimes?.[key]) }))
+    .filter(m => m.min != null);
+  const startAssumed = _hmToMin(s.timeOfDay) == null;
+  const start = startAssumed ? _hmToMin(FUEL_DEFAULT_START) : _hmToMin(s.timeOfDay);
+  const dur = Number(s.duration);
+  const end = start + dur;
+  const endurance = _isEnduranceType(s);
+  const klasse = fuelClass(s);
+  const regels = [];
+
+  // Voor (canon:VOE-06): laatste moment 1 tot 4 uur voor de start, anders een snack.
+  let voor = null;
+  if (endurance && dur >= FUEL_PRE_MIN_DURATION && klasse !== 'licht') {
+    const inWindow = meals.filter(m => m.key !== 'bedtime'
+      && m.min <= start - FUEL_PRE_WINDOW_H.min * 60 && m.min >= start - FUEL_PRE_WINDOW_H.max * 60);
+    const meal = inWindow.sort((a, b) => b.min - a.min)[0];
+    if (meal) {
+      const uren = (start - meal.min) / 60;
+      const perKg = Math.round(FUEL_PRE_G_PER_KG_PER_H * uren * 100) / 100;
+      voor = { moment: meal.key, tijd: _minToHm(meal.min), urenVoorStart: Math.round(uren * 10) / 10, carbsGPerKg: perKg, carbsG: _gPerKg(w, perKg), regel: 'VOE-06' };
+    } else {
+      voor = { moment: null, tijd: _minToHm(start - 60), urenVoorStart: 1, carbsGPerKg: FUEL_PRE_SNACK_G_PER_KG, carbsG: _gPerKg(w, FUEL_PRE_SNACK_G_PER_KG), regel: 'VOE-06' };
+    }
+    regels.push('VOE-06');
+  }
+
+  const tijdens = endurance ? _duringAdvice(s, klasse) : null;
+  if (tijdens) regels.push('VOE-07', ...(tijdens.vocht ? ['VOE-08'] : []));
+
+  // Na (canon:VOE-09): eerste moment binnen 2 uur na het einde, anders direct een snack.
+  const proteinPerKg = endurance ? FUEL_POST_PROTEIN_G_PER_KG : FUEL_POST_PROTEIN_STRENGTH_G_PER_KG;
+  const postMeal = meals.filter(m => m.min >= end && m.min - end <= FUEL_POST_MOMENT_MAX_H * 60)
+    .sort((a, b) => a.min - b.min)[0];
+  const na = {
+    moment: postMeal ? postMeal.key : null, tijd: _minToHm(postMeal ? postMeal.min : end),
+    proteinGPerKg: proteinPerKg, proteinG: _gPerKg(w, proteinPerKg), regel: 'VOE-09', herstel: null,
+  };
+  regels.push('VOE-09');
+
+  // Snel bijvullen (canon:VOE-10) alleen als een kwaliteits- of lange sessie binnen 8 uur volgt.
+  if (endurance) {
+    const next = (ctx.later || []).find(n => n.startMin >= end && n.startMin - end <= FUEL_REFUEL_WINDOW_H * 60
+      && (n.klasse === 'kwaliteit' || n.klasse === 'lang'));
+    if (next) {
+      na.herstel = {
+        carbsGPerKgPerH: FUEL_REFUEL_G_PER_KG_PER_H, uren: FUEL_REFUEL_HOURS,
+        carbsG: _gPerKg(w, FUEL_REFUEL_G_PER_KG_PER_H * FUEL_REFUEL_HOURS),
+        volgendeOverUren: Math.round((next.startMin - end) / 6) / 10, regel: 'VOE-10',
+      };
+      regels.push('VOE-10');
+    }
+  }
+
+  const energie = sessionEnergyKcal(s, { weightKg: w, ftp: ctx.ftp, thresholdPace: ctx.thresholdPace });
+  if (energie) regels.push('VOE-03');
+  if (klasse) regels.push('VOE-05');
+  return {
+    type: s.type, title: s.title || s.split || null, sessionType: s.sessionType || null,
+    start: _minToHm(start), end: _minToHm(end), startMin: start, endMin: end, startAssumed,
+    durationMin: dur, klasse, energie, voor, tijdens, na, regels,
+  };
+}
+
+function _dayClass(enduranceMin) {
+  if (enduranceMin >= FUEL_DAY_HEAVY_MIN) return 'zwaar';
+  if (enduranceMin >= FUEL_DAY_MODERATE_MIN) return 'matig';
+  return 'licht';
+}
+
+// Fueling van één dag (canon:VOE-01, canon:VOE-02, canon:VOE-04, canon:VOE-11,
+// canon:VOE-12). ctx: { weightKg, ftp, thresholdPace, mealTimings (zoals
+// getMealTimings: { weekday, weekend }), targetKcal }.
+function dayFueling(date, weekPlan, ctx = {}) {
+  const w = _num(ctx.weightKg);
+  const weekend = [0, 6].includes(new Date(date + 'T12:00:00Z').getUTCDay());
+  const mealTimes = ctx.mealTimings?.[weekend ? 'weekend' : 'weekday'] || ctx.mealTimes || {};
+  const startOf = s => _hmToMin(s.timeOfDay) ?? _hmToMin(FUEL_DEFAULT_START);
+  const own = (weekPlan?.[date] || []).filter(_isFuelSession)
+    .map(s => ({ s, startMin: startOf(s) }))
+    .sort((a, b) => a.startMin - b.startMin);
+  const nextDay = (weekPlan?.[_addDaysISO(date, 1)] || []).filter(_isFuelSession)
+    .map(s => ({ s, startMin: startOf(s) + 1440 }));
+  const all = [...own, ...nextDay].map(x => ({ ...x, klasse: fuelClass(x.s) }));
+
+  const sessions = own.map((x, i) => sessionFueling(x.s, {
+    ...ctx, weightKg: w, mealTimes,
+    later: all.filter(y => y.s !== x.s && y.startMin > x.startMin).map(y => ({ startMin: y.startMin, klasse: y.klasse })),
+  }));
+
+  const enduranceMin = sessions.filter(f => f.type === 'cycling' || f.type === 'running').reduce((a, f) => a + f.durationMin, 0);
+  const dagklasse = _dayClass(enduranceMin);
+  const band = FUEL_DAY_CARB_G_PER_KG[dagklasse];
+  const koolhydraatBand = { gPerKg: band.slice(), g: w > 0 ? band.map(v => Math.round(v * w)) : null, regel: 'VOE-01' };
+
+  // Kcal-doel van de dag: overbrugging eigen doel + fractie van het verbruik (VOE-04).
+  const known = sessions.filter(f => f.energie);
+  const verbruikKcal = known.reduce((a, f) => a + f.energie.kcal, 0);
+  const verbruikOnvolledig = sessions.some(f => (f.type === 'cycling' || f.type === 'running') && !f.energie);
+  const extraKcal = Math.round(verbruikKcal * TRAINING_DAY_EXTRA_KCAL_FRACTION);
+  const base = macroTargets(ctx.targetKcal, w);
+  let dagdoel = null;
+  if (base) {
+    const extraCarbsG = Math.round(extraKcal / 4);
+    const carbsG = base.carbsG != null ? base.carbsG + extraCarbsG : null;
+    dagdoel = {
+      ...base, kcal: base.kcal + extraKcal, carbsG,
+      carbsGPerKg: carbsG != null && w ? Math.round(carbsG / w * 10) / 10 : null,
+      basisKcal: base.kcal, extraKcal, extraFractie: TRAINING_DAY_EXTRA_KCAL_FRACTION,
+      methode: 'overbrugging', regel: 'VOE-04',
+    };
+  }
+
+  // Adviezen per maaltijdmoment, in de volgorde van de sessies.
+  const momenten = {};
+  const push = (key, item) => { (momenten[key] ||= []).push(item); };
+  sessions.forEach((f, i) => {
+    if (f.voor?.moment) push(f.voor.moment, { rol: 'voor', sessie: i, carbsG: f.voor.carbsG, carbsGPerKg: f.voor.carbsGPerKg, regel: 'VOE-06' });
+    if (f.na.moment) push(f.na.moment, { rol: 'na', sessie: i, proteinG: f.na.proteinG, proteinGPerKg: f.na.proteinGPerKg, regel: 'VOE-09' });
+    // Een vast moment dat binnen de sessie valt (bijv. diner 18:30 bij een rit
+    // van 18:00): de tijden in Instellingen kloppen dan niet met het plan.
+    for (const key of FUEL_MEAL_KEYS) {
+      const t = _hmToMin(mealTimes[key]);
+      if (t != null && t >= f.startMin && t < f.endMin) push(key, { rol: 'valt_in_sessie', sessie: i });
+    }
+    if (f.na.herstel && f.na.moment) push(f.na.moment, { rol: 'herstel', sessie: i, carbsG: f.na.herstel.carbsG, regel: 'VOE-10' });
+  });
+  const caseine = sessions.some(f => f.type !== 'cycling' && f.type !== 'running')
+    || sessions.some(f => f.klasse === 'kwaliteit' || f.klasse === 'lang');
+  if (caseine && mealTimes.bedtime) push('bedtime', { rol: 'slapen', proteinG: FUEL_BEDTIME_CASEIN_G, eiwitsoort: 'caseine', regel: 'VOE-11' });
+
+  // Moment tijdens training (VOE-12): open vanaf een duursessie van 75 minuten.
+  const lange = sessions.find(f => (f.type === 'cycling' || f.type === 'running') && f.durationMin >= FUEL_DURING_MOMENT_MIN);
+  const tijdensMoment = lange
+    ? { open: true, tijd: lange.start, sessie: sessions.indexOf(lange), carbsG: lange.tijdens?.totalG ?? null, regel: 'VOE-12' }
+    : { open: false, tijd: sessions.find(f => f.type === 'cycling' || f.type === 'running')?.start || null, sessie: null, carbsG: null, regel: 'VOE-12' };
+
+  const regels = [...new Set(['VOE-01', 'VOE-02', ...(dagdoel ? ['VOE-04'] : []), ...sessions.flatMap(f => f.regels),
+    ...(momenten.bedtime?.some(m => m.rol === 'slapen') ? ['VOE-11'] : []), 'VOE-12'])].sort();
+  return {
+    date, weightKg: w, dagklasse, duurMinuten: enduranceMin, koolhydraatBand,
+    verbruikKcal, verbruikOnvolledig, dagdoel, sessies: sessions, momenten, tijdensMoment, regels,
+  };
+}
+
 // ── Voedingsregels (M7 stap 2) ──────────────────────────────────────────────
 // Een regel is een productkopie (waarden per 100 g of per portie) maal een
 // hoeveelheid. Dit is de enige plek waar die vermenigvuldiging gebeurt.
@@ -5580,6 +5818,7 @@ module.exports = {
   nutritionReadiness, NUTRITION_READINESS, nutritionWindow,
   nutritionSummary, summarizeNutrition,
   macroTargets,
+  sessionEnergyKcal, fuelClass, sessionFueling, dayFueling, FUEL_DAY_CARB_G_PER_KG, FUEL_DURING_BANDS,
   foodEntryNutrients, foodLogDayTotals, nutritionWithFoodLog,
   buildPersonalResponseModel,
   adaptiveWeekAdjustments,

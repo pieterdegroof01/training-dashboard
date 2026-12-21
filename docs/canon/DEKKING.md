@@ -7,7 +7,7 @@ Niet met de hand wijzigen: pas de bronbestanden aan en draai `npm run canon:gen`
 
 De vier assen spannen 432 cellen op (3 × discipline, 4 × niveau, 3 × urenbudget, 12 × doeltype).
 Per domein is elke cel gevuld, expliciet leeg met een terugval, of niet van toepassing: 144 gevuld, 3504 leeg, 672 niet van toepassing.
-De inventaris telt 100 beslissingen, de matrix 93 vragen en 31 modifiervragen.
+De inventaris telt 101 beslissingen, de matrix 95 vragen en 31 modifiervragen.
 
 | Domein | Status | Beslissingen | Vragen | Gevuld | Leeg: canon | Leeg: alleen engine | Leeg: engine beslist niets | Cellen gevuld | Cellen leeg | Cellen n.v.t. |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -19,7 +19,7 @@ De inventaris telt 100 beslissingen, de matrix 93 vragen en 31 modifiervragen.
 | INT Concurrent training en interferentie | gepland | 7 | 6 | 0 | 6 | 0 | 0 | 0 | 432 | 0 |
 | KRA Krachttraining: volume, progressie, e1RM | gepland | 7 | 7 | 0 | 5 | 2 | 0 | 0 | 144 | 288 |
 | LOP Hardlopen: loopbelasting, opbouw, lange loop | gepland | 8 | 8 | 0 | 6 | 2 | 0 | 0 | 288 | 144 |
-| VOE Voeding: energie, macro's, fueling | gepland | 4 | 7 | 0 | 3 | 1 | 3 | 0 | 432 | 0 |
+| VOE Voeding: energie, macro's, fueling | in_omzetting | 5 | 9 | 5 | 2 | 1 | 1 | 0 | 432 | 0 |
 | HER Herstel en readiness: slaap, HRV, overreaching | gepland | 8 | 8 | 0 | 4 | 3 | 1 | 0 | 432 | 0 |
 
 Een vraag met meerdere terugvallen telt in elke kolom waar hij een terugval heeft.
@@ -30,42 +30,42 @@ Elke regel is een groep van 12 cellen (niveau × urenbudget). Per domein het aan
 
 | Doeltype | Discipline | Rol | PER | TAP | EVT | BEL | ZON | INT | KRA | LOP | VOE | HER |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| base | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| base | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
-| base | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| ftp | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| ftp | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
-| ftp | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| vo2max | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| vo2max | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
-| vo2max | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| fatloss | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| fatloss | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 6 | 7 |
-| fatloss | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 5 | 7 |
-| maintenance | fiets | primair | 21/21 | - | 1 | 9 | 7 | 3 | - | 1 | 5 | 7 |
-| maintenance | loop | secundair | 21/21 | - | 1 | 9 | 5 | 4 | - | 8 | 5 | 7 |
-| maintenance | kracht | ondersteunend | 9/9 | - | - | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| short_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| short_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
-| short_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| threshold_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| threshold_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
-| threshold_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| variable | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| variable | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
-| variable | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| long_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| long_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 6 | 7 |
-| long_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| run_short | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| run_short | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
-| run_short | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| run_threshold | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| run_threshold | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
-| run_threshold | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
-| run_long | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 6 | 7 |
-| run_long | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7 | 6 | 7 |
-| run_long | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4 | 7 |
+| base | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5/7 | 7 |
+| base | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5/7 | 7 |
+| base | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
+| ftp | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5/7 | 7 |
+| ftp | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5/7 | 7 |
+| ftp | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
+| vo2max | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5/7 | 7 |
+| vo2max | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5/7 | 7 |
+| vo2max | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
+| fatloss | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
+| fatloss | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5/8 | 7 |
+| fatloss | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4/7 | 7 |
+| maintenance | fiets | primair | 21/21 | - | 1 | 9 | 7 | 3 | - | 1 | 5/7 | 7 |
+| maintenance | loop | secundair | 21/21 | - | 1 | 9 | 5 | 4 | - | 8 | 5/7 | 7 |
+| maintenance | kracht | ondersteunend | 9/9 | - | - | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
+| short_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
+| short_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 5/8 | 7 |
+| short_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
+| threshold_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
+| threshold_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 5/8 | 7 |
+| threshold_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
+| variable | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
+| variable | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 5/8 | 7 |
+| variable | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
+| long_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
+| long_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 5/8 | 7 |
+| long_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
+| run_short | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
+| run_short | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7 | 5/8 | 7 |
+| run_short | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
+| run_threshold | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
+| run_threshold | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7 | 5/8 | 7 |
+| run_threshold | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
+| run_long | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
+| run_long | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7 | 5/8 | 7 |
+| run_long | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
 
 ## Vragen per domein
 
@@ -653,15 +653,17 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 
 - Populatie: Hybride atleten, per trainingsbelasting. Ingreep: Koolhydraten in g per kg naar trainingsbelasting van de dag. Vergelijking: Koolhydraten als restpost na eiwit en vet. Uitkomst: Trainingskwaliteit, herstel, glycogeen.
 - Cellen: alle cellen. Onderscheid: urenbudget, doeltype. Modifiers: geslacht_cyclus, energiebeschikbaarheid.
-- Beslissingen nu: B-VOE-01.
-- Leeg, terugval canon: Vet 25 procent van de energie, koolhydraten de rest; geen verschil tussen een rustdag en een lange dag. Bron: canon "Macrodoelen bij concurrent training", engine.macroTargets.
+- Beslissingen nu: B-VOE-01, B-VOE-05.
+- Regels: VOE-01, VOE-02.
+- Terugval buiten de regels, terugval canon: Vet 25 procent van de energie en eiwit vast; koolhydraten zijn de rest van het kcal-doel. De band per dagklasse (VOE-01) staat ernaast, maar stuurt het getal nog niet (F3). Bron: canon "Macrodoelen bij concurrent training", engine.macroTargets.
 
 **V-VOE-03** Hoe bepaal je de energiebehoefte?
 
 - Populatie: Hybride atleten. Ingreep: Schatting uit rustmetabolisme en trainingsenergie. Vergelijking: Een zelf ingesteld doel. Uitkomst: Energiebalans, energiebeschikbaarheid.
 - Cellen: alle cellen. Onderscheid: urenbudget. Modifiers: leeftijd, geslacht_cyclus, energiebeschikbaarheid.
 - Beslissingen nu: B-VOE-02.
-- Leeg, terugval geen: De atleet stelt het energiedoel zelf in; de engine berekent geen behoefte en geen energiebeschikbaarheid. Bron: engine.macroTargets.
+- Regels: VOE-03, VOE-04.
+- Terugval buiten de regels, terugval geen: De rustdagbasis komt nog uit het zelf ingestelde doel; het dagdoel uit inname en trendgewicht volgt in F3b. Geen schatting van energiebeschikbaarheid. Bron: engine.macroTargets.
 
 **V-VOE-04** Hoe train je tijdens een energietekort?
 
@@ -681,8 +683,8 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 
 - Populatie: Duursporters in sessies langer dan een uur. Ingreep: Koolhydraten per uur naar duur en intensiteit. Vergelijking: Geen inname. Uitkomst: Prestatie, maag-darmklachten.
 - Cellen: discipline: fiets, loop. Onderscheid: doeltype, urenbudget. Modifiers: geslacht_cyclus, omgeving.
-- Beslissingen nu: geen, de engine beslist hier niets.
-- Leeg, terugval geen: De engine geeft geen fueling per sessie; alleen de racesimulatie noemt het oefenen van fueling als tekst.
+- Beslissingen nu: B-VOE-05.
+- Regels: VOE-05, VOE-07, VOE-08, VOE-12.
 
 **V-VOE-07** Hoe eet je in de dagen voor een wedstrijd?
 
@@ -690,6 +692,20 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Cellen: discipline: fiets, loop; doeltype: short_steady, threshold_steady, variable, long_steady, run_short, run_threshold, run_long. Onderscheid: doeltype. Modifiers: geslacht_cyclus.
 - Beslissingen nu: geen, de engine beslist hier niets.
 - Leeg, terugval geen: Geen regel.
+
+**V-VOE-08** Wat eet je voor en na een sessie?
+
+- Populatie: Hybride atleten rond een geplande duur- of krachtsessie. Ingreep: Koolhydraten 1 tot 4 uur vooraf naar duur en klasse, eiwit kort na de sessie, snel bijvullen alleen bij een volgende kwaliteitssessie. Vergelijking: Gewone maaltijden zonder afstemming op de sessie. Uitkomst: Trainingskwaliteit, spiereiwitsynthese, glycogeenherstel.
+- Cellen: alle cellen. Onderscheid: discipline. Modifiers: geen.
+- Beslissingen nu: B-VOE-05.
+- Regels: VOE-06, VOE-09, VOE-10.
+
+**V-VOE-09** Helpt eiwit voor het slapen?
+
+- Populatie: Hybride atleten op kracht- en zware duurdagen. Ingreep: 30 tot 40 g caseine voor het slapen. Vergelijking: Geen eiwit voor het slapen. Uitkomst: Nachtelijke spiereiwitsynthese, winst in spiermassa en kracht.
+- Cellen: alle cellen. Onderscheid: discipline. Modifiers: geen.
+- Beslissingen nu: B-VOE-05.
+- Regels: VOE-11.
 
 ### HER Herstel en readiness: slaap, HRV, overreaching
 
@@ -1135,9 +1151,10 @@ Voorgestelde extra modifierfactoren, nog niet in assen.json:
 | B-LOP-07 | Plaats van de kwaliteitsloop. | minstens 2 dagen van de lange loop | eigen_keuze | niets | V-LOP-07 |
 | B-LOP-08 | Aerobe ontkoppeling en efficiency bij lopen. | meter per minuut per hartslag; ontkoppeling tussen eerste en tweede helft; trend op weglopen van minstens 20 min onder 90% loop-LTHR (zonder LTHR 83% HRmax) en hoogstens 15 m klim per km | canon: "Hardloopbelasting: rTSS, NGP en decoupling" | niets | V-LOP-08 |
 | B-VOE-01 | Macrodoelen per dag. | eiwit 2,0 g per kg, vet 25 procent van de energie, koolhydraten de rest | canon: "Macrodoelen bij concurrent training" | niets | V-VOE-01, V-VOE-02 |
-| B-VOE-02 | Energiedoel. | door de atleet zelf ingesteld; de engine berekent geen energiebehoefte en geen energiebeschikbaarheid | geen | niets | V-VOE-03 |
+| B-VOE-02 | Energiedoel. | kcal-doel door de atleet zelf ingesteld; op trainingsdagen komt voorlopig de helft van het geschatte sessieverbruik erbovenop, als koolhydraten (overbrugging tot F3b); geen schatting van energiebeschikbaarheid | eigen_keuze | niets | V-VOE-03 |
 | B-VOE-03 | Trainen bij een energietekort. | modus fatloss bij meer dan 1 kg boven het streefgewicht: volume maal 0,85, opbouw maal 0,8, geen harde sessies, verdeling +8 laag | eigen_keuze | doeltype | V-VOE-04 |
 | B-VOE-04 | Voeding in de readiness. | eiwit vanaf 2,0 g per kg 5 punten en vanaf 1,6 3 punten; energie vanaf 1800 kcal 5 en vanaf 1500 3 punten, als absolute grenzen; neutraal bij minder dan 3 gelogde dagen | canon: "Readiness Score" | niets | V-VOE-05 |
+| B-VOE-05 | Fueling rond een geplande sessie. | verbruik uit kJ (fiets) of kg maal km (lopen); klasse licht, matig, kwaliteit, lang; voor 1 g per kg per uur op het moment 1 tot 4 uur ervoor, tijdens de glijdende schaal tot 90 g per uur, na 0,3 g per kg eiwit (kracht 0,4), snel bijvullen alleen bij een kwaliteitssessie binnen 8 uur, caseine voor het slapen op kracht- en kwaliteitsdagen | literatuur_in_code: "Fueling rond sessies" | discipline | V-VOE-02, V-VOE-06, V-VOE-08, V-VOE-09 |
 | B-HER-01 | Opbouw van de readiness-score. | TSB 28, ACWR 16, monotony 12, belastingshelling 8, voeding 8, krachtherstel 8, slaap 20 punten; grenzen 80, 65, 50 en 35 | canon: "Readiness Score" | niets | V-HER-01 |
 | B-HER-02 | Optimaal TSB-venster. | -10 tot +5; vanaf 20 ritten met vermogen het venster rond de beste ritten | eigen_keuze: "Readiness Score" | niets | V-HER-02 |
 | B-HER-03 | Slaapbehoefte, slaapschuld en nachtscore. | behoefte 8 uur of het gemiddelde van de drie langste nachten; schuld over 14 nachten; score 60 procent duur en 40 procent kwaliteit | eigen_keuze: "Readiness Score" | niets | V-HER-03 |

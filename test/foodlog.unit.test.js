@@ -16,9 +16,10 @@ function entry(over) {
 }
 
 describe('foodLog: maaltijdmomenten', () => {
-  test('vijf momenten, met Voor het slapen als laatste', () => {
-    assert.deepEqual(foodLog.MEAL_KEYS, ['breakfast', 'snack', 'lunch', 'dinner', 'bedtime']);
+  test('vijf vaste momenten plus Tijdens training (canon:VOE-12)', () => {
+    assert.deepEqual(foodLog.MEAL_KEYS, ['breakfast', 'snack', 'lunch', 'dinner', 'bedtime', 'during']);
     assert.equal(foodLog.MEAL_MOMENTS[4].label, 'Voor het slapen');
+    assert.equal(foodLog.MEAL_MOMENTS[5].label, 'Tijdens training');
   });
 });
 

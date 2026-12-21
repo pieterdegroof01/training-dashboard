@@ -1560,11 +1560,12 @@
       "id": "B-VOE-02",
       "domein": "VOE",
       "beslissing": "Energiedoel.",
-      "waarde_nu": "door de atleet zelf ingesteld; de engine berekent geen energiebehoefte en geen energiebeschikbaarheid",
+      "waarde_nu": "kcal-doel door de atleet zelf ingesteld; op trainingsdagen komt voorlopig de helft van het geschatte sessieverbruik erbovenop, als koolhydraten (overbrugging tot F3b); geen schatting van energiebeschikbaarheid",
       "engine": [
-        "engine.macroTargets"
+        "engine.macroTargets",
+        "engine.dayFueling"
       ],
-      "onderbouwing": "geen",
+      "onderbouwing": "eigen_keuze",
       "canon_sectie": null,
       "varieert_nu_op": [],
       "vragen": [
@@ -1604,6 +1605,29 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-VOE-05"
+      ]
+    },
+    {
+      "id": "B-VOE-05",
+      "domein": "VOE",
+      "beslissing": "Fueling rond een geplande sessie.",
+      "waarde_nu": "verbruik uit kJ (fiets) of kg maal km (lopen); klasse licht, matig, kwaliteit, lang; voor 1 g per kg per uur op het moment 1 tot 4 uur ervoor, tijdens de glijdende schaal tot 90 g per uur, na 0,3 g per kg eiwit (kracht 0,4), snel bijvullen alleen bij een kwaliteitssessie binnen 8 uur, caseine voor het slapen op kracht- en kwaliteitsdagen",
+      "engine": [
+        "engine.sessionEnergyKcal",
+        "engine.fuelClass",
+        "engine.sessionFueling",
+        "engine.dayFueling"
+      ],
+      "onderbouwing": "literatuur_in_code",
+      "canon_sectie": "Fueling rond sessies",
+      "varieert_nu_op": [
+        "discipline"
+      ],
+      "vragen": [
+        "V-VOE-02",
+        "V-VOE-06",
+        "V-VOE-08",
+        "V-VOE-09"
       ]
     },
     {

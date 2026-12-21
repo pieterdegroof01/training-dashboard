@@ -1,0 +1,568 @@
+{
+  "domein": "VOE",
+  "regels": [
+    {
+      "id": "VOE-01",
+      "status": "actief",
+      "regel": "Het koolhydraatdoel van een dag volgt de geplande belasting: licht 3 tot 5 g per kg, matig (ongeveer een uur training) 5 tot 7 g per kg, zwaar (een tot drie uur matig tot intensief) 6 tot 10 g per kg.",
+      "parameters": {
+        "dayCarbGPerKg": {
+          "waarde": {
+            "licht": [
+              3,
+              5
+            ],
+            "matig": [
+              5,
+              7
+            ],
+            "zwaar": [
+              6,
+              10
+            ]
+          },
+          "eenheid": "g koolhydraat per kg lichaamsgewicht per dag, [onder, boven] per dagklasse",
+          "constante": "FUEL_DAY_CARB_G_PER_KG"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Position stand voor sporters in het algemeen; banden zijn gebaseerd op duursport, niet specifiek op concurrent training."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "thomas2016",
+        "burke2011",
+        "impey2018"
+      ],
+      "engine": [
+        "engine.dayFueling",
+        "engine.FUEL_DAY_CARB_G_PER_KG"
+      ],
+      "tests": [
+        "test/fueling.unit.test.js"
+      ],
+      "toelichting": "Fuel for the work required: koolhydraten volgen de sessie die op de dag staat, niet een vast gemiddelde. Voor een time-crunched atleet zijn kwaliteitssessies schaars en moeten ze gevoed zijn; het tekort voor een gewichtsdoel valt het makkelijkst op rust- en lichte dagen. De band is informatief: het kcal-doel (VOE-04) bepaalt het getal, de band laat zien of dat getal past.",
+      "herbeoordeling": "Een herziening van het ACSM/AND/DC-standpunt of een meta-analyse naar dagelijkse koolhydraatperiodisering bij amateurs.",
+      "laatste_beoordeling": "2026-12-21"
+    },
+    {
+      "id": "VOE-02",
+      "status": "actief",
+      "regel": "De dagklasse volgt uit de geplande minuten fietsen en lopen op die dag: minder dan 45 minuten is licht, 45 tot 90 minuten matig, vanaf 90 minuten zwaar; kracht alleen telt als licht.",
+      "parameters": {
+        "dayModerateMin": {
+          "waarde": 45,
+          "eenheid": "minuten duurtraining per dag",
+          "band": [
+            30,
+            60
+          ],
+          "constante": "FUEL_DAY_MODERATE_MIN"
+        },
+        "dayHeavyMin": {
+          "waarde": 90,
+          "eenheid": "minuten duurtraining per dag",
+          "band": [
+            60,
+            120
+          ],
+          "constante": "FUEL_DAY_HEAVY_MIN"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "engine": [
+        "engine.dayFueling"
+      ],
+      "tests": [
+        "test/fueling.unit.test.js"
+      ],
+      "toelichting": "Thomas et al. (2016) noemen ongeveer een uur per dag voor matig en een tot drie uur voor zwaar zonder harde grenzen; de grenzen van 45 en 90 minuten zijn een productkeuze die de banden van VOE-01 op een geplande dag legt.",
+      "laatste_beoordeling": "2026-12-21"
+    },
+    {
+      "id": "VOE-03",
+      "status": "actief",
+      "regel": "Het energieverbruik van een geplande sessie: fietsen 1 kcal per kJ mechanische arbeid (vermogen uit IF = wortel(TSS / (uren x 100)) maal FTP), lopen 1 kcal per kg per km (afstand uit IF maal drempelsnelheid maal duur); zonder FTP of drempeltempo geen schatting, kracht krijgt geen schatting.",
+      "parameters": {
+        "cyclingKcalPerKj": {
+          "waarde": 1.0,
+          "eenheid": "kcal verbruik per kJ mechanische arbeid",
+          "band": [
+            0.9,
+            1.2
+          ],
+          "constante": "CYCLING_KCAL_PER_KJ"
+        },
+        "runKcalPerKgKm": {
+          "waarde": 1.0,
+          "eenheid": "kcal per kg lichaamsgewicht per km",
+          "band": [
+            0.9,
+            1.1
+          ],
+          "constante": "RUN_KCAL_PER_KG_KM"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "ettema2009",
+        "margaria1963"
+      ],
+      "engine": [
+        "engine.sessionEnergyKcal"
+      ],
+      "tests": [
+        "test/fueling.unit.test.js"
+      ],
+      "toelichting": "Bij een bruto rendement van 20 tot 25 procent (Ettema en Loras 2009) is 1 kJ arbeid 4 tot 5 kJ verbruik, ongeveer 1 kcal: de gangbare vuistregel. De energiekost van hardlopen is vrijwel onafhankelijk van de snelheid, ongeveer 1 kcal per kg per km (Margaria 1963). Een schatting van krachttraining zou te onzeker zijn en verandert het advies niet.",
+      "herbeoordeling": "Gemeten bruto rendement van de atleet, of de keuze om bij een uitgevoerde rit de Strava-kilojoules te gebruiken (F4).",
+      "laatste_beoordeling": "2026-12-21"
+    },
+    {
+      "id": "VOE-04",
+      "status": "actief",
+      "regel": "Overbrugging tot het dagdoel uit de trend komt: op een trainingsdag komt de helft van het geschatte sessieverbruik bovenop het zelf ingestelde kcal-doel, volledig als koolhydraten; eiwit en vet blijven gelijk.",
+      "parameters": {
+        "trainingDayExtraKcalFraction": {
+          "waarde": 0.5,
+          "eenheid": "fractie van het geschatte sessieverbruik",
+          "band": [
+            0,
+            1
+          ],
+          "constante": "TRAINING_DAY_EXTRA_KCAL_FRACTION"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "engine": [
+        "engine.dayFueling"
+      ],
+      "tests": [
+        "test/fueling.unit.test.js"
+      ],
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Je kcal-doel op trainingsdagen is voorlopig je eigen doel plus de helft van het geschatte sessieverbruik. Zodra er drie weken gelogd en gewogen is, rekent PeakForm het doel uit je trend."
+      },
+      "toelichting": "Besluit Pieter 21 december 2026 (voorstel fueling rond sessies, vraag 1). Met 50% groeit het tekort op trainingsdagen met de helft van het sessieverbruik; dat is bewust een voorzichtige overbrugging, omdat het zelf ingestelde doel onbekend veel activiteit al bevat. De definitieve regel (F3b) leidt een rustdagbasis af uit inname en trendgewicht en telt dan 100% van het geplande sessieverbruik op.",
+      "herbeoordeling": "Bouw van F3b (dagdoel uit de trend).",
+      "laatste_beoordeling": "2026-12-21"
+    },
+    {
+      "id": "VOE-05",
+      "status": "actief",
+      "regel": "Fuelingklasse van een duursessie: lang vanaf 150 minuten, licht als de zwaarste werkzone Z2 of lager is en de sessie korter dan 90 minuten duurt, kwaliteit als de zwaarste werkzone sweetspot of hoger is, anders matig.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "lightMaxMin": {
+          "waarde": 90,
+          "eenheid": "minuten",
+          "band": [
+            60,
+            120
+          ],
+          "constante": "FUEL_LIGHT_MAX_MIN"
+        },
+        "longMinMin": {
+          "waarde": 150,
+          "eenheid": "minuten",
+          "band": [
+            120,
+            180
+          ],
+          "constante": "FUEL_LONG_MIN"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "engine": [
+        "engine.sessionFueling"
+      ],
+      "tests": [
+        "test/fueling.unit.test.js"
+      ],
+      "toelichting": "Indeling volgt de duurgrenzen van de glijdende schaal (VOE-07) en het onderscheid licht tegen kwaliteit uit fuel for the work required (Impey 2018).",
+      "laatste_beoordeling": "2026-12-21"
+    },
+    {
+      "id": "VOE-06",
+      "status": "actief",
+      "regel": "Voor een duursessie vanaf 60 minuten die niet licht is: 1 g koolhydraat per kg per uur tussen de laatste maaltijd en de start, op het laatste maaltijdmoment 1 tot 4 uur voor de start; valt daar geen moment in, dan een snack van 0,75 g per kg in het uur ervoor.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "preMinDurationMin": {
+          "waarde": 60,
+          "eenheid": "minuten sessieduur",
+          "band": [
+            45,
+            90
+          ],
+          "constante": "FUEL_PRE_MIN_DURATION"
+        },
+        "preWindowH": {
+          "waarde": {
+            "min": 1,
+            "max": 4
+          },
+          "eenheid": "uren voor de start",
+          "constante": "FUEL_PRE_WINDOW_H"
+        },
+        "preGPerKgPerH": {
+          "waarde": 1.0,
+          "eenheid": "g koolhydraat per kg per uur voor de start",
+          "band": [
+            0.75,
+            1.0
+          ],
+          "constante": "FUEL_PRE_G_PER_KG_PER_H"
+        },
+        "preSnackGPerKg": {
+          "waarde": 0.75,
+          "eenheid": "g koolhydraat per kg",
+          "band": [
+            0.5,
+            1.0
+          ],
+          "constante": "FUEL_PRE_SNACK_G_PER_KG"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Bewijs komt uit duursport met sessies boven een uur; niet specifiek voor avondsessies na een werkdag."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "thomas2016",
+        "burke2011"
+      ],
+      "engine": [
+        "engine.sessionFueling"
+      ],
+      "tests": [
+        "test/fueling.unit.test.js"
+      ],
+      "toelichting": "Thomas et al. (2016) noemen 1 tot 4 g per kg 1 tot 4 uur vooraf voor sessies langer dan ongeveer 60 minuten; 1 g per kg per uur ervoor is de gangbare invulling van die band. De snack van 0,5 tot 1 g per kg is een productkeuze binnen dezelfde band.",
+      "laatste_beoordeling": "2026-12-21"
+    },
+    {
+      "id": "VOE-07",
+      "status": "actief",
+      "regel": "Koolhydraten tijdens een duursessie volgen een glijdende schaal: korter dan 45 minuten niets, 45 tot 75 minuten alleen bij kwaliteit kleine hoeveelheden of mondspoelen, 75 tot 150 minuten 30 tot 60 g per uur, langer 60 tot 90 g per uur (glucose plus fructose); de hoeveelheid telt vanaf de eerste 30 minuten; doel per uur het midden van de band, bij kwaliteit en racesimulatie de bovenkant.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "duringBands": {
+          "waarde": [
+            {
+              "maxMin": 45,
+              "gPerH": [
+                0,
+                0
+              ]
+            },
+            {
+              "maxMin": 75,
+              "gPerH": [
+                0,
+                30
+              ],
+              "alleenKwaliteit": true
+            },
+            {
+              "maxMin": 150,
+              "gPerH": [
+                30,
+                60
+              ]
+            },
+            {
+              "maxMin": null,
+              "gPerH": [
+                60,
+                90
+              ]
+            }
+          ],
+          "eenheid": "g koolhydraat per uur naar sessieduur; maxMin = bovengrens in minuten, null = open",
+          "constante": "FUEL_DURING_BANDS"
+        },
+        "duringStartMin": {
+          "waarde": 30,
+          "eenheid": "minuten na de start",
+          "band": [
+            15,
+            45
+          ],
+          "constante": "FUEL_DURING_START_MIN"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "hoog",
+        "toelichting": "Duursporters op de fiets en lopend, de disciplines waar de regel voor geldt."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "jeukendrup2014",
+        "thomas2016",
+        "podlogar2022"
+      ],
+      "engine": [
+        "engine.sessionFueling",
+        "engine.FUEL_DURING_BANDS"
+      ],
+      "tests": [
+        "test/fueling.unit.test.js"
+      ],
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Meer dan 90 g per uur vraagt gerichte darmtraining en zit niet in het standaardadvies."
+      },
+      "toelichting": "Jeukendrup (2014), overgenomen in Thomas et al. (2016) en bijgewerkt door Podlogar en Wallis (2022). Inname boven 90 g per uur (tot 120 g bij getrainde darmen) blijft buiten de standaard. Doel binnen de band is een productkeuze.",
+      "laatste_beoordeling": "2026-12-21"
+    },
+    {
+      "id": "VOE-08",
+      "status": "actief",
+      "regel": "Vocht tijdens een duursessie vanaf 45 minuten: 400 tot 800 ml per uur; zonder zweettest geen natriumadvies.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "fluidMlPerH": {
+          "waarde": [
+            400,
+            800
+          ],
+          "eenheid": "ml per uur",
+          "constante": "FUEL_FLUID_ML_PER_H"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Algemene band; zweetverlies verschilt sterk per persoon en omgeving."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "sawka2007"
+      ],
+      "engine": [
+        "engine.sessionFueling"
+      ],
+      "tests": [
+        "test/fueling.unit.test.js"
+      ],
+      "toelichting": "ACSM-standpunt vocht (Sawka 2007): 0,4 tot 0,8 l per uur als vertrekpunt, individueel bij te stellen op gewichtsverlies. Omgeving (hitte) is een modifier die nog niet is uitgewerkt.",
+      "laatste_beoordeling": "2026-12-21"
+    },
+    {
+      "id": "VOE-09",
+      "status": "actief",
+      "regel": "Na een sessie 0,3 g eiwit per kg op het eerste maaltijdmoment binnen 2 uur na het einde, na kracht 0,4 g per kg; valt daar geen moment in, dan een eiwitrijke snack direct na de sessie.",
+      "parameters": {
+        "postProteinGPerKg": {
+          "waarde": 0.3,
+          "eenheid": "g eiwit per kg",
+          "band": [
+            0.25,
+            0.4
+          ],
+          "constante": "FUEL_POST_PROTEIN_G_PER_KG"
+        },
+        "postProteinStrengthGPerKg": {
+          "waarde": 0.4,
+          "eenheid": "g eiwit per kg",
+          "band": [
+            0.3,
+            0.5
+          ],
+          "constante": "FUEL_POST_PROTEIN_STRENGTH_G_PER_KG"
+        },
+        "postMomentMaxH": {
+          "waarde": 2,
+          "eenheid": "uren na het einde van de sessie",
+          "band": [
+            1,
+            3
+          ],
+          "constante": "FUEL_POST_MOMENT_MAX_H"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Eiwitdosisstudies zijn gedaan na krachttraining bij jonge mannen; voor duursessies is de dosis afgeleid."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "moore2009",
+        "witard2014",
+        "macnaughton2016"
+      ],
+      "engine": [
+        "engine.sessionFueling"
+      ],
+      "tests": [
+        "test/fueling.unit.test.js"
+      ],
+      "toelichting": "Ongeveer 0,3 g per kg (20 tot 40 g) maximaliseert de spiereiwitsynthese per maaltijd (Moore 2009; Witard 2014); na een full-body krachtsessie gaf 40 g meer synthese dan 20 g (Macnaughton 2016).",
+      "laatste_beoordeling": "2026-12-21"
+    },
+    {
+      "id": "VOE-10",
+      "status": "actief",
+      "regel": "Snel koolhydraten bijvullen (1,0 g per kg per uur, de eerste 4 uur) alleen als de volgende kwaliteits- of lange sessie binnen 8 uur na het einde begint; anders vullen gewone maaltijden de glycogeen binnen 24 uur aan.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "refuelWindowH": {
+          "waarde": 8,
+          "eenheid": "uren tot de volgende kwaliteitssessie",
+          "band": [
+            6,
+            12
+          ],
+          "constante": "FUEL_REFUEL_WINDOW_H"
+        },
+        "refuelGPerKgPerH": {
+          "waarde": 1.0,
+          "eenheid": "g koolhydraat per kg per uur",
+          "band": [
+            1.0,
+            1.2
+          ],
+          "constante": "FUEL_REFUEL_G_PER_KG_PER_H"
+        },
+        "refuelHours": {
+          "waarde": 4,
+          "eenheid": "uren",
+          "band": [
+            2,
+            4
+          ],
+          "constante": "FUEL_REFUEL_HOURS"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Twee sessies op een dag komen bij de atleet zelden voor; het bewijs komt uit duursport."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "thomas2016",
+        "burke2011"
+      ],
+      "engine": [
+        "engine.sessionFueling"
+      ],
+      "tests": [
+        "test/fueling.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-21"
+    },
+    {
+      "id": "VOE-11",
+      "status": "actief",
+      "regel": "Op een dag met kracht of een kwaliteits- of lange duursessie: 40 g caseine op het moment voor het slapen.",
+      "parameters": {
+        "bedtimeCaseinG": {
+          "waarde": 40,
+          "eenheid": "g caseine",
+          "band": [
+            30,
+            40
+          ],
+          "constante": "FUEL_BEDTIME_CASEIN_G"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Studies na avondkrachttraining bij jonge mannen; bij duurtraining minder onderzocht."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "res2012",
+        "snijders2015",
+        "trommelen2016"
+      ],
+      "engine": [
+        "engine.dayFueling"
+      ],
+      "tests": [
+        "test/fueling.unit.test.js"
+      ],
+      "toelichting": "40 g caseine voor het slapen verhoogde de nachtelijke spiereiwitsynthese na avondtraining (Res 2012); over 12 weken gaf het meer winst in spiermassa en kracht (Snijders 2015, 27,5 g plus koolhydraat); Trommelen en Van Loon (2016) vatten samen.",
+      "laatste_beoordeling": "2026-12-21"
+    },
+    {
+      "id": "VOE-12",
+      "status": "actief",
+      "regel": "Het maaltijdmoment tijdens training staat open op een dag met een duursessie vanaf 75 minuten, of zodra er iets op is gelogd; wat erop gegeten is telt mee in het dagtotaal.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "duringMomentMinMin": {
+          "waarde": 75,
+          "eenheid": "minuten sessieduur",
+          "band": [
+            60,
+            90
+          ],
+          "constante": "FUEL_DURING_MOMENT_MIN"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "engine": [
+        "engine.dayFueling"
+      ],
+      "tests": [
+        "test/fueling.unit.test.js"
+      ],
+      "toelichting": "Besluit Pieter 21 december 2026 (vraag 2). Vanaf 75 minuten adviseert VOE-07 30 g per uur of meer; zonder dit moment mist het dagtotaal juist op lange dagen 100 g of meer.",
+      "laatste_beoordeling": "2026-12-21"
+    }
+  ]
+}

@@ -5,13 +5,17 @@
 // product maal hoeveelheid (engine.foodEntryNutrients); er is geen veld om kcal
 // of macro's van een regel zelf te zetten.
 
-// Zelfde sleutels als settings.mealTimes / getMealTimings in server.js.
+// Zelfde sleutels als settings.mealTimes / getMealTimings in server.js, plus
+// 'during' (tijdens training, canon VOE-12): dat moment heeft geen vaste tijd,
+// de tijd is de start van de sessie, en /api/food-log toont het alleen op een
+// dag met een duursessie vanaf 75 minuten of als er al iets op staat.
 const MEAL_MOMENTS = [
   { key: 'breakfast', label: 'Ontbijt' },
   { key: 'snack',     label: 'Tussendoor' },
   { key: 'lunch',     label: 'Lunch' },
   { key: 'dinner',    label: 'Diner' },
   { key: 'bedtime',   label: 'Voor het slapen' },
+  { key: 'during',    label: 'Tijdens training' },
 ];
 const MEAL_KEYS = MEAL_MOMENTS.map(m => m.key);
 const STATUSES = ['gegeten', 'gepland'];

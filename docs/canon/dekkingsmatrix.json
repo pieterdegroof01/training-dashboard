@@ -2609,11 +2609,14 @@
         "urenbudget",
         "doeltype"
       ],
-      "regels": [],
+      "regels": [
+        "VOE-01",
+        "VOE-02"
+      ],
       "leeg": [
         {
           "soort": "canon",
-          "gedrag": "Vet 25 procent van de energie, koolhydraten de rest; geen verschil tussen een rustdag en een lange dag.",
+          "gedrag": "Vet 25 procent van de energie en eiwit vast; koolhydraten zijn de rest van het kcal-doel. De band per dagklasse (VOE-01) staat ernaast, maar stuurt het getal nog niet (F3).",
           "canon_sectie": "Macrodoelen bij concurrent training",
           "engine": [
             "engine.macroTargets"
@@ -2634,11 +2637,14 @@
       "onderscheid": [
         "urenbudget"
       ],
-      "regels": [],
+      "regels": [
+        "VOE-03",
+        "VOE-04"
+      ],
       "leeg": [
         {
           "soort": "geen",
-          "gedrag": "De atleet stelt het energiedoel zelf in; de engine berekent geen behoefte en geen energiebeschikbaarheid.",
+          "gedrag": "De rustdagbasis komt nog uit het zelf ingestelde doel; het dagdoel uit inname en trendgewicht volgt in F3b. Geen schatting van energiebeschikbaarheid.",
           "engine": [
             "engine.macroTargets"
           ]
@@ -2718,13 +2724,13 @@
         "doeltype",
         "urenbudget"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "geen",
-          "gedrag": "De engine geeft geen fueling per sessie; alleen de racesimulatie noemt het oefenen van fueling als tekst."
-        }
-      ]
+      "regels": [
+        "VOE-05",
+        "VOE-07",
+        "VOE-08",
+        "VOE-12"
+      ],
+      "leeg": []
     },
     {
       "id": "V-VOE-07",
@@ -2761,6 +2767,44 @@
           "gedrag": "Geen regel."
         }
       ]
+    },
+    {
+      "id": "V-VOE-08",
+      "domein": "VOE",
+      "vraag": "Wat eet je voor en na een sessie?",
+      "pico": {
+        "p": "Hybride atleten rond een geplande duur- of krachtsessie",
+        "i": "Koolhydraten 1 tot 4 uur vooraf naar duur en klasse, eiwit kort na de sessie, snel bijvullen alleen bij een volgende kwaliteitssessie",
+        "c": "Gewone maaltijden zonder afstemming op de sessie",
+        "o": "Trainingskwaliteit, spiereiwitsynthese, glycogeenherstel"
+      },
+      "onderscheid": [
+        "discipline"
+      ],
+      "regels": [
+        "VOE-06",
+        "VOE-09",
+        "VOE-10"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-VOE-09",
+      "domein": "VOE",
+      "vraag": "Helpt eiwit voor het slapen?",
+      "pico": {
+        "p": "Hybride atleten op kracht- en zware duurdagen",
+        "i": "30 tot 40 g caseine voor het slapen",
+        "c": "Geen eiwit voor het slapen",
+        "o": "Nachtelijke spiereiwitsynthese, winst in spiermassa en kracht"
+      },
+      "onderscheid": [
+        "discipline"
+      ],
+      "regels": [
+        "VOE-11"
+      ],
+      "leeg": []
     },
     {
       "id": "V-HER-01",

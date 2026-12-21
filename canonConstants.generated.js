@@ -9,6 +9,7 @@
 
 const CONSTANTEN = {
   "BUILD_MAX_WEEKS_TO_EVENT": 8,
+  "CYCLING_KCAL_PER_KJ": 1,
   "DEFAULT_BUDGET_MARGIN": 1.1,
   "DEFAULT_BUDGET_WEEKS": 8,
   "DIST_BASE": {
@@ -48,6 +49,75 @@ const CONSTANTEN = {
   "FIXED_ROLE_MIN_DURATION_FRAC": 0.5,
   "FIXED_ROLE_MIN_RIDES": 2,
   "FIXED_ROLE_WINDOW_DAYS": 42,
+  "FUEL_BEDTIME_CASEIN_G": 40,
+  "FUEL_DAY_CARB_G_PER_KG": {
+    "licht": [
+      3,
+      5
+    ],
+    "matig": [
+      5,
+      7
+    ],
+    "zwaar": [
+      6,
+      10
+    ]
+  },
+  "FUEL_DAY_HEAVY_MIN": 90,
+  "FUEL_DAY_MODERATE_MIN": 45,
+  "FUEL_DURING_BANDS": [
+    {
+      "maxMin": 45,
+      "gPerH": [
+        0,
+        0
+      ]
+    },
+    {
+      "maxMin": 75,
+      "gPerH": [
+        0,
+        30
+      ],
+      "alleenKwaliteit": true
+    },
+    {
+      "maxMin": 150,
+      "gPerH": [
+        30,
+        60
+      ]
+    },
+    {
+      "maxMin": null,
+      "gPerH": [
+        60,
+        90
+      ]
+    }
+  ],
+  "FUEL_DURING_MOMENT_MIN": 75,
+  "FUEL_DURING_START_MIN": 30,
+  "FUEL_FLUID_ML_PER_H": [
+    400,
+    800
+  ],
+  "FUEL_LIGHT_MAX_MIN": 90,
+  "FUEL_LONG_MIN": 150,
+  "FUEL_POST_MOMENT_MAX_H": 2,
+  "FUEL_POST_PROTEIN_G_PER_KG": 0.3,
+  "FUEL_POST_PROTEIN_STRENGTH_G_PER_KG": 0.4,
+  "FUEL_PRE_G_PER_KG_PER_H": 1,
+  "FUEL_PRE_MIN_DURATION": 60,
+  "FUEL_PRE_SNACK_G_PER_KG": 0.75,
+  "FUEL_PRE_WINDOW_H": {
+    "min": 1,
+    "max": 4
+  },
+  "FUEL_REFUEL_G_PER_KG_PER_H": 1,
+  "FUEL_REFUEL_HOURS": 4,
+  "FUEL_REFUEL_WINDOW_H": 8,
   "GOAL_DIST_SHIFT": {
     "event": {
       "low": 0,
@@ -187,8 +257,10 @@ const CONSTANTEN = {
   "RECOVERY_LOAD_FACTOR": 0.6,
   "ROLLING_BLOCK_WEEKS": 12,
   "RPE_HIGH_MARGIN": 1,
+  "RUN_KCAL_PER_KG_KM": 1,
   "TIME_BUDGET_HIGH_MIN_HOURS": 12,
   "TIME_BUDGET_MODERATE_MIN_HOURS": 6,
+  "TRAINING_DAY_EXTRA_KCAL_FRACTION": 0.5,
   "WEEK_TARGET_FLOOR_TSS": 50
 };
 
@@ -1069,6 +1141,362 @@ const CANON_REGELS = {
       ]
     },
     "type": "afleiding"
+  },
+  "VOE-01": {
+    "parameters": {
+      "dayCarbGPerKg": {
+        "constante": "FUEL_DAY_CARB_G_PER_KG",
+        "eenheid": "g koolhydraat per kg lichaamsgewicht per dag, [onder, boven] per dagklasse",
+        "waarde": {
+          "licht": [
+            3,
+            5
+          ],
+          "matig": [
+            5,
+            7
+          ],
+          "zwaar": [
+            6,
+            10
+          ]
+        }
+      }
+    },
+    "sterkte": "standaard",
+    "type": "bewijs"
+  },
+  "VOE-02": {
+    "parameters": {
+      "dayHeavyMin": {
+        "band": [
+          60,
+          120
+        ],
+        "constante": "FUEL_DAY_HEAVY_MIN",
+        "eenheid": "minuten duurtraining per dag",
+        "waarde": 90
+      },
+      "dayModerateMin": {
+        "band": [
+          30,
+          60
+        ],
+        "constante": "FUEL_DAY_MODERATE_MIN",
+        "eenheid": "minuten duurtraining per dag",
+        "waarde": 45
+      }
+    },
+    "sterkte": "standaard",
+    "type": "keuze"
+  },
+  "VOE-03": {
+    "parameters": {
+      "cyclingKcalPerKj": {
+        "band": [
+          0.9,
+          1.2
+        ],
+        "constante": "CYCLING_KCAL_PER_KJ",
+        "eenheid": "kcal verbruik per kJ mechanische arbeid",
+        "waarde": 1
+      },
+      "runKcalPerKgKm": {
+        "band": [
+          0.9,
+          1.1
+        ],
+        "constante": "RUN_KCAL_PER_KG_KM",
+        "eenheid": "kcal per kg lichaamsgewicht per km",
+        "waarde": 1
+      }
+    },
+    "sterkte": "standaard",
+    "type": "afleiding"
+  },
+  "VOE-04": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Je kcal-doel op trainingsdagen is voorlopig je eigen doel plus de helft van het geschatte sessieverbruik. Zodra er drie weken gelogd en gewogen is, rekent PeakForm het doel uit je trend."
+    },
+    "parameters": {
+      "trainingDayExtraKcalFraction": {
+        "band": [
+          0,
+          1
+        ],
+        "constante": "TRAINING_DAY_EXTRA_KCAL_FRACTION",
+        "eenheid": "fractie van het geschatte sessieverbruik",
+        "waarde": 0.5
+      }
+    },
+    "sterkte": "standaard",
+    "type": "keuze"
+  },
+  "VOE-05": {
+    "parameters": {
+      "lightMaxMin": {
+        "band": [
+          60,
+          120
+        ],
+        "constante": "FUEL_LIGHT_MAX_MIN",
+        "eenheid": "minuten",
+        "waarde": 90
+      },
+      "longMinMin": {
+        "band": [
+          120,
+          180
+        ],
+        "constante": "FUEL_LONG_MIN",
+        "eenheid": "minuten",
+        "waarde": 150
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "VOE-06": {
+    "parameters": {
+      "preGPerKgPerH": {
+        "band": [
+          0.75,
+          1
+        ],
+        "constante": "FUEL_PRE_G_PER_KG_PER_H",
+        "eenheid": "g koolhydraat per kg per uur voor de start",
+        "waarde": 1
+      },
+      "preMinDurationMin": {
+        "band": [
+          45,
+          90
+        ],
+        "constante": "FUEL_PRE_MIN_DURATION",
+        "eenheid": "minuten sessieduur",
+        "waarde": 60
+      },
+      "preSnackGPerKg": {
+        "band": [
+          0.5,
+          1
+        ],
+        "constante": "FUEL_PRE_SNACK_G_PER_KG",
+        "eenheid": "g koolhydraat per kg",
+        "waarde": 0.75
+      },
+      "preWindowH": {
+        "constante": "FUEL_PRE_WINDOW_H",
+        "eenheid": "uren voor de start",
+        "waarde": {
+          "min": 1,
+          "max": 4
+        }
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "VOE-07": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Meer dan 90 g per uur vraagt gerichte darmtraining en zit niet in het standaardadvies."
+    },
+    "parameters": {
+      "duringBands": {
+        "constante": "FUEL_DURING_BANDS",
+        "eenheid": "g koolhydraat per uur naar sessieduur; maxMin = bovengrens in minuten, null = open",
+        "waarde": [
+          {
+            "maxMin": 45,
+            "gPerH": [
+              0,
+              0
+            ]
+          },
+          {
+            "maxMin": 75,
+            "gPerH": [
+              0,
+              30
+            ],
+            "alleenKwaliteit": true
+          },
+          {
+            "maxMin": 150,
+            "gPerH": [
+              30,
+              60
+            ]
+          },
+          {
+            "maxMin": null,
+            "gPerH": [
+              60,
+              90
+            ]
+          }
+        ]
+      },
+      "duringStartMin": {
+        "band": [
+          15,
+          45
+        ],
+        "constante": "FUEL_DURING_START_MIN",
+        "eenheid": "minuten na de start",
+        "waarde": 30
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "VOE-08": {
+    "parameters": {
+      "fluidMlPerH": {
+        "constante": "FUEL_FLUID_ML_PER_H",
+        "eenheid": "ml per uur",
+        "waarde": [
+          400,
+          800
+        ]
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "VOE-09": {
+    "parameters": {
+      "postMomentMaxH": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "FUEL_POST_MOMENT_MAX_H",
+        "eenheid": "uren na het einde van de sessie",
+        "waarde": 2
+      },
+      "postProteinGPerKg": {
+        "band": [
+          0.25,
+          0.4
+        ],
+        "constante": "FUEL_POST_PROTEIN_G_PER_KG",
+        "eenheid": "g eiwit per kg",
+        "waarde": 0.3
+      },
+      "postProteinStrengthGPerKg": {
+        "band": [
+          0.3,
+          0.5
+        ],
+        "constante": "FUEL_POST_PROTEIN_STRENGTH_G_PER_KG",
+        "eenheid": "g eiwit per kg",
+        "waarde": 0.4
+      }
+    },
+    "sterkte": "standaard",
+    "type": "bewijs"
+  },
+  "VOE-10": {
+    "parameters": {
+      "refuelGPerKgPerH": {
+        "band": [
+          1,
+          1.2
+        ],
+        "constante": "FUEL_REFUEL_G_PER_KG_PER_H",
+        "eenheid": "g koolhydraat per kg per uur",
+        "waarde": 1
+      },
+      "refuelHours": {
+        "band": [
+          2,
+          4
+        ],
+        "constante": "FUEL_REFUEL_HOURS",
+        "eenheid": "uren",
+        "waarde": 4
+      },
+      "refuelWindowH": {
+        "band": [
+          6,
+          12
+        ],
+        "constante": "FUEL_REFUEL_WINDOW_H",
+        "eenheid": "uren tot de volgende kwaliteitssessie",
+        "waarde": 8
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "VOE-11": {
+    "parameters": {
+      "bedtimeCaseinG": {
+        "band": [
+          30,
+          40
+        ],
+        "constante": "FUEL_BEDTIME_CASEIN_G",
+        "eenheid": "g caseine",
+        "waarde": 40
+      }
+    },
+    "sterkte": "standaard",
+    "type": "bewijs"
+  },
+  "VOE-12": {
+    "parameters": {
+      "duringMomentMinMin": {
+        "band": [
+          60,
+          90
+        ],
+        "constante": "FUEL_DURING_MOMENT_MIN",
+        "eenheid": "minuten sessieduur",
+        "waarde": 75
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "keuze"
   }
 };
 

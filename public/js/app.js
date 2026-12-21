@@ -2637,7 +2637,10 @@ function calibrationInfoHtml(r) {
 // GET /api/nutrition/overview (engine). Diner plant en logt Pieter in het
 // kookboek: die regels zijn hier alleen-lezen.
 const NU_KOOKBOEK_URL = 'https://kookboek-robin-en-pieter.up.railway.app';
-const NU_PF_MEALS = ['breakfast', 'snack', 'lunch', 'bedtime'];
+// 'during' (tijdens training) staat alleen in de keuze als de API het moment
+// voor deze dag meelevert (canon:VOE-12).
+const NU_PF_MEALS = ['breakfast', 'snack', 'lunch', 'bedtime', 'during'];
+const nuPfMealsOfDay = () => NU_PF_MEALS.filter(k => k !== 'during' || (_nu.day?.meals || []).some(m => m.key === 'during'));
 const NU_DAY = ['zo','ma','di','wo','do','vr','za'];
 const NU_COL = { kcal: '--chart-speed', protein: '--z4', carbs: '--chart-cad', fat: '--chart-hr' };
 const _nu = { date: null, day: null, overview: null, why: '', recent: [], range: 14, sel: null, chartObs: null, sheet: null, searchSeq: 0, stateTimer: null };
@@ -2994,7 +2997,7 @@ function nuBindSeg(root, sel, cb) {
   }));
 }
 function nuMealSelect() {
-  return '<div class="fg"><label for="nuMeal">Maaltijd</label><select id="nuMeal">' + NU_PF_MEALS.map(k =>
+  return '<div class="fg"><label for="nuMeal">Maaltijd</label><select id="nuMeal">' + nuPfMealsOfDay().map(k =>
     '<option value="' + k + '"' + (k === _nu.sheet.meal ? ' selected' : '') + '>' + _plEsc(nuMealLabel(k)) + '</option>').join('') + '</select></div>';
 }
 function nuDayLabel() { const t = nuDt(nuDateOf()); return nuIsToday() ? 'vandaag' : t.wd + ' ' + t.d + ' ' + t.m; }
