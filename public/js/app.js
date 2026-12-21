@@ -140,7 +140,8 @@ async function loadHevy({ sync = true } = {}) {
 
 // Doelen leest instellingen en beschikbaarheid uit S. Bij een directe link of refresh
 // tekent die tab vóór deze twee binnen zijn; hij wacht daarom op de eerste laadronde.
-let _userDataLoaded, _slotsLoaded;
+let _userDataLoaded, _slotsLoaded, _fullStateLoaded;
+const _fullStateReady = new Promise(r => { _fullStateLoaded = r; }); // Coach leest het vormoordeel hieruit
 const _planInputsReady = Promise.all([new Promise(r => { _userDataLoaded = r; }), new Promise(r => { _slotsLoaded = r; })]);
 
 async function loadUserData() {
@@ -249,7 +250,7 @@ async function loadFullState() {
     if (currentTab === 'voortgang' && S._chartsLoaded) { vgRenderHead(); switchTrendSeg(VG.seg); }
   } catch(e) {
     console.warn('loadFullState failed', e);
-  }
+  } finally { _fullStateLoaded(); }
 }
 
 function _todayISO() {
@@ -364,7 +365,11 @@ function vdRenderHead(s) {
     document.getElementById('vdChips').innerHTML = '<button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="showTab(\'instellingen\')">Koppelen in Instellingen</button>';
     return;
   }
-  document.getElementById('vdTitle').innerHTML = _plEsc(heavy) + ' <span class="pf-verdict__light">' + pfGlueTerm(light) + '</span>';
+  // Onder 28 dagen historie vult de engine vorm en ACWR neutraal in: "uitgerust" is dan
+  // geen meting. Een lagere uitkomst (slaap, voeding) blijft wel gewoon staan.
+  const pril = PFLoadVerdict.tooShort(s.enduranceMetrics) && ['uitgerust', 'goed'].includes(r.interpretation);
+  if (pril) light = 'Na 28 dagen training kan PeakForm je vorm beoordelen.' + (ses ? ' Vandaag: ' + _plEsc(vdSesTitle(ses).toLowerCase()) + '.' : ' Er staat vandaag geen sessie gepland.');
+  document.getElementById('vdTitle').innerHTML = _plEsc(pril ? 'Je bent net begonnen.' : heavy) + ' <span class="pf-verdict__light">' + pfGlueTerm(light) + '</span>';
 
   // Chips alleen bij een waarschuwing
   const chips = [];
@@ -491,8 +496,10 @@ function vdRenderLoadParts() {
   const pct = target ? Math.round(done / target * 100) : null;
   const tsb = cur.tsb, ctl = cur.ctl, atl = cur.atl, acwr = cur.acwr;
   const c28 = series.length > 28 ? series[series.length - 29].ctl : null;
-  const tsbLbl = tsb == null ? '' : tsb < tsbWarn ? 'vermoeid' : tsb > 10 ? 'uitgerust' : 'optimaal';
-  const acwrLbl = acwr == null ? '' : acwr < 0.8 ? 'weinig prikkel' : acwr <= acwrWarn ? 'optimaal' : acwr <= acwrCrit ? 'verhoogd' : 'spike';
+  // load-series geeft alleen de getallen; of er een oordeel mag, staat in de engine-staat.
+  const judge = s.enduranceMetrics || cur;
+  const tsbLbl = PFLoadVerdict.tsbLabel(judge, tsbWarn);
+  const acwrLbl = PFLoadVerdict.acwrLabel(judge, acwrWarn, acwrCrit);
   // Kerncijfers als legenda van de grafiek (G2): de kleur van het getal is de lijn.
   const k = (tip, lbl, val, col, note, sub) => '<span class="vd-k"><span class="vd-k-l">' + PFTip.term(tip, lbl, val, note) + '</span><b' + (col ? ' style="color:var(' + col + ')"' : '') + '>' + val + '</b>' +
     (sub ? '<small>' + sub + '</small>' : '') + '</span>';
@@ -644,7 +651,8 @@ function vdRenderReady(s) {
   el.innerHTML = '<div class="vd-ring"><svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true">' + ring + '</svg>' +
     '<div class="vd-ring-c" role="img" aria-label="Readiness ' + total + ' van 100, ' + _plEsc(s.readiness?.interpretation || '') + '"><b>' + total + '</b><span>' + _plEsc(s.readiness?.interpretation || '') + '</span></div></div>' +
     '<div class="vd-bars">' + parts.map(p => '<span>' + (p.g ? PFTip.term(p.g, p.n) : p.n) + '</span><span class="vd-t"><i style="width:' + (p.v / p.m * 100) + '%' + (flag(p) ? ';background:var(--warn-ink)' : '') + '"></i></span><span class="vd-v">' + p.v + '/' + p.m + '</span>').join('') + '</div>' +
-    '<p class="vd-ready-note">' + (lost > 0 ? _plEsc(worst.n) + ' kost de meeste punten: ' + lost + ' van de ' + worst.m + '.' : 'Alle onderdelen op maximaal.') + '</p>';
+    '<p class="vd-ready-note">' + (lost > 0 ? _plEsc(worst.n) + ' kost de meeste punten: ' + lost + ' van de ' + worst.m + '.' : 'Alle onderdelen op maximaal.') +
+    (PFLoadVerdict.tooShort(s.enduranceMetrics) ? ' Vorm en ACWR staan op vol tot er 28 dagen historie is.' : '') + '</p>';
 }
 
 // Werksets per spiergroep deze week (engine.weeklyMuscleRegionVolume): op de
@@ -1794,7 +1802,7 @@ function renderWeekGrid() {
   const fs = S.fullState || {};
   const m = fs.enduranceMetrics || fs.metrics || {};
   const tsb = off === 0 && typeof m.projectedWeekEndTSB === 'number' ? Math.round(m.projectedWeekEndTSB) : null;
-  const tsbBand = tsb == null ? '' : tsb >= 5 ? 'fris' : tsb >= -10 ? 'productief' : tsb >= -25 ? 'opbouw' : 'overbelast';
+  const tsbBand = PFLoadVerdict.projectedTsbBand(m, tsb);
   const tsbTxt = tsb == null ? null : (tsb > 0 ? '+' : tsb < 0 ? '−' : '') + Math.abs(tsb);
   const why = document.getElementById('wkWhy');
   why.classList.toggle('hidden', !row && tsb == null);
@@ -1805,7 +1813,7 @@ function renderWeekGrid() {
     if (row && row.capped_by_hours) txt += ' Je urenbudget begrenst het weekdoel.';
     why.innerHTML = '<div class="pl-tile-h"><h2 class="pf-label">Waarom deze week</h2><small>planner, geen AI</small></div>' +
       (txt ? '<p class="wk-why-t">' + txt + '</p>' : '') +
-      (tsb != null ? '<div class="wk-why-f"><span>' + PFTip.term('tsb', 'Vorm zondag', tsbTxt, tsbBand) + '</span><b>' + tsbTxt + '</b><small>' + tsbBand + ', als je het plan afmaakt</small></div>' : '');
+      (tsb != null ? '<div class="wk-why-f"><span>' + PFTip.term('tsb', 'Vorm zondag', tsbTxt, tsbBand) + '</span><b>' + tsbTxt + '</b><small>' + (tsbBand ? tsbBand + ', ' : '') + 'als je het plan afmaakt</small></div>' : '');
   }
 
   // Kerncijfers als legenda in de kop van Belasting per dag (G3): de kleur
@@ -3308,7 +3316,11 @@ const _coNum = (v, dec = 0) => (v == null || !Number.isFinite(Number(v))) ? '–
 
 async function renderCoachTab() {
   try {
-    _coData = await api('/api/coach');
+    [_coData] = await Promise.all([api('/api/coach'), _fullStateReady]);
+    // /api/coach geeft de ruwe TSB; het oordeel erover komt uit de engine-staat.
+    const em = S.fullState?.enduranceMetrics;
+    _coData.tsbJudge = PFLoadVerdict.judgedTsb(em || _coData);
+    _coData.tooShort = PFLoadVerdict.tooShort(em);
   } catch (e) {
     document.getElementById('coTitle').textContent = 'Coachgegevens konden niet geladen worden.';
     console.error('[coach]', e);
@@ -3343,7 +3355,7 @@ async function renderCoachTab() {
     k(sw('--text') + 'Deze week', d.load?.current?.tss ?? '–', 'TSS t/m ' + dayNames[dow]),
     k(sw('--accent') + term('tsb', 'Vorm', _coNum(d.tsb)), _coNum(d.tsb),
       '<i class="co-sw co-sw--band"></i>' + (d.optimalIsDefault ? 'standaard ' : 'optimum ') + _coNum(opt.min) + ' tot ' + (opt.max > 0 ? '+' : '') + _coNum(opt.max)),
-    k(term('acwr', 'ACWR', _coNum(d.acwr, 2)), _coNum(d.acwr, 2), d.acwrStatus ? CO_ACWR[d.acwrStatus] : ''),
+    k(term('acwr', 'ACWR', _coNum(d.acwr, 2)), _coNum(d.acwr, 2), d.acwrStatus ? CO_ACWR[d.acwrStatus] : d.tooShort ? 'vanaf 28 dagen' : ''),
     k('Verdeling ' + (dist ? dist.weeks : 8) + ' wk', dist ? (CO_MODEL[dist.model] || dist.model) : '–',
       dist ? 'laag ' + dist.lowPct + ' · midden ' + dist.midPct + ' · hoog ' + dist.highPct + ' %' : 'te weinig duurtraining'),
   ].join('');
@@ -3386,9 +3398,9 @@ function coRenderVerdict(d) {
   const n = (d.adjustments || []).length;
   const words = ['Geen', 'één', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven'];
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-  let form = d.tsb == null ? null
-    : d.tsb < opt.min ? 'je bent vermoeider dan je optimum'
-    : d.tsb > opt.max ? 'je bent frisser dan je optimum'
+  let form = d.tsbJudge == null ? null
+    : d.tsbJudge < opt.min ? 'je bent vermoeider dan je optimum'
+    : d.tsbJudge > opt.max ? 'je bent frisser dan je optimum'
     : 'je vorm zit in je optimum';
   let heavy;
   if (or.level && or.level !== 'none') heavy = 'Je lichaam geeft signalen van overreaching';
