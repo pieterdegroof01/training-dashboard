@@ -1496,15 +1496,15 @@ a.ac-row:hover { background: var(--glass-inset); }
   .ac-bento { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ac-b-vol { grid-column: 1 / span 3; grid-row: 1; }
   .ac-b-coach { grid-column: 4; grid-row: 1; }
-  /* Coach bepaalt de rijhoogte niet: hoogte 0 telt niet mee in de rijmaat, min-height 100% vult daarna
+  /* Coach (Activiteiten en Vandaag) bepaalt de rijhoogte niet: hoogte 0 telt niet mee in de rijmaat, min-height 100% vult daarna
      het rijvak dat Volume per week bepaalt. Langere coachtekst scrolt binnen de kaart. */
-  .ac-b-coach { height: 0; min-height: 100%; }
-  .ac-b-coach #insight-text-activiteiten { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-  .ac-b-coach #insight-text-activiteiten::-webkit-scrollbar { display: none; }
+  .ac-b-coach, .vd-b-coach { height: 0; min-height: 100%; }
+  .ac-b-coach #insight-text-activiteiten, .vd-b-coach #insight-text-vandaag { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .ac-b-coach #insight-text-activiteiten::-webkit-scrollbar, .vd-b-coach #insight-text-vandaag::-webkit-scrollbar { display: none; }
   /* Geen scrollbalk maar een vervaging als hint: onderaan zolang er meer tekst is, bovenaan zodra je gescrold hebt.
      De scrolltijdlijn is alleen actief als de tekst echt overloopt, dus korte coachtekst blijft scherp. */
   @supports (animation-timeline: scroll()) {
-    .ac-b-coach #insight-text-activiteiten {
+    .ac-b-coach #insight-text-activiteiten, .vd-b-coach #insight-text-vandaag {
       -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--ac-fade-t), #000 calc(100% - var(--ac-fade-b)), transparent);
       mask-image: linear-gradient(to bottom, transparent, #000 var(--ac-fade-t), #000 calc(100% - var(--ac-fade-b)), transparent);
       animation: ac-coach-fade linear both; animation-timeline: scroll(self);
