@@ -3371,7 +3371,7 @@ function coachActivityFacts(a, activities, settings, aiInsights) {
   const zone = engine.activityZoneClassification({ ...a, _unreliablePower: unreliable }, ftp, settings.hrMax || 197, settings);
   const etl = engine.computeETLForActivity({ ...a, _unreliablePower: unreliable }, settings).etl;
   const facts = {
-    datum: date, type: a.type, naam: a.name || null,
+    datum: date, ...coachTools.clockFields(coachTools.stravaWindow(a)), type: a.type, naam: a.name || null,
     afstand_km: a.distance ? +(a.distance / 1000).toFixed(1) : null,
     duur_min: a.moving_time ? Math.round(a.moving_time / 60) : null,
     hoogtemeters: a.total_elevation_gain || null,
@@ -3405,6 +3405,7 @@ function buildCoachChatSystem(ctx, topic, topicFacts, athlete, profileText = '',
   const dn = new Date(today + 'T12:00:00Z').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const strengthCore = coachTools.strengthCore(ctx.hevyWorkouts || [], today);
   const sleepCore = coachTools.sleepCore(ctx.sleep || {}, state.sleepMetrics, today);
+  const sessionsCore = coachTools.sessionsCore(ctx.activities || [], ctx.hevyWorkouts || [], today);
 
   return `${coachChat.chatGuide(athlete?.firstname)}
 
@@ -3426,6 +3427,10 @@ BEREKEND DOOR DE ENGINE
 
 KRACHT: WERKSETS LAATSTE 2 SESSIES PER OEFENING (Hevy, laatste 4 weken; e1rm = engine, Epley op de beste werkset)
 ${strengthCore.length ? JSON.stringify(strengthCore) : 'Geen krachtsessies in de laatste 4 weken.'}
+
+SESSIES LAATSTE 7 DAGEN (lokale kloktijd, chronologisch; kracht uit Hevy, rest uit Strava; uur_na_vorige = uren tussen einde vorige sessie en start van deze, berekend door de server)
+Gebruik start, eind en uur_na_vorige voor volgorde en herstel tussen sessies op dezelfde dag (kracht vóór duur, minimaal 6 uur ertussen). Reken die tussentijd niet zelf na. Voor oudere sessies: haal_activiteiten geeft ook start en eind.
+${sessionsCore.length ? JSON.stringify(sessionsCore) : 'Geen sessies in de laatste 7 dagen.'}
 
 SLAAP LAATSTE 7 DAGEN (uren, kwaliteit 1-5; engine = behoefte, schuld, nachtscore)
 ${sleepCore.nachten.length || sleepCore.engine ? JSON.stringify(sleepCore) : 'Geen slaap gelogd.'}
