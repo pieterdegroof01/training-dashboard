@@ -38,7 +38,7 @@ export function fmtClock(sec) {
 export function fmtKm(km) {
   if (km == null || !isFinite(km)) return '–'
   // Grens op de afgeronde waarde, zodat 9.996 niet als '10.00 km' verschijnt.
-  return `${Math.round(km * 100) / 100 < 10 ? km.toFixed(2) : km.toFixed(1)} km`
+  return `${Math.round(km * 100) / 100 < 10 ? km.toFixed(2).replace('.', ',') : km.toFixed(1).replace('.', ',')} km`
 }
 
 // ── Berekening ────────────────────────────────────────────────────────────────
@@ -120,13 +120,13 @@ export function buildSelectionLines(stats, { kind, show = {}, colors = {} } = {}
     if (on('tempo', stats.paceSecPerKm)) add('tempo', 'Gem. tempo', `${secToPace(stats.paceSecPerKm)} /km`)
     if (on('gap', stats.gapSecPerKm)) add('gap', 'Gem. GAP', `${secToPace(stats.gapSecPerKm)} /km`)
   } else {
-    if (on('speed', stats.speedKmh)) add('speed', 'Gem. snelheid', `${stats.speedKmh.toFixed(1)} km/u`)
+    if (on('speed', stats.speedKmh)) add('speed', 'Gem. snelheid', `${stats.speedKmh.toFixed(1).replace('.', ',')} km/u`)
     if (on('power', stats.power)) add('power', 'Gem. vermogen', `${Math.round(stats.power)} W`)
   }
 
   if (on('hr', stats.hr)) add('hr', 'Gem. hartslag', `${Math.round(stats.hr)} bpm`)
   if (on('cadence', stats.cadence)) add('cadence', 'Gem. cadans', `${Math.round(stats.cadence)} ${isRun ? 'spm' : 'rpm'}`)
-  if (!isRun && on('gradient', stats.gradient)) add('gradient', 'Gem. helling', `${stats.gradient.toFixed(1)}%`)
+  if (!isRun && on('gradient', stats.gradient)) add('gradient', 'Gem. helling', `${stats.gradient.toFixed(1).replace('.', ',')}%`)
 
   return lines
 }

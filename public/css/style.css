@@ -27,6 +27,10 @@ body { background: var(--bg); color: var(--text); font-family: 'Inter', system-u
 @media (prefers-reduced-motion: reduce) {
   .pf-sync-btn.is-syncing .pf-sync-ico { animation: none; opacity: 0.5; }
 }
+/* De zijbalk met Instellingen bestaat op de telefoon niet: daar een knop in de kop */
+.pf-only-phone { display: none; }
+.pf-only-phone.active { color: var(--accent); border-color: var(--accent); }
+@media (max-width: 768px) { .pf-only-phone { display: inline-flex; } body.pf-welkom-on .pf-only-phone { display: none; } }
 @media (max-width: 600px) {
   .pf-athlete { display: none; }
   .pf-wordmark { font-size: 18px; }
@@ -236,8 +240,8 @@ body { overflow-x: clip; }
 .side-prof { display: flex; align-items: center; gap: 10px; }
 .side-av { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-family: 'Inter Tight', sans-serif; font-size: 14px; flex-shrink: 0; }
 .side-name { font-size: 13px; font-weight: 700; font-family: 'Inter Tight', sans-serif; line-height: 1.1; }
-.side-sub { font-size: 10px; color: var(--muted); font-family: 'JetBrains Mono', monospace; margin-top: 1px; }
-.nav-cap { font-size: 9px; color: var(--muted); font-family: 'JetBrains Mono', monospace; letter-spacing: 1.4px; font-weight: 700; padding: 14px 16px 6px; }
+.side-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.nav-cap { font-size: 11px; color: var(--muted); font-weight: 600; padding: 14px 16px 6px; }
 .sidebar-nav { flex: 1; padding: 0 10px; }
 .nav-item {
   display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 12px;
@@ -280,11 +284,11 @@ body { overflow-x: clip; }
     padding: 9px 4px; justify-content: space-around; z-index: 200;
     padding-bottom: max(9px, env(safe-area-inset-bottom, 0px));
   }
-  .bn-item { flex: 1; background: none; border: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font-family: inherit; padding: 3px 2px; }
+  .bn-item { flex: 1 1 auto; min-width: 0; background: none; border: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font-family: inherit; padding: 3px 2px; }
   .bn-item.active { color: var(--accent); }
   .bn-ico { width: 21px; height: 21px; stroke-width: 1.9; }
   .bn-item.active .bn-ico { stroke-width: 2.2; }
-  .bn-lbl { font-size: 9px; font-weight: 700; font-family: 'Inter', sans-serif; }
+  .bn-lbl { font-size: 11px; font-weight: 600; letter-spacing: -0.2px; font-family: 'Inter', sans-serif; }
 }
 /* Onderbalk als echt glas (G13), dicht bij verminderde transparantie of meer contrast */
 @media (max-width: 768px) and (prefers-reduced-transparency: reduce), (max-width: 768px) and (prefers-contrast: more) {
@@ -590,6 +594,7 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .pl-main, .pl-rail { display: grid; gap: 12px; align-content: start; }
 .pl-tile-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .pl-tile-h span { font-size: var(--fs-small); color: var(--subtle); }
+.pf-card--ink .pl-tile-h small span { font-size: inherit; color: inherit; } /* op ankerglas de inkt-tint van de regel zelf */
 .pl-tile-h--big .pf-tile__title { font-size: var(--fs-h2); }
 .pl-chart { display: block; width: 100%; overflow: visible; }
 .pl-chart text { font-family: var(--font-body); font-size: 11px; fill: var(--subtle); }
@@ -696,6 +701,7 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
   .wk-day-h { flex-direction: row; justify-content: space-between; width: auto; height: auto; padding: 0 6px; background: none; font-size: 12px; }
   .wk-day.is-today .wk-day-h { background: none; color: var(--accent); }
   .wk-day.is-today .wk-day-h b { color: var(--accent); }
+  [data-theme="dark"] .wk-day.is-today .wk-day-h, [data-theme="dark"] .wk-day.is-today .wk-day-h b { color: var(--ink-card-accent); }
   .wk-rest { padding: 0 6px; }
 }
 
@@ -982,6 +988,7 @@ button.vg-prof:hover .vg-prof-d { color: var(--accent); }
 .vg-mtab { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .vg-mtab th { padding: 0 0 6px; font: 500 12px var(--font-body); color: var(--subtle); text-align: right; }
 .vg-mtab td { padding: 7px 0; text-align: right; color: var(--text); }
+.vg-mtab th + th, .vg-mtab td + td { padding-left: 10px; }
 .vg-mtab th:first-child, .vg-mtab td:first-child { text-align: left; }
 .vg-mtab td:first-child { color: var(--muted); }
 .vg-mtab tr + tr td { border-top: 1px solid var(--divider); }
@@ -1183,7 +1190,7 @@ a.ac-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 .ac-cols .ac-x { display: none; }
 .ac-cols .is-dim { color: var(--subtle); }
 .ac-cols .ac-tss { width: 84px; }
-.ac-cols .ac-tss small { white-space: normal; line-height: 1.25; }
+.ac-cols .ac-tss { white-space: nowrap; }
 .ac-best-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; color: inherit; text-decoration: none; border-radius: 10px; }
 .ac-best-row + .ac-best-row { border-top: 1px solid var(--divider); }
 a.ac-best-row:hover .ac-best-d { color: var(--accent); }
@@ -1214,9 +1221,10 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 
 /* ═══ Vandaag in de glasstijl (G2): oordeelkop plus bento ═══ */
 .vd { gap: 20px; }
-.vd-head { display: grid; gap: 16px; padding: 4px 2px 4px; }
+.vd-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 4px 2px 4px; }
 .vd-head-t { min-width: 0; max-width: 940px; }
 .vd-head .pf-verdict { margin-top: 10px; }
+.pf-nb { white-space: nowrap; }
 .vd-head .pf-verdict .pf-term { font: inherit; color: inherit; }
 .vd-acts { display: flex; flex-wrap: wrap; gap: 10px; }
 .vd-acts .pf-btn-soft { background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: inset 0 0 0 1px var(--glass-border); }
@@ -1255,8 +1263,8 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .vd-ring-c b { font: 600 48px/1 var(--font-tight); letter-spacing: -1px; color: var(--text); font-variant-numeric: tabular-nums; }
 .vd-ring-c span { margin-top: 4px; font-size: 13px; color: var(--muted); }
 .vd-ready-note { margin: 16px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
-.vd-big { margin: 2px 0 6px; font-size: 13px; color: var(--muted); }
-.vd-big b { font: 600 30px var(--font-tight); letter-spacing: -0.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+.vd-sleep-n { margin: 2px 0 6px; font-size: 13px; color: var(--muted); }
+.vd-sleep-n b { font: 600 30px var(--font-tight); letter-spacing: -0.5px; color: var(--text); font-variant-numeric: tabular-nums; }
 /* Coach als ankerglas: tekst in de inkt-tinten, ook in het lichte thema */
 .vd-coach { display: flex; flex-direction: column; }
 .vd-coach .pl-tile-h > small { color: var(--ink-card-accent); opacity: .85; }
@@ -1374,7 +1382,7 @@ a.vd-last:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .vd-reg-l { color: var(--muted); }
 .vd-reg summary .vd-reg-l::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-left: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); }
 .vd-reg[open] summary .vd-reg-l::after { transform: rotate(-135deg); }
-.vd-reg--empty { opacity: .55; }
+.vd-reg--empty .vd-t { opacity: .55; } /* alleen de lege balk gedempt: gedempte tekst zakte onder AA */
 .vd-reg ul { margin: 2px 0 8px; padding: 0 0 0 10px; list-style: none; border-left: 2px solid var(--divider); }
 .vd-reg li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0 3px 8px; font-size: var(--fs-small); color: var(--muted); }
 .vd-reg li b { font-weight: 600; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -1388,7 +1396,7 @@ a.vd-last:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
 .vd-reg { transition: opacity .15s; }
 .vd-linking .vd-bm-m.is-on:not(.is-lit) { opacity: .18; }
 .vd-linking .vd-reg:not(.is-lit) { opacity: .4; }
-.co-mem-item .sr-only, .gh .sr-only, .st-kop .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* ═══ Week in de glasstijl (G3): oordeelkop plus bento ═══
    Kop en knoppen delen .vd-head/.vd-acts met Vandaag; legenda in de kaartkop via .vd-k. */
@@ -1963,6 +1971,9 @@ a.ac-row:hover { background: var(--glass-inset); }
 @container (max-width: 480px) {
   .vg .vg-k { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
   .vg .vd-k { flex-wrap: wrap; gap: 0 6px; }
+  /* Vijf segmenten naast elkaar: Lichaam viel buiten beeld zonder zichtbare aanwijzing */
+  .vg #vgSegs { box-sizing: border-box; width: 100%; gap: 2px; }
+  .vg #vgSegs .vg-seg { flex: 1 1 auto; padding: 0 5px; font-size: 13px; letter-spacing: -0.1px; }
 }
 /* ═══ Instellingen in de glasstijl (G9): oordeelkop plus glastegels ═══
    Kop deelt .vd-head met de andere tabs; de losse KPI-rij en de kaart Wat nu telt zijn
@@ -2014,6 +2025,11 @@ a.ac-row:hover { background: var(--glass-inset); }
   [data-theme="dark"] .st-upload b { color: var(--ink-card-accent); }
 }
 
+/* Accentblauw als kleine tekst op een accenttint haalt in het donker geen AA (4,27):
+   daar de lichtere tint uit hetzelfde palet. */
+[data-theme="dark"] :is(.co-starter, .pl-prio--b, .pn-ev--b, .pf-chip--info),
+[data-theme="dark"] .nu .pf-btn-text { color: var(--ink-card-accent); }
+
 /* ═══ Geen inzoomen op iPhone (G13) ═══
    iOS Safari zoomt in op een invoerveld onder 16px en blijft daarna ingezoomd:
    de pagina oogt te breed en schuift horizontaal (gezien op Coach › Geheugen na
@@ -2042,8 +2058,8 @@ body.pf-welkom-on .bottom-nav { display: none; }
 .wl-full { grid-column: 1 / -1; }
 .wl-form .fg select { min-height: 44px; padding: 10px 14px; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--glass-inset); font: 500 16px var(--font-body); color: var(--text); }
 .wl-lbl { font: 600 13px/1.35 var(--font-body); color: var(--text); }
-.wl-days { display: flex; flex-wrap: wrap; gap: 6px; }
-.wl-day { min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 22px; border: 1px solid var(--glass-border); background: var(--glass-inset); color: var(--muted); font: 600 14px var(--font-body); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.wl-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 420px; }
+.wl-day { min-width: 0; min-height: 44px; padding: 0; border-radius: 22px; border: 1px solid var(--glass-border); background: var(--glass-inset); color: var(--muted); font: 600 14px var(--font-body); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
 .wl-day:hover { border-color: var(--accent); }
 .wl-day.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 .wl-gedaan { margin-top: 12px; }

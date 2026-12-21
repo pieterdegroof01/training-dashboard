@@ -179,7 +179,7 @@ function beschikbaarheidLines({ settings = {}, patterns = [], availabilitySlots 
         const extra = [(s.modalities || []).map(m => MODALITY_NL[m] || m).join('/'), s.time_of_day ? 'vanaf ' + s.time_of_day : ''].filter(Boolean).join(', ');
         return `${shortDate(s.slot_date)} ${minutesText(s.minutes)}${extra ? ` (${extra})` : ''}`;
       }).join('; ');
-      out.push(site('beschikbaarheid', 'availability_slots', HREF.week, `Opgegeven tijd vandaag t/m ${end}: ${txt}`));
+      out.push(site('beschikbaarheid', 'availability_slots', HREF.week, `Opgegeven tijd vandaag t/m ${shortDate(end)}: ${txt}`));
     }
   }
   return out;
