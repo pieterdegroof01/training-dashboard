@@ -173,6 +173,23 @@ const SOURCE_EVENTS_SQL = `
     );
 `;
 
+// MU3: koppelingen per gebruiker. secret_enc is versleuteld (integrations.js);
+// meta bevat alleen niet-geheime gegevens (Strava-atleet-id en naam, scope).
+// Eén Strava-atleet hoort bij hooguit één gebruiker: de webhook zoekt op
+// owner_id, dus een dubbele koppeling zou ritten bij de verkeerde neerzetten.
+const USER_INTEGRATIONS_SQL = `
+    CREATE TABLE IF NOT EXISTS user_integrations (
+      user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      provider   TEXT NOT NULL CHECK (provider IN ('strava','hevy','kookboek','garmin')),
+      secret_enc TEXT,
+      meta       JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (user_id, provider)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_user_integrations_strava_athlete
+      ON user_integrations ((meta->>'athleteId')) WHERE provider = 'strava' AND meta ? 'athleteId';
+`;
+
 const SOURCE_EVENT_SOURCES = Object.freeze(['strava', 'hevy', 'gewicht', 'slaap', 'voeding', 'garmin']);
 const SOURCE_EVENT_KINDS = Object.freeze(['webhook', 'sync', 'ophalen', 'import', 'handmatig', 'coach']);
 
@@ -553,6 +570,7 @@ ${COACH_DATA_SQL}
 ${SOURCE_EVENTS_SQL}
 ${SOURCE_EVENTS_MIGRATE_SQL}
 ${GARMIN_SQL}
+${USER_INTEGRATIONS_SQL}
   `);
 }
 
@@ -2189,6 +2207,60 @@ async function saveIntegrationToken(provider, refreshToken) {
   );
 }
 
+// ── Koppelingen per gebruiker (MU3) ──────────────────────────────────────────
+
+async function getUserIntegration(userId, provider) {
+  const { rows } = await query(
+    `SELECT provider, secret_enc, meta, updated_at FROM user_integrations WHERE user_id = $1 AND provider = $2`,
+    [userId, provider]
+  );
+  return rows[0] || null;
+}
+
+async function listUserIntegrations(userId) {
+  const { rows } = await query(
+    `SELECT provider, secret_enc IS NOT NULL AS has_secret, meta, updated_at FROM user_integrations WHERE user_id = $1`,
+    [userId]
+  );
+  return rows;
+}
+
+// secretEnc undefined = bestaand geheim laten staan; meta wordt samengevoegd.
+async function saveUserIntegration(userId, provider, { secretEnc, meta } = {}) {
+  const keepSecret = secretEnc === undefined;
+  await query(
+    `INSERT INTO user_integrations (user_id, provider, secret_enc, meta, updated_at)
+     VALUES ($1, $2, $3, COALESCE($4::jsonb, '{}'::jsonb), now())
+     ON CONFLICT (user_id, provider) DO UPDATE SET
+       secret_enc = CASE WHEN $5::boolean THEN user_integrations.secret_enc ELSE EXCLUDED.secret_enc END,
+       meta = user_integrations.meta || COALESCE($4::jsonb, '{}'::jsonb),
+       updated_at = now()`,
+    [userId, provider, keepSecret ? null : secretEnc, meta ? JSON.stringify(meta) : null, keepSecret]
+  );
+}
+
+async function deleteUserIntegration(userId, provider) {
+  const { rowCount } = await query(`DELETE FROM user_integrations WHERE user_id = $1 AND provider = $2`, [userId, provider]);
+  return rowCount > 0;
+}
+
+// Strava-webhook: owner_id (atleet-id) → user_id, of null.
+async function findUserIdByStravaAthlete(athleteId) {
+  if (athleteId === null || athleteId === undefined) return null;
+  const { rows } = await query(
+    `SELECT user_id FROM user_integrations WHERE provider = 'strava' AND meta->>'athleteId' = $1`,
+    [String(athleteId)]
+  );
+  return rows[0]?.user_id ?? null;
+}
+
+async function listUserIdsWithIntegration(provider) {
+  const { rows } = await query(
+    `SELECT user_id FROM user_integrations WHERE provider = $1 AND secret_enc IS NOT NULL`, [provider]
+  );
+  return rows.map(r => r.user_id);
+}
+
 // Gecachete leesfuncties (LT3). Alleen tabellen die in INPUT_FINGERPRINT_PARTS
 // staan, zodat ook een schrijfactie van buiten dit proces opvalt. Binnen db.js
 // roepen functies de ongecachete versie aan.
@@ -2233,6 +2305,8 @@ module.exports = {
   COACH_CONVERSATIONS_SQL, GOALS_SQL, _setPoolForTest,
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
   recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken,
+  getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration,
+  findUserIdByStravaAthlete, listUserIdsWithIntegration, USER_INTEGRATIONS_SQL,
   SOURCE_EVENTS_SQL, SOURCE_EVENTS_MIGRATE_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS, GARMIN_SQL,
   applyGarminSync, getGarminDaily,
   ...cachedReaders, dataCache, INPUT_TABLES,

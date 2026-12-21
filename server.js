@@ -20,11 +20,12 @@ const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zo
 const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, getUserById, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, dataCache } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, getUserById, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration, findUserIdByStravaAthlete, listUserIdsWithIntegration, dataCache } = require('./db');
 const bronnen = require('./bronnen');
 const garmin = require('./garmin');
-const { createStravaTokenManager } = require('./stravaToken');
-const { STRAVA_API_BASE } = require('./stravaApi');
+const { createUserIntegrations } = require('./userIntegrations');
+const integrations = require('./integrations');
+const { STRAVA_API_BASE, STRAVA_OAUTH_TOKEN_URL } = require('./stravaApi');
 const { toCsv } = require('./csv');
 const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan, planDiagnostics } = require('./planOverview');
@@ -206,10 +207,9 @@ function reqUser(req) {
   return getUserById(req.userId);
 }
 
-// De eigenaar is de default user (AUTH_USERNAME). Strava (token in
-// integration_tokens), Hevy, Garmin en kookboek draaien tot MU3 op Pieters
-// sleutels uit env: alleen voor hem ophalen, anders zou een andere gebruiker
-// zijn data in haar account krijgen.
+// De eigenaar is de default user (AUTH_USERNAME). Alleen hij valt terug op de
+// env-sleutels en het oude Strava-token (userIntegrations.js); een andere
+// gebruiker heeft uitsluitend haar eigen koppelingen.
 async function isOwnerId(userId) {
   if (userId === null || userId === undefined) return false;
   try { return String((await getDefaultUser()).id) === String(userId); }
@@ -243,8 +243,7 @@ app.use(async (req, res, next) => {
 
 // Beheer en integraties die alleen Pieters env-sleutels kennen (MU2).
 app.use('/api/admin', requireOwner);
-app.use(['/api/strava/athlete', '/api/strava/sync-all', '/api/strava/mmp-batch', '/api/strava/threshold-batch',
-  '/api/garmin/diagnose', '/api/garmin/backfill'], requireOwner);
+// MU3: Strava- en Garmin-routes werken per gebruiker op diens eigen koppeling.
 
 app.post('/api/login', async (req, res) => {
   try {
@@ -412,20 +411,27 @@ function getMealTimings(settings) {
 
 // ── Strava token management ───────────────────────────────────────────────────
 
-// Nieuwste refresh token in de database (stravaToken.js); env alleen als
-// eerste terugval. stravaCache is de geheugencache die het admin-endpoint leest.
-const stravaTokens = createStravaTokenManager({
+// MU3: koppelingen per gebruiker (userIntegrations.js). Strava-token, Hevy-,
+// kookboek- en Garmin-sleutel komen per gebruiker uit user_integrations
+// (versleuteld); alleen de eigenaar valt terug op de env-sleutels en het oude
+// token in integration_tokens.
+const koppelingen = createUserIntegrations({
+  db: { getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration,
+    findUserIdByStravaAthlete, listUserIdsWithIntegration, getIntegrationToken, saveIntegrationToken },
+  isOwnerId: (id) => isOwnerId(id),
+  getOwnerId: () => getDefaultUser().then(u => u.id).catch(() => null),
   post: (url, body) => axios.post(url, body),
-  loadToken: () => getIntegrationToken('strava'),
-  saveToken: (t) => saveIntegrationToken('strava', t),
-  envToken: () => process.env.STRAVA_REFRESH_TOKEN,
-  clientId: () => process.env.STRAVA_CLIENT_ID,
-  clientSecret: () => process.env.STRAVA_CLIENT_SECRET,
+  get: (url, opts) => axios.get(url, opts),
+  createGarminClient: (apiKey) => garmin.createGarminClient({
+    get: (url, opts) => axios.get(url, opts),
+    post: (url, body, opts) => axios.post(url, body, opts),
+    apiKey,
+  }),
+  stravaApiBase: STRAVA_API_BASE,
 });
-const stravaCache = stravaTokens.cache;
 
-async function getStravaToken() {
-  return stravaTokens.getToken();
+async function getStravaToken(userId) {
+  return koppelingen.getStravaToken(userId);
 }
 
 // Synclog (B1): één regel per poging. Mag de hoofdactie nooit laten falen.
@@ -435,28 +441,23 @@ async function logSourceEvent(userId, ev) {
 }
 
 // ── Garmin Personal API (B4) ─────────────────────────────────────────────────
-// Slaap (uren + score), gewicht, HRV en rusthartslag; zie garmin.js. Key uit
-// env GARMIN_API_KEY, bearer-token alleen in het geheugen.
-const garminClient = garmin.createGarminClient({
-  get: (url, opts) => axios.get(url, opts),
-  post: (url, body, opts) => axios.post(url, body, opts),
-  apiKey: () => process.env.GARMIN_API_KEY,
-});
+// Slaap (uren + score), gewicht, HRV en rusthartslag; zie garmin.js. Sleutel
+// per gebruiker (MU3, eigenaar valt terug op env GARMIN_API_KEY), bearer-token
+// alleen in het geheugen.
 
 // Eén ophaling van het venster (laatste 14 dagen). Logt in de synclog en geeft
-// het aantal nieuwe of gewijzigde slaap- en gewichtsrijen terug.
-let garminBusy = null;
+// het aantal nieuwe of gewijzigde slaap- en gewichtsrijen terug. Zonder
+// Garmin-koppeling: 0.
+const garminBusy = new Map();
 async function syncGarmin(userId) {
-  // MU3: GARMIN_API_KEY is van Pieter; voor een ander account niets ophalen.
-  if (!(await isOwnerId(userId))) return 0;
-  return syncGarminOwner(userId);
-}
-function syncGarminOwner(userId) {
-  if (garminBusy) return garminBusy;
-  garminBusy = (async () => {
+  const client = await koppelingen.garminClient(userId);
+  if (!client) return 0;
+  const id = String(userId);
+  if (garminBusy.has(id)) return garminBusy.get(id);
+  const run = (async () => {
     try {
       const { date: today } = bronnen.localParts(Date.now());
-      const win = await garmin.fetchGarminWindow(garminClient, today);
+      const win = await garmin.fetchGarminWindow(client, today);
       if (win.errors.length) console.warn('Garmin: deels mislukt:', win.errors.join(' | '));
       const res = await applyGarminSync(userId, win);
       const nieuw = res.sleep + res.weights;
@@ -466,15 +467,16 @@ function syncGarminOwner(userId) {
       await logSourceEvent(userId, { source: 'garmin', kind: 'ophalen', ok: false, error: e.message });
       throw e;
     }
-  })().finally(() => { garminBusy = null; });
-  return garminBusy;
+  })().finally(() => { garminBusy.delete(id); });
+  garminBusy.set(id, run);
+  return run;
 }
 
-// Paginalading en uurtimer: alleen als er een key is en de laatste gelukte
+// Paginalading en uurtimer: alleen als er een sleutel is en de laatste gelukte
 // ophaling minstens garmin.MIN_INTERVAL_MS geleden is. Geeft null als hij
 // niet aan de beurt was.
 async function syncGarminIfDue(userId) {
-  if (!process.env.GARMIN_API_KEY || !(await isOwnerId(userId))) return null;
+  if (!(await koppelingen.secret(userId, 'garmin'))) return null;
   const events = await listSourceEvents(userId, { since: new Date(Date.now() - 2 * 86400000).toISOString(), limit: 500 });
   const lastOk = events.find(e => e.source === 'garmin' && e.ok);
   const lastOkIso = lastOk ? new Date(lastOk.occurred_at).toISOString() : null;
@@ -848,8 +850,8 @@ async function matchPlannedToActual(data, userId) {
 
   // ── Stream fetch & unplanned detection (current ISO week only) ───────────────
   let token = null;
-  if (await isOwnerId(userId)) {
-    try { token = await getStravaToken(); } catch(e) {
+  if (await koppelingen.stravaConnected(userId)) {
+    try { token = await getStravaToken(userId); } catch(e) {
       console.warn('matchPlannedToActual: geen Strava token:', e.message);
     }
   }
@@ -1195,7 +1197,8 @@ async function reconcilePrescriptions(data, state, userId) {
 // ── Exercise template sync ────────────────────────────────────────────────────
 
 async function syncExerciseTemplates(userId, workouts) {
-  if (!(await isOwnerId(userId))) return; // MU3: Hevy-sleutel per gebruiker
+  const hevyKey = await koppelingen.secret(userId, 'hevy');
+  if (!hevyKey) return;
   const knownIds = new Set(Object.keys(await getExerciseTemplates(userId)));
 
   const neededIds = new Set();
@@ -1212,7 +1215,7 @@ async function syncExerciseTemplates(userId, workouts) {
     const id = missingIds[i];
     try {
       const resp = await axios.get(`https://api.hevyapp.com/v1/exercise_templates/${id}`, {
-        headers: { 'api-key': process.env.HEVY_API_KEY },
+        headers: { 'api-key': hevyKey },
       });
       await upsertExerciseTemplate(userId, resp.data);
     } catch (e) {
@@ -1230,7 +1233,7 @@ async function syncExerciseTemplates(userId, workouts) {
 
 app.get('/api/strava/athlete', async (req, res) => {
   try {
-    const token = await getStravaToken();
+    const token = await getStravaToken(req.userId);
     const resp = await axios.get(`${STRAVA_API_BASE}/athlete`, { headers: { Authorization: `Bearer ${token}` } });
     res.json(resp.data);
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -1241,10 +1244,10 @@ app.get('/api/strava/athlete', async (req, res) => {
 // van Strava respecteert scopes anders en mist soms prive of handmatige activiteiten, daarom DB-read.
 // Logt elke poging in de synclog; gooit bij een fout door naar de aanroeper.
 async function syncStravaIncremental(userId) {
-  if (!(await isOwnerId(userId))) return 0; // MU3: Strava per gebruiker
+  if (!(await koppelingen.stravaConnected(userId))) return 0;
   try {
     const latestStart = await getLatestActivityStartDate(userId);
-    const token = await getStravaToken();
+    const token = await getStravaToken(userId);
     const lastTs = latestStart ? Math.floor(new Date(latestStart).getTime() / 1000) : null;
     const fresh = await fetchActivitiesFromStrava(token, lastTs);
     for (const a of fresh) {
@@ -1294,7 +1297,7 @@ app.post('/api/strava/sync-all', async (req, res) => {
   try {
     const user = await reqUser(req);
     userId = user.id;
-    const token = await getStravaToken();
+    const token = await getStravaToken(userId);
     const force = req.body?.force === true;
 
     const existingActivities = await getActivities(userId);
@@ -1361,7 +1364,7 @@ app.post('/api/strava/sync-all', async (req, res) => {
     try { await reconcilePrescriptions(data, syncState, userId); } catch(e) { console.warn('reconcile (sync):', e.message); }
 
     res.json({ total: allActivities.length, new: newActs?.length || 0, lastSync: newSettings.lastSync, calibration });
-    processThresholdPeaksBacklog().catch(e => console.warn('Drempelpieken (sync):', e.message));
+    processThresholdPeaksBacklog(userId).catch(e => console.warn('Drempelpieken (sync):', e.message));
   } catch (err) {
     console.error('Sync-all fout:', err.message, err.stack);
     if (userId != null && !fetched) await logSourceEvent(userId, { source: 'strava', kind: 'sync', ok: false, error: err.message });
@@ -1437,7 +1440,7 @@ app.post('/api/strava/mmp-batch', async (req, res) => {
     const days  = parseInt(req.body?.days) || 3650;
     const user  = await reqUser(req);
     const userId = user.id;
-    const token = await getStravaToken();
+    const token = await getStravaToken(userId);
     const activities = await getActivities(userId);
     const settings = user.settings || {};
     const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - days);
@@ -1482,7 +1485,7 @@ app.post('/api/strava/mmp-batch', async (req, res) => {
 // piekvensters uit en die worden opgeslagen in activities.threshold_peaks.
 // Canon: docs/PeakForm_Trainingstheorie.md, "Drempelsuggesties uit trainingsdata".
 const THRESHOLD_BACKFILL_DAYS = 60;
-let thresholdBacklogRunning = false;
+const thresholdBacklogRunning = new Set();
 
 function needsThresholdPeaks(a, cutoff) {
   const isRide = a.type === 'Ride' || a.type === 'VirtualRide';
@@ -1523,12 +1526,14 @@ async function computeThresholdPeaksForActivity(userId, act, token, hrMax) {
 
 // Verwerkt openstaande activiteiten uit de laatste 60 dagen, nieuwste eerst.
 // Stopt bij een rate limit; de volgende sync gaat verder.
-// Bewust de eigenaar: draait op Pieters Strava-token (per gebruiker in MU3).
-async function processThresholdPeaksBacklog(limit = 60) {
-  if (thresholdBacklogRunning) return { processed: 0, remaining: null, busy: true };
-  thresholdBacklogRunning = true;
+// Per gebruiker op diens eigen Strava-koppeling (MU3); één run per gebruiker.
+async function processThresholdPeaksBacklog(forUserId, limit = 60) {
+  const runKey = String(forUserId);
+  if (thresholdBacklogRunning.has(runKey)) return { processed: 0, remaining: null, busy: true };
+  if (!(await koppelingen.stravaConnected(forUserId))) return { processed: 0, remaining: null, rateLimited: false, gekoppeld: false };
+  thresholdBacklogRunning.add(runKey);
   try {
-    const user = await getDefaultUser();
+    const user = await getUserById(forUserId);
     const userId = user.id;
     const hrMax = user.settings?.hrMax || engine.DEFAULT_HR_MAX;
     const cutoff = new Date(Date.now() - THRESHOLD_BACKFILL_DAYS * 86400000);
@@ -1536,7 +1541,7 @@ async function processThresholdPeaksBacklog(limit = 60) {
     const todo = acts.filter(a => needsThresholdPeaks(a, cutoff))
       .sort((a, b) => new Date(b.start_date) - new Date(a.start_date));
     if (!todo.length) return { processed: 0, remaining: 0, rateLimited: false };
-    const token = await getStravaToken();
+    const token = await getStravaToken(userId);
     let processed = 0, rateLimited = false;
     const batch = todo.slice(0, limit);
     for (let i = 0; i < batch.length; i++) {
@@ -1549,14 +1554,14 @@ async function processThresholdPeaksBacklog(limit = 60) {
     }
     return { processed, remaining: todo.length - processed, rateLimited };
   } finally {
-    thresholdBacklogRunning = false;
+    thresholdBacklogRunning.delete(runKey);
   }
 }
 
 app.post('/api/strava/threshold-batch', async (req, res) => {
   try {
     const limit = Math.min(parseInt(req.body?.limit) || 30, 60);
-    res.json(await processThresholdPeaksBacklog(limit));
+    res.json(await processThresholdPeaksBacklog(req.userId, limit));
   } catch (err) {
     console.error('Drempelpieken batch fout:', err.message);
     res.status(500).json({ error: err.message });
@@ -2027,8 +2032,8 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
                        actDate <= (settings.unreliablePowerEnd   || '2020-12-31');
 
   let streams = [];
-  if (await isOwnerId(userId)) try {
-    const token = await getStravaToken();
+  if (await koppelingen.stravaConnected(userId)) try {
+    const token = await getStravaToken(userId);
     const resp  = await axios.get(
       `${STRAVA_API_BASE}/activities/${sid}/streams?keys=watts,time,heartrate,cadence,altitude,distance,velocity_smooth,grade_smooth,latlng&series_type=time`,
       { headers: { Authorization: `Bearer ${token}` } }
@@ -2894,7 +2899,7 @@ app.get('/api/hevy/workouts', async (req, res) => {
   try {
     const user = await reqUser(req);
     const userId = user.id;
-    if (!process.env.HEVY_API_KEY || !(await isOwnerId(userId))) {
+    if (!(await koppelingen.secret(userId, 'hevy'))) {
       return res.json(await withStrengthRows(userId, await getHevyWorkouts(userId)));
     }
     // ?sync=0: alleen de DB lezen (paginalading, LT4); de sync loopt op de achtergrond
@@ -2918,9 +2923,11 @@ app.get('/api/hevy/workouts', async (req, res) => {
 });
 
 // Nieuwe Hevy-workouts ophalen tot de nieuwste bekende. Logt elke poging in de
-// synclog; gooit bij een fout door. Vereist HEVY_API_KEY.
+// synclog; gooit bij een fout door. Sleutel per gebruiker (MU3); zonder
+// Hevy-koppeling: 0.
 async function syncHevy(userId) {
-  if (!(await isOwnerId(userId))) return 0; // MU3: Hevy-sleutel per gebruiker
+  const hevyKey = await koppelingen.secret(userId, 'hevy');
+  if (!hevyKey) return 0;
   const existing = await getHevyWorkouts(userId);
   const cutoff = existing.length > 0
     ? existing.reduce((max, w) => (w.start_time > max ? w.start_time : max), existing[0].start_time)
@@ -2935,7 +2942,7 @@ async function syncHevy(userId) {
       let resp;
       try {
         resp = await axios.get('https://api.hevyapp.com/v1/workouts', {
-          headers: { 'api-key': process.env.HEVY_API_KEY },
+          headers: { 'api-key': hevyKey },
           params: { page, pageSize: 10 }
         });
       } catch (e) {
@@ -4573,14 +4580,15 @@ app.get('/api/food-log/recent', async (req, res) => {
 app.get('/api/food-log/products', async (req, res) => {
   try {
     const q = String(req.query.q || '').trim();
-    const catalogOn = await kookboekEnabledFor(req.userId);
+    const kbOpts = await kookboekOpts(req.userId);
+    const catalogOn = !!kbOpts;
     if (q.length < 2) return res.json({ products: [], catalog: catalogOn ? 'ok' : 'niet_gekoppeld' });
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
     const user = await reqUser(req);
     const [own, cat] = await Promise.all([
       searchFoods(user.id, q.slice(0, 100), limit),
       catalogOn
-        ? kookboek.searchProducts(q.slice(0, 100), limit).then(list => ({ list, status: 'ok' }), err => ({ list: [], status: err.status === 401 ? 'sleutel_ongeldig' : 'onbereikbaar' }))
+        ? kookboek.searchProducts(q.slice(0, 100), limit, kbOpts).then(list => ({ list, status: 'ok' }), err => ({ list: [], status: err.status === 401 ? 'sleutel_ongeldig' : 'onbereikbaar' }))
         : Promise.resolve({ list: [], status: 'niet_gekoppeld' }),
     ]);
     const seen = new Set(own.map(r => r.product.key));
@@ -4595,9 +4603,10 @@ app.get('/api/food-log/products/barcode/:ean', async (req, res) => {
   try {
     const ean = String(req.params.ean || '');
     if (!kookboek.BARCODE_RE.test(ean)) return res.status(400).json({ error: 'barcode moet 8 tot en met 14 cijfers zijn' });
-    if (!(await kookboekEnabledFor(req.userId))) return res.status(503).json({ error: 'kookboek niet gekoppeld', catalog: 'niet_gekoppeld' });
+    const kbOpts = await kookboekOpts(req.userId);
+    if (!kbOpts) return res.status(503).json({ error: 'kookboek niet gekoppeld', catalog: 'niet_gekoppeld' });
     let r;
-    try { r = await kookboek.productByBarcode(ean); }
+    try { r = await kookboek.productByBarcode(ean, kbOpts); }
     catch (err) { return res.status(502).json({ error: err.message, catalog: err.status === 401 ? 'sleutel_ongeldig' : 'onbereikbaar' }); }
     if (!r.product) return res.status(404).json({ product: null, reden: r.reden, toelichting: r.toelichting || null });
     const user = await reqUser(req);
@@ -4609,13 +4618,16 @@ app.get('/api/food-log/products/barcode/:ean', async (req, res) => {
 // Kookboekmaaltijden van van..tot in food_log zetten (hooguit eens per
 // minuut per periode, nooit een fout naar buiten: de status zegt hoe het ging).
 async function syncKookboek(userId, van, tot) {
-  if (!(await isOwnerId(userId))) return { status: 'niet_gekoppeld' }; // MU3: kb_-sleutel per gebruiker
-  return kookboek.syncMeals(userId, van, tot, dbModule);
+  const env = await koppelingen.kookboekEnv(userId);
+  if (!env) return { status: 'niet_gekoppeld' };
+  return kookboek.syncMeals(userId, van, tot, dbModule, { env });
 }
 
-// Kookboekcatalogus (zoeken, barcode) draait op Pieters sleutel: tot MU3 alleen voor hem.
-async function kookboekEnabledFor(userId) {
-  return kookboek.config().enabled && await isOwnerId(userId);
+// Kookboekcatalogus (zoeken, barcode) op de kb_-sleutel van de gebruiker (MU3).
+// → { env } voor kookboek.js, of null als de gebruiker niet gekoppeld is.
+async function kookboekOpts(userId) {
+  const env = await koppelingen.kookboekEnv(userId);
+  return env ? { env } : null;
 }
 
 // Voeding-tab: 7-dagenoordeel, voedingsdeel van readiness en het verloop van
@@ -5736,7 +5748,16 @@ app.get('/webhook/strava', (req, res) => {
 app.post('/webhook/strava', (req, res) => {
   res.status(200).send('OK');
 
-  const { object_type, aspect_type, object_id } = req.body || {};
+  const { object_type, aspect_type, object_id, owner_id, updates } = req.body || {};
+
+  // Atleet trok de toegang in (Strava-instellingen): koppeling weg, ritten blijven.
+  if (object_type === 'athlete' && aspect_type === 'update' && String(updates?.authorized) === 'false') {
+    (async () => {
+      const uid = await findUserIdByStravaAthlete(owner_id);
+      if (uid != null) await koppelingen.removeKey(uid, 'strava');
+    })().catch(e => console.warn('Strava-deautorisatie verwerken mislukt:', e.message));
+    return;
+  }
   if (object_type !== 'activity' || (aspect_type !== 'create' && aspect_type !== 'update')) return;
 
   (async () => {
@@ -5744,10 +5765,12 @@ app.post('/webhook/strava', (req, res) => {
     let fetched = false; // activiteit binnen: een latere fout is nabewerking, geen bronfout
     try {
       if (aspect_type === 'create') {
-        // Tot MU3 (koppeling op owner_id) hoort elke webhook bij de eigenaar.
-        const user = await getDefaultUser();
-        userId = user.id;
-        const token = await getStravaToken();
+        // MU3: de rit hoort bij de gebruiker van wie de Strava-atleet is
+        // (owner_id). Onbekende atleet: niets opslaan.
+        userId = await koppelingen.resolveWebhookUser(owner_id);
+        if (userId == null) { console.warn('Strava-webhook: onbekende atleet, genegeerd'); return; }
+        const user = await getUserById(userId);
+        const token = await getStravaToken(userId);
         const { data: activity } = await axios.get(
           `${STRAVA_API_BASE}/activities/${object_id}`,
           { headers: { Authorization: `Bearer ${token}` } }
@@ -5769,7 +5792,7 @@ app.post('/webhook/strava', (req, res) => {
           });
 
           // Naweeën — verse user na cache-invalidatie door saveUserFields
-          const freshUser = await getDefaultUser();
+          const freshUser = await getUserById(userId);
           const [hevyWorkouts, weight, nutrition, sleep] = await Promise.all([
             getHevyWorkouts(userId),
             getWeightMap(userId),
@@ -5805,7 +5828,7 @@ app.post('/webhook/strava', (req, res) => {
           await saveUserFields(userId, { week_plan: wp1 });
           try { await refreshProgression(userId, wp1); } catch(e) { console.warn('progressie (webhook):', e.message); }
           try { await reconcilePrescriptions(data, wbState, userId); } catch(e) { console.warn('reconcile (webhook):', e.message); }
-          processThresholdPeaksBacklog().catch(e => console.warn('Drempelpieken (webhook):', e.message));
+          processThresholdPeaksBacklog(userId).catch(e => console.warn('Drempelpieken (webhook):', e.message));
         }
       }
     } catch (err) {
@@ -5860,6 +5883,103 @@ app.get('/api/admin/waitlist.csv', async (req, res) => {
   }
 });
 
+// ── Koppelingen per gebruiker (MU3) ─────────────────────────────────────────
+// Instellingen › Koppelingen. Geeft nooit een sleutel of token terug, alleen
+// of een bron gekoppeld is en waarvandaan (eigen koppeling of serversleutel
+// van de eigenaar).
+app.get('/api/koppelingen', async (req, res) => {
+  try { res.json(await koppelingen.status(req.userId)); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Controleert een geplakte sleutel bij de bron zelf. → 'ok', 'ongeldig' of
+// 'onbekend' (bron onbereikbaar: dan bewaren we hem wel).
+async function checkSourceKey(provider, key) {
+  try {
+    if (provider === 'hevy') {
+      await axios.get('https://api.hevyapp.com/v1/workouts', { headers: { 'api-key': key }, params: { page: 1, pageSize: 1 }, timeout: 6000 });
+    } else if (provider === 'kookboek') {
+      await kookboek.searchProducts('melk', 1, { env: { KOOKBOEK_API_KEY: key, KOOKBOEK_API_URL: process.env.KOOKBOEK_API_URL } });
+    } else if (provider === 'garmin') {
+      const c = garmin.createGarminClient({ get: (u, o) => axios.get(u, o), post: (u, b, o) => axios.post(u, b, o), apiKey: () => key });
+      await c.getToken();
+    }
+    return 'ok';
+  } catch (e) {
+    const st = e.response?.status || e.status || (/HTTP (\d{3})/.exec(e.message || '') || [])[1];
+    return String(st) === '401' || String(st) === '403' ? 'ongeldig' : 'onbekend';
+  }
+}
+
+app.put('/api/koppelingen/:bron', async (req, res) => {
+  try {
+    const bron = req.params.bron;
+    if (!integrations.KEY_PROVIDERS.includes(bron)) return res.status(400).json({ error: `bron moet een van ${integrations.KEY_PROVIDERS.join(', ')} zijn` });
+    const sleutel = String(req.body?.sleutel || '').trim();
+    if (sleutel.length < 8 || sleutel.length > 4000 || /\s/.test(sleutel)) return res.status(400).json({ error: 'Dat lijkt geen geldige sleutel' });
+    if (!process.env.INTEGRATIONS_KEY) return res.status(503).json({ error: 'Sleutels opslaan kan nog niet: INTEGRATIONS_KEY ontbreekt op de server' });
+    const check = await checkSourceKey(bron, sleutel);
+    if (check === 'ongeldig') return res.status(400).json({ error: 'De bron weigert deze sleutel. Controleer of hij volledig en nog geldig is.' });
+    await koppelingen.saveKey(req.userId, bron, sleutel);
+    res.json({ gecontroleerd: check === 'ok', ...(await koppelingen.status(req.userId)) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.delete('/api/koppelingen/:bron', async (req, res) => {
+  try {
+    const bron = req.params.bron;
+    if (!integrations.PROVIDERS.includes(bron)) return res.status(400).json({ error: 'onbekende bron' });
+    // Strava: eerst de toegang bij Strava intrekken (best effort), zodat de
+    // plek in de atletenlimiet van de app vrijkomt.
+    if (bron === 'strava' && (await koppelingen.stravaBron(req.userId)) === 'eigen') {
+      try {
+        const token = await getStravaToken(req.userId);
+        await axios.post(STRAVA_OAUTH_TOKEN_URL.replace(/\/token$/, '/deauthorize'), null, { headers: { Authorization: `Bearer ${token}` }, timeout: 6000 });
+      } catch (e) { console.warn('Strava-deautorisatie mislukt:', e.response?.status || e.message); }
+    }
+    await koppelingen.removeKey(req.userId, bron);
+    res.json(await koppelingen.status(req.userId));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Strava koppelen (OAuth). Scope read + activity:read_all, zodat ook privé-
+// ritten meekomen. De redirect gaat naar hetzelfde domein als de aanvraag;
+// dat domein moet in de Strava-app als Authorization Callback Domain staan.
+function publicBase(req) {
+  const proto = (req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  return `${proto}://${req.get('host')}`;
+}
+
+app.get('/api/strava/koppel', (req, res) => {
+  if (!process.env.STRAVA_CLIENT_ID || !JWT_SECRET) return res.redirect('/instellingen?koppeling=strava_niet_ingesteld#koppelingen');
+  const params = new URLSearchParams({
+    client_id: process.env.STRAVA_CLIENT_ID,
+    redirect_uri: `${publicBase(req)}/api/strava/callback`,
+    response_type: 'code',
+    approval_prompt: 'auto',
+    scope: 'read,activity:read_all',
+    state: integrations.signState(req.userId, JWT_SECRET),
+  });
+  res.redirect(`https://www.strava.com/oauth/authorize?${params}`);
+});
+
+app.get('/api/strava/callback', async (req, res) => {
+  const terug = (uitkomst) => res.redirect(`/instellingen?koppeling=${encodeURIComponent(uitkomst)}#koppelingen`);
+  try {
+    if (req.query.error) return terug('strava_geweigerd');
+    const uid = integrations.verifyState(req.query.state, JWT_SECRET || '');
+    if (uid == null || String(uid) !== String(req.userId)) return terug('strava_verlopen');
+    if (!integrations.stravaScopeOk(req.query.scope)) return terug('strava_geen_activiteiten');
+    await koppelingen.connectStrava(req.userId, String(req.query.code || ''), req.query.scope);
+    return terug('strava_ok');
+  } catch (err) {
+    if (err.code === 'al_gekoppeld') return terug('strava_al_gekoppeld');
+    if (err.code === 'geen_sleutel') return terug('strava_geen_opslag');
+    console.warn('Strava koppelen mislukt:', err.response?.status || err.message);
+    return terug('strava_fout');
+  }
+});
+
 // ── Bronnenoverzicht (B2) ────────────────────────────────────────────────────
 // Per bron status, laatst binnen, laatste fout, wat hij levert en welke tabs
 // minder betrouwbaar worden. Versheidsregels deterministisch in bronnen.js.
@@ -5900,19 +6020,22 @@ app.post('/api/bronnen/sync', async (req, res) => {
     const resultaat = {};
     for (const id of doel) {
       try {
-        if (id === 'strava') resultaat.strava = { ok: true, nieuw: await syncStravaIncremental(user.id) };
+        if (id === 'strava') {
+          if (!(await koppelingen.stravaConnected(user.id))) resultaat.strava = { ok: false, fout: 'Strava niet gekoppeld (Instellingen, Koppelingen)' };
+          else resultaat.strava = { ok: true, nieuw: await syncStravaIncremental(user.id) };
+        }
         else if (id === 'garmin') {
           // Expliciet gevraagd (Nu synchroniseren bij Garmin): altijd ophalen.
           // Alle bronnen (paginalading, Sync-knop): alleen als hij aan de beurt is.
           if (gevraagd === 'garmin') {
-            if (!process.env.GARMIN_API_KEY) resultaat.garmin = { ok: false, fout: 'GARMIN_API_KEY ontbreekt' };
+            if (!(await koppelingen.secret(user.id, 'garmin'))) resultaat.garmin = { ok: false, fout: 'Garmin niet gekoppeld (Instellingen, Koppelingen)' };
             else resultaat.garmin = { ok: true, nieuw: await syncGarmin(user.id) };
           } else {
             const nieuw = await syncGarminIfDue(user.id);
             resultaat.garmin = nieuw === null ? { ok: true, nieuw: 0, overgeslagen: true } : { ok: true, nieuw };
           }
         }
-        else if (!process.env.HEVY_API_KEY) resultaat.hevy = { ok: false, fout: 'HEVY_API_KEY ontbreekt' };
+        else if (!(await koppelingen.secret(user.id, 'hevy'))) resultaat.hevy = { ok: false, fout: 'Hevy niet gekoppeld (Instellingen, Koppelingen)' };
         else {
           resultaat.hevy = { ok: true, nieuw: await syncHevy(user.id) };
           try { await syncExerciseTemplates(user.id, await getHevyWorkouts(user.id)); }
@@ -5941,6 +6064,8 @@ app.get('/api/garmin/diagnose', async (req, res) => {
     return typeof v;
   };
   try {
+    const garminClient = await koppelingen.garminClient(req.userId);
+    if (!garminClient) return res.status(400).json({ error: 'Garmin niet gekoppeld' });
     const { date: today } = bronnen.localParts(Date.now());
     const start = garmin.shiftDate(today, -6);
     const calls = {
@@ -5961,7 +6086,8 @@ app.get('/api/garmin/diagnose', async (req, res) => {
 // rusthartslag waar die bestaan), 365 dagen per call, rustig tempo.
 app.post('/api/garmin/backfill', async (req, res) => {
   try {
-    if (!process.env.GARMIN_API_KEY) return res.status(400).json({ error: 'GARMIN_API_KEY ontbreekt' });
+    const garminClient = await koppelingen.garminClient(req.userId);
+    if (!garminClient) return res.status(400).json({ error: 'Garmin niet gekoppeld' });
     const user = await reqUser(req);
     const { date: today } = bronnen.localParts(Date.now());
     let totaal;
@@ -5981,6 +6107,7 @@ app.get('/api/admin/integraties', async (req, res) => {
     // Leest alleen de bestaande cache en env; lokt bewust geen tokenrefresh
     // (externe call) uit zoals de Strava-tokenfunctie verderop in dit bestand.
     const nowSec = Math.floor(Date.now() / 1000);
+    const stravaCache = koppelingen.stravaCache(req.userId);
     const tokenInCache = !!stravaCache.accessToken;
     const strava = {
       tokenInCache,
@@ -6008,7 +6135,7 @@ app.get('/api/admin/integraties', async (req, res) => {
       hevy: {
         ...stats.hevy,
         pageSize: 10, // De Hevy-API kapt boven pageSize 10 stilzwijgend af; dit veld maakt die invariant zichtbaar.
-        apiKeyConfigured: !!process.env.HEVY_API_KEY,
+        apiKeyConfigured: !!(await koppelingen.secret(req.userId, 'hevy')),
       },
       streams: stats.streams,
     });
@@ -6199,10 +6326,17 @@ app.listen(PORT, () => {
     .catch(err => console.error('DB schema-initialisatie mislukt:', err.message));
   // B4: dagelijkse Garmin-ophaling ook zonder paginalading (de app draait
   // altijd aan). Elk uur kijken; syncGarminIfDue haalt hooguit elke 3 uur op.
-  if (process.env.GARMIN_API_KEY && process.env.DATABASE_URL) {
-    const tick = () => getDefaultUser() // GARMIN_API_KEY is van de eigenaar
-      .then(u => syncGarminIfDue(u.id))
-      .catch(e => console.warn('Garmin-timer:', e.message));
+  // MU3: voor elke gebruiker met een Garmin-koppeling, na elkaar.
+  try { integrations.keyFromEnv(); } catch (e) { console.warn('⚠️ ', e.message); }
+  if (!process.env.INTEGRATIONS_KEY) console.warn('⚠️  INTEGRATIONS_KEY niet ingesteld: alleen de eigenaar kan bronnen koppelen (env-sleutels)');
+  if (process.env.DATABASE_URL) {
+    const tick = async () => {
+      try {
+        for (const uid of await koppelingen.garminUserIds()) {
+          try { await syncGarminIfDue(uid); } catch (e) { console.warn('Garmin-timer:', e.message); }
+        }
+      } catch (e) { console.warn('Garmin-timer:', e.message); }
+    };
     setTimeout(tick, 60 * 1000).unref();
     setInterval(tick, 60 * 60 * 1000).unref();
   }

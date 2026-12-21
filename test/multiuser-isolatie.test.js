@@ -36,9 +36,7 @@ describe('MU2 statisch: geen getDefaultUser in routes', () => {
       /^getDefaultUserId:/,                       // auth: eigenaar herkennen
       /^async function attachSession/,            // bypass-IP = eigenaar
       /^async function isOwnerId/,                // eigenaarscheck zelf
-      /^async function processThresholdPeaksBacklog/, // Pieters Strava-token (MU3)
-      /^app\.post\('\/webhook\/strava'/,          // webhook = eigenaar tot MU3
-      /^if \(process\.env\.GARMIN_API_KEY/,       // uurtimer Garmin (env-sleutel)
+      /^const koppelingen = /,                    // MU3: eigenaar valt terug op env-sleutels
       /^app\.listen/,
     ];
     const bad = calls.filter(c => !allowed.some(re => re.test(c.ctx || '')));
@@ -93,11 +91,17 @@ describe('MU2 integratie: twee gebruikers, geen lek', { skip: runIntegration ? f
     AUTH_USERNAME: 'eigenaar',
     AUTH_PASSWORD_HASH: '$2a$04$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuuabcdefghi',
     MULTI_USER_LOGIN: '1',
+    // MU3: Pieters env-sleutels staan aan; B mag er nooit op draaien.
+    INTEGRATIONS_KEY: '11'.repeat(32),
+    HEVY_API_KEY: 'hevy-env-van-eigenaar',
+    KOOKBOEK_API_KEY: 'kb_env_van_eigenaar',
+    KOOKBOEK_API_URL: 'http://127.0.0.1:1',
+    STRAVA_REFRESH_TOKEN: 'strava-env-van-eigenaar',
   };
 
   async function req(method, url, cookie, body) {
     const r = await fetch(base + url, {
-      method, headers: { cookie, ...(body ? { 'content-type': 'application/json' } : {}) },
+      method, redirect: 'manual', headers: { cookie, ...(body ? { 'content-type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
     return { status: r.status, text: await r.text() };
@@ -235,11 +239,47 @@ describe('MU2 integratie: twee gebruikers, geen lek', { skip: runIntegration ? f
     assert.equal(mig.status, 403);
   });
 
-  test('integraties op Pieters env-sleutels zijn dicht voor B', async () => {
-    for (const [method, url] of [['GET', '/api/strava/athlete'], ['POST', '/api/strava/sync-all'], ['POST', '/api/strava/mmp-batch'],
-      ['POST', '/api/strava/threshold-batch'], ['GET', '/api/garmin/diagnose'], ['POST', '/api/garmin/backfill']]) {
-      assert.equal((await req(method, url, cookieB)).status, 403, `${method} ${url}`);
+  test('MU3: B ziet geen koppelingen van A en draait niet op A\'s sleutels', async () => {
+    const sa = JSON.parse((await req('GET', '/api/koppelingen', cookieA)).text);
+    const sb = JSON.parse((await req('GET', '/api/koppelingen', cookieB)).text);
+    assert.equal(sa.hevy.bron, 'server');
+    assert.equal(sa.strava.bron, 'server');
+    for (const p of ['strava', 'hevy', 'kookboek', 'garmin']) assert.equal(sb[p].gekoppeld, false, p + ' voor B');
+    // Strava-routes voor B: geen token, dus geen data (en zeker geen 2xx met A's atleet).
+    for (const [method, url] of [['GET', '/api/strava/athlete'], ['POST', '/api/strava/sync-all'], ['POST', '/api/strava/mmp-batch']]) {
+      const r = await req(method, url, cookieB);
+      assert.ok(r.status >= 400, `${method} ${url} voor B gaf ${r.status}`);
     }
+    const sync = JSON.parse((await req('POST', '/api/bronnen/sync', cookieB, {})).text);
+    assert.equal(sync.resultaat.strava.ok, false);
+    assert.equal(sync.resultaat.hevy.ok, false);
+  });
+
+  test('MU3: sleutel van B staat versleuteld en per gebruiker', async () => {
+    const r = await req('PUT', '/api/koppelingen/kookboek', cookieB, { sleutel: 'kb_sleutel_van_b_123' });
+    assert.equal(r.status, 200, r.text);
+    const body = JSON.parse(r.text);
+    assert.equal(body.kookboek.bron, 'eigen');
+    assert.ok(!r.text.includes('kb_sleutel_van_b_123'), 'sleutel terug naar de browser');
+    const row = (await db.query(`SELECT secret_enc FROM user_integrations WHERE user_id = $1 AND provider = 'kookboek'`, [ids.b])).rows[0];
+    assert.ok(row.secret_enc.startsWith('v1:') && !row.secret_enc.includes('kb_sleutel_van_b'), 'niet versleuteld');
+    // A houdt zijn eigen (env-)sleutel.
+    assert.equal(JSON.parse((await req('GET', '/api/koppelingen', cookieA)).text).kookboek.bron, 'server');
+    // Geheim van B gekopieerd naar A's rij: ontsleutelen faalt (AAD), A valt terug op env.
+    await db.query(`INSERT INTO user_integrations (user_id, provider, secret_enc) VALUES ($1, 'kookboek', $2)`, [ids.a, row.secret_enc]);
+    assert.equal(JSON.parse((await req('GET', '/api/koppelingen', cookieA)).text).kookboek.bron, 'server');
+    await db.query(`DELETE FROM user_integrations WHERE user_id = $1`, [ids.a]);
+    // Ontkoppelen haalt alleen B's rij weg.
+    const d = JSON.parse((await req('DELETE', '/api/koppelingen/kookboek', cookieB)).text);
+    assert.equal(d.kookboek.gekoppeld, false);
+  });
+
+  test('MU3: een Strava-atleet hoort bij één gebruiker; webhook zoekt op owner_id', async () => {
+    await db.saveUserIntegration(ids.b, 'strava', { secretEnc: 'v1:x:y:z', meta: { athleteId: '555' } });
+    assert.equal(String(await db.findUserIdByStravaAthlete(555)), String(ids.b));
+    assert.equal(await db.findUserIdByStravaAthlete(999), null);
+    await assert.rejects(db.saveUserIntegration(ids.a, 'strava', { secretEnc: 'v1:x:y:z', meta: { athleteId: '555' } }));
+    await db.deleteUserIntegration(ids.b, 'strava');
   });
 
   test('B schrijft in zijn eigen account, niet in dat van A', async () => {
