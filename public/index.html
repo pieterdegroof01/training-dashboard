@@ -736,6 +736,98 @@
    </div>
   </div>
 
+  <!-- WELKOM (onboarding nieuwe gebruiker): stappen op bestaande API's, logica in js/welkom.js -->
+  <div id="tab-welkom" class="section hidden">
+   <div class="pl wl">
+    <header class="vd-head">
+      <div class="vd-head-t">
+        <div class="pl-date" id="wlKicker">Welkom bij PeakForm</div>
+        <h1 class="pf-verdict" id="wlTitle">Welkom.</h1>
+      </div>
+    </header>
+    <ol class="wl-steps" id="wlSteps" aria-label="Stappen"></ol>
+    <div id="wlMsg" class="hidden" role="status"></div>
+
+    <section class="pf-tile wl-stap" data-stap="wachtwoord" aria-labelledby="wlH1">
+      <h2 class="pf-tile__title" id="wlH1">Kies je eigen wachtwoord</h2>
+      <p class="pl-note">Je bent ingelogd met een tijdelijk wachtwoord. Vervang het door een wachtwoord dat alleen jij kent.</p>
+      <div class="pl-note wl-gedaan hidden" id="wlPwGedaan">Je wachtwoord is al gewijzigd. Je kunt door naar de volgende stap.</div>
+      <form class="st-acc-form wl-form" id="wlPwForm" onsubmit="return wlWachtwoord(event)">
+        <input type="text" name="username" id="wlPwUser" autocomplete="username" hidden>
+        <div class="fg"><label for="wlPwHuidig">Tijdelijk wachtwoord</label><input type="password" id="wlPwHuidig" autocomplete="current-password" required></div>
+        <div class="fg"><label for="wlPwNieuw">Nieuw wachtwoord</label><input type="password" id="wlPwNieuw" autocomplete="new-password" minlength="10" required><small>Minstens 10 tekens.</small></div>
+        <div class="fg"><label for="wlPwHerhaal">Nieuw wachtwoord nogmaals</label><input type="password" id="wlPwHerhaal" autocomplete="new-password" minlength="10" required></div>
+        <div class="pl-acts"><button type="submit" class="pf-btn-soft pf-btn-soft--primary">Wachtwoord opslaan</button></div>
+      </form>
+    </section>
+
+    <section class="pf-tile wl-stap" data-stap="over" aria-labelledby="wlH2">
+      <h2 class="pf-tile__title" id="wlH2">Over jou</h2>
+      <p class="pl-note">De coach gebruikt dit om je advies op maat te geven; je gewicht telt mee in de energie per sessie en in je eiwitdoel. Alles kun je leeg laten.</p>
+      <div class="st-acc-form wl-form wl-grid3">
+        <div class="fg"><label for="wlAge">Leeftijd</label><input type="number" id="wlAge" min="12" max="99" step="1" inputmode="numeric"></div>
+        <div class="fg"><label for="wlHeight">Lengte (cm)</label><input type="number" id="wlHeight" min="120" max="230" step="1" inputmode="numeric"></div>
+        <div class="fg"><label for="wlWeight">Gewicht vandaag (kg)</label><input type="text" id="wlWeight" inputmode="decimal" placeholder="bijv. 64,5"></div>
+      </div>
+    </section>
+
+    <section class="pf-tile wl-stap" data-stap="koppelingen" aria-labelledby="wlH3">
+      <h2 class="pf-tile__title" id="wlH3">Koppel je apps</h2>
+      <p class="pl-note">Strava levert je ritten en loopjes en is de belangrijkste bron: zonder Strava heeft PeakForm niets om mee te rekenen. Hevy (krachttraining, vereist Hevy Pro) en het kookboek zijn optioneel. Sleutels worden versleuteld bewaard en nooit meer getoond.</p>
+      <div id="wlKopMsg" class="hidden" role="status"></div>
+      <div class="st-bron-cards" id="wlKopCards"></div>
+    </section>
+
+    <section class="pf-tile wl-stap" data-stap="drempels" aria-labelledby="wlH4">
+      <h2 class="pf-tile__title" id="wlH4">Je drempels</h2>
+      <p class="pl-note">Hiermee rekent PeakForm je zones en trainingsbelasting. Weet je ze niet, laat dan leeg: zodra er genoeg Strava-data is, stelt PeakForm ze voor in Instellingen en neem je ze met één klik over.</p>
+      <div class="st-acc-form wl-form wl-grid2">
+        <div class="fg"><label for="wlLthrRun">LTHR hardlopen (bpm)</label><input type="number" id="wlLthrRun" min="100" max="220" step="1" inputmode="numeric" placeholder="bijv. 178"><small>Gemiddelde hartslag over de laatste 20 minuten van een 30 minuten all-out loop.</small></div>
+        <div class="fg"><label for="wlPace">Drempeltempo (mm:ss per km)</label><input type="text" id="wlPace" inputmode="numeric" placeholder="bijv. 5:15"><small>Het tempo dat je ongeveer een uur volhoudt, zoals je 10 km-wedstrijdtempo plus een paar seconden.</small></div>
+        <div class="fg"><label for="wlLthr">LTHR fiets (bpm)</label><input type="number" id="wlLthr" min="100" max="220" step="1" inputmode="numeric" placeholder="bijv. 168"><small>Zelfde test op de fiets. Ligt meestal 5 tot 10 slagen lager dan lopend.</small></div>
+        <div class="fg"><label for="wlHrMax">Max hartslag (bpm)</label><input type="number" id="wlHrMax" min="120" max="230" step="1" inputmode="numeric"><small>Alleen als terugval zolang LTHR ontbreekt.</small></div>
+        <div class="fg"><label for="wlFtp">FTP (W)</label><input type="number" id="wlFtp" min="50" max="600" step="1" inputmode="numeric"><small>Alleen als je met een vermogensmeter rijdt. Met vermogensdata rekent PeakForm hem zelf uit.</small></div>
+      </div>
+    </section>
+
+    <section class="pf-tile wl-stap" data-stap="beschikbaarheid" aria-labelledby="wlH5">
+      <h2 class="pf-tile__title" id="wlH5">Hoeveel tijd heb je?</h2>
+      <p class="pl-note">De planner bouwt je week binnen dit budget. Per dag bijsturen kan later op de Week-tab.</p>
+      <div class="st-acc-form wl-form wl-grid2">
+        <div class="fg"><label for="wlHours">Trainingsuren per week</label><input type="number" id="wlHours" min="1" max="25" step="0.5" inputmode="decimal" placeholder="bijv. 6" required></div>
+        <div class="fg"><label for="wlStrength">Krachtsessies per week</label><input type="number" id="wlStrength" min="0" max="7" step="1" inputmode="numeric" placeholder="bijv. 2"></div>
+        <div class="fg wl-full"><span class="wl-lbl" id="wlDaysLbl">Dagen waarop je kunt trainen</span><div class="wl-days" role="group" aria-labelledby="wlDaysLbl"><button type="button" class="wl-day" data-day="monday" aria-pressed="false" onclick="wlToggleDay(this)">Ma</button><button type="button" class="wl-day" data-day="tuesday" aria-pressed="false" onclick="wlToggleDay(this)">Di</button><button type="button" class="wl-day" data-day="wednesday" aria-pressed="false" onclick="wlToggleDay(this)">Wo</button><button type="button" class="wl-day" data-day="thursday" aria-pressed="false" onclick="wlToggleDay(this)">Do</button><button type="button" class="wl-day" data-day="friday" aria-pressed="false" onclick="wlToggleDay(this)">Vr</button><button type="button" class="wl-day" data-day="saturday" aria-pressed="false" onclick="wlToggleDay(this)">Za</button><button type="button" class="wl-day" data-day="sunday" aria-pressed="false" onclick="wlToggleDay(this)">Zo</button></div></div>
+      </div>
+    </section>
+
+    <section class="pf-tile wl-stap" data-stap="doel" aria-labelledby="wlH6">
+      <h2 class="pf-tile__title" id="wlH6">Waar train je naartoe?</h2>
+      <p class="pl-note">Een wedstrijd of tocht op een datum is je A-doel: de planner bouwt er fases naartoe, met afbouw in de laatste weken. Zonder doel draait hij een doorlopend blok.</p>
+      <div class="pl-note wl-gedaan hidden" id="wlDoelGedaan"></div>
+      <div class="st-acc-form wl-form wl-grid2" id="wlDoelForm">
+        <div class="fg"><label for="wlEvSport">Sport</label><select id="wlEvSport" onchange="wlDoelSport()"><option value="running">Hardlopen</option><option value="cycling">Fietsen</option></select></div>
+        <div class="fg"><label for="wlEvPreset">Soort</label><select id="wlEvPreset"></select></div>
+        <div class="fg"><label for="wlEvName">Naam</label><input type="text" id="wlEvName" maxlength="80" placeholder="bijv. Halve van Egmond"></div>
+        <div class="fg"><label for="wlEvDate">Datum</label><input type="date" id="wlEvDate"></div>
+      </div>
+      <p class="pl-note">Loop je vooral? Kies dan een loopdoel: een A-doel met sport Hardlopen zet de planner op hardlopen als hoofdsport. Afstand, doeltijd en hoogtemeters stel je daarna fijn af op de Doelen-tab.</p>
+    </section>
+
+    <section class="pf-tile wl-stap" data-stap="klaar" aria-labelledby="wlH7">
+      <h2 class="pf-tile__title" id="wlH7">Wat staat er klaar</h2>
+      <div id="wlSamenvatting"></div>
+      <p class="pl-note">Alles wat je oversloeg vind je terug in Instellingen en op de Doelen-tab. Deze stappen kun je opnieuw doorlopen via Instellingen › Account.</p>
+    </section>
+
+    <div class="wl-nav">
+      <button type="button" class="pf-btn-text" id="wlTerug" onclick="wlGa(-1)">Terug</button>
+      <span class="wl-nav-r">
+        <button type="button" class="pf-btn-text" id="wlOverslaan" onclick="wlOverslaan()">Overslaan</button>
+        <button type="button" class="pf-btn-soft pf-btn-soft--primary" id="wlVerder" onclick="wlVerder()">Volgende</button>
+      </span>
+    </div>
+   </div>
+  </div>
   <!-- INSTELLINGEN (G9: glasstijl, oordeelkop zonder AI; drempels als legenda bij hun zoneband) -->
   <div id="tab-instellingen" class="section hidden">
    <div class="pl st">
@@ -794,6 +886,7 @@
           <div class="pl-acts" id="stAccActs">
             <button type="button" class="pf-btn-soft" onclick="toonAccForm('pw')">Wachtwoord wijzigen</button>
             <button type="button" class="pf-btn-soft hidden" id="stAccNaamBtn" onclick="toonAccForm('naam')">Gebruikersnaam wijzigen</button>
+            <a class="pf-btn-text hidden" id="stAccWelkom" href="/start" onclick="event.preventDefault(); showTab('welkom')">Welkomstappen opnieuw</a>
           </div>
         </section>
 
@@ -1109,6 +1202,7 @@
 <script src="/js/pf-charttip.js"></script>
 <script src="/js/memory-map.js"></script>
 <script src="/js/app.js"></script>
+<script src="/js/welkom.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 
 </body>
