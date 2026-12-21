@@ -30,6 +30,8 @@ const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./av
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan, planDiagnostics } = require('./planOverview');
 const coachReport = require('./coachReport');
 const aiBlock = require('./aiBlock');
+const aiUsageLib = require('./aiUsage');
+const athleteProfileLib = require('./athleteProfile');
 const { sessionCompliance } = require('./public/js/compliance.js');
 const nutritionPhase = require('./nutritionPhase');
 const coachChat = require('./coachChat');
@@ -84,12 +86,38 @@ const ANTHROPIC_THINKING = ANTHROPIC_MODEL === 'claude-sonnet-5-5' ? { thinking:
 function anthropicText(data) {
   return (data?.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
 }
-async function callClaude({ system, user, maxTokens = 600 }) {
+// MU4: de enige weg naar de Anthropic-API. Controleert eerst het maandbudget
+// van de gebruiker (eigenaar onbegrensd), zet model en denkinstelling uit de
+// centrale configuratie erin en registreert daarna tokens en kosten in ai_usage.
+// purpose = korte naam van de functie, voor het overzicht in Instellingen.
+const aiUsage = aiUsageLib.createAiUsage({ query: (...a) => query(...a) });
+async function anthropicMessages(userId, purpose, body) {
+  if (userId === null || userId === undefined) throw new Error('AI-aanroep zonder gebruiker');
+  await aiUsage.assertBudget(userId, { isOwner: await isOwnerId(userId) });
   const r = await axios.post('https://api.anthropic.com/v1/messages', {
-    model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: maxTokens,
-    system, messages: [{ role: 'user', content: user }],
+    model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, ...body,
   }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });
-  return anthropicText(r.data);
+  try { await aiUsage.record(userId, purpose, r.data?.model || ANTHROPIC_MODEL, r.data?.usage); }
+  catch (err) { console.warn('AI-gebruik registreren mislukt:', err.message); }
+  return r.data;
+}
+async function callClaude({ userId, purpose, system, user, maxTokens = 600 }) {
+  const data = await anthropicMessages(userId, purpose, { max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] });
+  return anthropicText(data);
+}
+// Foutantwoord voor AI-routes: budget op = 429 met eigen melding.
+function sendAiError(res, err, prefix = '') {
+  if (err?.code === 'AI_BUDGET') return res.status(429).json({ error: err.message, aiBudget: true });
+  return res.status(500).json({ error: prefix + (err.response?.data?.error?.message || err.message) });
+}
+// Naam voor in een prompt als Strava geen voornaam meegeeft.
+function displayName(user) {
+  const n = String(user?.username || '').trim();
+  return n ? n[0].toUpperCase() + n.slice(1) : 'de atleet';
+}
+// Beschrijving van de atleet uit de eigen data (athleteProfile.js).
+function athleteOf(activities, hevyWorkouts) {
+  return athleteProfileLib.athleteProfile(activities, hevyWorkouts, new Date().toISOString().slice(0, 10));
 }
 
 const BYPASS_IPS = process.env.AUTH_BYPASS_IPS
@@ -2490,8 +2518,9 @@ app.get('/api/activity/:stravaId/route-zones', async (req, res) => {
 
 // AI-blok via aiBlock.js: cache in users.ai_insights, model uit ANTHROPIC_MODEL.
 function runUserAiBlock(userId, opts) {
+  const purpose = String(opts.cacheKey || 'ai-blok').replace(/_v?\d+.*$/, '');
   return aiBlock.runAiBlock(opts, {
-    callModel: callClaude,
+    callModel: args => callClaude({ ...args, userId, purpose }),
     readCache: async key => (await getUserById(userId)).ai_insights?.[key] || null,
     writeCache: async (key, entry) => {
       const fresh = await getUserById(userId);
@@ -2598,9 +2627,10 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
     const context = await buildActivityCoachContext(user, stravaId, activities, settings);
     if (!context) return res.status(404).json({ error: 'Activiteit niet gevonden in cache' });
     const isRun = context.sport === 'hardlopen';
+    const athlete = athleteOf(activities, await getHevyWorkouts(user.id));
     const out = await runUserAiBlock(req.userId, {
       cacheKey, context, force: true,
-      role: `Je bent een persoonlijke ${isRun ? 'hardloop' : 'wielren'}coach van een time-crunched atleet die fietst, krachttraint en hardloopt. Je schrijft het coachblok onder de cijfers van één ${isRun ? 'loop' : 'rit'}.`,
+      role: `Je bent een persoonlijke ${isRun ? 'hardloop' : 'wielren'}coach van een ${athlete.description}. Je schrijft het coachblok onder de cijfers van één ${isRun ? 'loop' : 'rit'}.`,
       shownText: ACTIVITY_SHOWN_TEXT,
       instructions: {
         vergelijking: 'hoe deze sessie zich verhoudt tot de vergelijkbare sessies in de CONTEXT. Bij werkblokken het verschil met de vorige keer, anders EF en hartslag. Een verschil in EF of hartslag onder ongeveer drie procent is ruis. Is vermogenGemeten false of belastingGeschat true, wees dan voorzichtig. Zijn er geen vergelijkbare sessies, zeg dat.',
@@ -2610,6 +2640,34 @@ app.post('/api/activity/:stravaId/analyse', async (req, res) => {
     });
     if (!out) return res.status(502).json({ error: 'Geen bruikbare coachtekst ontvangen' });
     res.json({ verdict: out.verdict, sections: out.sections, text: out.text });
+  } catch (err) { sendAiError(res, err); }
+});
+
+// MU4: AI-gebruik deze maand. De eigenaar ziet iedereen en zet de limieten;
+// een andere gebruiker ziet alleen haar eigen regel.
+app.get('/api/ai-usage', async (req, res) => {
+  try {
+    const isOwner = await isOwnerId(req.userId);
+    const { rows } = isOwner
+      ? await query('SELECT id, username FROM users ORDER BY id')
+      : await query('SELECT id, username FROM users WHERE id = $1', [req.userId]);
+    res.json({ isOwner, month: aiUsageLib.monthKey(), defaultLimitUsd: aiUsageLib.defaultLimitUsd(), users: await aiUsage.overview(rows, isOwnerId) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Body { limitUsd: getal >= 0, of null voor de standaardlimiet }.
+app.put('/api/ai-usage/:userId/limit', requireOwner, async (req, res) => {
+  try {
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId) || userId <= 0) return res.status(400).json({ error: 'ongeldig id' });
+    if (await isOwnerId(userId)) return res.status(400).json({ error: 'De eigenaar heeft geen limiet' });
+    const raw = req.body?.limitUsd;
+    const limit = raw === null || raw === '' || raw === undefined ? null : Number(raw);
+    if (limit !== null && (!Number.isFinite(limit) || limit < 0 || limit > 1000)) return res.status(400).json({ error: 'Limiet moet tussen 0 en 1000 dollar liggen' });
+    const target = await getUserById(userId).catch(() => null);
+    if (!target) return res.status(404).json({ error: 'Gebruiker niet gevonden' });
+    await aiUsage.setLimit(userId, limit === null ? null : Math.round(limit * 100) / 100);
+    res.json((await aiUsage.overview([{ id: userId, username: target.username }], isOwnerId))[0]);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -3011,20 +3069,21 @@ app.post('/api/hevy/workout/:hevyId/analyse', async (req, res) => {
     const coach = await workoutCoachFor(user, workout, templatesById);
     const lines = workoutCoachLines(workout, coach);
 
-    const aiResp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 250,
-      system: 'Je bent een persoonlijke krachttrainingscoach voor een fietser die ook krachttraint. Onder je tekst staan al de kerncijfers (duur, werksets, volume, gemiddelde RPE, beenbelasting), de sets per oefening, de e1RM per oefening, de werksets per spiergroep en het advies voor de volgende keer. Herhaal die niet en noem geen getallen. Schrijf maximaal 2 korte zinnen duiding: wat betekent deze sessie, gezien de vergelijking met de vorige keer dezelfde routine, het weekvolume en de volgende geplande sessie. Een e1RM-verschil binnen meetruis is geen vooruitgang of achteruitgang. Oordeel niet over RPE 10 als feit. Platte tekst: geen markdown, geen opsommingen, geen gedachtestreepjes.',
+    const athlete = athleteOf(await getActivitiesLite(user.id), await getHevyWorkouts(user.id));
+    const aiData = await anthropicMessages(user.id, 'workout', {
+      max_tokens: 250,
+      system: `Je bent een persoonlijke krachttrainingscoach van een ${athlete.description}.` + ' Onder je tekst staan al de kerncijfers (duur, werksets, volume, gemiddelde RPE, beenbelasting), de sets per oefening, de e1RM per oefening, de werksets per spiergroep en het advies voor de volgende keer. Herhaal die niet en noem geen getallen. Schrijf maximaal 2 korte zinnen duiding: wat betekent deze sessie, gezien de vergelijking met de vorige keer dezelfde routine, het weekvolume en de volgende geplande sessie. Een e1RM-verschil binnen meetruis is geen vooruitgang of achteruitgang. Oordeel niet over RPE 10 als feit. Platte tekst: geen markdown, geen opsommingen, geen gedachtestreepjes.',
       messages: [{ role: 'user', content: lines.join('\n') }]
-    }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });
+    });
 
-    const responseText = anthropicText(aiResp.data);
+    const responseText = anthropicText(aiData);
     const freshUser = await reqUser(req);
     const updatedInsights = { ...(freshUser.ai_insights || {}) };
     updatedInsights[cacheKey] = { text: responseText, ts: Date.now() };
     await saveUserFields(freshUser.id, { ai_insights: updatedInsights });
 
     res.json({ text: responseText });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { sendAiError(res, err); }
 });
 
 // ── Slaap ─────────────────────────────────────────────────────────────────────
@@ -3352,7 +3411,9 @@ function buildCoachSystemPrompt(ctx, athlete) {
   const titles = coachReport.SECTION_TITLES;
   const phase = nutritionPhase.nutritionPhase(ctx.settings, ctx.today);
   const phaseRole = !phase ? '' : phase.fase === 'cut' ? ' in een cut' : phase.fase === 'onderhoud' ? ' die op onderhoud eet' : ' in een opbouwfase';
-  return `Je bent een sport- en voedingswetenschappelijk onderlegde coach van ${athlete?.firstname || 'Pieter'}, een time-crunched atleet met concurrent training (fietsen, hardlopen, kracht)${phaseRole}. Je schrijft het weekrapport op de Coach-tab. Een deterministische engine heeft alles berekend en levert een CONTEXT als JSON. Reken of schat niets zelf.
+  const profile = athleteOf(ctx.activities, ctx.hevyWorkouts);
+  const sports = profile.sports ? ` (${profile.sports})` : '';
+  return `Je bent een sport- en voedingswetenschappelijk onderlegde coach van ${athlete?.firstname || displayName(ctx.user)}, een ${profile.description}${sports}${phaseRole}. Je schrijft het weekrapport op de Coach-tab. Een deterministische engine heeft alles berekend en levert een CONTEXT als JSON. Reken of schat niets zelf.
 
 Je rapport voegt duiding toe aan de tegels en de grafiek op dezelfde pagina. Die tonen al de vorm (TSB) met optimumband, de ACWR, de belasting van deze week met de vorige weken en de intensiteitsverdeling over acht weken. Noem die nooit als getal; beschrijf ze in woorden (bijvoorbeeld "onder je optimum").
 
@@ -3423,12 +3484,12 @@ app.post('/api/coach/report', async (req, res) => {
     }
     const prevReport = coachReport.previousWeekReport(saved, ctx.user.ai_insights?.coach_report_prev || null, ctx.monday);
     const context = buildCoachContext(ctx, note, prevReport);
-    const resp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 3500,
+    const respData = await anthropicMessages(ctx.user.id, 'weekrapport', {
+      max_tokens: 3500,
       system: buildCoachSystemPrompt(ctx, req.body?.athlete),
       messages: [{ role: 'user', content: 'CONTEXT\n' + JSON.stringify(context) }]
-    }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } });
-    const checked = coachReport.verifyCoachReport(coachReport.parseCoachReport(anthropicText(resp.data)), context, coachShownNumbers(ctx));
+    });
+    const checked = coachReport.verifyCoachReport(coachReport.parseCoachReport(anthropicText(respData)), context, coachShownNumbers(ctx));
     if (!checked) return res.status(502).json({ error: 'De coach gaf geen leesbaar rapport terug. Probeer het opnieuw.' });
     if (checked.dropped.length) console.warn(`Weekrapport: ${checked.dropped.length} zin(nen) weggelaten wegens onbekende of al getoonde getallen`);
     const report = checked.report;
@@ -3443,7 +3504,7 @@ app.post('/api/coach/report', async (req, res) => {
     res.json({ report, reportTs: entry.ts, reportReason: reason, fresh: true, cached: false });
   } catch (err) {
     console.error('coach report error:', err.response?.data || err.message);
-    res.status(500).json({ error: 'Rapport maken mislukt: ' + (err.response?.data?.error?.message || err.message) });
+    sendAiError(res, err, 'Rapport maken mislukt: ');
   }
 });
 
@@ -3520,7 +3581,7 @@ function buildCoachChatSystem(ctx, topic, topicFacts, athlete, profileText = '',
       ? `eiwit ${mt.proteinG} g (${mt.proteinGPerKg} g/kg), koolhydraten ${mt.carbsG} g, vet ${mt.fatG} g${mt.feasible === false ? ' (eiwit en vet passen niet binnen het kcal-doel)' : ''}`
       : `vet ${mt.fatG} g; eiwit en koolhydraten pas na een weging`);
 
-  return `${coachChat.chatGuide(athlete?.firstname, phase)}
+  return `${coachChat.chatGuide(athlete?.firstname || displayName(ctx.user), phase, athleteOf(ctx.activities, ctx.hevyWorkouts).description)}
 
 WETENSCHAPPELIJK KADER (canon: docs/PeakForm_Trainingstheorie.md)
 Banister: TSB = CTL − ATL. ACWR optimaal 0,8–1,3 (Gabbett 2016), boven 1,5 verhoogd blessurerisico. Monotony boven 2,0 = te weinig variatie (Foster 1998). Gepolariseerd ~80% laag (Seiler 2010). Concurrent training: duurvolume is de sterkste interferentiebron (Wilson 2012), kracht vóór duur met minimaal 6 uur herstel. ${nutritionPhase.phaseKader(phase)}
@@ -3723,11 +3784,11 @@ app.post('/api/coach/chat', async (req, res) => {
     const { text: rawText, toolInput, calls, trace } = await coachTools.runToolLoop({
       messages, proposalToolName: coachChat.PROPOSAL_TOOL.name,
       data: coachToolData(ctx), actions: recorder,
-      callModel: async (convo, { final }) => (await axios.post('https://api.anthropic.com/v1/messages', {
-        model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 500,
+      callModel: (convo, { final }) => anthropicMessages(ctx.user.id, 'coachchat', {
+        max_tokens: 500,
         system, tools, ...(final ? { tool_choice: { type: 'none' } } : {}),
         messages: convo,
-      }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } })).data,
+      }),
     });
     // P5: markering weg vóór cijfercontrole en opslag; alleen de aangeboden knoop telt.
     const { text, node: profileQuestion } = coachIntake.takeMarker(rawText, intake?.node || null);
@@ -3765,6 +3826,7 @@ app.post('/api/coach/chat', async (req, res) => {
       } catch (e) { console.error('coach chat: bon bewaren mislukt', e.message); }
     }
     // Het atletenbericht staat al in het gesprek; de frontend blijft daarin.
+    if (err?.code === 'AI_BUDGET') return res.status(429).json({ error: err.message, aiBudget: true, conversation });
     res.status(500).json({ error: 'De coach kon niet antwoorden: ' + (err.response?.data?.error?.message || err.message), conversation });
   }
 });
@@ -3774,14 +3836,14 @@ app.post('/api/coach/chat', async (req, res) => {
 // structured output bepaalt toevoegen/bijwerken/schrappen; coachMemory toetst
 // elke operatie en de melding komt op het bericht (memory_notes). Al verwerkt
 // = de bewaarde melding terug, zonder nieuwe aanroep.
-async function extractCoachMemory({ memories, userText, coachText, links = null }) {
-  const r = await axios.post('https://api.anthropic.com/v1/messages', {
-    model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 400,
+async function extractCoachMemory(userId, { memories, userText, coachText, links = null }) {
+  const data = await anthropicMessages(userId, 'coachgeheugen', {
+    max_tokens: 400,
     system: coachMemory.EXTRACTION_SYSTEM,
     output_config: { format: { type: 'json_schema', schema: coachMemory.EXTRACTION_SCHEMA } },
     messages: [{ role: 'user', content: coachMemory.extractionInput(memories, userText, coachText, links) }],
-  }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });
-  return coachMemory.parseExtraction(anthropicText(r.data));
+  });
+  return coachMemory.parseExtraction(anthropicText(data));
 }
 
 app.post('/api/coach/chat/:id/memory', async (req, res) => {
@@ -3809,14 +3871,14 @@ app.post('/api/coach/chat/:id/memory', async (req, res) => {
       topicKeys = coachMemoryTopicKeys({ activities, hevyWorkouts, templatesById, weekPlan: user.week_plan || {} }, userMsg.activity_id, msg.conversation_id);
     }
     const links = { targets, conversationId: msg.conversation_id, topicKeys, todayISO: today };
-    const raw = await extractCoachMemory({ memories, userText: userMsg?.content || '', coachText: msg.content, links });
+    const raw = await extractCoachMemory(user.id, { memories, userText: userMsg?.content || '', coachText: msg.content, links });
     const { ops, rejected } = coachMemory.validateOps(raw, memories, { targets, todayISO: today });
     if (rejected.length) console.warn('coach geheugen: operaties geweigerd', JSON.stringify(rejected));
     const notes = await applyCoachMemoryOps(user.id, ops, { conversationId: msg.conversation_id, messageId: id, notesFrom: coachMemory.notesFromOps });
     res.json({ notes, memory: await listCoachMemory(user.id) });
   } catch (err) {
     console.error('coach geheugen error:', err.response?.data || err.message);
-    res.status(500).json({ error: 'Onthouden mislukt: ' + (err.response?.data?.error?.message || err.message) });
+    sendAiError(res, err, 'Onthouden mislukt: ');
   }
 });
 
@@ -3839,13 +3901,13 @@ app.post('/api/coach/conversations/:id/memory-review', async (req, res) => {
     const memories = coachMemory.activeMemories(all, today);
     const targets = await coachMemoryLinkTargets(user.id, all);
     const links = { targets, conversationId: id, topicKeys: coachMemory.topicKeys({ conversationId: id }), todayISO: today };
-    const r = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 1500,
+    const data = await anthropicMessages(user.id, 'coachgeheugen', {
+      max_tokens: 1500,
       system: coachMemory.EXTRACTION_SYSTEM_TRANSCRIPT,
       output_config: { format: { type: 'json_schema', schema: coachMemory.EXTRACTION_SCHEMA } },
       messages: [{ role: 'user', content: coachMemory.transcriptExtractionInput(memories, convo, links) }],
-    }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' } });
-    const raw = coachMemory.parseExtraction(anthropicText(r.data));
+    });
+    const raw = coachMemory.parseExtraction(anthropicText(data));
     const { ops, rejected } = coachMemory.validateOps(raw, memories, { targets, todayISO: today, maxOps: coachMemory.MAX_OPS_TRANSCRIPT });
     if (rejected.length) console.warn('coach geheugen nalopen: operaties geweigerd', JSON.stringify(rejected));
     if (dry) return res.json({ dry: true, ops, rejected, messages: convo.length });
@@ -3853,7 +3915,7 @@ app.post('/api/coach/conversations/:id/memory-review', async (req, res) => {
     res.json({ notes, rejected, messages: convo.length });
   } catch (err) {
     console.error('coach geheugen nalopen error:', err.response?.data || err.message);
-    res.status(500).json({ error: 'Nalopen mislukt: ' + (err.response?.data?.error?.message || err.message) });
+    sendAiError(res, err, 'Nalopen mislukt: ');
   }
 });
 
@@ -4756,14 +4818,14 @@ app.post('/api/literature/upload', upload.single('file'), async (req, res) => {
     if (mime === 'application/pdf') {
       if (!process.env.ANTHROPIC_API_KEY) return res.status(400).json({ error: 'Anthropic API key vereist voor PDF-verwerking' });
       const base64 = req.file.buffer.toString('base64');
-      const resp = await axios.post('https://api.anthropic.com/v1/messages', {
-        model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING, max_tokens: 800,
+      const respData = await anthropicMessages(req.userId, 'literatuur', {
+        max_tokens: 800,
         messages: [{ role: 'user', content: [
           { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } },
           { type: 'text', text: 'Extraheer de kernbevindingen van dit wetenschappelijk artikel relevant voor sporttraining, krachttraining, duurtraining, concurrent training, voeding of periodisering. Geef een gestructureerde samenvatting van maximaal 400 woorden: studieopzet, belangrijkste bevindingen, praktische implicaties. Schrijf in het Nederlands.' }
         ]}]
-      }, { headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' } });
-      content = anthropicText(resp.data);
+      });
+      content = anthropicText(respData);
     } else {
       content = req.file.buffer.toString('utf8').substring(0, 4000);
     }
@@ -4773,7 +4835,7 @@ app.post('/api/literature/upload', upload.single('file'), async (req, res) => {
     const literature = [...(user.literature || []), entry];
     await saveUserFields(user.id, { literature });
     res.json(entry);
-  } catch (err) { res.status(500).json({ error: 'Upload mislukt: ' + err.message }); }
+  } catch (err) { sendAiError(res, err, 'Upload mislukt: '); }
 });
 
 // ── Week availability ─────────────────────────────────────────────────────────
@@ -5045,7 +5107,7 @@ async function vandaagCoachCard(req, res) {
   }
   const out = await runUserAiBlock(req.userId, {
     cacheKey: 'vandaag_ai', cacheTag, cacheStamp: stamp, ttlMs: VANDAAG_AI_TTL_MS, context, force: true,
-    role: 'Je bent de persoonlijke coach van een time-crunched atleet die fietst, krachttraint en hardloopt. Je schrijft de coachkaart bovenaan de pagina Vandaag, naast tegels met de cijfers van vandaag. Het plan van de planner is leidend: spreek het niet tegen en verzin geen andere sessie.',
+    role: `Je bent de persoonlijke coach van een ${athleteOf(acts, hevyWkts).description}.` + ' Je schrijft de coachkaart bovenaan de pagina Vandaag, naast tegels met de cijfers van vandaag. Het plan van de planner is leidend: spreek het niet tegen en verzin geen andere sessie.',
     shownText: VANDAAG_SHOWN_TEXT,
     instructions: {
       vergelijking: 'hoe de vorige keer ging dat deze sessiesoort op het plan stond: gemist of uitgevoerd, naleving, werkblokken (gepland tegenover gedaan, terugval of hartslagdrift in het laatste blok) en EF tegenover vergelijkbare sessies. Een verschil onder ongeveer drie procent is ruis. Is er geen vorige keer, zeg dat.',
@@ -5118,7 +5180,7 @@ async function activiteitenCoachCard(req, res) {
   }
   const out = await runUserAiBlock(req.userId, {
     cacheKey: 'activiteiten', cacheTag, cacheStamp: stamp, ttlMs: ACTIVITEITEN_AI_TTL_MS, context, force: true,
-    role: 'Je bent de persoonlijke coach van een time-crunched atleet die fietst, krachttraint en hardloopt. Je schrijft de coachkaart boven het activiteitenlogboek, naast tegels met de cijfers van de laatste zeven dagen en een grafiek met het volume per week. Je duidt het trainingspatroon van de laatste weken; het plan van de planner is leidend en je verzint geen sessies.',
+    role: `Je bent de persoonlijke coach van een ${athleteOf(acts, hevyWkts).description}.` + ' Je schrijft de coachkaart boven het activiteitenlogboek, naast tegels met de cijfers van de laatste zeven dagen en een grafiek met het volume per week. Je duidt het trainingspatroon van de laatste weken; het plan van de planner is leidend en je verzint geen sessies.',
     shownText: ACTIVITEITEN_SHOWN_TEXT,
     instructions: {
       vergelijking: 'hoe de laatste vier volle weken verschillen van de vier weken daarvoor: trainingsmodel en verdeling in tijd over laag, matig en hoog, sessies per sport en naleving van het plan. Een verschil van een paar procentpunt is ruis. Ontbreekt een periode, zeg dat.',
@@ -5216,7 +5278,7 @@ async function voortgangCoachCard(req, res) {
   const out = await runUserAiBlock(req.userId, {
     cacheKey: 'voortgang_ai', cacheTag, cacheStamp: stamp, ttlMs: VOORTGANG_AI_TTL_MS, context, force: true,
     sections: VOORTGANG_SECTIONS,
-    role: 'Je bent de persoonlijke coach van een time-crunched atleet die fietst, krachttraint en hardloopt. Je schrijft de trendkaart op de pagina Voortgang, naast kerncijfers, een vermogensprofiel en grafieken met de absolute waarden. Je duidt of de atleet fitter wordt door het laatste kwartaal met het kwartaal ervoor te vergelijken; het plan van de planner is leidend en je verzint geen sessies.',
+    role: `Je bent de persoonlijke coach van een ${athleteOf(acts, hevyWkts).description}.` + ' Je schrijft de trendkaart op de pagina Voortgang, naast kerncijfers, een vermogensprofiel en grafieken met de absolute waarden. Je duidt of de atleet fitter wordt door het laatste kwartaal met het kwartaal ervoor te vergelijken; het plan van de planner is leidend en je verzint geen sessies.',
     shownText: VOORTGANG_SHOWN_TEXT,
     instructions: {
       vergelijking: 'hoe de laatste 90 dagen zich verhouden tot de 90 dagen daarvoor: beste 5- en 20-minutenvermogen, EF, het tempo van de FTP-ontwikkeling, e1RM per lift en gewicht, en welk verschil in trainingsvolume per sport dat verklaart. Een e1RM-verschil onder de ruisgrens uit de CONTEXT is ruis; noem bij te weinig ritten dat de vergelijking ontbreekt.',
@@ -5229,15 +5291,15 @@ async function voortgangCoachCard(req, res) {
 app.post('/api/insights/:page', async (req, res) => {
   if (req.params.page === 'vandaag') {
     try { return await vandaagCoachCard(req, res); }
-    catch (err) { console.error('vandaag-coach error:', err.response?.data || err.message); return res.status(500).json({ error: 'Inzicht genereren mislukt: ' + (err.response?.data?.error?.message || err.message) }); }
+    catch (err) { console.error('vandaag-coach error:', err.response?.data || err.message); return sendAiError(res, err, 'Inzicht genereren mislukt: '); }
   }
   if (req.params.page === 'trends') {
     try { return await voortgangCoachCard(req, res); }
-    catch (err) { console.error('voortgang-coach error:', err.response?.data || err.message); return res.status(500).json({ error: 'Inzicht genereren mislukt: ' + (err.response?.data?.error?.message || err.message) }); }
+    catch (err) { console.error('voortgang-coach error:', err.response?.data || err.message); return sendAiError(res, err, 'Inzicht genereren mislukt: '); }
   }
   if (req.params.page === 'activiteiten') {
     try { return await activiteitenCoachCard(req, res); }
-    catch (err) { console.error('activiteiten-coach error:', err.response?.data || err.message); return res.status(500).json({ error: 'Inzicht genereren mislukt: ' + (err.response?.data?.error?.message || err.message) }); }
+    catch (err) { console.error('activiteiten-coach error:', err.response?.data || err.message); return sendAiError(res, err, 'Inzicht genereren mislukt: '); }
   }
   try {
     const { page } = req.params;
@@ -5335,20 +5397,13 @@ CTL (activiteitenniveau): ${m.ctl||'–'}`;
     }
 
     // Call Claude
-    const resp = await axios.post('https://api.anthropic.com/v1/messages', {
-      model: ANTHROPIC_MODEL, ...ANTHROPIC_THINKING,
+    const respData = await anthropicMessages(req.userId, 'inzicht-' + page, {
       max_tokens: maxTokens,
       system: systemPrompt,
       messages: [{ role: 'user', content: context }]
-    }, {
-      headers: {
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-        'content-type': 'application/json'
-      }
     });
 
-    const text = anthropicText(resp.data) || 'Geen inzicht gegenereerd.';
+    const text = anthropicText(respData) || 'Geen inzicht gegenereerd.';
 
     const payload = { text };
 
@@ -5360,7 +5415,7 @@ CTL (activiteitenniveau): ${m.ctl||'–'}`;
     res.json({ ...payload, cached: false });
   } catch(err) {
     console.error('insights error:', err.response?.data || err.message);
-    res.status(500).json({ error: 'Inzicht genereren mislukt: ' + (err.response?.data?.error?.message || err.message) });
+    sendAiError(res, err, 'Inzicht genereren mislukt: ');
   }
 });
 

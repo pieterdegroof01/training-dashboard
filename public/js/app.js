@@ -7990,6 +7990,7 @@ function _stBand(t, sub, bounds, min, max, fmt, foot, legend) {
 function renderInstellingenTab() {
   if (!document.getElementById('stTitle')) return;
   renderBronnen();
+  loadAiUsage();
   const cfg = S.data?.settings || {};
   const fs = S.fullState || {};
   const th = fs.thresholds || {};
@@ -8124,6 +8125,44 @@ function dismissFtpSuggestion() {
 // LTHR- en drempeltempo-suggesties (engine.suggestThresholds). Overnemen schrijft
 // de waarde in settings, Negeren onthoudt hem; de engine toont pas weer een
 // suggestie bij een betere waarde.
+// MU4: AI-gebruik deze maand (GET /api/ai-usage). De eigenaar ziet iedereen
+// en zet per gebruiker een maandlimiet in dollars; leeg = standaardlimiet.
+const _aiUsd = v => '$' + Number(v || 0).toFixed(2).replace('.', ',');
+async function loadAiUsage() {
+  const el = document.getElementById('stAiUsage');
+  if (!el) return;
+  let d;
+  try { d = await api('/api/ai-usage'); }
+  catch (e) { el.innerHTML = '<span class="pl-note">Niet geladen: ' + _stEsc(e.message) + '</span>'; return; }
+  const [y, m] = String(d.month).split('-');
+  const monthEl = document.getElementById('stAiMonth');
+  if (monthEl) monthEl.textContent = new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
+  el.innerHTML = (d.users || []).map(u => {
+    const name = d.isOwner ? _stEsc(u.username) + (u.isOwner ? ' (jij)' : '') : 'Verbruikt';
+    const of = u.limitUsd === null ? ' · onbegrensd' : ' van ' + _aiUsd(u.limitUsd) + (u.limitIsDefault ? ' (standaard)' : '');
+    const row = '<div class="pl-row"><span>' + name + '</span><b>' + _aiUsd(u.costUsd) + of + '</b></div>'
+      + '<div class="pl-note">' + u.calls + ' aanroep' + (u.calls === 1 ? '' : 'en') + ' · '
+      + Math.round((u.inputTokens + u.outputTokens) / 1000).toLocaleString('nl-NL') + 'k tokens</div>';
+    if (!d.isOwner || u.isOwner) return row;
+    const val = u.limitIsDefault ? '' : String(u.limitUsd);
+    return row + '<div class="pl-acts st-ai-limit"><label class="pl-note" for="stAiLim' + u.userId + '">Maandlimiet ($)</label> '
+      + '<input type="number" min="0" max="1000" step="0.5" inputmode="decimal" id="stAiLim' + u.userId + '" value="' + _stEsc(val) + '" placeholder="' + _stEsc(String(d.defaultLimitUsd)) + '" style="width:6em"> '
+      + '<button type="button" class="pf-btn-soft" onclick="saveAiLimit(' + u.userId + ', this)">Opslaan</button></div>';
+  }).join('') + (d.isOwner ? '<p class="pl-note">Kosten volgens de Anthropic-prijslijst. Leeg veld = standaardlimiet. Bij het bereiken van de limiet stopt de AI tot de eerste van de volgende maand.</p>' : '');
+}
+async function saveAiLimit(userId, btn) {
+  const inp = document.getElementById('stAiLim' + userId);
+  const raw = inp ? inp.value.trim().replace(',', '.') : '';
+  btn.disabled = true;
+  try {
+    await api('/api/ai-usage/' + userId + '/limit', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ limitUsd: raw === '' ? null : Number(raw) }) });
+    await loadAiUsage();
+  } catch (e) {
+    btn.disabled = false;
+    btn.insertAdjacentHTML('afterend', '<span class="pl-note" role="alert"> ' + _stEsc(e.message) + '</span>');
+  }
+}
+
 const _stEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const ST_THR_SUG = {
   lthrRide:      { title: 'LTHR fiets',      key: 'lthr',          dismissKey: 'lthrSuggestionDismissed' },

@@ -33,14 +33,14 @@ describe('server.js: geen AI-schrijfweg naar week_plan bij sync', () => {
 
   test('sync-all roept geen Anthropic aan en schrijft het gematchte plan terug', () => {
     const body = routeBody(SERVER_JS, "app.post('/api/strava/sync-all'", "app.get('/api/strava/history-summary'");
-    assert.ok(!body.includes('api.anthropic.com'));
+    assert.ok(!body.includes('api.anthropic.com') && !body.includes('anthropicMessages('));
     assert.ok(body.includes('matchPlannedToActual(data, userId)'));
     assert.ok(/saveUserFields\(userId, \{ week_plan: wp1 \}\)/.test(body));
   });
 
   test('webhook roept geen Anthropic aan en schrijft het gematchte plan terug', () => {
     const body = routeBody(SERVER_JS, "app.post('/webhook/strava'", "app.get('/activity/:id'");
-    assert.ok(!body.includes('api.anthropic.com'));
+    assert.ok(!body.includes('api.anthropic.com') && !body.includes('anthropicMessages('));
     assert.ok(/saveUserFields\(userId, \{ week_plan: wp1 \}\)/.test(body));
   });
 
@@ -52,7 +52,7 @@ describe('server.js: geen AI-schrijfweg naar week_plan bij sync', () => {
     for (const seg of routes) {
       const end = seg.indexOf('\n});\n');
       const r = end >= 0 ? seg.slice(0, end) : seg;   // alleen de handler zelf
-      if (!r.includes('api.anthropic.com')) continue;
+      if (!r.includes('api.anthropic.com') && !r.includes('anthropicMessages(') && !r.includes('runUserAiBlock(')) continue;
       assert.ok(!/week_plan\s*:/.test(r), 'route met AI-aanroep schrijft week_plan: ' + r.slice(0, 60));
     }
   });

@@ -2,6 +2,7 @@
 
 const { Pool } = require('pg');
 const { createDataCache } = require('./dataCache');
+const { SCHEMA_SQL: AI_USAGE_SQL } = require('./aiUsage');
 
 let pool = null;
 
@@ -452,6 +453,7 @@ async function initSchema() {
     );
 
 ${GOALS_SQL}
+${AI_USAGE_SQL}
     CREATE TABLE IF NOT EXISTS availability_slots (
       id          BIGSERIAL PRIMARY KEY,
       user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
