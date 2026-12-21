@@ -1,0 +1,61 @@
+// Krachtsessie van vandaag (G16): wat deed je op de vorige training van dezelfde split?
+// Leest alleen Hevy-gegevens terug, rekent of adviseert niets.
+(function (root) {
+  const LABEL = { legs: 'beendag', push: 'pushdag', pull: 'pulldag', upper: 'bovenlichaamdag', full: 'full-body-dag' };
+
+  // Fijner dan de engine (_splitKey voegt push en pull samen): de oefeningen moeten overeenkomen.
+  function splitOf(text) {
+    const t = String(text || '').toLowerCase();
+    if (/\blegs?\b|\bbenen\b|\bbeen|lower|onderlichaam/.test(t)) return 'legs';
+    if (/full|volledig|total/.test(t)) return 'full';
+    if (/push|chest/.test(t)) return 'push';
+    if (/pull|\bback\b/.test(t)) return 'pull';
+    if (/upper|bovenlichaam/.test(t)) return 'upper';
+    return null;
+  }
+
+  // Zwaarste werkset; bij gelijk gewicht de set met de meeste herhalingen, daarna de langste.
+  function bestSet(sets) {
+    const val = s => [s.weight_kg || 0, s.reps || 0, s.duration_seconds || 0];
+    return sets.reduce((a, b) => {
+      const x = val(a), y = val(b), i = x.findIndex((v, k) => v !== y[k]);
+      return i >= 0 && y[i] > x[i] ? b : a;
+    });
+  }
+
+  function setLabel(s) {
+    const kg = s.weight_kg > 0 ? String(Math.round(s.weight_kg * 100) / 100).replace('.', ',') + ' kg' : '';
+    if (kg && s.reps) return kg + ' × ' + s.reps;
+    if (s.reps) return s.reps + ' herh.';
+    const sec = s.duration_seconds ? s.duration_seconds + ' s' : '';
+    return [kg, sec].filter(Boolean).join(' × ');
+  }
+
+  // Lokale datum: een workout van 's avonds laat staat in UTC soms op een andere dag.
+  function localDate(iso) {
+    const d = new Date(iso);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  // session: geplande krachtsessie; dayStartMs: begin van vandaag, de workout van vandaag telt niet als vorige.
+  function previous(session, workouts, dayStartMs) {
+    const split = splitOf(session && session.split) || splitOf(session && session.title);
+    if (!split) return null;
+    const out = { split, label: LABEL[split], date: null, exercises: [] };
+    const past = (workouts || [])
+      .filter(w => splitOf(w.title) === split && Date.parse(w.start_time) < dayStartMs)
+      .sort((a, b) => Date.parse(b.start_time) - Date.parse(a.start_time));
+    for (const w of past) {
+      const exercises = (w.exercises || []).map(e => {
+        const work = (e.sets || []).filter(s => s.type !== 'warmup' && (s.reps > 0 || s.duration_seconds > 0));
+        return work.length ? { name: e.title || '', sets: work.length, best: setLabel(bestSet(work)) } : null;
+      }).filter(Boolean);
+      if (exercises.length) return { ...out, date: localDate(w.start_time), exercises };
+    }
+    return out;
+  }
+
+  const api = { splitOf, bestSet, setLabel, previous };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.PFStrengthSession = api;
+})(typeof window !== 'undefined' ? window : this);
