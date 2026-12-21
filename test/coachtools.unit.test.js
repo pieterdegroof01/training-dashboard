@@ -184,6 +184,7 @@ test('readinessCore: onderdelen als score/max en grootste verlies', () => {
   assert.equal(readinessCore(null), null);
   const full = readinessCore({ total: 100, breakdown: { tsb: 28, sleep: 20, acwr: 16, monotony: 12, loadSlope: 8, nutrition: 8, strengthFatigue: 8 } });
   assert.equal(full.meeste_puntverlies, null);
+});
 
 describe('trends gewicht, kracht en herstel', () => {
   test('haal_gewicht: metingen plus weekgemiddelde en verschil met vorige week met wegingen', () => {
