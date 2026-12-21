@@ -2,7 +2,7 @@
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  READ_TOOLS, strengthCore, sleepCore, toolKrachtoefening, toolActiviteiten, toolSlaap, toolVoeding, runToolLoop, MAX_ROUNDS,
+  READ_TOOLS, strengthCore, sleepCore, sessionsCore, toolKrachtoefening, toolActiviteiten, toolSlaap, toolVoeding, runToolLoop, MAX_ROUNDS,
 } = require('../coachTools');
 
 const today = '2026-12-18';
@@ -58,7 +58,8 @@ describe('toolActiviteiten', () => {
   const data = { activities, hevyWorkouts: hevy, activityFacts: a => ({ datum: a.start_date.slice(0, 10), type: a.type }) };
   test('filter op sport en kracht uit Hevy, niet dubbel uit Strava', () => {
     const r = toolActiviteiten({ van: '2026-12-08', tot: '2026-12-18' }, data);
-    assert.deepStrictEqual(r.activiteiten.map(a => a.sport), ['fiets', 'kracht', 'loop', 'kracht']);
+    // 10 dec: Hevy 08:00 lokaal vóór de rit van 09:00 lokaal (volgorde op kloktijd).
+    assert.deepStrictEqual(r.activiteiten.map(a => a.sport), ['kracht', 'fiets', 'loop', 'kracht']);
     assert.equal(toolActiviteiten({ van: '2026-12-08', tot: '2026-12-18', sport: 'fiets' }, data).aantal, 1);
   });
   test('periode langer dan 92 dagen of ongeldige datum geeft fout', () => {
@@ -124,5 +125,31 @@ describe('runToolLoop', () => {
   test('tooldefinities zijn alleen-lezen en hebben een schema', () => {
     assert.deepStrictEqual(READ_TOOLS.map(t => t.name), ['haal_krachtoefening', 'haal_activiteiten', 'haal_slaap', 'haal_voeding', 'haal_literatuur']);
     assert.ok(READ_TOOLS.every(t => t.input_schema.type === 'object'));
+  });
+});
+
+describe('sessionsCore: kloktijden en volgorde (zaterdag eerst rit, dan kracht)', () => {
+  // Rit 09:00-11:10 lokaal (start_date_local is wandklok), Hevy 11:40-13:21 lokaal = 10:40Z-12:21Z in de winter.
+  const activities = [
+    { id: 10, type: 'Ride', name: 'Ochtendrit', start_date: '2026-12-19T08:00:00Z', start_date_local: '2026-12-19T09:00:00Z', moving_time: 124 * 60, elapsed_time: 130 * 60 },
+    { id: 11, type: 'WeightTraining', start_date: '2026-12-19T10:40:00Z', start_date_local: '2026-12-19T11:40:00Z', moving_time: 6000 },
+    { id: 12, type: 'Ride', start_date: '2026-11-01T08:00:00Z', start_date_local: '2026-11-01T09:00:00Z', moving_time: 3600 },
+  ];
+  const hevyW = [
+    { title: 'Anterior', start_time: '2026-12-19T10:40:00Z', end_time: '2026-12-19T12:21:00Z', exercises: [] },
+    { title: 'Posterior', start_time: '2026-12-20T09:00:00Z', end_time: '2026-12-20T10:15:00Z', exercises: [] },
+  ];
+  test('chronologisch, lokale tijd, tussentijd in uren, Strava-kracht niet dubbel', () => {
+    const r = sessionsCore(activities, hevyW, '2026-12-20');
+    assert.deepStrictEqual(r, [
+      { datum: '2026-12-19', start: '09:00', eind: '11:10', sport: 'fiets', naam: 'Ochtendrit', duur_min: 124 },
+      { datum: '2026-12-19', start: '11:40', eind: '13:21', sport: 'kracht', naam: 'Anterior', duur_min: 101, uur_na_vorige: 0.5 },
+      { datum: '2026-12-20', start: '10:00', eind: '11:15', sport: 'kracht', naam: 'Posterior', duur_min: 75, uur_na_vorige: 20.7 },
+    ]);
+  });
+  test('haal_activiteiten geeft start en eind en sorteert binnen een dag op tijd', () => {
+    const data = { activities, hevyWorkouts: hevyW, activityFacts: a => ({ datum: a.start_date.slice(0, 10) }) };
+    const r = toolActiviteiten({ van: '2026-12-19', tot: '2026-12-19' }, data);
+    assert.deepStrictEqual(r.activiteiten.map(a => [a.sport, a.start, a.eind]), [['fiets', '09:00', '11:10'], ['kracht', '11:40', '13:21']]);
   });
 });

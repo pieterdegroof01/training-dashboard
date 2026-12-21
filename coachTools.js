@@ -13,6 +13,7 @@ const CORE_WEEKS = 4;            // oefeningen uit de laatste 4 weken
 const CORE_SESSIONS = 2;         // per oefening de laatste 2 sessies
 const CORE_MAX_EXERCISES = 20;
 const CORE_SLEEP_DAYS = 7;
+const CORE_SESSION_DAYS = 7;     // sessies met kloktijden in de vaste kern
 const MAX_EXERCISE_WEEKS = 26;
 const MAX_EXERCISE_SESSIONS = 40;
 const MAX_ACTIVITIES = 40;
@@ -40,7 +41,7 @@ const READ_TOOLS = [
   {
     name: 'haal_activiteiten',
     description: 'Haal activiteiten in een periode op met de berekende waarden van de engine (duur, afstand, vermogen, hartslag, zone, IF, belasting). ' +
-      'Krachtsessies komen uit Hevy (werksets, tonnage, gem. RPE). Maximaal ' + MAX_RANGE_DAYS + ' dagen per aanroep.',
+      'Krachtsessies komen uit Hevy (werksets, tonnage, gem. RPE). start en eind zijn lokale kloktijden, op volgorde per dag. Maximaal ' + MAX_RANGE_DAYS + ' dagen per aanroep.',
     input_schema: {
       type: 'object',
       properties: {
@@ -87,6 +88,41 @@ const READ_TOOL_NAMES = new Set(READ_TOOLS.map(t => t.name));
 
 const isoOf = v => String(v || '').slice(0, 10);
 const r1 = v => (Number.isFinite(Number(v)) ? Math.round(Number(v) * 10) / 10 : null);
+
+// Kloktijden (lokaal, Europe/Amsterdam) zodat de coach volgorde en tussentijd
+// van sessies op één dag ziet (kracht vóór duur, minimaal 6 uur ertussen).
+// Wandklok-ms = lokale datum + tijd gecodeerd als UTC, zodat verschillen in
+// minuten kloppen en datum/tijd met getUTC* af te lezen zijn.
+const TZ = 'Europe/Amsterdam';
+const WALL_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+function wallFromUtc(iso) {
+  const d = new Date(iso);
+  if (!iso || isNaN(d)) return null;
+  const p = Object.fromEntries(WALL_FMT.formatToParts(d).map(x => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+}
+// Strava: start_date_local is al lokale wandklok (met een Z erachter).
+function stravaWindow(a) {
+  let start = Date.parse(a?.start_date_local || '');
+  if (!Number.isFinite(start)) start = wallFromUtc(a?.start_date);
+  if (!Number.isFinite(start)) return null;
+  const sec = Number(a.elapsed_time) || Number(a.moving_time) || 0;
+  return { start, end: start + sec * 1000 };
+}
+// Hevy: start_time/end_time zijn UTC.
+function hevyWindow(w) {
+  const start = wallFromUtc(w?.start_time);
+  if (!Number.isFinite(start)) return null;
+  const end = wallFromUtc(w.end_time);
+  return { start, end: Number.isFinite(end) && end >= start ? end : start };
+}
+const hhmm = ms => new Date(ms).toISOString().slice(11, 16);
+const wallDate = ms => new Date(ms).toISOString().slice(0, 10);
+function clockFields(win) {
+  return win ? { start: hhmm(win.start), eind: hhmm(win.end) } : {};
+}
 
 // Werksets van één oefening in één workout, via engine.computeWorkoutStrengthSummary.
 function exerciseSessions(hevyWorkouts, matchFn, fromISO, toISO) {
@@ -138,6 +174,42 @@ function sleepCore(sleepMap, sleepMetrics, todayISO) {
     if (n && n.hours != null) nights.push({ datum: d, uren: r1(n.hours), kwaliteit: n.quality ?? null });
   }
   return { nachten: nights, engine: sleepSummary(sleepMetrics) };
+}
+
+// Vaste kern sessies: alle activiteiten (Strava zonder kracht, kracht uit Hevy)
+// van de laatste 7 dagen in chronologische volgorde met lokale start- en
+// eindtijd. uur_na_vorige = uren tussen het einde van de vorige sessie en de
+// start van deze, alleen als dat binnen 24 uur valt.
+function sessionsCore(activities, hevyWorkouts, todayISO, days = CORE_SESSION_DAYS) {
+  const from = addDaysISO(todayISO, -(days - 1));
+  const rows = [];
+  for (const a of activities || []) {
+    const s = SPORT_OF(a);
+    if (s === 'kracht') continue;
+    const win = stravaWindow(a);
+    if (!win) continue;
+    rows.push({ win, sport: s, naam: a.name || null, duur_min: a.moving_time ? Math.round(a.moving_time / 60) : null });
+  }
+  for (const w of hevyWorkouts || []) {
+    const win = hevyWindow(w);
+    if (!win) continue;
+    rows.push({ win, sport: 'kracht', naam: w.title || null, duur_min: Math.round((win.end - win.start) / 60000) || null });
+  }
+  rows.sort((a, b) => a.win.start - b.win.start);
+  const out = [];
+  let prevEnd = null;
+  for (const r of rows) {
+    const d = wallDate(r.win.start);
+    if (d >= from && d <= todayISO) {
+      const gapH = prevEnd != null ? (r.win.start - prevEnd) / 3600000 : null;
+      out.push({
+        datum: d, ...clockFields(r.win), sport: r.sport, naam: r.naam, duur_min: r.duur_min,
+        ...(gapH != null && gapH < 24 ? { uur_na_vorige: Math.max(0, r1(gapH)) } : {}),
+      });
+    }
+    prevEnd = prevEnd == null ? r.win.end : Math.max(prevEnd, r.win.end);
+  }
+  return out;
 }
 
 function sleepSummary(m) {
@@ -193,22 +265,24 @@ function toolActiviteiten(input, { activities, hevyWorkouts, activityFacts }) {
       const s = SPORT_OF(a);
       if (s === 'kracht') continue;          // kracht komt uit Hevy, niet dubbel uit Strava
       if (sport !== 'alle' && s !== sport) continue;
-      rows.push({ sport: s, id: Number(a.id), ...activityFacts(a) });
+      rows.push({ sport: s, id: Number(a.id), ...activityFacts(a), ...clockFields(stravaWindow(a)), _t: stravaWindow(a)?.start ?? 0 });
     }
   }
   if (sport === 'alle' || sport === 'kracht') {
     for (const w of hevyWorkouts || []) {
-      const d = isoOf(w?.start_time);
+      const hw = hevyWindow(w);
+      const d = hw ? wallDate(hw.start) : isoOf(w?.start_time);
       if (d < van || d > tot) continue;
       const sum = engine.computeWorkoutStrengthSummary(w);
       rows.push({
-        sport: 'kracht', datum: d, naam: w.title || null, duur_min: sum.durationMin,
+        sport: 'kracht', datum: d, ...clockFields(hevyWindow(w)), _t: hevyWindow(w)?.start ?? 0, naam: w.title || null, duur_min: sum.durationMin,
         werksets: sum.workingSets, tonnage_kg: sum.tonnage, gem_rpe: sum.avgRPE,
         oefeningen: sum.perExercise.filter(e => e.sets.length).map(e => e.name),
       });
     }
   }
-  rows.sort((a, b) => String(a.datum).localeCompare(String(b.datum)));
+  rows.sort((a, b) => String(a.datum).localeCompare(String(b.datum)) || a._t - b._t);
+  for (const r of rows) delete r._t;
   const total = rows.length;
   const shown = rows.slice(-MAX_ACTIVITIES);
   return { van, tot, sport, aantal: total, ...(total > shown.length ? { ingekort_tot_laatste: shown.length } : {}), activiteiten: shown };
@@ -333,6 +407,6 @@ async function runToolLoop({ messages, callModel, data, proposalToolName, maxRou
 
 module.exports = {
   READ_TOOLS, READ_TOOL_NAMES, MAX_ROUNDS, MAX_EXERCISE_WEEKS, MAX_ACTIVITIES,
-  strengthCore, sleepCore, runReadTool, runToolLoop,
+  strengthCore, sleepCore, sessionsCore, stravaWindow, hevyWindow, clockFields, runReadTool, runToolLoop,
   toolKrachtoefening, toolActiviteiten, toolSlaap, toolVoeding, toolLiteratuur, LIT_CHUNK,
 };
