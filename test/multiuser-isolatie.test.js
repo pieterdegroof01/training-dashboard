@@ -89,7 +89,7 @@ describe('MU2 integratie: twee gebruikers, geen lek', { skip: runIntegration ? f
   const env = {
     JWT_SECRET: 'mu2-test-geheim',
     AUTH_USERNAME: 'eigenaar',
-    AUTH_PASSWORD_HASH: '$2a$04$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuuabcdefghi',
+    AUTH_PASSWORD_HASH: '$2a$04$' + 'a'.repeat(53), // ongeldige nephash, nooit gelijk
     MULTI_USER_LOGIN: '1',
     // MU3: Pieters env-sleutels staan aan; B mag er nooit op draaien.
     INTEGRATIONS_KEY: '11'.repeat(32),

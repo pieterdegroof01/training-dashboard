@@ -10,11 +10,12 @@ const { newDb } = require('pg-mem');
 
 const { createAuth } = require('../auth');
 const { maakGebruiker } = require('../scripts/maak-gebruiker');
+const { nepWachtwoord } = require('./nepwachtwoord');
 
-const SECRET = 'testgeheim';
-const HASH_PIETER_DB = bcrypt.hashSync('oud-wachtwoord', 4);
-const HASH_PIETER_ENV = bcrypt.hashSync('nieuw-wachtwoord', 4);
-const HASH_ANNA = bcrypt.hashSync('anna-wachtwoord', 4);
+const SECRET = nepWachtwoord('jwt');
+const HASH_PIETER_DB = bcrypt.hashSync(nepWachtwoord('oud'), 4);
+const HASH_PIETER_ENV = bcrypt.hashSync(nepWachtwoord('nieuw'), 4);
+const HASH_ANNA = bcrypt.hashSync(nepWachtwoord('anna'), 4);
 
 function setup({ multiUser = false, users } = {}) {
   const rows = users || [
@@ -39,17 +40,17 @@ function setup({ multiUser = false, users } = {}) {
 describe('auth.checkLogin', () => {
   test('eigenaar logt in met het wachtwoord uit de database en houdt zijn id', async () => {
     const { auth } = setup();
-    assert.deepEqual(await auth.checkLogin('pieter', 'oud-wachtwoord'), { ok: true, userId: 7, username: 'pieter' });
+    assert.deepEqual(await auth.checkLogin('pieter', nepWachtwoord('oud')), { ok: true, userId: 7, username: 'pieter' });
   });
 
   test('eigenaar logt ook in met AUTH_PASSWORD_HASH uit de omgeving, id uit de users-rij', async () => {
     const { auth } = setup();
-    assert.deepEqual(await auth.checkLogin('pieter', 'nieuw-wachtwoord'), { ok: true, userId: 7, username: 'pieter' });
+    assert.deepEqual(await auth.checkLogin('pieter', nepWachtwoord('nieuw')), { ok: true, userId: 7, username: 'pieter' });
   });
 
   test('het omgevingswachtwoord geldt niet voor een andere gebruikersnaam', async () => {
     const { auth } = setup({ multiUser: true });
-    assert.equal((await auth.checkLogin('anna', 'nieuw-wachtwoord')).ok, false);
+    assert.equal((await auth.checkLogin('anna', nepWachtwoord('nieuw'))).ok, false);
   });
 
   test('fout wachtwoord en onbekende gebruiker geven 401', async () => {
@@ -61,14 +62,14 @@ describe('auth.checkLogin', () => {
 
   test('andere gebruiker wordt geweigerd zolang MULTI_USER_LOGIN uit staat', async () => {
     const { auth } = setup();
-    const r = await auth.checkLogin('anna', 'anna-wachtwoord');
+    const r = await auth.checkLogin('anna', nepWachtwoord('anna'));
     assert.equal(r.ok, false);
     assert.equal(r.status, 403);
   });
 
   test('andere gebruiker logt in met eigen id als MULTI_USER_LOGIN aan staat', async () => {
     const { auth } = setup({ multiUser: true });
-    assert.deepEqual(await auth.checkLogin('anna', 'anna-wachtwoord'), { ok: true, userId: 9, username: 'anna' });
+    assert.deepEqual(await auth.checkLogin('anna', nepWachtwoord('anna')), { ok: true, userId: 9, username: 'anna' });
   });
 
   test('zonder database logt alleen de eigenaar in, zonder id', async () => {
@@ -78,7 +79,7 @@ describe('auth.checkLogin', () => {
       getDefaultUserId: async () => null,
       envUsername: 'pieter', envPasswordHash: HASH_PIETER_ENV, jwtSecret: SECRET, bcrypt, jwt,
     });
-    assert.deepEqual(await auth.checkLogin('pieter', 'nieuw-wachtwoord'), { ok: true, userId: null, username: 'pieter' });
+    assert.deepEqual(await auth.checkLogin('pieter', nepWachtwoord('nieuw')), { ok: true, userId: null, username: 'pieter' });
     const token = auth.signSession({ userId: null, username: 'pieter' });
     assert.deepEqual(await auth.resolveToken(token), { userId: null, username: 'pieter' });
   });
@@ -140,28 +141,28 @@ describe('scripts/maak-gebruiker', () => {
 
   test('maakt een nieuwe gebruiker met bcrypt-hash; bestaand id blijft gelijk', async () => {
     const query = memDb();
-    const r = await maakGebruiker(query, { username: 'anna', password: 'lang-genoeg-1' });
+    const r = await maakGebruiker(query, { username: 'anna', password: nepWachtwoord('lang1') });
     assert.equal(r.created, true);
     const { rows } = await query('SELECT id, username, password_hash FROM users ORDER BY id');
     assert.equal(rows.length, 2);
     assert.equal(Number(rows[0].id), 1);
     assert.equal(rows[0].username, 'pieter');
     assert.equal(rows[1].username, 'anna');
-    assert.ok(bcrypt.compareSync('lang-genoeg-1', rows[1].password_hash));
+    assert.ok(bcrypt.compareSync(nepWachtwoord('lang1'), rows[1].password_hash));
   });
 
   test('weigert een bestaande naam zonder --reset-wachtwoord, en reset met de vlag', async () => {
     const query = memDb();
-    await assert.rejects(maakGebruiker(query, { username: 'pieter', password: 'lang-genoeg-1' }), /bestaat al/);
-    const r = await maakGebruiker(query, { username: 'pieter', password: 'lang-genoeg-2', reset: true });
+    await assert.rejects(maakGebruiker(query, { username: 'pieter', password: nepWachtwoord('lang1') }), /bestaat al/);
+    const r = await maakGebruiker(query, { username: 'pieter', password: nepWachtwoord('lang2'), reset: true });
     assert.equal(r.created, false);
     const { rows } = await query("SELECT password_hash FROM users WHERE username = 'pieter'");
-    assert.ok(bcrypt.compareSync('lang-genoeg-2', rows[0].password_hash));
+    assert.ok(bcrypt.compareSync(nepWachtwoord('lang2'), rows[0].password_hash));
   });
 
   test('weigert een kort wachtwoord en een ongeldige naam', async () => {
     const query = memDb();
     await assert.rejects(maakGebruiker(query, { username: 'anna', password: 'kort' }), /minstens/);
-    await assert.rejects(maakGebruiker(query, { username: 'a b', password: 'lang-genoeg-1' }), /Gebruikersnaam/);
+    await assert.rejects(maakGebruiker(query, { username: 'a b', password: nepWachtwoord('lang1') }), /Gebruikersnaam/);
   });
 });
