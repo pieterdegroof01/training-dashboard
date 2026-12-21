@@ -19,7 +19,7 @@ const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zo
 const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getInputFingerprint, getIntegrationToken, saveIntegrationToken, dataCache } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, dataCache } = require('./db');
 const bronnen = require('./bronnen');
 const garmin = require('./garmin');
 const { createStravaTokenManager } = require('./stravaToken');
@@ -3525,7 +3525,8 @@ function coachToolData(ctx) {
   return {
     hevyWorkouts: ctx.hevyWorkouts || [], activities: ctx.activities || [], sleepMap: ctx.sleep || {},
     nutrition: ctx.nutrition || {}, weightKg: ctx.state.currentWeight ?? null, todayISO: ctx.today,
-    literature: ctx.user.literature || [],
+    literature: ctx.user.literature || [], weightMap: ctx.weight || {}, templatesById: ctx.templatesById || {},
+    garminDaily: ctx.garminDaily || [],
     weekPlan: ctx.weekPlan || {}, progressionLog: (ctx.user.progression_levels || {}).log || [], canonText: canonText(),
     activityFacts: a => coachActivityFacts(a, ctx.activities, ctx.settings, null).facts,
   };
@@ -3632,6 +3633,8 @@ app.post('/api/coach/chat', async (req, res) => {
       // B2: invoer via de coach in de synclog (bron = soort, kanaal coach).
       onRecorded: (soort) => logSourceEvent(ctx.user.id, { source: soort, kind: 'coach', ok: true, count: 1 }),
     });
+    // Garmin HRV/rusthartslag alleen voor haal_hrv_rusthartslag (ruwe waarden, niet in de engine).
+    ctx.garminDaily = await getGarminDaily(ctx.user.id, { since: addDaysISO(ctx.today, -400) }).catch(() => []);
     // Tool-loop (M6f): alleen-lezen tools lezen uit de DB-context, nooit uit de Hevy-API.
     const { text: rawText, toolInput, calls, trace } = await coachTools.runToolLoop({
       messages, proposalToolName: coachChat.PROPOSAL_TOOL.name,

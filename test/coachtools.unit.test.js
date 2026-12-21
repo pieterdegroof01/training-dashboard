@@ -2,7 +2,7 @@
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  READ_TOOLS, strengthCore, sleepCore, sessionsCore, toolKrachtoefening, toolActiviteiten, toolSlaap, toolVoeding, runToolLoop, MAX_ROUNDS,
+  READ_TOOLS, runReadTool, toolGewicht, toolKrachtvolume, toolE1rmTrend, toolHrvRusthartslag, strengthCore, sleepCore, sessionsCore, toolKrachtoefening, toolActiviteiten, toolSlaap, toolVoeding, runToolLoop, MAX_ROUNDS,
 } = require('../coachTools');
 
 const today = '2026-12-18';
@@ -123,7 +123,7 @@ describe('runToolLoop', () => {
     assert.equal(r.text, 'klaar');
   });
   test('tooldefinities zijn alleen-lezen en hebben een schema', () => {
-    assert.deepStrictEqual(READ_TOOLS.map(t => t.name), ['haal_krachtoefening', 'haal_activiteiten', 'haal_slaap', 'haal_voeding', 'haal_literatuur', 'haal_sessie_inhoud', 'haal_progressie', 'haal_canon']);
+    assert.deepStrictEqual(READ_TOOLS.map(t => t.name), ['haal_krachtoefening', 'haal_activiteiten', 'haal_slaap', 'haal_voeding', 'haal_literatuur', 'haal_sessie_inhoud', 'haal_progressie', 'haal_canon', 'haal_gewicht', 'haal_krachtvolume', 'haal_e1rm_trend', 'haal_hrv_rusthartslag']);
     assert.ok(READ_TOOLS.every(t => t.input_schema.type === 'object'));
   });
 });
@@ -184,4 +184,63 @@ test('readinessCore: onderdelen als score/max en grootste verlies', () => {
   assert.equal(readinessCore(null), null);
   const full = readinessCore({ total: 100, breakdown: { tsb: 28, sleep: 20, acwr: 16, monotony: 12, loadSlope: 8, nutrition: 8, strengthFatigue: 8 } });
   assert.equal(full.meeste_puntverlies, null);
+
+describe('trends gewicht, kracht en herstel', () => {
+  test('haal_gewicht: metingen plus weekgemiddelde en verschil met vorige week met wegingen', () => {
+    const weightMap = { '2026-11-30': 80, '2026-12-02': 79, '2026-12-14': 78.6, '2026-12-16': 78.2, '2026-11-01': 90 };
+    const r = toolGewicht({ van: '2026-11-30', tot: '2026-12-18' }, { weightMap });
+    assert.equal(r.aantal_metingen, 4);
+    assert.deepStrictEqual(r.weken.map(w => [w.week_vanaf, w.wegingen, w.gem_kg, w.verschil_vorige_week_kg]), [
+      ['2026-11-30', 2, 79.5, null], ['2026-12-07', 0, null, null], ['2026-12-14', 2, 78.4, -1.1],
+    ]);
+    assert.ok(toolGewicht({ van: '2025-01-01', tot: '2026-12-18' }, { weightMap }).fout);
+  });
+
+  test('haal_krachtvolume: werksets per spiergroep per week, lege week met 0', () => {
+    const tpl = { bench: { primary: 'chest', secondary: ['triceps'] } };
+    const s = type => ({ type, weight_kg: 50, reps: 8 });
+    const w = [{ title: 'Push', start_time: '2026-12-15T17:00:00Z', exercises: [{ title: 'Bench Press', exercise_template_id: 'bench', sets: [s('warmup'), s('normal'), s('normal')] }] },
+      { title: 'X', start_time: '2026-12-01T17:00:00Z', exercises: [{ title: 'Onbekend', exercise_template_id: 'zz', sets: [s('normal')] }] }];
+    const r = toolKrachtvolume({ weken: 3 }, { hevyWorkouts: w, templatesById: tpl, todayISO: today });
+    assert.equal(r.richtwaarde_sets_per_spiergroep_per_week, 10);
+    assert.deepStrictEqual(r.weken.map(x => x.week_vanaf), ['2026-11-30', '2026-12-07', '2026-12-14']);
+    const last = r.weken[2];
+    assert.equal(last.krachtsessies, 1);
+    assert.equal(last.sets.borst, 2);
+    assert.equal(last.sets.armen, 1);
+    assert.equal(r.weken[1].sets.borst, 0);
+    assert.deepStrictEqual(r.niet_toegewezen_oefeningen, ['Onbekend']);
+  });
+
+  test('haal_e1rm_trend: van/naar met verschil en meetruis uit de engine', () => {
+    const r = toolE1rmTrend({ oefening: 'incline', weken: 8 }, { hevyWorkouts: hevy, todayISO: today });
+    const o = r.oefeningen[0];
+    assert.equal(o.oefening, 'Incline Chest Press (Machine)');
+    assert.equal(o.sessies, 8);
+    assert.equal(o.van.datum, '2026-10-29');
+    assert.equal(o.naar.e1rm_kg, Math.round(70 * (1 + 8 / 30) * 10) / 10);
+    assert.equal(o.verschil_kg, Math.round((o.naar.e1rm_kg - o.van.e1rm_kg) * 10) / 10);
+    assert.equal(o.binnen_meetruis, false);
+    assert.equal(o.per_sessie.length, 8);
+    const all = toolE1rmTrend({ weken: 8 }, { hevyWorkouts: hevy, todayISO: today });
+    assert.deepStrictEqual(all.oefeningen.map(x => x.oefening).sort(), ['Incline Chest Press (Machine)', 'Lateral Raise']);
+    assert.ok(!('per_sessie' in all.oefeningen[0]));
+    const lr = all.oefeningen.find(x => x.oefening === 'Lateral Raise');
+    assert.equal(lr.verschil_kg, 0);
+    assert.equal(lr.binnen_meetruis, true);
+    assert.ok(toolE1rmTrend({ oefening: 'deadlift' }, { hevyWorkouts: hevy, todayISO: today }).bekende_oefeningen.length);
+  });
+
+  test('haal_hrv_rusthartslag: alleen ruwe Garmin-waarden met label, geen oordeel', () => {
+    const garminDaily = [
+      { date: '2026-12-10', hrvLastNight: 52, hrvWeeklyAvg: 55.4, hrvStatus: 'BALANCED', restingHr: 48 },
+      { date: '2026-12-11', hrvLastNight: null, hrvWeeklyAvg: null, hrvStatus: null, restingHr: null },
+      { date: '2026-12-01', hrvLastNight: 60, hrvWeeklyAvg: 58, hrvStatus: 'BALANCED', restingHr: 46 },
+    ];
+    const r = runReadTool('haal_hrv_rusthartslag', { van: '2026-12-05', tot: '2026-12-18' }, { garminDaily });
+    assert.equal(r.in_readiness, false);
+    assert.equal(r.dagen_met_data, 1);
+    assert.deepStrictEqual(r.dagen[0], { datum: '2026-12-10', hrv_nacht_ms: 52, hrv_weekgem_ms: 55.4, hrv_status_garmin: 'BALANCED', rusthartslag: 48 });
+    assert.ok(toolHrvRusthartslag({ van: '2026-01-01', tot: '2026-12-18' }, { garminDaily }).fout);
+  });
 });

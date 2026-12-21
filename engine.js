@@ -3753,6 +3753,45 @@ function weeklyMuscleRegionVolume(workouts, templatesById = {}, nowMs = Date.now
   return { weekStart: monday, sessions: inWeek.length, muscles, ..._muscleRegionVolume(inWeek, templatesById) };
 }
 
+// Werksets per spiergroep per week over een periode (coachtool haal_krachtvolume).
+// Zelfde telling als weeklyMuscleRegionVolume; weken beginnen op maandag, datum
+// van de workout in Europe/Amsterdam. Weken zonder krachtsessie staan erin met
+// 0 sets, zodat een gat zichtbaar is. Canon "Weekvolume per spiergroep en
+// progressie per sessie": richtwaarde MUSCLE_SETS_WEEK_TARGET.
+function muscleRegionVolumeByWeek(workouts, templatesById = {}, fromISO, toISO) {
+  const mondayOf = iso => { const t = new Date(iso + 'T12:00:00Z'); return _addDaysISO(iso, -((t.getUTCDay() + 6) % 7)); };
+  const weeks = [];
+  for (let m = mondayOf(fromISO); m <= toISO; m = _addDaysISO(m, 7)) weeks.push(m);
+  const unmapped = [];
+  const rows = weeks.map(weekStart => {
+    const weekEnd = _addDaysISO(weekStart, 6);
+    const inWeek = (workouts || []).filter(w => {
+      const day = _amsterdamDate(w.start_time);
+      return day && day >= weekStart && day <= weekEnd && day >= fromISO && day <= toISO;
+    });
+    const vol = _muscleRegionVolume(inWeek, templatesById);
+    vol.unmapped.forEach(u => { if (!unmapped.includes(u)) unmapped.push(u); });
+    return {
+      weekStart, sessions: inWeek.length,
+      regions: Object.fromEntries(vol.regions.map(r => [r.key, Math.round(r.sets * 10) / 10])),
+    };
+  });
+  return { target: MUSCLE_SETS_WEEK_TARGET, regions: MUSCLE_REGIONS.map(r => ({ key: r.key, label: r.label })), weeks: rows, unmapped };
+}
+
+// e1RM-verandering tussen twee waarden (coachtool haal_e1rm_trend). Canon
+// "e1RM en krachtprogressie": een verschil kleiner dan 4,2% van de beginwaarde
+// valt binnen de test-hertestvariatie.
+function e1rmChange(fromKg, toKg) {
+  const a = Number(fromKg), b = Number(toKg);
+  if (!(a > 0) || !(b > 0)) return null;
+  return {
+    diffKg: Math.round((b - a) * 10) / 10,
+    diffPct: Math.round((b - a) / a * 1000) / 10,
+    withinNoise: Math.abs(b - a) < a * E1RM_NOISE_FRACTION,
+  };
+}
+
 // Zelfde telling voor één workout (workoutdetailpagina).
 function workoutMuscleRegionVolume(workout, templatesById = {}) {
   return _muscleRegionVolume(workout ? [workout] : [], templatesById);
@@ -5418,6 +5457,27 @@ function _reviewWeek(weeks, fromISO, toISO, activities, hevyWorkouts, weekPlan, 
   };
 }
 
+// Gewicht per week over een periode (coachtool haal_gewicht): gemiddelde van de
+// wegingen per maandag-week, zelfde regel als _reviewWeek. Weken zonder weging
+// staan erin met gemKg null; diffKg = verschil met de vorige week met wegingen.
+function weightByWeek(weightMap, fromISO, toISO) {
+  const t = new Date(fromISO + 'T12:00:00Z');
+  const rows = [];
+  let prev = null;
+  for (let m = _addDaysISO(fromISO, -((t.getUTCDay() + 6) % 7)); m <= toISO; m = _addDaysISO(m, 7)) {
+    const end = _addDaysISO(m, 6);
+    const kg = Object.entries(weightMap || {})
+      .filter(([d, v]) => d >= m && d <= end && d >= fromISO && d <= toISO && Number(v) > 0).map(([, v]) => Number(v));
+    const avg = kg.length ? kg.reduce((s, v) => s + v, 0) / kg.length : null;
+    rows.push({
+      weekStart: m, weighIns: kg.length, avgKg: avg != null ? Math.round(avg * 10) / 10 : null,
+      diffKg: avg != null && prev != null ? Math.round((avg - prev) * 10) / 10 : null,
+    });
+    if (avg != null) prev = avg;
+  }
+  return rows;
+}
+
 function weekReview(activities, hevyWorkouts, weekPlan, weightMap, settings, todayISO, { dailyETL = null, targetLossPerWeek = null } = {}) {
   const d = new Date(todayISO + 'T12:00:00Z');
   const thisMon = _addDaysISO(todayISO, -((d.getUTCDay() + 6) % 7));
@@ -5511,7 +5571,7 @@ module.exports = {
   powerProfileLevel, POWER_PROFILE_MALE, POWER_PROFILE_CATEGORIES, classifyRiderType,
   ENDURANCE_TYPES, STRENGTH_TYPES,
   computeWorkoutMuscleVolume, PRIMARY_WEIGHT, SECONDARY_WEIGHT, weeklyMuscleRegionVolume, workoutMuscleRegionVolume, MUSCLE_REGIONS,
-  workoutCoachContext, MUSCLE_SETS_WEEK_TARGET,
+  workoutCoachContext, MUSCLE_SETS_WEEK_TARGET, muscleRegionVolumeByWeek, e1rmChange, weightByWeek,
   computeWorkoutStrengthSummary,
   gradeAdjustFactor, computeNGP,
   computeRunningLoad, computeRunningEF, computeRunningDecoupling,
