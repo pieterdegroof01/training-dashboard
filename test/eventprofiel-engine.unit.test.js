@@ -48,9 +48,26 @@ describe('regressie: doelen zonder profielvelden', () => {
     // taper en raceweek rekenen vanaf de laatste belastingsweek. Dat raakt
     // elke belastings-, taper- en raceweek, dus beide hashes zijn opnieuw
     // vastgelegd op de C5n-uitvoer; vorige: 3a5b6dfb... en 77282335....
-    assert.strictEqual(sha(JSON.parse(JSON.stringify(out, noDisc))),
+    // Bewust bijgewerkt 2026-12-21 (canon:PER-30, akkoord Pieter): herstel na
+    // elk doel. Hier zonder duur dus één Z2-dag, nu ook na A en C, en de dag
+    // na een B-doel heet after_event met een dagteller in het label. Draai je
+    // dat terug, dan is de uitvoer bit-gelijk aan de vorige twee hashes.
+    const prePer30 = JSON.parse(JSON.stringify(out, (k, v) => {
+      if (k === 'event_days' && v) {
+        const o = {};
+        for (const [d, c] of Object.entries(v)) {
+          if (c.reason !== 'after_event') { o[d] = c; continue; }
+          if (c.event.priority === 'B') o[d] = { ...c, reason: 'after_b_event', label: 'na B-doel' };
+        }
+        return o;
+      }
+      return v;
+    }));
+    assert.strictEqual(sha(JSON.parse(JSON.stringify(out, noDisc))), 
+      '26dee333b77a107b22184a33188cc758dc76f34222a85bd799dabee221c236ae');
+    assert.strictEqual(sha(JSON.parse(JSON.stringify(prePer30, noDisc))),
       'd70b2f4d8c4f8e142baef4bcc80a6d249e9b66a43d8e1451ba61157bf17557b3');
-    const preC8b = JSON.parse(JSON.stringify(out, (k, v) => {
+    const preC8b = JSON.parse(JSON.stringify(prePer30, (k, v) => {
       if (k === 'discipline' || k === 'b_event_factor' || k === 'race_tss' || k === 'opener') return undefined;
       if (k === 'event_days' && v) {
         const o = {};
@@ -86,8 +103,14 @@ describe('regressie: doelen zonder profielvelden', () => {
     const m2 = computeMacrocycle({ events: [...base, { ...b, preset: 'gran_fondo', duration_min: 300 }], nowMs: NOW, ctl: 55, weeklyHours: 9, goalType: 'event', params: PARAMS });
     // C8b: alleen de verwachte wedstrijdbelasting (race_tss) leest de duur
     // van een B-doel; fase, blokweek, weekdoel en verdeling blijven gelijk.
-    const noRace = rows => JSON.parse(JSON.stringify(rows.map(({ events, ...r }) => r), (k, v) => (k === 'race_tss' ? undefined : v)));
+    // canon:PER-30: en het herstelvenster na het doel (granfondo 300 min: 2 Z2-dagen).
+    const noRace = rows => JSON.parse(JSON.stringify(rows.map(({ events, ...r }) => r), (k, v) => {
+      if (k === 'race_tss') return undefined;
+      if (k === 'event_days' && v) return Object.fromEntries(Object.entries(v).filter(([, c]) => c.reason !== 'after_event'));
+      return v;
+    }));
     assert.deepStrictEqual(noRace(m2.rows), noRace(m1.rows));
+    assert.strictEqual(m2.rows.find(r => r.event_days['2027-03-12']).event_days['2027-03-12'].reason, 'after_event');
     assert.strictEqual(m2.rows.find(r => r.event_days['2027-03-10']).event_days['2027-03-10'].race_tss, 405);
   });
 });

@@ -124,6 +124,11 @@ const PLAN_NOTES = {
     text: 'Je hebt hem voor deze dag overgeslagen. Staat er die dag een beschikbaar slot, dan plant de planner daar zelf; volgende week staat hij er weer.' }),
   fixed_skipped_event: (c) => ({ tone: 'info', title: (c.title || 'Vaste sessie') + ' vervalt op je wedstrijddag',
     text: 'Op de dag van ' + (c.label ? 'je ' + c.label : 'je wedstrijd') + ' plant PeakForm niets anders. Volgende week staat hij er weer.' }),
+  // canon:PER-30: vaste loop op een dag zonder lopen na een doel.
+  run_blocked_after_event: (c) => ({ tone: 'info', title: (c.title || 'Vaste loop') + ' vervalt: herstel na je doel',
+    text: 'Na een loopwedstrijd herstellen je benen sneller zonder te lopen (Sherman 1984). ' +
+      (c.label ? 'Deze dag is ' + c.label.replace(/\b([ABC])-doel/, 'je $1-doel') + '. ' : '') +
+      'Rustig fietsen tot Z2 mag wel. Volgende week staat hij er weer.' }),
   downhill_no_room: (c) => {
     const m = /voor (\d+) min bergaf/.exec(c.detail || '');
     return { tone: 'warn', title: 'Geen ruimte voor afdaalwerk',
@@ -135,6 +140,7 @@ const PLAN_NOTES = {
     return { tone: 'info', title: 'Geen opener vóór je doel',
       text: m ? 'De dag vóór je doel heb je een ' + m[1].toLowerCase() + 'slot van ' + m[2] + ' min; een opener vraagt minstens ' + m[3] + ' min.'
         : c.detail === 'geen drempeltempo' ? 'Zonder drempeltempo kan de planner geen loopopener voorschrijven.'
+        : c.detail === 'herstel na vorig doel' ? 'De dag vóór je doel valt nog in het herstel na je vorige wedstrijd, zonder lopen.'
         : 'De dag vóór je doel is er geen slot in de sport van je doel voor een korte opener.' };
   },
 };
