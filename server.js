@@ -45,6 +45,7 @@ const coachData = require('./coachData');
 const coachDataStore = require('./coachDataStore');
 const dbModule = require('./db');
 const account = require('./account');
+const { maakGebruiker } = require('./scripts/maak-gebruiker');
 
 // ── Cache-busted index HTML ───────────────────────────────────────────────────
 const _fss = require('fs');
@@ -5889,6 +5890,19 @@ app.get('/workout/:id', (req, res) => {
 });
 
 // ── Beheerscherm: leesendpoints ─────────────────────────────────────────────
+// MU5: gebruiker aanmaken of wachtwoord resetten zonder databasetoegang
+// (zelfde regels als scripts/maak-gebruiker.js). Alleen eigenaar via
+// requireOwner op /api/admin. Body { username, password, reset? }.
+app.post('/api/admin/gebruikers', async (req, res) => {
+  try {
+    const { username, password, reset } = req.body || {};
+    const r = await maakGebruiker(query, { username, password, reset: reset === true });
+    dbModule.resetUserCache();
+    auth.clearCache();
+    res.json(r);
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
 app.get('/api/admin/waitlist', async (req, res) => {
   try {
     const limit = Number(req.query.limit);
