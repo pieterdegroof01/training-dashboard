@@ -126,4 +126,18 @@ describe('userIntegrations.js', () => {
     assert.equal(await svc.getStravaToken(2), 'at');
     assert.equal(await svc.stravaBron(2), 'eigen');
   });
+
+  test('intrekking telt alleen als Strava het token zelf afwijst', async () => {
+    const httpError = status => Object.assign(new Error('HTTP ' + status), { response: { status } });
+    const token = async () => ({ data: { access_token: 'at', expires_at: 9e9, refresh_token: 'rt', athlete: { id: 222 } } });
+    const revoked = async (get) => {
+      const svc = service(fakeDb(), env, { post: token, get });
+      await svc.connectStrava(2, 'code', 'read,activity:read_all');
+      return svc.stravaRevoked(2);
+    };
+    assert.equal(await revoked(async () => ({ data: { id: 222 } })), false, 'vervalste melding: token werkt nog');
+    assert.equal(await revoked(async () => { throw httpError(401); }), true);
+    assert.equal(await revoked(async () => { throw httpError(429); }), false);
+    assert.equal(await revoked(async () => { throw new Error('timeout'); }), false);
+  });
 });

@@ -67,7 +67,7 @@ describe('MU2b: POST /api/weekplan/generate', () => {
     child = spawn(process.execPath, ['-e', BOOT], {
       cwd: ROOT,
       env: {
-        PATH: process.env.PATH, PORT: String(port), JWT_SECRET: SECRET, MULTI_USER_LOGIN: '1',
+        PATH: process.env.PATH, PORT: String(port), JWT_SECRET: SECRET, MULTI_USER_LOGIN: '1', AUTH_BYPASS_IPS: '203.0.113.7',
         AUTH_USERNAME: 'eigenaar', AUTH_PASSWORD_HASH: '$2a$04$' + 'a'.repeat(53),
         DATA_PATH: path.join(os.tmpdir(), 'mu2b-geen-data.json'),
       },
@@ -102,4 +102,19 @@ describe('MU2b: POST /api/weekplan/generate', () => {
       assert.ok(writes.every(w => w.args[0] === uid), 'geschreven bij een andere gebruiker: ' + JSON.stringify(writes.map(w => [w.fn, w.args[0]])));
     });
   }
+
+  // AUD6: het bypass-IP won van de login, dus de tweede gebruiker kreeg vanaf
+  // dat adres de gegevens van de eigenaar.
+  test('een login gaat voor op een bypass-IP', async () => {
+    const schrijver = async (cookie) => {
+      log = '';
+      const r = await fetch(base + '/api/weekplan/generate', {
+        method: 'POST', headers: { 'x-forwarded-for': '203.0.113.7', ...(cookie ? { cookie } : {}) },
+      });
+      assert.equal(r.status, 200, await r.text());
+      return [...new Set(log.split('\n').filter(l => l.startsWith('SCHRIJF ')).map(l => JSON.parse(l.slice(8)).args[0]))];
+    };
+    assert.deepEqual(await schrijver('peakform_session=' + jwt.sign({ uid: 2, username: 'tweede' }, SECRET)), [2]);
+    assert.deepEqual(await schrijver(null), [1]);
+  });
 });

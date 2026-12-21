@@ -186,17 +186,19 @@ function isBypassIp(req) {
   return BYPASS_IPS.length > 0 && BYPASS_IPS.includes(clientIp);
 }
 
-// MU1: zet req.userId en req.username bij een geldige sessie. Een bypass-IP
-// is altijd de eigenaar (default user). → true bij een geldige sessie.
+// MU1: zet req.userId en req.username bij een geldige sessie. Een geldige
+// login gaat altijd voor (AUD6): wie vanaf een bypass-IP als een ander is
+// ingelogd, krijgt haar eigen gegevens. Zonder login is een bypass-IP de
+// eigenaar (default user). → true bij een geldige sessie.
 async function attachSession(req) {
   if (req.userId !== undefined) return true;
-  if (isBypassIp(req)) {
+  const session = await auth.resolveToken(req.cookies?.peakform_session);
+  if (!session) {
+    if (!isBypassIp(req)) return false;
     req.userId = pool ? await getDefaultUser().then(u => u.id).catch(() => null) : null;
     req.username = AUTH_USERNAME || null;
     return true;
   }
-  const session = await auth.resolveToken(req.cookies?.peakform_session);
-  if (!session) return false;
   req.userId = session.userId;
   req.username = session.username;
   return true;
@@ -5818,11 +5820,13 @@ app.post('/webhook/strava', (req, res) => {
 
   const { object_type, aspect_type, object_id, owner_id, updates } = req.body || {};
 
-  // Atleet trok de toegang in (Strava-instellingen): koppeling weg, ritten blijven.
+  // Atleet trok de toegang in (Strava-instellingen): koppeling weg, ritten
+  // blijven. De webhook is openbaar en ongetekend, dus eerst bij Strava
+  // nagaan of het token echt is afgewezen (AUD6).
   if (object_type === 'athlete' && aspect_type === 'update' && String(updates?.authorized) === 'false') {
     (async () => {
       const uid = await findUserIdByStravaAthlete(owner_id);
-      if (uid != null) await koppelingen.removeKey(uid, 'strava');
+      if (uid != null && await koppelingen.stravaRevoked(uid)) await koppelingen.removeKey(uid, 'strava');
     })().catch(e => console.warn('Strava-deautorisatie verwerken mislukt:', e.message));
     return;
   }
@@ -5854,8 +5858,10 @@ app.post('/webhook/strava', (req, res) => {
 
           const allActivities = await getActivities(userId);
           const calibration = engine.computeCalibrationFactor(allActivities, user.settings || {});
+          // Opnieuw lezen: tijdens de Strava-aanroep kunnen instellingen gewijzigd zijn.
+          const current = await getUserById(userId);
           await saveUserFields(userId, {
-            settings:    { ...(user.settings || {}), sufferToTSSFactor: calibration.factor, lastSync: new Date().toISOString() },
+            settings:    { ...(current.settings || {}), sufferToTSSFactor: calibration.factor, lastSync: new Date().toISOString() },
             calibration,
           });
 

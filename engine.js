@@ -107,17 +107,30 @@ function computeCalibrationFactor(activities, settings) {
 // een sporadisch gebruikte powermeter (vaak maar 1-2 ritten per venster) gaf
 // mediaan-van-top-3 bij precies 2 ritten de LAAGSTE van de twee terug
 // (top3[Math.floor(2/2)] = index 1), wat de FTP structureel onderschatte.
+//
+// _ftpRides: de ritten die los van de datum in aanmerking komen. Wie per
+// activiteit een FTP opvraagt, geeft deze korte lijst door in plaats van de
+// hele historie; de uitkomst is dezelfde.
+function _ftpRides(activities) {
+  return (activities || []).filter(a => (a.type === 'Ride' || a.type === 'VirtualRide')
+    && (a.powerSource === 'measured' || a.powerSource === 'unknown') && a.average_watts && !(a.moving_time < 1200));
+}
+
 function rollingFtp(activities, settings, asOfDate = null, windowDays = 60) {
   const cutoffEnd = asOfDate ? new Date(asOfDate) : new Date();
   const cutoffStart = new Date(cutoffEnd); cutoffStart.setDate(cutoffStart.getDate() - windowDays);
+
+  // Datumgrenzen als ISO-tekst: dit filter draait per activiteit over de hele
+  // historie en een Date per rit was het duurste deel van de staat.
+  const toISO = cutoffEnd.toISOString().slice(0, 10);
+  const fromISO = new Date(Math.ceil(cutoffStart.getTime() / 86400000) * 86400000).toISOString().slice(0, 10);
 
   const candidates = activities.filter(a => {
     if (a.type !== 'Ride' && a.type !== 'VirtualRide') return false;
     if (a.powerSource !== 'measured' && a.powerSource !== 'unknown') return false;
     const d = a.start_date?.split('T')[0] || '';
     if (!d || isUnreliablePower(d, settings)) return false;
-    const dt = new Date(d);
-    if (dt < cutoffStart || dt > cutoffEnd) return false;
+    if (d < fromISO || d > toISO) return false;
     if (!a.average_watts || a.moving_time < 1200) return false;
     return true;
   });
@@ -370,7 +383,8 @@ function buildDailyETLSeries(activities, hevyWorkouts, settings) {
   const sources  = {};
 
   const _ftpMemo = {};
-  const ftpAsOf = (d) => (_ftpMemo[d] ??= ftpForDate(activities, settings, d, 60));
+  const ftpRides = _ftpRides(activities);
+  const ftpAsOf = (d) => (_ftpMemo[d] ??= ftpForDate(ftpRides, settings, d, 60));
 
   activities.forEach(a => {
     const d = a.start_date?.split('T')[0];
@@ -960,6 +974,7 @@ function projectCtl({ enduranceDailyETL = {}, trainingPlan = null, weekPlan = {}
 function weeklyZoneBreakdown(activities, settings, { fromISO = null } = {}) {
   const weeks = {};
   const ftpMemo = {};
+  const ftpRides = _ftpRides(activities);
   activities.forEach(a => {
     if (!['Ride','VirtualRide','Run','TrailRun'].includes(a.type)) return;
     const date = a.start_date?.split('T')[0] || '';
@@ -970,7 +985,7 @@ function weeklyZoneBreakdown(activities, settings, { fromISO = null } = {}) {
     const wk = mon.toISOString().split('T')[0];
     a._unreliablePower = isUnreliablePower(date, settings);
     // Zonder bekende FTP (null) telt vermogen niet mee en beslist de hartslag.
-    if (ftpMemo[date] === undefined) ftpMemo[date] = knownFtpForDate(activities, settings, date);
+    if (ftpMemo[date] === undefined) ftpMemo[date] = knownFtpForDate(ftpRides, settings, date);
     const ftp = ftpMemo[date];
     const hrMax = settings?.hrMax || DEFAULT_HR_MAX;
     const z = activityZoneClassification(a, ftp, hrMax, settings);
@@ -3187,17 +3202,16 @@ function computeMMPFull(powerTimeline) {
   if (!powerTimeline || powerTimeline.length < 10) return null;
   const n = powerTimeline.length;
   const result = new Int16Array(n);
+  // Cumulatieve som: beste gemiddelde over dur = grootste verschil / dur.
+  const cum = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) cum[i + 1] = cum[i] + powerTimeline[i].w;
   for (let dur = 1; dur <= n; dur++) {
-    let sum = 0, maxAvg = 0;
-    for (let i = 0; i < n; i++) {
-      sum += powerTimeline[i].w;
-      if (i >= dur) sum -= powerTimeline[i - dur].w;
-      if (i >= dur - 1) {
-        const avg = sum / dur;
-        if (avg > maxAvg) maxAvg = avg;
-      }
+    let best = 0;
+    for (let i = dur; i <= n; i++) {
+      const sum = cum[i] - cum[i - dur];
+      if (sum > best) best = sum;
     }
-    result[dur - 1] = Math.round(maxAvg);
+    result[dur - 1] = Math.round(best / dur);
   }
   return result;
 }

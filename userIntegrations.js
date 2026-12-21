@@ -139,6 +139,18 @@ function createUserIntegrations({
     return (await stravaManager(userId)).getToken();
   }
 
+  // Is de toegang bij Strava echt ingetrokken? Alleen een afwijzing door Strava
+  // zelf (400/401) telt; een storing of limiet laat de koppeling staan.
+  async function stravaRevoked(userId) {
+    try {
+      const token = await getStravaToken(userId);
+      await get(`${stravaApiBase}/athlete`, { headers: { Authorization: `Bearer ${token}` } });
+      return false;
+    } catch (e) {
+      return [400, 401].includes(e.response?.status);
+    }
+  }
+
   // → 'eigen' | 'server' | null, zonder externe call.
   async function stravaBron(userId) {
     if (userId === null || userId === undefined) return null;
@@ -232,7 +244,7 @@ function createUserIntegrations({
 
   return {
     secret, resolve, saveKey, removeKey, kookboekEnv, garminClient, garminUserIds,
-    getStravaToken, stravaConnected, stravaBron, stravaCache, connectStrava, resolveWebhookUser, status,
+    getStravaToken, stravaConnected, stravaRevoked, stravaBron, stravaCache, connectStrava, resolveWebhookUser, status,
   };
 }
 
