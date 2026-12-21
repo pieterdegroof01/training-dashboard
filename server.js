@@ -3415,6 +3415,12 @@ function buildCoachChatSystem(ctx, topic, topicFacts, athlete, profileText = '',
   const report = user.ai_insights?.coach_report?.report;
   const opt = state.personalModel?.optimalTSB || { min: -10, max: 5 };
   const dn = new Date(today + 'T12:00:00Z').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  // CG6: gemiddeld gewicht van de laatste twee volle weken (engine.weightByWeek), voor de check na een faseswitch.
+  const thisMon = addDaysISO(today, -((new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7));
+  const wWeeks = engine.weightByWeek(ctx.weight || {}, addDaysISO(thisMon, -14), addDaysISO(thisMon, -1));
+  const weightWeeksTxt = wWeeks.some(w => w.avgKg != null)
+    ? 'weekgemiddelde vorige volle weken (engine): ' + wWeeks.map(w => `week vanaf ${w.weekStart} ${w.avgKg ?? 'geen weging'}${w.avgKg != null ? ' kg (' + w.weighIns + ' wegingen)' : ''}`).join(', ') + (wWeeks[1].diffKg != null ? `, verschil ${wWeeks[1].diffKg} kg` : '') + '; langer verloop: haal_gewicht'
+    : 'geen wegingen in de vorige twee volle weken; verloop: haal_gewicht';
   const strengthCore = coachTools.strengthCore(ctx.hevyWorkouts || [], today);
   const sleepCore = coachTools.sleepCore(ctx.sleep || {}, state.sleepMetrics, today);
   const sessionsCore = coachTools.sessionsCore(ctx.activities || [], ctx.hevyWorkouts || [], today);
@@ -3456,7 +3462,7 @@ BEREKEND DOOR DE ENGINE
 - Voedingsfase: ${nutritionPhase.phaseLine(phase)}
 - Voedingsdoel (engine): ${macroTxt}
 - Voeding 7 dagen: ${ns.daysLogged ? `${ns.avgKcal} kcal/dag, ${ns.avgProtein} g eiwit (${ns.proteinPerKg ?? '–'} g/kg), ${ns.daysLogged} dagen gelogd` : 'niet gelogd'}
-- Gewicht: ${state.currentWeight ?? 'onbekend'} kg (doelen, streefgewicht en drempels staan in het coachprofiel)
+- Gewicht: ${state.currentWeight ?? 'onbekend'} kg (doelen, streefgewicht en drempels staan in het coachprofiel); ${weightWeeksTxt}
 - Laatste uitvoeringen intervalworkouts (planner, 14 dagen; inhoud en uitvoering per herhaling: haal_sessie_inhoud, niveaus: haal_progressie): ${execCore.length ? JSON.stringify(execCore) : 'geen'}
 
 KRACHT: WERKSETS LAATSTE 2 SESSIES PER OEFENING (Hevy, laatste 4 weken; e1rm = engine, Epley op de beste werkset)
