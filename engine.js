@@ -1317,6 +1317,9 @@ function nutritionReadiness(recentNutrition, currentWeight) {
 // ────────────────────────────────────────────────────────────────────────────
 // READINESS SCORE — duurbelasting + krachtherstel + voeding + slaap
 // ────────────────────────────────────────────────────────────────────────────
+// Maximum per onderdeel van readinessScore (som 100); de Vandaag-staven en de
+// coachchat tonen elk onderdeel als score/max.
+const READINESS_PART_MAX = Object.freeze({ tsb: 28, sleep: 20, acwr: 16, monotony: 12, loadSlope: 8, nutrition: 8, strengthFatigue: 8 });
 function readinessScore(enduranceMetrics, strengthMetrics, recentNutrition, currentWeight, personalModel, settings, sleepMetrics = null) {
   const optimalTSB = personalModel?.optimalTSB ?? { min: -10, max: 5 };
 
@@ -5467,7 +5470,7 @@ module.exports = {
   weeklyZoneBreakdown, classifyTrainingModel,
   performanceTrends,
   detectPlateau, detectOverreaching, STRENGTH_PLATEAU_REL,
-  readinessScore,
+  readinessScore, READINESS_PART_MAX,
   nutritionReadiness, NUTRITION_READINESS, nutritionWindow,
   nutritionSummary, summarizeNutrition,
   macroTargets,

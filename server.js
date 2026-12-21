@@ -3178,17 +3178,20 @@ app.post('/api/weight/import', upload.single('csvfile'), async (req, res) => {
 async function loadCoachContext() {
   const user = await getDefaultUser();
   const userId = user.id;
-  const [activities, hevyWorkouts, weight, nutrition, sleep, templatesById, goalEvents] = await Promise.all([
+  // planInputs (C5j): zelfde urenbudget en leerlaag als de planner, zodat de
+  // fase, het weekdoel en de herstelweek in de coach gelijk zijn aan Week/Planning.
+  const [activities, hevyWorkouts, weight, nutrition, sleep, inputs] = await Promise.all([
     getActivitiesLite(userId), getHevyWorkouts(userId), getWeightMap(userId), getNutrition(userId), getSleep(userId),
-    getExerciseTemplates(userId), getGoalEvents(userId),
+    planInputs(user),
   ]);
+  const { templatesById, goalEvents } = inputs;
   const settings = user.settings || {};
   const weekPlan = user.week_plan || {};
   const data = {
     activityCache: { lastSync: null, activities }, hevyWorkouts, weight, nutrition, sleep, weekPlan, settings,
     calibration: user.calibration || { factor: 1.0, count: 0, reliable: false }, cpModel: user.cp_model || null,
     goals: user.goals || {}, patterns: user.patterns || [], weekAvailability: user.week_availability || {},
-    goalEvents,
+    ...inputs,
   };
   const state = engine.computeFullState(activities, hevyWorkouts, weight || {}, nutrition || {}, weekPlan, settings, data);
   const { monday, sunday, today } = getISOWeekBounds();
@@ -3416,6 +3419,15 @@ function buildCoachChatSystem(ctx, topic, topicFacts, athlete, profileText = '',
   const sleepCore = coachTools.sleepCore(ctx.sleep || {}, state.sleepMetrics, today);
   const sessionsCore = coachTools.sessionsCore(ctx.activities || [], ctx.hevyWorkouts || [], today);
   const execCore = coachTools.executionCore((ctx.user.progression_levels || {}).log || [], weekPlan, today);
+  const monday = getMondayOf(today);
+  const plannedWeekTSS = Object.entries(weekPlan || {}).filter(([d]) => d >= monday && d <= addDaysISO(monday, 6))
+    .reduce((t, [, ss]) => t + (ss || []).reduce((u, x) => u + (x && !x.unplanned && x.type !== 'rest' ? Number(x.targetTSS || x.tss) || 0 : 0), 0), 0);
+  const periodization = coachTools.phaseCore(state.trainingPlan, today, {
+    doneTSS: engine.weekLoadSoFar(state.enduranceDailyETL, today, ctx.activities || [])?.etl ?? null,
+    plannedTSS: plannedWeekTSS ? Math.round(plannedWeekTSS) : null,
+  });
+  const readinessCore = coachTools.readinessCore(state.readiness);
+  const planDone = coachChat.planVsDone(weekPlan, today);
 
   const phase = nutritionPhase.nutritionPhase(settings, today);
   const mt = ns.macroTargets;
@@ -3433,7 +3445,8 @@ Meer uit de canon (per sectiekop, citeer op sectiekop): haal_canon.
 VANDAAG: ${dn} (${today})
 
 BEREKEND DOOR DE ENGINE
-- Readiness ${state.readiness?.total ?? '–'}/100 (${state.readiness?.interpretation || '–'})
+- Readiness ${readinessCore ? JSON.stringify(readinessCore) : 'onbekend'} (onderdelen als score/max; totaal is hun som)
+- Periodisering (engine trainingPlan; duur_tss_tot_nu = duur-TSS ma t/m vandaag): ${periodization ? JSON.stringify(periodization) : 'geen actief trainingsplan'}. Herstelweek = minder belasting, geen extra sessies voorstellen om het weekdoel te halen.
 - Duur: ATL ${em.atl ?? '–'} · CTL ${em.ctl ?? '–'} · TSB ${em.tsb ?? '–'} (persoonlijk optimum ${opt.min} tot ${opt.max}) · ACWR ${em.acwr ?? '–'} (${coachReport.acwrStatus(em.acwr, settings.alerts) || 'onbekend'}) · monotony ${em.monotony ?? '–'} · ETL 7 dagen ${em.weeklyLoad ?? '–'}
 - Overreaching: ${state.overreaching?.level || 'none'}${state.overreaching?.flags?.length ? ' (' + state.overreaching.flags.join('; ') + ')' : ''}
 - Plateaus: ${(state.plateaus || []).length ? state.plateaus.map(p => p.domain + (p.exercise ? ' ' + p.exercise : '') + ': ' + p.detail).join('; ') : 'geen'}
@@ -3455,6 +3468,9 @@ ${sessionsCore.length ? JSON.stringify(sessionsCore) : 'Geen sessies in de laats
 
 SLAAP LAATSTE 7 DAGEN (uren, kwaliteit 1-5; engine = behoefte, schuld, nachtscore)
 ${sleepCore.nachten.length || sleepCore.engine ? JSON.stringify(sleepCore) : 'Geen slaap gelogd.'}
+
+GEPLAND TEGENOVER GEDAAN DEZE WEEK (maandag t/m gisteren; status uit dezelfde regel als de Week-tab: binnen 20% van plan-TSS op plan, 21-50% afwijking, meer dan 50% of gemist ver naast plan)
+${planDone.length ? JSON.stringify(planDone) : (today === monday ? 'Vandaag is maandag: nog geen eerdere dagen deze week.' : 'Geen sessies gepland op eerdere dagen deze week.')}
 
 WEEKPLAN (vandaag t/m ${end}, sessienummers tussen [ ])
 ${coachChat.planForPrompt(weekPlan, today) || 'Geen sessies gepland.'}

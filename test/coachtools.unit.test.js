@@ -153,3 +153,35 @@ describe('sessionsCore: kloktijden en volgorde (zaterdag eerst rit, dan kracht)'
     assert.deepStrictEqual(r.activiteiten.map(a => [a.sport, a.start, a.eind]), [['fiets', '09:00', '11:10'], ['kracht', '11:40', '13:21']]);
   });
 });
+
+// ── Fase en readiness-opbouw in de vaste kern (coach-gaten 2 en 5) ──────────
+test('phaseCore: fase, herstelweek, A-doel, weekdoel en tot nu uit trainingPlan', () => {
+  const { phaseCore } = require('../coachTools');
+  const tp = { goalType: 'event', phase: 'build', mesocycleWeek: 4, cadence: 4, isRecoveryWeek: true, weeksToEvent: 9,
+    weeklyTSSTarget: 300, distributionModel: 'pyramidal', distribution: { low: 0.75, mid: 0.2, high: 0.05 },
+    eventDate: '2027-02-21', eventName: 'Omloop', goalWarnings: [{ kind: 'a_events_close', first: '2027-02-21', second: '2027-04-04', weeks: 6 }] };
+  const p = phaseCore(tp, '2026-12-21', { doneTSS: 120, plannedTSS: 290 });
+  assert.equal(p.fase, 'opbouw');
+  assert.equal(p.blokweek, '4 van 4');
+  assert.equal(p.herstelweek, true);
+  assert.deepEqual(p.a_doel, { naam: 'Omloop', datum: '2027-02-21', dagen_tot: 62, weken_tot: 9 });
+  assert.equal(p.weekdoel_duur_tss, 300);
+  assert.equal(p.duur_tss_tot_nu, 120);
+  assert.equal(p.resterend_tot_weekdoel_tss, 180);
+  assert.deepEqual(p.streefverdeling_pct, { laag: 75, midden: 20, hoog: 5 });
+  assert.match(p.waarschuwingen[0], /6 weken uit elkaar/);
+  assert.equal(phaseCore(null, '2026-12-21'), null);
+  assert.equal(phaseCore({ phase: 'base' }, '2026-12-21').a_doel, null);
+});
+
+test('readinessCore: onderdelen als score/max en grootste verlies', () => {
+  const { readinessCore } = require('../coachTools');
+  const r = readinessCore({ total: 70, interpretation: 'goed', breakdown: { tsb: 22, sleep: 18, acwr: 16, monotony: 12, loadSlope: 8, nutrition: 2, strengthFatigue: 6 } });
+  assert.equal(r.totaal, 70);
+  assert.equal(r.onderdelen['vorm (TSB)'], '22/28');
+  assert.equal(r.onderdelen.voeding, '2/8');
+  assert.equal(r.meeste_puntverlies, 'vorm (TSB) (22/28)');
+  assert.equal(readinessCore(null), null);
+  const full = readinessCore({ total: 100, breakdown: { tsb: 28, sleep: 20, acwr: 16, monotony: 12, loadSlope: 8, nutrition: 8, strengthFatigue: 8 } });
+  assert.equal(full.meeste_puntverlies, null);
+});

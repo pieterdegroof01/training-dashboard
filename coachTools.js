@@ -257,6 +257,56 @@ function sessionsCore(activities, hevyWorkouts, todayISO, days = CORE_SESSION_DA
   return out;
 }
 
+const PHASE_NL = { base: 'basis', build: 'opbouw', peak: 'piek', taper: 'taper', race_week: 'wedstrijdweek', transition: 'overgang' };
+const daysBetween = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+
+// Periodisering voor de vaste kern (coach-gaten 2). Alles uit
+// engine.computeTrainingPlan; doneTSS = duur-TSS maandag t/m vandaag
+// (engine.weekLoadSoFar), plannedTSS = som plan-TSS van het weekplan deze week.
+function phaseCore(trainingPlan, todayISO, { doneTSS = null, plannedTSS = null } = {}) {
+  const tp = trainingPlan;
+  if (!tp) return null;
+  const out = {
+    doelmodus: tp.goalType || null,
+    fase: PHASE_NL[tp.phase] || tp.phase || null,
+    blokweek: tp.mesocycleWeek ? tp.mesocycleWeek + ' van ' + tp.cadence : null,
+    herstelweek: !!tp.isRecoveryWeek,
+  };
+  if (tp.eventDate) {
+    out.a_doel = { naam: tp.eventName || null, datum: tp.eventDate, dagen_tot: todayISO ? daysBetween(todayISO, tp.eventDate) : null,
+      weken_tot: tp.weeksToEvent ?? null };
+  } else out.a_doel = null;
+  out.weekdoel_duur_tss = tp.weeklyTSSTarget ?? null;
+  out.duur_tss_tot_nu = doneTSS;
+  out.plan_tss_week = plannedTSS;
+  if (tp.weeklyTSSTarget > 0 && doneTSS != null) out.resterend_tot_weekdoel_tss = Math.max(0, Math.round(tp.weeklyTSSTarget - doneTSS));
+  out.verdelingsmodel = tp.distributionModel || null;
+  if (tp.distribution) out.streefverdeling_pct = { laag: Math.round(tp.distribution.low * 100), midden: Math.round(tp.distribution.mid * 100), hoog: Math.round(tp.distribution.high * 100) };
+  const warn = (tp.goalWarnings || []).map(w => w.kind === 'a_events_close'
+    ? 'A-doelen ' + w.first + ' en ' + w.second + ' liggen ' + w.weeks + ' weken uit elkaar (minder dan ' + engine.A_EVENT_MIN_SPACING_WEEKS + ')'
+    : JSON.stringify(w));
+  if (warn.length) out.waarschuwingen = warn;
+  return out;
+}
+
+const READINESS_NAMES = { tsb: 'vorm (TSB)', sleep: 'slaap', acwr: 'ACWR', monotony: 'monotony', loadSlope: 'opbouw (helling belasting)', nutrition: 'voeding', strengthFatigue: 'krachtherstel' };
+
+// Readiness-opbouw (coach-gaten 5): elk onderdeel als score/max uit
+// engine.readinessScore, plus welk onderdeel de meeste punten kost.
+function readinessCore(readiness) {
+  if (!readiness || !Number.isFinite(readiness.total)) return null;
+  const b = readiness.breakdown || {};
+  const parts = Object.entries(engine.READINESS_PART_MAX).map(([k, max]) => ({ k, max, v: Number.isFinite(b[k]) ? b[k] : null }));
+  const onderdelen = {};
+  for (const p of parts) onderdelen[READINESS_NAMES[p.k]] = p.v == null ? null : p.v + '/' + p.max;
+  const known = parts.filter(p => p.v != null);
+  const worst = known.reduce((a, p) => (!a || (p.max - p.v) > (a.max - a.v) ? p : a), null);
+  return {
+    totaal: readiness.total, oordeel: readiness.interpretation || null, onderdelen,
+    meeste_puntverlies: worst && worst.v < worst.max ? READINESS_NAMES[worst.k] + ' (' + worst.v + '/' + worst.max + ')' : null,
+  };
+}
+
 function sleepSummary(m) {
   if (!m) return null;
   return {
@@ -617,7 +667,7 @@ async function runToolLoop({ messages, callModel, data, proposalToolName, maxRou
 
 module.exports = {
   READ_TOOLS, READ_TOOL_NAMES, MAX_ROUNDS, MAX_EXERCISE_WEEKS, MAX_ACTIVITIES,
-  strengthCore, sleepCore, sessionsCore, stravaWindow, hevyWindow, clockFields, runReadTool, runToolLoop,
+  strengthCore, sleepCore, sessionsCore, phaseCore, readinessCore, stravaWindow, hevyWindow, clockFields, runReadTool, runToolLoop,
   toolKrachtoefening, toolActiviteiten, toolSlaap, toolVoeding, toolLiteratuur, LIT_CHUNK,
   toolSessieInhoud, toolProgressie, toolCanon, executionCore, canonSections,
 };

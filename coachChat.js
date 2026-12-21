@@ -14,6 +14,7 @@ const nutritionPhase = require('./nutritionPhase');
 const { addDaysISO } = require('./planOverview');
 const aiBlock = require('./aiBlock');
 const coachData = require('./coachData');
+const { sessionCompliance } = require('./public/js/compliance.js');
 
 const ACTIONS = ['verplaatsen', 'inkorten', 'intensiteit_verlagen', 'schrappen', 'beschikbaarheid',
   'vaste_sessie_overslaan', 'vaste_sessie_wijzigen', 'omgeving'];
@@ -110,6 +111,35 @@ function planForPrompt(weekPlan, todayISO) {
       ? ss.map((s, i) => `[${i}] ${sessionLabel(s)}${s.targetTSS ? ' · plan-TSS ' + s.targetTSS : ''}${lockLabel(s)}`).join(' | ')
       : 'rust'))
     .join('\n');
+}
+
+// Gepland tegenover gedaan (coach-gaten 3): de sessies van maandag t/m gisteren
+// met de status uit compliance.js (zelfde banden als de Week-tab). "gemist"
+// alleen als de server dat na de matchgrens heeft gezet; anders "niet
+// gekoppeld". Vandaag en later staan in planForPrompt.
+const COMPLIANCE_NL = { ok: 'op plan', warn: 'afwijking', bad: 'ver naast plan' };
+function planVsDone(weekPlan, todayISO) {
+  const dow = (new Date(todayISO + 'T12:00:00Z').getUTCDay() + 6) % 7;
+  const monday = addDaysISO(todayISO, -dow);
+  const rows = [];
+  for (const [d, ss] of Object.entries(weekPlan || {}).sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (!DATE_RE.test(d) || d < monday || d >= todayISO) continue;
+    for (const s of ss || []) {
+      if (!s || s.type === 'rest') continue;
+      const c = sessionCompliance(s);
+      const plan = Number(s.targetTSS || s.tss) || null;
+      const actual = Number(s.actualTSS) || null;
+      const status = s.unplanned ? 'extra, niet gepland' : s.missed ? 'gemist'
+        : c.tone === 'plan' ? 'niet gekoppeld aan een activiteit' : COMPLIANCE_NL[c.tone] || c.tone;
+      rows.push({
+        datum: d, dag: dayLabel(d), sessie: sessionLabel(s), status,
+        ...(plan && !s.unplanned ? { plan_tss: plan } : {}),
+        ...(actual && !s.missed ? { gedaan_tss: Math.round(actual) } : {}),
+        ...(c.ratio != null ? { afwijking_pct: Math.round((c.ratio - 1) * 100) } : {}),
+      });
+    }
+  }
+  return rows;
 }
 
 // Toetst het tool-voorstel van de AI. Retourneert { proposal, rejected }.
@@ -443,7 +473,7 @@ function groupLegacyByWeek(rows) {
 
 module.exports = {
   ACTIONS, INTENSITIES, HORIZON_DAYS, PROPOSAL_TOOL,
-  sessionLabel, snapshot, planForPrompt, validateProposal, buildStarters, activityTopic,
+  sessionLabel, snapshot, planForPrompt, planVsDone, validateProposal, buildStarters, activityTopic,
   historyToMessages, parseChatResponse, normalizeQuote, quoteForPrompt,
   traceForStorage, verifyChatReply, chatGuide, CHAT_EXAMPLES, TRACE_TURNS,
   conversationTitle, weekStartOf, groupLegacyByWeek,
