@@ -29,6 +29,7 @@ const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDa
 const coachReport = require('./coachReport');
 const aiBlock = require('./aiBlock');
 const { sessionCompliance } = require('./public/js/compliance.js');
+const nutritionPhase = require('./nutritionPhase');
 const coachChat = require('./coachChat');
 const coachTools = require('./coachTools');
 const coachMemory = require('./coachMemory');
@@ -3211,7 +3212,9 @@ function buildCoachContext(ctx, note, prevReport) {
   const goals = user.goals || {};
   const em = state.enduranceMetrics || {}, sm = state.strengthMetrics, ns = state.nutritionSummary || {};
   const opt = state.personalModel?.optimalTSB || { min: -10, max: 5 };
-  const targetLoss = settings.targetWeightLossPerWeek || 0.7;
+  // Afvaltempo alleen toetsen tijdens een cut (coach-gaten punt 1); daarbuiten geen doeltempo.
+  const phase = nutritionPhase.nutritionPhase(settings, today);
+  const targetLoss = nutritionPhase.isCut(phase) ? (settings.targetWeightLossPerWeek || 0.7) : null;
   const review = engine.weekReview(activities, hevyWorkouts, weekPlan, weight || {}, settings, today,
     { dailyETL: state.enduranceDailyETL, targetLossPerWeek: targetLoss });
   const tsbWord = em.tsb == null ? 'onbekend' : em.tsb < opt.min ? 'onder je optimum' : em.tsb > opt.max ? 'boven je optimum' : 'binnen je optimum';
@@ -3238,7 +3241,11 @@ function buildCoachContext(ctx, note, prevReport) {
       e1rm: (sm.e1RMTrends || []).slice(0, 6).map(e => ({ oefening: e.exercise, vanKg: e.sessions[0]?.e1rm ?? null, naarKg: e.sessions[e.sessions.length - 1]?.e1rm ?? null })),
     } : null,
     plateaus: (state.plateaus || []).map(p => ({ domein: p.domain, oefening: p.exercise || null, detail: p.detail })),
-    voeding: ns.daysLogged ? { gemKcal: ns.avgKcal, gemEiwitG: ns.avgProtein, eiwitGPerKg: ns.proteinPerKg ?? null, dagenGelogd: ns.daysLogged } : null,
+    voeding: {
+      fase: phase ? { fase: phase.fase, sinds: phase.sinds, wekenSinds: phase.wekenSinds } : null,
+      doelEngine: ns.macroTargets ? { kcal: ns.macroTargets.kcal, eiwitG: ns.macroTargets.proteinG, eiwitGPerKg: ns.macroTargets.proteinGPerKg, khG: ns.macroTargets.carbsG, vetG: ns.macroTargets.fatG } : null,
+      inname7d: ns.daysLogged ? { gemKcal: ns.avgKcal, gemEiwitG: ns.avgProtein, eiwitGPerKg: ns.proteinPerKg ?? null, dagenGelogd: ns.daysLogged } : null,
+    },
     gewicht: { huidigKg: state.currentWeight ?? null, doelKg: goals.weightTarget || null, doeltempoKgPerWeek: review.doeltempoGewichtKgPerWeek },
     doelen: { primair: goals.primary || goals.primaryGoal || null, tijdlijn: goals.timeline || null, context: goals.context || null },
     notitie: note || null,
@@ -3262,11 +3269,13 @@ function buildCoachSystemPrompt(ctx, athlete) {
   const literature = ctx.user.literature || [];
   const literatureContext = literature.length ? literature.map(l => `--- ${l.title} ---\n${l.content}`).join('\n\n') : 'Geen literatuur toegevoegd door gebruiker.';
   const titles = coachReport.SECTION_TITLES;
-  return `Je bent een sport- en voedingswetenschappelijk onderlegde coach van ${athlete?.firstname || 'Pieter'}, een time-crunched atleet met concurrent training (fietsen, hardlopen, kracht) in een cut. Je schrijft het weekrapport op de Coach-tab. Een deterministische engine heeft alles berekend en levert een CONTEXT als JSON. Reken of schat niets zelf.
+  const phase = nutritionPhase.nutritionPhase(ctx.settings, ctx.today);
+  const phaseRole = !phase ? '' : phase.fase === 'cut' ? ' in een cut' : phase.fase === 'onderhoud' ? ' die op onderhoud eet' : ' in een opbouwfase';
+  return `Je bent een sport- en voedingswetenschappelijk onderlegde coach van ${athlete?.firstname || 'Pieter'}, een time-crunched atleet met concurrent training (fietsen, hardlopen, kracht)${phaseRole}. Je schrijft het weekrapport op de Coach-tab. Een deterministische engine heeft alles berekend en levert een CONTEXT als JSON. Reken of schat niets zelf.
 
 Je rapport voegt duiding toe aan de tegels en de grafiek op dezelfde pagina. Die tonen al de vorm (TSB) met optimumband, de ACWR, de belasting van deze week met de vorige weken en de intensiteitsverdeling over acht weken. Noem die nooit als getal; beschrijf ze in woorden (bijvoorbeeld "onder je optimum").
 
-Kader: Banister-impulsresponsmodel; ACWR optimaal 0,8 tot 1,3 (Gabbett 2016); monotony boven 2 is te weinig variatie (Foster 1998); gepolariseerde verdeling (Seiler 2010); concurrent training: duurvolume remt krachtadaptatie meer dan intensiteit (Wilson 2012), kracht vóór duur met voldoende herstel; cut: eiwit 2,3 tot 3,1 g/kg (Helms 2014), afvaltempo binnen het doel van de atleet. ATL, CTL en TSB gaan alleen over duurtraining; kracht beoordeel je apart.
+Kader: Banister-impulsresponsmodel; ACWR optimaal 0,8 tot 1,3 (Gabbett 2016); monotony boven 2 is te weinig variatie (Foster 1998); gepolariseerde verdeling (Seiler 2010); concurrent training: duurvolume remt krachtadaptatie meer dan intensiteit (Wilson 2012), kracht vóór duur met voldoende herstel. ${nutritionPhase.phaseKader(phase)} De voedingsfase staat in CONTEXT.voeding.fase. ATL, CTL en TSB gaan alleen over duurtraining; kracht beoordeel je apart.
 
 DOOR GEBRUIKER AANGELEVERDE LITERATUUR (alleen als inhoudelijke bron, niet als bron van getallen)
 ${literatureContext}
@@ -3407,10 +3416,17 @@ function buildCoachChatSystem(ctx, topic, topicFacts, athlete, profileText = '',
   const sleepCore = coachTools.sleepCore(ctx.sleep || {}, state.sleepMetrics, today);
   const sessionsCore = coachTools.sessionsCore(ctx.activities || [], ctx.hevyWorkouts || [], today);
 
-  return `${coachChat.chatGuide(athlete?.firstname)}
+  const phase = nutritionPhase.nutritionPhase(settings, today);
+  const mt = ns.macroTargets;
+  const macroTxt = !mt ? 'geen kcal-doel ingesteld, dus geen macrodoelen'
+    : `${mt.kcal} kcal/dag; ` + (mt.proteinG != null
+      ? `eiwit ${mt.proteinG} g (${mt.proteinGPerKg} g/kg), koolhydraten ${mt.carbsG} g, vet ${mt.fatG} g${mt.feasible === false ? ' (eiwit en vet passen niet binnen het kcal-doel)' : ''}`
+      : `vet ${mt.fatG} g; eiwit en koolhydraten pas na een weging`);
+
+  return `${coachChat.chatGuide(athlete?.firstname, phase)}
 
 WETENSCHAPPELIJK KADER (canon: docs/PeakForm_Trainingstheorie.md)
-Banister: TSB = CTL − ATL. ACWR optimaal 0,8–1,3 (Gabbett 2016), boven 1,5 verhoogd blessurerisico. Monotony boven 2,0 = te weinig variatie (Foster 1998). Gepolariseerd ~80% laag (Seiler 2010). Concurrent training: duurvolume is de sterkste interferentiebron (Wilson 2012), kracht vóór duur met minimaal 6 uur herstel. Cut: eiwit 2,3–3,1 g/kg (Helms 2014).
+Banister: TSB = CTL − ATL. ACWR optimaal 0,8–1,3 (Gabbett 2016), boven 1,5 verhoogd blessurerisico. Monotony boven 2,0 = te weinig variatie (Foster 1998). Gepolariseerd ~80% laag (Seiler 2010). Concurrent training: duurvolume is de sterkste interferentiebron (Wilson 2012), kracht vóór duur met minimaal 6 uur herstel. ${nutritionPhase.phaseKader(phase)}
 
 VANDAAG: ${dn} (${today})
 
@@ -3422,6 +3438,8 @@ BEREKEND DOOR DE ENGINE
 - Verdeling 8 weken: ${dist ? `${dist.lowPct}% laag / ${dist.midPct}% midden / ${dist.highPct}% hoog (${dist.model})` : 'onvoldoende data'}
 - Rolling FTP: ${state.ftpInfo ? state.ftpInfo.ftp + ' W' : 'onbekend'}
 - Kracht: ${sm ? `volume load week tot nu (ma t/m ${sm.weekToDate?.through}) ${sm.weeklyLoad} tegenover gem. ${sm.avgSameDays3w} op dezelfde dagen van de 3 vorige weken (${sm.trend}); vergelijk de lopende week nooit met volle weken. ${sm.daysSinceLastSession} dagen sinds laatste sessie` : 'geen Hevy-data'}
+- Voedingsfase: ${nutritionPhase.phaseLine(phase)}
+- Voedingsdoel (engine): ${macroTxt}
 - Voeding 7 dagen: ${ns.daysLogged ? `${ns.avgKcal} kcal/dag, ${ns.avgProtein} g eiwit (${ns.proteinPerKg ?? '–'} g/kg), ${ns.daysLogged} dagen gelogd` : 'niet gelogd'}
 - Gewicht: ${state.currentWeight ?? 'onbekend'} kg (doelen, streefgewicht en drempels staan in het coachprofiel)
 
@@ -4185,6 +4203,21 @@ app.post('/api/data', async (req, res) => {
         return res.status(400).json({ error: `${key} moet null zijn of een geheel aantal bpm tussen 100 en 220` });
       }
       body.settings[key] = n;
+    }
+    // Voedingsfase (cut/onderhoud/opbouw) en startdatum: leeg = niet ingesteld.
+    if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'nutritionPhase')) {
+      const v = body.settings.nutritionPhase;
+      if (v === null || v === '') body.settings.nutritionPhase = null;
+      else if (!(body.settings.nutritionPhase = nutritionPhase.parsePhase(v))) {
+        return res.status(400).json({ error: 'nutritionPhase moet null zijn of een van: ' + nutritionPhase.PHASES.join(', ') });
+      }
+    }
+    if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'nutritionPhaseSince')) {
+      const v = body.settings.nutritionPhaseSince;
+      if (v === null || v === '') body.settings.nutritionPhaseSince = null;
+      else if (!(body.settings.nutritionPhaseSince = nutritionPhase.parseSince(v))) {
+        return res.status(400).json({ error: 'nutritionPhaseSince moet null zijn of een datum YYYY-MM-DD' });
+      }
     }
     if (body.settings  !== undefined) fields.settings  = { ...(user.settings  || {}), ...body.settings };
     if (body.patterns  !== undefined) fields.patterns  = normalizeFixedSessions(body.patterns);

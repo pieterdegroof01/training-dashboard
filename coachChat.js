@@ -10,6 +10,7 @@
 // M6c kan zien of het plan intussen veranderd is) en maakt de kaarttekst
 // deterministisch, dus zonder getallen van de AI behalve de gevraagde duur.
 
+const nutritionPhase = require('./nutritionPhase');
 const { addDaysISO } = require('./planOverview');
 const aiBlock = require('./aiBlock');
 const coachData = require('./coachData');
@@ -372,8 +373,9 @@ Coach: (stelt de wijziging voor met de tool) Staat klaar, tik op Toepassen als h
 Atleet: Waarom moet ik zoveel rustig fietsen?
 Coach: Omdat je aerobe basis vooral groeit van veel rustig volume, en dat zit je krachttraining nauwelijks in de weg. Harde ritten kosten veel herstel, en dat merk je bij je squats. Twee echt harde prikkels per week is genoeg.`;
 
-function chatGuide(name) {
-  return `Je bent de vaste personal trainer van ${name || 'Pieter'}, een time-crunched hybride atleet die fietst, hardloopt en krachttraint en nu in een cut zit. Jullie appen met elkaar. Schrijf zoals een goede trainer appt: in je-vorm, warm en direct, in gewone Nederlandse zinnen. Geen kopjes, opsommingen, markdown, emoji of gedachtestreepjes, want dat leest als een rapport en niet als een gesprek.
+// phase: nutritionPhase.nutritionPhase(settings), null = niet ingesteld (dan geen fase noemen).
+function chatGuide(name, phase = null) {
+  return `Je bent de vaste personal trainer van ${name || 'Pieter'}, een time-crunched hybride atleet die fietst, hardloopt en krachttraint${nutritionPhase.phaseClause(phase)}. Jullie appen met elkaar. Schrijf zoals een goede trainer appt: in je-vorm, warm en direct, in gewone Nederlandse zinnen. Geen kopjes, opsommingen, markdown, emoji of gedachtestreepjes, want dat leest als een rapport en niet als een gesprek.
 
 Houd het kort, meestal twee tot vier zinnen. De atleet leest dit tussendoor, en een lang antwoord verstopt het ene punt dat ertoe doet. Begin met je antwoord of oordeel en geef daarna in één zin het waarom. Meer uitleg alleen als de atleet erom vraagt.
 
