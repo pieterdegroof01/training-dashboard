@@ -749,15 +749,15 @@
     <div id="wlMsg" class="hidden" role="status"></div>
 
     <section class="pf-tile wl-stap" data-stap="wachtwoord" aria-labelledby="wlH1">
-      <h2 class="pf-tile__title" id="wlH1">Kies je eigen wachtwoord</h2>
-      <p class="pl-note">Je bent ingelogd met een tijdelijk wachtwoord. Vervang het door een wachtwoord dat alleen jij kent.</p>
-      <div class="pl-note wl-gedaan hidden" id="wlPwGedaan">Je wachtwoord is al gewijzigd. Je kunt door naar de volgende stap.</div>
+      <h2 class="pf-tile__title" id="wlH1">Kies je gebruikersnaam en wachtwoord</h2>
+      <p class="pl-note">Je bent ingelogd met een tijdelijk account. Kies een eigen gebruikersnaam en een wachtwoord dat alleen jij kent; daarmee log je voortaan in.</p>
+      <div class="pl-note wl-gedaan hidden" id="wlPwGedaan">Je gebruikersnaam en wachtwoord zijn gewijzigd. Je kunt door naar de volgende stap.</div>
       <form class="st-acc-form wl-form" id="wlPwForm" onsubmit="return wlWachtwoord(event)">
-        <input type="text" name="username" id="wlPwUser" autocomplete="username" hidden>
-        <div class="fg"><label for="wlPwHuidig">Tijdelijk wachtwoord</label><input type="password" id="wlPwHuidig" autocomplete="current-password" required></div>
+        <div class="fg"><label for="wlNaam">Gebruikersnaam</label><input type="text" id="wlNaam" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="60" required><small>3 tot 60 tekens: letters, cijfers, punt, @, streepje of underscore.</small></div>
+        <div class="fg"><label for="wlPwHuidig">Tijdelijk wachtwoord</label><input type="password" id="wlPwHuidig" autocomplete="current-password" required><small>Het wachtwoord waarmee je net inlogde.</small></div>
         <div class="fg"><label for="wlPwNieuw">Nieuw wachtwoord</label><input type="password" id="wlPwNieuw" autocomplete="new-password" minlength="10" required><small>Minstens 10 tekens.</small></div>
         <div class="fg"><label for="wlPwHerhaal">Nieuw wachtwoord nogmaals</label><input type="password" id="wlPwHerhaal" autocomplete="new-password" minlength="10" required></div>
-        <div class="pl-acts"><button type="submit" class="pf-btn-soft pf-btn-soft--primary">Wachtwoord opslaan</button></div>
+        <div class="pl-acts"><button type="submit" class="pf-btn-soft pf-btn-soft--primary">Opslaan</button></div>
       </form>
     </section>
 
