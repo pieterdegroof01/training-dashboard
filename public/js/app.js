@@ -160,6 +160,8 @@ async function loadUserData() {
     if (document.getElementById('sHrMax')) document.getElementById('sHrMax').value = cfg.hrMax||'';
     if (document.getElementById('sWeightLoss')) document.getElementById('sWeightLoss').value = cfg.targetWeightLossPerWeek||'';
     if (document.getElementById('gKcal')) document.getElementById('gKcal').value = cfg.targetKcalPerDay||'';
+    if (document.getElementById('gPhase')) document.getElementById('gPhase').value = cfg.nutritionPhase||'';
+    if (document.getElementById('gPhaseSince')) document.getElementById('gPhaseSince').value = cfg.nutritionPhaseSince||'';
     if (document.getElementById('sDefaultRPE')) document.getElementById('sDefaultRPE').value = cfg.defaultRPE||7.5;
     const al = cfg.alerts||{};
     if (document.getElementById('sTsbWarn')) document.getElementById('sTsbWarn').value = al.tsbWarn ?? -20;
@@ -1494,8 +1496,12 @@ async function renderPlanningTab() {
     (d.currentWeight != null ? ' · nu ' + String(d.currentWeight).replace('.', ',') : '') + '</b></div>';
   if (wg && wg.requiredPerWeek != null) goals += '<div class="pl-row"><span>Benodigd tempo</span><b>' +
     String(wg.requiredPerWeek).replace('.', ',') + ' kg per week' + (wg.aboveGuideline ? ' · sneller dan 0,7% per week' : '') + '</b></div>';
+  const ph = S.data?.settings?.nutritionPhase;
+  const phLabel = { cut: 'cut', onderhoud: 'onderhoud', opbouw: 'opbouw' }[ph];
+  const phSince = S.data?.settings?.nutritionPhaseSince;
+  goals += '<div class="pl-row"><span>Voedingsfase</span><b>' + (phLabel ? phLabel + (phSince ? ' sinds ' + _plDate(phSince, true) : '') : 'niet ingesteld') + '</b></div>';
   const wlr = S.data?.settings?.targetWeightLossPerWeek;
-  if (w && wlr) goals += '<div class="pl-row"><span>Afvaltempo</span><b>' + String(wlr).replace('.', ',') + ' kg per week</b></div>';
+  if (w && wlr && (!ph || ph === 'cut')) goals += '<div class="pl-row"><span>Afvaltempo</span><b>' + String(wlr).replace('.', ',') + ' kg per week</b></div>';
   const mt = d.macroTargets;
   if (mt) {
     goals += '<div class="pl-row"><span>Kcal-doel</span><b>' + mt.kcal + ' kcal per dag</b></div>';
@@ -2468,6 +2474,13 @@ async function saveGoals() {
   const kc = parseFloat(document.getElementById('gKcal')?.value);
   const nextSettings = { ...(S.data.settings || {}) };
   if (Number.isFinite(wl) && wl > 0) nextSettings.targetWeightLossPerWeek = wl;
+  // Voedingsfase: nieuwe fase zonder datum begint vandaag.
+  const ph = document.getElementById('gPhase')?.value || null;
+  let phSince = document.getElementById('gPhaseSince')?.value || null;
+  if (ph && !phSince) phSince = today();
+  if (ph && ph !== (S.data.settings || {}).nutritionPhase && phSince === (S.data.settings || {}).nutritionPhaseSince) phSince = today();
+  nextSettings.nutritionPhase = ph;
+  nextSettings.nutritionPhaseSince = ph ? phSince : null;
   // Leeg veld = geen kcal-doel; dan levert de engine ook geen macrodoelen.
   nextSettings.targetKcalPerDay = Number.isFinite(kc) && kc > 0 ? Math.round(kc) : null;
   await saveDataPartial({ goals, settings: nextSettings });

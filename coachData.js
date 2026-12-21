@@ -13,6 +13,7 @@
 // van de AI: een voedingsregel gebruikt een product dat PeakForm al kent.
 
 const foodLog = require('./foodLog');
+const nutritionPhase = require('./nutritionPhase');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS_BACK = 60;
@@ -79,6 +80,9 @@ const FIELDS = {
                       fmt: v => nl(v) + ' kg' },
   weightTargetDate: { label: 'Streefdatum gewicht', scope: 'goals', future: true,
                       parse: v => (isValidISO(v) ? v : null), fmt: v => dateLabel(v, true) },
+  nutritionPhase:   { label: 'Voedingsfase',      scope: 'settings', parse: nutritionPhase.parsePhase, fmt: v => nutritionPhase.LABEL[v] || v },
+  nutritionPhaseSince: { label: 'Voedingsfase sinds', scope: 'settings', past: true,
+                      parse: nutritionPhase.parseSince, fmt: v => dateLabel(v, true) },
   primary:          { label: 'Hoofddoel',         scope: 'goals', parse: text(3, 200),       fmt: v => v },
   timeline:         { label: 'Termijn',           scope: 'goals', parse: text(2, 100),       fmt: v => v },
 };
@@ -96,7 +100,7 @@ const SETTINGS_TOOL = {
   name: 'stel_gegevenswijziging_voor',
   description:
     'Stel een wijziging van een instelling of doel voor die de atleet zelf noemt of vraagt: FTP, LTHR, drempeltempo, ' +
-    'max hartslag, streefgewicht (met streefdatum), hoofddoel of termijn. De atleet ziet een kaart met de oude en nieuwe ' +
+    'max hartslag, streefgewicht (met streefdatum), voedingsfase (cut, onderhoud of opbouw; startdatum standaard vandaag), hoofddoel of termijn. De atleet ziet een kaart met de oude en nieuwe ' +
     'waarde en beslist met Toepassen of Niet doen; er verandert niets zonder zijn klik. Geef alleen waarden die de atleet ' +
     'noemde of die letterlijk in de context staan; reken of schat niets zelf.',
   input_schema: {
@@ -109,7 +113,7 @@ const SETTINGS_TOOL = {
           type: 'object',
           properties: {
             veld: { type: 'string', enum: FIELD_KEYS },
-            waarde: { type: 'string', description: 'Nieuwe waarde. FTP in watt, LTHR en hartslag in bpm, drempeltempo als m:ss per km, streefgewicht in kg, streefdatum YYYY-MM-DD, doel en termijn in woorden.' },
+            waarde: { type: 'string', description: 'Nieuwe waarde. FTP in watt, LTHR en hartslag in bpm, drempeltempo als m:ss per km, streefgewicht in kg, streefdatum YYYY-MM-DD, voedingsfase cut|onderhoud|opbouw, startdatum fase YYYY-MM-DD, doel en termijn in woorden.' },
             reden: { type: 'string', description: 'Korte reden in woorden.' },
           },
           required: ['veld', 'waarde'],
@@ -281,6 +285,7 @@ function validateSettingsProposal(input, { settings, goals, todayISO }) {
     const nieuw = f.parse(w.waarde);
     if (nieuw === null) return reject('waarde valt buiten het toegestane bereik of is onleesbaar');
     if (f.future && nieuw < todayISO) return reject('datum ligt in het verleden');
+    if (f.past && todayISO && nieuw > todayISO) return reject('datum ligt in de toekomst');
     const oud = currentValue(w.veld, { settings, goals });
     if (same(oud, nieuw)) return reject('staat al zo ingesteld');
     seen.add(w.veld);
@@ -290,6 +295,14 @@ function validateSettingsProposal(input, { settings, goals, todayISO }) {
       reden: String(w.reden || '').trim().slice(0, 200),
     });
   });
+  // Nieuwe voedingsfase zonder startdatum: die begint vandaag.
+  if (todayISO && changes.some(c => c.veld === 'nutritionPhase') && !seen.has('nutritionPhaseSince')) {
+    const oud = currentValue('nutritionPhaseSince', { settings, goals });
+    if (!same(oud, todayISO)) changes.push({
+      veld: 'nutritionPhaseSince', label: FIELDS.nutritionPhaseSince.label, oud: oud === undefined ? null : oud, nieuw: todayISO,
+      van: valueLabel('nutritionPhaseSince', oud), naar: valueLabel('nutritionPhaseSince', todayISO), reden: 'startdatum nieuwe fase',
+    });
+  }
   if (!changes.length) return { proposal: null, rejected };
   return {
     proposal: {

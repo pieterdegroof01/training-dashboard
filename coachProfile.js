@@ -15,6 +15,7 @@
 const coachMemory = require('./coachMemory');
 const { describeFixedSessions } = require('./planner');
 const bronnen = require('./bronnen');
+const nutritionPhase = require('./nutritionPhase');
 
 // Volgorde van de kaart. Elke geheugencategorie is precies één knoop.
 const NODES = Object.freeze([
@@ -105,8 +106,12 @@ function doelLines({ goals = {}, settings = {}, goalEvents = [], today }) {
   const wt = str(goals.weightTarget);
   if (wt) out.push(site('doel', 'goals.weightTarget', HREF.doelen,
     `Streefgewicht: ${wt} kg${str(goals.weightTargetDate) ? ` (bereiken op ${str(goals.weightTargetDate)})` : ''}`));
+  const phase = nutritionPhase.nutritionPhase(settings, today);
+  if (phase) out.push(site('doel', 'settings.nutritionPhase', HREF.doelen,
+    `Voedingsfase: ${nutritionPhase.LABEL[phase.fase]}${phase.sinds ? ` sinds ${phase.sinds}` : ''}`));
+  // Afvaltempo hoort alleen bij een cut; buiten een cut zou de regel misleiden.
   const loss = pos(settings.targetWeightLossPerWeek);
-  if (loss) out.push(site('doel', 'settings.targetWeightLossPerWeek', HREF.doelen, `Gewenst afvaltempo: ${nlNum(loss)} kg per week`));
+  if (loss && (!phase || nutritionPhase.isCut(phase))) out.push(site('doel', 'settings.targetWeightLossPerWeek', HREF.doelen, `Gewenst afvaltempo: ${nlNum(loss)} kg per week`));
   const kcal = pos(settings.targetKcalPerDay);
   if (kcal) out.push(site('doel', 'settings.targetKcalPerDay', HREF.doelen, `Zelf ingesteld kcal-doel: ${Math.round(kcal)} kcal per dag`));
   const context = str(goals.context);
