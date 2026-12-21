@@ -10,7 +10,7 @@
 // renderKoppelingen, showTab; uit goal-form.js: PFGoalForm.
 
 const WL_STAPPEN = [
-  { id: 'wachtwoord', label: 'Wachtwoord', verplicht: true },
+  { id: 'wachtwoord', label: 'Account', verplicht: true },
   { id: 'over', label: 'Over jou' },
   { id: 'koppelingen', label: 'Apps' },
   { id: 'drempels', label: 'Drempels' },
@@ -89,7 +89,6 @@ function _wlVulIn() {
     b.classList.toggle('active', aan);
     b.setAttribute('aria-pressed', aan ? 'true' : 'false');
   });
-  if (_wlEl('wlPwUser')) _wlEl('wlPwUser').value = (S.account && S.account.username) || '';
   wlDoelSport();
 }
 
@@ -117,8 +116,8 @@ function _wlStatus() {
 function _wlKop(id, st) {
   switch (id) {
     case 'wachtwoord': return st.wachtwoord
-      ? ['Wachtwoord staat.', 'Nog vijf korte stappen; alleen je beschikbaarheid is verder verplicht.']
-      : ['Eerst je eigen wachtwoord.', 'Daarna vijf korte stappen. Alleen je beschikbaarheid is verder verplicht, de rest kan later.'];
+      ? ['Je account staat.', 'Nog vijf korte stappen; alleen je beschikbaarheid is verder verplicht.']
+      : ['Eerst je eigen inlog.', 'Daarna vijf korte stappen. Alleen je beschikbaarheid is verder verplicht, de rest kan later.'];
     case 'over': return ['Even voorstellen.', 'Leeftijd, lengte en gewicht. Alles mag leeg blijven.'];
     case 'koppelingen': return st.strava
       ? ['Strava is gekoppeld.', 'Je trainingen komen vanzelf binnen. Hevy en het kookboek kun je nu of later toevoegen.']
@@ -175,6 +174,7 @@ function renderWelkom() {
   const verder = _wlEl('wlVerder');
   verder.textContent = stap.id === 'klaar' ? 'Naar PeakForm' : stap.id === 'koppelingen' || stap.id === 'wachtwoord' ? 'Volgende' : 'Opslaan en verder';
   verder.disabled = stap.id === 'wachtwoord' && !st.wachtwoord;
+  verder.classList.toggle('hidden', stap.id === 'wachtwoord' && !st.wachtwoord); // het formulier heeft zijn eigen Opslaan
 }
 
 // Vooruit springen via de stappenbalk kan tot en met de eerste open verplichte stap.
@@ -193,7 +193,8 @@ function _wlSamenvatting(st) {
   const s = _wlSettings();
   const rij = (l, v) => '<div class="pl-row"><span>' + l + '</span><b>' + v + '</b></div>';
   const doel = st.doel ? _plEsc(st.doel.name || 'A-doel') + ' · ' + st.doel.date.split('-').reverse().join('-') : chip(false, '', 'geen');
-  return rij('Wachtwoord', chip(st.wachtwoord, 'gewijzigd', 'open')) +
+  return rij('Gebruikersnaam', st.wachtwoord ? _plEsc((S.account && S.account.username) || '') : chip(false, '', 'open')) +
+    rij('Wachtwoord', chip(st.wachtwoord, 'gewijzigd', 'open')) +
     rij('Strava', chip(st.strava, 'gekoppeld', 'niet gekoppeld')) +
     rij('Hevy', chip(st.hevy, 'gekoppeld', 'niet gekoppeld')) +
     rij('Kookboek', chip(st.kookboek, 'gekoppeld', 'niet gekoppeld')) +
@@ -303,18 +304,29 @@ const WL_BEWAAR = {
   },
 };
 
+// Stap 1: eigen gebruikersnaam en wachtwoord (besluit Pieter 2026-12-21).
+// Eerst de naam (PUT gebruikersnaam zet een nieuw sessiecookie met de nieuwe
+// naam), dan het wachtwoord, dat het huidige wachtwoord onder die naam toetst.
+// Mislukt het wachtwoord na een geslaagde naamwijziging, dan staat de naam al;
+// opnieuw opslaan slaat de naam dan over.
 async function wlWachtwoord(ev) {
   ev.preventDefault();
+  const naam = _wlEl('wlNaam').value.trim();
   const huidig = _wlEl('wlPwHuidig').value;
   const nieuw = _wlEl('wlPwNieuw').value;
   if (nieuw !== _wlEl('wlPwHerhaal').value) { _wlMelding('error', 'De twee nieuwe wachtwoorden verschillen.'); return false; }
   const btn = ev.target.querySelector('button[type="submit"]');
   btn.disabled = true;
   try {
+    if (naam && naam !== (S.account && S.account.username)) {
+      const r = await api('/api/account/gebruikersnaam', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nieuw: naam, wachtwoord: huidig }) });
+      S.account = { ...(S.account || {}), username: r.username };
+      const st = _wlEl('stAccNaam'); if (st) st.textContent = r.username;
+    }
     await api('/api/account/wachtwoord', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ huidig, nieuw }) });
     ev.target.reset();
-    await _wlBewaar({ onboarding: { ..._wlOnb(), wachtwoord: new Date().toISOString(), stap: 'over' } });
-    _wlMelding('success', 'Wachtwoord gewijzigd. Log voortaan in met je nieuwe wachtwoord.');
+    await _wlBewaar({ onboarding: { ..._wlOnb(), wachtwoord: new Date().toISOString(), naam: true, stap: 'over' } });
+    _wlMelding('success', 'Opgeslagen. Log voortaan in als ' + ((S.account && S.account.username) || naam) + ' met je nieuwe wachtwoord.');
     _wlStap = _wlIdx('over');
     renderWelkom();
   } catch (e) { _wlMelding('error', e.message); }
