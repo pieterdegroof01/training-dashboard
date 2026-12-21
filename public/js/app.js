@@ -98,14 +98,17 @@ async function loadAthlete() {
     S.athlete = a;
     document.getElementById('athName').textContent = `${a.firstname} ${a.lastname}`;
     document.getElementById('athSub').textContent = `${a.city||'Strava'} · ${a.country||''}`;
-    document.getElementById('avatarInit').textContent = a.firstname?.[0]||'P';
-    if (a.profile_medium) document.getElementById('avatarWrap').innerHTML = `<img class="avatar" src="${a.profile_medium}" alt="">`;
+    document.getElementById('sideAvatar').textContent = (a.firstname?.[0] || '').toUpperCase();
     renderGreeting();
   } catch {
     // Tijdelijke fout (bv. Strava rate-limit tijdens sync): bestaande naam behouden.
     // Alleen tonen als er nog nooit een profiel is geladen.
     if (!S.athlete || !S.athlete.firstname) {
-      document.getElementById('athName').textContent = 'Strava niet verbonden';
+      if (!S.account) { try { S.account = await api('/api/account'); } catch {} }
+      const naam = S.account?.username || 'PeakForm';
+      document.getElementById('athName').textContent = naam;
+      document.getElementById('athSub').textContent = 'Strava niet verbonden';
+      document.getElementById('sideAvatar').textContent = naam[0].toUpperCase();
     }
   }
 }
@@ -135,6 +138,11 @@ async function loadHevy({ sync = true } = {}) {
   if (typeof renderActivitiesTab === 'function') renderActivitiesTab();
 }
 
+// Doelen leest instellingen en beschikbaarheid uit S. Bij een directe link of refresh
+// tekent die tab vóór deze twee binnen zijn; hij wacht daarom op de eerste laadronde.
+let _userDataLoaded, _slotsLoaded;
+const _planInputsReady = Promise.all([new Promise(r => { _userDataLoaded = r; }), new Promise(r => { _slotsLoaded = r; })]);
+
 async function loadUserData() {
   try {
     S.data = await api('/api/data');
@@ -151,7 +159,7 @@ async function loadUserData() {
     window._admSettings = cfg;
     document.getElementById('sPwrStart').value = cfg.unreliablePowerStart||'2020-01-01';
     document.getElementById('sPwrEnd').value = cfg.unreliablePowerEnd||'2020-12-31';
-    document.getElementById('sFtp').value = cfg.ftp||280;
+    document.getElementById('sFtp').value = cfg.ftp||'';
     if (document.getElementById('setting-lthr')) document.getElementById('setting-lthr').value = cfg.lthr ?? '';
     if (document.getElementById('setting-lthr-run')) document.getElementById('setting-lthr-run').value = cfg.lthrRun ?? '';
     if (document.getElementById('sThresholdPace')) document.getElementById('sThresholdPace').value = formatSecToPace(cfg.thresholdPace);
@@ -192,6 +200,7 @@ async function loadUserData() {
     setMt('mtWeBedtime',   mt.weekendBedtime);
     renderMealTimes();
   } catch(e) { console.error('[loadUserData]', e); }
+  finally { _userDataLoaded(); }
 }
 
 async function loadHistSummary() {
@@ -321,6 +330,17 @@ function renderVandaag() {
     .catch(e => { console.warn('[vandaag] load-series', e); _vd.series = null; vdRenderLoadParts(); });
 }
 
+// Nog niets gelogd: de readiness-score rekent dan met standaardwaarden en zegt niets.
+function vdNoHistory(s) {
+  const m = s.enduranceMetrics || {}, d = s.strengthMetrics?.daysSinceLastSession;
+  return !m.ctl && !m.atl && (d == null || d >= 999);
+}
+
+// Leesteken na een uitlegterm hoort bij de term: anders begint de volgende regel met een komma.
+function pfGlueTerm(html) {
+  return html.replace(/\(?<button type="button" class="pf-term"(?:(?!<\/button>).)*<\/button>[).,:]*/g, '<span class="pf-nb">$&</span>');
+}
+
 function vdRenderHead(s) {
   const t = _todayISO();
   const d = new Date(t + 'T12:00:00');
@@ -339,7 +359,12 @@ function vdRenderHead(s) {
   if (!ses) light += ' en er staat geen sessie gepland.';
   else if (adj && adj.suggestion) light += '. De engine adviseert voor ' + _plEsc(vdSesTitle(ses).toLowerCase()) + ': <span title="' + _plEsc(adj.reason || '') + '">' + _plEsc(VD_SUGG[adj.suggestion] || adj.suggestion) + '</span>.';
   else light += ' en ' + _plEsc(vdSesTitle(ses).toLowerCase()) + ' gaat ongewijzigd door.';
-  document.getElementById('vdTitle').innerHTML = _plEsc(heavy) + ' <span class="pf-verdict__light">' + light + '</span>';
+  if (vdNoHistory(s)) {
+    document.getElementById('vdTitle').innerHTML = 'Nog geen trainingen. <span class="pf-verdict__light">Koppel Strava of Hevy, dan verschijnt hier na de eerste sync je oordeel van de dag.</span>';
+    document.getElementById('vdChips').innerHTML = '<button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="showTab(\'instellingen\')">Koppelen in Instellingen</button>';
+    return;
+  }
+  document.getElementById('vdTitle').innerHTML = _plEsc(heavy) + ' <span class="pf-verdict__light">' + pfGlueTerm(light) + '</span>';
 
   // Chips alleen bij een waarschuwing
   const chips = [];
@@ -471,7 +496,8 @@ function vdRenderLoadParts() {
   // Kerncijfers als legenda van de grafiek (G2): de kleur van het getal is de lijn.
   const k = (tip, lbl, val, col, note, sub) => '<span class="vd-k"><span class="vd-k-l">' + PFTip.term(tip, lbl, val, note) + '</span><b' + (col ? ' style="color:var(' + col + ')"' : '') + '>' + val + '</b>' +
     (sub ? '<small>' + sub + '</small>' : '') + '</span>';
-  document.getElementById('vdKpis').innerHTML = [
+  const leeg = !ctl && !atl;
+  document.getElementById('vdKpis').innerHTML = leeg ? '' : [
     k('ctl', 'Fitness', vdNl(ctl), '--accent', null, c28 != null ? vdSigned(Math.round(ctl - c28)) + ' in 28 d' : ''),
     k('atl', 'Vermoeidheid', vdNl(atl), '--chart-hr', null, ''),
     k('tsb', 'Vorm', vdSigned(tsb), '--green', tsbLbl, tsbLbl),
@@ -492,7 +518,10 @@ function vdDrawLoad() {
   const svg = document.getElementById('vdLoad');
   const series = (_vd.series && _vd.series.series) || [];
   if (!svg || !svg.clientWidth) return;
-  if (series.length < 2) { svg.setAttribute('height', 0); svg.innerHTML = ''; return; }
+  if (series.length < 2 || !series.some(p => p.ctl || p.atl)) {
+    _vgEmpty(svg, 'Je belasting verschijnt na je eerste rit of loop.', 160);
+    return;
+  }
   const W = svg.clientWidth, narrow = W < 520, H = narrow ? 230 : 250;
   const left = 28, cw = W - left - 6, h1 = narrow ? 125 : 140, gap = 14, h2 = H - h1 - gap - 22;
   const ctl = series.map(p => p.ctl), atl = series.map(p => p.atl), tsb = series.map(p => p.tsb);
@@ -539,8 +568,8 @@ function vdRenderDays(loadOf, monday, t) {
     const past = date < t, now = date === t;
     const ok = planned > 0 && got > 0 && Math.abs(got - planned) <= planned * 0.2;
     const big = planned || '–';
-    const small = planned ? (got ? String(got) : now ? 'nu' : past ? 'gemist' : 'gepland')
-      : got ? String(got) : strength ? 'kracht' : past ? 'rust' : now ? 'vandaag' : 'vrij';
+    const small = planned ? (got ? String(got) : now ? 'nu' : past ? 'gemist' : 'plan')
+      : got ? String(got) : strength ? 'kracht' : past ? 'rust' : now ? 'nu' : 'vrij';
     return '<div class="pl-day' + (!planned && !got ? ' is-off' : '') + (ok && !now ? ' is-ok' : '') + (now ? ' is-today' : '') + '"' +
       ' title="' + _plEsc(vdDayLbl(date) + ': gepland ' + planned + ' TSS, gereden ' + got + ' TSS' + (strength ? ', kracht' : '')) + '">' + l + '<b>' + big + '</b>' + small + '</div>';
   }).join('');
@@ -560,7 +589,7 @@ function vdRenderSleep(s) {
   const debtCol = sm && (sm.debtCategory === 'moderate' || sm.debtCategory === 'high') ? ' style="color:var(--warn-ink)"' : '';
   const lastTxt = last && last.hours != null ? '<b>' + vdNl(last.hours, last.hours % 1 ? 1 : 0) + '</b><span> u vannacht' + (last.quality ? ' · kwaliteit ' + last.quality + '/5' : '') + '</span>' : '<span>Vannacht niet gelogd</span>';
   document.getElementById('vdSleepSub').textContent = 'behoefte ' + vdNl(need, need % 1 ? 1 : 0) + ' u';
-  el.innerHTML = '<div class="vd-big">' + lastTxt + '</div>' +
+  el.innerHTML = '<div class="vd-sleep-n">' + lastTxt + '</div>' +
     '<svg class="pl-chart" id="vdSleepChart" role="img" aria-label="Slaap per nacht, laatste 7 nachten, behoefte ' + vdNl(need, 1) + ' uur"></svg>' +
     (sm ? '<div class="pl-row"><span>' + PFTip.term('sleep_debt', 'Slaapschuld 14 d', vdNl(sm.sleepDebt, 1) + ' u', debtLbl[sm.debtCategory]) + '</span><b' + debtCol + '>' +
       vdNl(sm.sleepDebt, 1) + ' u · ' + debtLbl[sm.debtCategory] + '</b></div>' + (sm.reliable ? '' : '<p class="pl-note">Behoefte staat op 8 uur tot er tien nachten gelogd zijn.</p>') : '');
@@ -601,6 +630,7 @@ function vdRenderReady(s) {
   const el = document.getElementById('vdReady');
   const b = s.readiness?.breakdown;
   if (!b) { el.innerHTML = '<div class="pl-empty">Sync je data om readiness te berekenen.</div>'; return; }
+  if (vdNoHistory(s)) { el.innerHTML = '<div class="pl-empty">Readiness heeft trainingen of slaap nodig om iets te kunnen zeggen.</div>'; return; }
   const parts = VD_PARTS.map(([k, n, m, g]) => ({ k, n, m, g, v: Math.max(0, Math.min(m, b[k] || 0)) }));
   const worst = parts.reduce((a, p) => (p.m - p.v) > (a.m - a.v) ? p : a, parts[0]);
   const flag = p => p === worst && (p.m - p.v) / p.m > 0.25;
@@ -614,7 +644,7 @@ function vdRenderReady(s) {
   el.innerHTML = '<div class="vd-ring"><svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true">' + ring + '</svg>' +
     '<div class="vd-ring-c" role="img" aria-label="Readiness ' + total + ' van 100, ' + _plEsc(s.readiness?.interpretation || '') + '"><b>' + total + '</b><span>' + _plEsc(s.readiness?.interpretation || '') + '</span></div></div>' +
     '<div class="vd-bars">' + parts.map(p => '<span>' + (p.g ? PFTip.term(p.g, p.n) : p.n) + '</span><span class="vd-t"><i style="width:' + (p.v / p.m * 100) + '%' + (flag(p) ? ';background:var(--warn-ink)' : '') + '"></i></span><span class="vd-v">' + p.v + '/' + p.m + '</span>').join('') + '</div>' +
-    '<p class="vd-ready-note">' + (lost > 0 ? _plEsc(worst.n) + ' kost de meeste punten: ' + worst.v + ' van ' + worst.m + '.' : 'Alle onderdelen op maximaal.') + '</p>';
+    '<p class="vd-ready-note">' + (lost > 0 ? _plEsc(worst.n) + ' kost de meeste punten: ' + lost + ' van de ' + worst.m + '.' : 'Alle onderdelen op maximaal.') + '</p>';
 }
 
 // Werksets per spiergroep deze week (engine.weeklyMuscleRegionVolume): op de
@@ -1406,7 +1436,7 @@ async function renderPlanningTab() {
   loadGoalEventList();
   const ovStamp = ++_evSeq;
   try {
-    _plData = await api('/api/plan/overview');
+    [_plData] = await Promise.all([api('/api/plan/overview'), _planInputsReady]);
   } catch (e) {
     document.getElementById('plTitle').textContent = 'Plan kon niet geladen worden.';
     console.error('[planning]', e);
@@ -1526,7 +1556,7 @@ async function renderPlanningTab() {
     const mods = [...new Set(slots.flatMap(sl => sl.modalities || []))];
     const past = date < d.today;
     return '<div class="pl-day' + (!min ? ' is-off' : '') + (past ? ' is-past' : '') + (k === todayKey ? ' is-today' : '') + '">' + l +
-      '<b>' + (min || '–') + '</b>' + (min ? 'min' : (past ? 'voorbij' : 'vrij')) +
+      '<b>' + (min || '–') + '</b>' + (min ? 'min' : (past ? '&nbsp;' : 'vrij')) +
       '<span class="pl-mods">' + mods.map(m => '<i style="background:var(' + (modCol[m] || '--muted') + ')"></i>').join('') + '</span></div>';
   }).join('');
 
@@ -1614,7 +1644,7 @@ function drawPlanningChart(svg) {
     return 'M' + x0 + ',' + yb + 'V' + (yt + r) + 'Q' + x0 + ',' + yt + ' ' + (x0 + r) + ',' + yt + 'H' + (x0 + bw - r) + 'Q' + (x0 + bw) + ',' + yt + ' ' + (x0 + bw) + ',' + (yt + r) + 'V' + yb + 'Z'; };
   let s = '';
   for (let g = step; g <= max; g += step) {
-    if (narrow && g !== max && (max / step) > 2 && g % (step * 2)) continue;
+    if (narrow && (max / step) > 3 && g % (step * 2)) continue;
     s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + y(g) + '" y2="' + y(g) + '" style="stroke:var(--divider)" stroke-dasharray="2 4"/>' +
          '<text x="' + (left - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + '</text>';
   }
@@ -1963,7 +1993,7 @@ function _wkDrawChart(svg) {
     return 'M' + x0 + ',' + yb + 'V' + (yt + r) + 'Q' + x0 + ',' + yt + ' ' + (x0 + r) + ',' + yt + 'H' + (x0 + w - r) + 'Q' + (x0 + w) + ',' + yt + ' ' + (x0 + w) + ',' + (yt + r) + 'V' + yb + 'Z'; };
   let s = '';
   for (let g = step; g <= max; g += step) {
-    if (narrow && g !== max && (max / step) > 2 && g % (step * 2)) continue;
+    if (narrow && (max / step) > 3 && g % (step * 2)) continue;
     s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + y(g) + '" y2="' + y(g) + '" style="stroke:var(--divider)" stroke-dasharray="2 4"/>' +
          '<text x="' + (left - 8) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + '</text>';
   }
@@ -2092,6 +2122,7 @@ async function loadAvailabilitySlots() {
     }
     S.availabilitySlots = grouped;
   } catch {}
+  finally { _slotsLoaded(); }
 }
 
 const HOUR_OPTIONS = Array.from({length:18}, (_,i) => String(5+i).padStart(2,'0') + ':00');
@@ -2547,7 +2578,7 @@ async function saveStDrempels() {
     lthr: Number.isFinite(lthrRaw) ? lthrRaw : null,
     lthrRun: Number.isFinite(lthrRunRaw) ? lthrRunRaw : null,
     thresholdPace: sec,
-    ftp: parseInt(document.getElementById('sFtp').value) || 280,
+    ftp: parseInt(document.getElementById('sFtp').value) || null,
     hrMax: Number.isFinite(hrMaxRaw) ? hrMaxRaw : null,
     zones: { z1: zv[0], z2: zv[1], z3: zv[2], z4: zv[3] },
     unreliablePowerStart: document.getElementById('sPwrStart').value,
@@ -3374,7 +3405,7 @@ function coRenderVerdict(d) {
   }
   if (!n && !(or.level && or.level !== 'none') && d.acwrStatus !== 'spike') light.push('je weekplan blijft zoals het is');
   const lt = light.length ? cap(light.slice(0, 2).join(', ')) + '.' : '';
-  document.getElementById('coTitle').innerHTML = _plEsc(heavy) + '.' + (lt ? ' <span class="pf-verdict__light">' + lt + '</span>' : '');
+  document.getElementById('coTitle').innerHTML = _plEsc(heavy) + '.' + (lt ? ' <span class="pf-verdict__light">' + pfGlueTerm(lt) + '</span>' : '');
 }
 
 function _coRich(text, cls = 'co-fact') {
@@ -3648,7 +3679,7 @@ function renderCoachChat() {
   }
 
   const input = document.getElementById('coInput'), send = document.getElementById('coSend');
-  if (c.hasApiKey) input.placeholder = c.quote ? 'Wat wil je hierover vragen of zeggen?' : 'Vraag iets of vertel hoe het gaat';
+  if (c.hasApiKey) input.placeholder = c.quote ? 'Wat wil je hierover vragen of zeggen?' : 'Vraag of vertel iets';
   input.disabled = !c.hasApiKey;
   send.disabled = c.sending || !c.hasApiKey;
   if (!c.hasApiKey) input.placeholder = 'Geen Anthropic-sleutel ingesteld';
@@ -5135,7 +5166,10 @@ function renderActKpis() {
       : em.acwr < 0.8 ? 'Je belasting ligt onder je chronische niveau'
       : 'Je belasting ligt in lijn met je chronische niveau') + ', ' + term + '.';
   }
-  setTxt('acTitle', _plEsc(heavy) + ' <span class="pf-verdict__light">' + light + '</span>');
+  const niets = !(S.recentActs || []).length && !(S.hevyWorkouts || []).length;
+  if (niets) light = 'Koppel Strava of Hevy in Instellingen, dan vult je logboek zich.';
+  setTxt('acTitle', niets ? 'Nog geen activiteiten. <span class="pf-verdict__light">' + light + '</span>'
+    : _plEsc(heavy) + ' <span class="pf-verdict__light">' + pfGlueTerm(light) + '</span>');
   const dur = sec => { const m = Math.round(sec / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + 'u' + String(m % 60).padStart(2, '0'); };
   const k = (sw, lbl, val, sub) => '<span class="vd-k"><span class="vd-k-l">' + sw + lbl + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>';
   const dot = c => '<i class="ac-sw" style="background:var(' + c + ')"></i>';
@@ -5544,7 +5578,10 @@ async function vgRenderHead() {
   const term = (k, lbl, v) => window.PFTip ? PFTip.term(k, lbl, v) : lbl;
   let heavy;
   const light = [];
-  if (ftpNow == null) {
+  if (ftpNow == null && !ser.ftp.some(p => p.activityId)) {
+    heavy = 'Nog geen FTP-meting.';
+    light.push('Die volgt uit je eerste rit met vermogensmeter');
+  } else if (ftpNow == null) {
     heavy = 'Geen recente FTP-meting.';
     light.push('Geen rit met vermogensmeter in de afgelopen 60 dagen');
   } else if (dFtp == null) {
@@ -5553,7 +5590,7 @@ async function vgRenderHead() {
   } else {
     const pct = dFtp / ref.ftp * 100;
     heavy = (pct > 2 ? 'Fitter dan in ' + mon : pct < -2 ? 'Minder fit dan in ' + mon : 'Stabiel sinds ' + mon) + '.';
-    light.push(term('ftp', 'FTP', ftpNow + ' W') + ' ' + _vgSigned(Math.round(dFtp)) + ' W in 90 dagen');
+    light.push(term('ftp', 'FTP', ftpNow + ' W') + ' ' + (Math.round(dFtp) ? _vgSigned(Math.round(dFtp)) + ' W in 90 dagen' : 'gelijk over 90 dagen'));
   }
   if (em.ctl != null && ctl6) {
     const dc = Math.round(em.ctl - ctl6.ctl);
@@ -5562,7 +5599,7 @@ async function vgRenderHead() {
   // Met FTP-verschil één zin ("FTP +8 W in 90 dagen, fitheid ..."), anders twee zinnen.
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
   const lt = dFtp != null ? light.join(', ') : light.map(cap).join('. ');
-  titleEl.innerHTML = _plEsc(heavy) + ' <span class="pf-verdict__light">' + cap(lt) + '.</span>';
+  titleEl.innerHTML = _plEsc(heavy) + ' <span class="pf-verdict__light">' + pfGlueTerm(cap(lt) + '.') + '</span>';
 
   // Chips alleen bij een waarschuwing.
   const chips = [];
@@ -5691,7 +5728,15 @@ function _vgEmpty(svg, txt, H = 120) {
   if (window.PFChartTip) PFChartTip.attach(svg, { points: [] });
   const W = svg.clientWidth || 300;
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
-  svg.innerHTML = '<text x="' + W / 2 + '" y="' + H / 2 + '" text-anchor="middle" style="font-size:13px;fill:var(--muted)">' + _plEsc(txt) + '</text>';
+  // SVG-tekst breekt niet zelf af: op een smal scherm per woord over regels verdelen.
+  const max = Math.max(12, Math.floor(W / 7)), lines = [''];
+  txt.split(' ').forEach(w => {
+    const cur = lines[lines.length - 1];
+    if (cur && (cur + ' ' + w).length > max) lines.push(w); else lines[lines.length - 1] = cur ? cur + ' ' + w : w;
+  });
+  const y0 = H / 2 - (lines.length - 1) * 9;
+  svg.innerHTML = '<text text-anchor="middle" style="font-size:13px;fill:var(--muted)">' +
+    lines.map((l, i) => '<tspan x="' + W / 2 + '" y="' + (y0 + i * 18) + '">' + _plEsc(l) + '</tspan>').join('') + '</text>';
 }
 // Onzichtbare hitcirkel met tooltip, plus een stip die verschijnt bij hover.
 function _vgHit(X, Y, col, title, onclick) {
@@ -5775,7 +5820,7 @@ async function _vgFiets() {
   }));
   const rows = [['5s', '5 s'], ['1min', '1 min'], ['5min', '5 min'], ['20min', '20 min']].map(([k, l]) => {
     const pr = prs[k], lvl = lv[k];
-    const meta = [lvl ? 'niveau ' + lvl.level + ' van 8' : null, pr?.date ? 'rit ' + _plDate(pr.date.slice(0, 10)) : null].filter(Boolean).join(' · ') || 'geen meting';
+    const meta = [lvl ? 'niveau ' + _vgNl(lvl.level, 1) + ' van 8' : null, pr?.date ? 'rit ' + _plDate(pr.date.slice(0, 10)) : null].filter(Boolean).join(' · ') || 'geen meting';
     const inner = '<span class="vg-prof-d">' + l + '</span><div><div class="vg-lvl"><i style="width:' + (lvl ? lvl.level / 8 * 100 : 0) + '%"></i></div><small>' + meta + '</small></div>' +
       '<b>' + (pr ? pr.watts + ' W' : '–') + '<small>' + (pr?.wkg != null ? _vgNl(pr.wkg, 1) + ' W/kg' : '') + '</small></b>';
     return pr?.activityId
@@ -5797,7 +5842,8 @@ function _vgCoach() {
 function _vgChartFtp(svg, ser) {
   const cut = _vgCut('ftp');
   const F = ser.ftp.filter(p => p.t >= cut), C = ser.cp.filter(p => p.t >= cut);
-  if (F.length < 2) return _vgEmpty(svg, 'Nog te weinig ritten voor een FTP-verloop.', 200);
+  // Zonder meting vult de server elke week de ingestelde terugval in: dat is geen verloop.
+  if (F.length < 2 || !F.some(p => p.activityId)) return _vgEmpty(svg, 'Nog te weinig ritten voor een FTP-verloop.', 200);
   const narrow = svg.clientWidth < 520, H = narrow ? 200 : 280;
   const xr = [F[0].t, Math.max(F[F.length - 1].t, ...C.map(c => c.t))];
   const vals = [...F.map(p => p.ftp), ...C.filter(c => c.cp != null).map(c => c.cp)];
@@ -8326,7 +8372,7 @@ async function _saveFtpSuggestion(patch) {
     await saveDataPartial({ settings });
     window._admSettings = settings;
     const inp = document.getElementById('sFtp');
-    if (inp) inp.value = settings.ftp || 280;
+    if (inp) inp.value = settings.ftp || '';
     renderInstellingenTab();
   } catch (e) {
     const msg = document.getElementById('stSuggestMsg');

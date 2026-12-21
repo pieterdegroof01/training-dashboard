@@ -104,6 +104,9 @@ function paceFromKmh(v) {
 
 // ── Ronde 2: afgeleide analyses uit de engine (LTHR, intervallen, trend) ─────
 // De UI rekent hier niets uit; alles komt kant-en-klaar uit de detail-API.
+// Nederlandse decimaalkomma voor weergavewaarden.
+const nlFix = (v, d) => Number(v).toFixed(d).replace('.', ',')
+
 const HR_ZONE_NAMES = ['Herstel', 'Duur', 'Tempo', 'Sub-drempel', 'Drempel+']
 
 function hrZonesFrom(z) {
@@ -147,7 +150,7 @@ function transformRunResponse(api) {
   const avgPaceSec = a.distance_km && durationMin ? (durationMin * 60) / a.distance_km : null
 
   const metrics = [
-    a.distance_km != null && { l: 'AFSTAND', v: a.distance_km.toFixed(1), u: 'km' },
+    a.distance_km != null && { l: 'AFSTAND', v: nlFix(a.distance_km, 1), u: 'km' },
     { l: 'TIJD', v: a.duration_str, u: '' },
     avgPaceSec != null && { l: 'TEMPO', v: secToPace(avgPaceSec), u: '/km' },
     ngp?.ngpPaceSecPerKm != null && { l: 'GAP', v: secToPace(ngp.ngpPaceSecPerKm), u: '/km' },
@@ -165,12 +168,12 @@ function transformRunResponse(api) {
   const derived = []
   if (runLoad?.source === 'rtss' && runLoad.IF != null) {
     derived.push({
-      v: runLoad.IF.toFixed(2), l: 'IF', sub: sessionType,
+      v: nlFix(runLoad.IF, 2), l: 'IF', sub: sessionType,
       convention: true, conventionNote: CONV.if,
     })
   }
   if (runningEF != null) {
-    derived.push({ v: Number(runningEF).toFixed(2), l: 'EF', sub: 'NGP / gem. HR' })
+    derived.push({ v: nlFix(Number(runningEF), 2), l: 'EF', sub: 'NGP / gem. HR' })
   }
   if (runningDecoupling) {
     const ok  = runningDecoupling.status === 'goed'
@@ -300,32 +303,32 @@ export function transformApiResponse(api) {
   }
 
   const metrics = [
-    a.distance_km != null && { l: 'AFSTAND', v: a.distance_km.toFixed(1), u: 'km' },
+    a.distance_km != null && { l: 'AFSTAND', v: nlFix(a.distance_km, 1), u: 'km' },
     { l: 'TIJD', v: a.duration_str, u: '' },
     a.tss != null && { l: load.l, v: String(a.tss), u: '', accent: true, flag: load.flag },
     a.np != null && wattsMeasured && { l: 'NP', v: String(a.np), u: 'W' },
     a.avg_watts != null && wattsMeasured && { l: 'GEM. W', v: String(a.avg_watts), u: 'W' },
     hrSummary?.avgHR && { l: 'GEM. HR', v: String(hrSummary.avgHR), u: 'bpm' },
     a.elevation_m != null && { l: 'STIJGING', v: String(a.elevation_m), u: 'm' },
-    avgSpeed && { l: 'SNELHEID', v: avgSpeed.toFixed(1), u: 'km/u' },
+    avgSpeed && { l: 'SNELHEID', v: nlFix(avgSpeed, 1), u: 'km/u' },
   ].filter(Boolean)
 
   // ── Derived rij ───────────────────────────────────────────────────────────
   const derived = []
   if (a.IF != null) {
     derived.push({
-      v: a.IF.toFixed(2), l: 'IF', sub: sessionType,
+      v: nlFix(a.IF, 2), l: 'IF', sub: sessionType,
       convention: true, conventionNote: CONV.if,
     })
   }
   if (vi != null) {
     derived.push({
-      v: Number(vi).toFixed(2), l: 'VI', sub: classifyVI(vi),
+      v: nlFix(Number(vi), 2), l: 'VI', sub: classifyVI(vi),
       convention: true, conventionNote: CONV.vi,
     })
   }
   if (ef != null) {
-    derived.push({ v: Number(ef).toFixed(2), l: 'EF', sub: 'NP / gem. HR' })
+    derived.push({ v: nlFix(Number(ef), 2), l: 'EF', sub: 'NP / gem. HR' })
   }
   if (aerobicDecoupling) {
     const ok = aerobicDecoupling.status === 'goed'

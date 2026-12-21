@@ -32,7 +32,7 @@ function fmtTime(sec, range) {
 
 function fmtDist(km) {
   if (km >= 10) return `${Math.round(km)}km`
-  return `${km % 1 === 0 ? km : km.toFixed(1)}km`
+  return `${km % 1 === 0 ? km : km.toFixed(1).replace('.', ',')}km`
 }
 
 // Lane-model gelijk aan AdDualChart: gestapelde lanes, gedeelde x-as en één crosshair.

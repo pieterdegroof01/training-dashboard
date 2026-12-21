@@ -107,7 +107,7 @@ export function ActivityDetailView({ activity, onBack, homeHref, layout = 'deskt
   )
 
   const mmpCard = !isRun && d.mmpCurveFull && (
-    <AdSection title="Mean Maximal Power" sub="hoogste gemiddelde per duur">
+    <AdSection title="Vermogenscurve" sub="hoogste gemiddelde per duur">
       <AdMmpChart mmpCurveFull={d.mmpCurveFull} mmpBestFull={d.mmpBestFull} onSelect={handleSelect} onPreview={setPreview} w={chartW} />
     </AdSection>
   )

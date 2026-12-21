@@ -133,10 +133,10 @@ describe('buildSelectionLines', () => {
     const colors = { speed: 'var(--green)', power: 'var(--accent)' };
     const lines = buildSelectionLines(FULL_STATS, { kind: 'ride', show: ALL_SHOW, colors });
     assert.deepStrictEqual(lines.map(l => l.key), ['time', 'distance', 'speed', 'power', 'hr', 'cadence', 'gradient']);
-    assert.deepStrictEqual(lines.find(l => l.key === 'speed'), { key: 'speed', label: 'Gem. snelheid', value: '10.0 km/u', color: 'var(--green)' });
+    assert.deepStrictEqual(lines.find(l => l.key === 'speed'), { key: 'speed', label: 'Gem. snelheid', value: '10,0 km/u', color: 'var(--green)' });
     assert.strictEqual(lines.find(l => l.key === 'power').value, '210 W');
     assert.strictEqual(lines.find(l => l.key === 'cadence').value, '88 rpm');
-    assert.strictEqual(lines.find(l => l.key === 'gradient').value, '1.2%');
+    assert.strictEqual(lines.find(l => l.key === 'gradient').value, '1,2%');
   });
 
   test('g2. show uit of waarde null laat de regel weg; tijd staat er altijd', async () => {
@@ -153,8 +153,8 @@ describe('formattering', () => {
     assert.strictEqual(fmtClock(225), '3:45');
     assert.strictEqual(fmtClock(3725), '1:02:05');
     assert.strictEqual(fmtClock(59.6), '1:00');
-    assert.strictEqual(fmtKm(3.456), '3.46 km');
-    assert.strictEqual(fmtKm(12.34), '12.3 km');
+    assert.strictEqual(fmtKm(3.456), '3,46 km');
+    assert.strictEqual(fmtKm(12.34), '12,3 km');
   });
 
   test('h2. secToPace', async () => {

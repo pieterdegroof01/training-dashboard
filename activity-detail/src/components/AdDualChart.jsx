@@ -73,7 +73,7 @@ function lerpLookup(arr, fromKey, toKey, x) {
 
 function fmtDist(km) {
   if (km >= 10) return `${Math.round(km)}km`
-  return `${km % 1 === 0 ? km : km.toFixed(1)}km`
+  return `${km % 1 === 0 ? km : km.toFixed(1).replace('.', ',')}km`
 }
 
 // Lane-hoogtes en volgorde volgen de PeakForm-designspec (Strava-stijl gestapelde lanes).
@@ -171,7 +171,7 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
     const fill = `${line} L${xS(display[display.length - 1].t)},${bottom} L${xS(display[0].t)},${bottom} Z`
 
     const mv = mean(windowed, def.vKey)
-    const gemStr = mv == null ? '' : (def.decimals ? mv.toFixed(def.decimals) : String(Math.round(mv)))
+    const gemStr = mv == null ? '' : (def.decimals ? mv.toFixed(def.decimals).replace('.', ',') : String(Math.round(mv)))
 
     return {
       ...def, top, bottom, vMin, vMax, yFn, line, fill, gemStr,
@@ -418,9 +418,9 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
       const rows = [
         pVal != null ? { label: 'Vermogen', value: `${Math.round(pVal)} W`, color: '--accent' } : null,
         hrVal != null ? { label: 'Hartslag', value: `${Math.round(hrVal)} bpm`, color: '--chart-hr' } : null,
-        spdVal != null ? { label: 'Snelheid', value: `${spdVal.toFixed(1)} km/u`, color: '--chart-speed' } : null,
+        spdVal != null ? { label: 'Snelheid', value: `${spdVal.toFixed(1).replace('.', ',')} km/u`, color: '--chart-speed' } : null,
         cadVal != null ? { label: 'Cadans', value: `${Math.round(cadVal)} rpm`, color: '--chart-cad' } : null,
-        gradeVal != null ? { label: 'Helling', value: `${gradeVal.toFixed(1)}%`, color: '--chart-grade' } : null,
+        gradeVal != null ? { label: 'Helling', value: `${gradeVal.toFixed(1).replace('.', ',')}%`, color: '--chart-grade' } : null,
       ]
       tip.innerHTML = window.PFChartTip ? window.PFChartTip.html({ title: timeStr, rows }) : ''
       tip.style.display = 'block'

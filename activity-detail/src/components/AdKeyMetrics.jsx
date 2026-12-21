@@ -65,7 +65,7 @@ export function AdKeyMetrics({ activity, layout = 'desktop' }) {
   const ifD = derived.find((x) => x.l === 'IF')
   // Decoupling is minder valide bij wisselend vermogen (VI boven 1,10), zie conventie.
   const viD = kind !== 'run' ? derived.find((x) => x.l === 'VI') : null
-  const viHigh = viD && Number(viD.v) > 1.10
+  const viHigh = viD && Number(String(viD.v).replace(',', '.')) > 1.10
 
   const cards = []
   if (load) {

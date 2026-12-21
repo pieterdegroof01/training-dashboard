@@ -53,7 +53,7 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
   const tipPoints = []
   for (let i = 0; i < pts.length; i += tipStep) {
     tipPoints.push({ x: pts[i][0], title: wbalSeries[i].t != null ? clock(wbalSeries[i].t) : null,
-      rows: [{ label: "W'bal", value: `${(series[i] / 1000).toFixed(1)} kJ`, color: '--accent', y: pts[i][1] }] })
+      rows: [{ label: "W'bal", value: `${(series[i] / 1000).toFixed(1).replace('.', ',')} kJ`, color: '--accent', y: pts[i][1] }] })
   }
   useChartTip(svgRef, { points: tipPoints, y0: pad.t, y1: pad.t + ch })
 
@@ -62,8 +62,8 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
       <div className={s.header}>
         <div className={s.stats}>
           <Stat label="CP" value={`${cp} W`} />
-          <Stat label="W'" value={`${(wPrime / 1000).toFixed(1)} kJ${wPrimeSE ? ` ±${(wPrimeSE/1000).toFixed(1)}` : ''}`} />
-          <Stat label="Eind W'bal" value={`${(finalWbal / 1000).toFixed(1)} kJ`} color={statusGood ? 'var(--green)' : 'var(--yellow)'} />
+          <Stat label="W'" value={`${(wPrime / 1000).toFixed(1).replace('.', ',')} kJ${wPrimeSE ? ` ±${(wPrimeSE/1000).toFixed(1).replace('.', ',')}` : ''}`} />
+          <Stat label="Eind W'bal" value={`${(finalWbal / 1000).toFixed(1).replace('.', ',')} kJ`} color={statusGood ? 'var(--green)' : 'var(--yellow)'} />
           <Stat label="% Vol" value={`${pctFull}%`} color={statusGood ? 'var(--green)' : 'var(--yellow)'} />
         </div>
         <div
@@ -80,7 +80,7 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
         viewBox={`0 0 ${w} ${h}`}
         className={s.svg}
         role="img"
-        aria-label={`W'bal curve: eindstand ${(finalWbal / 1000).toFixed(1)} kJ van ${(wPrime / 1000).toFixed(0)} kJ (${pctFull}% vol)`}
+        aria-label={`W'bal curve: eindstand ${(finalWbal / 1000).toFixed(1).replace('.', ',')} kJ van ${(wPrime / 1000).toFixed(0)} kJ (${pctFull}% vol)`}
       >
         {/* Horizontale referentielijnen */}
         {yLines.map((v) => {
@@ -160,7 +160,7 @@ export function AdWbal({ wbalData, powerSeries, xLabels: xLabelsProp, w = 620, h
         {aboveCP ? (
           <>
             Pieken tot <strong>{maxPower}W</strong> lagen boven CP ({cp}W); W'bal daalde naar{' '}
-            <strong>{pctFull}%</strong> ({(finalWbal / 1000).toFixed(1)} kJ).{' '}
+            <strong>{pctFull}%</strong> ({(finalWbal / 1000).toFixed(1).replace('.', ',')} kJ).{' '}
             {statusGood
               ? 'De reserve bleef ruim: de inspanningen boven CP waren kort genoeg om tussendoor te herstellen.'
               : 'Substantieel verbruik van de anaerobe reserve: de inspanningen boven CP waren intensief of lang.'}

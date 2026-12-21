@@ -170,10 +170,8 @@ export function AdMmpChart({ mmpCurveFull, mmpBestFull, onSelect, onPreview, w =
           if (!bp?.watts) return null
           const gpct = Math.round(((bp.watts - pt.watts) / bp.watts) * 100)
           if (gpct < 3) return null
-          const by = yV(bp.watts)
-          const midY = (pt.y + by) / 2
           return (
-            <text key={`gap-${pt.dur}`} x={pt.x + 8} y={midY + 3} fontSize="11" fill="var(--muted)" fontFamily="var(--font-body)">
+            <text key={`gap-${pt.dur}`} x={pt.x} y={pt.y + 17} textAnchor="middle" fontSize="11" fill="var(--muted)" fontFamily="var(--font-body)">
               −{gpct}%
             </text>
           )
