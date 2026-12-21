@@ -5656,7 +5656,7 @@ app.get('/api/plan/overview', async (req, res) => {
     return null;
   }
 
-  async function runWeekplanGeneration() {
+  async function runWeekplanGeneration(req) {
     const nowMs    = Date.now(); // enige klok-aanroep; alles eronder krijgt nowMs door
     const todayISO = new Date(nowMs).toISOString().split('T')[0];
     const monday   = getMondayOf(todayISO);
@@ -5808,7 +5808,7 @@ app.get('/api/plan/overview', async (req, res) => {
 
 app.post('/api/weekplan/generate', async (req, res) => {
     try {
-      const result = await runWeekplanGeneration();
+      const result = await runWeekplanGeneration(req);
       res.json(result);
     } catch (err) {
       console.error('/api/weekplan/generate:', err.message, err.stack);
