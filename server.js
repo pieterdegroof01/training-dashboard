@@ -6,6 +6,7 @@ const path = require('path');
 const multer = require('multer');
 const bcrypt = require('bcryptjs'); // bcryptjs i.p.v. bcrypt: pure-JS, geen native compilatie nodig op Railway
 const jwt = require('jsonwebtoken');
+const { createAuth } = require('./auth');
 const cookieParser = require('cookie-parser');
 const compression = require('compression');
 const crypto = require('crypto');
@@ -125,20 +126,51 @@ const AUTH_EXCLUDED = [
   '/api/login', '/login.html', '/welkom', '/aanmelden', '/api/waitlist',
 ];
 
-function hasValidSession(req) {
+const auth = createAuth({
+  findUserByUsername: async (username) => {
+    if (!pool) return null;
+    const { rows } = await query('SELECT id, username, password_hash FROM users WHERE username = $1', [username]);
+    return rows[0] || null;
+  },
+  findUserById: async (id) => {
+    if (!pool) return null;
+    const { rows } = await query('SELECT id, username FROM users WHERE id = $1', [id]);
+    return rows[0] || null;
+  },
+  getDefaultUserId: async () => {
+    if (!pool) return null;
+    try { return (await getDefaultUser()).id; } catch { return null; }
+  },
+  envUsername: AUTH_USERNAME,
+  envPasswordHash: AUTH_PASSWORD_HASH,
+  jwtSecret: JWT_SECRET,
+  multiUser: process.env.MULTI_USER_LOGIN === '1',
+  bcrypt,
+  jwt,
+});
+
+function isBypassIp(req) {
   const clientIp = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip;
-  if (BYPASS_IPS.length && BYPASS_IPS.includes(clientIp)) return true;
-  const token = req.cookies?.peakform_session;
-  if (!token) return false;
-  try {
-    jwt.verify(token, JWT_SECRET);
-    return true;
-  } catch {
-    return false;
-  }
+  return BYPASS_IPS.length > 0 && BYPASS_IPS.includes(clientIp);
 }
 
-app.use((req, res, next) => {
+// MU1: zet req.userId en req.username bij een geldige sessie. Een bypass-IP
+// is altijd de eigenaar (default user). → true bij een geldige sessie.
+async function attachSession(req) {
+  if (req.userId !== undefined) return true;
+  if (isBypassIp(req)) {
+    req.userId = pool ? await getDefaultUser().then(u => u.id).catch(() => null) : null;
+    req.username = AUTH_USERNAME || null;
+    return true;
+  }
+  const session = await auth.resolveToken(req.cookies?.peakform_session);
+  if (!session) return false;
+  req.userId = session.userId;
+  req.username = session.username;
+  return true;
+}
+
+app.use(async (req, res, next) => {
   // Alleen HTML-pagina's en API-aanroepen vereisen een sessie; statische
   // assets (CSS, JS, afbeeldingen) mogen altijd door. De rootroute regelt
   // haar eigen sessiecheck (zie app.get('/', ...)), want die redirect naar
@@ -146,7 +178,11 @@ app.use((req, res, next) => {
   const needsAuth = req.path.endsWith('.html') || req.path.startsWith('/api/');
   if (!needsAuth) return next();
   if (AUTH_EXCLUDED.includes(req.path)) return next();
-  if (hasValidSession(req)) return next();
+  try {
+    if (await attachSession(req)) return next();
+  } catch (err) {
+    return next(err);
+  }
   if (req.path.endsWith('.html')) return res.redirect('/login.html');
   const hadToken = !!req.cookies?.peakform_session;
   return res.status(401).json({ error: hadToken ? 'Sessie verlopen' : 'Niet ingelogd' });
@@ -155,13 +191,11 @@ app.use((req, res, next) => {
 app.post('/api/login', async (req, res) => {
   try {
     const { username, password } = req.body || {};
-    if (!AUTH_USERNAME || !AUTH_PASSWORD_HASH || !JWT_SECRET) {
-      return res.status(500).json({ ok: false, error: 'Auth niet geconfigureerd' });
+    const result = await auth.checkLogin(username, password);
+    if (!result.ok) {
+      return res.status(result.status).json(result.error ? { ok: false, error: result.error } : { ok: false });
     }
-    const valid = username === AUTH_USERNAME && !!password &&
-      await bcrypt.compare(password, AUTH_PASSWORD_HASH);
-    if (!valid) return res.status(401).json({ ok: false });
-    const token = jwt.sign({ username }, JWT_SECRET, { expiresIn: '30d' });
+    const token = auth.signSession(result);
     res.cookie('peakform_session', token, {
       httpOnly: true,
       sameSite: 'lax',
@@ -179,8 +213,8 @@ app.post('/api/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/', (req, res) => {
-  if (!hasValidSession(req)) return res.redirect(302, '/welkom');
+app.get('/', async (req, res) => {
+  if (!(await attachSession(req).catch(() => false))) return res.redirect(302, '/welkom');
   res.type('html').send(INDEX_HTML);
 });
 app.get('/welkom', (req, res) => {
