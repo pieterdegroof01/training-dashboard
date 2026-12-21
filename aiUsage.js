@@ -16,7 +16,7 @@ const FALLBACK_MODEL = 'claude-sonnet-5-5';
 // Limiet voor een niet-eigenaar zonder eigen waarde in users.ai_monthly_limit_usd.
 function defaultLimitUsd() {
   const v = Number(process.env.AI_DEFAULT_MONTHLY_LIMIT_USD);
-  return Number.isFinite(v) && v >= 0 ? v : 5;
+  return Number.isFinite(v) && v >= 0 ? v : 20;   // Pieter 2026-12-21: $20
 }
 
 const _warned = new Set();
