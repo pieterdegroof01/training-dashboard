@@ -222,12 +222,15 @@ body { overflow-x: clip; }
 }
 
 /* ═══ SIDEBAR LAYOUT (paginavullend) ═══ */
-.app-layout { display: flex; min-height: calc(100vh - 53px); }
+.app-layout { display: flex; min-height: calc(100vh - var(--header-h)); }
+/* Header op desktop vast op --header-h, zodat de sticky zijbalk niet verspringt
+   bij de eerste scrollpixels (was 53px hardcoded tegen een header van 55px). */
+@media (min-width: 769px) { .header { height: var(--header-h); } }
 .sidebar {
   width: 198px; flex-shrink: 0; background: var(--chrome-bg);
   -webkit-backdrop-filter: var(--chrome-blur); backdrop-filter: var(--chrome-blur);
   border-right: 1px solid var(--chrome-border); display: flex; flex-direction: column;
-  position: sticky; top: 53px; height: calc(100vh - 53px); overflow-y: auto;
+  position: sticky; top: var(--header-h); height: calc(100vh - var(--header-h)); overflow-y: auto;
 }
 .sidebar-head { padding: 16px 14px 4px; }
 .side-prof { display: flex; align-items: center; gap: 10px; }
