@@ -200,3 +200,20 @@ describe('replaceActivePrescriptions', () => {
     assert.equal(link.params[1], 100);
   });
 });
+
+describe('sessionForPrescription', () => {
+  const { sessionForPrescription } = require('../planner');
+  const rit = { type: 'cycling', completionScore: 8, actualTSS: 60 };
+  const loop = { type: 'running', completionScore: 9, actualTSS: 40 };
+  test('een loopvoorschrift hoort bij de loop, niet bij de rit van die dag', () => {
+    assert.equal(sessionForPrescription({ modality: 'running', target_tss: 60 }, [rit, loop]), loop);
+    assert.equal(sessionForPrescription({ modality: 'running', target_tss: 60 }, [rit]), null);
+    assert.equal(sessionForPrescription({ modality: 'strength' }, [rit, { type: 'strength', completionScore: 7 }]).type, 'strength');
+  });
+  test('zonder modaliteit is het fietsen; dichtste belasting wint; gemist en ongepland tellen niet', () => {
+    const b = { type: 'cycling', completionScore: 5, actualTSS: 100 };
+    assert.equal(sessionForPrescription({ target_tss: 95 }, [rit, b, loop]), b);
+    assert.equal(sessionForPrescription({ target_tss: 95 }, [{ ...b, missed: true }, { ...b, unplanned: true }]), null);
+    assert.equal(sessionForPrescription({}, undefined), null);
+  });
+});

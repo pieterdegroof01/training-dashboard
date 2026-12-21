@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const ai = require('../aiBlock');
-const { similarActivities, activityPlacement, intensityBand, workBoutSummary } = require('../engine');
+const { similarActivities, activityTrendContext, buildDailyETLSeries, activityPlacement, intensityBand, workBoutSummary } = require('../engine');
 
 test('collectNumbers: getallen uit context, zonder id en ISO-datum, teken telt niet', () => {
   const set = ai.collectNumbers({ id: 999, delta: { efPct: -4.2 }, datum: '2026-12-10', naam: 'Rit 3x10', n: [5] });
@@ -82,6 +82,7 @@ test('similarActivities: zelfde band en duur, laatste drie, verschil met gemidde
     ride(5, '06', 40, 175, 130),          // te kort
     ride(6, '08', 90, 230, 160),          // andere band
     { ...ride(7, '08', 90, 175, 130), type: 'Run' },
+    ride(8, '02', 40, 263, 170),          // legt de gemeten FTP op 250 (0,95 x 263)
   ];
   const cur = ride(9, 10, 90, 178, 130);
   const r = similarActivities(cur, [...acts, cur], settings);
@@ -89,6 +90,16 @@ test('similarActivities: zelfde band en duur, laatste drie, verschil met gemidde
   assert.deepEqual(r.sessions.map(s => s.id), ['4', '3', '2']);
   assert.equal(r.delta.avgHRBpm, -5);
   assert.ok(r.delta.efPct > 0);
+});
+
+test('similarActivities en activityTrendContext: belasting met de FTP op de ritdatum, zoals de vormcurve', () => {
+  const acts = [ride(8, '02', 40, 263, 170), ...['03', '05', '07'].map((d, i) => ride(i + 1, d, 90, 175, 135))];
+  const cur = ride(9, 10, 90, 175, 130);
+  const all = [...acts, cur];
+  const oud = { ftp: 200 }; // ingestelde FTP loopt achter op de meting
+  const { enduranceDailyETL } = buildDailyETLSeries(all, [], oud);
+  assert.equal(similarActivities(cur, all, oud).sessions[0].load, enduranceDailyETL['2026-12-07']);
+  assert.equal(activityTrendContext(cur, all, oud).load.value, enduranceDailyETL['2026-12-10']);
 });
 
 test('similarActivities: werkblokken tegen de laatste sessie met blokken', () => {

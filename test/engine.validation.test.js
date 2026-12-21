@@ -131,10 +131,10 @@ describe('ACWR-zones (Gabbett)', () => {
   });
 
   test('acute spike na lage basis → ACWR > 1.5 en detectOverreaching pusht ACWR-flag', () => {
-    // Onafhankelijk: 14 dagen L=10, dan 1 dag L=300.
-    // ATL_spike ≈ 47, CTL_spike ≈ 10 → ACWR ≈ 4.7 >> 1.5 (acwrCrit default).
-    const etl = impulseDailyETL('2026-03-01', 15, 14, 10, 300);
-    const m = computeLoadMetrics(etl, '2026-03-15');
+    // Onafhankelijk: 219 dagen L=10, dan 1 dag L=300 (lange historie, zodat
+    // ATL en CTL op 10 staan). ATL_spike ≈ 49, CTL_spike ≈ 17 → ACWR ≈ 2.9.
+    const etl = impulseDailyETL('2026-03-01', 220, 219, 10, 300);
+    const m = computeLoadMetrics(etl, Object.keys(etl).sort().at(-1));
     assert.ok(m.acwr > 1.5, `ACWR ${m.acwr} niet > 1.5 na spike`);
     const { flags } = detectOverreaching(m, m.history, {});
     assert.ok(flags.some(f => f.includes('ACWR')),

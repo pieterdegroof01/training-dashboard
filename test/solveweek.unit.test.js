@@ -241,3 +241,42 @@ describe('solveWeek — C5a', () => {
     assert.ok(result.diagnostics.constraints.some(c => c.kind === 'no_threshold_pace'));
   });
 });
+
+describe('solveWeek: één slot is één tijdvak', () => {
+  const both = (date, minutes, hour) => slot({ date, minutes, modalities: ['cycling', 'running'], hour });
+  const meso = o => mesoRow({ strength_sessions: 0, running_minutes_cap: 300, endurance_tss_target: 300, ...o });
+
+  test('een loop die het slot vult laat geen rit in dezelfde minuten toe', () => {
+    const r = solveWeek(meso({ running_minutes_cap: 60 }), [both('2026-07-14', 60)], baseState(), {}, planParams(), NOW_MS);
+    assert.deepStrictEqual((r.sessions['2026-07-14'] || []).map(s => s.type), ['running']);
+  });
+
+  test('blijft er genoeg over, dan krijgt de rit de rest van het slot', () => {
+    const r = solveWeek(meso({ running_minutes_cap: 40 }), [both('2026-07-14', 120)], baseState(), {}, planParams(), NOW_MS);
+    const day = r.sessions['2026-07-14'];
+    assert.deepStrictEqual(day.map(s => s.type).sort(), ['cycling', 'running']);
+    assert.ok(day.reduce((t, s) => t + s.duration, 0) <= 120, JSON.stringify(day.map(s => s.duration)));
+  });
+
+  test('geen dag krijgt meer duurminuten dan er slots zijn, over 500 willekeurige weken', () => {
+    let seed = 11;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    for (let i = 0; i < 500; i++) {
+      const slots = [];
+      for (let d = 13; d < 20; d++) {
+        for (let k = 0; k < pick([0, 1, 1, 2]); k++) {
+          slots.push(slot({ date: `2026-07-${d}`, minutes: pick([30, 45, 60, 90, 120]), hour: k ? '18:00' : '07:00',
+            modalities: pick([['cycling'], ['running'], ['cycling', 'running']]) }));
+        }
+      }
+      const r = solveWeek(meso({ phase: pick(['base', 'build', 'peak']), endurance_tss_target: pick([100, 200, 400]) }),
+        slots, baseState({ ftp: pick([null, 250]) }), {}, planParams(), NOW_MS);
+      for (const [date, sess] of Object.entries(r.sessions)) {
+        const room = slots.filter(s => s.slot_date === date).reduce((t, s) => t + s.minutes, 0);
+        const used = sess.reduce((t, s) => t + s.duration, 0);
+        assert.ok(used <= room, `week ${i} ${date}: ${used} van ${room} min`);
+      }
+    }
+  });
+});

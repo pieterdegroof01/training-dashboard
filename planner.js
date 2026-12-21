@@ -1634,6 +1634,8 @@ const OPENER_MIN_SLOT = { cycling: 30, running: 25 };
 
 // Maximaal tien procent weekstijging loopvolume.
 const RUN_WEEK_GROWTH_CAP = 1.10;
+// Kortste rit die nog in een slot past waar al een loop in staat (keuze).
+const MIN_SHARED_RIDE_MIN = 30;
 
 function todayISO(nowMs) {
   return new Date(nowMs).toISOString().split('T')[0];
@@ -1673,6 +1675,17 @@ function sessionModality(session) {
 // dag bezetten, maar een 'custom'-sessie (knop Overig: zwemmen, yoga) heeft
 // geen bron en mag dus niet tegen Hevy gematcht of gemist verklaard worden.
 // Geeft null als er geen bron is: de aanroeper slaat de sessie dan over.
+// De uitgevoerde sessie bij een voorschrift: zelfde modaliteit, en bij meer dan
+// één de sessie waarvan de belasting het dichtst bij het doel ligt. null = geen.
+// Een loop- of krachtvoorschrift hoort nooit bij een rit op dezelfde dag.
+function sessionForPrescription(presc, daySessions) {
+  const modality = presc.modality || 'cycling';
+  const gap = s => Math.abs((s.actualTSS || 0) - (presc.target_tss || 0));
+  return (daySessions || [])
+    .filter(s => sessionModality(s) === modality && s.completionScore !== undefined && !s.missed && !s.unplanned)
+    .reduce((best, s) => (!best || gap(s) < gap(best) ? s : best), null);
+}
+
 function matchSourceForSession(session) {
   const mod = sessionModality(session);
   if (mod === 'cycling') return 'strava-cycling';
@@ -2149,6 +2162,10 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     }
   }
   const usedStrengthDates = new Set();
+  // Minuten die een geplande loop al van een slot gebruikt (sleutel = het slot
+  // uit windowSlots). Een slot voor fietsen én lopen heeft één tijdvak: de
+  // fietsverdeling krijgt alleen wat de loop overlaat.
+  const runMinutesBySlot = new Map();
 
   const placedStrengthMs = [];
   for (const [date, sessOnDate] of Object.entries(existingSessions || {})) {
@@ -2247,7 +2264,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       const legsZone = cyclingCeilingAt(slotStartMs(s.slot_date, s.time_of_day), legsEvents).maxZone;
       const maxZone = eventDays[s.slot_date] ? Math.min(legsZone, eventDays[s.slot_date].maxZone) : legsZone;
       diagnostics.zoneCeilings[s.slot_date] = maxZone;
-      return Object.assign({}, s, { maxZone });
+      return Object.assign({}, s, { maxZone, slot: s });
     });
 
   // Stap 5: lopen.
@@ -2285,6 +2302,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       continue;
     }
     addSession(d, session, 'running');
+    runMinutesBySlot.set(slot, session.duration);
     prescriptions.push(openerPrescription(d, session, 'running'));
     runBudget = Math.max(0, runBudget - session.duration);
   }
@@ -2447,6 +2465,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
 
       if (session) {
         addSession(p.cand.slot_date, session, 'running');
+        runMinutesBySlot.set(p.cand, session.duration);
         prescriptions.push({
           prescribed_date: p.cand.slot_date,
           session_type: p.sessionType,
@@ -2508,7 +2527,9 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const minDaysBetweenHIT = (params.minHoursBetweenHit || MIN_HOURS_BETWEEN_HIT) / 24;
 
   let cyclingDays = remainingCyclingSlots
-    .map(s => ({ date: s.slot_date, maxDuration: s.minutes, maxZone: s.maxZone, timeOfDay: s.time_of_day }))
+    .map(s => ({ date: s.slot_date, maxDuration: s.minutes - (runMinutesBySlot.get(s.slot) || 0), maxZone: s.maxZone, timeOfDay: s.time_of_day,
+                 shared: runMinutesBySlot.has(s.slot) }))
+    .filter(d => !d.shared || d.maxDuration >= MIN_SHARED_RIDE_MIN)
     .sort((a, b) => a.date.localeCompare(b.date));
 
   // C8b: fietsopener vóór een A- of B-fietsdoel. De dag doet niet mee in de
@@ -2551,9 +2572,9 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const eligibleHIT = cyclingDays.filter(d => d.maxZone >= hitMinZone && d.date !== longBikeDate && d !== b2bDay
     && ![...fixedHardRides, ...fixedHardRuns].some(r => Math.abs(daysBetween(r.date, d.date)) < minDaysBetweenHIT));
   const hitDays = selectSpreadDays(eligibleHIT, hitCount, minDaysBetweenHIT);
-  const hitDateSet = new Set(hitDays.map(d => d.date));
+  const hitDaySet = new Set(hitDays);
 
-  const nonHitDays = cyclingDays.filter(d => !hitDateSet.has(d.date));
+  const nonHitDays = cyclingDays.filter(d => !hitDaySet.has(d));
   // canon:PER-27: met een vaste lange rit plant de planner geen tweede.
   const longestDay = fixedLong ? null : ((longBikeDate && nonHitDays.find(d => d.date === longBikeDate))
     || nonHitDays.reduce((best, d) => (!best || d.maxDuration > best.maxDuration) ? d : best, null));
@@ -2583,33 +2604,35 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const totalOtherDur = allOther.reduce((s, d) => s + d.maxDuration, 0) || 1;
   let remainingRestTSS = Math.max(0, restTSS - longestDayTSS);
 
-  const dayAssignment = {};
-  const dayTargetTSS = {};
+  // Sleutel = het fietsslot zelf, niet de datum: op een dag met twee
+  // fietsslots krijgt elk slot zijn eigen sessietype en belasting.
+  const dayAssignment = new Map();
+  const dayTargetTSS = new Map();
 
   if (longestDay) {
-    dayAssignment[longestDay.date] = longType;
+    dayAssignment.set(longestDay, longType);
     const capZ2 = Math.round((longestDay.maxDuration / 60) * ZONE_IF['Z2'] ** 2 * 100);
-    dayTargetTSS[longestDay.date] = Math.min(longestDayTSS, capZ2);
+    dayTargetTSS.set(longestDay, Math.min(longestDayTSS, capZ2));
   }
   if (b2b) {
     // Tweede lange dag: Z2, een vast deel van de lange rit, binnen het slot en
     // uit hetzelfde weekbudget (de rest van de week krijgt dat deel minder).
     const capZ2 = Math.round((b2b.maxDuration / 60) * ZONE_IF['Z2'] ** 2 * 100);
-    const longTSS = longestDay ? dayTargetTSS[longestDay.date] : (fixedLong.s.targetTSS || 0);
+    const longTSS = longestDay ? dayTargetTSS.get(longestDay) : (fixedLong.s.targetTSS || 0);
     const tss = Math.min(Math.round(longTSS * epB2B.second_day_fraction), capZ2, remainingRestTSS);
-    dayAssignment[b2b.date] = 'endurance';
-    dayTargetTSS[b2b.date] = Math.max(15, tss);
+    dayAssignment.set(b2b, 'endurance');
+    dayTargetTSS.set(b2b, Math.max(15, tss));
     remainingRestTSS = Math.max(0, remainingRestTSS - tss);
   }
 
   for (const [i, d] of hitDays.entries()) {
     // EP4: de tweede harde dag krijgt het tweede profieltype als het plafond dat toelaat.
     const alt = i > 0 && epHits[i] && d.maxZone >= (HIT_MIN_ZONE[epHits[i]] || 4) ? epHits[i] : null;
-    dayAssignment[d.date] = alt || hitType || 'endurance';
+    dayAssignment.set(d, alt || hitType || 'endurance');
     const prop = d.maxDuration / totalOtherDur;
     const feasible = Math.round((d.maxDuration / 60) * ZONE_IF['Z' + Math.min(d.maxZone, 4)] ** 2 * 100);
     const tss = Math.min(Math.round(remainingRestTSS * prop), feasible, Math.round(restTSS * OTHER_DAY_MAX_LOAD_SHARE));
-    dayTargetTSS[d.date] = Math.max(20, tss);
+    dayTargetTSS.set(d, Math.max(20, tss));
   }
 
   const sortedOtherNonHit = [...otherNonHit].sort((a, b) => {
@@ -2630,28 +2653,33 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     } else {
       sType = 'endurance';
     }
-    dayAssignment[d.date] = sType;
+    dayAssignment.set(d, sType);
     const prop = d.maxDuration / totalOtherDur;
     const tssIfKey = sType === 'sweetspot' ? 'SS' : sType === 'tempo' ? 'Z3' : 'Z2';
     const ifv = ZONE_IF[tssIfKey];
     const feasible = Math.round((d.maxDuration / 60) * ifv * ifv * 100);
     const tss = Math.min(Math.round(remainingRestTSS * prop), feasible, Math.round(restTSS * OTHER_DAY_MAX_LOAD_SHARE));
-    dayTargetTSS[d.date] = Math.max(15, tss);
+    dayTargetTSS.set(d, Math.max(15, tss));
   }
 
   const climb = epBike && epWork && epWork.climb_blocks ? epWork.climb_blocks : null;
-  const climbDate = climb ? (hitDays.find(d => CLIMB_TYPES.has(dayAssignment[d.date])) || {}).date || null : null;
+  const climbDate = climb ? (hitDays.find(d => CLIMB_TYPES.has(dayAssignment.get(d))) || {}).date || null : null;
 
   // Back-to-back als laatste bouwen: die Z2-rit vangt de afronding van de
   // intervalherhalingen op, zodat de week niet boven het weekdoel uitkomt.
   const buildOrder = b2b ? [...cyclingDays.filter(d => d !== b2b), b2b] : cyclingDays;
   let assignedTSSSum = 0;
   for (const d of buildOrder) {
-    if (!dayAssignment[d.date]) continue;
-    const sType = dayAssignment[d.date];
+    if (!dayAssignment.get(d)) continue;
+    let sType = dayAssignment.get(d);
     const tTSS = b2b && d === b2b
-      ? Math.max(15, Math.min(dayTargetTSS[d.date], restTSS - assignedTSSSum))
-      : dayTargetTSS[d.date] || 30;
+      ? Math.max(15, Math.min(dayTargetTSS.get(d), restTSS - assignedTSSSum))
+      : dayTargetTSS.get(d) || 30;
+    // Past het kortste intervalformat niet in het slot, dan wordt het duurwerk.
+    if (sType !== 'endurance' && buildSession(d.date, sType, tTSS, d.maxDuration, state.ftp).duration > d.maxDuration) {
+      diagnostics.constraints.push({ kind: 'slot_too_short', date: d.date, detail: `${sType} past niet in ${d.maxDuration} min` });
+      sType = 'endurance';
+    }
     // WB2a (canon:PER-28): niveau uit de uitvoering; vandaag bij lage
     // readiness of diepe TSB een format één niveau lager.
     const lighter = d.date === today && state.lighterToday ? state.lighterToday : null;
@@ -3126,6 +3154,7 @@ function describeFixedSessions(fixedSessions) {
 }
 
 module.exports = {
+  sessionForPrescription,
   buildPlan, zoneWatts, blockTSS, deriveMode,
   resolveHitType, SESSION_TABLE,
   calcSessionTSS, calcSessionDuration, calcBlockTSS, calcBlockDuration,

@@ -472,7 +472,7 @@ describe('computeRunAcwr', () => {
   });
 
   test('impuls die atl/ctl boven 1.5 duwt geeft high', () => {
-    const dailyETL = impulseDailyETL('2026-01-01', 42, 41, 50, 400);
+    const dailyETL = impulseDailyETL('2026-01-01', 220, 219, 50, 400);
     const asOfISO = Object.keys(dailyETL).sort().at(-1);
     const exp = expectedAcwr(dailyETL);
     assert.ok(exp.acwr > 1.5, `test-aanname geschonden: acwr=${exp.acwr} <= 1.5`);
@@ -484,8 +484,8 @@ describe('computeRunAcwr', () => {
   });
 
   test('reeks die na een blok opdroogt geeft detraining', () => {
-    const block = constantDailyETL('2026-01-01', 60, 50);
-    const dry   = constantDailyETL('2026-03-02', 20, 0);
+    const block = constantDailyETL('2026-01-01', 200, 50);
+    const dry   = constantDailyETL('2026-07-20', 20, 0);
     const dailyETL = { ...block, ...dry };
     const asOfISO = Object.keys(dailyETL).sort().at(-1);
     const exp = expectedAcwr(dailyETL);

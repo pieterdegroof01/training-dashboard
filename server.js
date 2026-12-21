@@ -17,7 +17,7 @@ const { activityLoads, strengthRows, feedRows } = require('./activityFeed');
 const { READINESS_LIGHTER_BELOW } = require('./canonConstants.generated');
 const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zoneWatts,
         WORKOUT_ENVIRONMENTS, rebuildForEnvironment } = require('./planner');
-const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, recomputeSessionLoad } = require('./planner');
+const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, sessionForPrescription, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
 const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, getUserById, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration, findUserIdByStravaAthlete, listUserIdsWithIntegration, dataCache } = require('./db');
@@ -806,7 +806,8 @@ function calcZoneBreakdown(timeArr, wattsArr, ftp) {
 async function matchPlannedToActual(data, userId) {
   const activities = data.activityCache?.activities || [];
   const settings   = data.settings || {};
-  const ftp        = settings.ftp || 280;
+  // Zelfde FTP als waarmee het plan de wattdoelen zet: gemeten, anders ingesteld.
+  const ftp        = engine.ftpForDate(activities, settings, new Date().toISOString().split('T')[0]);
   const now        = Date.now();
   const cutoffDate = new Date(now - 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
   const { monday, today } = getISOWeekBounds();
@@ -876,9 +877,9 @@ async function matchPlannedToActual(data, userId) {
       const candidates = (actsByDateByModality[date] || {})[mod] || [];
       if (candidates.length > 0) {
         const actual = candidates.reduce((best, a) => (a.moving_time || 0) > (best.moving_time || 0) ? a : best);
-        session.completionScore   = scoreEnduranceSession(session, actual, settings);
-        session.actualTSS         = engine.computeETLForActivity(actual, settings,
-          engine.ftpForDate(activities, settings, actual.start_date?.split('T')[0] || '')).etl;
+        const ftpDay = engine.ftpForDate(activities, settings, date);
+        session.completionScore   = scoreEnduranceSession(session, actual, { ...settings, ftp: ftpDay });
+        session.actualTSS         = engine.computeETLForActivity(actual, settings, ftpDay).etl;
         session.actualDuration    = Math.round((actual.moving_time || 0) / 60);
         session.matchedActivityId = session.matchedActivityId || actual.id;
         // WB2a: RPE uit Strava als die ingevuld is; een tik in PeakForm wint.
@@ -1093,8 +1094,8 @@ async function reconcilePrescriptions(data, state, userId) {
     const prescriptions = await getActivePrescriptions(userId, fromDate, today);
     if (!prescriptions.length) return;
 
-    const ftp        = (data.settings || {}).ftp || 280;
     const activities = data.activityCache?.activities || [];
+    const ftp        = engine.ftpForDate(activities, data.settings || {}, today);
     const actById    = {};
     for (const a of activities) actById[a.id] = a;
 
@@ -1129,21 +1130,11 @@ async function reconcilePrescriptions(data, state, userId) {
 
     // Match prescriptions to completed/missed sessions
     for (const [date, datePrescs] of Object.entries(prescByDate)) {
-      const dateSessions = cyclingByDate[date] || [];
-      const completedSessions = dateSessions.filter(
-        s => s.completionScore !== undefined && !s.missed && !s.unplanned
-      );
-
       for (const presc of datePrescs) {
-        if (completedSessions.length > 0) {
-          // Pick closest actualTSS to target_tss
-          const session = completedSessions.reduce((best, s) => {
-            const dBest = Math.abs((best.actualTSS || 0) - (presc.target_tss || 0));
-            const dS    = Math.abs((s.actualTSS    || 0) - (presc.target_tss || 0));
-            return dS < dBest ? s : best;
-          });
-
-          const act  = actById[session.matchedActivityId] ?? null;
+        const session = sessionForPrescription(presc, (data.weekPlan || {})[date]);
+        if (session) {
+          // Wattages alleen bij fietsen: loopvermogen is een schatting van Strava.
+          const act  = session.type === 'cycling' ? (actById[session.matchedActivityId] ?? null) : null;
           const np   = act?.weighted_average_watts;
           const avg  = act?.average_watts;
           const actualIF       = np  > 0 ? Math.round(np  / ftp * 1000) / 1000
@@ -1661,7 +1652,9 @@ app.get('/api/charts/power-trends', async (req, res) => {
     const pushFtp = (dateStr) => {
       const r = engine.rollingFtp(activities, settings, dateStr, 60);
       const w = weightAt(dateStr);
-      const ftpVal = r?.ftp || ftp;
+      // Geen meting en geen ingestelde FTP: geen punt, geen vlakke lijn op 280 W.
+      const ftpVal = r?.ftp || settings.ftp || null;
+      if (!ftpVal) return;
       ftpSeries.push({
         date: dateStr,
         ftp: ftpVal,
@@ -1941,6 +1934,8 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
   const FTP  = actDate
     ? engine.ftpForDate(acts, settings, actDate)
     : (settings.ftp || 280);
+  // Zonder gemeten of ingestelde FTP tonen we geen IF, vermogenszones of FTP-lijn.
+  const knownFTP = actDate ? engine.knownFtpForDate(acts, settings, actDate) : (settings.ftp || null);
   const isRun    = activity?.type === 'Run' || activity?.type === 'TrailRun';
 
   function buildMeta(act) {
@@ -1956,7 +1951,7 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
       elevation_m:  Math.round(act.total_elevation_gain || 0),
       avg_watts:    act.average_watts          ? Math.round(act.average_watts)          : null,
       np:           act.weighted_average_watts ? Math.round(act.weighted_average_watts) : null,
-      IF:           act.weighted_average_watts ? +((act.weighted_average_watts / FTP).toFixed(2)) : null,
+      IF:           act.weighted_average_watts && knownFTP ? +((act.weighted_average_watts / knownFTP).toFixed(2)) : null,
       tss:          Math.round(load.etl),
       tss_source:   load.tssSource || null,
       power_source: act.powerSource ?? null,
@@ -2058,7 +2053,7 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
       gradientTimeline:  cached.gradientTimeline,
       distanceTimeline:  cached.distanceTimeline,
       gpsTrack:          cached.gpsTrack,
-      ftp:               FTP,
+      ftp:               knownFTP,
       plannedSession:    activity ? findPlanned(actDate) : null,
       sessionClassification: cached.sessionClassification,
       activityMmpCurve, bestMmpCurve,
@@ -2100,7 +2095,7 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
 
   let zoneBreakdown = null;
   try {
-    if (wattsS && timeS && !inUnreliable)
+    if (wattsS && timeS && !inUnreliable && knownFTP)
       zoneBreakdown = calcZoneBreakdown(timeS.data, wattsS.data, FTP);
   } catch(e) { console.warn('Zone breakdown:', e.message); }
 
@@ -2429,7 +2424,7 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
     aerobicDecoupling, vi, ef,
     velocityTimeline,  cadenceTimeline, gradientTimeline,
     distanceTimeline,  gpsTrack,
-    ftp:               FTP,
+    ftp:               knownFTP,
     plannedSession:    activity ? findPlanned(actDate) : null,
     sessionClassification,
     activityMmpCurve, bestMmpCurve,
@@ -2445,8 +2440,8 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
 async function buildActivityContext(stravaId, userId, activities, settings) {
   const act = (activities || []).find(a => String(a.id) === String(stravaId));
   if (!act?.start_date) return null;
-  const hevyWorkouts = await getHevyWorkouts(userId);
-  const strength = engine.strengthContextForActivity(hevyWorkouts, act.start_date);
+  const [hevyWorkouts, templatesById] = await Promise.all([getHevyWorkouts(userId), getExerciseTemplates(userId)]);
+  const strength = engine.strengthContextForActivity(hevyWorkouts, act.start_date, templatesById);
 
   const { enduranceDailyETL } = engine.buildDailyETLSeries(activities, hevyWorkouts, settings);
   const history = engine.computeLoadMetrics(enduranceDailyETL).history || {};
@@ -3573,8 +3568,8 @@ function coachActivityFacts(a, activities, settings, aiInsights) {
   const date = String(a.start_date || '').slice(0, 10);
   const unreliable = engine.isUnreliablePower(date, settings);
   const ftp = engine.ftpForDate(activities, settings, date);
-  const zone = engine.activityZoneClassification({ ...a, _unreliablePower: unreliable }, ftp, settings.hrMax || 197, settings);
-  const etl = engine.computeETLForActivity({ ...a, _unreliablePower: unreliable }, settings).etl;
+  const zone = engine.activityZoneClassification({ ...a, _unreliablePower: unreliable }, engine.knownFtpForDate(activities, settings, date), settings.hrMax || 197, settings);
+  const etl = engine.computeETLForActivity({ ...a, _unreliablePower: unreliable }, settings, ftp).etl;
   const facts = {
     datum: date, ...coachTools.clockFields(coachTools.stravaWindow(a)), type: a.type, naam: a.name || null,
     afstand_km: a.distance ? +(a.distance / 1000).toFixed(1) : null,
@@ -4298,16 +4293,7 @@ async function computeStateFull(user) {
   // Geprojecteerde TSB aan het einde van de huidige ISO-week (endurance-only,
   // consistent met de live TSB). Datumvergelijking op ISO-strings = UTC-safe.
   const { monday: wkMon, sunday: wkSun, today: wkToday } = getISOWeekBounds();
-  const plannedRemainingLoads = {};
-  for (const [date, sessions] of Object.entries(data.weekPlan || {})) {
-    if (date < wkToday || date > wkSun) continue;
-    for (const s of (sessions || [])) {
-      if (s.type !== 'cycling') continue;            // TSB is endurance-only
-      if (s.matchedActivityId || s.completionScore !== undefined) continue; // al voltooid, zit al in actuals
-      const tss = s.targetTSS || s.tss;
-      if (tss) plannedRemainingLoads[date] = (plannedRemainingLoads[date] || 0) + tss;
-    }
-  }
+  const plannedRemainingLoads = engine.plannedRemainingLoads(data.weekPlan, wkToday, wkSun);
   const projectedWeekEndTSB = engine.projectWeekEndTSB(enduranceDailyETL, plannedRemainingLoads, wkSun);
   rest.enduranceMetrics = { ...rest.enduranceMetrics, history: undefined, projectedWeekEndTSB, projectedWeekEndDate: wkSun };
   rest.metrics = rest.enduranceMetrics;
@@ -4711,7 +4697,7 @@ async function foodLogFueling(user, date, mealTimings) {
   const weekPlan = user.week_plan || {};
   const [weightMap, ftp] = await Promise.all([
     getWeightMap(user.id),
-    engineMemo('ftpForDate', user, date, async () => engine.ftpForDate(await getActivitiesLite(user.id), settings, date)),
+    engineMemo('knownFtpForDate', user, date, async () => engine.knownFtpForDate(await getActivitiesLite(user.id), settings, date)),
   ]);
   const weighDate = Object.keys(weightMap).filter(d => d <= date).sort().pop();
   return engine.dayFueling(date, weekPlan, {
@@ -5649,7 +5635,8 @@ app.get('/api/plan/overview', async (req, res) => {
   // de instellingen (zelfde default als engine.detectOverreaching).
   function lighterTodayReason(state, settings) {
     const r = state.readiness && Number.isFinite(state.readiness.total) ? state.readiness.total : null;
-    const tsb = state.enduranceMetrics && Number.isFinite(state.enduranceMetrics.tsb) ? state.enduranceMetrics.tsb : null;
+    const judged = engine.judgedTsb(state.enduranceMetrics); // null bij te weinig historie
+    const tsb = Number.isFinite(judged) ? judged : null;
     const tsbWarn = settings?.alerts?.tsbWarn ?? -20;
     if (r != null && r < READINESS_LIGHTER_BELOW) return { reden: `readiness ${Math.round(r)}/100`, readiness: r, tsb };
     if (tsb != null && tsb < tsbWarn) return { reden: `TSB ${Math.round(tsb)} onder ${tsbWarn}`, readiness: r, tsb };
@@ -5704,7 +5691,7 @@ app.get('/api/plan/overview', async (req, res) => {
       ftp,
       thresholdPace: settings.thresholdPace,
       runBaseline: engine.longestRunDistance(allActivities, todayISO),
-      runAcwr: engine.computeRunAcwr(state.runningDailyETL, todayISO),
+      runAcwr: engine.computeRunAcwr(state.runningDailyETL, todayISO, { historyStartISO: Object.keys(state.enduranceDailyETL || {}).sort()[0] || null }),
       lastWeekRunMinutes: engine.runMinutesInWeek(allActivities, vorigeMaandag),
       // C5m: beenbelasting uit Hevy voor het fietsplafond.
       hevyWorkouts,
