@@ -44,6 +44,7 @@ const coachApply = require('./coachApply');
 const coachData = require('./coachData');
 const coachDataStore = require('./coachDataStore');
 const dbModule = require('./db');
+const account = require('./account');
 
 // ── Cache-busted index HTML ───────────────────────────────────────────────────
 const _fss = require('fs');
@@ -268,6 +269,47 @@ app.post('/api/login', async (req, res) => {
 app.post('/api/logout', (req, res) => {
   res.clearCookie('peakform_session');
   res.json({ ok: true });
+});
+
+// MU5: eigen account. Wachtwoord en gebruikersnaam wijzigen vragen het huidige
+// wachtwoord (account.js). Na een naamwijziging krijgt de sessie een nieuw
+// cookie, want resolveToken toetst de naam in het cookie tegen de users-rij.
+function setSessionCookie(res, session) {
+  res.cookie('peakform_session', auth.signSession(session), {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: true,
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+  });
+}
+
+app.get('/api/account', async (req, res) => {
+  try {
+    const isOwner = await isOwnerId(req.userId);
+    res.json({ username: req.username, isOwner, naamWijzigbaar: !isOwner && req.userId != null });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.put('/api/account/wachtwoord', async (req, res) => {
+  try {
+    const { huidig, nieuw } = req.body || {};
+    await account.wijzigWachtwoord({ query, auth, bcrypt, userId: req.userId, username: req.username, huidig, nieuw });
+    dbModule.resetUserCache();
+    auth.clearCache();
+    res.json({ ok: true });
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+
+app.put('/api/account/gebruikersnaam', async (req, res) => {
+  try {
+    const { wachtwoord, nieuw } = req.body || {};
+    const isOwner = await isOwnerId(req.userId);
+    const r = await account.wijzigGebruikersnaam({ query, auth, userId: req.userId, username: req.username, isOwner, wachtwoord, nieuw });
+    dbModule.resetUserCache();
+    auth.clearCache();
+    setSessionCookie(res, { userId: req.userId, username: r.username });
+    res.json({ ok: true, username: r.username });
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
 });
 
 app.get('/', async (req, res) => {

@@ -2283,7 +2283,7 @@ module.exports = {
   getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks,
   getWeights, upsertWeight, deleteWeight, getWeightOn, getSleepOn, deleteSleep,
   updateCoachDataLog, updateCoachSettingsProposal, COACH_DATA_SQL,
-  getDefaultUser, getUserById, getSleep, getNutrition, getHevyWorkouts, getWeightMap,
+  getDefaultUser, getUserById, resetUserCache: _resetUserCache, getSleep, getNutrition, getHevyWorkouts, getWeightMap,
   upsertNutrition, deleteNutrition, upsertSleep, upsertHevyWorkout,
   getNutritionHistory, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry,
   updateFoodLogEntry, deleteFoodLogEntry, applyKookboekSync, getRecentFoods, searchFoods,

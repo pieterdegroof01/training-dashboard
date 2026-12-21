@@ -878,6 +878,11 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .st-bron-act { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--divider); }
 .st-bron-act .pf-btn-soft { min-height: 44px; }
 .st-kop { margin-top: 16px; }
+.st-acc-form { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.st-acc-form .fg label { font: 600 13px/1.35 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--text); }
+.st-acc-form .fg input { min-height: 44px; padding: 10px 14px; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--glass-inset); font: 500 16px var(--font-body); color: var(--text); }
+.st-acc-form .fg small { font-size: 12px; color: var(--muted); }
+#stAccMsg { margin-top: 12px; }
 .st-kop-form { display: flex; gap: 8px; flex-wrap: wrap; }
 .st-kop-form input { flex: 1 1 160px; min-width: 0; min-height: 44px; font-size: 16px; }
 .st-kop-act { display: flex; gap: 8px; flex-wrap: wrap; }
