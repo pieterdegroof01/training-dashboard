@@ -2910,6 +2910,9 @@ const _isHevyChoice = s => !!(s && (s.hevyRoutineId || s.hevyTitle));
 const _matchesHevyChoice = (s, h) => (!!s.hevyRoutineId && h.routineId === s.hevyRoutineId)
   || (!!s.hevyTitle && _hevyName(h.title) === _hevyName(s.hevyTitle));
 
+// Is dit de Hevy-workout (raw record) die de atleet voor deze sessie koos?
+const isChosenWorkout = (s, w) => _isHevyChoice(s) && _matchesHevyChoice(s, { routineId: w.routine_id, title: w.title });
+
 // Telt deze geplande sessie als beensessie? Een gekozen Hevy-workout telt op de
 // echte beenbelasting, nooit op naam; de rest zoals isLegsSession.
 function isPlannedLegsSession(s, history, atMs = Infinity) {
@@ -5973,7 +5976,7 @@ module.exports = {
   foodEntryNutrients, foodLogDayTotals, nutritionWithFoodLog,
   buildPersonalResponseModel,
   adaptiveWeekAdjustments,
-  LEG_LOAD_CLASSES, NO_CYCLING_CEILING, isLegsSession, isPlannedLegsSession, hevyWorkoutOptions, computeLegLoad, legLoadClass,
+  LEG_LOAD_CLASSES, NO_CYCLING_CEILING, isLegsSession, isPlannedLegsSession, isChosenWorkout, hevyWorkoutOptions, computeLegLoad, legLoadClass,
   legExerciseClass, legRpeFactor, legLoadHistory, estimatePlannedLegLoad, legLoadEvents,
   cyclingCeilingFromEvent, cyclingCeilingAt, cyclingCeilingForDate, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,

@@ -17,7 +17,7 @@ const { activityLoads, strengthRows, feedRows } = require('./activityFeed');
 const { READINESS_LIGHTER_BELOW } = require('./canonConstants.generated');
 const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zoneWatts,
         WORKOUT_ENVIRONMENTS, rebuildForEnvironment } = require('./planner');
-const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, sessionForPrescription, recomputeSessionLoad } = require('./planner');
+const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, solveWeek, summarizeWeek, isReplaceableSession, sessionModality, getMondayOf, computePlanWindow, stravaModality, linkSessionsToActual, sessionForPrescription, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
 const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, getUserById, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration, findUserIdByStravaAthlete, listUserIdsWithIntegration, dataCache } = require('./db');
@@ -808,6 +808,21 @@ function calcZoneBreakdown(timeArr, wattsArr, ftp) {
   };
 }
 
+// Koppelt sessies die net in het plan kwamen aan trainingen die al binnen zijn
+// (M4f). Zonder netwerk en zonder 'gemist': dat oordeel blijft bij de sync.
+async function linkPlan(user, weekPlan) {
+  const [activities, hevyWorkouts] = await Promise.all([getActivitiesLite(user.id), getHevyWorkouts(user.id)]);
+  return linkSessionsToActual(weekPlan, { activities, hevyWorkouts, settings: user.settings || {}, nowMs: Date.now() });
+}
+
+// Zelfde, op het opgeslagen plan: na elke ophaling, ook als er niets nieuws was.
+async function linkSavedPlan(userId) {
+  const user = await getUserById(userId);
+  const linked = await linkPlan(user, user.week_plan || {});
+  if (linked.changed) await saveUserFields(userId, { week_plan: linked.weekPlan });
+  return linked;
+}
+
 async function matchPlannedToActual(data, userId) {
   const activities = data.activityCache?.activities || [];
   const settings   = data.settings || {};
@@ -817,89 +832,9 @@ async function matchPlannedToActual(data, userId) {
   const cutoffDate = new Date(now - 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
   const { monday, today } = getISOWeekBounds();
 
-  // Index activiteiten per (datum, modaliteit); 'other' (Swim/Hike/Walk) wordt
-  // hier overgeslagen want die matchen nooit tegen een weekPlan-voorschrift.
-  const actsByDateByModality = {};
-  activities.forEach(a => {
-    const mod = stravaModality(a.type);
-    if (mod === 'other') return;
-    const d = a.start_date?.split('T')[0];
-    if (!d) return;
-    if (!actsByDateByModality[d]) actsByDateByModality[d] = {};
-    if (!actsByDateByModality[d][mod]) actsByDateByModality[d][mod] = [];
-    actsByDateByModality[d][mod].push(a);
-  });
-
-  // Hevy-workouts per datum; ontbreekt hevyWorkouts, dan slaat de krachttak
-  // hieronder stil over.
-  const hevyByDate = {};
-  (data.hevyWorkouts || []).forEach(w => {
-    const d = w.start_time?.split('T')[0];
-    if (!d) return;
-    if (!hevyByDate[d]) hevyByDate[d] = [];
-    hevyByDate[d].push(w);
-  });
-
-  let changed = false;
-
-  // ── Match planned to actual ──────────────────────────────────────────────────
-  for (const [date, sessions] of Object.entries(data.weekPlan || {})) {
-    if (date < cutoffDate) continue;
-    for (const session of sessions) {
-      const src = matchSourceForSession(session);
-      if (!src) continue;
-      if (session.completionScore !== undefined || session.missed) continue;
-
-      if (src === 'hevy') {
-        const workouts = hevyByDate[date] || [];
-        if (workouts.length > 0) {
-          const workout = workouts.reduce((best, w) => {
-            const dur     = w.end_time    ? new Date(w.end_time)    - new Date(w.start_time)    : 0;
-            const bestDur = best.end_time ? new Date(best.end_time) - new Date(best.start_time) : 0;
-            return dur > bestDur ? w : best;
-          });
-          // Coggan-TSS en het Foster sRPE-krachtkanaal zijn incommensurabel; de
-          // krachtbelasting staat al in strengthDailyETL en wordt in de
-          // weekgrafiek apart gestapeld. Geen actualTSS hier.
-          session.completionScore  = scoreStrengthSession(session, workout);
-          session.actualDuration   = workout.end_time
-            ? Math.round((new Date(workout.end_time) - new Date(workout.start_time)) / 60000)
-            : null;
-          session.matchedWorkoutId = workout.id;
-          changed = true;
-        } else {
-          // End of day (UTC midnight next day) + 2 h grace period
-          const endOfDay = new Date(date).getTime() + 24 * 60 * 60 * 1000;
-          if (now - endOfDay > 2 * 60 * 60 * 1000) {
-            session.missed = true;
-            changed = true;
-          }
-        }
-        continue;
-      }
-
-      const mod = src === 'strava-cycling' ? 'cycling' : 'running';
-      const candidates = (actsByDateByModality[date] || {})[mod] || [];
-      if (candidates.length > 0) {
-        const actual = candidates.reduce((best, a) => (a.moving_time || 0) > (best.moving_time || 0) ? a : best);
-        const ftpDay = engine.ftpForDate(activities, settings, date);
-        session.completionScore   = scoreEnduranceSession(session, actual, { ...settings, ftp: ftpDay });
-        session.actualTSS         = engine.computeETLForActivity(actual, settings, ftpDay).etl;
-        session.actualDuration    = Math.round((actual.moving_time || 0) / 60);
-        session.matchedActivityId = session.matchedActivityId || actual.id;
-        // WB2a: RPE uit Strava als die ingevuld is; een tik in PeakForm wint.
-        if (Number.isFinite(actual.perceived_exertion)) session.stravaRpe = actual.perceived_exertion;
-        changed = true;
-      } else {
-        // End of day (UTC midnight next day) + 2 h grace period
-        const endOfDay = new Date(date).getTime() + 24 * 60 * 60 * 1000;
-        if (now - endOfDay > 2 * 60 * 60 * 1000) {
-          session.missed = true;
-          changed = true;
-        }
-      }
-    }
-  }
+  const linked = linkSessionsToActual(data.weekPlan || {}, { activities, hevyWorkouts: data.hevyWorkouts || [], settings, nowMs: now, markMissed: true });
+  data.weekPlan = linked.weekPlan;
+  let changed = linked.changed;
 
   // ── Stream fetch & unplanned detection (current ISO week only) ───────────────
   let token = null;
@@ -4453,6 +4388,7 @@ app.post('/api/data', async (req, res) => {
       }
       fields.week_plan = wp;
     }
+    if (fields.week_plan) fields.week_plan = (await linkPlan(user, fields.week_plan)).weekPlan;
     if (Object.keys(fields).length > 0) await saveUserFields(user.id, fields);
 
     // Gewicht woont in de aparte weights-tabel, niet als JSONB op de user-rij.
@@ -4546,7 +4482,7 @@ app.put('/api/fixed-sessions', async (req, res) => {
     const normalized = pruneFixedSkips(normalizeFixedSessions(withSkips), monday);
     if (normalized.length !== list.length) return res.status(400).json({ error: 'Ongeldige of dubbele vaste sessie: kies dag, sport, workout of zone en duur' });
     const ctx = await fixedWeekContext(user, await getGoalEvents(user.id), monday, normalized);
-    const weekPlan = applyFixedSessions(user.week_plan || {}, normalized, monday, todayISO, ctx);
+    const { weekPlan } = await linkPlan(user, applyFixedSessions(user.week_plan || {}, normalized, monday, todayISO, ctx));
     await saveUserFields(user.id, { patterns: normalized, week_plan: weekPlan });
     const legs = await legCeilingOutputs(user.id, weekPlan, normalized);
     res.json({
@@ -4574,8 +4510,8 @@ app.post('/api/fixed-sessions/:id/skip', async (req, res) => {
     const result = skipFixedOnDate(user, req.params.id, date, skip, monday);
     if (result.error) return res.status(result.status).json({ error: result.error });
     const ctx = await fixedWeekContext(user, await getGoalEvents(user.id), monday, result.patterns);
-    const weekPlan = refreshFixedInstances(applyFixedSessions(user.week_plan || {}, result.patterns, monday, todayISO, ctx),
-      result.patterns, todayISO, ctx);
+    const { weekPlan } = await linkPlan(user, refreshFixedInstances(applyFixedSessions(user.week_plan || {}, result.patterns, monday, todayISO, ctx),
+      result.patterns, todayISO, ctx));
     await saveUserFields(user.id, { patterns: result.patterns, week_plan: weekPlan });
     const legs = await legCeilingOutputs(user.id, weekPlan, result.patterns);
     res.json({ patterns: result.patterns, fixedConflicts: legs.fixedConflicts, fixedRoles: legs.fixedRoles, weekPlan, cyclingCeilings: legs.cyclingCeilings });
@@ -4842,6 +4778,14 @@ app.post('/api/weekplan/:date/:index/rpe', async (req, res) => {
     await saveUserFields(user.id, { week_plan: wp });
     const niveaus = await refreshProgression(user.id, wp);
     res.json({ ok: true, session: next, niveaus });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Koppelen na de Sync-knop: die haalt Hevy en Strava op via hun eigen GET-routes.
+app.post('/api/weekplan/koppelen', async (req, res) => {
+  try {
+    const user = await reqUser(req);
+    res.json({ weekPlan: (await linkSavedPlan(user.id)).weekPlan });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -5756,7 +5700,7 @@ app.get('/api/plan/overview', async (req, res) => {
     const planInvalidatePages = ['vandaag_ai', 'vandaag', 'integratie', 'activiteiten', 'voeding', 'week', 'weekplanning', 'trends', 'voortgang_ai', 'voorspelling'];
     const wipedInsights = { ...(freshUser.ai_insights || {}) };
     planInvalidatePages.forEach(k => { delete wipedInsights[k]; });
-    await saveUserFields(freshUser.id, { week_plan: updatedWp, plan_skeleton: skeleton, ai_insights: wipedInsights });
+    await saveUserFields(freshUser.id, { week_plan: (await linkPlan(freshUser, updatedWp)).weekPlan, plan_skeleton: skeleton, ai_insights: wipedInsights });
 
     // Prescriptions verrijken met run-id en belief-state, dan wegschrijven.
     const runId = crypto.randomUUID();
@@ -6149,7 +6093,14 @@ app.post('/api/bronnen/sync', async (req, res) => {
         resultaat[id] = { ok: false, fout: e.message };
       }
     }
-    res.json({ resultaat, ...(await bronnenOverzicht(await reqUser(req))) });
+    // Een Hevy-workout komt zonder Strava-sync binnen, dus koppel ook hier. De
+    // app krijgt het plan alleen terug als er iets gekoppeld is.
+    let weekPlan;
+    try {
+      const linked = await linkSavedPlan(user.id);
+      if (linked.changed) weekPlan = linked.weekPlan;
+    } catch (e) { console.warn('koppelen na bronnensync:', e.message); }
+    res.json({ resultaat, ...(weekPlan ? { weekPlan } : {}), ...(await bronnenOverzicht(await reqUser(req))) });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

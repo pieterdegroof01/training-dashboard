@@ -6,7 +6,7 @@ const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRun
         ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
         deriveLevel, historyDaysOf, clampProfileParams, selectPeriodizationProfile, deriveMode,
         phaseForWeeksToEvent, weekDistribution,
-        isPlannedLegsSession, legLoadHistory, legLoadEvents, estimatePlannedLegLoad,
+        isPlannedLegsSession, isChosenWorkout, ftpForDate, computeETLForActivity, legLoadHistory, legLoadEvents, estimatePlannedLegLoad,
         cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING, EVENT_PROFILES, EVENT_DAY_TSS_FALLBACK, deriveFixedSessionRole } = require('./engine');
 // Periodiseringsconstanten uit het regelregister (docs/canon/regels/PER.json):
 // harde sessies (canon:PER-23) en dagverdeling (canon:PER-26). Niet hier
@@ -1800,6 +1800,84 @@ function scoreStrengthSession(planned, workout) {
   return Math.min(10, Math.max(1, Math.round(durScore * 10) / 10));
 }
 
+// Koppelt geplande sessies van de laatste 14 dagen aan wat er echt gedaan is.
+// Puur: geeft { weekPlan, changed } terug, de invoer blijft gelijk. Eén training
+// hoort bij hooguit één geplande sessie. markMissed (alleen na een sync): een
+// afgelopen dag zonder training is gemist.
+function linkSessionsToActual(weekPlan, { activities = [], hevyWorkouts = [], settings = {}, nowMs, markMissed = false }) {
+  const cutoff = new Date(nowMs - 14 * 86400000).toISOString().split('T')[0];
+  const byDate = {}; // datum -> bron -> trainingen
+  const add = (iso, src, x) => {
+    const d = iso?.split('T')[0];
+    if (d && d >= cutoff) ((byDate[d] ??= {})[src] ??= []).push(x);
+  };
+  for (const a of activities) {
+    const mod = stravaModality(a.type);
+    if (mod === 'cycling' || mod === 'running') add(a.start_date, 'strava-' + mod, a);
+  }
+  for (const w of hevyWorkouts) add(w.start_time, 'hevy', w);
+  const workoutMs = w => (w.end_time ? new Date(w.end_time) - new Date(w.start_time) : 0);
+  const longest = (list, dur) => list.reduce((best, x) => (!best || dur(x) > dur(best) ? x : best), null);
+
+  let changed = false;
+  const out = { ...weekPlan };
+  for (const [date, original] of Object.entries(weekPlan || {})) {
+    if (date < cutoff || !Array.isArray(original)) continue;
+    let dayChanged = false;
+    const day = original.map(s => (s && typeof s === 'object' ? { ...s } : s));
+    // Einde van de dag (UTC) plus 2 uur speling voor een late sync.
+    const dayOver = nowMs - (dateToUTCms(date) + 86400000) > 2 * 3600000;
+    const used = new Set(day.filter(s => s && !s.unplanned).flatMap(s => [s.matchedActivityId, s.matchedWorkoutId]).filter(x => x != null).map(String));
+    // Een sessie met een gekozen Hevy-workout eerst: die weet welke training van hem is.
+    const order = day.filter(Boolean).sort((a, b) => !!(b.hevyTitle || b.hevyRoutineId) - !!(a.hevyTitle || a.hevyRoutineId));
+    for (const s of order) {
+      const src = matchSourceForSession(s);
+      if (!src || s.unplanned || s.completionScore !== undefined || s.missed) continue;
+      const free = ((byDate[date] || {})[src] || []).filter(x => !used.has(String(x.id)));
+      let actual;
+      if (src === 'hevy') {
+        const chosen = free.filter(w => isChosenWorkout(s, w));
+        // Andere workout gedaan dan gekozen: pas na afloop van de dag telt die
+        // als vervanging, want de gekozen workout kan vandaag nog komen.
+        const pool = chosen.length || ((s.hevyTitle || s.hevyRoutineId) && !dayOver) ? chosen : free;
+        actual = longest(pool, workoutMs);
+        if (actual) {
+          // Coggan-TSS en het Foster sRPE-krachtkanaal zijn incommensurabel; de
+          // krachtbelasting staat al in strengthDailyETL. Geen actualTSS hier.
+          s.completionScore = scoreStrengthSession(s, actual);
+          s.actualDuration = actual.end_time ? Math.round(workoutMs(actual) / 60000) : null;
+          s.matchedWorkoutId = actual.id;
+        }
+      } else {
+        actual = longest(free, a => a.moving_time || 0);
+        if (actual) {
+          const ftp = ftpForDate(activities, settings, date);
+          s.completionScore = scoreEnduranceSession(s, actual, { ...settings, ftp });
+          s.actualTSS = computeETLForActivity(actual, settings, ftp).etl;
+          s.actualDuration = Math.round((actual.moving_time || 0) / 60);
+          s.matchedActivityId = actual.id;
+          // WB2a: RPE uit Strava als die ingevuld is; een tik in PeakForm wint.
+          if (Number.isFinite(actual.perceived_exertion)) s.stravaRpe = actual.perceived_exertion;
+        }
+      }
+      if (actual) { used.add(String(actual.id)); dayChanged = true; }
+      else if (markMissed && dayOver) { s.missed = true; dayChanged = true; }
+    }
+    // Stond de training al als ongepland in het plan, dan vervalt die regel nu
+    // hij bij een geplande sessie hoort; RPE en zoneverdeling gaan mee.
+    const rest = day.filter(u => {
+      if (!u?.unplanned || u.stravaId == null) return true;
+      const s = day.find(x => x && !x.unplanned && x.matchedActivityId != null && String(x.matchedActivityId) === String(u.stravaId));
+      if (!s) return true;
+      for (const k of ['rpe', 'actualZoneBreakdown', 'actualZoneFetched', 'actualZoneEstimated']) if (s[k] === undefined && u[k] !== undefined) s[k] = u[k];
+      dayChanged = true;
+      return false;
+    });
+    if (dayChanged) { out[date] = rest; changed = true; }
+  }
+  return { weekPlan: out, changed };
+}
+
 // Bij lopen ís RUN_ZONE_IF de snelheidsfractie van drempelsnelheid, en dat is
 // precies waarom deze afleiding mag en de fiets-ZONE_IF niet zo gebruikt mag
 // worden.
@@ -3188,7 +3266,7 @@ module.exports = {
   deriveLevel, selectPeriodizationProfile, clampProfileParams,
   LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   solveWeek, buildStrengthSession, slotStartMs, sessionModality,
-  stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession,
+  stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, linkSessionsToActual,
   plannedRunDistanceM, selectStrengthSplits, summarizeWeek, isReplaceableSession,
   DEFAULT_SLOT_HOUR,
   STRENGTH_SPLIT_ORDER, STRENGTH_SESSION_MIN, RUN_WEEK_GROWTH_CAP,

@@ -35,12 +35,18 @@ async function syncAll() {
   const brandMark = document.querySelector('.pf-brand .pf-mark');
   if (brandMark && window.PFMark) PFMark.loop(brandMark);
   try {
-    // Hevy en Strava eerst ophalen, daarna pas de engine-staat rekenen (public/js/load-order.js).
+    let linked = null;
+    // Hevy en Strava eerst ophalen, daarna het plan koppelen aan wat gedaan is en pas de engine-staat rekenen (public/js/load-order.js).
     await PFLoadOrder.loadSources({
       others: [loadAthlete, loadUserData, loadHistSummary, loadLiterature, loadAvailabilitySlots],
       first: [loadHevy, loadRecentActs],
-      state: loadFullState,
+      state: async () => {
+        try { linked = (await api('/api/weekplan/koppelen', { method: 'POST' })).weekPlan; }
+        catch (e) { console.warn('Koppelen mislukt:', e.message); }
+        return loadFullState();
+      },
     });
+    applyLinkedPlan(linked); // pas nu: loadUserData kan het oude plan nog hebben gezet
     loadBronnen(); // na de bronnen, zodat hun ophaling in de synclog staat
     renderGreeting();
     renderWeekGrid(); // re-render now that availabilitySlots is guaranteed loaded
@@ -49,6 +55,14 @@ async function syncAll() {
     btns.forEach(b => { b.classList.remove('is-syncing'); b.removeAttribute('aria-busy'); b.disabled = false; });
     if (brandMark && window.PFMark) PFMark.stop(brandMark);
   }
+}
+
+// Het weekplan nadat de server gedane trainingen aan geplande sessies koppelde.
+function applyLinkedPlan(weekPlan) {
+  if (!weekPlan || !S.data) return;
+  S.data.weekPlan = weekPlan;
+  renderWeekGrid();
+  if (S.fullState) vdRenderSession(S.fullState);
 }
 
 // Paginalading (LT4): alles uit de database en parallel, Strava- en Hevy-sync
@@ -75,6 +89,7 @@ async function syncSourcesInBackground() {
   try {
     const r = await api('/api/bronnen/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     S.bronnen = { bronnen: r.bronnen, gebeurtenissen: r.gebeurtenissen, berekendOp: r.berekendOp };
+    applyLinkedPlan(r.weekPlan);
     renderBronnen();
     renderVdBron();
     return Object.values(r.resultaat || {}).reduce((n, v) => n + (v.ok ? (v.nieuw || 0) : 0), 0);
@@ -2560,8 +2575,9 @@ async function confirmSession() {
 
   const weekPlan = { ...(S.data.weekPlan||{}) };
   weekPlan[date] = [...(weekPlan[date]||[]), session];
-  await saveDataPartial({ weekPlan });
-  S.data.weekPlan = weekPlan;
+  // De server kan de sessie meteen aan een gedane training koppelen.
+  const res = await saveDataPartial({ weekPlan });
+  S.data.weekPlan = res?.weekPlan || weekPlan;
   renderWeekGrid();
   closeModal();
 }
@@ -8325,6 +8341,7 @@ async function syncBronnen(bron, btn) {
     const fouten = res.filter(([, v]) => !v.ok).map(([k, v]) => (PFBronnen.BRON[k] || k) + ': ' + v.fout);
     msg.className = fouten.length ? 'alert alert-error' : 'alert alert-success';
     msg.textContent = fouten.length ? 'Mislukt. ' + fouten.join(' · ') : (nieuw ? nieuw + ' nieuw binnengehaald.' : 'Gesynchroniseerd, niets nieuws.');
+    applyLinkedPlan(r.weekPlan);
     renderBronnen();
     renderVdBron();
     if (nieuw) await syncAll();
