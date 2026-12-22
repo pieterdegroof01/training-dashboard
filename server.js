@@ -71,10 +71,7 @@ const LANDING_HTML = _fss.readFileSync(path.join(__dirname, 'views', 'landing.ht
   .replace(/\/css\/tokens\.css(\?[^"]*)?/g, `/css/tokens.css?v=${_tokensHash}`)
   .replace(/\/css\/landing\.css(\?[^"]*)?/g, `/css/landing.css?v=${_landingCssHash}`)
   .replace(/\/js\/landing\.js(\?[^"]*)?/g,   `/js/landing.js?v=${_landingJsHash}`);
-const SIGNUP_HTML = _fss.readFileSync(path.join(__dirname, 'views', 'aanmelden.html'), 'utf8')
-  .replace(/\/css\/tokens\.css(\?[^"]*)?/g, `/css/tokens.css?v=${_tokensHash}`)
-  .replace(/\/css\/landing\.css(\?[^"]*)?/g, `/css/landing.css?v=${_landingCssHash}`)
-  .replace(/\/js\/landing\.js(\?[^"]*)?/g,   `/js/landing.js?v=${_landingJsHash}`);
+const SIGNUP_HTML = bustLocalAssets(_fss.readFileSync(path.join(__dirname, 'views', 'aanmelden.html'), 'utf8'));
 
 const SCHEMA_VERSION = 1;
 
