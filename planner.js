@@ -6,7 +6,7 @@ const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRun
         ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
         deriveLevel, historyDaysOf, clampProfileParams, selectPeriodizationProfile, deriveMode,
         phaseForWeeksToEvent, weekDistribution,
-        isLegsSession, legLoadHistory, legLoadEvents, estimatePlannedLegLoad,
+        isPlannedLegsSession, legLoadHistory, legLoadEvents, estimatePlannedLegLoad,
         cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING, EVENT_PROFILES, EVENT_DAY_TSS_FALLBACK, deriveFixedSessionRole } = require('./engine');
 // Periodiseringsconstanten uit het regelregister (docs/canon/regels/PER.json):
 // harde sessies (canon:PER-23) en dagverdeling (canon:PER-26). Niet hier
@@ -2058,7 +2058,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       const modality = sessionModality(s);
       occupiedByDate[date].add(modality);
 
-      if (isLegsSession(s) && inWindow(date)) existingLegsInWindow++;
+      if (inWindow(date) && isPlannedLegsSession(s, legHistory)) existingLegsInWindow++;
       if (modality === 'strength' && inWindow(date)) existingStrengthInWindow++;
       if (modality === 'running' && inWindow(date)) {
         existingRunMinutesInWindow += s.duration || 0;
@@ -2785,7 +2785,9 @@ function summarizeWeek(prescriptions) {
 // ─── M4b: vaste sessies ──────────────────────────────────────────────────────
 // Een vaste sessie is een wekelijks terugkerende afspraak (clubrit, vaste
 // krachtdag) die de atleet zelf vastlegt via keuzes, zonder vrije tekst:
-// { id, day, modality, split?, zone?, duration, timeOfDay? }. Ze wonen in
+// { id, day, modality, split?, hevyTitle?, hevyRoutineId?, zone?, duration,
+// timeOfDay? }. Kracht heeft een algemene split of een eigen Hevy-workout; de
+// beenbelasting van die workout komt uit de Hevy-historie. Ze wonen in
 // users.patterns. De weekgenerator zet ze als source 'fixed' in het weekplan
 // en geeft ze daarna als bestaande sessies aan solveWeek, die er net als bij
 // handmatige sessies omheen plant (bezetting, kracht- en legsbudget,
@@ -2797,6 +2799,7 @@ const FIXED_ZONES = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
 const FIXED_DURATION_MIN = 10;
 const FIXED_DURATION_MAX = 360;
 const FIXED_SKIP_MAX = 26;
+const HEVY_TITLE_MAX = 80;
 const FIXED_REDUCED_ZONE = 'Z2';
 const FIXED_ROLE_MODALITIES = new Set(['cycling', 'running']); // canon:PER-27
 const NL_DAY_TO_EN = { maandag: 'monday', dinsdag: 'tuesday', woensdag: 'wednesday', donderdag: 'thursday', vrijdag: 'friday', zaterdag: 'saturday', zondag: 'sunday' };
@@ -2835,10 +2838,12 @@ function normalizeFixedSession(p) {
   const day = _fixedDay(p.day);
   if (!day) return null;
 
-  let modality = null, split = null, zone = null, reviewZone = false;
+  let modality = null, split = null, hevyTitle = null, zone = null, reviewZone = false;
   if (p.modality !== undefined) {
     modality = FIXED_MODALITIES.includes(p.modality) ? p.modality : null;
-    if (modality === 'strength') split = FIXED_SPLITS.includes(String(p.split || '').toLowerCase()) ? String(p.split).toLowerCase() : null;
+    if (modality === 'strength' && typeof p.hevyTitle === 'string') hevyTitle = p.hevyTitle.trim().slice(0, HEVY_TITLE_MAX) || null;
+    if (hevyTitle) { /* eigen Hevy-workout: geen split, die zou op naam gokken */ }
+    else if (modality === 'strength') split = FIXED_SPLITS.includes(String(p.split || '').toLowerCase()) ? String(p.split).toLowerCase() : null;
     else zone = FIXED_ZONES.includes(p.zone) ? p.zone : null;
     reviewZone = !!p.reviewZone && modality !== 'strength';
   } else if (p.type === 'gym' && p.split) {
@@ -2853,7 +2858,7 @@ function normalizeFixedSession(p) {
     else if (/hardlo/.test(t)) { modality = 'running'; zone = 'Z2'; reviewZone = true; }
   }
   if (!modality) return null;
-  if (modality === 'strength' && !split) return null;
+  if (modality === 'strength' && !split && !hevyTitle) return null;
   if (modality !== 'strength' && !zone) return null;
 
   const out = {
@@ -2863,6 +2868,10 @@ function normalizeFixedSession(p) {
     duration: _fixedDuration(p.duration, modality === 'strength' ? STRENGTH_SESSION_MIN : 60),
   };
   if (split) out.split = split;
+  if (hevyTitle) {
+    out.hevyTitle = hevyTitle;
+    if (typeof p.hevyRoutineId === 'string' && p.hevyRoutineId) out.hevyRoutineId = p.hevyRoutineId.slice(0, HEVY_TITLE_MAX);
+  }
   if (zone) out.zone = zone;
   const tod = _fixedTime(p.timeOfDay);
   if (tod) out.timeOfDay = tod;
@@ -2895,13 +2904,15 @@ function normalizeFixedSessions(list) {
   for (const raw of Array.isArray(list) ? list : []) {
     const f = normalizeFixedSession(raw);
     if (!f) continue;
-    const key = [f.day, f.modality, f.split || f.zone, f.timeOfDay || ''].join(':');
+    const what = f.hevyTitle ? 'hevy ' + f.hevyTitle.toLowerCase() : f.split || f.zone;
+    const key = [f.day, f.modality, what, f.timeOfDay || ''].join(':');
     if (seen.has(key)) continue;
     seen.add(key);
     if (!f.id || usedIds.has(f.id)) {
-      let id = `fx-${key.replace(/:/g, '-')}`.replace(/-+$/, '');
+      const slug = key.replace(/[^a-zA-Z0-9]+/g, '-');
+      let id = `fx-${slug}`.replace(/-+$/, '');
       let n = 2;
-      while (usedIds.has(id)) id = `fx-${key.replace(/:/g, '-')}-${n++}`;
+      while (usedIds.has(id)) id = `fx-${slug}-${n++}`;
       f.id = id;
     }
     usedIds.add(f.id);
@@ -2917,6 +2928,7 @@ function _isoWeekdayName(dateISO) {
 }
 
 function fixedSessionTitle(f) {
+  if (f.hevyTitle) return /^kracht/i.test(f.hevyTitle) ? f.hevyTitle : `Kracht ${f.hevyTitle}`;
   if (f.modality === 'strength') return FIXED_SPLIT_TITLES[f.split] || `Kracht ${f.split}`;
   const sport = f.modality === 'running' ? 'Hardlopen' : 'Fietsen';
   return `${sport} ${FIXED_ZONE_LABELS[f.zone] || ''} ${f.zone}`.replace(/\s+/g, ' ').trim();
@@ -2938,7 +2950,9 @@ function buildFixedSession(date, f) {
   };
   if (f.timeOfDay) s.timeOfDay = f.timeOfDay;
   if (f.modality === 'strength') {
-    s.split = f.split;
+    if (f.split) s.split = f.split;
+    if (f.hevyTitle) s.hevyTitle = f.hevyTitle;
+    if (f.hevyRoutineId) s.hevyRoutineId = f.hevyRoutineId;
   } else {
     s.blokken = [{ type: 'work', zone: f.zone, duration: f.duration }];
     s.targetTSS = Math.round(f.modality === 'running'
@@ -3132,7 +3146,7 @@ function fixedSessionConflicts(fixedSessions, legHistory = [], nowMs = null) {
     for (const wk of [-1, 0]) {
       const startMs = slotStartMs(dateFor(f.day, wk), f.timeOfDay);
       // Historie is echt en de referentieweek ligt in 2024: schat op "nu".
-      const est = estimatePlannedLegLoad({ split: f.split }, legHistory, nowMs ?? Infinity);
+      const est = estimatePlannedLegLoad(f, legHistory, nowMs ?? Infinity);
       if (est.loadClass !== 'light') events.push({ startMs, ...est });
     }
   }
@@ -3147,7 +3161,7 @@ function fixedSessionConflicts(fixedSessions, legHistory = [], nowMs = null) {
 }
 
 // Leesbare regel per vaste sessie voor de AI-prompts (die lazen de oude
-// patronen als JSON). Alleen gestructureerde velden, geen vrije tekst.
+// patronen als JSON). Alleen gestructureerde velden en de eigen workoutnaam uit Hevy.
 function describeFixedSessions(fixedSessions) {
   const nl = { monday: 'ma', tuesday: 'di', wednesday: 'wo', thursday: 'do', friday: 'vr', saturday: 'za', sunday: 'zo' };
   return normalizeFixedSessions(fixedSessions)

@@ -728,11 +728,14 @@ async function legCeilingOutputs(userId, weekPlan, fixedSessions, hevyWorkouts =
     loadFixedDerivedRoles(userId, fixedSessions),
   ]);
   const nowMs = Date.now();
+  const legHistory = engine.legLoadHistory(workouts, templatesById);
   return {
+    // Eigen Hevy-workouts als keuze bij een krachtsessie (vast of los).
+    hevyWorkoutOptions: engine.hevyWorkoutOptions(legHistory, nowMs),
     // C8: dagplafonds rond doelen tellen mee (strengste wint).
     cyclingCeilings: engine.cyclingCeilingsForPlan(weekPlan || {}, { hevyWorkouts: workouts, templatesById, nowMs, goalEvents,
       dates: ceilingDatesForPlan(weekPlan, getMondayOf(new Date(nowMs).toISOString().split('T')[0])) }),
-    fixedConflicts:  fixedSessionConflicts(fixedSessions, engine.legLoadHistory(workouts, templatesById), nowMs),
+    fixedConflicts:  fixedSessionConflicts(fixedSessions, legHistory, nowMs),
     // Vaste sessies v2: rol per vaste fietssessie (canon:PER-27), met per veld de
     // bron (zelf, ritten, regel) en de afleiding uit de ritten, zodat het formulier hem toont.
     fixedRoles:      Object.fromEntries(normalizeFixedSessions(fixedSessions).filter(f => f.modality === 'cycling' || f.modality === 'running').map(f => [f.id, fixedRoleDetail(f, derivedRoles[f.id])])),
@@ -2613,6 +2616,7 @@ async function buildActivityCoachContext(user, stravaId, activities, settings) {
     { goals: user.goals || {}, patterns: user.patterns || [], ...(await planInputs(user).catch(e => { console.warn('planInputs:', e.message); return {}; })) });
   const placement = engine.activityPlacement(act, user.week_plan || {}, {
     enduranceDailyETL: state.enduranceDailyETL, activities,
+    legHistory: engine.legLoadHistory(hevyWkts, await getExerciseTemplates(user.id)),
   });
 
   const a = detail.activity;
@@ -4378,6 +4382,7 @@ app.get('/api/data', async (req, res) => {
       patterns:         normalizeFixedSessions(user.patterns),
       fixedConflicts:   legs.fixedConflicts,
       fixedRoles:       legs.fixedRoles,
+      hevyWorkoutOptions: legs.hevyWorkoutOptions,
       settings:         user.settings         || {},
       weekPlan:         user.week_plan         || {},
       cyclingCeilings:  legs.cyclingCeilings,
@@ -4539,7 +4544,7 @@ app.put('/api/fixed-sessions', async (req, res) => {
     const withSkips = list.map(f => (f && f.id && f.skipDates === undefined && prevById.get(f.id)?.skipDates)
       ? { ...f, skipDates: prevById.get(f.id).skipDates } : f);
     const normalized = pruneFixedSkips(normalizeFixedSessions(withSkips), monday);
-    if (normalized.length !== list.length) return res.status(400).json({ error: 'Ongeldige of dubbele vaste sessie: kies dag, sport, split of zone en duur' });
+    if (normalized.length !== list.length) return res.status(400).json({ error: 'Ongeldige of dubbele vaste sessie: kies dag, sport, workout of zone en duur' });
     const ctx = await fixedWeekContext(user, await getGoalEvents(user.id), monday, normalized);
     const weekPlan = applyFixedSessions(user.week_plan || {}, normalized, monday, todayISO, ctx);
     await saveUserFields(user.id, { patterns: normalized, week_plan: weekPlan });

@@ -39,24 +39,28 @@
 
   // session: geplande krachtsessie; dayStartMs: begin van vandaag, de workout van vandaag telt niet als vorige.
   function previous(session, workouts, dayStartMs) {
-    const split = splitOf(session && session.split) || splitOf(session && session.title);
-    if (!split) return null;
-    const out = { split, label: LABEL[split], via: null, date: null, exercises: [] };
+    // Gekozen Hevy-workout (vaste of losse sessie): dezelfde routine of naam, geen split raden.
+    const name = t => String(t || '').trim().toLowerCase();
+    const own = session && session.hevyTitle ? session : null;
+    const split = own ? null : splitOf(session && session.split) || splitOf(session && session.title);
+    if (!split && !own) return null;
+    const out = { split, label: own ? own.hevyTitle : LABEL[split], via: null, date: null, exercises: [] };
     const past = (workouts || [])
       .filter(w => Date.parse(w.start_time) < dayStartMs)
       .sort((a, b) => Date.parse(b.start_time) - Date.parse(a.start_time));
     // Eigen namen (zoals Anterior of Posterior) noemen geen split. Voor een beendag telt dan de
     // beenbelasting die de engine al per workout geeft (feed.legLoadClass).
     const hit = w => {
-      const own = splitOf(w.title);
-      return own ? own === split : split === 'legs' && ['moderate', 'heavy', 'very_heavy'].includes(w.feed && w.feed.legLoadClass);
+      if (own) return (!!own.hevyRoutineId && w.routine_id === own.hevyRoutineId) || name(w.title) === name(own.hevyTitle);
+      const ws = splitOf(w.title);
+      return ws ? ws === split : split === 'legs' && ['moderate', 'heavy', 'very_heavy'].includes(w.feed && w.feed.legLoadClass);
     };
     for (const w of past.filter(hit)) {
       const exercises = (w.exercises || []).map(e => {
         const work = (e.sets || []).filter(s => s.type !== 'warmup' && (s.reps > 0 || s.duration_seconds > 0));
         return work.length ? { name: e.title || '', sets: work.length, best: setLabel(bestSet(work)) } : null;
       }).filter(Boolean);
-      if (exercises.length) return { ...out, via: splitOf(w.title) ? null : (w.title || null), date: localDate(w.start_time), exercises };
+      if (exercises.length) return { ...out, via: own || splitOf(w.title) ? null : (w.title || null), date: localDate(w.start_time), exercises };
     }
     return out;
   }

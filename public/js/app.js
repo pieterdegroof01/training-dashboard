@@ -1086,6 +1086,46 @@ const FX_ZONE_LABEL = { Z1:'Z1 herstel', Z2:'Z2 duur', Z3:'Z3 tempo', Z4:'Z4 dre
 const FX_SPORT_LABEL = { cycling:'Fiets', running:'Loop', strength:'Kracht' };
 const FX_DAY_LONG = { monday:'maandag', tuesday:'dinsdag', wednesday:'woensdag', thursday:'donderdag', friday:'vrijdag', saturday:'zaterdag', sunday:'zondag' };
 
+// Keuzelijst voor een krachtsessie (vaste sessie en losse sessie op Week): eerst
+// de eigen workouts uit Hevy, dan de algemene splits. Waarde 'hevy:<naam>' of de
+// split. De server levert per workout de beenbelasting uit de engine.
+function fillWorkoutSelect(id, session) {
+  const sel = document.getElementById(id);
+  const own = [...(S.data.hevyWorkoutOptions || [])];
+  // Een eerder gekozen workout die niet meer in de lijst staat, blijft kiesbaar.
+  if (session?.hevyTitle && !own.some(o => o.title === session.hevyTitle)) own.unshift({ title: session.hevyTitle, routineId: session.hevyRoutineId || null });
+  S.workoutChoices = own;
+  sel.innerHTML = '';
+  const group = (label, opts) => {
+    const g = document.createElement('optgroup');
+    g.label = label;
+    opts.forEach(([value, text]) => g.append(new Option(text, value)));
+    sel.append(g);
+  };
+  if (own.length) group('Jouw workouts uit Hevy', own.map(o => ['hevy:' + o.title, o.title]));
+  group('Algemeen', Object.entries(FX_SPLIT_LABEL));
+  sel.value = session?.hevyTitle ? 'hevy:' + session.hevyTitle : session?.split || (own.length ? 'hevy:' + own[0].title : 'push');
+  syncWorkoutNote(id);
+}
+
+function _workoutChoice(id) {
+  const v = document.getElementById(id).value;
+  return v.startsWith('hevy:') ? S.workoutChoices.find(o => o.title === v.slice(5)) || null : null;
+}
+
+// Velden voor de sessie: eigen workout of algemene split, nooit allebei.
+function workoutFields(id) {
+  const o = _workoutChoice(id);
+  if (!o) return { split: document.getElementById(id).value };
+  return { hevyTitle: o.title, ...(o.routineId ? { hevyRoutineId: o.routineId } : {}) };
+}
+
+function syncWorkoutNote(id) {
+  const o = _workoutChoice(id);
+  document.getElementById(id + 'Note').textContent = o && o.legLoadClass
+    ? `Beenbelasting ${AC_LEG[o.legLoadClass]}, uit je laatste keren in Hevy.` : '';
+}
+
 function renderFixedSessions() {
   const el = document.getElementById('fixedList');
   if (!el) return;
@@ -1093,7 +1133,7 @@ function renderFixedSessions() {
   const conflicts = S.data.fixedConflicts || {};
   if (!list.length) { el.innerHTML = '<div class="pl-empty">Nog geen vaste sessies. De planner verdeelt de hele week zelf.</div>'; return; }
   el.innerHTML = list.map((f, i) => {
-    const what = f.modality === 'strength' ? FX_SPLIT_LABEL[f.split] : FX_ZONE_LABEL[f.zone];
+    const what = f.modality === 'strength' ? (f.hevyTitle || FX_SPLIT_LABEL[f.split]) : FX_ZONE_LABEL[f.zone];
     const role = (S.data.fixedRoles || {})[f.id];
     const fromRides = role && role.bron && [role.hard && role.bron.hard, role.long && role.bron.long].includes('ritten');
     const roleTxt = role && (role.hard || role.long) ? 'telt als ' + [role.hard && 'harde', role.long && 'lange'].filter(Boolean).join(' en ') + ' sessie' + (fromRides ? (f.modality === 'running' ? ' (uit je looptrainingen)' : ' (uit je ritten)') : '') : '';
@@ -1153,7 +1193,7 @@ function openFixedForm(idx) {
   if (f && f.timeOfDay && ![...timeSel.options].some(o => o.value === f.timeOfDay)) timeSel.add(new Option(f.timeOfDay, f.timeOfDay));
   document.getElementById('fxDay').value = f?.day || 'monday';
   document.getElementById('fxModality').value = f?.modality || 'cycling';
-  document.getElementById('fxSplit').value = f?.split || 'push';
+  fillWorkoutSelect('fxSplit', f);
   document.getElementById('fxZone').value = f?.zone || 'Z2';
   document.getElementById('fxDur').value = f?.duration || 60;
   timeSel.value = f?.timeOfDay || '';
@@ -1228,7 +1268,7 @@ async function saveFixedForm() {
     modality,
     duration: parseInt(document.getElementById('fxDur').value, 10) || 60,
   };
-  if (modality === 'strength') f.split = document.getElementById('fxSplit').value;
+  if (modality === 'strength') Object.assign(f, workoutFields('fxSplit'));
   else f.zone = document.getElementById('fxZone').value;
   const tod = document.getElementById('fxTime').value;
   if (tod) f.timeOfDay = tod;
@@ -1259,7 +1299,7 @@ async function saveFixedForm() {
 async function removeFixedSession(idx = S.fixedEditIdx) {
   const f = (S.data.patterns || [])[idx];
   if (!f) return;
-  const what = f.modality === 'strength' ? FX_SPLIT_LABEL[f.split] : FX_ZONE_LABEL[f.zone];
+  const what = f.modality === 'strength' ? (f.hevyTitle || FX_SPLIT_LABEL[f.split]) : FX_ZONE_LABEL[f.zone];
   const choice = await openConfirm({
     title: 'Vaste sessie verwijderen',
     message: `${FX_DAY_SHORT[f.day]} · ${FX_SPORT_LABEL[f.modality]} ${what} · ${f.duration} min. Ook de nog niet uitgevoerde sessies van deze week verdwijnen.`,
@@ -2463,14 +2503,16 @@ function openAddSession(date, type) {
   let html = '';
   if (type === 'gym') {
     html = `<div class="fg" style="margin-bottom:10px">
-      <label>Spiergroep (PPL split)</label>
-      <select id="mSplit"><option value="Push">Push (borst, schouders, triceps)</option><option value="Pull">Pull (rug, biceps)</option><option value="Legs">Legs (benen, billen)</option><option value="Full Body">Full Body</option></select>
+      <label for="mSplit">Workout</label>
+      <select id="mSplit" onchange="syncWorkoutNote('mSplit')"></select>
+      <small class="pl-note" id="mSplitNote" aria-live="polite"></small>
     </div>`;
   } else if (type === 'custom') {
     html = `<div class="fg" style="margin-bottom:10px"><label>Omschrijving</label><input type="text" id="mDesc" placeholder="Bijv. Zwemmen, Yoga, Roeien..."></div>`;
   }
   html += `<div class="fg"><label>Beschikbare tijd (minuten)</label><input type="number" id="mDur" value="${type==='cycling'?90:type==='running'?45:60}" min="10" max="360"></div>`;
   body.innerHTML = html;
+  if (type === 'gym') fillWorkoutSelect('mSplit');
   modal.classList.remove('hidden');
 }
 
@@ -2480,7 +2522,12 @@ async function confirmSession() {
   const dur = parseInt(document.getElementById('mDur').value)||60;
   const session = { type, duration: dur };
 
-  if (type === 'gym') session.split = document.getElementById('mSplit')?.value||'Push';
+  if (type === 'gym') {
+    Object.assign(session, workoutFields('mSplit'));
+    // De engine (overreachingadvies) leest de losse split met hoofdletter.
+    if (session.split) session.split = FX_SPLIT_LABEL[session.split];
+    else session.title = /^kracht/i.test(session.hevyTitle) ? session.hevyTitle : 'Kracht ' + session.hevyTitle;
+  }
   if (type === 'custom') session.description = document.getElementById('mDesc')?.value||'';
 
   const weekPlan = { ...(S.data.weekPlan||{}) };

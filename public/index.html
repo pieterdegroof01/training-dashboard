@@ -690,8 +690,9 @@
               <div class="fg"><label for="fxModality">Sport</label>
                 <select id="fxModality" onchange="syncFixedForm()"><option value="cycling">Fietsen</option><option value="running">Hardlopen</option><option value="strength">Kracht</option></select>
               </div>
-              <div class="fg" id="fxSplitWrap"><label for="fxSplit">Split</label>
-                <select id="fxSplit"><option value="push">Push</option><option value="pull">Pull</option><option value="legs">Legs</option><option value="full">Full body</option></select>
+              <div class="fg" id="fxSplitWrap"><label for="fxSplit">Workout</label>
+                <select id="fxSplit" onchange="syncWorkoutNote('fxSplit')"></select>
+                <small class="pl-note" id="fxSplitNote" aria-live="polite"></small>
               </div>
               <div class="fg" id="fxZoneWrap"><label for="fxZone">Gemiddelde intensiteit</label>
                 <select id="fxZone"><option value="Z1">Z1 herstel</option><option value="Z2" selected>Z2 duur</option><option value="Z3">Z3 tempo</option><option value="Z4">Z4 drempel</option><option value="Z5">Z5 VO2max</option></select>

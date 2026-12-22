@@ -1776,7 +1776,7 @@ function buildPersonalResponseModel(activities, history, settings) {
 // ────────────────────────────────────────────────────────────────────────────
 // ADAPTIVE PLANNING
 // ────────────────────────────────────────────────────────────────────────────
-function adaptiveWeekAdjustments(weekPlan, readiness, overreaching, plateaus, currentZoneModel) {
+function adaptiveWeekAdjustments(weekPlan, readiness, overreaching, plateaus, currentZoneModel, legHistory = []) {
   const suggestions = {};
   Object.entries(weekPlan || {}).forEach(([date, sessions]) => {
     const adjusted = sessions.map(s => ({ ...s, suggestion: null, reason: null }));
@@ -1797,7 +1797,7 @@ function adaptiveWeekAdjustments(weekPlan, readiness, overreaching, plateaus, cu
           s.suggestion = 'recovery ride <45min Z1';
           reasons.push(`Overreaching ${overreaching.level} — vervang door pure recovery`);
         }
-        if (s.type === 'gym' && s.split === 'Legs') {
+        if (s.type === 'gym' && (s.split === 'Legs' || (_isHevyChoice(s) && isPlannedLegsSession(s, legHistory)))) {
           s.suggestion = 'skip or move to next week';
           reasons.push(`Overreaching ${overreaching.level} — lower body sessie blokkeren`);
         }
@@ -2903,14 +2903,47 @@ function legLoadHistory(hevyWorkouts, templatesById = {}, timeZone = LEGS_TIMEZO
   return out.sort((a, b) => a.startMs - b.startMs);
 }
 
+const _hevyName = t => String(t || '').trim().toLowerCase();
+const _isHevyChoice = s => !!(s && (s.hevyRoutineId || s.hevyTitle));
+// Gekozen workout (hevyRoutineId, hevyTitle) tegen een legLoadHistory-regel.
+// Beide tellen: een hernoemde routine houdt zijn id, een kopie zijn naam.
+const _matchesHevyChoice = (s, h) => (!!s.hevyRoutineId && h.routineId === s.hevyRoutineId)
+  || (!!s.hevyTitle && _hevyName(h.title) === _hevyName(s.hevyTitle));
+
+// Telt deze geplande sessie als beensessie? Een gekozen Hevy-workout telt op de
+// echte beenbelasting, nooit op naam; de rest zoals isLegsSession.
+function isPlannedLegsSession(s, history, atMs = Infinity) {
+  if (!_isHevyChoice(s) || !_isStrengthLike(s)) return isLegsSession(s);
+  return estimatePlannedLegLoad(s, history, atMs).loadClass !== 'light';
+}
+
+// Keuzelijst voor een krachtsessie: de eigen Hevy-workouts van het laatste half
+// jaar, per naam één, laatst gedane eerst, met de geschatte beenbelasting.
+const HEVY_OPTIONS_LOOKBACK_DAYS = 183;
+function hevyWorkoutOptions(history, nowMs) {
+  const byName = new Map();
+  for (const h of (history || [])) { // oplopend in tijd: de laatste keer wint
+    const key = _hevyName(h.title);
+    if (!key || h.startMs < nowMs - HEVY_OPTIONS_LOOKBACK_DAYS * 86400000) continue;
+    byName.set(key, { title: h.title.trim(), routineId: h.routineId, lastDate: h.date, count: (byName.get(key)?.count || 0) + 1 });
+  }
+  return [...byName.values()].reverse().sort((a, b) => b.lastDate.localeCompare(a.lastDate)).map(o => ({
+    ...o, legLoadClass: estimatePlannedLegLoad({ type: 'strength', hevyTitle: o.title, hevyRoutineId: o.routineId }, history, Infinity).loadClass,
+  }));
+}
+
 // Score voor een geplande krachtsessie: mediaan van de laatste drie uitgevoerde
-// workouts met dezelfde Hevy-routine, anders dezelfde split, uit de laatste
-// zes weken vóór de sessie. Zonder historie: legs zwaar, full body matig, rest licht.
+// workouts met dezelfde Hevy-routine of workoutnaam, anders dezelfde split, uit
+// de laatste zes weken vóór de sessie. Een gekozen Hevy-workout die langer
+// geleden is, telt op zijn laatste keren: de naam (Posterior) zegt niets over
+// beenwerk. Zonder historie: legs zwaar, full body matig, rest licht.
 function estimatePlannedLegLoad(session, history, atMs) {
   const split = _splitKey(session?.split) || _splitKey(session?.title) || (isLegsSession(session) ? 'legs' : null);
   const from = Number.isFinite(atMs) ? atMs - PLANNED_ESTIMATE_LOOKBACK_DAYS * 86400000 : -Infinity;
   const pool = (history || []).filter(h => h.startMs < atMs && h.startMs >= from);
-  let matches = session?.hevyRoutineId ? pool.filter(h => h.routineId === session.hevyRoutineId) : [];
+  const own = _isHevyChoice(session) ? h => _matchesHevyChoice(session, h) : null;
+  let matches = own ? pool.filter(own) : [];
+  if (own && !matches.length) matches = (history || []).filter(h => h.startMs < atMs && own(h));
   if (!matches.length && split) matches = pool.filter(h => h.split === split);
   if (matches.length) {
     const scores = matches.slice(-PLANNED_ESTIMATE_SAMPLES).map(h => h.score).sort((a, b) => a - b);
@@ -3854,7 +3887,8 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
   });
 
   const readiness = readinessScore(enduranceMetrics, strengthMetrics, recentNutrition, currentWeight, personalModel, settings, sleepMetrics);
-  const adaptivePlan = adaptiveWeekAdjustments(weekPlan, readiness, overreaching, plateaus, currentZoneModel);
+  const adaptivePlan = adaptiveWeekAdjustments(weekPlan, readiness, overreaching, plateaus, currentZoneModel,
+    legLoadHistory(hevyWorkouts, data?.templatesById || {}));
 
   return {
     enduranceDailyETL, strengthDailyETL, runningDailyETL, sources,
@@ -4287,7 +4321,7 @@ function workoutCoachContext(workout, allWorkouts = [], templatesById = {}, { we
         if (hoursAfter > PLAN_LOOKAHEAD_DAYS * 24) continue;
         const title = s.title || s.split || 'Krachtsessie';
         const same = (s.hevyRoutineId && workout.routine_id) ? s.hevyRoutineId === workout.routine_id
-          : String(title).trim().toLowerCase() === String(workout.title || '').trim().toLowerCase();
+          : _hevyName(s.hevyTitle || title) === _hevyName(workout.title);
         cands.push({ date, title, hoursAfter, sameRoutine: same });
       }
     }
@@ -5068,7 +5102,7 @@ function similarActivities(activity, activities, settings, { boutsById = {}, cur
 // dagen erna (met beendag-markering) en wat er van de geplande duurbelasting
 // van die week resteert. Alleen voor activiteiten van de afgelopen week; voor
 // oudere ritten zegt het huidige plan niets.
-function activityPlacement(activity, weekPlan = {}, { enduranceDailyETL = {}, activities = [], nowMs = Date.now() } = {}) {
+function activityPlacement(activity, weekPlan = {}, { enduranceDailyETL = {}, activities = [], legHistory = [], nowMs = Date.now() } = {}) {
   if (!activity?.start_date) return null;
   const t0 = new Date(activity.start_date).getTime();
   if (nowMs - t0 > PLAN_LOOKAHEAD_DAYS * 864e5) return { recent: false };
@@ -5098,7 +5132,7 @@ function activityPlacement(activity, weekPlan = {}, { enduranceDailyETL = {}, ac
           date, dayOffset: date === addDays(day, 1) ? 1 : 2,
           type: s.type, title: s.title || s.split || null, timeOfDay: s.timeOfDay || null,
           targetTSS: isEndurance(s) ? (Number(s.targetTSS) || null) : null,
-          durationMin: Number(s.duration) || null, legs: isLegsSession(s),
+          durationMin: Number(s.duration) || null, legs: isPlannedLegsSession(s, legHistory),
         });
       }
     }
@@ -5126,8 +5160,8 @@ const _KIND_LABEL = { Z1: 'herstel', Z2: 'duur', Z3: 'tempo', SS: 'sweetspot', Z
 function plannedSessionKind(s) {
   if (!s || s.unplanned || s.type === 'rest') return null;
   if (_isStrengthLike(s)) {
-    const k = s.hevyRoutineId || s.split || s.title;
-    return k ? { key: 'kracht:' + k, sport: 'kracht', label: 'kracht' + (s.split ? ' ' + s.split : ''), rank: null, plannedReps: null } : null;
+    const k = s.hevyRoutineId || s.hevyTitle || s.split || s.title;
+    return k ? { key: 'kracht:' + k, sport: 'kracht', label: 'kracht' + (s.hevyTitle || s.split ? ' ' + (s.hevyTitle || s.split) : ''), rank: null, plannedReps: null } : null;
   }
   if (s.type !== 'cycling' && s.type !== 'running') return null;
   const work = (s.blokken || []).filter(b => b && b.type === 'work');
@@ -5939,7 +5973,7 @@ module.exports = {
   foodEntryNutrients, foodLogDayTotals, nutritionWithFoodLog,
   buildPersonalResponseModel,
   adaptiveWeekAdjustments,
-  LEG_LOAD_CLASSES, NO_CYCLING_CEILING, isLegsSession, computeLegLoad, legLoadClass,
+  LEG_LOAD_CLASSES, NO_CYCLING_CEILING, isLegsSession, isPlannedLegsSession, hevyWorkoutOptions, computeLegLoad, legLoadClass,
   legExerciseClass, legRpeFactor, legLoadHistory, estimatePlannedLegLoad, legLoadEvents,
   cyclingCeilingFromEvent, cyclingCeilingAt, cyclingCeilingForDate, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
