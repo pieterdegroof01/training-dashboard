@@ -412,7 +412,7 @@ function vdStrengthHtml(ses) {
   if (!prev) return '';
   if (!prev.exercises.length) return '<div class="pl-empty">Nog geen eerdere ' + prev.label + ' in Hevy. Daarna staat hier per oefening je beste werkset.</div>';
   const show = prev.exercises.slice(0, 6), rest = prev.exercises.length - show.length;
-  return '<h3 class="vd-ses-sub">Beste werkset van je vorige ' + prev.label + ', ' + vdDayLbl(prev.date) + '</h3><ul class="vd-ex">' +
+  return '<h3 class="vd-ses-sub">Beste werkset van je vorige ' + prev.label + (prev.via ? ' (' + _plEsc(prev.via) + ')' : '') + ', ' + vdDayLbl(prev.date) + '</h3><ul class="vd-ex">' +
     show.map(e => '<li><b>' + _plEsc(e.name) + '</b><span>' + e.sets + (e.sets === 1 ? ' werkset' : ' werksets') + '</span><strong>' + _plEsc(e.best) + '</strong></li>').join('') + '</ul>' +
     (rest > 0 ? '<p class="pl-note">En nog ' + rest + (rest === 1 ? ' oefening.' : ' oefeningen.') + '</p>' : '');
 }
@@ -687,13 +687,13 @@ function vdRenderStrength(s) {
   if (!sr || !sr.sessions) { el.innerHTML = '<div class="pl-empty">Nog geen krachtsessie deze week.</div>'; return; }
   const fmt = v => vdNl(v, v % 1 ? 1 : 0);
   const max = Math.max(...sr.regions.map(r => r.sets), 1);
-  el.innerHTML = sr.regions.map(r => {
+  el.innerHTML = '<div class="vd-regs">' + sr.regions.map(r => {
     const row = '<span class="vd-reg-l">' + r.label + '</span><span class="vd-t"><i style="width:' + (r.sets / max * 100) + '%"></i></span><span class="vd-v">' + (r.sets ? fmt(r.sets) : '–') + '</span>';
     if (!r.exercises.length) return '<div class="vd-reg vd-reg--empty" data-region="' + r.key + '">' + row + '</div>';
     return '<details class="vd-reg" data-region="' + r.key + '"><summary>' + row + '</summary><ul>' + r.exercises.map(e =>
       '<li><span>' + _plEsc(e.title) + (e.role === 'secondary' ? ' <small>secundair</small>' : '') + '</span><b>' + e.workingSets + (e.workingSets === 1 ? ' set' : ' sets') +
       (e.role === 'secondary' ? ' <small>telt ' + fmt(e.contribution) + '</small>' : '') + '</b></li>').join('') + '</ul></details>';
-  }).join('') + vdBodyMap(sr) +
+  }).join('') + '</div>' + vdBodyMap(sr) +
     '<p class="pl-note">Werksets deze week op de spiergroep van de oefening in Hevy; primair telt 1, secundair 0,5. Warming-ups tellen niet.' +
     (sr.unmapped.length ? ' Nog zonder spiergroep: ' + _plEsc(sr.unmapped.join(', ')) + '.' : '') + ' Kaart: hoe voller het blauw, hoe meer werksets op die spier.</p>';
   vdLinkBodyMap(el);
@@ -865,7 +865,9 @@ function vdRecentRow(it) {
 function vdRenderRecent() {
   const el = document.getElementById('recentActs');
   if (!el || typeof _unifiedFeed !== 'function' || !window.PFLastActivity) return;
-  const rows = PFLastActivity.pickLatest(_unifiedFeed(), 2);
+  // Zonder routeblok is de tegel lager: dan een rij extra, passend bij de liggende Kracht-tegel ernaast.
+  let rows = PFLastActivity.pickLatest(_unifiedFeed(), 2);
+  if (!rows.some(r => r.big && r.it.kind === 'strava')) rows = PFLastActivity.pickLatest(_unifiedFeed(), 3);
   if (!rows.length) { el.innerHTML = '<div class="pl-empty">Nog geen activiteiten.</div>'; return; }
   // Rijen in feedvolgorde; opeenvolgende compacte rijen delen één lijstblok.
   let html = '', run = [];

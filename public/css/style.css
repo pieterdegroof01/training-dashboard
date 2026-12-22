@@ -1307,6 +1307,12 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
   .vd-b-goal { grid-column: 4; grid-row: 2; }
   .vd-b-week { grid-column: 1 / -1; grid-row: 3; }
   .vd-b-wide { grid-column: span 2; }
+  /* Zonder route in Recent is die tegel laag: spierkaart dan naast de balken in plaats van eronder. */
+  .vd-bento:not(:has(.vd-last-media)) #vdStrength:has(.vd-bodymap) { display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 16px; align-items: center; }
+  .vd-bento:not(:has(.vd-last-media)) #vdStrength .vd-bodymap svg { margin: 0; }
+  .vd-bento:not(:has(.vd-last-media)) #vdStrength .vd-bodymap text { font-size: 56px; }
+  .vd-bento:not(:has(.vd-last-media)) #vdStrength :is(.vd-reg summary, .vd-reg--empty) { grid-template-columns: 84px minmax(0, 1fr) 26px; }
+  .vd-bento:not(:has(.vd-last-media)) #vdStrength > .pl-note { grid-column: 1 / -1; }
 }
 .pl-day.is-ok { background: var(--ok-soft); color: var(--green); }
 .pl-day.is-ok b { color: var(--green); }

@@ -41,16 +41,22 @@
   function previous(session, workouts, dayStartMs) {
     const split = splitOf(session && session.split) || splitOf(session && session.title);
     if (!split) return null;
-    const out = { split, label: LABEL[split], date: null, exercises: [] };
+    const out = { split, label: LABEL[split], via: null, date: null, exercises: [] };
     const past = (workouts || [])
-      .filter(w => splitOf(w.title) === split && Date.parse(w.start_time) < dayStartMs)
+      .filter(w => Date.parse(w.start_time) < dayStartMs)
       .sort((a, b) => Date.parse(b.start_time) - Date.parse(a.start_time));
-    for (const w of past) {
+    // Eigen namen (zoals Anterior of Posterior) noemen geen split. Voor een beendag telt dan de
+    // beenbelasting die de engine al per workout geeft (feed.legLoadClass).
+    const hit = w => {
+      const own = splitOf(w.title);
+      return own ? own === split : split === 'legs' && ['moderate', 'heavy', 'very_heavy'].includes(w.feed && w.feed.legLoadClass);
+    };
+    for (const w of past.filter(hit)) {
       const exercises = (w.exercises || []).map(e => {
         const work = (e.sets || []).filter(s => s.type !== 'warmup' && (s.reps > 0 || s.duration_seconds > 0));
         return work.length ? { name: e.title || '', sets: work.length, best: setLabel(bestSet(work)) } : null;
       }).filter(Boolean);
-      if (exercises.length) return { ...out, date: localDate(w.start_time), exercises };
+      if (exercises.length) return { ...out, via: splitOf(w.title) ? null : (w.title || null), date: localDate(w.start_time), exercises };
     }
     return out;
   }

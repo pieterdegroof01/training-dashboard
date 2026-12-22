@@ -40,3 +40,14 @@ test('lichaamsgewicht en tijd krijgen geen kilo', () => {
 test('onbekende split geeft niets', () => {
   assert.equal(P.previous({ type: 'strength', title: 'Kracht' }, [], TODAY), null);
 });
+
+test('beendag met een eigen naam telt op de beenbelasting uit de engine', () => {
+  const sets = [{ weight_kg: 100, reps: 8 }];
+  const r = P.previous({ split: 'legs' }, [
+    { ...w('Anterior', '2026-12-15T08:00:00Z', sets), feed: { legLoadClass: 'light' } },
+    { ...w('Posterior', '2026-12-13T08:00:00Z', sets), feed: { legLoadClass: 'very_heavy' } },
+    w('Legs', '2026-12-01T08:00:00Z', sets),
+  ], TODAY);
+  assert.equal(r.via, 'Posterior');
+  assert.equal(r.date, '2026-12-13');
+});
