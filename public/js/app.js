@@ -840,8 +840,9 @@ function vdLastBlock(href, lbl, route, sport, col, name, meta, big, sub, zones) 
   const tag = href ? 'a' : 'div';
   const ico = '<span class="vd-last-ico" style="color:var(' + col + ');background:color-mix(in srgb,var(' + col + ') 14%,transparent)">' + PF_SPORT_ICONS[sport] + '</span>';
   return '<' + tag + ' class="vd-last"' + (href ? ' href="' + href + '"' : '') + '>' +
-    '<span class="vd-last-h">' + (route ? '<span class="vd-last-media">' + route + '</span>' : ico) +
-    '<span><span class="vd-last-l">' + lbl + '</span><b>' + _plEsc(name) + '</b><small>' + meta + '</small></span></span>' +
+    '<span class="vd-last-h">' + ico +
+    '<span><span class="vd-last-l">' + lbl + '</span><b>' + _plEsc(name) + '</b><small>' + meta + '</small></span>' +
+    (route ? '<span class="vd-last-media">' + route + '</span>' : '') + '</span>' +
     '<span class="vd-big">' + big.join('') + '</span>' +
     (sub.length ? '<span class="vd-sub">' + sub.map(t => '<span>' + t + '</span>').join('') + '</span>' : '') +
     zones + '</' + tag + '>';

@@ -1337,9 +1337,12 @@ a.ac-best-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .vd-last { display: grid; gap: 12px; margin: 0 -10px; padding: 10px; border-radius: 16px; color: var(--text); text-decoration: none; transition: background .15s; }
 a.vd-last:hover { background: var(--surface2); }
 a.vd-last:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.vd-last + .vd-last { margin-top: 6px; }
+.vd-last + .vd-last { margin-top: 10px; }
+/* Lijn boven elk volgend uitgelicht blok, zodat het niet doorloopt vanuit de sessie erboven */
+.vd-recent-more + .vd-last, .vd-last + .vd-last { position: relative; }
+.vd-recent-more + .vd-last::before, .vd-last + .vd-last::before { content: ""; position: absolute; inset: -5px 10px auto; border-top: 1px solid var(--divider); }
 .vd-last-h { display: flex; gap: 14px; align-items: center; min-width: 0; }
-.vd-last-h > span:last-child { min-width: 0; }
+.vd-last-h > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
 .vd-last-media { flex: none; width: 118px; border-radius: 18px; background: radial-gradient(circle at 50% 45%, var(--glass-inset), transparent 75%); }
 .vd-last-map { display: block; width: 100%; height: auto; aspect-ratio: 1; overflow: visible; }
 .vd-route-glow { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .3; }
