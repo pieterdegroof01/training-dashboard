@@ -136,6 +136,7 @@ async function loadHevy({ sync = true } = {}) {
   renderHevy();
   vdRenderRecent(); // Hevy kan na Strava binnenkomen: tegel Recent opnieuw opbouwen
   if (S.fullState) vdRenderSession(S.fullState); // krachtdag toont de vorige workout
+  if (S.data) renderWeekGrid(); // ongeplande kracht in de dagcellen
   try { renderHevyProgression(); } catch(e) {
     const el = document.getElementById('hevyProgression'); if (el) el.innerHTML = '<div class="alert alert-info">Progressieanalyse niet beschikbaar.</div>';
   }
@@ -426,8 +427,12 @@ function vdRenderSession(s) {
   const nameEl = document.getElementById('vdSesName');
   const ftp = Number(S.data?.settings?.ftp) || null;
   if (!ses) {
-    nameEl.textContent = 'Rustdag';
-    box.innerHTML = '<div class="pl-empty">Geen sessie gepland. Herstel telt ook als training.</div>';
+    // Getraind zonder plan is geen rustdag
+    const done = [...(S.hevyWorkouts || []).filter(w => _hevyDay(w) === t).map(_acGymName),
+      ...(S.recentActs || []).filter(a => String(a.start_date_local || a.start_date || '').slice(0, 10) === t).map(a => a.name)];
+    nameEl.textContent = done.length ? 'Getraind zonder plan' : 'Rustdag';
+    box.innerHTML = '<div class="pl-empty">' + (done.length ? _plEsc(done.join(' en ')) + (done.length === 1 ? ' is' : ' zijn') + ' gedaan. Er is vandaag niets meer gepland.'
+      : 'Geen sessie gepland. Herstel telt ook als training.') + '</div>';
   } else {
     const meta = [vdSesKind(ses), ses.time || null, vdSesDur(ses) ? vdSesDur(ses) + ' min' : null].filter(Boolean).join(' · ');
     nameEl.innerHTML = _plEsc(vdSesTitle(ses)) + ' <span>· ' + _plEsc(meta) + '</span>';
@@ -946,6 +951,7 @@ async function saveVdLog() {
 // ── Render ────────────────────────────────────────────────────────────────────
 function renderRecentActs() {
   vdRenderRecent();
+  if (S.fullState) vdRenderSession(S.fullState); // rustdag of al getraind
   if (typeof renderActivityFeed === 'function') renderActivityFeed();
 }
 
@@ -1757,6 +1763,18 @@ function _wkRow(monday) {
   return ((S.fullState && S.fullState.trainingPlan && S.fullState.trainingPlan.macrocycle) || []).find(r => r.week_start === monday) || null;
 }
 
+// Lokale dag van een Hevy-workout (start_time is UTC).
+function _hevyDay(w) {
+  const d = new Date(w.start_time);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+// Krachttrainingen die niet in het plan staan. Ongeplande ritten zet de server zelf in weekPlan, kracht niet.
+function _wkExtraGym(date) {
+  const wp = S.data.weekPlan || {};
+  const matched = new Set(Object.values(wp).flat().map(s => s && s.matchedWorkoutId).filter(Boolean));
+  return (S.hevyWorkouts || []).filter(w => _hevyDay(w) === date && !matched.has(w.id));
+}
+
 function renderWeekGrid() {
   if (!document.getElementById('weekGrid')) return;
   const dates = getWeekDates(S.currentWeekOffset);
@@ -1782,6 +1800,7 @@ function renderWeekGrid() {
   }));
   const executed = cnt.ok + cnt.warn + cnt.bad - cnt.missed;
   const total = cnt.ok + cnt.warn + cnt.bad + cnt.plan;
+  const extra = dates.reduce((n, d) => n + _wkExtraGym(d).length + (wp[d] || []).filter(s => PFCompliance.sessionCompliance(s).tone === 'extra').length, 0);
 
   // Kop: datum, fase en blokweek alleen hier
   const start = new Date(dates[0] + 'T12:00:00'), end = new Date(dates[6] + 'T12:00:00');
@@ -1800,8 +1819,8 @@ function renderWeekGrid() {
     heavy = past ? 'In deze week stond niets in het plan.' : 'Er staat nog niets in het plan.';
     light = past ? '' : 'Vul je beschikbaarheid in en laat de planner de week maken.';
   } else if (!executed && !cnt.missed) {
-    heavy = off > 0 ? 'Deze week staat klaar.' : 'Nog niets gedaan deze week.';
-    light = total + (total === 1 ? ' sessie' : ' sessies') + ' gepland.';
+    heavy = off > 0 ? 'Deze week staat klaar.' : extra ? extra + (extra === 1 ? ' training' : ' trainingen') + ' gedaan buiten het plan.' : 'Nog niets gedaan deze week.';
+    light = (extra && off <= 0 ? 'Nog ' : '') + total + (total === 1 ? ' sessie' : ' sessies') + ' gepland.';
   } else {
     heavy = cnt.bad ? (past ? 'Die week liep niet volgens plan.' : 'Deze week wijkt af van het plan.')
       : cnt.warn ? (past ? 'Die week liep grotendeels op plan.' : 'Deze week loopt grotendeels op plan.')
@@ -1857,7 +1876,7 @@ function renderWeekGrid() {
   // De week
   document.getElementById('weekGrid').innerHTML = dates.map((date, i) => {
     const sessions = wp[date] || [];
-    const html = sessions.map((s, si) => _wkSession(s, date, si)).join('');
+    const html = sessions.map((s, si) => _wkSession(s, date, si)).join('') + _wkExtraGym(date).map(_wkGymDone).join('');
     return '<div class="wk-day' + (date === t ? ' is-today' : '') + (date < t ? ' is-past' : '') + '"><div class="wk-day-h">' + WK_DAYS[i] +
       '<b>' + new Date(date + 'T12:00:00').getDate() + '</b></div><div class="wk-day-s">' + (html || '<div class="wk-rest">Rust</div>') + '</div></div>';
   }).join('');
@@ -1891,6 +1910,14 @@ function renderWeekGrid() {
   const svg = document.getElementById('wkChart');
   _wkDrawChart(svg);
   if (!_wkChartObs) { _wkChartObs = new ResizeObserver(() => _wkDrawChart(svg)); _wkChartObs.observe(svg); }
+}
+
+// Alleen tonen: staat niet in weekPlan, dus ook geen sessiemenu.
+function _wkGymDone(w) {
+  const min = _hevyDurMin(w);
+  return '<a class="wk-ses" href="/workout/' + encodeURIComponent(w.id || '') + '"><span class="wk-ses-top"><i class="wk-mod" style="background:var(' + WK_MOD_COL.strength + ')"></i>' +
+    '<span class="pf-chip pf-chip--sm ' + WK_TONE_CHIP.extra + '">ongepland</span></span><span class="wk-ses-t">' + _plEsc(_acGymName(w)) + '</span>' +
+    (min ? '<span class="wk-ses-d">' + min + ' min</span>' : '') + '</a>';
 }
 
 function _wkSession(s, date, si) {

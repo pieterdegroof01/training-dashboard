@@ -9,6 +9,9 @@ const CONV = {
   dec: 'De 5%-grens voor aerobe decoupling is een coaching-conventie (TrainingPeaks), niet peer-reviewed gevalideerd. Minder valide bij VI > 1.10 of duur < 20 min.',
 }
 
+// De engine geeft 'onbekend' als er te weinig data is voor een sessietype (loop zonder LTHR);
+// dan het soort activiteit tonen in plaats van dat woord.
+const knownType = c => (c?.sessionType && c.sessionType !== 'onbekend' ? c.sessionType : null)
 const TYPE_NL = {
   Ride: 'Buitenrit', VirtualRide: 'Virtuele rit', GravelRide: 'Gravelrit',
   MountainBikeRide: 'MTB-rit', Run: 'Hardloop', Walk: 'Wandeling',
@@ -144,7 +147,7 @@ function transformRunResponse(api) {
     hrSummary, sessionClassification,
   } = api
 
-  const sessionType = sessionClassification?.sessionType || TYPE_NL[a.type] || 'Duurloop'
+  const sessionType = knownType(sessionClassification) || TYPE_NL[a.type] || 'Duurloop'
   const durationMin = a.duration_min || 1
 
   const avgPaceSec = a.distance_km && durationMin ? (durationMin * 60) / a.distance_km : null
@@ -284,7 +287,7 @@ export function transformApiResponse(api) {
     wbalTimeline, wbalModel,
   } = api
 
-  const sessionType = sessionClassification?.sessionType || TYPE_NL[a.type] || 'Rit'
+  const sessionType = knownType(sessionClassification) || TYPE_NL[a.type] || 'Rit'
   const durationMin = a.duration_min || 1
   const durationSec = durationMin * 60
 
