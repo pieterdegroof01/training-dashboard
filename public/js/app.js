@@ -921,6 +921,12 @@ function closeVdLog() {
   document.getElementById('vdScrim').classList.remove('is-open');
   if (_vd.opener) { _vd.opener.focus({ preventScroll: true }); _vd.opener = null; }
 }
+// Escape in een open keuzelijst (select.css) sluit alleen die lijst, niet ook het
+// paneel eromheen. De browser sluit de lijst zelf; hier stopt alleen de doorgifte.
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !CSS.supports('selector(:open)')) return;
+  if (e.target instanceof Element && e.target.closest('select')?.matches(':open')) e.stopPropagation();
+}, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeVdLog(); });
 
 async function saveVdLog() {
