@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
+import { intervalSelection } from './chartZoom.js'
 import s from './AdIntervals.module.css'
 
 // Intervaltabel met twee weergaven: werkblokken (engine.detectWorkIntervals) en
 // splits per vaste afstand (engine.computeDistanceSplits). Alle waarden komen uit
 // de detail-API; deze component formatteert alleen. Een rij aanklikken selecteert
-// dat tijdvenster in grafiek en kaart.
+// dat tijdvenster in Verloop en kaart, en klapt onder de rij dezelfde grafiek open,
+// zodat je niet terug hoeft te scrollen.
 
 function fmtDur(sec) {
   if (sec == null) return '–'
@@ -36,19 +38,45 @@ function columns(rows, kind) {
   return cols
 }
 
-export function AdIntervals({ intervals, splits, kind = 'ride', selection, onSelect }) {
+export function AdIntervals({ intervals, splits, kind = 'ride', selection, onSelect, durationSec, renderChart }) {
   const tabs = [
     intervals && { id: 'int', label: `Intervallen (${intervals.bouts.length})` },
     splits && { id: 'spl', label: `Splits per ${splits.splitKm} km` },
   ].filter(Boolean)
   const [tab, setTab] = useState(tabs[0]?.id)
+  const panelRef = useRef(null)
+  const anchorRef = useRef(null)
+
+  // De aangeklikte rij blijft op zijn plek als de grafiek van een andere rij erboven
+  // dichtklapt; daarna schuift de pagina alleen zover dat de nieuwe grafiek in beeld is.
+  useLayoutEffect(() => {
+    const a = anchorRef.current
+    anchorRef.current = null
+    if (!a) return
+    const root = document.documentElement
+    root.style.overflowAnchor = 'none'
+    window.scrollBy({ top: a.row.getBoundingClientRect().top - a.top, behavior: 'instant' })
+    if (panelRef.current) {
+      const box = panelRef.current.getBoundingClientRect()
+      const rowTop = a.row.getBoundingClientRect().top
+      const need = Math.min(box.bottom + 16 - window.innerHeight, rowTop - 16)
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (need > 0) window.scrollBy({ top: need, behavior: calm ? 'instant' : 'smooth' })
+    }
+    requestAnimationFrame(() => { root.style.overflowAnchor = '' })
+  }, [selection])
+
   if (!tabs.length) return null
   const active = tabs.find((t) => t.id === tab) ? tab : tabs[0].id
   const rows = active === 'int' ? intervals.bouts : splits.splits
   const cols = columns(rows, kind)
   const isSel = (r) => selection && selection.tStart === r.start && selection.tEnd === r.end
 
-  const pick = (r) => onSelect?.(isSel(r) ? null : { tStart: r.start, tEnd: r.end })
+  const pick = (r, e) => {
+    const row = e.currentTarget.closest('tr')
+    anchorRef.current = { row, top: row.getBoundingClientRect().top }
+    onSelect?.(isSel(r) ? null : intervalSelection(r, durationSec))
+  }
 
   return (
     <div className={s.wrap}>
@@ -72,28 +100,37 @@ export function AdIntervals({ intervals, splits, kind = 'ride', selection, onSel
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.n} className={isSel(r) ? s.sel : ''}>
+              <Fragment key={r.n}>
+              <tr className={isSel(r) ? s.sel : ''}>
                 <td className={s.num}>
-                  <button type="button" className={s.rowBtn} onClick={() => pick(r)}
-                    aria-pressed={!!isSel(r)} aria-label={`${active === 'int' ? 'Interval' : 'Split'} ${r.n} selecteren in grafiek en kaart`}>
+                  <button type="button" className={s.rowBtn} onClick={(e) => pick(r, e)}
+                    aria-expanded={!!isSel(r)} aria-label={`${active === 'int' ? 'Interval' : 'Split'} ${r.n} tonen in grafiek en kaart`}>
                     {r.n}
                   </button>
                 </td>
                 {cols.map((c) => (
-                  <td key={c.key} onClick={() => pick(r)}>
+                  <td key={c.key} onClick={(e) => pick(r, e)}>
                     <span className={s.val}>{c.fmt(r)}</span>
                     {c.sub && c.sub(r) && <span className={s.sub}>{c.sub(r)}</span>}
                   </td>
                 ))}
               </tr>
+              {isSel(r) && renderChart && (
+                <tr className={s.chartRow}>
+                  <td colSpan={cols.length + 1}>
+                    <div ref={panelRef} className={s.chartPanel}>{renderChart(selection)}</div>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>
       </div>
       <p className={s.note}>
         {active === 'int'
-          ? <>Werkblok: {intervals.thresholdLabel}.{intervals.basis === 'hr' ? ' Hartslag reageert traag, dus begin en eind zijn bij benadering.' : ''} Klik een rij om hem in grafiek en kaart te tonen.</>
-          : <>Klik een rij om de split in grafiek en kaart te tonen.</>}
+          ? <>Werkblok: {intervals.thresholdLabel}.{intervals.basis === 'hr' ? ' Hartslag reageert traag, dus begin en eind zijn bij benadering.' : ''} Klik een rij voor de grafiek van dat blok.</>
+          : <>Klik een rij voor de grafiek van die split.</>}
       </p>
     </div>
   )

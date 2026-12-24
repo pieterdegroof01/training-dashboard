@@ -42,10 +42,19 @@
   color: var(--text);
 }
 
-.resetHint {
-  opacity: 0.55;
-  font-size: 11px;
+.reset {
+  min-height: 32px;
+  margin-left: 10px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--glass-inset);
+  color: var(--text);
+  font: 600 var(--fs-small) var(--font-body);
+  cursor: pointer;
 }
+
+.reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .legendToggle {
   display: inline-flex;

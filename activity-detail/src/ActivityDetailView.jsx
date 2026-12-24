@@ -17,6 +17,7 @@ import { AdContext } from './components/AdContext.jsx'
 import { AdRunImpact } from './components/AdRunImpact.jsx'
 import { AdPlanTrack } from './components/AdPlanTrack.jsx'
 import { AdElevationStrip } from './components/AdElevationStrip.jsx'
+import { AdIntervalChart } from './components/AdIntervalChart.jsx'
 import { AdIntervals } from './components/AdIntervals.jsx'
 import { AdHrMeanMax } from './components/AdHrMeanMax.jsx'
 import s from './ActivityDetailView.module.css'
@@ -79,22 +80,24 @@ export function ActivityDetailView({ activity, onBack, homeHref, layout = 'deskt
   )
 
   // ── Verloop ────────────────────────────────────────────────────────────────
+  const renderChart = (props) => isRun
+    ? <AdRunChart speed={d.speedRaw} gap={d.gapRaw} hr={d.hrRaw} durationMin={d.durationMin}
+        hoverT={hoverT} onHover={handleHover} w={chartW} {...props} />
+    : <AdDualChart power={d.powerRaw} hr={d.hrRaw} distance={d.distanceRaw} speed={d.speedRaw}
+        cadence={d.cadenceRaw} altitude={d.altitudeRaw} gradient={d.gradientRaw} ftp={d.ftp}
+        durationMin={d.durationMin} hoverT={hoverT} onHover={handleHover} w={chartW} {...props} />
   const chartSub = selection ? undefined : 'over de hele activiteit'
   const chartCard = isRun
     ? (d.speedRaw || d.hrRaw) && (
       <AdSection title="Verloop" sub={chartSub}>
         <AdPlanTrack planned={d.planned} durationMin={d.durationMin} />
-        <AdRunChart speed={d.speedRaw} gap={d.gapRaw} hr={d.hrRaw} durationMin={d.durationMin}
-          hoverT={hoverT} selection={selection} preview={preview} onHover={handleHover} onSelect={handleSelect} w={chartW} />
+        {renderChart({ selection, preview, onSelect: handleSelect })}
       </AdSection>
     )
     : (d.powerRaw || d.hrRaw) && (
       <AdSection title="Verloop" sub={chartSub}>
         <AdPlanTrack planned={d.planned} durationMin={d.durationMin} />
-        <AdDualChart power={d.powerRaw} hr={d.hrRaw} distance={d.distanceRaw} speed={d.speedRaw}
-          cadence={d.cadenceRaw} altitude={d.altitudeRaw} gradient={d.gradientRaw} ftp={d.ftp}
-          durationMin={d.durationMin} hoverT={hoverT} selection={selection} preview={preview}
-          onHover={handleHover} onSelect={handleSelect} w={chartW} />
+        {renderChart({ selection, preview, onSelect: handleSelect })}
       </AdSection>
     )
 
@@ -102,7 +105,9 @@ export function ActivityDetailView({ activity, onBack, homeHref, layout = 'deskt
     <AdSection title={d.intervals ? 'Intervallen' : 'Splits'}
       sub={d.intervals ? (d.intervals.basis === 'power' ? 'op vermogen' : 'op hartslag') : undefined}>
       <AdIntervals intervals={d.intervals} splits={d.splits} kind={d.kind}
-        selection={selection} onSelect={handleSelect} />
+        selection={selection} onSelect={handleSelect} durationSec={(d.powerRaw || d.hrRaw || d.speedRaw)?.at(-1)?.t}
+        renderChart={(d.powerRaw || d.hrRaw || d.speedRaw)
+          ? (sel) => <AdIntervalChart key={sel.tStart} selection={sel} render={renderChart} /> : undefined} />
     </AdSection>
   )
 
