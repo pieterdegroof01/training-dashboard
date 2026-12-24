@@ -2324,7 +2324,8 @@ const EVENT_PROFILE_BOUNDS = Object.freeze({
 // Lange rit/loop: zachte richtlijn 60-75% van de eventduur (coachingpraktijk).
 const LONG_SESSION_EVENT_FRACTION = Object.freeze([0.60, 0.75]);
 // Lopen: lange duurloop hoogstens ~10% langer dan de langste loop in 30 dagen.
-const RUN_LONG_MAX_GROWTH = 0.10;
+// Eén getal met de sprongregel. canon:LOP-04
+const RUN_LONG_MAX_GROWTH = CANON.RUN_SPIKE_BAND.small;
 const LONG_GOAL_LEGS_FREE_HOURS = 48;
 // Vlaggen (canon "Specificiteit per eventtype"). Alle getallen hieronder zijn
 // schattingen uit de coachingpraktijk, geen literatuurwaarden, en daarmee knoppen.
@@ -3501,10 +3502,8 @@ function computeAerobicEfficiencyTrend(activities, settings) {
 // Rollend gemiddelde en richting zijn gelijk aan de fietsreeks (28 dagen; richting
 // over 56 dagen bij minstens vijf lopen).
 // ────────────────────────────────────────────────────────────────────────────
-const RUN_EF_TREND = Object.freeze({
-  windowDays: 180, minMovingS: 1200, maxClimbMPerKm: 15,
-  maxLthrFrac: 0.90, maxHrMaxFrac: 0.83, rollingDays: 28, trendDays: 56, trendMinN: 5, minN: 3,
-});
+// canon:LOP-10
+const { RUN_EF_TREND } = CANON;
 
 function computeRunningEfficiencyTrend(activities, settings, nowMs = Date.now()) {
   const C = RUN_EF_TREND;
@@ -4439,8 +4438,9 @@ function computeNGP(samples) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// HARDLOOP-LOAD — rTSS (bij drempeltempo) of hrTSS/TRIMP-fallback
+// HARDLOOP-LOAD — rTSS (bij drempeltempo) of hrTSS/TRIMP-fallback. canon:LOP-01
 // ────────────────────────────────────────────────────────────────────────────
+const { RUN_TRIMP_FACTOR, RUN_FALLBACK_LOAD_PER_HOUR, RUN_DECOUPLING_GOOD, RUN_DECOUPLING_MIN_S } = CANON;
 function computeRunningLoad(durationSec, ngpSpeed, activity, settings) {
   const lthr  = lthrFor(settings, 'run');
   const hrMax = settings?.hrMax || DEFAULT_HR_MAX;
@@ -4461,10 +4461,10 @@ function computeRunningLoad(durationSec, ngpSpeed, activity, settings) {
   if (activity.average_heartrate) {
     const hrR  = (activity.average_heartrate - 60) / (hrMax - 60);
     const trimp = durH * 60 * hrR * (0.64 * Math.exp(1.92 * hrR));
-    return { load: Math.min(Math.round(trimp * 1.2), 400), source: 'fallback', IF: null };
+    return { load: Math.min(Math.round(trimp * RUN_TRIMP_FACTOR), 400), source: 'fallback', IF: null };
   }
 
-  return { load: Math.round(durH * 75 * 1.2), source: 'fallback', IF: null };
+  return { load: Math.round(durH * RUN_FALLBACK_LOAD_PER_HOUR * RUN_TRIMP_FACTOR), source: 'fallback', IF: null };
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -4476,13 +4476,13 @@ function computeRunningEF(ngpSpeed, avgHR) {
   return Math.round((ngpSpeed * 60) / avgHR * 100) / 100;
 }
 
-// Aerobe koppeling op basis van grade-adjusted snelheid vs hartslag.
+// Aerobe koppeling op basis van grade-adjusted snelheid vs hartslag. canon:LOP-10
 // samples: [{t, v, g}] op 1s resolutie; hrSamples: HR-waarden per index.
 function computeRunningDecoupling(samples, hrSamples) {
   if (!samples || !hrSamples || samples.length < 2) return null;
   const n = samples.length;
   const totalDuration = samples[n - 1].t - samples[0].t;
-  if (totalDuration < 1800) return null;
+  if (totalDuration < RUN_DECOUPLING_MIN_S) return null;
 
   const halfTime = samples[0].t + totalDuration / 2;
   let sumVAdj1 = 0, sumHR1 = 0, cnt1 = 0;
@@ -4509,7 +4509,7 @@ function computeRunningDecoupling(samples, hrSamples) {
     ef1: Math.round(ef1 * 10000) / 10000,
     ef2: Math.round(ef2 * 10000) / 10000,
     decoupling: Math.round(decoupling * 10000) / 10000,
-    status: Math.abs(decoupling) < 0.05 ? 'goed' : 'drift'
+    status: Math.abs(decoupling) < RUN_DECOUPLING_GOOD ? 'goed' : 'drift'
   };
 }
 
@@ -5504,13 +5504,9 @@ function computeEccentricLoad(altitudeTimeline, runHrZones) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// BLESSURE-GUARDRAILS HARDLOPEN — Gabbett 2016 (ACWR) + Frandsen 2025 (spike)
+// BLESSURE-GUARDRAILS HARDLOPEN — sprong per loop (canon:LOP-04) en ACWR (canon:LOP-05)
 // ────────────────────────────────────────────────────────────────────────────
-const RUN_ACWR_BAND  = { low: 0.80, high: 1.30, crit: 1.50 };
-const RUN_SPIKE_BAND = { small: 0.10, moderate: 0.30, large: 1.00 };
-const RUN_SPIKE_WINDOW_DAYS = 30;
-const RUN_SPIKE_MIN_RUNS    = 3;
-const RUN_ACWR_MIN_CTL      = 5;
+const { RUN_ACWR_BAND, RUN_SPIKE_BAND, RUN_SPIKE_WINDOW_DAYS, RUN_SPIKE_MIN_RUNS, RUN_ACWR_MIN_CTL } = CANON;
 
 // ACWR op de hardloop-only ETL-reeks (Gabbett 2016). asOfISO wordt door de
 // aanroeper meegegeven: deze functie erft geen klok en mag nooit "vandaag" raden.

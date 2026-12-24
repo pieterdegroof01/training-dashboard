@@ -1,0 +1,1116 @@
+{
+  "domein": "LOP",
+  "regels": [
+    {
+      "id": "LOP-01",
+      "status": "actief",
+      "regel": "De belasting van een loop is rTSS: uren maal de verhouding tussen loopsnelheid en drempelsnelheid in het kwadraat maal 100; zonder drempeltempo op hartslag tegen de LTHR, daarna op TRIMP maal 1,2 en zonder hartslag op 75 maal 1,2 per uur.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runTrimpFactor": {
+          "waarde": 1.2,
+          "eenheid": "factor op TRIMP of de vaste uurwaarde zonder drempels",
+          "band": [
+            1,
+            1.5
+          ],
+          "constante": "RUN_TRIMP_FACTOR"
+        },
+        "runFallbackLoadPerHour": {
+          "waarde": 75,
+          "eenheid": "belasting per uur zonder hartslag en drempeltempo, voor de factor",
+          "band": [
+            50,
+            90
+          ],
+          "constante": "RUN_FALLBACK_LOAD_PER_HOUR"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "wallace2014",
+        "minetti2002"
+      ],
+      "engine": [
+        "engine.computeRunningLoad",
+        "engine.computeNGP",
+        "engine.gradeAdjustFactor"
+      ],
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Wallace et al. (2014) vergeleken rTSS, TRIMP en sessie-RPE bij zeven getrainde lopers over vijftien weken; de gemodelleerde prestatie hing bij alle drie ongeveer even sterk samen met de echte 1500 m-tijd (gemiddeld r 0,70, 0,65 en 0,60). rTSS is dus bruikbaar, niet bewezen beter. Voor een verband met blessures is er geen bewijs: daarvoor gelden de regels op minuten en afstand (LOP-02 en LOP-04). De factor 1,2 en de 75 per uur zijn eigen waarden zonder bron. De weekbelasting rekent met de gemiddelde snelheid; de hellingcorrectie van Minetti et al. (2002) zit alleen op de detailpagina, dus heuvellopen worden onderschat.",
+      "herbeoordeling": "Een studie die rTSS en sessie-RPE vergelijkt bij recreatieve lopers of tegen blessures.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-02",
+      "status": "actief",
+      "regel": "Het aantal loopminuten per week groeit hoogstens 10 procent ten opzichte van de referentieweek (LOP-03).",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runWeekGrowthCap": {
+          "waarde": 1.1,
+          "eenheid": "factor op de loopminuten van de referentieweek",
+          "band": [
+            1.05,
+            1.3
+          ],
+          "constante": "RUN_WEEK_GROWTH_CAP"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "buist2008",
+        "nielsen2014",
+        "damsted2018",
+        "fredette2022"
+      ],
+      "engine": [
+        "planner.RUN_WEEK_GROWTH_CAP",
+        "planner.solveWeek"
+      ],
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "De tien procent is een vuistregel, geen bewezen blessuregrens. Buist et al. (2008) verdeelden 532 beginners over een schema met ongeveer 10 procent en een met ongeveer 24 procent groei per week: 20,8 tegen 20,3 procent blessures. Nielsen et al. (2014) volgden 874 beginners: tussen 10 en 30 procent geen verschil, boven 30 procent 1,59 keer zoveel afstandsgebonden blessures, niet significant (0,96 tot 2,66). Damsted et al. (2018) en Fredette et al. (2022) vinden geen steun voor de regel. We houden 10 procent aan omdat een beter onderbouwd getal ontbreekt en trager opbouwen weinig kost; de bovenkant van de band (30 procent) is waar bij Nielsen het signaal begint. De bewering dat 10 procent te streng is voor wie weinig loopt en te ruim voor wie veel loopt, stond in de oude canontekst zonder bron en is vervallen. Uitzonderingen: het beginnersschema (LOP-12) en een extra loopdag (LOP-15).",
+      "herbeoordeling": "Een gerandomiseerde vergelijking van opbouwtempo bij lopers die al lopen.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-03",
+      "status": "actief",
+      "regel": "De referentieweek voor groei is de week met de meeste loopminuten van de laatste 4 volle weken; een herstelweek verlaagt de loopminuten mee volgens PER-04 en telt zo niet als nieuw startpunt.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runGrowthReferenceWeeks": {
+          "waarde": 4,
+          "eenheid": "volle weken terug",
+          "band": [
+            3,
+            6
+          ],
+          "constante": "RUN_GROWTH_REFERENCE_WEEKS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Vier weken is precies een blok van 3 om 1 (PER-02), dus de zwaarste belastingsweek blijft na een herstelweek het ijkpunt. De planner neemt nu de vorige week als ijkpunt en verlaagt de loopminuten in een herstelweek niet. Zou hij dat laatste wel doen zonder deze regel, dan begon elk blok op 60 procent en kwam het volume nooit terug. Na een pauze langer dan het venster geldt LOP-16.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-04",
+      "status": "actief",
+      "regel": "Eén loop is hoogstens 10 procent langer dan de langste loop van de laatste 30 dagen; daarboven is een sprong klein tot 30 procent, matig tot 100 procent en groot vanaf een verdubbeling. De grens geldt vanaf 3 lopen in dat venster.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runSpikeBand": {
+          "waarde": {
+            "small": 0.1,
+            "moderate": 0.3,
+            "large": 1
+          },
+          "eenheid": "fractie boven de langste loop, ondergrens per klasse",
+          "constante": "RUN_SPIKE_BAND"
+        },
+        "runSpikeWindowDays": {
+          "waarde": 30,
+          "eenheid": "dagen terug",
+          "band": [
+            21,
+            42
+          ],
+          "constante": "RUN_SPIKE_WINDOW_DAYS"
+        },
+        "runSpikeMinRuns": {
+          "waarde": 3,
+          "eenheid": "lopen in het venster",
+          "band": [
+            1,
+            5
+          ],
+          "constante": "RUN_SPIKE_MIN_RUNS"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Lopers met een Garmin en mediaan 9,5 jaar ervaring; weinig zegt dit over beginners. Gemeten is afstand, niet tijd, en kracht of fietsen ernaast is niet meegenomen."
+      },
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "waarschuwing",
+        "tekst": "Deze loop is veel langer dan je langste van de afgelopen maand. Zulke sprongen gaan samen met meer blessures; houd hem korter."
+      },
+      "bronnen": [
+        "frandsen2025",
+        "fokkema2020"
+      ],
+      "engine": [
+        "engine.RUN_SPIKE_BAND",
+        "engine.classifyRunSpike",
+        "engine.RUN_LONG_MAX_GROWTH"
+      ],
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Frandsen et al. (2025), 5205 lopers: vergeleken met hoogstens 10 procent langer gaf 10 tot 30 procent een risicoverhouding van 1,64 (1,31 tot 2,05), 30 tot 100 procent 1,52 (1,16 tot 2,00) en meer dan een verdubbeling 2,28 (1,50 tot 3,48). Dit is het sterkste signaal in dit domein, maar het blijft één observationele studie zonder oplopend verband over de eerste twee klassen, dus zekerheid laag en geen harde regel. De oude canontekst noemde dit een harde grens; dat mag volgens de registerregels niet. Fokkema et al. (2020) vonden bij (halve) marathonlopers geen verband tussen de langste loop en blessures.",
+      "herbeoordeling": "Een tweede cohort of een uitsplitsing naar ervaring.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-05",
+      "status": "actief",
+      "regel": "De verhouding tussen acute en chronische loopbelasting (ACWR) geeft hooguit een melding, vanaf 1,3 en vanaf een loop-CTL van 5, en blokkeert of verkort geen loopsessie.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runAcwrBand": {
+          "waarde": {
+            "low": 0.8,
+            "high": 1.3,
+            "crit": 1.5
+          },
+          "eenheid": "verhouding acuut tot chronisch",
+          "constante": "RUN_ACWR_BAND"
+        },
+        "runAcwrMinCtl": {
+          "waarde": 5,
+          "eenheid": "loop-CTL waaronder de verhouding niets zegt",
+          "band": [
+            3,
+            15
+          ],
+          "constante": "RUN_ACWR_MIN_CTL"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Recreatieve lopers en een methodologische kritiek; geen studie bij hybride atleten."
+      },
+      "sterkte": "advies",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Je loopt deze week duidelijk meer dan je gewend bent. Let op pijntjes en houd de volgende lopen rustig."
+      },
+      "bronnen": [
+        "impellizzeri2020",
+        "frandsen2025"
+      ],
+      "engine": [
+        "engine.RUN_ACWR_BAND",
+        "engine.computeRunAcwr"
+      ],
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Frandsen et al. (2025) vonden bij lopers geen hoger risico bij een hoge ACWR; het verband liep zelfs omgekeerd (boven een verdubbeling 0,75, 0,59 tot 0,96). Impellizzeri et al. (2020) vinden geen bewijs om training op deze verhouding te sturen. De sprongregel (LOP-04) en de weekgroei (LOP-02) doen het werk. De planner zet nu alle loopsessies stil boven 1,5; dat past niet bij dit bewijs.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-06",
+      "status": "actief",
+      "regel": "Is lopen de tweede sport, dan staat er 1 loopsessie van 45 minuten in de week.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runSessionMin": {
+          "waarde": 45,
+          "eenheid": "minuten per loopsessie in het weekbudget",
+          "band": [
+            20,
+            60
+          ],
+          "constante": "RUNNING_SESSION_MIN"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "hickson1981",
+        "spiering2021"
+      ],
+      "engine": [
+        "planner.SESSION_TABLE",
+        "planner.RUNNING_SESSION_MIN"
+      ],
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Eén sessie is een productkeuze die ruimte laat voor de hoofdsport. Voor behoud van VO2max is twee keer per week op gelijke intensiteit en duur aangetoond (Hickson en Rosenkoetter 1981, fietsen en lopen gemengd; zie PER-21), één keer niet. Voor een fietser houdt het fietsen de VO2max op peil en bewaart de ene loop vooral de belastbaarheid van benen en pezen; hoeveel lopen daarvoor nodig is, is niet onderzocht. De sessietabel zelf staat in PER-24, het open punt over het aantal sessies in CAN02d. RUNNING_SESSION_MIN is ook de rekeneenheid voor de bovengrens van een loper: 4 sessies geeft 180 minuten.",
+      "herbeoordeling": "Besluit over CAN02d.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-07",
+      "status": "actief",
+      "regel": "Zonder drempeltempo zijn alle lopen rustig en op gevoel: hele zinnen kunnen praten, hoogstens 4 op een schaal van 10. Tempo-, drempel- en VO2max-sessies vervallen; de korte versnellingen van LOP-18 mogen wel. De planner plaatst dus wel lopen.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runEasyRpeMax": {
+          "waarde": 4,
+          "eenheid": "RPE op een schaal van 0 tot 10",
+          "band": [
+            3,
+            5
+          ],
+          "constante": "RUN_EASY_RPE_MAX"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "laag",
+        "toelichting": "De trainingsstudie was op een ergometer bij jonge, fitte volwassenen; de grens zelf is ook bij lopen en fietsen beschreven, maar niet bij hybride atleten in een schema."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "porcari2018",
+        "foster2020",
+        "kluitenberg2016"
+      ],
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Porcari et al. (2018), gerandomiseerd, 44 jonge volwassenen, tien weken: trainen op het hoogste niveau waarop praten nog lukt gaf evenveel VO2max-winst als trainen op hartslagreserve (10,6 tegen 11,5 procent). Comfortabel praten ligt onder de eerste drempel, \"ja, maar\" ongeveer erop (Foster et al. 2020). Kluitenberg et al. (2016) zagen bij 1696 beginners meer blessures na een week met een hogere ervaren zwaarte. De RPE van 4 is een eigen vertaling. De geplande belasting kan zonder tempo toch: duur en RUN_ZONE_IF van Z1 of Z2. De planner plaatst nu geen enkele loop zonder drempeltempo.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-08",
+      "status": "actief",
+      "regel": "Het drempeltempo mag uit een wedstrijd of maximale loop van 5 km tot en met de halve marathon van hoogstens 12 weken oud komen: het tempo over de afstand die je volgens Riegel (exponent 1,07) in 60 minuten haalt. Een marathontijd telt niet, en andersom voorspelt de formule geen marathontijd.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "riegelExponent": {
+          "waarde": 1.07,
+          "eenheid": "exponent in T2 = T1 x (D2 / D1) ^ k",
+          "band": [
+            1.06,
+            1.08
+          ],
+          "constante": "RIEGEL_EXPONENT"
+        },
+        "runRaceMinKm": {
+          "waarde": 5,
+          "eenheid": "km",
+          "band": [
+            3,
+            10
+          ],
+          "constante": "RUN_RACE_MIN_KM"
+        },
+        "runRaceMaxKm": {
+          "waarde": 21.1,
+          "eenheid": "km",
+          "band": [
+            10,
+            21.1
+          ],
+          "constante": "RUN_RACE_MAX_KM"
+        },
+        "runRaceMaxAgeDays": {
+          "waarde": 84,
+          "eenheid": "dagen",
+          "band": [
+            42,
+            120
+          ],
+          "constante": "RUN_RACE_MAX_AGE_DAYS"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "matig",
+      "sterkte": "standaard",
+      "bronnen": [
+        "vickers2016"
+      ],
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Vickers en Vertosick (2016) toetsten Riegel met exponent 1,07 bij 2303 recreatieve lopers: goed geijkt op 10 km en halve marathon, op de marathon bij de helft minstens tien minuten te snel. Riegel zelf gaf in 1981 1,08 voor lopen; 1,06 is de bekende afgeronde versie. Rekenwijze: D60 = D x (60 / T) ^ (1 / 1,07) met T in minuten, drempeltempo = 3600 / D60 seconden per km. Voorbeeld: 5 km in 25 minuten geeft 5:18 per km. Dat drempeltempo het tempo is dat je ongeveer een uur volhoudt is een modelafspraak (canontekst \"Hardlopen: het intensiteitsanker\"). De twaalf weken zijn een keuze. Verhuist mogelijk naar domein ZON bij CAN06.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-09",
+      "status": "actief",
+      "regel": "Een week heeft hoogstens 1 kwaliteitsloop, minstens 2 dagen van de lange loop; de andere lopen zijn rustig.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runQualityLongGapDays": {
+          "waarde": 2,
+          "eenheid": "dagen tussen kwaliteitsloop en lange loop",
+          "band": [
+            1,
+            3
+          ],
+          "constante": "RUN_QUALITY_LONG_GAP_DAYS"
+        },
+        "runQualityMaxPerWeek": {
+          "waarde": 1,
+          "eenheid": "kwaliteitslopen per week",
+          "band": [
+            1,
+            2
+          ]
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "stanley2013",
+        "haugen2022"
+      ],
+      "engine": [
+        "planner.solveWeek",
+        "planner.RUN_QUALITY_LONG_GAP_DAYS"
+      ],
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Geen studie vergelijkt volgordes binnen een loopweek. De twee dagen volgen dezelfde 48 uur als PER-23 en sluiten aan bij het herstel van het autonome zenuwstelsel, dat na zware training tot ongeveer 48 uur duurt (Stanley et al. 2013). Wereldtoppers lopen twee tot drie keer hard per week op elf tot veertien sessies (Haugen et al. 2022); bij twee tot vier loopdagen naast fietsen of kracht is één keer daarmee in verhouding.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-10",
+      "status": "actief",
+      "regel": "Efficiëntie (snelheid of vermogen per hartslag) en aerobe ontkoppeling zijn een trend om te bekijken, geen poort in het plan: onder 5 procent ontkoppeling heet goed, bij lopen vanaf 30 minuten; de efficiëntietrend neemt weglopen vanaf 20 minuten in de lage zone.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runDecouplingGood": {
+          "waarde": 0.05,
+          "eenheid": "fractie efficiëntieverlies tweede tegenover eerste helft",
+          "band": [
+            0.03,
+            0.1
+          ],
+          "constante": "RUN_DECOUPLING_GOOD"
+        },
+        "runDecouplingMinS": {
+          "waarde": 1800,
+          "eenheid": "seconden",
+          "band": [
+            1200,
+            3600
+          ],
+          "constante": "RUN_DECOUPLING_MIN_S"
+        },
+        "runEfTrend": {
+          "waarde": {
+            "windowDays": 180,
+            "minMovingS": 1200,
+            "maxClimbMPerKm": 15,
+            "maxLthrFrac": 0.9,
+            "maxHrMaxFrac": 0.83,
+            "rollingDays": 28,
+            "trendDays": 56,
+            "trendMinN": 5,
+            "minN": 3
+          },
+          "eenheid": "selectie en vensters van de efficiëntietrend",
+          "constante": "RUN_EF_TREND"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "friel2008",
+        "smyth2022"
+      ],
+      "engine": [
+        "engine.computeRunningDecoupling",
+        "engine.computeRunningEfficiencyTrend",
+        "engine.computeAerobicEfficiencyTrend"
+      ],
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "De grens van 5 procent komt uit de coachingpraktijk (Friel 2008), zonder studie erachter; Friel gebruikt hem bij lopen van een tot twee uur, dus een uitslag over een half uur zegt minder. Wel onderzocht is dat ontkoppeling samenhangt met prestatie: bij 82.303 marathonlopers liepen degenen met weinig ontkoppeling dichter bij hun critical speed (Smyth et al. 2022). Dat \"consistent onder vijf procent\" het einde van de basisfase aangeeft, stond in de oude canontekst zonder bron en is vervallen; de fase volgt uit PER-01. Hitte verhoogt de ontkoppeling en wordt niet gecorrigeerd.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-11",
+      "status": "actief",
+      "regel": "Een beginnende loper is iemand die in de laatste 12 maanden minder dan 10 km heeft gelopen, ongeacht zijn fitheid op de fiets. Wie meer liep maar 30 dagen of langer niet, is een herstarter (LOP-16).",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runNoviceMaxKm": {
+          "waarde": 10,
+          "eenheid": "km in de laatste 12 maanden",
+          "band": [
+            5,
+            50
+          ],
+          "constante": "RUN_NOVICE_MAX_KM"
+        },
+        "runNoviceWindowDays": {
+          "waarde": 365,
+          "eenheid": "dagen terug",
+          "band": [
+            180,
+            365
+          ],
+          "constante": "RUN_NOVICE_WINDOW_DAYS"
+        }
+      },
+      "type": "definitie",
+      "sterkte": "standaard",
+      "bronnen": [
+        "nielsen2014",
+        "buist2007"
+      ],
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Dit is de definitie uit het Deense beginnerscohort (DANO-RUN: minder dan 10 km in het afgelopen jaar; gelezen in https://pmc.ncbi.nlm.nih.gov/articles/PMC4060311); Buist et al. (2007) hanteren \"twaalf maanden niet regelmatig gelopen\". Het bewijs over beginners gaat dus over deze groep. Een grens van een maand, zoals in het concept, zou een marathonloper na vijf weken rust weer laten wandelen. Niet te verwarren met het niveau novice uit PER-12, dat op CTL rust: een sterke fietser kan een beginnende loper zijn.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-12",
+      "status": "actief",
+      "regel": "Een beginnende loper volgt een schema van 10 stappen, van 8 keer 1 minuut lopen met wandelen ertussen naar 30 minuten aaneengesloten: 3 keer per week dezelfde training, minstens 1 rustdag ertussen, 5 minuten wandelen vooraf en na afloop, alles op praattempo. Hoogstens 1 stap per week, en pas door na 2 afgeronde trainingen van een stap; anders herhaal je hem.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runWalkProgram": {
+          "waarde": [
+            {
+              "herhalingen": 8,
+              "lopen_min": 1,
+              "wandelen_min": 1.5
+            },
+            {
+              "herhalingen": 6,
+              "lopen_min": 1.5,
+              "wandelen_min": 2
+            },
+            {
+              "herhalingen": 5,
+              "lopen_min": 2,
+              "wandelen_min": 1.5
+            },
+            {
+              "herhalingen": 4,
+              "lopen_min": 3,
+              "wandelen_min": 1.5
+            },
+            {
+              "herhalingen": 3,
+              "lopen_min": 5,
+              "wandelen_min": 2.5
+            },
+            {
+              "herhalingen": 2,
+              "lopen_min": 8,
+              "wandelen_min": 3
+            },
+            {
+              "herhalingen": 2,
+              "lopen_min": 10,
+              "wandelen_min": 3
+            },
+            {
+              "herhalingen": 1,
+              "lopen_min": 20,
+              "wandelen_min": 0
+            },
+            {
+              "herhalingen": 1,
+              "lopen_min": 25,
+              "wandelen_min": 0
+            },
+            {
+              "herhalingen": 1,
+              "lopen_min": 30,
+              "wandelen_min": 0
+            }
+          ],
+          "eenheid": "per stap: herhalingen, minuten lopen, minuten wandelen tussen de herhalingen",
+          "constante": "RUN_WALK_PROGRAM"
+        },
+        "runWalkDays": {
+          "waarde": 3,
+          "eenheid": "trainingen per week",
+          "band": [
+            1,
+            3
+          ],
+          "constante": "RUN_WALK_DAYS"
+        },
+        "runWalkRestDays": {
+          "waarde": 1,
+          "eenheid": "rustdagen tussen twee trainingen",
+          "band": [
+            1,
+            2
+          ],
+          "constante": "RUN_WALK_REST_DAYS"
+        },
+        "runWalkWarmupMin": {
+          "waarde": 5,
+          "eenheid": "minuten wandelen voor en na",
+          "band": [
+            5,
+            15
+          ],
+          "constante": "RUN_WALK_WARMUP_MIN"
+        },
+        "runWalkAdvanceSessions": {
+          "waarde": 2,
+          "eenheid": "afgeronde trainingen voor de volgende stap",
+          "band": [
+            2,
+            3
+          ],
+          "constante": "RUN_WALK_ADVANCE_SESSIONS"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Lukt een training niet of voel je pijn, herhaal dan deze week. Dat is normaal en kost je niets."
+      },
+      "bronnen": [
+        "buist2008",
+        "buist2007",
+        "nhs_c25k",
+        "relph2023",
+        "kluitenberg2016"
+      ],
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "voorrang": [
+        {
+          "boven": "LOP-02",
+          "reden": "Het schema stijgt in procenten sneller, maar in minuten binnen wat Buist et al. onderzochten."
+        },
+        {
+          "boven": "LOP-04",
+          "reden": "De langste loop verdubbelt in het schema; de sprongregel komt van ervaren lopers."
+        },
+        {
+          "boven": "PER-04",
+          "reden": "Het schema heeft geen herstelweken; herhalen vervangt ze."
+        }
+      ],
+      "toelichting": "Het schema volgt Couch to 5K van de NHS, met één wijziging: daar springt week 5 binnen drie trainingen van 5 naar 8 naar 20 minuten aaneengesloten. Bij Relph et al. (2023) rondde 27 procent van 110 deelnemers het programma af, en afhakers noemden juist die week te snel; de auteurs adviseren een geleidelijker en langer schema. Daarom een extra stap en binnen een week steeds dezelfde training. De loopminuten gaan van 24 naar 90 per week in 10 weken. Dat ligt tussen de twee schema's van Buist et al. (30 naar 95 minuten in 7 weken en 30 naar 90 in 12 weken), die evenveel blessures gaven, ongeveer 1 op 5. Dit schema zelf is niet getest. De eerste week is ongeveer 3 km lopen; meer dan dat gaf in het Deense cohort bij een BMI boven 30 meer blessures. Bij 1 of 2 dagen per week duurt het langer: met 1 dag 2 weken per stap. Binnen het schema geen herstelweken.",
+      "herbeoordeling": "Een vergelijkende studie van startschema's, of eigen gegevens over welke stap mensen herhalen.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-13",
+      "status": "actief",
+      "regel": "Lopen met wandelpauzes krijgt alleen een beginnende loper, en nooit in dezelfde week als een loop van 20 minuten of langer aaneen.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runContinuousMin": {
+          "waarde": 20,
+          "eenheid": "minuten aaneengesloten lopen",
+          "band": [
+            15,
+            30
+          ],
+          "constante": "RUN_CONTINUOUS_MIN"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Besluit van Pieter, 24 december 2026. Wie al 20 minuten kan lopen heeft de wandelpauzes niet nodig; korter en rustig lopen is dan de lichte training. LOP-12 voldoet eraan: tot en met stap 7 is het langste stuk 10 minuten, vanaf stap 8 is er geen wandelpauze meer. Het originele Couch to 5K voldoet er in week 5 en 6 niet aan. Geen bewijsclaim: wandelpauzes zijn ook voor gevorderden niet schadelijk.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-14",
+      "status": "actief",
+      "regel": "Drie loopdagen per week is het advies voor wie zijn loopconditie wil verbeteren, en minstens drie voor een halve of hele marathon. Eén of twee dagen mag altijd.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runDaysAdvised": {
+          "waarde": 3,
+          "eenheid": "loopdagen per week",
+          "band": [
+            2,
+            4
+          ],
+          "constante": "RUN_DAYS_ADVISED"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Studies op VO2max bij ongetrainde en recreatief actieve volwassenen; voor wie ook fietst telt die training deels mee voor de conditie."
+      },
+      "sterkte": "advies",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Met één loop per week ga je langzaam vooruit. Twee of drie rustige lopen werken beter, maar één mag."
+      },
+      "bronnen": [
+        "wenger1986",
+        "lenk2025",
+        "fokkema2020",
+        "fredette2022"
+      ],
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Wenger en Bell (1986): bij een lage conditie helpt twee keer per week al, boven een VO2max van 50 is minstens drie keer nodig. Lenk et al. (2025), 26 deelnemers, zes weken intervallen: één keer per week gaf vrijwel geen verandering, twee en drie keer wel, maar het verschil tussen de groepen was niet aantoonbaar. Voor blessures is het bewijs tegenstrijdig (Fredette et al. 2022). De drie dagen voor een (halve) marathon zijn een afleiding: onder 40 km per week was de marathontijd trager (Fokkema et al. 2020), en dat past niet in twee lopen. Dat één keer mag is een besluit van Pieter, 24 december 2026: adviseren, niet blokkeren.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-15",
+      "status": "actief",
+      "regel": "Een extra loopdag is rustig en half zo lang als de gewone loop, minstens 10 minuten; wat iemand al loopt blijft dan gelijk en het weektotaal blijft 2 weken staan. Tot 60 loopminuten per week mogen alle gewenste dagen er tegelijk bij, daarboven één dag per keer.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runExtraDayFraction": {
+          "waarde": 0.5,
+          "eenheid": "fractie van de gewone loopduur",
+          "band": [
+            0.3,
+            1
+          ],
+          "constante": "RUN_EXTRA_DAY_FRACTION"
+        },
+        "runExtraDayMinMinutes": {
+          "waarde": 10,
+          "eenheid": "minuten",
+          "band": [
+            10,
+            20
+          ],
+          "constante": "RUN_EXTRA_DAY_MIN_MINUTES"
+        },
+        "runExtraDayHoldWeeks": {
+          "waarde": 2,
+          "eenheid": "weken op hetzelfde weektotaal",
+          "band": [
+            1,
+            4
+          ],
+          "constante": "RUN_EXTRA_DAY_HOLD_WEEKS"
+        },
+        "runLowVolumeMinutes": {
+          "waarde": 60,
+          "eenheid": "loopminuten per week",
+          "band": [
+            30,
+            90
+          ],
+          "constante": "RUN_LOW_VOLUME_MINUTES"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "buist2008",
+        "haugen2022"
+      ],
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "voorrang": [
+        {
+          "boven": "LOP-02",
+          "reden": "De procentgrens zou een extra loopdag bij weinig minuten onmogelijk maken."
+        }
+      ],
+      "toelichting": "Geen studie onderzocht deze dosering. Eerst de frequentie en dan pas de duur verhogen is ook de volgorde bij toplopers (Haugen et al. 2022). In procenten is een extra dag veel meer dan 10 procent, maar de langste loop groeit niet, en onder 60 minuten blijft het totaal binnen wat volledige beginners in Buist et al. (2008) in de eerste weken deden. Voorbeeld: 1 keer 20 minuten met drie loopdagen wordt 20 + 10 + 10, twee weken lang.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-16",
+      "status": "actief",
+      "regel": "Na 30 dagen of langer zonder lopen begint een herstarter op de helft van zijn gewone loopduur, hoogstens 30 minuten, alles rustig en zonder wandelschema; na 2 gelijke weken gelden de gewone groeiregels.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runRestartGapDays": {
+          "waarde": 30,
+          "eenheid": "dagen zonder loop",
+          "band": [
+            21,
+            60
+          ],
+          "constante": "RUN_RESTART_GAP_DAYS"
+        },
+        "runRestartFraction": {
+          "waarde": 0.5,
+          "eenheid": "fractie van de gewone loopduur van voor de pauze",
+          "band": [
+            0.3,
+            0.8
+          ],
+          "constante": "RUN_RESTART_FRACTION"
+        },
+        "runRestartMaxMinutes": {
+          "waarde": 30,
+          "eenheid": "minuten",
+          "band": [
+            20,
+            45
+          ],
+          "constante": "RUN_RESTART_MAX_MINUTES"
+        },
+        "runRestartHoldWeeks": {
+          "waarde": 2,
+          "eenheid": "weken gelijk houden",
+          "band": [
+            1,
+            4
+          ],
+          "constante": "RUN_RESTART_HOLD_WEEKS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "waarschuwing",
+        "tekst": "Je hebt een maand of langer niet gelopen. Je conditie komt sneller terug dan de belastbaarheid van je pezen, dus we beginnen korter dan je gewend was."
+      },
+      "bronnen": [
+        "frandsen2025"
+      ],
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "De 30 dagen volgen het venster van de sprongregel: na een maand zonder lopen is er geen langste loop meer om tegen te meten en zou er geen grens gelden. De helft, de 30 minuten en de 2 weken zijn eigen inschattingen; er is geen studie gevonden die herstartschema's vergelijkt. Komt de pauze door een blessure of ziekte, dan gaat het advies van een behandelaar voor.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-17",
+      "status": "actief",
+      "regel": "Volume en intensiteit gaan niet in dezelfde week omhoog: komt er een kwaliteitsloop bij of wordt die zwaarder, dan blijven de loopminuten die week gelijk.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runIntensityHoldWeeks": {
+          "waarde": 1,
+          "eenheid": "weken met gelijke loopminuten bij nieuwe intensiteit",
+          "band": [
+            1,
+            2
+          ],
+          "constante": "RUN_INTENSITY_HOLD_WEEKS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "ramskov2018",
+        "kluitenberg2016"
+      ],
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Voorzichtigheid, geen bewijs. Ramskov et al. (2018) vergeleken bij 447 lopers opbouwen via intensiteit met opbouwen via volume: 16 tegen 19 procent blessures, geen aantoonbaar verschil. Beide tegelijk is niet getest. Een niveaustap binnen de workoutbibliotheek (PER-28) bij gelijke loopminuten valt hier dus binnen.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-18",
+      "status": "actief",
+      "regel": "De eerste versnellingen komen na 4 aaneengesloten loopweken, op 1 van minstens 2 loopdagen: 4 keer 30 seconden bij een loop korter dan 30 minuten, anders 6 keer 1 minuut, vlot op gevoel, met steeds 1 minuut rustig doorlopen.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runFirstIntervalAfterWeeks": {
+          "waarde": 4,
+          "eenheid": "weken aaneengesloten lopen",
+          "band": [
+            3,
+            8
+          ],
+          "constante": "RUN_FIRST_INTERVAL_AFTER_WEEKS"
+        },
+        "runFirstIntervalMinDays": {
+          "waarde": 2,
+          "eenheid": "loopdagen per week",
+          "band": [
+            2,
+            3
+          ],
+          "constante": "RUN_FIRST_INTERVAL_MIN_DAYS"
+        },
+        "runFirstInterval": {
+          "waarde": {
+            "kort": {
+              "totMin": 30,
+              "herhalingen": 4,
+              "werkS": 30,
+              "herstelS": 60
+            },
+            "lang": {
+              "herhalingen": 6,
+              "werkS": 60,
+              "herstelS": 60
+            }
+          },
+          "eenheid": "format naar duur van de loop",
+          "constante": "RUN_FIRST_INTERVAL"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "bangsbo2024"
+      ],
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Dat korte snelle stukken ook bij ongetrainden haalbaar zijn volgt uit het 10-20-30-werk: blokken met 10 seconden hard, twee tot drie keer per week, met hoge therapietrouw en zonder gemelde incidenten (review van Bangsbo 2024, die zelf op de kleine basis wijst en over de methode een boek schreef). Deze dosering is een eigen, lichtere keuze. Voor een beginner tellen de 4 weken vanaf stap 8 van LOP-12. LOP-17 geldt: de loopminuten blijven in die week gelijk.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-19",
+      "status": "actief",
+      "regel": "Tempo-, drempel- en VO2max-lopen komen pas in het plan bij een bekend drempeltempo en gemiddeld minstens 3 lopen en 90 loopminuten per week over de laatste 4 weken; dan mag het ook in week 1.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runQualityMinRuns": {
+          "waarde": 3,
+          "eenheid": "lopen per week",
+          "band": [
+            2,
+            4
+          ],
+          "constante": "RUN_QUALITY_MIN_RUNS"
+        },
+        "runQualityMinWeekMinutes": {
+          "waarde": 90,
+          "eenheid": "loopminuten per week",
+          "band": [
+            60,
+            150
+          ],
+          "constante": "RUN_QUALITY_MIN_WEEK_MINUTES"
+        },
+        "runQualityWindowWeeks": {
+          "waarde": 4,
+          "eenheid": "weken terug",
+          "band": [
+            3,
+            8
+          ],
+          "constante": "RUN_QUALITY_WINDOW_WEEKS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "kluitenberg2016"
+      ],
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Bij 90 minuten eindigt het beginnersschema (3 keer 30), en het kleinste drempelformat uit de bibliotheek (4 keer 6 minuten) is dan ongeveer een kwart van de week, wat past bij de pyramidale verdeling van PER-16. Beginners hadden meer blessures na een week met hogere ervaren zwaarte (Kluitenberg et al. 2016). De grens zelf is een eigen keuze. De planner plaatst nu bij een loopdoel meteen drempelblokken, ook zonder loophistorie. Wie eronder zit krijgt de versnellingen van LOP-18.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-20",
+      "status": "actief",
+      "regel": "Laat de atleet de datum aan de app, dan duurt het plan minstens 8 weken voor 5 km, 8 voor 10 km, 12 voor een halve en 16 voor een hele marathon, en zo veel langer als nodig is om de lange loop met LOP-04 en een herstelweek na elke 3 weken naar 5, 8, 15 of 25 km te brengen, plus 2 weken taper. Een beginnende loper doet eerst LOP-12. Een eigen, krappere datum mag, met een melding.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runGoalMinWeeks": {
+          "waarde": {
+            "5k": 8,
+            "10k": 8,
+            "half_marathon": 12,
+            "marathon": 16
+          },
+          "eenheid": "weken tot het doel",
+          "constante": "RUN_GOAL_MIN_WEEKS"
+        },
+        "runGoalLongRunKm": {
+          "waarde": {
+            "5k": 5,
+            "10k": 8,
+            "half_marathon": 15,
+            "marathon": 25
+          },
+          "eenheid": "km van de langste loop voor de taper",
+          "constante": "RUN_GOAL_LONG_RUN_KM"
+        },
+        "runDefaultEasyPace": {
+          "waarde": 450,
+          "eenheid": "seconden per km zolang het rustige tempo onbekend is",
+          "band": [
+            360,
+            540
+          ],
+          "constante": "RUN_DEFAULT_EASY_PACE"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "waarschuwing",
+        "tekst": "Deze datum is krap voor je huidige langste loop. Je kunt meedoen, maar reken op een rustig tempo of kies een latere datum."
+      },
+      "bronnen": [
+        "fokkema2020",
+        "knopp2024",
+        "higdon_plans"
+      ],
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Rekenwijze: opbouwweken n = naar boven afgerond ln(doelafstand / langste loop) / ln(1,1); daarbij een herstelweek na elke 3 opbouwweken die nog wordt gevolgd door opbouw; plus 2 weken taper; nooit minder dan het minimum. De minimumduren volgen gangbare beginnersschema's (Higdon: 8, 8, 12 en 18 weken; de 92 marathonschema's bij Knopp et al. 2024 duurden 12 tot 30 weken). Marathonlopers met een langste loop onder 25 km waren ruim 13 minuten trager (Fokkema et al. 2020); de andere afstanden zijn een keuze die binnen 60 tot 75 procent van de wedstrijdduur blijft, op de 5 km na. Voorbeelden bij 7:30 per km: 1 keer 20 minuten naar 10 km is 17 weken, een beginner naar 5 km 15 en naar 10 km 22 weken, een loper met een langste loop van 60 minuten naar de marathon 17 weken. Dit vervangt vaste toeslagen voor beginners of voor weinig loopdagen.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-21",
+      "status": "actief",
+      "regel": "Na een loopblessure in de laatste 12 maanden bouwt de atleet op aan de onderkant van de band: 5 procent per week en geen nieuwe intensiteit in de eerste 4 weken.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runInjuryWeekGrowth": {
+          "waarde": 1.05,
+          "eenheid": "factor op de loopminuten van de referentieweek",
+          "band": [
+            1,
+            1.1
+          ],
+          "constante": "RUN_INJURY_WEEK_GROWTH"
+        },
+        "runInjuryEasyWeeks": {
+          "waarde": 4,
+          "eenheid": "weken zonder nieuwe intensiteit",
+          "band": [
+            2,
+            8
+          ],
+          "constante": "RUN_INJURY_EASY_WEEKS"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "zeer_laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Recreatieve lopers op korte en lange afstand; niets over de juiste dosering."
+      },
+      "sterkte": "advies",
+      "atleetmelding": {
+        "niveau": "waarschuwing",
+        "tekst": "Je had het afgelopen jaar een loopblessure. Dat is de sterkste voorspeller van een nieuwe, dus bouw langzamer op dan het plan toelaat en stop bij pijn."
+      },
+      "bronnen": [
+        "vanpoppel2021"
+      ],
+      "engine_volgt": "CAN09a",
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "Dat een eerdere blessure de sterkste voorspeller is van een nieuwe staat vast in de review van van Poppel et al. (2021): matige kwaliteit van bewijs bij lange afstand, hoge kwaliteit bij korte afstand voor eerdere klachten die niet door lopen kwamen. Dat langzamer opbouwen dan helpt is niet onderzocht; de 5 procent en de 4 weken zijn eigen waarden, vandaar zekerheid zeer laag en alleen een advies. De engine kent geen blessurehistorie.",
+      "laatste_beoordeling": "2026-12-24"
+    }
+  ]
+}

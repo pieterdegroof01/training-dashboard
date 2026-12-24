@@ -2331,17 +2331,10 @@
       "onderscheid": [
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "rTSS uit snelheid; hellingcorrectie alleen op de detailpagina; terugval via hartslag en TRIMP.",
-          "canon_sectie": "Hardloopbelasting: rTSS, NGP en decoupling",
-          "engine": [
-            "engine.computeRunningLoad"
-          ]
-        }
-      ]
+      "regels": [
+        "LOP-01"
+      ],
+      "leeg": []
     },
     {
       "id": "V-LOP-02",
@@ -2362,17 +2355,16 @@
         "niveau",
         "doeltype"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Hoogstens 10 procent meer loopminuten dan vorige week, voor elk niveau.",
-          "canon_sectie": "Hardloopvolume en blessurepreventie",
-          "engine": [
-            "planner.RUN_WEEK_GROWTH_CAP"
-          ]
-        }
-      ]
+      "regels": [
+        "LOP-02",
+        "LOP-03",
+        "LOP-12",
+        "LOP-15",
+        "LOP-16",
+        "LOP-17",
+        "LOP-21"
+      ],
+      "leeg": []
     },
     {
       "id": "V-LOP-03",
@@ -2392,18 +2384,11 @@
       "onderscheid": [
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Klein boven 10, matig boven 30 en groot boven 100 procent; de planner begrenst op 10 procent.",
-          "canon_sectie": "Hardloopvolume en blessurepreventie",
-          "engine": [
-            "engine.classifyRunSpike",
-            "engine.RUN_LONG_MAX_GROWTH"
-          ]
-        }
-      ]
+      "regels": [
+        "LOP-04",
+        "LOP-12"
+      ],
+      "leeg": []
     },
     {
       "id": "V-LOP-04",
@@ -2423,17 +2408,10 @@
       "onderscheid": [
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "ACWR met 0,80, 1,30 en 1,50 als secundaire bewaking; de bron in de code zelf vond geen verband met blessures.",
-          "canon_sectie": "Hardloopvolume en blessurepreventie",
-          "engine": [
-            "engine.computeRunAcwr"
-          ]
-        }
-      ]
+      "regels": [
+        "LOP-05"
+      ],
+      "leeg": []
     },
     {
       "id": "V-LOP-05",
@@ -2465,17 +2443,11 @@
         "urenbudget",
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "engine",
-          "gedrag": "Eén sessie van 45 minuten per week, een aanname.",
-          "engine": [
-            "planner.SESSION_TABLE",
-            "planner.RUNNING_SESSION_MIN"
-          ]
-        }
-      ]
+      "regels": [
+        "LOP-06",
+        "LOP-14"
+      ],
+      "leeg": []
     },
     {
       "id": "V-LOP-06",
@@ -2495,17 +2467,14 @@
       "onderscheid": [
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Zonder drempeltempo plaatst de planner geen loopsessie.",
-          "canon_sectie": "Hardlopen: het intensiteitsanker",
-          "engine": [
-            "planner.solveWeek"
-          ]
-        }
-      ]
+      "regels": [
+        "LOP-07",
+        "LOP-08",
+        "LOP-11",
+        "LOP-13",
+        "LOP-20"
+      ],
+      "leeg": []
     },
     {
       "id": "V-LOP-07",
@@ -2526,16 +2495,12 @@
         "urenbudget",
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "engine",
-          "gedrag": "Kwaliteitsloop minstens 2 dagen van de lange loop; de rest wordt herstel.",
-          "engine": [
-            "planner.solveWeek"
-          ]
-        }
-      ]
+      "regels": [
+        "LOP-09",
+        "LOP-18",
+        "LOP-19"
+      ],
+      "leeg": []
     },
     {
       "id": "V-LOP-08",
@@ -2556,19 +2521,10 @@
       "onderscheid": [
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "EF en ontkoppeling worden berekend en getoond, maar sturen geen planbeslissing.",
-          "canon_sectie": "Efficiency factor als trend",
-          "engine": [
-            "engine.computeRunningDecoupling",
-            "engine.computeAerobicEfficiencyTrend",
-            "engine.computeRunningEfficiencyTrend"
-          ]
-        }
-      ]
+      "regels": [
+        "LOP-10"
+      ],
+      "leeg": []
     },
     {
       "id": "V-VOE-01",
@@ -3447,7 +3403,7 @@
         "regels": [],
         "leeg": {
           "soort": "geen",
-          "gedrag": "Bij een loop-A-doel komt het niveau uit de loop-CTL, dus een sterke fietser die begint met lopen krijgt daar het beginnersniveau; zonder loopdoel komt het niveau uit de fiets-CTL en remt alleen de groeigrens van 10 procent het loopvolume."
+          "gedrag": "Bij een loop-A-doel komt het niveau uit de loop-CTL, dus een sterke fietser die begint met lopen krijgt daar het beginnersniveau; zonder loopdoel komt het niveau uit de fiets-CTL en remt alleen de groeigrens van 10 procent het loopvolume. LOP-11 en LOP-12 maken van een fietser zonder loophistorie een beginnende loper; de planner volgt die nog niet (CAN09a)."
         }
       },
       {
@@ -3566,7 +3522,7 @@
         "regels": [],
         "leeg": {
           "soort": "geen",
-          "gedrag": "Geen aanpassing. Het coachgeheugen kent de categorie blessure, maar de engine leest die niet."
+          "gedrag": "Geen aanpassing. Het coachgeheugen kent de categorie blessure, maar de engine leest die niet. LOP-21 geeft een advies met een waarschuwing."
         }
       },
       {
@@ -3942,7 +3898,7 @@
         "regels": [],
         "leeg": {
           "soort": "engine",
-          "gedrag": "Fiets: sessies zonder wattdoel. Lopen: geen sessies. Belasting rekent met FTP 280 watt.",
+          "gedrag": "Fiets: sessies zonder wattdoel. Lopen: geen sessies. Belasting rekent met FTP 280 watt. LOP-07 en LOP-08 leggen lopen zonder drempeltempo vast; de planner volgt die nog niet (CAN09a).",
           "engine": [
             "planner.zoneWatts",
             "planner.solveWeek"
@@ -4049,7 +4005,7 @@
         "regels": [],
         "leeg": {
           "soort": "engine",
-          "gedrag": "Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht en lopen hervatten op de oude zwaarte en de groeigrens van 10 procent.",
+          "gedrag": "Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht en lopen hervatten op de oude zwaarte en de groeigrens van 10 procent. Voor lopen legt LOP-16 de herstart vast; de planner volgt die nog niet (CAN09a).",
           "engine": [
             "engine.computeMacrocycle"
           ]

@@ -50,6 +50,7 @@ const PRIMARY_KINDS = new Set(['rct', 'observationeel']);
 const ID_RE = /^([A-Z]{2,6})-(\d{2,3})$/;
 const CONST_RE = /^[A-Z][A-Z0-9_]*$/;
 const DOI_RE = /^10\.\d{4,9}\/\S+$/;
+const PROGRESS_ITEM_RE = /^[A-Z]+\d+[a-z]?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Verwijzing naar een regel in code: `canon:TAP-02`. Een expliciete markering,
 // omdat PROGRESS-ID's als HC-1 en T2-2 anders als regel-ID zouden tellen.
@@ -308,13 +309,19 @@ function validateRegister(reg, options = {}) {
     if (r.sterkte === 'hard' || r.sterkte === 'standaard') {
       const engine = Array.isArray(r.engine) ? r.engine : [];
       const tests = Array.isArray(r.tests) ? r.tests : [];
-      if (engine.length === 0) err(r, `sterkte ${r.sterkte} vereist een engine-verwijzing`);
+      if (engine.length === 0 && r.engine_volgt === undefined) err(r, `sterkte ${r.sterkte} vereist een engine-verwijzing`);
       if (tests.length === 0) err(r, `sterkte ${r.sterkte} vereist een test`);
       for (const t of tests) {
         const p = path.join(root, t);
         if (!fs.existsSync(p)) err(r, `test ${t} bestaat niet`);
         else if (!fs.readFileSync(p, 'utf8').includes(r.id)) err(r, `test ${t} noemt ${r.id} niet`);
       }
+    }
+    // De regel staat vast maar de engine voert hem nog niet (helemaal) uit: het
+    // PROGRESS-item dat dat oplost. Een harde regel moet afgedwongen zijn.
+    if (r.engine_volgt !== undefined) {
+      if (typeof r.engine_volgt !== 'string' || !PROGRESS_ITEM_RE.test(r.engine_volgt)) err(r, 'engine_volgt moet een PROGRESS-item zijn, bijvoorbeeld CAN09a');
+      if (r.sterkte === 'hard') err(r, 'sterkte hard kan niet met engine_volgt: de engine moet een harde regel afdwingen');
     }
     for (const e of (Array.isArray(r.engine) ? r.engine : [])) {
       if (!referenceExists(e, root, refCache)) err(r, `engine-verwijzing ${e} bestaat niet`);
@@ -570,6 +577,7 @@ function generateModule(reg) {
       parameters: sortedObject(params),
       ...(r.toepassing ? { toepassing: r.toepassing } : {}),
       ...(r.modifier ? { modifier: r.modifier } : {}),
+      ...(r.engine_volgt ? { engine_volgt: r.engine_volgt } : {}),
       ...(r.atleetmelding ? { atleetmelding: r.atleetmelding } : {}),
     });
   }

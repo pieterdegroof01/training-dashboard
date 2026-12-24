@@ -1570,7 +1570,10 @@ function resolveGoalPriority(goalSet, weekStartISO, nowMs) {
   return { dominant, sessionBudget };
 }
 
-const RUNNING_SESSION_MIN = 45; // aanname: onderhoudsduur per hardloopsessie; sectie 5 geeft geen minuten
+// Loopregels uit het regelregister (docs/canon/regels/LOP.json): duur per
+// loopsessie (canon:LOP-06), weekgroei (canon:LOP-02) en afstand tussen
+// kwaliteitsloop en lange loop (canon:LOP-09). Niet hier wijzigen.
+const { RUNNING_SESSION_MIN, RUN_WEEK_GROWTH_CAP, RUN_QUALITY_LONG_GAP_DAYS } = require('./canonConstants.generated');
 
 // Puur. Neemt de weekrijen van de engine (trainingPlan.macrocycle) over en
 // voegt alleen toe wat de planner zelf beslist: de sessieverdeling over
@@ -1634,8 +1637,6 @@ const EVENT_DAY_TSS_RESERVE = EVENT_DAY_TSS_FALLBACK;
 // (intensiteit behouden in de taper). Korter slot: geen opener, wel melding.
 const OPENER_MIN_SLOT = { cycling: 30, running: 25 };
 
-// Maximaal tien procent weekstijging loopvolume.
-const RUN_WEEK_GROWTH_CAP = 1.10;
 // Kortste rit die nog in een slot past waar al een loop in staat (keuze).
 const MIN_SHARED_RIDE_MIN = 30;
 
@@ -2470,9 +2471,9 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     let qualityCand = null;
     if (runHit) {
       qualityCand = restCands.find(c => !recoveryRunOnly(c.slot_date)
-        && (longRunDate == null || Math.abs(daysBetween(c.slot_date, longRunDate)) >= 2)
+        && (longRunDate == null || Math.abs(daysBetween(c.slot_date, longRunDate)) >= RUN_QUALITY_LONG_GAP_DAYS)
         && !fixedHardRides.some(r => Math.abs(daysBetween(r.date, c.slot_date)) < hitGapDays)) || null;
-      if (!qualityCand) diagnostics.constraints.push({ kind: 'run_quality_no_slot', date: null, detail: `Geen loopslot voor ${runHit} op 2+ dagen van de lange loop` });
+      if (!qualityCand) diagnostics.constraints.push({ kind: 'run_quality_no_slot', date: null, detail: `Geen loopslot voor ${runHit} op ${RUN_QUALITY_LONG_GAP_DAYS}+ dagen van de lange loop` });
     }
     for (const cand of restCands) {
       if (remaining <= 0) break;

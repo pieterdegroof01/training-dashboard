@@ -634,6 +634,207 @@
       "bron": "J Appl Physiol 18:367-370",
       "doi": "10.1152/jappl.1963.18.2.367",
       "doi_gecontroleerd": false
+    },
+    "wallace2014": {
+      "soort": "observationeel",
+      "auteurs": "Wallace LK, Slattery KM, Coutts AJ",
+      "jaar": 2014,
+      "titel": "A comparison of methods for quantifying training load: relationships between modelled and actual training responses",
+      "bron": "Eur J Appl Physiol 114(1):11-20",
+      "doi": "10.1007/s00421-013-2745-1"
+    },
+    "minetti2002": {
+      "soort": "observationeel",
+      "auteurs": "Minetti AE, Moia C, Roi GS, Susta D, Ferretti G",
+      "jaar": 2002,
+      "titel": "Energy cost of walking and running at extreme uphill and downhill slopes",
+      "bron": "J Appl Physiol 93:1039-1046",
+      "doi": "10.1152/japplphysiol.01177.2001"
+    },
+    "buist2008": {
+      "soort": "rct",
+      "auteurs": "Buist I et al.",
+      "jaar": 2008,
+      "titel": "No effect of a graded training program on the number of running-related injuries in novice runners: a randomized controlled trial",
+      "bron": "Am J Sports Med 36(1):33-39",
+      "doi": "10.1177/0363546507307505"
+    },
+    "buist2007": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "Buist I et al.",
+      "jaar": 2007,
+      "titel": "The GRONORUN study: is a graded training program for novice runners effective in preventing running related injuries? Design of a randomized controlled trial",
+      "bron": "BMC Musculoskelet Disord 8:24 (studieprotocol met beide weekschema's)",
+      "doi": "10.1186/1471-2474-8-24"
+    },
+    "nielsen2014": {
+      "soort": "observationeel",
+      "auteurs": "Nielsen RO et al.",
+      "jaar": 2014,
+      "titel": "Excessive progression in weekly running distance and risk of running-related injuries: an association which varies according to type of injury",
+      "bron": "J Orthop Sports Phys Ther 44(10):739-747",
+      "doi": "10.2519/jospt.2014.5164"
+    },
+    "damsted2018": {
+      "soort": "systematische_review",
+      "auteurs": "Damsted C, Glad S, Nielsen RO, Sørensen H, Malisoux L",
+      "jaar": 2018,
+      "titel": "Is there evidence for an association between changes in training load and running-related injuries? A systematic review",
+      "bron": "Int J Sports Phys Ther 13(6):931-942",
+      "doi": "10.26603/ijspt20180931",
+      "doi_gecontroleerd": false
+    },
+    "fredette2022": {
+      "soort": "systematische_review",
+      "auteurs": "Fredette A et al.",
+      "jaar": 2022,
+      "titel": "The association between running injuries and training parameters: a systematic review",
+      "bron": "J Athl Train 57(7):650-671",
+      "doi": "10.4085/1062-6050-0195.21"
+    },
+    "impellizzeri2020": {
+      "soort": "narratieve_review",
+      "auteurs": "Impellizzeri FM et al.",
+      "jaar": 2020,
+      "titel": "Acute:chronic workload ratio: conceptual issues and fundamental pitfalls",
+      "bron": "Int J Sports Physiol Perform",
+      "doi": "10.1123/ijspp.2019-0864"
+    },
+    "ramskov2018": {
+      "soort": "rct",
+      "auteurs": "Ramskov D et al.",
+      "jaar": 2018,
+      "titel": "Run Clever: no difference in risk of injury when comparing progression in running volume and running intensity in recreational runners: a randomised trial",
+      "bron": "BMJ Open Sport Exerc Med 4(1):e000333",
+      "doi": "10.1136/bmjsem-2017-000333"
+    },
+    "kluitenberg2016": {
+      "soort": "observationeel",
+      "auteurs": "Kluitenberg B et al.",
+      "jaar": 2016,
+      "titel": "The NLstart2run study: training-related factors associated with running-related injuries in novice runners",
+      "bron": "J Sci Med Sport 19(8):642-646",
+      "doi": "10.1016/j.jsams.2015.09.006"
+    },
+    "relph2023": {
+      "soort": "observationeel",
+      "auteurs": "Relph N, Taylor SL, Christian DL, Dey P, Owen MB",
+      "jaar": 2023,
+      "titel": "\"Couch-to-5k or Couch to Ouch to Couch!?\" Who takes part in beginner runner programmes in the UK and is non-completion linked to musculoskeletal injury?",
+      "bron": "Int J Environ Res Public Health 20(17):6682",
+      "doi": "10.3390/ijerph20176682"
+    },
+    "nhs_c25k": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "NHS",
+      "jaar": 2026,
+      "titel": "Couch to 5K running plan",
+      "bron": "nhs.uk, gelezen in december 2026",
+      "url": "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan"
+    },
+    "porcari2018": {
+      "soort": "rct",
+      "auteurs": "Porcari JP et al.",
+      "jaar": 2018,
+      "titel": "Comparison of the talk test and percent heart rate reserve for exercise prescription",
+      "bron": "Kinesiology 50(1)",
+      "doi": "10.26582/k.50.1.8"
+    },
+    "foster2020": {
+      "soort": "narratieve_review",
+      "auteurs": "Foster C et al.",
+      "jaar": 2020,
+      "titel": "Generalized approach to translating exercise tests and prescribing exercise",
+      "bron": "J Funct Morphol Kinesiol 5(3):63",
+      "doi": "10.3390/jfmk5030063"
+    },
+    "vickers2016": {
+      "soort": "observationeel",
+      "auteurs": "Vickers AJ, Vertosick EA",
+      "jaar": 2016,
+      "titel": "An empirical study of race times in recreational endurance runners",
+      "bron": "BMC Sports Sci Med Rehabil 8:26",
+      "doi": "10.1186/s13102-016-0052-y"
+    },
+    "fokkema2020": {
+      "soort": "observationeel",
+      "auteurs": "Fokkema T et al.",
+      "jaar": 2020,
+      "titel": "Training for a (half-)marathon: training volume and longest endurance run related to performance and running injuries",
+      "bron": "Scand J Med Sci Sports",
+      "doi": "10.1111/sms.13725"
+    },
+    "knopp2024": {
+      "soort": "observationeel",
+      "auteurs": "Knopp M et al.",
+      "jaar": 2024,
+      "titel": "Quantitative analysis of 92 12-week sub-elite marathon training plans",
+      "bron": "Sports Med Open",
+      "doi": "10.1186/s40798-024-00717-5"
+    },
+    "haugen2022": {
+      "soort": "narratieve_review",
+      "auteurs": "Haugen T, Sandbakk Ø, Seiler S, Tønnessen E",
+      "jaar": 2022,
+      "titel": "The training characteristics of world-class distance runners: an integration of scientific literature and results-proven practice",
+      "bron": "Sports Med Open 8:46",
+      "doi": "10.1186/s40798-022-00438-7"
+    },
+    "bangsbo2024": {
+      "soort": "narratieve_review",
+      "auteurs": "Bangsbo J",
+      "jaar": 2024,
+      "titel": "10-20-30 exercise training improves fitness and health",
+      "bron": "Eur J Sport Sci 24(8):1162-1175",
+      "doi": "10.1002/ejsc.12163"
+    },
+    "wenger1986": {
+      "soort": "narratieve_review",
+      "auteurs": "Wenger HA, Bell GJ",
+      "jaar": 1986,
+      "titel": "The interactions of intensity, frequency and duration of exercise training in altering cardiorespiratory fitness",
+      "bron": "Sports Med 3(5):346-356",
+      "doi": "10.2165/00007256-198603050-00004"
+    },
+    "hickson1981": {
+      "soort": "observationeel",
+      "auteurs": "Hickson RC, Rosenkoetter MA",
+      "jaar": 1981,
+      "titel": "Reduced training frequencies and maintenance of increased aerobic power",
+      "bron": "Med Sci Sports Exerc 13(1)",
+      "doi": "10.1249/00005768-198101000-00011"
+    },
+    "vanpoppel2021": {
+      "soort": "systematische_review",
+      "auteurs": "van Poppel D et al.",
+      "jaar": 2021,
+      "titel": "Risk factors for overuse injuries in short- and long-distance running: a systematic review",
+      "bron": "J Sport Health Sci",
+      "doi": "10.1016/j.jshs.2020.06.006"
+    },
+    "smyth2022": {
+      "soort": "observationeel",
+      "auteurs": "Smyth B et al.",
+      "jaar": 2022,
+      "titel": "Decoupling of internal and external workload during a marathon: an analysis of durability in 82,303 recreational runners",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-022-01680-5"
+    },
+    "friel2008": {
+      "soort": "coachingpraktijk",
+      "auteurs": "Friel J",
+      "jaar": 2008,
+      "titel": "Aerobic endurance and decoupling",
+      "bron": "TrainingPeaks blog",
+      "url": "https://trainingpeaks.com/blog/aerobic-endurance-and-decoupling"
+    },
+    "higdon_plans": {
+      "soort": "coachingpraktijk",
+      "auteurs": "Higdon H",
+      "jaar": 2026,
+      "titel": "Novice-schema's 5 km (8 weken), 10 km (8 weken), halve marathon (12 weken) en marathon (18 weken)",
+      "bron": "TrainingPeaks, gelezen in december 2026",
+      "url": "https://www.trainingpeaks.com/training-plans/running/marathon/tp-139218/hal-higdon-marathon-novice-1"
     }
   }
 }

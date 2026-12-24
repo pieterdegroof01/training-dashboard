@@ -17,7 +17,7 @@ secties zijn statusinventaris.
    omdat het op voldoende session_outcomes wacht.
 
 Eerstvolgende in de afleiding, met één ontgrendeling en zonder klok: CAN03,
-daarna R10.
+daarna CAN10 en R10.
 
 ## Legenda
 
@@ -359,7 +359,9 @@ Regels voor wie dit bestand bijwerkt:
 - [ ] CAN06 Domein ZON zones en drempels: FTP, LTHR, drempeltempo (Canon-herbouw) (na: CAN05)
 - [ ] CAN07 Domein INT concurrent training en interferentie (Canon-herbouw) (na: CAN06)
 - [ ] CAN08 Domein KRA krachttraining, inclusief het e1RM-punt Epley boven 10 herhalingen (Canon-herbouw) (na: CAN07)
-- [ ] CAN09 Domein LOP hardlopen: loopbelasting, opbouw, lange loop (Canon-herbouw) (na: CAN08)
+- [x] CAN09 Domein LOP hardlopen: 21 regels (LOP-01 tot en met LOP-21) over belasting, opbouw, lange loop, beginnen, herstarten en weken tot een doel, constanten gegenereerd, canontekst herschreven met nieuwe sectie "Beginnen met hardlopen" (Canon-herbouw) (na: CAN02) (2026-12-24)
+- [ ] CAN09a Engine en planner volgen de loopregels met engine_volgt in LOP.json (LOP-03, 05, 07, 08, 11 tot en met 21); is PM3 uit het voorstel eerste-plan-maken (Canon-herbouw) (na: CAN09)
+- [ ] CAN09b DOI van damsted2018 bevestigen op een uitgeverspagina (doi_gecontroleerd false in bibliografie.json) (Canon-herbouw) (na: CAN09)
 - [ ] CAN10 Domein VOE voeding (Canon-herbouw) (na: CAN09)
 - [ ] CAN11 Domein HER herstel en readiness (Canon-herbouw) (na: CAN10)
 - [ ] CAN12 Cijfercontrole: getallen in de Trainingstheorie getoetst tegen het register; productgedrag uit de uitleglaag naar productdocumentatie (Canon-herbouw) (na: CAN11)
@@ -379,6 +381,9 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-24 | CAN09 | Naar voren gehaald op verzoek van Pieter ("Canon moet nog een keer goed uitgevoerd worden in een losse thread. Dit moet gewoon altijd het canon volgen"), nodig voor het eerste trainingsplan; de keten na CAN08 was volgorde, geen inhoudelijke afhankelijkheid | annotatie na: CAN02; CAN10 komt daarmee vrij. 21 regels, geen enkele hard. Afwijkingen van de conceptregels C1-C12: beginner is minder dan 10 km in 12 maanden (was een maand niet gelopen, dat liet een marathonloper na een pauze wandelen); eigen schema van 10 stappen omdat Couch to 5K in week 5 en 6 wandelen en 20 minuten aaneen mengt en daar mensen verliest (Relph 2023); Riegel 1,07 (de getoetste waarde) in plaats van 1,06; sprongregel zekerheid laag (één observationele studie); weken tot een doel volgen uit de langste loop in plaats van vaste toeslagen
+- 2026-12-24 | CAN09 | Verschillen tussen register en code, niet stil aangepast maar gemarkeerd met het nieuwe veld engine_volgt: (1) solveWeek zet alle lopen stil bij loop-ACWR boven 1,5, tegen het bewijs in (LOP-05); (2) weekgroei rekent tegen de vorige week en loopminuten dalen niet in een herstelweek (LOP-03); (3) zonder drempeltempo geen loop (LOP-07); (4) zonder loophistorie geen groeigrens en meteen drempelblokken (LOP-12, LOP-16, LOP-19) | nieuw item CAN09a (PM3). Constanten van LOP-01, 02, 04, 05, 06, 09 en 10 komen uit het register, waarden ongewijzigd
+- 2026-12-24 | CAN09 | De oude canontekst bevatte vier beweringen zonder bron: tien procent te streng bij weinig volume en te ruim bij veel, ACWR beter onderbouwd dan de tienprocentregel, de sprong als harde grens, en onder vijf procent ontkoppeling als einde van de basisfase; ook noemde hij ontkoppeling zinvol vanaf 20 minuten terwijl de engine 30 hanteert | vervallen of verzwakt, secties herschreven op regel-ID's
 - 2026-12-24 | L2 | Pieter: sportkeuze op /aanmelden als aanvinklijst met Anders, namelijk, combinaties volgen uit de vinkjes. De succesmelding stond in het formulier dat verborgen moest worden, en display: flex hield het formulier zichtbaar | zelfde tekstkolom sport, geen migratie; waitlistStats groepeert vrije tekst onder anders en Alle drie bij de nieuwe schrijfwijze; formulier verdwijnt nu na aanmelden
 - 2026-12-24 | G11 | Pieter vroeg ook het opstartscherm (BR1) mee te nemen; dat stond nog op het dichte crème van --bg | zelfde bergscène op dezelfde plek als de app, zodat de overgang niet verspringt; animatie, duur en plafond ongewijzigd
 - 2026-12-24 | G11 | Pieter vroeg login.html mee te nemen; de pagina had een eigen stijlblok en ging via express.static zonder cachehash op de css de deur uit | deelt nu landing.css met /aanmelden, eigen route vóór express.static; inlogaanroep ongewijzigd; 404, admin en restklassen blijven open

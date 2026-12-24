@@ -256,9 +256,148 @@ const CONSTANTEN = {
     }
   },
   "RECOVERY_LOAD_FACTOR": 0.6,
+  "RIEGEL_EXPONENT": 1.07,
   "ROLLING_BLOCK_WEEKS": 12,
   "RPE_HIGH_MARGIN": 1,
+  "RUNNING_SESSION_MIN": 45,
+  "RUN_ACWR_BAND": {
+    "low": 0.8,
+    "high": 1.3,
+    "crit": 1.5
+  },
+  "RUN_ACWR_MIN_CTL": 5,
+  "RUN_CONTINUOUS_MIN": 20,
+  "RUN_DAYS_ADVISED": 3,
+  "RUN_DECOUPLING_GOOD": 0.05,
+  "RUN_DECOUPLING_MIN_S": 1800,
+  "RUN_DEFAULT_EASY_PACE": 450,
+  "RUN_EASY_RPE_MAX": 4,
+  "RUN_EF_TREND": {
+    "windowDays": 180,
+    "minMovingS": 1200,
+    "maxClimbMPerKm": 15,
+    "maxLthrFrac": 0.9,
+    "maxHrMaxFrac": 0.83,
+    "rollingDays": 28,
+    "trendDays": 56,
+    "trendMinN": 5,
+    "minN": 3
+  },
+  "RUN_EXTRA_DAY_FRACTION": 0.5,
+  "RUN_EXTRA_DAY_HOLD_WEEKS": 2,
+  "RUN_EXTRA_DAY_MIN_MINUTES": 10,
+  "RUN_FALLBACK_LOAD_PER_HOUR": 75,
+  "RUN_FIRST_INTERVAL": {
+    "kort": {
+      "totMin": 30,
+      "herhalingen": 4,
+      "werkS": 30,
+      "herstelS": 60
+    },
+    "lang": {
+      "herhalingen": 6,
+      "werkS": 60,
+      "herstelS": 60
+    }
+  },
+  "RUN_FIRST_INTERVAL_AFTER_WEEKS": 4,
+  "RUN_FIRST_INTERVAL_MIN_DAYS": 2,
+  "RUN_GOAL_LONG_RUN_KM": {
+    "5k": 5,
+    "10k": 8,
+    "half_marathon": 15,
+    "marathon": 25
+  },
+  "RUN_GOAL_MIN_WEEKS": {
+    "5k": 8,
+    "10k": 8,
+    "half_marathon": 12,
+    "marathon": 16
+  },
+  "RUN_GROWTH_REFERENCE_WEEKS": 4,
+  "RUN_INJURY_EASY_WEEKS": 4,
+  "RUN_INJURY_WEEK_GROWTH": 1.05,
+  "RUN_INTENSITY_HOLD_WEEKS": 1,
   "RUN_KCAL_PER_KG_KM": 1,
+  "RUN_LOW_VOLUME_MINUTES": 60,
+  "RUN_NOVICE_MAX_KM": 10,
+  "RUN_NOVICE_WINDOW_DAYS": 365,
+  "RUN_QUALITY_LONG_GAP_DAYS": 2,
+  "RUN_QUALITY_MIN_RUNS": 3,
+  "RUN_QUALITY_MIN_WEEK_MINUTES": 90,
+  "RUN_QUALITY_WINDOW_WEEKS": 4,
+  "RUN_RACE_MAX_AGE_DAYS": 84,
+  "RUN_RACE_MAX_KM": 21.1,
+  "RUN_RACE_MIN_KM": 5,
+  "RUN_RESTART_FRACTION": 0.5,
+  "RUN_RESTART_GAP_DAYS": 30,
+  "RUN_RESTART_HOLD_WEEKS": 2,
+  "RUN_RESTART_MAX_MINUTES": 30,
+  "RUN_SPIKE_BAND": {
+    "small": 0.1,
+    "moderate": 0.3,
+    "large": 1
+  },
+  "RUN_SPIKE_MIN_RUNS": 3,
+  "RUN_SPIKE_WINDOW_DAYS": 30,
+  "RUN_TRIMP_FACTOR": 1.2,
+  "RUN_WALK_ADVANCE_SESSIONS": 2,
+  "RUN_WALK_DAYS": 3,
+  "RUN_WALK_PROGRAM": [
+    {
+      "herhalingen": 8,
+      "lopen_min": 1,
+      "wandelen_min": 1.5
+    },
+    {
+      "herhalingen": 6,
+      "lopen_min": 1.5,
+      "wandelen_min": 2
+    },
+    {
+      "herhalingen": 5,
+      "lopen_min": 2,
+      "wandelen_min": 1.5
+    },
+    {
+      "herhalingen": 4,
+      "lopen_min": 3,
+      "wandelen_min": 1.5
+    },
+    {
+      "herhalingen": 3,
+      "lopen_min": 5,
+      "wandelen_min": 2.5
+    },
+    {
+      "herhalingen": 2,
+      "lopen_min": 8,
+      "wandelen_min": 3
+    },
+    {
+      "herhalingen": 2,
+      "lopen_min": 10,
+      "wandelen_min": 3
+    },
+    {
+      "herhalingen": 1,
+      "lopen_min": 20,
+      "wandelen_min": 0
+    },
+    {
+      "herhalingen": 1,
+      "lopen_min": 25,
+      "wandelen_min": 0
+    },
+    {
+      "herhalingen": 1,
+      "lopen_min": 30,
+      "wandelen_min": 0
+    }
+  ],
+  "RUN_WALK_REST_DAYS": 1,
+  "RUN_WALK_WARMUP_MIN": 5,
+  "RUN_WEEK_GROWTH_CAP": 1.1,
   "TIME_BUDGET_HIGH_MIN_HOURS": 12,
   "TIME_BUDGET_MODERATE_MIN_HOURS": 6,
   "TRAINING_DAY_EXTRA_KCAL_FRACTION": 0.5,
@@ -266,6 +405,784 @@ const CONSTANTEN = {
 };
 
 const CANON_REGELS = {
+  "LOP-01": {
+    "parameters": {
+      "runFallbackLoadPerHour": {
+        "band": [
+          50,
+          90
+        ],
+        "constante": "RUN_FALLBACK_LOAD_PER_HOUR",
+        "eenheid": "belasting per uur zonder hartslag en drempeltempo, voor de factor",
+        "waarde": 75
+      },
+      "runTrimpFactor": {
+        "band": [
+          1,
+          1.5
+        ],
+        "constante": "RUN_TRIMP_FACTOR",
+        "eenheid": "factor op TRIMP of de vaste uurwaarde zonder drempels",
+        "waarde": 1.2
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "LOP-02": {
+    "parameters": {
+      "runWeekGrowthCap": {
+        "band": [
+          1.05,
+          1.3
+        ],
+        "constante": "RUN_WEEK_GROWTH_CAP",
+        "eenheid": "factor op de loopminuten van de referentieweek",
+        "waarde": 1.1
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "LOP-03": {
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runGrowthReferenceWeeks": {
+        "band": [
+          3,
+          6
+        ],
+        "constante": "RUN_GROWTH_REFERENCE_WEEKS",
+        "eenheid": "volle weken terug",
+        "waarde": 4
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "LOP-04": {
+    "atleetmelding": {
+      "niveau": "waarschuwing",
+      "tekst": "Deze loop is veel langer dan je langste van de afgelopen maand. Zulke sprongen gaan samen met meer blessures; houd hem korter."
+    },
+    "parameters": {
+      "runSpikeBand": {
+        "constante": "RUN_SPIKE_BAND",
+        "eenheid": "fractie boven de langste loop, ondergrens per klasse",
+        "waarde": {
+          "small": 0.1,
+          "moderate": 0.3,
+          "large": 1
+        }
+      },
+      "runSpikeMinRuns": {
+        "band": [
+          1,
+          5
+        ],
+        "constante": "RUN_SPIKE_MIN_RUNS",
+        "eenheid": "lopen in het venster",
+        "waarde": 3
+      },
+      "runSpikeWindowDays": {
+        "band": [
+          21,
+          42
+        ],
+        "constante": "RUN_SPIKE_WINDOW_DAYS",
+        "eenheid": "dagen terug",
+        "waarde": 30
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "LOP-05": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Je loopt deze week duidelijk meer dan je gewend bent. Let op pijntjes en houd de volgende lopen rustig."
+    },
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runAcwrBand": {
+        "constante": "RUN_ACWR_BAND",
+        "eenheid": "verhouding acuut tot chronisch",
+        "waarde": {
+          "low": 0.8,
+          "high": 1.3,
+          "crit": 1.5
+        }
+      },
+      "runAcwrMinCtl": {
+        "band": [
+          3,
+          15
+        ],
+        "constante": "RUN_ACWR_MIN_CTL",
+        "eenheid": "loop-CTL waaronder de verhouding niets zegt",
+        "waarde": 5
+      }
+    },
+    "sterkte": "advies",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "LOP-06": {
+    "parameters": {
+      "runSessionMin": {
+        "band": [
+          20,
+          60
+        ],
+        "constante": "RUNNING_SESSION_MIN",
+        "eenheid": "minuten per loopsessie in het weekbudget",
+        "waarde": 45
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "LOP-07": {
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runEasyRpeMax": {
+        "band": [
+          3,
+          5
+        ],
+        "constante": "RUN_EASY_RPE_MAX",
+        "eenheid": "RPE op een schaal van 0 tot 10",
+        "waarde": 4
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "LOP-08": {
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "riegelExponent": {
+        "band": [
+          1.06,
+          1.08
+        ],
+        "constante": "RIEGEL_EXPONENT",
+        "eenheid": "exponent in T2 = T1 x (D2 / D1) ^ k",
+        "waarde": 1.07
+      },
+      "runRaceMaxAgeDays": {
+        "band": [
+          42,
+          120
+        ],
+        "constante": "RUN_RACE_MAX_AGE_DAYS",
+        "eenheid": "dagen",
+        "waarde": 84
+      },
+      "runRaceMaxKm": {
+        "band": [
+          10,
+          21.1
+        ],
+        "constante": "RUN_RACE_MAX_KM",
+        "eenheid": "km",
+        "waarde": 21.1
+      },
+      "runRaceMinKm": {
+        "band": [
+          3,
+          10
+        ],
+        "constante": "RUN_RACE_MIN_KM",
+        "eenheid": "km",
+        "waarde": 5
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "LOP-09": {
+    "parameters": {
+      "runQualityLongGapDays": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "RUN_QUALITY_LONG_GAP_DAYS",
+        "eenheid": "dagen tussen kwaliteitsloop en lange loop",
+        "waarde": 2
+      },
+      "runQualityMaxPerWeek": {
+        "band": [
+          1,
+          2
+        ],
+        "eenheid": "kwaliteitslopen per week",
+        "waarde": 1
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "LOP-10": {
+    "parameters": {
+      "runDecouplingGood": {
+        "band": [
+          0.03,
+          0.1
+        ],
+        "constante": "RUN_DECOUPLING_GOOD",
+        "eenheid": "fractie efficiëntieverlies tweede tegenover eerste helft",
+        "waarde": 0.05
+      },
+      "runDecouplingMinS": {
+        "band": [
+          1200,
+          3600
+        ],
+        "constante": "RUN_DECOUPLING_MIN_S",
+        "eenheid": "seconden",
+        "waarde": 1800
+      },
+      "runEfTrend": {
+        "constante": "RUN_EF_TREND",
+        "eenheid": "selectie en vensters van de efficiëntietrend",
+        "waarde": {
+          "windowDays": 180,
+          "minMovingS": 1200,
+          "maxClimbMPerKm": 15,
+          "maxLthrFrac": 0.9,
+          "maxHrMaxFrac": 0.83,
+          "rollingDays": 28,
+          "trendDays": 56,
+          "trendMinN": 5,
+          "minN": 3
+        }
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "LOP-11": {
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runNoviceMaxKm": {
+        "band": [
+          5,
+          50
+        ],
+        "constante": "RUN_NOVICE_MAX_KM",
+        "eenheid": "km in de laatste 12 maanden",
+        "waarde": 10
+      },
+      "runNoviceWindowDays": {
+        "band": [
+          180,
+          365
+        ],
+        "constante": "RUN_NOVICE_WINDOW_DAYS",
+        "eenheid": "dagen terug",
+        "waarde": 365
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "definitie"
+  },
+  "LOP-12": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Lukt een training niet of voel je pijn, herhaal dan deze week. Dat is normaal en kost je niets."
+    },
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runWalkAdvanceSessions": {
+        "band": [
+          2,
+          3
+        ],
+        "constante": "RUN_WALK_ADVANCE_SESSIONS",
+        "eenheid": "afgeronde trainingen voor de volgende stap",
+        "waarde": 2
+      },
+      "runWalkDays": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "RUN_WALK_DAYS",
+        "eenheid": "trainingen per week",
+        "waarde": 3
+      },
+      "runWalkProgram": {
+        "constante": "RUN_WALK_PROGRAM",
+        "eenheid": "per stap: herhalingen, minuten lopen, minuten wandelen tussen de herhalingen",
+        "waarde": [
+          {
+            "herhalingen": 8,
+            "lopen_min": 1,
+            "wandelen_min": 1.5
+          },
+          {
+            "herhalingen": 6,
+            "lopen_min": 1.5,
+            "wandelen_min": 2
+          },
+          {
+            "herhalingen": 5,
+            "lopen_min": 2,
+            "wandelen_min": 1.5
+          },
+          {
+            "herhalingen": 4,
+            "lopen_min": 3,
+            "wandelen_min": 1.5
+          },
+          {
+            "herhalingen": 3,
+            "lopen_min": 5,
+            "wandelen_min": 2.5
+          },
+          {
+            "herhalingen": 2,
+            "lopen_min": 8,
+            "wandelen_min": 3
+          },
+          {
+            "herhalingen": 2,
+            "lopen_min": 10,
+            "wandelen_min": 3
+          },
+          {
+            "herhalingen": 1,
+            "lopen_min": 20,
+            "wandelen_min": 0
+          },
+          {
+            "herhalingen": 1,
+            "lopen_min": 25,
+            "wandelen_min": 0
+          },
+          {
+            "herhalingen": 1,
+            "lopen_min": 30,
+            "wandelen_min": 0
+          }
+        ]
+      },
+      "runWalkRestDays": {
+        "band": [
+          1,
+          2
+        ],
+        "constante": "RUN_WALK_REST_DAYS",
+        "eenheid": "rustdagen tussen twee trainingen",
+        "waarde": 1
+      },
+      "runWalkWarmupMin": {
+        "band": [
+          5,
+          15
+        ],
+        "constante": "RUN_WALK_WARMUP_MIN",
+        "eenheid": "minuten wandelen voor en na",
+        "waarde": 5
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "LOP-13": {
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runContinuousMin": {
+        "band": [
+          15,
+          30
+        ],
+        "constante": "RUN_CONTINUOUS_MIN",
+        "eenheid": "minuten aaneengesloten lopen",
+        "waarde": 20
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "LOP-14": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Met één loop per week ga je langzaam vooruit. Twee of drie rustige lopen werken beter, maar één mag."
+    },
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runDaysAdvised": {
+        "band": [
+          2,
+          4
+        ],
+        "constante": "RUN_DAYS_ADVISED",
+        "eenheid": "loopdagen per week",
+        "waarde": 3
+      }
+    },
+    "sterkte": "advies",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "LOP-15": {
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runExtraDayFraction": {
+        "band": [
+          0.3,
+          1
+        ],
+        "constante": "RUN_EXTRA_DAY_FRACTION",
+        "eenheid": "fractie van de gewone loopduur",
+        "waarde": 0.5
+      },
+      "runExtraDayHoldWeeks": {
+        "band": [
+          1,
+          4
+        ],
+        "constante": "RUN_EXTRA_DAY_HOLD_WEEKS",
+        "eenheid": "weken op hetzelfde weektotaal",
+        "waarde": 2
+      },
+      "runExtraDayMinMinutes": {
+        "band": [
+          10,
+          20
+        ],
+        "constante": "RUN_EXTRA_DAY_MIN_MINUTES",
+        "eenheid": "minuten",
+        "waarde": 10
+      },
+      "runLowVolumeMinutes": {
+        "band": [
+          30,
+          90
+        ],
+        "constante": "RUN_LOW_VOLUME_MINUTES",
+        "eenheid": "loopminuten per week",
+        "waarde": 60
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "LOP-16": {
+    "atleetmelding": {
+      "niveau": "waarschuwing",
+      "tekst": "Je hebt een maand of langer niet gelopen. Je conditie komt sneller terug dan de belastbaarheid van je pezen, dus we beginnen korter dan je gewend was."
+    },
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runRestartFraction": {
+        "band": [
+          0.3,
+          0.8
+        ],
+        "constante": "RUN_RESTART_FRACTION",
+        "eenheid": "fractie van de gewone loopduur van voor de pauze",
+        "waarde": 0.5
+      },
+      "runRestartGapDays": {
+        "band": [
+          21,
+          60
+        ],
+        "constante": "RUN_RESTART_GAP_DAYS",
+        "eenheid": "dagen zonder loop",
+        "waarde": 30
+      },
+      "runRestartHoldWeeks": {
+        "band": [
+          1,
+          4
+        ],
+        "constante": "RUN_RESTART_HOLD_WEEKS",
+        "eenheid": "weken gelijk houden",
+        "waarde": 2
+      },
+      "runRestartMaxMinutes": {
+        "band": [
+          20,
+          45
+        ],
+        "constante": "RUN_RESTART_MAX_MINUTES",
+        "eenheid": "minuten",
+        "waarde": 30
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "LOP-17": {
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runIntensityHoldWeeks": {
+        "band": [
+          1,
+          2
+        ],
+        "constante": "RUN_INTENSITY_HOLD_WEEKS",
+        "eenheid": "weken met gelijke loopminuten bij nieuwe intensiteit",
+        "waarde": 1
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "LOP-18": {
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runFirstInterval": {
+        "constante": "RUN_FIRST_INTERVAL",
+        "eenheid": "format naar duur van de loop",
+        "waarde": {
+          "kort": {
+            "totMin": 30,
+            "herhalingen": 4,
+            "werkS": 30,
+            "herstelS": 60
+          },
+          "lang": {
+            "herhalingen": 6,
+            "werkS": 60,
+            "herstelS": 60
+          }
+        }
+      },
+      "runFirstIntervalAfterWeeks": {
+        "band": [
+          3,
+          8
+        ],
+        "constante": "RUN_FIRST_INTERVAL_AFTER_WEEKS",
+        "eenheid": "weken aaneengesloten lopen",
+        "waarde": 4
+      },
+      "runFirstIntervalMinDays": {
+        "band": [
+          2,
+          3
+        ],
+        "constante": "RUN_FIRST_INTERVAL_MIN_DAYS",
+        "eenheid": "loopdagen per week",
+        "waarde": 2
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "LOP-19": {
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runQualityMinRuns": {
+        "band": [
+          2,
+          4
+        ],
+        "constante": "RUN_QUALITY_MIN_RUNS",
+        "eenheid": "lopen per week",
+        "waarde": 3
+      },
+      "runQualityMinWeekMinutes": {
+        "band": [
+          60,
+          150
+        ],
+        "constante": "RUN_QUALITY_MIN_WEEK_MINUTES",
+        "eenheid": "loopminuten per week",
+        "waarde": 90
+      },
+      "runQualityWindowWeeks": {
+        "band": [
+          3,
+          8
+        ],
+        "constante": "RUN_QUALITY_WINDOW_WEEKS",
+        "eenheid": "weken terug",
+        "waarde": 4
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "LOP-20": {
+    "atleetmelding": {
+      "niveau": "waarschuwing",
+      "tekst": "Deze datum is krap voor je huidige langste loop. Je kunt meedoen, maar reken op een rustig tempo of kies een latere datum."
+    },
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runDefaultEasyPace": {
+        "band": [
+          360,
+          540
+        ],
+        "constante": "RUN_DEFAULT_EASY_PACE",
+        "eenheid": "seconden per km zolang het rustige tempo onbekend is",
+        "waarde": 450
+      },
+      "runGoalLongRunKm": {
+        "constante": "RUN_GOAL_LONG_RUN_KM",
+        "eenheid": "km van de langste loop voor de taper",
+        "waarde": {
+          "5k": 5,
+          "10k": 8,
+          "half_marathon": 15,
+          "marathon": 25
+        }
+      },
+      "runGoalMinWeeks": {
+        "constante": "RUN_GOAL_MIN_WEEKS",
+        "eenheid": "weken tot het doel",
+        "waarde": {
+          "5k": 8,
+          "10k": 8,
+          "half_marathon": 12,
+          "marathon": 16
+        }
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "LOP-21": {
+    "atleetmelding": {
+      "niveau": "waarschuwing",
+      "tekst": "Je had het afgelopen jaar een loopblessure. Dat is de sterkste voorspeller van een nieuwe, dus bouw langzamer op dan het plan toelaat en stop bij pijn."
+    },
+    "engine_volgt": "CAN09a",
+    "parameters": {
+      "runInjuryEasyWeeks": {
+        "band": [
+          2,
+          8
+        ],
+        "constante": "RUN_INJURY_EASY_WEEKS",
+        "eenheid": "weken zonder nieuwe intensiteit",
+        "waarde": 4
+      },
+      "runInjuryWeekGrowth": {
+        "band": [
+          1,
+          1.1
+        ],
+        "constante": "RUN_INJURY_WEEK_GROWTH",
+        "eenheid": "factor op de loopminuten van de referentieweek",
+        "waarde": 1.05
+      }
+    },
+    "sterkte": "advies",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "bewijs"
+  },
   "PER-01": {
     "parameters": {
       "buildMaxWeeksToEvent": {

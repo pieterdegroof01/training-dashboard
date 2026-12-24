@@ -1422,6 +1422,9 @@
       ],
       "vragen": [
         "V-LOP-01"
+      ],
+      "regels": [
+        "LOP-01"
       ]
     },
     {
@@ -1437,6 +1440,10 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-LOP-02"
+      ],
+      "regels": [
+        "LOP-02",
+        "LOP-03"
       ]
     },
     {
@@ -1454,6 +1461,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-LOP-03"
+      ],
+      "regels": [
+        "LOP-04"
       ]
     },
     {
@@ -1470,6 +1480,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-LOP-04"
+      ],
+      "regels": [
+        "LOP-05"
       ]
     },
     {
@@ -1486,6 +1499,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-LOP-05"
+      ],
+      "regels": [
+        "LOP-06"
       ]
     },
     {
@@ -1504,6 +1520,9 @@
       "vragen": [
         "V-LOP-06",
         "M-MTM-02"
+      ],
+      "regels": [
+        "LOP-07"
       ]
     },
     {
@@ -1519,6 +1538,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-LOP-07"
+      ],
+      "regels": [
+        "LOP-09"
       ]
     },
     {
@@ -1536,6 +1558,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-LOP-08"
+      ],
+      "regels": [
+        "LOP-10"
       ]
     },
     {

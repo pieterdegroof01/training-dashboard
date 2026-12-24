@@ -6,7 +6,7 @@ Niet met de hand wijzigen: pas de bronbestanden aan en draai `npm run canon:gen`
 ## Stand
 
 De vier assen spannen 432 cellen op (3 × discipline, 4 × niveau, 3 × urenbudget, 12 × doeltype).
-Per domein is elke cel gevuld, expliciet leeg met een terugval, of niet van toepassing: 144 gevuld, 3504 leeg, 672 niet van toepassing.
+Per domein is elke cel gevuld, expliciet leeg met een terugval, of niet van toepassing: 432 gevuld, 3216 leeg, 672 niet van toepassing.
 De inventaris telt 101 beslissingen, de matrix 95 vragen en 31 modifiervragen.
 
 | Domein | Status | Beslissingen | Vragen | Gevuld | Leeg: canon | Leeg: alleen engine | Leeg: engine beslist niets | Cellen gevuld | Cellen leeg | Cellen n.v.t. |
@@ -18,7 +18,7 @@ De inventaris telt 101 beslissingen, de matrix 95 vragen en 31 modifiervragen.
 | ZON Zones en drempels: FTP, LTHR, drempeltempo | gepland | 8 | 9 | 0 | 6 | 2 | 1 | 0 | 432 | 0 |
 | INT Concurrent training en interferentie | gepland | 7 | 6 | 0 | 6 | 0 | 0 | 0 | 432 | 0 |
 | KRA Krachttraining: volume, progressie, e1RM | gepland | 7 | 7 | 0 | 5 | 2 | 0 | 0 | 144 | 288 |
-| LOP Hardlopen: loopbelasting, opbouw, lange loop | gepland | 8 | 8 | 0 | 6 | 2 | 0 | 0 | 288 | 144 |
+| LOP Hardlopen: loopbelasting, opbouw, lange loop | omgezet | 8 | 8 | 8 | 0 | 0 | 0 | 288 | 0 | 144 |
 | VOE Voeding: energie, macro's, fueling | in_omzetting | 5 | 9 | 5 | 2 | 1 | 1 | 0 | 432 | 0 |
 | HER Herstel en readiness: slaap, HRV, overreaching | gepland | 8 | 8 | 0 | 4 | 3 | 1 | 0 | 432 | 0 |
 
@@ -30,41 +30,41 @@ Elke regel is een groep van 12 cellen (niveau × urenbudget). Per domein het aan
 
 | Doeltype | Discipline | Rol | PER | TAP | EVT | BEL | ZON | INT | KRA | LOP | VOE | HER |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| base | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5/7 | 7 |
-| base | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5/7 | 7 |
+| base | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1/1 | 5/7 | 7 |
+| base | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8/8 | 5/7 | 7 |
 | base | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
-| ftp | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5/7 | 7 |
-| ftp | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5/7 | 7 |
+| ftp | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1/1 | 5/7 | 7 |
+| ftp | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8/8 | 5/7 | 7 |
 | ftp | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
-| vo2max | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5/7 | 7 |
-| vo2max | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5/7 | 7 |
+| vo2max | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1/1 | 5/7 | 7 |
+| vo2max | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8/8 | 5/7 | 7 |
 | vo2max | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
-| fatloss | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
-| fatloss | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8 | 5/8 | 7 |
+| fatloss | fiets | primair | 20/20 | - | 1 | 9 | 7 | 3 | - | 1/1 | 5/8 | 7 |
+| fatloss | loop | secundair | 20/20 | - | 1 | 9 | 5 | 4 | - | 8/8 | 5/8 | 7 |
 | fatloss | kracht | ondersteunend | 8/8 | - | - | 7 | 1 | 5 | 7 | - | 4/7 | 7 |
-| maintenance | fiets | primair | 21/21 | - | 1 | 9 | 7 | 3 | - | 1 | 5/7 | 7 |
-| maintenance | loop | secundair | 21/21 | - | 1 | 9 | 5 | 4 | - | 8 | 5/7 | 7 |
+| maintenance | fiets | primair | 21/21 | - | 1 | 9 | 7 | 3 | - | 1/1 | 5/7 | 7 |
+| maintenance | loop | secundair | 21/21 | - | 1 | 9 | 5 | 4 | - | 8/8 | 5/7 | 7 |
 | maintenance | kracht | ondersteunend | 9/9 | - | - | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
-| short_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
-| short_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 5/8 | 7 |
+| short_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1/1 | 5/8 | 7 |
+| short_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8/8 | 5/8 | 7 |
 | short_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
-| threshold_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
-| threshold_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 5/8 | 7 |
+| threshold_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1/1 | 5/8 | 7 |
+| threshold_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8/8 | 5/8 | 7 |
 | threshold_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
-| variable | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
-| variable | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 5/8 | 7 |
+| variable | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1/1 | 5/8 | 7 |
+| variable | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8/8 | 5/8 | 7 |
 | variable | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
-| long_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
-| long_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8 | 5/8 | 7 |
+| long_steady | fiets | primair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1/1 | 5/8 | 7 |
+| long_steady | loop | secundair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 8/8 | 5/8 | 7 |
 | long_steady | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
-| run_short | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
-| run_short | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7 | 5/8 | 7 |
+| run_short | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1/1 | 5/8 | 7 |
+| run_short | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7/7 | 5/8 | 7 |
 | run_short | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
-| run_threshold | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
-| run_threshold | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7 | 5/8 | 7 |
+| run_threshold | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1/1 | 5/8 | 7 |
+| run_threshold | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7/7 | 5/8 | 7 |
 | run_threshold | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
-| run_long | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1 | 5/8 | 7 |
-| run_long | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7 | 5/8 | 7 |
+| run_long | fiets | secundair | 17/17 | 6 | 9 | 9 | 7 | 3 | - | 1/1 | 5/8 | 7 |
+| run_long | loop | primair | 17/17 | 6 | 9 | 9 | 5 | 4 | - | 7/7 | 5/8 | 7 |
 | run_long | kracht | ondersteunend | 7/7 | 1 | 1 | 7 | 1 | 5 | 7 | - | 4/6 | 7 |
 
 ## Vragen per domein
@@ -589,56 +589,56 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Populatie: Lopers, met en zonder drempeltempo. Ingreep: rTSS uit hellinggecorrigeerd tempo. Vergelijking: Afstand of tijd. Uitkomst: Verband met vermoeidheid en blessures.
 - Cellen: discipline: loop. Onderscheid: niveau. Modifiers: omgeving, meetmiddelen.
 - Beslissingen nu: B-LOP-01.
-- Leeg, terugval canon: rTSS uit snelheid; hellingcorrectie alleen op de detailpagina; terugval via hartslag en TRIMP. Bron: canon "Hardloopbelasting: rTSS, NGP en decoupling", engine.computeRunningLoad.
+- Regels: LOP-01.
 
 **V-LOP-02** Hoe snel mag het weekvolume lopen stijgen?
 
 - Populatie: Lopers, per niveau en loophistorie. Ingreep: Stijging afgestemd op huidig volume en historie. Vergelijking: Tien procent per week. Uitkomst: Loopblessures.
 - Cellen: discipline: loop. Onderscheid: niveau, doeltype. Modifiers: leeftijd, geslacht_cyclus, trainingsleeftijd, blessurehistorie, energiebeschikbaarheid, terugkeer_na_onderbreking.
 - Beslissingen nu: B-LOP-02.
-- Leeg, terugval canon: Hoogstens 10 procent meer loopminuten dan vorige week, voor elk niveau. Bron: canon "Hardloopvolume en blessurepreventie", planner.RUN_WEEK_GROWTH_CAP.
+- Regels: LOP-02, LOP-03, LOP-12, LOP-15, LOP-16, LOP-17, LOP-21.
 
 **V-LOP-03** Hoeveel langer mag één loop zijn dan de langste van de afgelopen maand?
 
 - Populatie: Lopers die hun lange loop opbouwen. Ingreep: Begrenzing op 10 procent boven de langste loop van 30 dagen. Vergelijking: Geen begrenzing per loop. Uitkomst: Loopblessures.
 - Cellen: discipline: loop. Onderscheid: niveau. Modifiers: trainingsleeftijd, blessurehistorie.
 - Beslissingen nu: B-LOP-03.
-- Leeg, terugval canon: Klein boven 10, matig boven 30 en groot boven 100 procent; de planner begrenst op 10 procent. Bron: canon "Hardloopvolume en blessurepreventie", engine.classifyRunSpike, engine.RUN_LONG_MAX_GROWTH.
+- Regels: LOP-04, LOP-12.
 
 **V-LOP-04** Voegt ACWR op loopbelasting iets toe aan de sprongregel?
 
 - Populatie: Lopers. Ingreep: ACWR als tweede bewaking. Vergelijking: Alleen de sprongregel. Uitkomst: Loopblessures.
 - Cellen: discipline: loop. Onderscheid: niveau. Modifiers: blessurehistorie.
 - Beslissingen nu: B-LOP-04.
-- Leeg, terugval canon: ACWR met 0,80, 1,30 en 1,50 als secundaire bewaking; de bron in de code zelf vond geen verband met blessures. Bron: canon "Hardloopvolume en blessurepreventie", engine.computeRunAcwr.
+- Regels: LOP-05.
 
 **V-LOP-05** Hoeveel loop je als lopen de tweede sport is?
 
 - Populatie: Fietsers die lopen erbij doen. Ingreep: Loopvolume en frequentie voor behoud of opbouw naast fietsen. Vergelijking: Geen lopen. Uitkomst: Behoud van loopbelastbaarheid, interferentie met fietsen en kracht.
 - Cellen: discipline: loop; doeltype: base, ftp, vo2max, fatloss, maintenance, short_steady, threshold_steady, variable, long_steady. Onderscheid: urenbudget, niveau. Modifiers: trainingsleeftijd, blessurehistorie.
 - Beslissingen nu: B-LOP-05.
-- Leeg, terugval engine: Eén sessie van 45 minuten per week, een aanname. Bron: planner.SESSION_TABLE, planner.RUNNING_SESSION_MIN.
+- Regels: LOP-06, LOP-14.
 
 **V-LOP-06** Hoe plan je lopen als het drempeltempo onbekend is?
 
 - Populatie: Lopers zonder drempeltempo. Ingreep: Plannen op hartslag of ervaren zwaarte. Vergelijking: Geen loopsessies plannen. Uitkomst: Bruikbaar loopplan vanaf de eerste week.
 - Cellen: discipline: loop. Onderscheid: niveau. Modifiers: meetmiddelen.
 - Beslissingen nu: B-LOP-06.
-- Leeg, terugval canon: Zonder drempeltempo plaatst de planner geen loopsessie. Bron: canon "Hardlopen: het intensiteitsanker", planner.solveWeek.
+- Regels: LOP-07, LOP-08, LOP-11, LOP-13, LOP-20.
 
 **V-LOP-07** Hoe verdeel je lange loop, kwaliteitsloop en rustige loop over de week?
 
 - Populatie: Lopers met 2 tot 6 loopsessies. Ingreep: Spreiding van zware loopdagen. Vergelijking: Willekeurige volgorde. Uitkomst: Kwaliteit van de sessies, blessures.
 - Cellen: discipline: loop. Onderscheid: urenbudget, niveau. Modifiers: blessurehistorie.
 - Beslissingen nu: B-LOP-07.
-- Leeg, terugval engine: Kwaliteitsloop minstens 2 dagen van de lange loop; de rest wordt herstel. Bron: planner.solveWeek.
+- Regels: LOP-09, LOP-18, LOP-19.
 
 **V-LOP-08** Wat zeggen efficiency en aerobe ontkoppeling over de basisconditie?
 
 - Populatie: Lopers en fietsers met hartslag. Ingreep: Trend van EF en ontkoppeling als maat voor aerobe basis. Vergelijking: Alleen tempo of vermogen. Uitkomst: Signaal voor het einde van de basisfase.
 - Cellen: discipline: fiets, loop. Onderscheid: niveau. Modifiers: omgeving, meetmiddelen.
 - Beslissingen nu: B-LOP-08.
-- Leeg, terugval canon: EF en ontkoppeling worden berekend en getoond, maar sturen geen planbeslissing. Bron: canon "Efficiency factor als trend", engine.computeRunningDecoupling, engine.computeAerobicEfficiencyTrend, engine.computeRunningEfficiencyTrend.
+- Regels: LOP-10.
 
 ### VOE Voeding: energie, macro's, fueling
 
@@ -848,7 +848,7 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 
 - Populatie: Getrainde atleten die een nieuwe discipline starten (fietser die gaat lopen, loper die gaat fietsen). Ingreep: Opbouw op de belastbaarheid van de nieuwe discipline. Vergelijking: Opbouw op de algemene fitheid. Uitkomst: Blessures, vooruitgang in de nieuwe discipline.
 - Verschuift: V-PER-04, V-PER-08, V-PER-10, V-LOP-02, V-LOP-03, V-LOP-05, V-INT-05.
-- Leeg, terugval geen: Bij een loop-A-doel komt het niveau uit de loop-CTL, dus een sterke fietser die begint met lopen krijgt daar het beginnersniveau; zonder loopdoel komt het niveau uit de fiets-CTL en remt alleen de groeigrens van 10 procent het loopvolume.
+- Leeg, terugval geen: Bij een loop-A-doel komt het niveau uit de loop-CTL, dus een sterke fietser die begint met lopen krijgt daar het beginnersniveau; zonder loopdoel komt het niveau uit de fiets-CTL en remt alleen de groeigrens van 10 procent het loopvolume. LOP-11 en LOP-12 maken van een fietser zonder loophistorie een beginnende loper; de planner volgt die nog niet (CAN09a).
 
 **M-TRL-02** (trainingsleeftijd: onder_1_jaar, 1_tot_3_jaar, 3_tot_10_jaar, boven_10_jaar) Verandert het krachtvolume, de progressie en de interferentie met trainingsjaren in kracht?
 
@@ -866,7 +866,7 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 
 - Populatie: Lopers met een eerdere loopblessure. Ingreep: Langzamere opbouw en strengere sprongregel. Vergelijking: De standaard opbouwregels. Uitkomst: Nieuwe blessure.
 - Verschuift: V-LOP-02, V-LOP-03, V-LOP-04, V-LOP-05, V-LOP-07, V-PER-04, V-BEL-07.
-- Leeg, terugval geen: Geen aanpassing. Het coachgeheugen kent de categorie blessure, maar de engine leest die niet.
+- Leeg, terugval geen: Geen aanpassing. Het coachgeheugen kent de categorie blessure, maar de engine leest die niet. LOP-21 geeft een advies met een waarschuwing.
 
 **M-BLS-02** (blessurehistorie: actueel_beperkt) Hoe plan je om een actuele beperking heen?
 
@@ -932,7 +932,7 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 
 - Populatie: Nieuwe atleten zonder FTP, LTHR of drempeltempo. Ingreep: Plannen op ervaren zwaarte en een startprotocol om drempels te vinden. Vergelijking: Aangenomen drempels of geen plan. Uitkomst: Bruikbaar plan vanaf de eerste week.
 - Verschuift: V-ZON-05, V-ZON-06, V-LOP-06, V-PER-13.
-- Leeg, terugval engine: Fiets: sessies zonder wattdoel. Lopen: geen sessies. Belasting rekent met FTP 280 watt. Bron: planner.zoneWatts, planner.solveWeek.
+- Leeg, terugval engine: Fiets: sessies zonder wattdoel. Lopen: geen sessies. Belasting rekent met FTP 280 watt. LOP-07 en LOP-08 leggen lopen zonder drempeltempo vast; de planner volgt die nog niet (CAN09a). Bron: planner.zoneWatts, planner.solveWeek.
 
 **M-MTM-03** (meetmiddelen: kracht_rpe_gelogd) Wat verandert er als de atleet geen RPE logt bij kracht?
 
@@ -950,7 +950,7 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 
 - Populatie: Hybride atleten die hervatten na twee weken of langer zonder training. Ingreep: Startbelasting en opbouwtempo afgestemd op de duur van de pauze en het niveau ervoor. Vergelijking: Doorrekenen op de gedaalde CTL met het gewone opbouwtempo. Uitkomst: Tijd tot het oude niveau, blessures bij hervatten.
 - Verschuift: V-PER-04, V-BEL-01, V-KRA-04, V-LOP-02.
-- Leeg, terugval engine: Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht en lopen hervatten op de oude zwaarte en de groeigrens van 10 procent. Bron: engine.computeMacrocycle.
+- Leeg, terugval engine: Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht en lopen hervatten op de oude zwaarte en de groeigrens van 10 procent. Voor lopen legt LOP-16 de herstart vast; de planner volgt die nog niet (CAN09a). Bron: engine.computeMacrocycle.
 
 **M-ZKT-01** (ziekte: klachten_boven_de_nek, klachten_onder_de_nek_of_koorts, herstellend_na_ziekte) Wanneer train je door bij ziekte, wanneer niet, en hoe hervat je daarna?
 

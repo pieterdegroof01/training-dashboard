@@ -186,7 +186,7 @@ Durability, het vermogen om prestatie vast te houden na lange inspanning, is een
 
 Het urenbudget blijft hard, want dat is de echte beschikbaarheid van een time-crunched atleet. Bij een lang doel krijgt de lange rit een groter deel van dat budget, van 35 naar hoogstens ongeveer 50 procent van de weektijd; de doordeweekse sessies worden korter en intensiever. Is de langste beschikbare dag te kort voor de benodigde lange rit, dan meldt PeakForm dat in plaats van de rit stil in te korten.
 
-Bij hardlopen begrenst de blessurelogica uit de sectie "Hardloopvolume en blessurepreventie" de groei: de sprong van één sessie ten opzichte van de langste loop in de laatste dertig dagen voorspelt blessures beter dan het weektotaal. De lange duurloop groeit daarom met hoogstens ongeveer tien procent ten opzichte van de langste loop van de afgelopen dertig dagen, ook als het doel een langere loop rechtvaardigt.
+Bij hardlopen begrenst de sprongregel (LOP-04, sectie "Hardloopvolume en blessurepreventie") de lange duurloop ten opzichte van de langste loop van de afgelopen maand, ook als het doel een langere loop rechtvaardigt. Past de benodigde lange loop daardoor niet voor de wedstrijddatum, dan zegt PeakForm dat (LOP-20).
 
 ### Kracht en spierbehoud bij een lang doel
 
@@ -246,11 +246,13 @@ De score bepaalt in uren vanaf de start van de krachtsessie hoe lang alleen Z2 e
 
 Alles wat op de fiets aan FTP hangt, hangt bij hardlopen aan een anker dat je apart moet bepalen. Zonder dat anker is er geen zone, geen IF en geen rTSS, en valt de belastingsberekening terug op hartslag. Er zijn drie kandidaten en ze zijn niet gelijkwaardig.
 
-Drempeltempo, ook wel threshold pace of rFTPa, is het tempo dat je ongeveer een uur kunt volhouden. Je bepaalt het met een solo tijdrit van 30 minuten op vlak parcours of baan, na een inloop van een kwartier met enkele versnellingen, waarbij het gemiddelde tempo over de volle 30 minuten je drempeltempo benadert. De variant uit het 80/20-raamwerk gebruikt 20 minuten en neemt daar 95 procent van, precies zoals de fiets-FTP-test. Prestaties over 30 tot 60 minuten correleren het sterkst met de lactaatdrempel uit het lab, en voor niet-elite lopers ligt het drempeltempo dicht bij het tempo van een halve marathon of vijftien kilometer. Wie geen test wil doen kan het afleiden uit een recente wedstrijd. Het is direct meetbaar, onafhankelijk van hitte en hydratatie, en werkt op elk niveau. Dit is het primaire anker van PeakForm.
+Drempeltempo, ook wel threshold pace of rFTPa, is het tempo dat je ongeveer een uur kunt volhouden. Je bepaalt het met een solo tijdrit van 30 minuten op vlak parcours of baan, na een inloop van een kwartier met enkele versnellingen, waarbij het gemiddelde tempo over de volle 30 minuten je drempeltempo benadert. De variant uit het 80/20-raamwerk gebruikt 20 minuten en neemt daar 95 procent van, precies zoals de fiets-FTP-test. Prestaties over 30 tot 60 minuten correleren het sterkst met de lactaatdrempel uit het lab, en voor niet-elite lopers ligt het drempeltempo dicht bij het tempo van een halve marathon of vijftien kilometer. Wie geen test wil doen kan het afleiden uit een recente wedstrijd van 5 km tot en met de halve marathon (LOP-08). De formule van Riegel is daarvoor goed geijkt bij recreatieve lopers, maar voorspelt de marathon bij de helft van hen minstens tien minuten te snel (Vickers en Vertosick, 2016), dus een marathontijd telt niet mee. Het is direct meetbaar, onafhankelijk van hitte en hydratatie, en werkt op elk niveau. Dit is het primaire anker van PeakForm.
 
 Critical speed is fysiologisch beter gedefinieerd dan drempeltempo, want het markeert de grens tussen het zware en het extreem zware domein in plaats van een prestatieproxy. Je bepaalt het met drie tot vijf maximale tijdritten over verschillende afstanden en een lineaire regressie van afstand tegen tijd, of met een drie minuten all-out test waarbij de gemiddelde snelheid over de laatste 30 seconden de critical speed is. De prijs is dat je meerdere maximale inspanningen moet leveren, wat het ongeschikt maakt als standaard voor beginners. Het is een optionele geavanceerde laag, geen vervanging van het drempeltempo.
 
 Lactaatdrempel-hartslag is de terugval. Je meet het in dezelfde 30 minuten tijdrit, waarbij het gemiddelde over de laatste 20 minuten je LTHR is. Het voordeel is dat LTHR over een seizoen nauwelijks verschuift terwijl het tempo op die hartslag wel verbetert, wat het bruikbaar maakt als validatie. Het nadeel is dat hartslag traag reageert bij korte intervallen en gevoelig is voor hitte, hydratatie, slaap en cafeïne, en dat hij binnen enkele slagen per minuut afwijkt van buiten. Voor sturing op lage intensiteit en voor decoupling is LTHR uitstekend; voor korte harde blokken is hij ongeschikt.
+
+Zonder drempeltempo hoort er toch een plan te zijn (LOP-07). Alle lopen zijn dan rustig en op gevoel: je kunt in hele zinnen praten. Dat is een bruikbare grens, want comfortabel praten ligt onder de eerste drempel, en tien weken trainen op praattempo gaf in een gerandomiseerde studie evenveel VO2max-winst als trainen op hartslagreserve (Porcari et al., 2018; op een ergometer, bij jonge volwassenen). Tempo-, drempel- en VO2max-sessies wachten tot het anker er is.
 
 PeakForm slaat het drempeltempo op in seconden per kilometer. De drempelsnelheid volgt daaruit als duizend gedeeld door het drempeltempo, en die snelheid is voor hardlopen wat FTP voor de fiets is: als hij verkeerd staat, is alles wat eruit volgt verkeerd. Herhaal de test elke vier tot zes weken, en houd baan en weg gescheiden van trail, want ondergrond en hoogte verschuiven de waarde.
 
@@ -275,7 +277,7 @@ De koppeling met het Seiler-drie-zone-model is wat hardlopen en fietsen in één
 
 ## Hardloopbelasting: rTSS, NGP en decoupling
 
-De belastingsformule is identiek aan die van de fiets. rTSS is de duur in uren maal de intensiteitsfactor in het kwadraat maal honderd, waarbij de intensiteitsfactor de genormaliseerde hellinggecorrigeerde snelheid gedeeld door de drempelsnelheid is. Een uur precies op drempeltempo geeft honderd, net als een uur op FTP.
+De belastingsformule (LOP-01) is identiek aan die van de fiets. Ze is bruikbaar maar niet bewezen beter dan hartslag of ervaren zwaarte: bij zeven getrainde lopers pasten rTSS, TRIMP en sessie-RPE ongeveer even goed op de prestatie (Wallace et al., 2014). rTSS is de duur in uren maal de intensiteitsfactor in het kwadraat maal honderd, waarbij de intensiteitsfactor de genormaliseerde hellinggecorrigeerde snelheid gedeeld door de drempelsnelheid is. Een uur precies op drempeltempo geeft honderd, net als een uur op FTP.
 
 De coëfficiënten zijn echter niet die van de fiets, en dat is de belangrijkste val in dit hoofdstuk. Bij de fiets is IF een fractie van drempelvermogen, bij hardlopen een fractie van drempelsnelheid. Vermogensratio's comprimeren veel sterker dan snelheidsratio's: fiets-Z1 zit op de helft van FTP, terwijl rustig hardlopen op 72 tot 84 procent van de drempelsnelheid zit. Wie de fietstabel kopieert onderschat loop-rTSS structureel. Dat is niet alleen rekenkundig fout maar ook fysiologisch, want rustig hardlopen kost metabool en mechanisch meer dan rustig fietsen en hoort dus terecht meer belasting per uur op te bouwen.
 
@@ -292,7 +294,7 @@ Deze coëfficiënten zijn een afgeleide synthese, geen gepubliceerde tabel. Dani
 
 De hellingcorrectie rust op Minetti et al. (2002), die de energiekost van hardlopen maten op hellingen van min 45 tot plus 45 procent. Op vlak terrein kost hardlopen ongeveer 3,40 joule per kilogram per meter, onafhankelijk van de snelheid. Bergop loopt dat op tot bijna 19 joule bij 45 procent stijging. Bergaf daalt het naar een minimum van ongeveer 1,73 joule rond min 20 procent, om daarna weer te stijgen tot 3,92 joule bij min 45 procent, omdat het excentrisch remmen dan zelf energie kost. Dat niet-lineaire verband met een minimum rond min tien tot min twintig procent is de juiste basis voor grade adjustment, en het is precies de reden waarom een vlakke correctiefactor per hoogtemeter niet werkt. Op technisch of zeer steil terrein wordt de genormaliseerde snelheid onbetrouwbaar en is terugvallen op hartslagbelasting verstandiger.
 
-Aerobic decoupling voor hardlopen is de tegenhanger van Pw:HR op de fiets en heet Pa:HR. Je vergelijkt de efficiëntiefactor, genormaliseerde snelheid gedeeld door hartslag, tussen de eerste en de tweede helft van een gelijkmatige aerobe duurloop. Onder vijf procent is de aerobe basis goed voor die duur en intensiteit, tussen vijf en tien procent is hij in ontwikkeling, en boven tien procent is er iets mis: te hard gestart, onvoldoende basis, of hitte en dehydratie. De maat is alleen zinvol bij inspanningen langer dan ongeveer twintig minuten op gelijkmatige intensiteit onder de eerste drempel. Consistent onder vijf procent is het signaal dat de basisfase klaar is en dat er ruimte is voor meer werk in de hoge band.
+Aerobic decoupling voor hardlopen is de tegenhanger van Pw:HR op de fiets en heet Pa:HR. Je vergelijkt de efficiëntiefactor, genormaliseerde snelheid gedeeld door hartslag, tussen de eerste en de tweede helft van een gelijkmatige aerobe duurloop. De grenzen en de minimale duur staan in LOP-10. Ze komen uit de coachingpraktijk (Friel, 2008), niet uit onderzoek. Wel onderzocht is dat marathonlopers met weinig ontkoppeling dichter bij hun critical speed lopen (Smyth et al., 2022). Een hoge waarde kan een te harde start, te weinig basis, hitte of vochttekort betekenen. PeakForm toont ontkoppeling als trend en laat er geen fase of sessie van afhangen; de fase volgt uit PER-01.
 
 ---
 
@@ -320,13 +322,33 @@ PeakForm schaalt daarom de excentrische belasting met het negatieve hoogteversch
 
 ## Hardloopvolume en blessurepreventie
 
-De tien-procent-regel voor wekelijkse volumetoename is een vuistregel met een zwakke bewijsbasis. De richting klopt, geleidelijk is veiliger dan sprongsgewijs, maar het getal is te conservatief voor iemand die weinig loopt en te ruim voor iemand die veel loopt of terugkomt van een blessure.
+De regels staan in het register, LOP-02 tot en met LOP-06, LOP-15 tot en met LOP-17 en LOP-21. Geen ervan is hard: over blessures bij hardlopen is veel onderzocht en weinig vastgesteld. Een systematische review van 36 prospectieve studies noemt het bewijs over frequentie, volume, duur en intensiteit tegenstrijdig (Fredette et al., 2022).
 
-De acute-chronische belastingsratio van Gabbett is beter onderbouwd maar zelf ook omstreden. De veilige band ligt tussen 0,8 en 1,3, en boven 1,5 is het blessurerisico twee tot vier keer verhoogd. De belangrijkste inzicht erachter is de trainingsparadox: een hoge chronische belasting die geleidelijk is opgebouwd beschermt juist tegen blessures. De kritiek richt zich op omgekeerde causaliteit en methodologie.
+Het sterkste signaal is de sprong in één loop (LOP-04). In een cohort van 5205 lopers gaf een loop die meer dan tien procent langer was dan de langste van de laatste dertig dagen duidelijk meer overbelastingsblessures, met het hoogste risico bij een verdubbeling (Frandsen et al., 2025). Het blijft één observationele studie, bij lopers met mediaan ruim negen jaar ervaring. PeakForm begrenst daar de lange loop op en waarschuwt bij een grotere sprong.
 
-Een grote prospectieve studie uit 2025 onder 5205 lopers uit 87 landen en ruim 588.000 sessies zet daar een scherpe kanttekening bij. De ratio over een week tot drie weken voorspelde in die data geen verhoogd risico, terwijl de sprong van één enkele sessie ten opzichte van de langste loop in de laatste dertig dagen dat wel deed. Een sprong van tien tot dertig procent gaf 64 procent meer risico, dertig tot honderd procent gaf 52 procent meer, en meer dan verdubbelen gaf een risicoverhouding van 2,28. De praktische conclusie is dat de individuele sessie belangrijker is dan het weektotaal, en dat PeakForm beide moet bewaken: de ratio als richtlijn, en de sprong van de enkele lange loop als harde grens. Volume en intensiteit gaan bovendien nooit tegelijk omhoog.
+De tienprocentregel voor het weektotaal (LOP-02) is een vuistregel. Beginners die met ongeveer tien procent per week opbouwden hadden evenveel blessures als beginners die met ongeveer 24 procent opbouwden (Buist et al., 2008), en bij Nielsen et al. (2014) begon een niet-significant signaal pas boven dertig procent. We houden de regel aan omdat een beter getal ontbreekt en rustig opbouwen weinig kost, niet omdat hij beschermt. Het ijkpunt is de zwaarste van de laatste weken en niet de vorige week, zodat een herstelweek de opbouw niet terugzet (LOP-03).
 
-Voor beginners en lage weekvolumes geldt strengere geleidelijkheid, voor gevorderden met een hoge chronische belasting zijn grotere absolute sprongen verdedigbaar, maar juist na een onderbreking is voorzichtig terugkeren belangrijker dan het absolute niveau.
+De acute-chronische belastingsratio van Gabbett is bij lopers geen goede stuurknop (LOP-05). In dezelfde studie van Frandsen et al. voorspelde hij geen hoger risico, het verband liep zelfs andersom, en Impellizzeri et al. (2020) laten zien dat de verhouding statistisch gebrekkig is. PeakForm gebruikt hem hooguit voor een melding.
+
+Volume en intensiteit gaan niet in dezelfde week omhoog (LOP-17). Dat is voorzichtigheid: opbouwen via intensiteit of via volume gaf evenveel blessures (Ramskov et al., 2018), en beide tegelijk is niet getest.
+
+Een extra loopdag telt anders dan een langere loop (LOP-15). Bij weinig loopminuten is een tweede of derde dag in procenten altijd een grote stap, terwijl de afzonderlijke lopen kort blijven. Daarom komt er een korte rustige loop bij en blijft het weektotaal daarna even staan. Wie een maand of langer niet liep begint korter dan voorheen (LOP-16), en wie het afgelopen jaar een loopblessure had krijgt het advies trager op te bouwen (LOP-21), omdat een eerdere blessure de sterkste voorspeller van een nieuwe is (van Poppel et al., 2021).
+
+---
+
+## Beginnen met hardlopen
+
+Een beginnende loper is iemand die het afgelopen jaar nauwelijks liep, hoe fit hij verder ook is (LOP-11). Een sterke fietser heeft de conditie om een uur te lopen, maar niet de pezen en botten. Het niveau uit PER-12, dat op CTL rust, zegt hier dus niets over.
+
+Beginners lopen volgens een vast schema van lopen en wandelen (LOP-12), afgeleid van Couch to 5K. Dat programma springt halverwege binnen een week van vijf naar twintig minuten aaneengesloten, en juist daar haken mensen af: in een Britse studie rondde 27 procent van de 110 deelnemers het af (Relph et al., 2023). Ons schema neemt een extra stap, houdt de training binnen een week gelijk en laat een stap herhalen als hij niet lukt. Het totaal aan loopminuten ligt tussen de twee schema's die Buist et al. (2008) vergeleken. Reken ook dan op een blessurekans van ongeveer een op vijf; geen onderzocht schema bracht die omlaag.
+
+Wandelpauzes zijn er alleen voor wie net begint, en niet in een week waarin al lang aaneen gelopen wordt (LOP-13, besluit van Pieter). Wie al loopt krijgt korte rustige lopen in plaats van wandelpauzes.
+
+Drie loopdagen is het advies, één mag (LOP-14). Bij weinig conditie helpt twee keer per week al (Wenger en Bell, 1986); één keer per week gaf in een kleine studie vrijwel geen vooruitgang (Lenk et al., 2025).
+
+Intensiteit komt later. Eerst een paar weken aaneengesloten lopen, dan enkele korte versnellingen op gevoel (LOP-18), en pas met een drempeltempo en genoeg loopminuten echt tempo- en drempelwerk (LOP-19). Bij beginners ging een week met een hogere ervaren zwaarte samen met meer blessures (Kluitenberg et al., 2016). Hoe lang het tot een doel duurt volgt uit de langste loop van nu en de sprongregel, niet uit een vaste toeslag per niveau (LOP-20).
+
+De week zelf is eenvoudig: hoogstens één kwaliteitsloop, op afstand van de lange loop, en de rest rustig (LOP-09).
 
 ---
 
@@ -559,3 +581,31 @@ Laursen, P.B., Shing, C.M., Peake, J.M., Coombes, J.S., Jenkins, D.G. (2002). In
 Rønnestad, B.R., Hansen, J., Vegge, G., Tønnessen, E., Slettaløkken, G. (2015). Short intervals induce superior training adaptations compared with long intervals in cyclists: an effort-matched approach. *Scandinavian Journal of Medicine & Science in Sports*, 25(2), 143-151.
 
 Bickel, C.S., Cross, J.M., Bamman, M.M. (2011). Exercise dosing to retain resistance training adaptations in young and older adults. *Medicine & Science in Sports & Exercise*, 43(7), 1177-1187.
+
+Bangsbo, J. (2024). 10-20-30 exercise training improves fitness and health. *European Journal of Sport Science.*
+
+Buist, I. et al. (2008). No effect of a graded training program on the number of running-related injuries in novice runners. *American Journal of Sports Medicine.*
+
+Fokkema, T. et al. (2020). Training for a (half-)marathon: training volume and longest endurance run related to performance and running injuries. *Scandinavian Journal of Medicine & Science in Sports.*
+
+Fredette, A. et al. (2022). The association between running injuries and training parameters: a systematic review. *Journal of Athletic Training.*
+
+Impellizzeri, F.M. et al. (2020). Acute:chronic workload ratio: conceptual issues and fundamental pitfalls. *International Journal of Sports Physiology and Performance.*
+
+Kluitenberg, B. et al. (2016). The NLstart2run study: training-related factors associated with running-related injuries in novice runners. *Journal of Science and Medicine in Sport.*
+
+Nielsen, R.O. et al. (2014). Excessive progression in weekly running distance and risk of running-related injuries. *Journal of Orthopaedic & Sports Physical Therapy.*
+
+Porcari, J.P. et al. (2018). Comparison of the talk test and percent heart rate reserve for exercise prescription. *Kinesiology.*
+
+Ramskov, D. et al. (2018). Run Clever: no difference in risk of injury when comparing progression in running volume and running intensity. *BMJ Open Sport & Exercise Medicine.*
+
+Relph, N. et al. (2023). Couch-to-5k or Couch to Ouch to Couch!? *International Journal of Environmental Research and Public Health.*
+
+van Poppel, D. et al. (2021). Risk factors for overuse injuries in short- and long-distance running: a systematic review. *Journal of Sport and Health Science.*
+
+Vickers, A.J., Vertosick, E.A. (2016). An empirical study of race times in recreational endurance runners. *BMC Sports Science, Medicine and Rehabilitation.*
+
+Wallace, L.K. et al. (2014). A comparison of methods for quantifying training load. *European Journal of Applied Physiology.*
+
+De volledige bronnenlijst per regel, met DOI, staat in docs/canon/bibliografie.json.
