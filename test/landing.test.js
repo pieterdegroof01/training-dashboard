@@ -194,3 +194,37 @@ describe('aanmelden.html deelt de glasstijl', () => {
     assert.ok(SIGNUP_HTML.indexOf('/css/components.css') < SIGNUP_HTML.indexOf('/css/landing.css'));
   });
 });
+
+describe('aanmelden: sportkeuze als aanvinklijst', () => {
+  test('drie sporten plus anders, met vrij tekstveld', () => {
+    const waarden = [...SIGNUP_HTML.matchAll(/type="checkbox" value="([^"]+)"/g)].map(m => m[1]);
+    assert.deepStrictEqual(waarden, ['fietsen', 'hardlopen', 'kracht', 'anders']);
+    assert.match(SIGNUP_HTML, /id="sport-anders-tekst"[^>]*maxlength="60"[^>]*hidden/);
+    assert.ok(!SIGNUP_HTML.includes('<select'));
+  });
+  test('langste combinatie past binnen de 100 tekens van /api/waitlist', () => {
+    assert.ok(('Fietsen, hardlopen, kracht en anders: ' + 'x'.repeat(60)).length <= 100);
+    assert.match(SERVER_JS, /sport\.slice\(0, 100\)/);
+  });
+});
+
+describe('public/login.html deelt de glasstijl', () => {
+  const LOGIN_HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'login.html'), 'utf8');
+  test('bergscène, glaskaart en gedeelde stylesheets, geen eigen stijlblok', () => {
+    assert.match(LOGIN_HTML, /<body class="pf-scene">/);
+    assert.match(LOGIN_HTML, /class="signup-card signup-card--login pf-glass"/);
+    assert.match(LOGIN_HTML, /\/css\/landing\.css/);
+    assert.ok(!LOGIN_HTML.includes('<style'));
+    assert.strictEqual(countH1(LOGIN_HTML), 1);
+  });
+  test('volgt pf-theme en houdt de velden voor wachtwoordbeheerders', () => {
+    assert.match(LOGIN_HTML, /localStorage\.getItem\('pf-theme'\)/);
+    assert.match(LOGIN_HTML, /autocomplete="username"/);
+    assert.match(LOGIN_HTML, /autocomplete="current-password"/);
+  });
+  test('server.js geeft de pagina met cachehash uit, vóór express.static', () => {
+    assert.match(SERVER_JS, /const LOGIN_HTML = bustLocalAssets\(/);
+    const route = SERVER_JS.indexOf("app.get('/login.html'");
+    assert.ok(route !== -1 && route < SERVER_JS.indexOf("app.use(express.static('public'))"));
+  });
+});

@@ -2061,8 +2061,12 @@ async function waitlistStats() {
     []
   );
   const { rows: perSportRows } = await query(
-    `SELECT COALESCE(sport, 'onbekend') AS sport, COUNT(*) AS count
-     FROM waitlist GROUP BY COALESCE(sport, 'onbekend')`,
+    // Vrije tekst achter "anders:" telt als één groep; "Alle drie" is de keuze van vóór de aanvinklijst
+    `SELECT CASE WHEN sport IS NULL THEN 'onbekend'
+                 WHEN sport = 'Alle drie' THEN 'Fietsen, hardlopen en kracht'
+                 ELSE regexp_replace(sport, '([Aa]nders): .*$', '\\1') END AS sport,
+            COUNT(*) AS count
+     FROM waitlist GROUP BY 1`,
     []
   );
   const perSport = {};

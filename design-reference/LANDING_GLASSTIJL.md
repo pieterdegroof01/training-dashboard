@@ -1,6 +1,6 @@
 # Landingspagina in glasstijl (L8)
 
-Bron van waarheid voor `/welkom` en `/aanmelden`. Vervangt `SPEC.md` en de twee
+Bron van waarheid voor `/welkom`, `/aanmelden` en `/login.html`. Vervangt `SPEC.md` en de twee
 schermafbeeldingen in deze map, die de stijl van voor G1 beschrijven.
 
 Ontwerp: https://claude.ai/artifact/VooAucUZuXpZzMxUBmqscr (alleen zichtbaar voor Pieter).

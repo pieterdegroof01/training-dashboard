@@ -66,6 +66,7 @@ const NOT_FOUND_HTML = _fss.readFileSync(path.join(__dirname, 'public', '404.htm
   .replace(/\/css\/tokens\.css(\?[^"]*)?/g, `/css/tokens.css?v=${_tokensHash}`)
   .replace(/\/css\/style\.css(\?[^"]*)?/g, `/css/style.css?v=${_styleHash}`);
 const LANDING_HTML = bustLocalAssets(_fss.readFileSync(path.join(__dirname, 'views', 'landing.html'), 'utf8'));
+const LOGIN_HTML = bustLocalAssets(_fss.readFileSync(path.join(__dirname, 'public', 'login.html'), 'utf8'));
 const SIGNUP_HTML = bustLocalAssets(_fss.readFileSync(path.join(__dirname, 'views', 'aanmelden.html'), 'utf8'));
 
 const SCHEMA_VERSION = 1;
@@ -373,6 +374,11 @@ app.post('/api/waitlist', async (req, res) => {
 const TAB_ROUTES = ['week', 'activiteiten', 'voeding', 'coach', 'coach/geheugen', 'doelen', 'voortgang', 'trends', 'instellingen', 'start'];
 TAB_ROUTES.forEach(slug => {
   app.get('/' + slug, (req, res) => res.type('html').send(INDEX_HTML));
+});
+// Vóór express.static: anders gaat login.html zonder ?v=-hash op de css de deur uit (G13)
+app.get('/login.html', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.type('html').send(LOGIN_HTML);
 });
 app.use(express.static('public'));
 app.use('/activity-ui', express.static(path.join(__dirname, 'activity-detail', 'dist')));

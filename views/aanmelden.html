@@ -14,23 +14,6 @@
 <link rel="stylesheet" href="/css/components.css">
 <link rel="stylesheet" href="/css/landing.css">
 <style>
-.signup-form { display: flex; flex-direction: column; gap: 18px; margin-top: 4px; }
-.signup-field { display: flex; flex-direction: column; gap: 6px; }
-.signup-field label { font-family: var(--font-body); font-size: 14px; font-weight: 600; color: var(--text); }
-.signup-field input, .signup-field select, .signup-field textarea {
-  font-family: var(--font-body);
-  font-size: 16px;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 12px 14px;
-}
-.signup-field textarea { resize: vertical; min-height: 80px; }
-.signup-field input:focus, .signup-field select:focus, .signup-field textarea:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
 .signup-hp {
   position: absolute;
   width: 1px;
@@ -39,12 +22,7 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
 }
-.signup-submit { margin-top: 4px; }
-.signup-status { font-family: var(--font-body); font-size: 14px; min-height: 20px; }
-.signup-status.is-error { color: var(--red); }
-.signup-status.is-success { color: var(--green); font-weight: 600; }
 </style>
-<link rel="stylesheet" href="/css/select.css">
 </head>
 <body class="pf-scene">
 
@@ -66,16 +44,14 @@
         <input type="email" id="email" name="email" autocomplete="email" maxlength="254" required>
       </div>
 
-      <div class="signup-field">
-        <label for="sport">Wat train je?</label>
-        <select id="sport" name="sport">
-          <option value="">Maak een keuze (optioneel)</option>
-          <option value="Fietsen en kracht">Fietsen en kracht</option>
-          <option value="Hardlopen en kracht">Hardlopen en kracht</option>
-          <option value="Alle drie">Alle drie</option>
-          <option value="Anders">Anders</option>
-        </select>
-      </div>
+      <fieldset class="signup-field signup-sports" id="sports">
+        <legend>Wat train je? <span>Optioneel, vink alles aan wat past.</span></legend>
+        <label class="signup-check"><input type="checkbox" value="fietsen"> Fietsen</label>
+        <label class="signup-check"><input type="checkbox" value="hardlopen"> Hardlopen</label>
+        <label class="signup-check"><input type="checkbox" value="kracht"> Kracht</label>
+        <label class="signup-check"><input type="checkbox" value="anders" id="sport-anders" aria-controls="sport-anders-tekst"> Anders, namelijk</label>
+        <input type="text" id="sport-anders-tekst" class="signup-other" aria-label="Anders, namelijk" placeholder="Bijvoorbeeld zwemmen" maxlength="60" hidden>
+      </fieldset>
 
       <div class="signup-field">
         <label for="note">Waar loop je nu tegenaan?</label>
@@ -88,8 +64,8 @@
       </div>
 
       <button type="submit" class="btn btn-primary signup-submit">Zet me op de lijst</button>
-      <p id="signup-status" class="signup-status" role="status" aria-live="polite"></p>
     </form>
+    <p id="signup-status" class="signup-status" role="status" aria-live="polite"></p>
 
     <a class="signup-back" href="/welkom">← Terug naar peakform.me</a>
   </div>
@@ -103,6 +79,28 @@
   var status = document.getElementById('signup-status');
   var submitBtn = form.querySelector('button[type="submit"]');
   var hp = document.getElementById('hp');
+
+  var anders = document.getElementById('sport-anders');
+  var andersTekst = document.getElementById('sport-anders-tekst');
+
+  anders.addEventListener('change', function () {
+    andersTekst.hidden = !anders.checked;
+    if (anders.checked) andersTekst.focus();
+  });
+
+  // Eén leesbare tekst, zelfde vorm als de oude keuzes ("Fietsen en kracht"),
+  // zodat bestaande aanmeldingen en de wachtlijst in het beheer blijven kloppen.
+  // "anders" staat altijd achteraan: waitlistStats in db.js knipt de vrije tekst eraf.
+  function sportTekst() {
+    var delen = [].map.call(document.querySelectorAll('#sports input:checked'), function (c) {
+      var vrij = andersTekst.value.trim();
+      return c === anders && vrij ? 'anders: ' + vrij : c.value;
+    });
+    if (!delen.length) return '';
+    var laatste = delen.pop();
+    var tekst = delen.length ? delen.join(', ') + ' en ' + laatste : laatste;
+    return tekst.charAt(0).toUpperCase() + tekst.slice(1);
+  }
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -120,7 +118,7 @@
 
     var payload = {
       email: document.getElementById('email').value.trim(),
-      sport: document.getElementById('sport').value,
+      sport: sportTekst(),
       note: document.getElementById('note').value,
       hp: hp.value,
     };

@@ -93,7 +93,7 @@ describe('cascade-volgorde: tokens.css laadt vóór de andere stylesheet', () =>
     { file: 'public/404.html', other: /\/css\/style\.css/ },
     { file: 'views/landing.html', other: /\/css\/landing\.css/ },
     { file: 'views/aanmelden.html', other: /\/css\/landing\.css/ },
-    { file: 'public/login.html', other: /<style>/ },
+    { file: 'public/login.html', other: /href="\/css\/landing\.css/ },
   ];
 
   for (const { file, other } of cases) {
