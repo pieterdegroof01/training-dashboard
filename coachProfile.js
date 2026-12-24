@@ -158,7 +158,14 @@ function lichaamLines({ settings = {}, weight = {}, today }) {
 // ── Beschikbaarheid ─────────────────────────────────────────────────────────
 function beschikbaarheidLines({ settings = {}, patterns = [], availabilitySlots = [], today }) {
   const out = [];
-  const wc = settings.weekCapacity || {};
+  // Met een vast weekpatroon vervallen de losse velden uit weekCapacity.
+  const pattern = settings.weekPattern && settings.weekPattern.slots || [];
+  const wc = pattern.length ? {} : settings.weekCapacity || {};
+  if (pattern.length) {
+    const sport = { cycling: 'fietsen', running: 'lopen', strength: 'kracht' };
+    out.push(site('beschikbaarheid', 'settings.weekPattern', HREF.doelen, 'Vaste week (tijd per dag is een maximum): ' + pattern.map(s =>
+      `${DAY_NL[s.day]}${s.time_of_day ? ' ' + s.time_of_day : ''} ${s.minutes} min ${s.modalities.map(m => sport[m]).join(' of ')}${s.biweekly_from ? ' (om de week)' : ''}`).join('; ')));
+  }
   const hours = pos(wc.hours);
   if (hours) out.push(site('beschikbaarheid', 'settings.weekCapacity.hours', HREF.doelen, `Weekcapaciteit: ${nlNum(hours)} uur training per week`));
   const ss = Number(wc.strengthSessions);

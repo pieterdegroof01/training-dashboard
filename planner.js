@@ -22,6 +22,7 @@ const { MIN_HOURS_BETWEEN_HIT, MAINTENANCE_HIT_SESSIONS, HIT_SESSION_TSS,
         RUN_EASY_RPE_MAX, RUN_WALK_PROGRAM, RUN_WALK_WARMUP_MIN,
         // Fietsen op gevoel, eerste intervallen en weinig ritten (canon:FIE-03, 07, 09).
         RIDE_EASY_RPE_MAX, RIDE_FIRST_INTERVAL, RIDE_FIRST_INTERVAL_RPE, RIDE_FEW_DAYS_MAX, RIDE_FEW_DAYS_LONG_SHARE, RIDE_WEEK_GROWTH } = require('./canonConstants.generated');
+const CANON = require('./canonConstants.generated');
 // Sinds C5j zijn fase, blokweek, herstelweek, taper, weekdoel en verdeling
 // engine-uitvoer (computeTrainingPlan/computeMacrocycle). De planner verdeelt
 // die cijfers alleen nog over sessies.
@@ -1514,46 +1515,40 @@ function goalsToGoalSet(legacyGoals, currentWeight, nowMs, events = null) {
 // gewicht en gelijke fase-voorkeur (sectie 5).
 const MODALITY_ORDER = ['cycling', 'strength', 'running'];
 
-// Cycling is het anker (1.0): Wilson et al. 2012 vindt bij fietsen geen
-// significante krachtdecrementen door interferentie. Running is null hier
-// omdat zijn gewicht atleet-variabel is en uit params komt, niet uit een
-// vaste tabel — zie modalityInterferenceWeight. Strength is de bron niet de
-// ontvanger van interferentie in deze richting en heeft daarom geen eigen
-// gewicht nodig.
+// Fietsen is het ijkpunt (1,0). Running is null omdat dat gewicht uit params
+// komt, zie modalityInterferenceWeight. Kracht is hier de ontvanger van de
+// interferentie, niet de bron, en heeft geen gewicht nodig. canon:INT-02
 const MODALITY_INTERFERENCE = { cycling: 1.0, running: null, strength: null };
+const [RUN_INTERFERENCE_MIN, RUN_INTERFERENCE_MAX] = CANON.CANON_REGELS['INT-02'].parameters.runInterferenceWeight.band;
 
 // Puur. Geeft het interferentiegewicht van modality t.o.v. het fiets-anker
-// (1.0). Voor running komt de waarde uit params, geclampt op de gepubliceerde
-// band 1.5-2.0 (Wilson 2012, semi-kwantitatief). Nooit een default hardcoden
-// buiten de clampgrenzen: ontbreekt de waarde, dan is 1.5 (de bandbodem) de
-// enige toegestane terugval.
+// (1.0). Voor running komt de waarde uit params, geclampt op de band van
+// INT-02. Ontbreekt de waarde, dan is de bandbodem de enige terugval.
 function modalityInterferenceWeight(modality, params) {
   if (modality === 'cycling') return MODALITY_INTERFERENCE.cycling;
   if (modality === 'running') {
-    const w = typeof params?.runInterferenceWeight === 'number' ? params.runInterferenceWeight : 1.5;
-    return Math.min(2.0, Math.max(1.5, w));
+    const w = typeof params?.runInterferenceWeight === 'number' ? params.runInterferenceWeight : RUN_INTERFERENCE_MIN;
+    return Math.min(RUN_INTERFERENCE_MAX, Math.max(RUN_INTERFERENCE_MIN, w));
   }
   return 1.0;
 }
 
-// Puur, muteert params niet. De 6-uursbodem (minHoursRunToLegs) is de harde
-// fysiologische ondergrens uit Wilson 2012 en is universeel: de leerlaag (C9)
-// mag hem nooit onderschrijden. preferredHoursRunToLegs en eimdRecoveryHours
-// zijn daarom ook naar boven toe verankerd op elkaar (eimd >= preferred >=
-// min), zodat een geleerde waarde de volgorde niet kan omdraaien. De weging
-// runInterferenceWeight is wél personaliseerbaar, maar binnen zijn eigen band.
+// Puur, muteert params niet. De ondergrens van zes uur tussen lopen en benen
+// (canon:INT-03, Robineau e.a. 2016) mag de leerlaag (C9) niet onderschrijden.
+// preferredHoursRunToLegs en eimdRecoveryHours (canon:INT-10) zijn daarom ook
+// naar boven toe verankerd op elkaar (eimd >= preferred >= min), zodat een
+// geleerde waarde de volgorde niet kan omdraaien.
 function clampInterferenceParams(params) {
-  const runInterferenceWeight = Math.min(2.0, Math.max(1.5, params.runInterferenceWeight));
-  const minHoursRunToLegs = Math.max(6, params.minHoursRunToLegs);
+  const runInterferenceWeight = Math.min(RUN_INTERFERENCE_MAX, Math.max(RUN_INTERFERENCE_MIN, params.runInterferenceWeight));
+  const minHoursRunToLegs = Math.max(CANON.MIN_HOURS_RUN_TO_LEGS, params.minHoursRunToLegs);
   const preferredHoursRunToLegs = Math.max(minHoursRunToLegs, params.preferredHoursRunToLegs);
   const eimdRecoveryHours = Math.max(preferredHoursRunToLegs, params.eimdRecoveryHours);
   return { ...params, runInterferenceWeight, minHoursRunToLegs, preferredHoursRunToLegs, eimdRecoveryHours };
 }
 
 // Puur. prev/next zijn descriptors { modality, isLegs, eimdFlag }. Fiets-legs
-// valt hier bewust buiten: Wilson 2012 vindt bij fietsen geen significante
-// krachtdecrementen, en de bestaande fiets-legs-heuristiek leeft al in de
-// AI-prompt van server.js — die blijft ongemoeid.
+// valt hier bewust buiten: daarvoor geldt het zoneplafond uit engine.js
+// (canon:INT-04 canon:INT-07).
 function requiredSeparationHours(prev, next, params) {
   const p = clampInterferenceParams(params);
   const runLegsPair =
@@ -1722,9 +1717,8 @@ const DEFAULT_SLOT_HOUR = 18;
 // Temporele voorkeur binnen de week, geen selectievolgorde.
 const STRENGTH_SPLIT_ORDER = ['push', 'pull', 'legs'];
 
-// Aanname, analoog aan de bestaande RUNNING_SESSION_MIN; sectie 5 geeft geen
-// minuten.
-const STRENGTH_SESSION_MIN = 60;
+// Lengte van een krachtsessie zolang de planner het tijdvak niet volgt. canon:KRA-24
+const { STRENGTH_SESSION_MIN } = CANON;
 
 // C8: terugval voor de TSS die een wedstrijddag van het weekbudget vrijhoudt,
 // voor een rij zonder race_tss. Sinds C8b levert de engine race_tss per
@@ -3500,10 +3494,10 @@ if (require.main === module) {
     ctlTimeConstantDays:         42,
     atlTimeConstantDays:          7,
     minTsbForQuality:           -10,
-    runInterferenceWeight:      1.75,
-    minHoursRunToLegs:             6,
-    preferredHoursRunToLegs:       24,
-    eimdRecoveryHours:             48,
+    runInterferenceWeight:      CANON.RUN_INTERFERENCE_WEIGHT,
+    minHoursRunToLegs:          CANON.MIN_HOURS_RUN_TO_LEGS,
+    preferredHoursRunToLegs:    CANON.PREFERRED_HOURS_RUN_TO_LEGS,
+    eimdRecoveryHours:          CANON.EIMD_RECOVERY_HOURS,
     maxHitSessionsPerWeek:         2,
     minHoursBetweenHit:           48,
     timeBudgetHighMinHours:       12,

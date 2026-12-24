@@ -60,6 +60,16 @@
       "loop": "primair",
       "fiets": "secundair",
       "kracht": "ondersteunend"
+    },
+    "strength": {
+      "kracht": "primair",
+      "fiets": "secundair",
+      "loop": "secundair"
+    },
+    "hypertrophy": {
+      "kracht": "primair",
+      "fiets": "secundair",
+      "loop": "secundair"
     }
   },
   "vragen": [
@@ -196,14 +206,17 @@
           "ftp",
           "vo2max",
           "fatloss",
-          "maintenance"
+          "maintenance",
+          "strength",
+          "hypertrophy"
         ]
       },
       "onderscheid": [
         "doeltype"
       ],
       "regels": [
-        "PER-09"
+        "PER-09",
+        "INT-15"
       ],
       "leeg": []
     },
@@ -223,7 +236,9 @@
           "ftp",
           "vo2max",
           "fatloss",
-          "maintenance"
+          "maintenance",
+          "strength",
+          "hypertrophy"
         ]
       },
       "onderscheid": [
@@ -232,7 +247,9 @@
         "doeltype"
       ],
       "regels": [
-        "PER-10"
+        "PER-10",
+        "KRA-21",
+        "INT-15"
       ],
       "leeg": []
     },
@@ -382,7 +399,9 @@
           "ftp",
           "vo2max",
           "fatloss",
-          "maintenance"
+          "maintenance",
+          "strength",
+          "hypertrophy"
         ]
       },
       "onderscheid": [
@@ -390,7 +409,8 @@
         "urenbudget"
       ],
       "regels": [
-        "PER-18"
+        "PER-18",
+        "INT-15"
       ],
       "leeg": []
     },
@@ -455,7 +475,9 @@
           "ftp",
           "vo2max",
           "fatloss",
-          "maintenance"
+          "maintenance",
+          "strength",
+          "hypertrophy"
         ]
       },
       "onderscheid": [
@@ -464,7 +486,8 @@
         "discipline"
       ],
       "regels": [
-        "PER-22"
+        "PER-22",
+        "INT-15"
       ],
       "leeg": []
     },
@@ -1899,17 +1922,11 @@
         "niveau",
         "urenbudget"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Fiets 1,0 en lopen 1,75 als gewicht; het gewicht wordt bewaard maar verandert geen planbeslissing behalve via de scheidingstijden.",
-          "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
-          "engine": [
-            "planner.modalityInterferenceWeight"
-          ]
-        }
-      ]
+      "regels": [
+        "INT-01",
+        "INT-02"
+      ],
+      "leeg": []
     },
     {
       "id": "V-INT-02",
@@ -1925,37 +1942,13 @@
         "discipline",
         "urenbudget"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "toepassing": {
-            "discipline": [
-              "loop",
-              "kracht"
-            ]
-          },
-          "soort": "canon",
-          "gedrag": "Lopen en benen: minstens 6 uur, voorkeur 24, 48 na excentrische belasting.",
-          "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
-          "engine": [
-            "planner.requiredSeparationHours"
-          ]
-        },
-        {
-          "toepassing": {
-            "discipline": [
-              "fiets"
-            ]
-          },
-          "soort": "canon",
-          "gedrag": "Fietsen en benen: geen scheidingsregel, alleen een zoneplafond en hoogstens Z2 binnen 6 uur voor de beensessie. Bovenlichaam heeft geen regel.",
-          "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
-          "engine": [
-            "engine.LEGS_PRE_SEPARATION_HOURS",
-            "engine.cyclingCeilingFromEvent"
-          ]
-        }
-      ]
+      "regels": [
+        "INT-03",
+        "INT-04",
+        "INT-05",
+        "INT-09"
+      ],
+      "leeg": []
     },
     {
       "id": "V-INT-03",
@@ -1975,18 +1968,10 @@
       "onderscheid": [
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Eigen score; alle factoren en klassegrenzen zijn schattingen.",
-          "canon_sectie": "Beenbelasting uit krachttraining en het fietsplafond",
-          "engine": [
-            "engine.computeLegLoad",
-            "engine.LEG_EXERCISE_CLASSES"
-          ]
-        }
-      ]
+      "regels": [
+        "INT-06"
+      ],
+      "leeg": []
     },
     {
       "id": "V-INT-04",
@@ -2008,36 +1993,11 @@
         "discipline",
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "toepassing": {
-            "discipline": [
-              "fiets"
-            ]
-          },
-          "soort": "canon",
-          "gedrag": "Plafond Z2 en daarna Z3, 24 tot 96 uur naar klasse. Uren zijn schattingen.",
-          "canon_sectie": "Beenbelasting uit krachttraining en het fietsplafond",
-          "engine": [
-            "engine.LEG_LOAD_CLASSES",
-            "engine.cyclingCeilingFromEvent"
-          ]
-        },
-        {
-          "toepassing": {
-            "discipline": [
-              "loop"
-            ]
-          },
-          "soort": "canon",
-          "gedrag": "Geen zoneplafond voor lopen; alleen de scheidingstijd van 6 tot 48 uur.",
-          "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
-          "engine": [
-            "planner.requiredSeparationHours"
-          ]
-        }
-      ]
+      "regels": [
+        "INT-07",
+        "INT-08"
+      ],
+      "leeg": []
     },
     {
       "id": "V-INT-05",
@@ -2058,17 +2018,10 @@
       "onderscheid": [
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Vlag bij meer dan 250 dalingsmeters of meer dan 25 procent in Z4 en Z5; grenzen zijn schattingen. Gewenning (repeated bout effect) telt niet mee.",
-          "canon_sectie": "Excentrische belasting en spierschade",
-          "engine": [
-            "engine.computeEccentricLoad"
-          ]
-        }
-      ]
+      "regels": [
+        "INT-10"
+      ],
+      "leeg": []
     },
     {
       "id": "V-INT-06",
@@ -2083,23 +2036,79 @@
       "toepassing": {
         "discipline": [
           "kracht"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance",
+          "short_steady",
+          "threshold_steady",
+          "variable",
+          "long_steady",
+          "run_short",
+          "run_threshold",
+          "run_long"
         ]
       },
       "onderscheid": [
         "doeltype",
         "urenbudget"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Eén beensessie per week, als eerste geplaatst.",
-          "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
-          "engine": [
-            "planner.selectStrengthSplits"
-          ]
-        }
-      ]
+      "regels": [
+        "INT-11",
+        "INT-12",
+        "INT-14"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-INT-07",
+      "domein": "INT",
+      "vraag": "Wat vervalt eerst als kracht en duur niet allebei in de week passen?",
+      "pico": {
+        "p": "Hybride atleten met te weinig dagen of uren",
+        "i": "Het ondersteunende onderdeel inkorten",
+        "c": "Alles evenredig inkorten",
+        "o": "Prestatie op het hoofddoel, behoud van het andere onderdeel"
+      },
+      "onderscheid": [
+        "doeltype",
+        "urenbudget"
+      ],
+      "regels": [
+        "INT-13"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-INT-08",
+      "domein": "INT",
+      "vraag": "Hoeveel duurtraining past naast kracht als hoofddoel?",
+      "pico": {
+        "p": "Krachtsporters die ook lopen of fietsen",
+        "i": "Duur op behoudsniveau",
+        "c": "Duur die elke week opbouwt",
+        "o": "Krachtwinst, behoud van duurvermogen"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ],
+        "doeltype": [
+          "strength",
+          "hypertrophy"
+        ]
+      },
+      "onderscheid": [
+        "discipline"
+      ],
+      "regels": [
+        "INT-15"
+      ],
+      "leeg": []
     },
     {
       "id": "V-KRA-01",
@@ -2117,17 +2126,10 @@
         ]
       },
       "onderscheid": [],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Epley; boven 10 tot 12 herhalingen onbetrouwbaar (gaat mee in CAN08).",
-          "canon_sectie": "e1RM en krachtprogressie",
-          "engine": [
-            "engine.computeWorkoutStrengthSummary"
-          ]
-        }
-      ]
+      "regels": [
+        "KRA-01"
+      ],
+      "leeg": []
     },
     {
       "id": "V-KRA-02",
@@ -2147,17 +2149,11 @@
       "onderscheid": [
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "4,2 procent als ruisgrens; plateau over 3 maanden. Geen onderscheid naar niveau.",
-          "canon_sectie": "e1RM en krachtprogressie",
-          "engine": [
-            "engine.detectPlateau"
-          ]
-        }
-      ]
+      "regels": [
+        "KRA-02",
+        "KRA-03"
+      ],
+      "leeg": []
     },
     {
       "id": "V-KRA-03",
@@ -2179,17 +2175,15 @@
         "doeltype",
         "urenbudget"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Richtwaarde 10 werksets voor elke spiergroep, elk niveau en elk doel.",
-          "canon_sectie": "Weekvolume per spiergroep en progressie per sessie",
-          "engine": [
-            "engine.MUSCLE_SETS_WEEK_TARGET"
-          ]
-        }
-      ]
+      "regels": [
+        "KRA-04",
+        "KRA-05",
+        "KRA-06",
+        "KRA-07",
+        "KRA-26",
+        "KRA-27"
+      ],
+      "leeg": []
     },
     {
       "id": "V-KRA-04",
@@ -2209,17 +2203,11 @@
       "onderscheid": [
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "Een herhaling erbij, vanaf 12 herhalingen een gewichtsstap; stilstand na drie gelijke topsets.",
-          "canon_sectie": "Weekvolume per spiergroep en progressie per sessie",
-          "engine": [
-            "engine.workoutCoachContext"
-          ]
-        }
-      ]
+      "regels": [
+        "KRA-10",
+        "KRA-11"
+      ],
+      "leeg": []
     },
     {
       "id": "V-KRA-05",
@@ -2240,17 +2228,11 @@
         "urenbudget",
         "doeltype"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "engine",
-          "gedrag": "Benen eerst, dan push en pull; bij 2 sessies dus benen en push, pull vervalt. Full body alleen bij een lang doel.",
-          "engine": [
-            "planner.selectStrengthSplits",
-            "planner.STRENGTH_SPLIT_ORDER"
-          ]
-        }
-      ]
+      "regels": [
+        "KRA-13",
+        "KRA-14"
+      ],
+      "leeg": []
     },
     {
       "id": "V-KRA-06",
@@ -2265,6 +2247,20 @@
       "toepassing": {
         "discipline": [
           "kracht"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance",
+          "short_steady",
+          "threshold_steady",
+          "variable",
+          "long_steady",
+          "run_short",
+          "run_threshold",
+          "run_long"
         ]
       },
       "onderscheid": [
@@ -2272,17 +2268,10 @@
         "urenbudget",
         "niveau"
       ],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "canon",
-          "gedrag": "2 sessies in base en build, 1 vanaf de piek, van 60 minuten. Zonder event altijd 2.",
-          "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
-          "engine": [
-            "planner.SESSION_TABLE"
-          ]
-        }
-      ]
+      "regels": [
+        "KRA-15"
+      ],
+      "leeg": []
     },
     {
       "id": "V-KRA-07",
@@ -2300,17 +2289,226 @@
         ]
       },
       "onderscheid": [],
-      "regels": [],
-      "leeg": [
-        {
-          "soort": "engine",
-          "gedrag": "RPE 7,5 voor de belasting en 8 voor de beenbelasting.",
-          "engine": [
-            "engine.computeETLForHevyWorkout",
-            "engine.computeLegLoad"
-          ]
-        }
-      ]
+      "regels": [
+        "KRA-22"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-KRA-08",
+      "domein": "KRA",
+      "vraag": "Hoe vaak train je per week met kracht of spiermassa als hoofddoel?",
+      "pico": {
+        "p": "Volwassenen met kracht of spiermassa als hoofddoel, met en zonder duursport",
+        "i": "Twee, drie of vier trainingen per week",
+        "c": "Eén training per week",
+        "o": "Kracht, spiermassa, volhouden"
+      },
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "strength",
+          "hypertrophy"
+        ]
+      },
+      "onderscheid": [
+        "niveau",
+        "doeltype"
+      ],
+      "regels": [
+        "KRA-17",
+        "KRA-25"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-KRA-09",
+      "domein": "KRA",
+      "vraag": "Hoe bepaal je het krachtniveau?",
+      "pico": {
+        "p": "Iedereen die met kracht begint of doorgaat",
+        "i": "Maanden regelmatige krachttraining",
+        "c": "Niveau uit de duursport, of kracht naar lichaamsgewicht",
+        "o": "Passende zwaarte en progressie"
+      },
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "onderscheid": [
+        "niveau"
+      ],
+      "regels": [
+        "KRA-12"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-KRA-10",
+      "domein": "KRA",
+      "vraag": "Hoe begint iemand zonder krachtervaring?",
+      "pico": {
+        "p": "Beginners in kracht, ook fitte duursporters",
+        "i": "Eerste weken licht en met weinig sets",
+        "c": "Meteen de gewone zwaarte",
+        "o": "Spierpijn, kwaliteit van duursessies, kracht, volhouden"
+      },
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "onderscheid": [
+        "niveau"
+      ],
+      "regels": [
+        "KRA-18"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-KRA-11",
+      "domein": "KRA",
+      "vraag": "Hoe hervat je kracht na een pauze?",
+      "pico": {
+        "p": "Krachtsporters na drie weken of langer zonder kracht",
+        "i": "Lager gewicht en minder sets, daarna terug",
+        "c": "Verder op het oude gewicht",
+        "o": "Spierschade, tijd tot het oude niveau"
+      },
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "onderscheid": [
+        "niveau"
+      ],
+      "regels": [
+        "KRA-19"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-KRA-12",
+      "domein": "KRA",
+      "vraag": "Hoe ziet kracht eruit in een lichtere week, en hoe vaak komt die zonder wedstrijd?",
+      "pico": {
+        "p": "Mensen die kracht trainen, met en zonder duurdoel",
+        "i": "Minder sets en minder inspanning",
+        "c": "Doortrainen of helemaal stoppen",
+        "o": "Kracht, spiermassa, herstel"
+      },
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "onderscheid": [
+        "doeltype",
+        "niveau"
+      ],
+      "regels": [
+        "KRA-20",
+        "KRA-21"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-KRA-13",
+      "domein": "KRA",
+      "vraag": "Hoe zwaar en hoe dicht bij falen zijn de sets?",
+      "pico": {
+        "p": "Mensen die kracht trainen, per hoofddoel",
+        "i": "Zware sets met herhalingen in reserve",
+        "c": "Lichte sets of sets tot falen",
+        "o": "Maximale kracht, spiermassa, herstel naast duurtraining"
+      },
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "onderscheid": [
+        "doeltype"
+      ],
+      "regels": [
+        "KRA-08",
+        "KRA-09"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-KRA-14",
+      "domein": "KRA",
+      "vraag": "Wat verandert er zonder zware gewichten?",
+      "pico": {
+        "p": "Mensen die thuis of met weinig materiaal trainen",
+        "i": "Veel herhalingen dicht bij falen",
+        "c": "Zware gewichten",
+        "o": "Kracht, spiermassa"
+      },
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "onderscheid": [
+        "doeltype"
+      ],
+      "regels": [
+        "KRA-23"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-KRA-15",
+      "domein": "KRA",
+      "vraag": "Hoe weinig kracht is genoeg om vast te houden wat je hebt?",
+      "pico": {
+        "p": "Mensen die kracht tijdelijk terugzetten, ook boven de 60",
+        "i": "Eén training per week op gelijk gewicht",
+        "c": "Stoppen of doortrainen",
+        "o": "Behoud van kracht en spiermassa"
+      },
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "onderscheid": [
+        "doeltype"
+      ],
+      "regels": [
+        "KRA-16"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-KRA-16",
+      "domein": "KRA",
+      "vraag": "Wat staat er in een krachttraining van 30, 45 of 60 minuten?",
+      "pico": {
+        "p": "Mensen met een vast tijdvak voor kracht",
+        "i": "Vaste bewegingen, minder sets bij minder tijd",
+        "c": "Eén vaste training van 60 minuten",
+        "o": "Kracht per bestede minuut, volledigheid"
+      },
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "onderscheid": [
+        "urenbudget"
+      ],
+      "regels": [
+        "KRA-24"
+      ],
+      "leeg": []
     },
     {
       "id": "V-LOP-01",
@@ -2435,7 +2633,9 @@
           "short_steady",
           "threshold_steady",
           "variable",
-          "long_steady"
+          "long_steady",
+          "strength",
+          "hypertrophy"
         ]
       },
       "onderscheid": [
@@ -3147,7 +3347,9 @@
           "ftp",
           "vo2max",
           "fatloss",
-          "maintenance"
+          "maintenance",
+          "strength",
+          "hypertrophy"
         ]
       },
       "reden": "Zonder event is er geen taper."
@@ -3160,7 +3362,9 @@
           "ftp",
           "vo2max",
           "fatloss",
-          "maintenance"
+          "maintenance",
+          "strength",
+          "hypertrophy"
         ],
         "discipline": [
           "kracht"
@@ -3312,7 +3516,7 @@
         "regels": [],
         "leeg": {
           "soort": "geen",
-          "gedrag": "Geen aanpassing."
+          "gedrag": "Geen aanpassing. KRA-16 legt voor behoud van kracht vanaf 60 jaar 2 trainingen per week vast; strengthLibrary.strengthSessions volgt die, de planner nog niet (KR2)."
         }
       },
       {
@@ -3629,7 +3833,7 @@
         "regels": [],
         "leeg": {
           "soort": "geen",
-          "gedrag": "Geen aanpassing; kracht heeft geen niveau."
+          "gedrag": "Geen aanpassing in de code. KRA-12 bepaalt het krachtniveau, KRA-11 en KRA-17 progressie en frequentie per niveau, KRA-18 de beginnersstart, KRA-26 het setdoel van een beginner; strengthLibrary.js volgt die, de planner nog niet (KR2). Voor de interferentie geldt geen onderscheid: de meta-analyses spreken elkaar tegen (INT-01)."
         }
       },
       {
@@ -3835,7 +4039,7 @@
         "regels": [],
         "leeg": {
           "soort": "geen",
-          "gedrag": "Geen doeltype voor spieropbouw."
+          "gedrag": "Het doeltype hypertrophy bestaat in de canon (KRA-07, KRA-09), nog niet in de planner. De grootte van een energieoverschot naast duurtraining is niet vastgelegd."
         }
       },
       {
@@ -4124,7 +4328,7 @@
         "regels": [],
         "leeg": {
           "soort": "engine",
-          "gedrag": "Zonder RPE geldt 7,5 of 8; de beenbelasting meldt een lage dekking.",
+          "gedrag": "Zonder RPE geldt 7,5 of 8; de beenbelasting meldt een lage dekking. Vastgelegd in KRA-22.",
           "engine": [
             "engine.computeLegLoad"
           ]
@@ -4197,7 +4401,7 @@
         "regels": [],
         "leeg": {
           "soort": "engine",
-          "gedrag": "Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht hervat op de oude zwaarte. Lopen begint na 30 dagen op de helft (LOP-16, runPlan.planRunWeek). Fietsen begint na 28 dagen op 70 procent en na 84 dagen op de helft (FIE-11, ridePlan.planRideWeek).",
+          "gedrag": "Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht hervat op de oude zwaarte. Lopen begint na 30 dagen op de helft (LOP-16, runPlan.planRunWeek). Fietsen begint na 28 dagen op 70 procent en na 84 dagen op de helft (FIE-11, ridePlan.planRideWeek). Voor kracht volgt strengthLibrary.js de herstart uit KRA-19; de planner nog niet (KR2).",
           "engine": [
             "engine.computeMacrocycle"
           ]
@@ -4287,7 +4491,7 @@
         "regels": [],
         "leeg": {
           "soort": "geen",
-          "gedrag": "Geen invoer voor materiaal; het plan veronderstelt een volledige sportschool en vrije keuze tussen binnen en buiten fietsen."
+          "gedrag": "Geen invoer voor materiaal; het plan veronderstelt een volledige sportschool en vrije keuze tussen binnen en buiten fietsen. Een krachtschema van PeakForm kent drie soorten materiaal en volgt KRA-23 (strengthLibrary.js); de planner nog niet (KR2)."
         }
       }
     ],
@@ -4615,25 +4819,6 @@
     },
     {
       "as": "doeltype",
-      "waarde": "kracht_als_hoofddoel",
-      "gedrag_nu": "De planner heeft een sessietabel voor kracht dominant, maar geen doelkeuze die daar uitkomt.",
-      "engine": [
-        "planner.SESSION_TABLE",
-        "planner.goalsToGoalSet"
-      ],
-      "vraag": "V-PER-17"
-    },
-    {
-      "as": "doeltype",
-      "waarde": "spieropbouw",
-      "gedrag_nu": "Bestaat niet; een atleet die massa wil opbouwen krijgt de gewone verdeling.",
-      "engine": [
-        "engine.GOAL_PROFILES"
-      ],
-      "vraag": "V-KRA-03"
-    },
-    {
-      "as": "doeltype",
       "waarde": "loopdoel_zonder_event",
       "gedrag_nu": "base, ftp, vo2max, fatloss en maintenance zijn fietsdoelen; een loper zonder wedstrijd kan lopen niet als hoofddiscipline kiezen.",
       "engine": [
@@ -4686,15 +4871,6 @@
         "engine.computeETLForActivity"
       ],
       "vraag": "V-BEL-04"
-    },
-    {
-      "as": "niveau",
-      "waarde": "niveau_voor_kracht",
-      "gedrag_nu": "Het niveau bestaat alleen voor fietsen en lopen; kracht heeft er geen.",
-      "engine": [
-        "engine.LEVEL_CTL_BOUNDS"
-      ],
-      "vraag": "V-PER-08"
     },
     {
       "as": "niveau",

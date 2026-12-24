@@ -80,6 +80,12 @@ const WORKOUT_SPORTS = {
     tssZones: ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'],
   },
 };
+// Krachtbibliotheek (KR4), docs/canon/workouts/kracht.json: een eigen vorm, want
+// kracht kent geen zones of duur. Gelezen door strengthLibrary.js.
+const STRENGTH_MOVEMENTS = ['knie', 'heup', 'duwen', 'trekken', 'romp'];
+const STRENGTH_EQUIPMENT = ['sportschool', 'dumbbells', 'lichaamsgewicht'];
+const STRENGTH_SPLITS = ['full', 'upper', 'lower'];
+const STRENGTH_EXERCISE_FIELDS = ['id', 'status', 'naam', 'titel', 'beweging', 'spier', 'materiaal', 'vanaf_niveau', 'uitvoering'];
 const WORKOUT_PHASES = ['base', 'build', 'peak', 'taper', 'race_week'];
 const WORKOUT_ENVIRONMENTS = ['buiten', 'binnen'];
 const WORKOUT_EVIDENCE = ['bewijs', 'afleiding', 'keuze'];
@@ -111,17 +117,19 @@ function loadRegister(dir = DEFAULT_DIR) {
     for (const r of content.regels || []) regels.push({ ...r, _domein: d.prefix, _bestand: d.bestand });
   }
   const workouts = [];
+  let kracht = null;
   const workoutDir = path.join(dir, 'workouts');
   if (fs.existsSync(workoutDir)) {
     for (const f of fs.readdirSync(workoutDir).filter(n => n.endsWith('.json')).sort()) {
       const content = readJson(path.join(workoutDir, f));
       const bestand = `workouts/${f}`;
+      if (content.sport === 'kracht') { kracht = { ...content, _bestand: bestand }; continue; }
       if (WORKOUT_SPORTS[content.sport] === undefined) { loadErrors.push(`${bestand}: onbekende sport ${content.sport}`); continue; }
       if (!Array.isArray(content.workouts)) { loadErrors.push(`${bestand}: veld workouts moet een lijst zijn`); continue; }
       for (const w of content.workouts) workouts.push({ ...w, _sport: content.sport, _bestand: bestand });
     }
   }
-  return { assen, domeinen, bibliografie, regels, workouts, loadErrors };
+  return { assen, domeinen, bibliografie, regels, workouts, kracht, loadErrors };
 }
 
 // ─── Hulpfuncties ────────────────────────────────────────────────────────────
@@ -403,6 +411,7 @@ function validateRegister(reg, options = {}) {
   }
 
   validateWorkouts(reg, byId, today, errors, warnings);
+  if (reg.kracht) validateStrength(reg, byId, errors);
 
   // Regel-ID's in code moeten bestaan en actief zijn.
   const codeFiles = options.codeFiles || listCodeFiles(root).map(file => ({ file, src: fs.readFileSync(file, 'utf8') }));
@@ -423,6 +432,55 @@ function validateRegister(reg, options = {}) {
 // vragen een bron, bewijs een wetenschappelijke) en de structuur bouwbaar door
 // planner.buildBlocksFromWorkout. Het dagplafond moet de hoogste werkzone
 // toelaten, anders zou de selectie een format kiezen dat de dag verbiedt.
+// Krachtbibliotheek (KR4): oefeningen en de opbouw van trainingen, zonder
+// aantallen. Getallen horen in de KRA- en INT-regels, dus elk ander veld faalt.
+function validateStrength(reg, byId, errors) {
+  const k = reg.kracht;
+  const err = msg => errors.push(`${k._bestand}: ${msg}`);
+  const velden = (o, naam, verwacht) => {
+    for (const v of verwacht) if (o[v] === undefined) err(`${naam}: veld ${v} ontbreekt`);
+    for (const v of Object.keys(o)) if (!verwacht.includes(v)) err(`${naam}: onbekend veld ${v}`);
+  };
+  for (const r of k.regels || []) if (!byId.has(r) || byId.get(r).status === 'vervallen') err(`regel ${r} staat niet actief in het register`);
+  if (!DATE_RE.test(k.laatste_beoordeling || '')) err('laatste_beoordeling (YYYY-MM-DD) ontbreekt');
+  const oefeningen = new Map();
+  for (const o of k.oefeningen || []) {
+    velden(o, `oefening ${o.id}`, STRENGTH_EXERCISE_FIELDS);
+    if (!/^K-[A-Z0-9]+$/.test(o.id || '')) err(`oefening ${o.id}: ongeldig ID (verwacht bijvoorbeeld K-SQUAT)`);
+    if (oefeningen.has(o.id)) err(`oefening ${o.id} staat dubbel`);
+    oefeningen.set(o.id, o);
+    if (!STATUSES.includes(o.status)) err(`oefening ${o.id}: onbekende status ${o.status}`);
+    if (!STRENGTH_MOVEMENTS.includes(o.beweging)) err(`oefening ${o.id}: onbekende beweging ${o.beweging}`);
+    if (!reg.assen.assen.niveau.includes(o.vanaf_niveau)) err(`oefening ${o.id}: onbekend niveau ${o.vanaf_niveau}`);
+    if (!Array.isArray(o.materiaal) || !o.materiaal.length || o.materiaal.some(m => !STRENGTH_EQUIPMENT.includes(m))) err(`oefening ${o.id}: materiaal klopt niet`);
+  }
+  // Elke plek heeft per materiaal een oefening die ook een beginner kan doen.
+  const keuze = (naam, beweging, perMateriaal) => {
+    for (const m of STRENGTH_EQUIPMENT) {
+      const lijst = (perMateriaal && perMateriaal[m]) || [];
+      for (const id of lijst) {
+        const o = oefeningen.get(id);
+        if (!o || o.status !== 'actief') err(`${naam}: oefening ${id} bestaat niet of is vervallen`);
+        else if (o.beweging !== beweging || !o.materiaal.includes(m)) err(`${naam}: ${id} past niet bij ${beweging} met ${m}`);
+      }
+      if (!lijst.some(id => oefeningen.get(id)?.vanaf_niveau === 'novice')) err(`${naam}: geen oefening voor een beginner met ${m}`);
+    }
+  };
+  const ids = new Set();
+  for (const t of k.trainingen || []) {
+    velden(t, `training ${t.id}`, ['id', 'naam', 'split', 'plekken']);
+    if (ids.has(t.id)) err(`training ${t.id} staat dubbel`);
+    ids.add(t.id);
+    if (!STRENGTH_SPLITS.includes(t.split)) err(`training ${t.id}: onbekende split ${t.split}`);
+    (t.plekken || []).forEach((p, i) => {
+      velden(p, `training ${t.id}, plek ${i + 1}`, ['beweging', 'rol', 'keuze']);
+      if (!['hoofd', 'bij'].includes(p.rol)) err(`training ${t.id}, plek ${i + 1}: onbekende rol ${p.rol}`);
+      keuze(`training ${t.id}, plek ${i + 1}`, p.beweging, p.keuze);
+    });
+  }
+  for (const m of STRENGTH_MOVEMENTS.filter(b => b !== 'romp')) keuze(`wissel ${m}`, m, k.wissel && k.wissel[m]);
+}
+
 function validateWorkouts(reg, byId, today, errors, warnings) {
   const seen = new Set();
   const doeltypes = new Set([...(reg.assen.assen.doeltype || []), 'geen']);

@@ -27,7 +27,8 @@ const { createUserIntegrations } = require('./userIntegrations');
 const integrations = require('./integrations');
 const { STRAVA_API_BASE, STRAVA_OAUTH_TOKEN_URL } = require('./stravaApi');
 const { toCsv } = require('./csv');
-const { mergeAvailabilityView, parseWeekPattern, hasWeekPattern, dayFollowsPattern, mirrorDay } = require('./availability');
+const { suggestWeekPattern } = require('./weekSuggestion');
+const { weeklyEnduranceHours, mergeAvailabilityView, parseWeekPattern, hasWeekPattern, dayFollowsPattern, mirrorDay } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan, planDiagnostics } = require('./planOverview');
 const { skeletonForWeek, storeSkeleton, mergeWeek, planWeek, forecastWeeks } = require('./planWeek');
 const { createAutoPlan, runRulesReady, isOwnerStrict } = require('./autoPlan');
@@ -714,11 +715,11 @@ async function planInputs(user, dbSlots = null, weekStart = null) {
   // C8: doelen met A/B/C-prioriteit uit de goals-tabel; de engine leest ze als
   // data.goalEvents (fase, taper, dagplafonds rond B- en C-doelen).
   const goalEvents = await getGoalEvents(user.id);
-  // Het urenbudget is het plafond voor duur-TSS (canon:PER-11): alleen slots
-  // waarin gefietst of gelopen mag worden tellen, een krachtslot niet (C5n).
-  const enduranceSlots = slots.filter(sl => !Array.isArray(sl.modalities) || !sl.modalities.length ||
-    sl.modalities.includes('cycling') || sl.modalities.includes('running'));
-  return { athleteParams, templatesById, goalEvents, planWeeklyHours: enduranceSlots.reduce((t, sl) => t + sl.minutes, 0) / 60 };
+  // Het urenbudget is het plafond voor duur-TSS (canon:PER-11).
+  const planWeeklyHours = weeklyEnduranceHours({
+    pattern: user.settings?.weekPattern, fixedSessions: normalizeFixedSessions(user.patterns), view: slots, monday,
+  });
+  return { athleteParams, templatesById, goalEvents, planWeeklyHours };
 }
 
 // C5m: fietsplafond en vaste-sessieconflicten uit beenbelasting (Hevy-oefeningen,
@@ -5066,6 +5067,15 @@ app.put('/api/week-pattern', async (req, res) => {
     if (pattern) settings.weekPattern = pattern; else delete settings.weekPattern;
     await saveUserFields(user.id, { settings });
     res.json({ weekPattern: pattern });
+  } catch(err) { res.status(500).json({ error: err.message }); }
+});
+
+// Voorstel voor het patroon uit de laatste weken Strava en Hevy; slaat niets op.
+app.get('/api/week-pattern/suggestion', async (req, res) => {
+  try {
+    const user = await reqUser(req);
+    const [activities, hevyWorkouts] = await Promise.all([getActivitiesLite(user.id), getHevyWorkouts(user.id)]);
+    res.json(suggestWeekPattern({ activities, hevyWorkouts, fixedSessions: normalizeFixedSessions(user.patterns), monday: getISOWeekBounds().monday }));
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 

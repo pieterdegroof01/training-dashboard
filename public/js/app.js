@@ -199,13 +199,6 @@ async function loadUserData() {
     if (document.getElementById('sAcwrCrit')) document.getElementById('sAcwrCrit').value = al.acwrCrit ?? 1.5;
     if (document.getElementById('sMonoWarn')) document.getElementById('sMonoWarn').value = al.monotonyWarn ?? 2.0;
     if (S.data.weight?.[today()] && document.getElementById('qWeight')) document.getElementById('qWeight').value = S.data.weight[today()];
-    // Weekcapaciteit
-    const wc = cfg.weekCapacity || {};
-    if (document.getElementById('wcHours')) document.getElementById('wcHours').value = wc.hours || '';
-    if (document.getElementById('wcStrength')) document.getElementById('wcStrength').value = wc.strengthSessions ?? '';
-    document.querySelectorAll('.pf-day-toggle').forEach(el => {
-      el.classList.toggle('active', (wc.preferredDays || []).includes(el.dataset.day));
-    });
     // Meal times
     const mt = cfg.mealTimes || {};
     const setMt = (id, val) => { const el = document.getElementById(id); if (el && val) el.value = val; };
@@ -1606,7 +1599,7 @@ async function renderPlanningTab() {
     '<p class="pn-why-t">' + _plEsc(why) + '</p>' +
     (now ? '<div class="pn-why-f"><span><button type="button" class="pf-term" data-term="training_model" aria-expanded="false">Verdeling</button></span><b>' +
       _plEsc(PL_DIST[now.distribution_model] || now.distribution_model) + '</b><small>gekozen op je urenbudget uit je ' +
-      ({ weekCapacity: 'weekcapaciteit', recent: 'duururen van de laatste 8 weken plus 10%' }[d.budgetSource] || 'beschikbaarheid van deze week') + '</small></div>' : '');
+      ({ weekCapacity: 'weekcapaciteit', weekPattern: 'vaste week', recent: 'duururen van de laatste 8 weken plus 10%' }[d.budgetSource] || 'beschikbaarheid van deze week') + '</small></div>' : '');
 
   // Kerncijfers als legenda in de kop van Weekbelasting
   const last = (d.load.past || []).slice(-1)[0];
@@ -1640,24 +1633,7 @@ async function renderPlanningTab() {
   }
   document.getElementById('plGoals').innerHTML = goals;
 
-  // Beschikbaarheid (standaardweek)
-  const wc = S.data?.settings?.weekCapacity || {};
-  renderWeekPattern();
-  document.getElementById('plCapHours').textContent = wc.hours ? String(wc.hours).replace('.', ',') + ' u' : 'niet ingesteld';
-  document.getElementById('plCapStrength').textContent = wc.strengthSessions != null ? wc.strengthSessions : 'niet ingesteld';
-  // Per dag van deze week: ingevulde beschikbaarheid (invullen gebeurt nog op Week, M4c)
-  const todayKey = PL_DAYS[(dow + 6) % 7][0];
-  const modCol = { cycling: '--accent2', running: '--chart-hr', strength: '--chart-cad' };
-  document.getElementById('plCapDays').innerHTML = PL_DAYS.map(([k, l], i) => {
-    const date = _plAddDays(d.monday, i);
-    const slots = (S.availabilitySlots || {})[date] || [];
-    const min = slots.reduce((t, sl) => t + (Number(sl.minutes) || 0), 0);
-    const mods = [...new Set(slots.flatMap(sl => sl.modalities || []))];
-    const past = date < d.today;
-    return '<div class="pl-day' + (!min ? ' is-off' : '') + (past ? ' is-past' : '') + (k === todayKey ? ' is-today' : '') + '">' + l +
-      '<b>' + (min || '–') + '</b>' + (min ? 'min' : (past ? '&nbsp;' : 'vrij')) +
-      '<span class="pl-mods">' + mods.map(m => '<i style="background:var(' + (modCol[m] || '--muted') + ')"></i>').join('') + '</span></div>';
-  }).join('');
+  renderPlanWeekEditor();
 
   // Grafiek: de fasebalk boven de staven is de legenda
   const svg = document.getElementById('plChart');
@@ -2137,127 +2113,105 @@ function _wkDrawChart(svg) {
     ] })) });
 }
 
-// Eén tijdvak als invoerrij: op Week per datum, op Doelen per weekdag van het
-// vaste patroon. fn: namen van de handlers, key: datum of weekdag. Zonder
-// starttijd (patroon, coach) staat er "Tijd vrij".
-function _slotRow(slot, key, idx, fn) {
-  const t = slot.time_of_day || '';
-  const hours = ['', ...(!t || HOUR_OPTIONS.includes(t) ? HOUR_OPTIONS : [...HOUR_OPTIONS, t].sort())];
-  const at = "('" + key + "'," + idx;
-  const mods = [['cycling','Fiets'],['strength','Kracht'],['running','Loop']].map(([m, l]) =>
-    '<button type="button" class="wk-mchip" aria-pressed="' + slot.modalities.includes(m) + '" onclick="' + fn.mod + at + ",'" + m + '\')">' + l + '</button>').join('');
-  return '<div class="wk-slot">' +
-    '<select aria-label="Starttijd" onchange="' + fn.hour + at + ',this.value)">' + hours.map(h => '<option value="' + h + '"' + (h === t ? ' selected' : '') + '>' + (h || 'Tijd vrij') + '</option>').join('') + '</select>' +
-    '<input type="number" aria-label="Minuten" min="15" max="360" step="15" value="' + slot.minutes + '" onchange="' + fn.min + at + ',this.value)"><span class="wk-slot-u">min</span>' +
-    '<span class="wk-slot-m">' + mods + '</span>' +
-    '<button type="button" class="pf-btn-text" onclick="' + fn.del + at + ')" aria-label="Tijdvak verwijderen">Weg</button></div>';
+// ── Weekinvoer (PM1, schermen in week-editor.js) ────────────────────────────
+// settings.weekPattern vult elke niet zelf ingevulde dag (availability.js).
+// Doelen toont elke week, deze en volgende; Week de week die je bekijkt.
+const HOUR_OPTIONS = Array.from({ length: 18 }, (_, i) => String(5 + i).padStart(2, '0') + ':00'); // vaste sessies
+let _planEditor = null, _weekEditor = null, _weekSuggestion = null;
+
+function _weekEditorData() {
+  return {
+    pattern: S.data?.settings?.weekPattern?.slots || null,
+    suggestion: _weekSuggestion,
+    day: date => S.availabilitySlots[date] || [],
+    fixed: S.data?.patterns || [],
+    fixedLabel: f => (f.modality === 'strength' ? f.hevyTitle || 'kracht ' + (FX_SPLIT_LABEL[f.split] || '').toLowerCase() : { cycling: 'fietsen', running: 'lopen' }[f.modality]),
+  };
 }
 
-// ── Vast weekpatroon (PM1) ──────────────────────────────────────────────────
-// settings.weekPattern; de server vult er elke niet zelf ingevulde dag mee
-// (availability.js mergeAvailabilityView). Bewerken gebeurt in een concept, dat
-// pas bij Opslaan naar PUT /api/week-pattern gaat.
-function _patternForDate(date) {
-  const p = S.data?.settings?.weekPattern;
-  if (!p || (p.from && date < p.from)) return null;
-  const day = PL_DAYS[(new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7][0];
-  return p.slots.filter(s => s.day === day);
+function _renderWeekEditors() {
+  if (_planEditor) _planEditor.render();
+  if (_weekEditor) _weekEditor.render();
 }
 
-function _sameSlots(a, b) {
-  const key = l => l.map(s => [s.time_of_day || '', Number(s.minutes), [...s.modalities].sort()].join()).sort().join(';');
-  return key(a) === key(b);
-}
-
-async function followPattern(date) {
-  S.availabilitySlots[date] = _patternForDate(date).map(s => ({ minutes: s.minutes, modalities: [...s.modalities], time_of_day: s.time_of_day }));
-  renderWeekGrid();
-  await saveSlotsForDay(date);
-}
-
-function renderWeekPattern() {
-  const el = document.getElementById('patDays');
-  if (!el) return;
-  if (!S.patDraft) {
-    S.patDraft = Object.fromEntries(PL_DAYS.map(([d]) => [d, []]));
-    for (const s of S.data?.settings?.weekPattern?.slots || []) S.patDraft[s.day].push({ minutes: s.minutes, modalities: [...s.modalities], time_of_day: s.time_of_day });
-  }
-  el.innerHTML = PL_DAYS.map(([d, l]) => '<div class="wk-av-day"><div class="wk-av-h"><b>' + l + '</b>' +
-    '<button type="button" class="pf-btn-text" onclick="addPatSlot(\'' + d + '\')" aria-label="Tijdvak toevoegen op ' + FX_DAY_LONG[d] + '">Tijdvak toevoegen</button></div>' +
-    (S.patDraft[d].map((s, i) => _slotRow(s, d, i, { hour: 'setPatHour', min: 'setPatMinutes', mod: 'togglePatModality', del: 'removePatSlot' })).join('') ||
-      '<p class="pl-note" style="margin:0">Niet beschikbaar</p>') + '</div>').join('');
-}
-
-function _patChanged() {
-  document.getElementById('patMsg').textContent = 'Nog niet opgeslagen.';
-  renderWeekPattern();
-}
-
-function addPatSlot(day) {
-  // Neemt sport en tijd over van het laatst toegevoegde tijdvak, zodat een week snel vol staat.
-  const prev = S.patLast || Object.values(S.patDraft).flat().pop();
-  const slot = { minutes: prev?.minutes || 60, modalities: [...(prev?.modalities || ['cycling'])], time_of_day: null };
-  S.patDraft[day].push(slot);
-  S.patLast = slot;
-  _patChanged();
-}
-
-function setPatHour(day, idx, hour) { S.patDraft[day][idx].time_of_day = hour || null; _patChanged(); }
-function setPatMinutes(day, idx, val) { S.patDraft[day][idx].minutes = Math.min(360, Math.max(15, parseInt(val, 10) || 60)); _patChanged(); }
-function removePatSlot(day, idx) { if (S.patLast === S.patDraft[day][idx]) S.patLast = null; S.patDraft[day].splice(idx, 1); _patChanged(); }
-function togglePatModality(day, idx, m) {
-  const s = S.patDraft[day][idx];
-  const has = s.modalities.includes(m);
-  if (has && s.modalities.length === 1) return; // minstens één sport blijft
-  s.modalities = has ? s.modalities.filter(x => x !== m) : [...s.modalities, m];
-  _patChanged();
-}
-
-async function saveWeekPattern() {
-  const btn = document.getElementById('btnPat'), msg = document.getElementById('patMsg');
-  btn.disabled = true;
-  try {
-    const slots = Object.entries(S.patDraft).flatMap(([day, l]) => l.map(s => ({ day, ...s })));
-    const { weekPattern } = await api('/api/week-pattern', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slots }) });
+const _weekActions = {
+  async savePattern(slots) {
     const settings = { ...(S.data.settings || {}) };
-    if (weekPattern) settings.weekPattern = weekPattern; else delete settings.weekPattern;
+    if (slots.length) settings.weekPattern = { ...(settings.weekPattern || {}), slots }; else delete settings.weekPattern;
     S.data.settings = settings;
-    S.patDraft = S.patLast = null;
-    await loadAvailabilitySlots();
-    renderWeekGrid();
-    if (currentTab === 'planning') renderPlanningTab();
-    renderWeekPattern();
-    msg.textContent = weekPattern ? 'Opgeslagen. Elke week staat nu zo ingevuld. Maak op de Week-tab je plan opnieuw om deze week ermee te plannen.'
-      : 'Opgeslagen. Je hebt geen vast weekpatroon meer; je vult elke week zelf in.';
-  } catch (e) { msg.textContent = 'Opslaan mislukt: ' + e.message; }
-  finally { btn.disabled = false; }
+    await _weekPost('/api/week-pattern', { slots }, 'PUT', (r, last) => { if (last && r.weekPattern) S.data.settings.weekPattern = r.weekPattern; });
+    if (!slots.length) await _loadWeekSuggestion();
+    // Het weekdoel hangt aan de uren van de vaste week.
+    if (currentTab === 'planning' && !_weekPending) renderPlanningTab();
+  },
+  async saveDay(date, slots) {
+    S.availabilitySlots[date] = slots;
+    await _weekPost('/api/availability-slots', { date, slots });
+  },
+  async skipFixed(id, date, skip) {
+    S.data.patterns = (S.data.patterns || []).map(f => (f.id !== id ? f
+      : { ...f, skipDates: skip ? [...(f.skipDates || []), date] : (f.skipDates || []).filter(d => d !== date) }));
+    await _weekPost('/api/fixed-sessions/' + encodeURIComponent(id) + '/skip', { date, skip }, 'POST',
+      (r, last) => _fxApply(last ? r : { ...r, patterns: S.data.patterns }));
+  },
+  replan: week => generateWeekPlan(week),
+};
+
+// Eén opslag tegelijk, ook als Doelen en Week allebei openstaan. Pas na de laatste
+// opslag komt de stand van de server terug op het scherm; eerder zou een oud
+// antwoord een nieuwere wijziging overschrijven. Bij een fout laadt alles opnieuw.
+let _weekQueue = Promise.resolve(), _weekPending = 0;
+function _weekPost(url, body, method = 'POST', done = null) {
+  _weekPending++;
+  const p = _weekQueue.then(async () => {
+    let failed = false;
+    try {
+      const r = await api(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (r && r.error) throw new Error(r.error);
+      if (done) done(r, _weekPending === 1);
+      return r;
+    } catch (e) { failed = true; throw e; }
+    finally {
+      if (--_weekPending === 0) {
+        if (failed) await loadUserData();
+        await loadAvailabilitySlots();
+        _renderWeekEditors();
+      }
+    }
+  });
+  _weekQueue = p.catch(() => {});
+  return p;
 }
 
-// Beschikbaarheid invullen staat hier tot hij naar Planning verhuist; zelfde
-// opslag (POST /api/availability-slots) en dezelfde handlers als voorheen.
+async function _loadWeekSuggestion() {
+  if (_weekSuggestion) return;
+  try { _weekSuggestion = await api('/api/week-pattern/suggestion'); } catch { _weekSuggestion = null; }
+}
+
+async function renderPlanWeekEditor() {
+  const el = document.getElementById('plWeek');
+  if (!el) return;
+  if (!S.data?.settings?.weekPattern) await _loadWeekSuggestion();
+  if (_planEditor) return _planEditor.render();
+  _planEditor = PFWeekEditor.mount(el, { tabs: true, monday: () => getWeekDates(0)[0], today, data: _weekEditorData, actions: _weekActions });
+}
+
 function _wkRenderAvail(dates) {
   const el = document.getElementById('wkAvail');
   if (!el) return;
-  const t = today();
-  const open = dates.filter(d => d >= t);
-  document.getElementById('wkAvailTile').classList.toggle('hidden', !open.length);
-  el.innerHTML = open.map(date => {
-    const i = dates.indexOf(date);
-    const daySlots = S.availabilitySlots[date] || [];
-    const used = new Set(daySlots.map(s => s.time_of_day));
-    const allFull = HOUR_OPTIONS.every(h => used.has(h));
-    const rows = daySlots.map((slot, idx) => _slotRow(slot, date, idx,
-      { hour: 'updateSlotHour', min: 'updateSlotMinutes', mod: 'toggleSlotModality', del: 'removeSlot' })).join('');
-    // Vast weekpatroon: een dag die ervan afwijkt kan met één klik terug.
-    const pat = _patternForDate(date);
-    const patHtml = !pat || (!pat.length && !daySlots.length) ? ''
-      : _sameSlots(pat, daySlots) ? '<span class="wk-av-pat">vast patroon</span>'
-      : '<button type="button" class="pf-btn-text" onclick="followPattern(\'' + date + '\')">Naar vast patroon</button>';
-    return '<div class="wk-av-day"><div class="wk-av-h"><b>' + WK_DAYS[i] + ' ' + new Date(date + 'T12:00:00').getDate() + '</b>' + patHtml +
-      (allFull ? '' : '<button type="button" class="pf-btn-text" onclick="addSlot(\'' + date + '\')">Tijdvak toevoegen</button>') + '</div>' +
-      (rows || '<p class="pl-note" style="margin:0">Niet beschikbaar</p>') + '</div>';
-  }).join('');
+  document.getElementById('wkAvailTile').classList.toggle('hidden', dates[6] < today());
+  // De planner kan deze en volgende week plannen; verder vooruit vul je alleen je tijd in.
+  const which = _wkPlannable();
+  document.getElementById('btnGenCycling').classList.toggle('hidden', !which);
+  document.getElementById('wkGenMsg').textContent = which ? 'De planner plant de rest van deze week opnieuw rond je tijd en vaste sessies.' : 'Je tijd wordt bewaard. Plannen kan voor deze en volgende week.';
+  if (_weekEditor && _weekEditor.monday === dates[0]) return _weekEditor.render();
+  const fresh = document.createElement('div');
+  el.replaceChildren(fresh);
+  _weekEditor = PFWeekEditor.mount(fresh, { tabs: false, monday: () => dates[0], today, data: _weekEditorData, actions: _weekActions });
+  _weekEditor.monday = dates[0];
 }
+
+function _wkPlannable() { return { 0: 'deze', 1: 'volgende' }[S.currentWeekOffset] || null; }
 
 function computeWeekZoneMix(dates) {
 
@@ -2322,8 +2276,8 @@ function changeWeek(dir) {
 
 // ── Week availability ─────────────────────────────────────────────────────────
 async function loadAvailabilitySlots() {
-  const from = today();
-  const to = _shiftISO(from, 56);
+  const from = getWeekDates(0)[0];
+  const to = _shiftISO(from, 62);
   try {
     const flat = await api(`/api/availability-slots?from=${from}&to=${to}`);
     const grouped = {};
@@ -2338,88 +2292,27 @@ async function loadAvailabilitySlots() {
   finally { _slotsLoaded(); }
 }
 
-const HOUR_OPTIONS = Array.from({length:18}, (_,i) => String(5+i).padStart(2,'0') + ':00');
-
-function _sortDaySlots(date) {
-  (S.availabilitySlots[date] || []).sort((a, b) => (a.time_of_day || '').localeCompare(b.time_of_day || ''));
+// Plant deze of volgende week opnieuw. Zelfde route als de automatische runs; de
+// server levert het complete weekplan niet terug, dus daarna opnieuw laden.
+async function generateWeekPlan(week) {
+  await _weekQueue; // eerst alles bewaren wat nog onderweg is
+  const result = await api('/api/weekplan/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ week }) });
+  if (result.error) throw new Error(result.error);
+  await loadUserData();
+  const n = (result.sessions || []).length;
+  return n ? n + (n === 1 ? ' sessie' : ' sessies') + ' gepland.' : result.message || 'Geen nieuwe sessies: er is geen vrije tijd meer in deze week.';
 }
 
-async function addSlot(date) {
-  const day = (S.availabilitySlots[date] ??= []);
-  const used = new Set(day.map(s => s.time_of_day));
-  const order = [...HOUR_OPTIONS.slice(1), HOUR_OPTIONS[0]]; // vanaf 06:00, dan 05:00
-  const hour = order.find(h => !used.has(h));
-  if (!hour) return;
-  day.push({ minutes: 60, modalities: ['cycling'], time_of_day: hour });
-  _sortDaySlots(date);
-  renderWeekGrid();
-  await saveSlotsForDay(date);
-}
-
-async function updateSlotHour(date, idx, hour) {
-  const day = S.availabilitySlots[date] || [];
-  if (hour && day.some((s, i) => i !== idx && s.time_of_day === hour)) {
-    renderWeekGrid(); // weiger: re-render zodat de select terugspringt
-    return;
-  }
-  if (!day[idx]) return;
-  day[idx].time_of_day = hour || null;
-  _sortDaySlots(date);
-  renderWeekGrid();
-  await saveSlotsForDay(date);
-}
-
-async function updateSlotMinutes(date, idx, val) {
-  const day = S.availabilitySlots[date] || [];
-  if (!day[idx]) return;
-  day[idx].minutes = Math.min(360, Math.max(15, parseInt(val) || 60));
-  renderWeekGrid();
-  await saveSlotsForDay(date);
-}
-
-async function toggleSlotModality(date, idx, modality) {
-  const day = S.availabilitySlots[date] || [];
-  const slot = day[idx];
-  if (!slot) return;
-  const has = slot.modalities.includes(modality);
-  if (has && slot.modalities.length === 1) return; // minstens één modaliteit blijft
-  slot.modalities = has ? slot.modalities.filter(m => m !== modality) : [...slot.modalities, modality];
-  renderWeekGrid();
-  await saveSlotsForDay(date);
-}
-
-async function removeSlot(date, idx) {
-  const day = S.availabilitySlots[date] || [];
-  day.splice(idx, 1);
-  renderWeekGrid();
-  await saveSlotsForDay(date);
-}
-
-async function saveSlotsForDay(date) {
-  const slots = (S.availabilitySlots[date] || []).map(s => ({ minutes: s.minutes, modalities: s.modalities, time_of_day: s.time_of_day }));
-  try { await api('/api/availability-slots', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ date, slots }) }); }
-  catch(e) { console.warn('availability-slots save failed:', e.message); }
-}
-
-// Opnieuw plannen vanaf de Week-tab (beschikbaarheid). Zelfde route als de
-// automatische runs; de server levert het complete weekplan niet terug, dus
-// daarna opnieuw laden.
-async function generateCyclingPlan() {
+async function replanWeek() {
   const btn = document.getElementById('btnGenCycling');
   const msg = document.getElementById('wkGenMsg');
-  if (!btn) return;
   btn.disabled = true;
-  if (msg) msg.textContent = 'Plannen…';
-  try {
-    const result = await api('/api/weekplan/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
-    await loadUserData();
-    const n = (result.sessions || []).length;
-    if (msg) msg.textContent = n ? n + (n === 1 ? ' sessie' : ' sessies') + ' gepland.' : (result.message || 'Geen nieuwe sessies: er is geen vrije beschikbaarheid meer deze week.');
-  } catch (e) {
-    if (msg) msg.textContent = 'Plannen mislukt: ' + e.message;
-  } finally {
-    btn.disabled = false;
-  }
+  msg.textContent = 'Plannen…';
+  let text;
+  try { text = await generateWeekPlan(_wkPlannable() || 'deze'); }
+  catch (e) { text = 'Plannen mislukt: ' + e.message; }
+  msg.textContent = text;
+  btn.disabled = false;
 }
 
 // ── AI session modal ──────────────────────────────────────────────────────────
@@ -2740,19 +2633,6 @@ async function saveGoals() {
   const b = document.getElementById('btnGoals');
   b.textContent='✓ Opgeslagen'; b.className='btn btn-success mt-3';
   setTimeout(()=>{b.textContent='Doelen opslaan';b.className='btn btn-primary mt-3';},2000);
-  if (currentTab === 'planning') renderPlanningTab();
-}
-
-function toggleWcDay(btn) {
-  btn.classList.toggle('active');
-}
-
-async function saveWeekCapacity() {
-  const hours = Math.min(25, Math.max(1, parseFloat(document.getElementById('wcHours').value) || 1));
-  const strengthSessions = Math.min(7, Math.max(0, parseInt(document.getElementById('wcStrength').value) || 0));
-  const preferredDays = Array.from(document.querySelectorAll('.pf-day-toggle.active')).map(el => el.dataset.day);
-  await saveDataPartial({ settings: { ...(S.data.settings||{}), weekCapacity: { hours, strengthSessions, preferredDays } } });
-  showSaved('btnWc', 'Weekcapaciteit opslaan', 'btn btn-primary mt-3');
   if (currentTab === 'planning') renderPlanningTab();
 }
 

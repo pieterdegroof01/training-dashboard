@@ -1,0 +1,1537 @@
+{
+  "domein": "KRA",
+  "regels": [
+    {
+      "id": "KRA-01",
+      "status": "actief",
+      "regel": "De geschatte maximale kracht komt uit de beste werkset van 1 tot en met 10 herhalingen met de formule van Epley: gewicht maal (1 plus herhalingen gedeeld door 30). Sets boven 10 herhalingen tellen niet voor de e1RM.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "e1rmMaxReps": {
+          "waarde": 10,
+          "eenheid": "herhalingen",
+          "band": [
+            8,
+            12
+          ],
+          "constante": "E1RM_MAX_REPS"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Getoetst op leg press en chest press bij volwassenen en op bankdrukken bij jonge vrouwen; niet op alle oefeningen in Hevy."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "reynolds2006",
+        "mayhew2008",
+        "nuzzo2024"
+      ],
+      "engine": [
+        "engine.computeWorkoutStrengthSummary",
+        "engine.computeStrengthTrends"
+      ],
+      "engine_volgt": "CAN08a",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "Reynolds et al. (2006): voorspellen uit 5RM was het nauwkeurigst (fout chest press 3 kg, bij 10RM 5, bij 20RM 7); hun advies is hoogstens 10 herhalingen. Op 5RM verschilden Epley en Brzycki nauwelijks. De oude canontekst nam boven 10 herhalingen het gemiddelde met Brzycki \"omdat Epley dan overschat\". Dat is onjuist: de twee formules zijn gelijk bij 10 herhalingen en daarboven geeft Brzycki juist een hogere uitkomst (bij 15 herhalingen 1,64 tegen 1,50 keer het gewicht). Mayhew et al. (2008) zagen Brzycki over alle herhalingen 27 procent overschatten en tot 10 herhalingen 2 procent onderschatten. De oefening telt ook: op 80 procent van 1RM haalt men gemiddeld 13 herhalingen op de leg press en 9 bij bankdrukken (Nuzzo et al., 2024). Vergelijk e1RM's dus alleen binnen dezelfde oefening. De engine rekent Epley over elk aantal herhalingen en filtert de trend op een mediaan van 12.",
+      "herbeoordeling": "Of gelogde RPE moet meetellen: bij RPE 8 zitten er nog twee herhalingen in de set en onderschat Epley.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-02",
+      "status": "actief",
+      "regel": "Een verschil in e1RM kleiner dan 4,2 procent is meetruis en telt als gelijk.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "e1rmNoiseFraction": {
+          "waarde": 0.042,
+          "eenheid": "fractie van de eerdere e1RM",
+          "band": [
+            0.03,
+            0.12
+          ],
+          "constante": "E1RM_NOISE_FRACTION"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Gemeten op een echte 1RM-test; een schatting uit een werkset is minstens zo onzeker."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "grgic2020"
+      ],
+      "engine": [
+        "engine.E1RM_NOISE_FRACTION",
+        "engine.e1rmChange",
+        "engine.workoutCoachContext"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "Grgic et al. (2020), 32 studies met 1595 deelnemers: mediane variatiecoëfficiënt 4,2 procent, van 0,5 tot 12,1; geen verschil tussen beginners en gevorderden. De grens is een ondergrens. Onder 4,2 procent is er geen vooruitgang te zien, maar een verschil er net boven is nog geen bewijs: voor 95 procent zekerheid over twee losse metingen is bij deze variatie ongeveer 12 procent nodig. Daarom telt de trend over weken en niet één sessie.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-03",
+      "status": "actief",
+      "regel": "Een oefening staat stil als de e1RM over 3 maanden binnen de meetruis blijft. Bij een beginner is dat een teken om het schema te veranderen; wie meer dan 2 jaar traint, mag dit verwachten.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "strengthPlateauMonths": {
+          "waarde": 3,
+          "eenheid": "maanden",
+          "band": [
+            2,
+            6
+          ]
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "grgic2020",
+        "steele2023"
+      ],
+      "engine": [
+        "engine.detectPlateau",
+        "engine.STRENGTH_PLATEAU_REL"
+      ],
+      "engine_volgt": "CAN08a",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "Steele et al. (2023), 14.690 mensen met één training per week: 30 tot 50 procent winst in het eerste jaar, daarna vlakt het af tussen 1 en 2 jaar, tot 50 à 60 procent na 6 jaar. Een gevorderde wint in 3 maanden dus vaak minder dan de meetruis. Dezelfde melding voor iedereen is daarom misleidend; de engine maakt dat onderscheid nog niet. De 3 maanden zijn een eigen keuze.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-04",
+      "status": "actief",
+      "regel": "Een werkset telt voor de primaire spier 1 en voor een meewerkende spier een half; warming-ups tellen niet.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "primaryWeight": {
+          "waarde": 1,
+          "eenheid": "set per werkset",
+          "constante": "PRIMARY_WEIGHT"
+        },
+        "secondaryWeight": {
+          "waarde": 0.5,
+          "eenheid": "set per werkset",
+          "band": [
+            0,
+            1
+          ],
+          "constante": "SECONDARY_WEIGHT"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Meta-regressie bij mensen die alleen kracht trainden."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "pelland2026"
+      ],
+      "engine": [
+        "engine.PRIMARY_WEIGHT",
+        "engine.SECONDARY_WEIGHT",
+        "engine.WORKING_SET_TYPES"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "Pelland et al., 67 studies met 2058 deelnemers: van de telwijzen 1, een half en 0 voor indirecte sets had een half de sterkste steun. Gelezen is de tweede versie van de preprint.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-05",
+      "status": "actief",
+      "regel": "Kracht als ondersteuning vraagt minstens 4 werksets per spiergroep per week; meer mag, maar is voor het duurdoel niet nodig.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance",
+          "short_steady",
+          "threshold_steady",
+          "variable",
+          "long_steady",
+          "run_short",
+          "run_threshold",
+          "run_long"
+        ]
+      },
+      "parameters": {
+        "muscleSetsWeek": {
+          "waarde": 4,
+          "eenheid": "werksets per spiergroep per week",
+          "band": [
+            2,
+            10
+          ],
+          "constante": "MUSCLE_SETS_WEEK_SUPPORT"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Studies bij mensen zonder duurtraining; dat dit volume naast veel duurwerk genoeg is, volgt uit onderhoudsstudies."
+      },
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Dit schema maakt je sterker voor je sport. Voor duidelijk meer spiermassa zijn ongeveer 10 sets per spiergroep per week nodig."
+      },
+      "bronnen": [
+        "iversen2021",
+        "ralston2017",
+        "spiering2021"
+      ],
+      "engine_volgt": "CAN08a",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "Iversen et al. (2021) noemen 4 sets per spiergroep als minimum voor een tijdzuinig schema. Ralston et al. (2017): 5 sets of minder per oefening gaf al een effect van 0,82, 10 of meer 1,01; de meerwaarde is dus klein. Twee keer per week 2 tot 3 sets haalt de 4 ruim. De engine toont nu voor iedereen 10 als richtwaarde, wat een duursporter onterecht laat denken dat hij tekortkomt.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-06",
+      "status": "actief",
+      "regel": "Met kracht als hoofddoel krijgt elke spiergroep minstens 6 werksets per week, verdeeld over minstens 2 trainingen.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "strength"
+        ]
+      },
+      "parameters": {
+        "muscleSetsWeek": {
+          "waarde": 6,
+          "eenheid": "werksets per spiergroep per week",
+          "band": [
+            4,
+            12
+          ],
+          "constante": "MUSCLE_SETS_WEEK_STRENGTH"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "matig",
+      "sterkte": "standaard",
+      "bronnen": [
+        "currier2026",
+        "ralston2017",
+        "pelland2026"
+      ],
+      "engine_volgt": "CAN08a",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "De ACSM (Currier et al., 2026; 137 reviews) adviseert voor kracht 2 tot 3 sets per training, minstens 2 keer per week, dus 4 tot 6 per oefening. Ralston et al. (2017): vanaf 5 sets iets meer winst dan daaronder (verschil 0,15 tot 0,18). Pelland et al.: meer sets geeft meer kracht, met sterk afnemend rendement. De 6 is de bovenkant van het ACSM-minimum.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-07",
+      "status": "actief",
+      "regel": "Voor meer spiermassa krijgt elke spiergroep vanaf niveau gemiddeld minstens 10 werksets per week; meer kan, met afnemend rendement.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "niveau": [
+          "intermediate",
+          "advanced",
+          "elite"
+        ],
+        "doeltype": [
+          "hypertrophy"
+        ]
+      },
+      "parameters": {
+        "muscleSetsWeek": {
+          "waarde": 10,
+          "eenheid": "werksets per spiergroep per week",
+          "band": [
+            6,
+            20
+          ],
+          "constante": "MUSCLE_SETS_WEEK_TARGET"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Vooral beginners en mensen zonder duurtraining."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "currier2026",
+        "schoenfeld2017",
+        "pelland2026"
+      ],
+      "engine": [
+        "engine.MUSCLE_SETS_WEEK_TARGET",
+        "engine.workoutCoachContext",
+        "engine.muscleRegionVolumeByWeek"
+      ],
+      "engine_volgt": "CAN08a",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "De ACSM (Currier et al., 2026) noemt 10 of meer sets per spiergroep per week. Schoenfeld et al. (2017), 15 studies: elke set erbij gaf ongeveer 0,37 procent meer groei; de indeling in minder dan 5, 5 tot 9 en 10 of meer liet alleen een trend zien (p = 0,074). Tien is dus een richtwaarde op een glijdende schaal en geen drempel. De engine gebruikt de 10 nu voor elk doel; KRA-05, KRA-06 en KRA-26 vervangen dat. Een beginner groeit er via KRA-26 naartoe; past 10 niet in de gekozen tijd, dan geldt KRA-27.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-08",
+      "status": "actief",
+      "regel": "Voor kracht, ook als ondersteuning, zijn de hoofdoefeningen zwaar: 3 tot 6 herhalingen op RPE 8, dus twee herhalingen over. Dat is ongeveer 80 procent van de maximale kracht of meer. Tot falen trainen hoeft niet.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance",
+          "short_steady",
+          "threshold_steady",
+          "variable",
+          "long_steady",
+          "run_short",
+          "run_threshold",
+          "run_long",
+          "strength"
+        ]
+      },
+      "parameters": {
+        "repRange": {
+          "waarde": [
+            3,
+            6
+          ],
+          "eenheid": "herhalingen per werkset, hoofdoefeningen",
+          "constante": "STRENGTH_REP_RANGE"
+        },
+        "targetRpe": {
+          "waarde": 8,
+          "eenheid": "RPE",
+          "band": [
+            7,
+            9
+          ],
+          "constante": "STRENGTH_TARGET_RPE"
+        },
+        "accessoryRepRange": {
+          "waarde": [
+            8,
+            12
+          ],
+          "eenheid": "herhalingen per werkset, bijoefeningen",
+          "constante": "STRENGTH_ACCESSORY_REP_RANGE"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "hoog",
+        "toelichting": "Zware kracht van 80 procent of meer is ook bij fietsers en lopers onderzocht."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "currier2026",
+        "llanoslagos2025",
+        "llanoslagos2024",
+        "robinson2024",
+        "moran2017"
+      ],
+      "engine": [
+        "strengthLibrary.repScheme"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
+      ],
+      "toelichting": "De ACSM adviseert voor kracht 80 procent van 1RM of zwaarder. Hoe dicht een set bij falen eindigt maakt voor kracht nauwelijks uit (Robinson et al., 2024), terwijl falen het herstel duidelijk verlengt (Morán-Navarro et al., 2017). Bijoefeningen mogen in 8 tot 12 herhalingen. Wie nieuw is volgt eerst KRA-18 en gaat pas daarna zo zwaar.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-09",
+      "status": "actief",
+      "regel": "Voor spiermassa werken 6 tot 12 herhalingen op RPE 8 tot 9; het gewicht zelf maakt weinig uit, dicht bij falen eindigen wel.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "hypertrophy"
+        ]
+      },
+      "parameters": {
+        "repRange": {
+          "waarde": [
+            6,
+            12
+          ],
+          "eenheid": "herhalingen per werkset",
+          "constante": "HYPERTROPHY_REP_RANGE"
+        },
+        "targetRpe": {
+          "waarde": 8.5,
+          "eenheid": "RPE",
+          "band": [
+            8,
+            10
+          ],
+          "constante": "HYPERTROPHY_TARGET_RPE"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Volwassenen zonder duurtraining."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "currier2026",
+        "lopez2021",
+        "robinson2024"
+      ],
+      "engine": [
+        "strengthLibrary.repScheme"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
+      ],
+      "toelichting": "Tussen 30 en 100 procent van 1RM is geen verschil in spiergroei gevonden (Currier et al., 2026; Lopez et al., 2021, 28 studies). Sets die dichter bij falen eindigen geven meer groei (Robinson et al., 2024, verkennende analyse). De 6 tot 12 is een praktische keuze: licht genoeg voor veel sets en zwaar genoeg om kort te blijven.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-10",
+      "status": "actief",
+      "regel": "De belasting stijgt met dubbele progressie: eerst een herhaling erbij, en aan de bovenkant van het herhalingsbereik de kleinste gewichtsstap. Drie keer dezelfde topset is stilstand.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "repCeilingForLoadStep": {
+          "waarde": 12,
+          "eenheid": "herhalingen, als het schema geen bereik heeft",
+          "band": [
+            6,
+            15
+          ],
+          "constante": "REP_CEILING_FOR_LOAD_STEP"
+        },
+        "loadStepKg": {
+          "waarde": {
+            "light": 1,
+            "heavy": 2.5,
+            "heavyFromKg": 20
+          },
+          "eenheid": "kilo per stap; de zware stap geldt vanaf heavyFromKg",
+          "constante": "LOAD_STEP_KG"
+        },
+        "stallSessions": {
+          "waarde": 3,
+          "eenheid": "trainingen met dezelfde topset",
+          "band": [
+            2,
+            5
+          ],
+          "constante": "STALL_SESSIONS"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Eén studie van 8 weken bij 38 getrainde jonge volwassenen, alleen beenoefeningen."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "plotkin2022",
+        "acsm2009"
+      ],
+      "engine": [
+        "engine.REP_CEILING_FOR_LOAD_STEP",
+        "engine.STALL_SESSIONS",
+        "engine.workoutCoachContext"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "Plotkin et al. (2022): meer herhalingen of meer gewicht gaf vergelijkbare winst (squat ongeveer 20 kg in beide groepen, verschil 2,0 kg met 90%-interval van 7,8 voor gewicht tot 2,4 voor herhalingen). De ACSM (2009) noemt stappen van 2 tot 10 procent. De 12 herhalingen en de kilo's zijn een keuze. Heeft de training een bereik uit KRA-08 of KRA-09, dan is de bovenkant daarvan de grens, dus 6 bij kracht.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-11",
+      "status": "actief",
+      "regel": "Een beginner verhoogt zodra hij de bovenkant van het bereik één keer haalt op de gevraagde RPE, een gemiddelde of gevorderde sporter na twee trainingen op rij.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "progressionConfirmSessions": {
+          "waarde": {
+            "novice": 1,
+            "intermediate": 2,
+            "advanced": 2,
+            "elite": 2
+          },
+          "eenheid": "trainingen op rij aan de bovenkant van het bereik",
+          "constante": "PROGRESSION_CONFIRM_SESSIONS"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "zeer_laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "acsm2009",
+        "steele2023",
+        "grgic2020"
+      ],
+      "engine": [
+        "strengthLibrary.nextStrengthTarget"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
+      ],
+      "toelichting": "De winst is het eerste jaar het grootst (Steele et al., 2023), dus een beginner kan sneller verhogen. De tweede bevestiging bij ervaren sporters filtert meetruis (KRA-02). Geen studie vergelijkt deze twee tempo's.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-12",
+      "status": "actief",
+      "regel": "Het krachtniveau volgt uit de maanden regelmatige krachttraining: beginner onder 6 maanden, gemiddeld tot 24 maanden, gevorderd daarna. Een maand telt mee vanaf 4 trainingen. Na 8 maanden zonder kracht is iemand weer beginner.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "strengthLevelMonths": {
+          "waarde": {
+            "intermediate": 6,
+            "advanced": 24
+          },
+          "eenheid": "maanden regelmatige krachttraining, ondergrens per niveau",
+          "constante": "STRENGTH_LEVEL_MONTHS"
+        },
+        "strengthMonthMinSessions": {
+          "waarde": 4,
+          "eenheid": "krachttrainingen in een maand die meetelt",
+          "band": [
+            2,
+            8
+          ],
+          "constante": "STRENGTH_MONTH_MIN_SESSIONS"
+        },
+        "strengthNoviceResetMonths": {
+          "waarde": 8,
+          "eenheid": "maanden zonder krachttraining",
+          "band": [
+            6,
+            12
+          ],
+          "constante": "STRENGTH_NOVICE_RESET_MONTHS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "santosjunior2021",
+        "acsm2009",
+        "steele2023"
+      ],
+      "engine": [
+        "strengthLibrary.strengthLevel"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
+      ],
+      "toelichting": "Er is geen gevalideerde grens. De ACSM (2009) noemt iemand gemiddeld na ongeveer 6 maanden, Santos Junior et al. (2021) al na 2 maanden en gevorderd na 1 jaar; de winst vlakt af tussen 1 en 2 jaar (Steele et al., 2023). Gekozen is de voorzichtige kant. De 8 maanden zonder training komen uit Santos Junior. Elite wordt niet uit de historie afgeleid, want dat vraagt krachtnormen naar lichaamsgewicht; de regels maken geen verschil tussen gevorderd en elite. Zonder Hevy-historie vraagt de route naar de ervaring. Krachtniveau en duurniveau staan los van elkaar: een gevorderde fietser kan een beginner in kracht zijn.",
+      "herbeoordeling": "Of techniek of kracht naar lichaamsgewicht het niveau beter voorspelt.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-13",
+      "status": "actief",
+      "regel": "Naast een duurdoel is 1 of 2 keer per week een training voor het hele lichaam; de derde training is alleen bovenlichaam.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance",
+          "short_steady",
+          "threshold_steady",
+          "variable",
+          "long_steady",
+          "run_short",
+          "run_threshold",
+          "run_long"
+        ]
+      },
+      "parameters": {
+        "strengthSplitPlan": {
+          "waarde": {
+            "1": [
+              "full"
+            ],
+            "2": [
+              "full",
+              "full"
+            ],
+            "3": [
+              "full",
+              "full",
+              "upper"
+            ]
+          },
+          "eenheid": "soort training per aantal per week",
+          "constante": "STRENGTH_SPLIT_SUPPORT"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Vergeleken bij gezonde volwassenen zonder duurtraining en bij gelijk volume."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "ramoscampo2024",
+        "schoenfeld2016",
+        "currier2026"
+      ],
+      "engine_volgt": "KR2",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "Ramos-Campo et al. (2024), 14 studies met 392 deelnemers: bij gelijk volume geen verschil tussen split en hele lichaam. De verdeling doet er dus pas toe als een spiergroep wegvalt, en dat gebeurt nu: bij 2 trainingen kiest de planner benen en duwen, en trekken komt nooit aan bod. Met hele-lichaamstrainingen krijgt elke spiergroep 2 prikkels per week. Dat de derde training alleen bovenlichaam is, volgt uit INT-11 (hoogstens 2 beensessies) en is een keuze.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-14",
+      "status": "actief",
+      "regel": "Met kracht of spiermassa als hoofddoel: 2 of 3 keer het hele lichaam, 4 keer boven en onder om en om. Doet iemand er ook een duursport bij, dan is de derde training alleen bovenlichaam.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "strength",
+          "hypertrophy"
+        ]
+      },
+      "parameters": {
+        "strengthSplitPlan": {
+          "waarde": {
+            "2": [
+              "full",
+              "full"
+            ],
+            "3": [
+              "full",
+              "full",
+              "full"
+            ],
+            "4": [
+              "upper",
+              "lower",
+              "upper",
+              "lower"
+            ]
+          },
+          "eenheid": "soort training per aantal per week",
+          "constante": "STRENGTH_SPLIT_GOAL"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "matig",
+      "sterkte": "standaard",
+      "bronnen": [
+        "ramoscampo2024",
+        "schoenfeld2016",
+        "currier2026"
+      ],
+      "engine_volgt": "KR2",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "Zelfde bewijs als KRA-13. Vier keer het hele lichaam kan ook, maar maakt elke training lang of het herstel krap; boven en onder houdt elke spiergroep op 2 keer per week en in alle gevallen op hoogstens 2 beensessies zodra er duur bij komt.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-15",
+      "status": "actief",
+      "regel": "Naast een duurdoel: 2 krachttrainingen per week in de basis en opbouw, 1 vanaf de piek. Kiest iemand zelf een ander aantal, dan volgt het plan die keuze tussen 1 en 3.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance",
+          "short_steady",
+          "threshold_steady",
+          "variable",
+          "long_steady",
+          "run_short",
+          "run_threshold",
+          "run_long"
+        ]
+      },
+      "parameters": {
+        "strengthSupportSessions": {
+          "waarde": {
+            "base": 2,
+            "build": 2,
+            "peak": 1,
+            "taper": 1,
+            "race_week": 1
+          },
+          "eenheid": "krachttrainingen per week per fase",
+          "constante": "STRENGTH_SUPPORT_SESSIONS"
+        },
+        "strengthSupportRange": {
+          "waarde": [
+            1,
+            3
+          ],
+          "eenheid": "minimum en maximum per week bij eigen keuze",
+          "constante": "STRENGTH_SUPPORT_RANGE"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "hoog",
+        "toelichting": "Onderzocht bij getrainde fietsers en lopers, in kleine groepen."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "ronnestad2010",
+        "llanoslagos2025",
+        "blagrove2018"
+      ],
+      "engine": [
+        "planner.SESSION_TABLE"
+      ],
+      "engine_volgt": "KR2",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "Rønnestad et al. (2010): 12 weken 2 keer per week en daarna 13 weken 1 keer hield kracht en spieromvang vast, met betere fietsprestaties dan zonder kracht. De aantallen staan ook in PER-24 en in de planner; deze regel onderbouwt ze. Nieuw is dat de eigen keuze van de gebruiker telt: het aantal uit de startvragen wordt nu niet gelezen.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-16",
+      "status": "actief",
+      "regel": "Kracht vasthouden kan met 1 training per week op hetzelfde gewicht en ongeveer een derde van de sets, minstens 1 per oefening. Vanaf 60 jaar zijn 2 trainingen nodig.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "maintenanceSetFraction": {
+          "waarde": 0.3333333333333333,
+          "eenheid": "fractie van de gewone sets",
+          "band": [
+            0.2,
+            0.6
+          ],
+          "constante": "STRENGTH_MAINTENANCE_SET_FRACTION"
+        },
+        "maintenanceMinSetsPerExercise": {
+          "waarde": 1,
+          "eenheid": "werksets per oefening",
+          "band": [
+            1,
+            3
+          ],
+          "constante": "STRENGTH_MAINTENANCE_MIN_SETS"
+        },
+        "maintenanceSessionsFrom60": {
+          "waarde": 2,
+          "eenheid": "trainingen per week vanaf 60 jaar",
+          "band": [
+            1,
+            3
+          ],
+          "constante": "STRENGTH_MAINTENANCE_SESSIONS_60"
+        },
+        "maintenanceAge": {
+          "waarde": 60,
+          "eenheid": "jaar, vanaf deze leeftijd",
+          "band": [
+            55,
+            70
+          ],
+          "constante": "STRENGTH_MAINTENANCE_AGE"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Studies zonder hoog duurvolume en zonder energietekort."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "spiering2021",
+        "bickel2011",
+        "ronnestad2010"
+      ],
+      "engine": [
+        "strengthLibrary.strengthSessions",
+        "strengthLibrary.buildStrengthPlan"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
+      ],
+      "toelichting": "Bickel et al. (2011), 70 deelnemers: na 16 weken opbouw hield een derde of een negende van het volume 32 weken lang de spiervezels van 20- tot 35-jarigen in stand, bij 60- tot 75-jarigen niet; de kracht bleef in beide groepen grotendeels behouden. Spiering et al. (2021) vatten samen: 1 sessie en 1 set per oefening bij gelijk gewicht, voor ouderen 2 sessies en 2 tot 3 sets per oefening. Gebruikt vanaf de piek en in onderhoud. Het gewicht gaat niet omlaag.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-17",
+      "status": "actief",
+      "regel": "Met kracht of spiermassa als hoofddoel traint een beginner 2 keer per week, een gemiddelde sporter 3 en een gevorderde 4; minder dan 2 is te weinig, meer dan 4 plant PeakForm niet.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "strength",
+          "hypertrophy"
+        ]
+      },
+      "parameters": {
+        "strengthGoalSessions": {
+          "waarde": {
+            "novice": 2,
+            "intermediate": 3,
+            "advanced": 4,
+            "elite": 4
+          },
+          "eenheid": "krachttrainingen per week per niveau",
+          "constante": "STRENGTH_GOAL_SESSIONS"
+        },
+        "strengthGoalRange": {
+          "waarde": [
+            2,
+            4
+          ],
+          "eenheid": "minimum en maximum per week bij eigen keuze",
+          "constante": "STRENGTH_GOAL_RANGE"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Twee trainingen per week is al genoeg om sterker te worden. Vaker trainen helpt vooral omdat je dan meer sets kwijt kunt."
+      },
+      "bronnen": [
+        "acsm2009",
+        "currier2026",
+        "ralston2018"
+      ],
+      "engine_volgt": "KR2",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "voorrang": [
+        {
+          "boven": "PER-24",
+          "reden": "PER-24 beschrijft de huidige vaste tabel met 3 krachttrainingen voor elk niveau."
+        }
+      ],
+      "toelichting": "De ACSM adviseerde in 2009 2 tot 3 dagen voor beginners, 3 tot 4 voor gemiddelden en 4 tot 5 voor gevorderden; de versie van 2026 zegt alleen minstens 2. Bij gelijk volume maakt frequentie voor kracht niets aantoonbaars uit (Ralston et al., 2018: 0,03 met -0,20 tot 0,27). Het aantal is dus vooral een manier om de sets te verdelen, en de keuze van de gebruiker gaat voor. De planner geeft bij een krachtdoel nu altijd 3 kracht, 2 fiets en 1 loop (PER-24). Bij spiermassa past het aantal bij het setdoel: een beginner haalt met 2 keer 60 minuten de 6 sets van KRA-26, een gemiddelde sporter met 3 keer 60 de 10 van KRA-07.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-18",
+      "status": "actief",
+      "regel": "Een beginner in kracht start met 2 weken licht: 2 keer per week het hele lichaam, 2 sets van 10 herhalingen op RPE 6, met hoogstens 2 beenoefeningen. Daarna 2 weken op RPE 7, en vanaf week 5 de gewone zwaarte van het doel.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "noviceStartWeeks": {
+          "waarde": 2,
+          "eenheid": "weken op RPE 6",
+          "band": [
+            1,
+            4
+          ],
+          "constante": "STRENGTH_NOVICE_START_WEEKS"
+        },
+        "noviceBuildWeeks": {
+          "waarde": 2,
+          "eenheid": "weken op RPE 7",
+          "band": [
+            1,
+            6
+          ],
+          "constante": "STRENGTH_NOVICE_BUILD_WEEKS"
+        },
+        "noviceStartRpe": {
+          "waarde": 6,
+          "eenheid": "RPE",
+          "band": [
+            5,
+            7
+          ],
+          "constante": "STRENGTH_NOVICE_START_RPE"
+        },
+        "noviceStartSets": {
+          "waarde": 2,
+          "eenheid": "werksets per oefening",
+          "band": [
+            1,
+            3
+          ],
+          "constante": "STRENGTH_NOVICE_START_SETS"
+        },
+        "noviceStartReps": {
+          "waarde": 10,
+          "eenheid": "herhalingen",
+          "band": [
+            8,
+            15
+          ],
+          "constante": "STRENGTH_NOVICE_START_REPS"
+        },
+        "noviceStartLegExercises": {
+          "waarde": 2,
+          "eenheid": "beenoefeningen per training",
+          "band": [
+            1,
+            2
+          ],
+          "constante": "STRENGTH_NOVICE_START_LEG_EXERCISES"
+        },
+        "noviceSessions": {
+          "waarde": 2,
+          "eenheid": "trainingen per week in de eerste 4 weken",
+          "band": [
+            1,
+            3
+          ],
+          "constante": "STRENGTH_NOVICE_SESSIONS"
+        },
+        "noviceBuildRpe": {
+          "waarde": 7,
+          "eenheid": "RPE in de weken na de start",
+          "band": [
+            6,
+            8
+          ],
+          "constante": "STRENGTH_NOVICE_BUILD_RPE"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Kies een gewicht waarmee je na 10 herhalingen nog 4 zou kunnen. De eerste weken voelen bewust licht: je leert de beweging en voorkomt dagen spierpijn."
+      },
+      "bronnen": [
+        "behm2024",
+        "chen2012",
+        "doma2017",
+        "acsm2009"
+      ],
+      "engine": [
+        "strengthLibrary.strengthStage",
+        "strengthLibrary.repScheme"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
+      ],
+      "toelichting": "Beginners worden al sterker met 1 training per week, minder dan 3 sets en minder dan de helft van hun maximum, minstens de eerste 12 weken (Behm et al., 2024). Licht beginnen kost dus weinig. Een lichte eerste prikkel beschermt tot ongeveer 2 weken tegen spierschade van een zware (Chen et al., 2012; armspieren), en zonder krachtervaring kostte een zware beensessie lopers dagenlang prestatie (Doma et al., 2017). De beenbelasting van zo'n training is 3,0 en dus licht: geen beperking voor lopen of fietsen. Het precieze schema is niet getest. Kiest een beginner 1 training per week, dan blijven de weken gelijk.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-19",
+      "status": "actief",
+      "regel": "Na 3 tot 8 weken zonder kracht: de eerste week de helft van de sets op 90 procent van het oude gewicht, daarna terug naar normaal. Na 8 weken of langer: 2 weken de helft van de sets op 80 procent, daarna in stappen terug naar het oude gewicht. Vanaf 8 maanden geldt de beginnersstart.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "strengthRestartGapDays": {
+          "waarde": 21,
+          "eenheid": "dagen zonder kracht",
+          "band": [
+            14,
+            28
+          ],
+          "constante": "STRENGTH_RESTART_GAP_DAYS"
+        },
+        "strengthRestartLongGapDays": {
+          "waarde": 56,
+          "eenheid": "dagen zonder kracht",
+          "band": [
+            42,
+            84
+          ],
+          "constante": "STRENGTH_RESTART_LONG_GAP_DAYS"
+        },
+        "strengthRestart": {
+          "waarde": {
+            "short": {
+              "weeks": 1,
+              "loadFraction": 0.9,
+              "setFraction": 0.5
+            },
+            "long": {
+              "weeks": 2,
+              "loadFraction": 0.8,
+              "setFraction": 0.5
+            }
+          },
+          "eenheid": "weken, fractie van het oude gewicht en van de sets",
+          "constante": "STRENGTH_RESTART"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "zeer_laag",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Je bent een tijd weggeweest. We beginnen lichter; je oude kracht komt sneller terug dan je hem hebt opgebouwd."
+      },
+      "bronnen": [
+        "bosquet2013",
+        "halonen2024",
+        "chen2012"
+      ],
+      "engine": [
+        "strengthLibrary.strengthStage",
+        "strengthLibrary.nextStrengthTarget"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
+      ],
+      "toelichting": "Bosquet et al. (2013), 103 studies: stoppen kost kracht (SMD -0,46) en het verlies loopt op met de duur. Halonen et al. (2024): na 10 weken pauze gingen kracht en spiermaat in de eerste 5 weken van het hervatten snel omhoog, en na 20 trainingsweken was er geen verschil met doortrainen. De bescherming tegen spierschade is na 3 weken weg (Chen et al., 2012); daarom begint de regel daar. De percentages zijn eigen waarden. Na een blessure of ziekte gaat het advies van een behandelaar voor.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-20",
+      "status": "actief",
+      "regel": "In een herstelweek van het duurplan daalt kracht mee: de helft van de sets, zelfde gewicht, 1 RPE lager. De training vervalt niet.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance",
+          "short_steady",
+          "threshold_steady",
+          "variable",
+          "long_steady",
+          "run_short",
+          "run_threshold",
+          "run_long"
+        ]
+      },
+      "parameters": {
+        "strengthDeloadSetFraction": {
+          "waarde": 0.5,
+          "eenheid": "fractie van de gewone sets",
+          "band": [
+            0.4,
+            0.7
+          ],
+          "constante": "STRENGTH_DELOAD_SET_FRACTION"
+        },
+        "strengthDeloadRpeDrop": {
+          "waarde": 1,
+          "eenheid": "RPE lager",
+          "band": [
+            0,
+            2
+          ],
+          "constante": "STRENGTH_DELOAD_RPE_DROP"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "bell2023",
+        "rogerson2024",
+        "coleman2024",
+        "spiering2021"
+      ],
+      "engine_volgt": "KR2",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "Vult het krachtdeel van CAN02a in. Krachtsporters verlagen in een lichte week vooral sets en inspanning en houden meestal hetzelfde aantal trainingen (Rogerson et al., 2024). Een week helemaal stoppen gaf geen betere spiergroei en iets minder krachtwinst (Coleman et al., 2024). Zelfde gewicht en 1 RPE lager betekent 1 herhaling minder per set. De helft is een keuze; het effect van een lichtere week zelf is niet aangetoond.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-21",
+      "status": "actief",
+      "regel": "Met kracht of spiermassa als hoofddoel en zonder wedstrijddatum volgt na 5 zware weken 1 lichtere: de helft van de sets, 1 RPE lager. Eerder als twee hoofdoefeningen tegelijk stilstaan. Een beginner heeft er in de eerste 12 weken geen nodig.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "strength",
+          "hypertrophy"
+        ]
+      },
+      "parameters": {
+        "strengthLoadWeeks": {
+          "waarde": 5,
+          "eenheid": "zware weken voor een lichtere week",
+          "band": [
+            3,
+            8
+          ],
+          "constante": "STRENGTH_LOAD_WEEKS"
+        },
+        "strengthDeloadSetFraction": {
+          "waarde": 0.5,
+          "eenheid": "fractie van de gewone sets",
+          "band": [
+            0.4,
+            0.7
+          ],
+          "constante": "STRENGTH_GOAL_DELOAD_SET_FRACTION"
+        },
+        "strengthDeloadRpeDrop": {
+          "waarde": 1,
+          "eenheid": "RPE lager",
+          "band": [
+            0,
+            2
+          ],
+          "constante": "STRENGTH_GOAL_DELOAD_RPE_DROP"
+        },
+        "noviceNoDeloadWeeks": {
+          "waarde": 12,
+          "eenheid": "eerste weken zonder lichtere week",
+          "band": [
+            8,
+            16
+          ],
+          "constante": "STRENGTH_NOVICE_NO_DELOAD_WEEKS"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "zeer_laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "rogerson2024",
+        "bell2023",
+        "coleman2024"
+      ],
+      "engine_volgt": "KR2",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "voorrang": [
+        {
+          "boven": "PER-02",
+          "reden": "PER-02 regelt het herstelritme van duurbelasting. Zonder duursport is er geen CTL die dat ritme stuurt."
+        }
+      ],
+      "toelichting": "Krachtsporters nemen gemiddeld elke 5,6 weken (spreiding 2,3) een lichtere week van ruim 6 dagen; dat is een enquête onder 246 wedstrijdsporters en geen bewijs dat het werkt. In de enige gelezen vergelijkende studie won de groep zonder pauzeweek iets meer kracht (Coleman et al., 2024), al ging het daar om helemaal stoppen. Doet iemand er ook een duursport bij, dan volgt kracht het ritme van PER-02, zodat er één herstelweek is.",
+      "herbeoordeling": "Een studie die een lichtere week vergelijkt met doortrainen.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-22",
+      "status": "actief",
+      "regel": "Is er geen RPE gelogd, dan telt een set als RPE 7,5 voor de trainingsbelasting en als RPE 8 voor de beenbelasting, met een melding als minder dan de helft van de beensets een RPE heeft.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "strengthDefaultRpe": {
+          "waarde": 7.5,
+          "eenheid": "RPE",
+          "band": [
+            6,
+            9
+          ],
+          "constante": "STRENGTH_DEFAULT_RPE"
+        },
+        "legDefaultRpe": {
+          "waarde": 8,
+          "eenheid": "RPE",
+          "band": [
+            7,
+            9
+          ],
+          "constante": "LEG_DEFAULT_RPE"
+        },
+        "legRpeCoverageMin": {
+          "waarde": 0.5,
+          "eenheid": "fractie van de beensets met een RPE",
+          "band": [
+            0.25,
+            0.75
+          ],
+          "constante": "LEG_RPE_COVERAGE_MIN"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Log de RPE van je beensets. Dan weet PeakForm beter wanneer je weer hard kunt fietsen of lopen."
+      },
+      "bronnen": [
+        "halperin2022"
+      ],
+      "engine": [
+        "engine.computeETLForHevyWorkout",
+        "engine.computeLegLoad"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "De twee waarden verschillen met een reden: te laag schatten is bij de beenbelasting de duurdere fout, want dan volgt een harde sessie op vermoeide benen. Ook een gelogde RPE is geen meting: mensen denken gemiddeld 0,95 herhaling (0,17 tot 1,73) dichter bij falen te zitten dan ze zijn, en meer bij sets boven 12 herhalingen (Halperin et al., 2022; 12 studies, 414 deelnemers). RPE schatten uit herhalingen tegen de e1RM kan niet, omdat de e1RM uit dezelfde sets komt.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-23",
+      "status": "actief",
+      "regel": "Zonder zware gewichten blijven de bewegingen gelijk, met een moeilijkere variant of meer herhalingen: 12 tot 30 per set op RPE 9. Voor spiermassa werkt dat even goed, voor maximale kracht minder.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "lightLoadRepRange": {
+          "waarde": [
+            12,
+            30
+          ],
+          "eenheid": "herhalingen per werkset",
+          "constante": "LIGHT_LOAD_REP_RANGE"
+        },
+        "lightLoadRpe": {
+          "waarde": 9,
+          "eenheid": "RPE",
+          "band": [
+            8,
+            10
+          ],
+          "constante": "LIGHT_LOAD_RPE"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Lichte gewichten tot falen bij volwassenen; oefeningen met eigen gewicht zijn niet apart onderzocht."
+      },
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Zonder zware gewichten win je minder maximale kracht. Voor spiermassa maakt het weinig uit, als je de laatste sets echt zwaar maakt."
+      },
+      "bronnen": [
+        "lopez2021",
+        "currier2026"
+      ],
+      "engine": [
+        "strengthLibrary.repScheme"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
+      ],
+      "voorrang": [
+        {
+          "boven": "KRA-08",
+          "reden": "Geldt alleen als 3 tot 6 herhalingen zwaar niet kan met het beschikbare materiaal."
+        },
+        {
+          "boven": "KRA-09",
+          "reden": "Geldt alleen zonder voldoende gewicht voor 6 tot 12 herhalingen."
+        }
+      ],
+      "toelichting": "Lopez et al. (2021), 28 studies met 747 deelnemers, alle sets tot falen: spiergroei gelijk, kracht 0,60 tot 0,63 beter met zware dan met lichte gewichten en 0,34 tot 0,35 beter met middelzware. Voor de duurprestatie is zware kracht onderzocht; of een schema met eigen gewicht daar helpt is niet aangetoond. Een beginner volgt ook hier eerst de RPE van KRA-18.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-24",
+      "status": "actief",
+      "regel": "Een training bevat de vijf bewegingen kniebuiging, heupbuiging, duwen, trekken en romp, meergewrichts eerst: 4 oefeningen van 2 sets in 30 minuten, 5 van 2 in 45 en 6 van 3 in 60. In 30 minuten vervalt de rompoefening.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "strengthSessionMin": {
+          "waarde": 60,
+          "eenheid": "minuten, als het tijdvak niets anders zegt",
+          "band": [
+            20,
+            90
+          ],
+          "constante": "STRENGTH_SESSION_MIN"
+        },
+        "strengthSessionContent": {
+          "waarde": {
+            "30": {
+              "exercises": 4,
+              "sets": 2
+            },
+            "45": {
+              "exercises": 5,
+              "sets": 2
+            },
+            "60": {
+              "exercises": 6,
+              "sets": 3
+            }
+          },
+          "eenheid": "oefeningen en werksets per oefening bij het aantal minuten",
+          "constante": "STRENGTH_SESSION_CONTENT"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "iversen2021",
+        "currier2026"
+      ],
+      "engine": [
+        "planner.STRENGTH_SESSION_MIN",
+        "planner.buildStrengthSession",
+        "strengthLibrary.sessionContent",
+        "strengthLibrary.buildStrengthPlan"
+      ],
+      "engine_volgt": "KR2",
+      "tests": [
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
+      ],
+      "toelichting": "Iversen et al. (2021): minstens een beenoefening, een duw- en een trekoefening, alle meergewrichts, met 2 minuten rust of meer voor getrainden. De ACSM (2026) zet de belangrijkste oefening vooraan. De aantallen volgen uit ongeveer 3 minuten per set met rust. De zesde oefening bij 60 minuten wisselt per training tussen de vier hoofdbewegingen, zodat elke spiergroep in de week ongeveer evenveel sets krijgt. Een tijdvak tussen twee waarden krijgt de kleinere training. Naast een duurdoel begrenst INT-12 de beensets, ook bij 60 minuten. De schema's van PeakForm volgen de minuten; de planner maakt nu nog elke training 60 minuten (KR2).",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-25",
+      "status": "actief",
+      "regel": "Wie alleen kracht traint, heeft voor de gezondheid ook 150 minuten matige beweging per week nodig; het plan adviseert dat, maar plant het niet ongevraagd in.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "strength",
+          "hypertrophy"
+        ]
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Richtlijn voor de algemene bevolking, geen trainingsadvies voor sporters."
+      },
+      "sterkte": "advies",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Kracht is goed voor je spieren en botten. Voor hart en bloedvaten helpt daarnaast 150 minuten per week fietsen, wandelen of iets anders waar je licht van gaat hijgen."
+      },
+      "bronnen": [
+        "bull2020",
+        "schumann2022"
+      ],
+      "toelichting": "De WHO (Bull et al., 2020) adviseert volwassenen 150 tot 300 minuten matige of 75 tot 150 minuten intensieve beweging per week, naast 2 dagen spierversterking. Voor de krachtwinst hoeft iemand duur niet te vermijden (INT-01).",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-26",
+      "status": "actief",
+      "regel": "Een beginner die meer spiermassa wil, krijgt na de beginnersstart minstens 4 werksets per spiergroep per week en vanaf week 13 als doel 6. De stap naar 10 volgt op niveau gemiddeld.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "niveau": [
+          "novice"
+        ],
+        "doeltype": [
+          "hypertrophy"
+        ]
+      },
+      "parameters": {
+        "muscleSetsWeek": {
+          "waarde": 6,
+          "eenheid": "werksets per spiergroep per week",
+          "band": [
+            4,
+            10
+          ],
+          "constante": "MUSCLE_SETS_WEEK_NOVICE"
+        },
+        "muscleSetsWeekNoviceFirst": {
+          "waarde": 4,
+          "eenheid": "werksets per spiergroep per week, na de beginnersstart tot noviceGrowthWeek",
+          "band": [
+            3,
+            6
+          ],
+          "constante": "MUSCLE_SETS_WEEK_NOVICE_FIRST"
+        },
+        "noviceGrowthWeek": {
+          "waarde": 13,
+          "eenheid": "week waarin het hogere setdoel begint",
+          "band": [
+            5,
+            17
+          ],
+          "constante": "MUSCLE_SETS_NOVICE_GROWTH_WEEK"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Als beginner groei je al met weinig sets. We beginnen daarom met minder en bouwen op naar ongeveer 10 per spiergroep per week."
+      },
+      "bronnen": [
+        "pelland2026",
+        "schoenfeld2017",
+        "ronnestad2007",
+        "radaelli2015",
+        "behm2024"
+      ],
+      "engine_volgt": "CAN08a",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "Vier sets per week is in de meta-regressie van Pelland et al. de kleinste hoeveelheid met meetbare spiergroei, en van 5 tot 10 levert elke extra set het meest op. In Schoenfeld et al. (2017), met vooral ongetrainde deelnemers, was de groei 5,4 procent onder 5 sets, 6,6 bij 5 tot 9 en 9,8 vanaf 10; dat verschil was niet significant. Meer sets werkt dus ook bij beginners beter. Bij ongetrainde mannen groeide het bovenbeen 7 procent met 1 set en 11 procent met 3 sets per oefening, 3 keer per week (Rønnestad et al., 2007), en in een studie van 6 maanden werden de armen niet meetbaar dikker met 1 set per oefening en wel met 5 (Radaelli et al., 2015). Een lagere start is daarom een keuze voor wennen, minder spierpijn en haalbaarheid, geen bewijs dat een beginner minder nodig heeft. De eerste 12 weken volstaat weinig volume (Behm et al., 2024). Met de training uit KRA-24 geeft 2 keer 45 minuten gemiddeld 4 sets, 2 keer 60 ongeveer 7 en 3 keer 45 er 6. Wil een beginner sneller meer, dan mag hij direct 3 keer trainen (KRA-17).",
+      "herbeoordeling": "Een studie bij beginners die een opbouw van 4 naar 10 sets vergelijkt met meteen 10.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-27",
+      "status": "actief",
+      "regel": "Past het setdoel niet in de gekozen dagen en minuten, dan volgt het plan de tijd van de gebruiker en houdt het minstens 4 werksets per spiergroep per week aan. De app zegt wat een extra training of langere trainingen opleveren en voegt die niet zelf toe.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "strength",
+          "hypertrophy"
+        ]
+      },
+      "parameters": {
+        "muscleSetsWeekFloor": {
+          "waarde": 4,
+          "eenheid": "werksets per spiergroep per week",
+          "band": [
+            3,
+            6
+          ],
+          "constante": "MUSCLE_SETS_WEEK_FLOOR"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "In deze tijd passen minder sets dan ideaal is voor je doel. Je gaat wel vooruit. Met een extra training of langere trainingen gaat het sneller."
+      },
+      "bronnen": [
+        "pelland2026",
+        "iversen2021",
+        "currier2026"
+      ],
+      "engine": [
+        "strengthLibrary.buildStrengthPlan"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
+      ],
+      "toelichting": "Vier sets is genoeg voor meetbare spiergroei en ruim genoeg voor krachtwinst (Pelland et al.), en is ook het minimum voor een tijdzuinig schema bij Iversen et al. (2021). Twee trainingen van 30 minuten met de inhoud van KRA-24 halen het al. De regel geldt voor elk niveau: ook een gemiddelde sporter met 3 keer 45 minuten komt op 6 en niet op 10. De melding komt niet in de eerste 12 weken van een beginner, want dan is 4 het doel (KRA-26). In een lichtere week (KRA-21) en bij vasthouden (KRA-16) geldt de ondergrens niet.",
+      "laatste_beoordeling": "2026-12-24"
+    }
+  ]
+}
