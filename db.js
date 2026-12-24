@@ -2207,6 +2207,14 @@ async function getInputFingerprint(userId) {
   return rows[0]?.v || null;
 }
 
+// Eén sleutel in users.settings zetten of weghalen (value null) zonder de rest te
+// herschrijven, zodat een gelijktijdige wijziging van een andere instelling blijft staan.
+async function saveUserSetting(userId, key, value) {
+  if (value == null) await query(`UPDATE users SET settings = COALESCE(settings, '{}'::jsonb) - $1::text WHERE id = $2`, [key, userId]);
+  else await query(`UPDATE users SET settings = COALESCE(settings, '{}'::jsonb) || jsonb_build_object($1::text, $2::jsonb) WHERE id = $3`, [key, JSON.stringify(value), userId]);
+  _resetUserCache();
+}
+
 async function getIntegrationToken(provider) {
   const { rows } = await query(`SELECT refresh_token FROM integration_tokens WHERE provider = $1`, [provider]);
   return rows[0]?.refresh_token || null;
@@ -2299,7 +2307,7 @@ const cachedReaders = {
 module.exports = {
   migrateFixedSessions,
   pool, query, initSchema,
-  getUser, saveUserFields,
+  getUser, saveUserFields, saveUserSetting,
   getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks,
   getWeights, upsertWeight, deleteWeight, getWeightOn, getSleepOn, deleteSleep,
   updateCoachDataLog, updateCoachSettingsProposal, COACH_DATA_SQL,

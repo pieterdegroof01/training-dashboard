@@ -20,7 +20,7 @@ const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zo
 const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, sessionModality, getMondayOf, computePlanWindow, stravaModality, linkSessionsToActual, sessionForPrescription, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, getUserById, saveUserFields, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration, findUserIdByStravaAthlete, listUserIdsWithIntegration, listUserIdsWithWeekPattern, dataCache } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, getUserById, saveUserFields, saveUserSetting, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration, findUserIdByStravaAthlete, listUserIdsWithIntegration, listUserIdsWithWeekPattern, dataCache } = require('./db');
 const bronnen = require('./bronnen');
 const garmin = require('./garmin');
 const { createUserIntegrations } = require('./userIntegrations');
@@ -31,6 +31,7 @@ const { mergeAvailabilityView, parseWeekPattern, hasWeekPattern, dayFollowsPatte
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan, planDiagnostics } = require('./planOverview');
 const { skeletonForWeek, storeSkeleton, mergeWeek, planWeek, forecastWeeks } = require('./planWeek');
 const { createAutoPlan, runRulesReady } = require('./autoPlan');
+const strengthPlan = require('./strengthPlan');
 const coachReport = require('./coachReport');
 const aiBlock = require('./aiBlock');
 const aiUsageLib = require('./aiUsage');
@@ -2953,6 +2954,88 @@ async function syncHevy(userId) {
   return fetched.length;
 }
 
+// ── Eigen krachtschema (KR3) ────────────────────────────────────────────────
+
+// Alle Hevy-routines, ook nooit uitgevoerde. null zonder Hevy-koppeling.
+// Hevy weigert pageSize boven 10: nooit verhogen.
+async function fetchHevyRoutines(userId) {
+  const hevyKey = await koppelingen.secret(userId, 'hevy');
+  if (!hevyKey) return null;
+  const routines = [];
+  for (let page = 1, pages = 1; page <= pages; page++) {
+    let resp;
+    try {
+      resp = await axios.get('https://api.hevyapp.com/v1/routines', {
+        headers: { 'api-key': hevyKey }, params: { page, pageSize: 10 }, timeout: 15000,
+      });
+    } catch (e) {
+      if (e.response?.status === 404) break; // geen (verdere) pagina's
+      if (e.response?.status === 401 || e.response?.status === 403) throw new Error('Hevy weigert de sleutel (Instellingen, Koppelingen)');
+      throw new Error('Hevy is niet bereikbaar: ' + e.message);
+    }
+    routines.push(...(resp.data?.routines || []));
+    pages = Number(resp.data?.page_count) || 1;
+  }
+  return routines;
+}
+
+// Wijzigingen in Hevy overnemen in het bewaarde schema, na een Hevy-sync. Doet
+// niets zonder schema met Hevy-routines. Leest het schema opnieuw na het ophalen,
+// zodat een wijziging van de gebruiker in de tussentijd blijft staan.
+async function refreshStrengthPlan(user) {
+  if (!user.settings?.strengthPlan?.trainings?.some(t => t.hevyRoutineId)) return;
+  const routines = await fetchHevyRoutines(user.id);
+  if (!routines) return;
+  const current = (await getUserById(user.id)).settings?.strengthPlan;
+  const plan = strengthPlan.refreshFromRoutines(current, routines, new Date().toISOString());
+  if (!plan) return;
+  await saveUserSetting(user.id, 'strengthPlan', plan);
+  await syncExerciseTemplates(user.id, strengthPlan.templateSource(plan));
+}
+
+// Routines om uit te kiezen. Beenbelasting volgt pas na bewaren: die vraagt per
+// onbekende oefening een losse Hevy-aanroep.
+app.get('/api/hevy/routines', async (req, res) => {
+  try {
+    const user = await reqUser(req);
+    let routines;
+    try { routines = await fetchHevyRoutines(user.id); }
+    catch (e) { return res.status(502).json({ error: e.message }); }
+    res.json({ connected: routines !== null, routines: (routines || []).map(strengthPlan.trainingFromRoutine) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/api/strength-plan', async (req, res) => {
+  try {
+    const user = await reqUser(req);
+    res.json({ strengthPlan: strengthPlan.strengthPlanView(user.settings?.strengthPlan, await getExerciseTemplates(user.id)) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Hele schema opslaan, op volgorde A, B, C. Body { trainings: [{ hevyRoutineId } |
+// { id?, name, exercises: [{ title, muscle?, sets }] }] }; een lege lijst zet het
+// schema uit. Plant zelf niets.
+app.put('/api/strength-plan', async (req, res) => {
+  try {
+    const user = await reqUser(req);
+    const trainings = req.body?.trainings;
+    let routines = null, hevyError = null;
+    if (Array.isArray(trainings) && trainings.some(t => t?.hevyRoutineId != null)) {
+      try { routines = await fetchHevyRoutines(user.id); }
+      catch (e) { hevyError = e.message; }
+    }
+    const { plan, error, missingRoutine } = strengthPlan.parseStrengthPlan(trainings, {
+      routines: routines || [], current: user.settings?.strengthPlan, nowIso: new Date().toISOString(),
+    });
+    if (missingRoutine && hevyError) return res.status(502).json({ error: hevyError });
+    if (missingRoutine && !routines) return res.status(400).json({ error: 'Hevy niet gekoppeld (Instellingen, Koppelingen)' });
+    if (error) return res.status(400).json({ error });
+    await saveUserSetting(user.id, 'strengthPlan', plan);
+    if (routines) await syncExerciseTemplates(user.id, strengthPlan.templateSource(plan));
+    res.json({ strengthPlan: strengthPlan.strengthPlanView(plan, await getExerciseTemplates(user.id)) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 app.get('/api/hevy/workout/:hevyId/muscles', async (req, res) => {
   try {
     const user = await reqUser(req);
@@ -4389,7 +4472,8 @@ app.post('/api/data', async (req, res) => {
     }
     // Het vaste weekpatroon heeft een eigen route met validatie (PUT /api/week-pattern).
     // Formulieren sturen hun hele kopie van settings mee; een oude kopie mag het niet terugzetten.
-    if (body.settings) delete body.settings.weekPattern;
+    // Voor het eigen krachtschema geldt hetzelfde (PUT /api/strength-plan).
+    if (body.settings) { delete body.settings.weekPattern; delete body.settings.strengthPlan; }
     if (body.settings  !== undefined) fields.settings  = { ...(user.settings  || {}), ...body.settings };
     if (body.patterns  !== undefined) fields.patterns  = normalizeFixedSessions(body.patterns);
     if (body.weekPlan  !== undefined) {
@@ -6155,6 +6239,8 @@ app.post('/api/bronnen/sync', async (req, res) => {
           resultaat.hevy = { ok: true, nieuw: await syncHevy(user.id) };
           try { await syncExerciseTemplates(user.id, await getHevyWorkouts(user.id)); }
           catch (e) { console.warn('syncExerciseTemplates fout:', e.message); }
+          try { await refreshStrengthPlan(user); }
+          catch (e) { console.warn('krachtschema verversen:', e.message); }
         }
       } catch (e) {
         resultaat[id] = { ok: false, fout: e.message };
