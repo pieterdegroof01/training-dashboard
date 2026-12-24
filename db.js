@@ -2275,6 +2275,12 @@ async function listUserIdsWithIntegration(provider) {
   return rows.map(r => r.user_id);
 }
 
+// PM2: gebruikers met een vast weekpatroon, voor de automatische plannerrun.
+async function listUserIdsWithWeekPattern() {
+  const { rows } = await query(`SELECT id FROM users WHERE settings ? 'weekPattern' ORDER BY id`);
+  return rows.map(r => r.id);
+}
+
 // Gecachete leesfuncties (LT3). Alleen tabellen die in INPUT_FINGERPRINT_PARTS
 // staan, zodat ook een schrijfactie van buiten dit proces opvalt. Binnen db.js
 // roepen functies de ongecachete versie aan.
@@ -2320,7 +2326,7 @@ module.exports = {
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
   recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken,
   getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration,
-  findUserIdByStravaAthlete, listUserIdsWithIntegration, USER_INTEGRATIONS_SQL,
+  findUserIdByStravaAthlete, listUserIdsWithIntegration, listUserIdsWithWeekPattern, USER_INTEGRATIONS_SQL,
   SOURCE_EVENTS_SQL, SOURCE_EVENTS_MIGRATE_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS, GARMIN_SQL,
   applyGarminSync, getGarminDaily,
   ...cachedReaders, dataCache, INPUT_TABLES,
