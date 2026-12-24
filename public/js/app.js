@@ -5719,7 +5719,7 @@ async function vgRenderHead() {
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
   const lt = dFtp != null ? light.join(', ') : light.map(cap).join('. ');
   const ftpLink = ftpNow == null && !S.data?.settings?.ftp
-    ? ' <a href="/instellingen" onclick="return openFtpInstelling()">Vul je FTP in bij Instellingen</a>.' : '';
+    ? ' <a href="/instellingen" style="color:var(--accent)" onclick="return openFtpInstelling()">Vul je FTP in bij Instellingen</a>.' : '';
   titleEl.innerHTML = _plEsc(heavy) + ' <span class="pf-verdict__light">' + pfGlueTerm(cap(lt) + '.') + ftpLink + '</span>';
 
   // Chips alleen bij een waarschuwing.
@@ -7847,7 +7847,7 @@ function admRenderDistributies(d, ftp) {
   const zonePctThresh = pZ;
 
   if (hasPower && !ftp) {
-    document.getElementById('adm-power-hist').outerHTML = '<p class="adm-no-data">Zonder FTP geen vermogenszones. <a href="/instellingen">Vul je FTP in bij Instellingen</a></p>';
+    document.getElementById('adm-power-hist').outerHTML = '<p class="adm-no-data">Zonder FTP geen vermogenszones. <a href="/instellingen" style="color:var(--accent)">Vul je FTP in bij Instellingen</a></p>';
   } else if (hasPower) {
     const powerSvg = document.getElementById('adm-power-hist');
     const counts = [0, 0, 0, 0, 0];
