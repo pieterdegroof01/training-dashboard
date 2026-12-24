@@ -92,7 +92,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Populatie: Hybride atleten in opbouw, per niveau en urenbudget. Ingreep: Verhouding 2 om 1 of flexibel op herstelsignalen. Vergelijking: Vaste verhouding 3 om 1. Uitkomst: Prestatieontwikkeling, overbelasting, uitval.
 - Cellen: alle cellen. Onderscheid: niveau, urenbudget. Modifiers: leeftijd, geslacht_cyclus, trainingsleeftijd, slaap_stress.
 - Beslissingen nu: B-PER-02.
-- Regels: PER-02.
+- Regels: PER-02, PER-32.
 
 **V-PER-03** Hoeveel en welke training bevat een herstelweek?
 
@@ -192,7 +192,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Populatie: Hybride atleten die ook zware kracht doen. Ingreep: Aantal harde duursessies per niveau en budget, zware kracht meegeteld. Vergelijking: Hoogstens 3 met 48 uur ertussen. Uitkomst: Prestatie, herstel, naleving.
 - Cellen: discipline: fiets, loop. Onderscheid: niveau, urenbudget. Modifiers: leeftijd, geslacht_cyclus, slaap_stress.
 - Beslissingen nu: B-PER-22.
-- Regels: PER-23.
+- Regels: PER-23, PER-31.
 
 **V-PER-17** Hoe verdeel je sessies over fietsen, lopen en kracht per hoofddoel?
 

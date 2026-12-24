@@ -15,6 +15,7 @@ const { getMondayOf } = require('../planner');
 const { addDaysISO } = require('../planOverview');
 const { parseWeekPattern } = require('../availability');
 const planStart = require('../planStart');
+const { runPresetForKm } = require('../public/js/goal-form');
 
 const NU = '2026-07-15';
 const loop = extra => ({ mainSport: 'running', goalType: 'fit', ...extra });
@@ -82,6 +83,37 @@ describe('eerste invulling van de week', () => {
     const goal = { preset: 'marathon' }, pace = [390, 450];
     const zo = geldig(planStart.defaultWeek(['running'], { running: { usualMin: 40, longestMin: 60, perWeek: 3 } }, goal, pace)).find(s => s.day === 'sunday');
     assert.ok(zo.minutes >= Math.min(360, planStart.goalLongMinutes('running', goal, pace)));
+  });
+});
+
+describe('intensiteit en doel', () => {
+  test('stevig alleen met fietsen als hoofdsport (canon:PER-31)', () => {
+    assert.equal(bewaar(loop({ intensity: 'easy' })).settings.intensity, 'easy');
+    assert.equal(bewaar(fiets({ intensity: 'hard' })).settings.intensity, 'hard');
+    fout(loop({ intensity: 'hard' })); fout(fiets({ intensity: 'extreem' }));
+  });
+  const ma = getMondayOf(NU);
+  const profielen = { running: engine.computeRunProfile([], {}, bewaar(loop({ run: { level: 'new' } })).settings, ma, NU),
+    cycling: engine.computeRideProfile([], {}, bewaar(fiets({ ride: { level: 'active', ridesPerWeek: 3, minutesPerRide: 60 } })).settings, ma, NU) };
+  test('weken en datum komen uit de engine; de datum is de zondag van de laatste week', () => {
+    const t = planStart.goalTiming({ sport: 'running', preset: '10k', distanceKm: 10 }, profielen, { startMonday: ma });
+    assert.equal(t.weeks, engine.weeksToRunGoal('10k', profielen.running, null));
+    assert.equal(t.date, addDaysISO(ma, t.weeks * 7 - 1));
+    assert.equal(t.predictedSec, null);
+    const f = planStart.goalTiming({ sport: 'cycling', preset: 'gran_fondo', distanceKm: 100, durationMin: 270 }, profielen, { startMonday: ma });
+    assert.equal(f.weeks, engine.weeksToRideGoal({ preset: 'gran_fondo', duration_min: 270, distance_km: 100 }, profielen.cycling));
+    assert.ok(f.weeks > 0);
+  });
+  test('verwachte tijd is de omkering van het drempeltempo uit een wedstrijd (canon:LOP-08)', () => {
+    for (const km of [5, 10, 21.1]) {
+      const sec = planStart.predictedRaceTime(km, 300);
+      assert.ok(Math.abs(engine.thresholdPaceFromRace({ distanceKm: km, timeSec: sec }).value - 300) <= 1);
+    }
+    assert.equal(planStart.predictedRaceTime(42.2, 300), null);
+    assert.equal(planStart.predictedRaceTime(10, null), null);
+  });
+  test('een tussenafstand volgt de eerstvolgende langere afstand', () => {
+    assert.deepEqual([3, 5, 6, 12, 21, 22, 42].map(runPresetForKm), ['5k', '5k', '10k', 'half_marathon', 'half_marathon', 'marathon', 'marathon']);
   });
 });
 
@@ -182,7 +214,7 @@ describe('routes van Maak je plan voor een leeg account', () => {
 
   test('opslaan bewaart alles, plant de week en zet het doel maar één keer neer', async () => {
     const goal = { name: 'Tien', date: addDaysISO(ma, 7 * 14 + 6), priority: 'A', sport: 'running' };
-    const body = { week: 'volgende', answers: { mainSport: 'running', goalType: 'event', run: { level: 'new' } }, slots: dagen(60, 'running'), goal };
+    const body = { week: 'volgende', answers: { mainSport: 'running', goalType: 'event', intensity: 'easy', run: { level: 'new' } }, slots: dagen(60, 'running'), goal };
     const een = await vraag('POST', '/api/plan/start', body);
     assert.equal(een.status, 200, JSON.stringify(een.json));
     assert.equal(een.json.week_start, volgende); assert.ok(een.json.sessions >= 2);
@@ -190,6 +222,8 @@ describe('routes van Maak je plan voor een leeg account', () => {
     assert.equal(velden.settings.taal, 'nl', 'bestaande instellingen blijven staan');
     assert.equal(velden.goals.gewicht, 70);
     assert.equal(velden.settings.mainSport, 'running');
+    assert.equal(velden.settings.planStart, volgende);
+    assert.equal(velden.settings.intensity, 'easy');
     assert.equal(velden.settings.weekPattern.slots.length, 3);
     assert.ok(velden.settings.onboardingDone);
     assert.equal(een.writes.filter(w => w.fn === 'insertGoalEvent').length, 1);
@@ -201,5 +235,12 @@ describe('routes van Maak je plan voor een leeg account', () => {
   test('POST /api/data weigert een onbekende hoofdsport', async () => {
     const r = await vraag('POST', '/api/data', { settings: { mainSport: 'zwemmen' } });
     assert.equal(r.status, 400); assert.deepEqual(r.writes, []);
+    assert.equal((await vraag('POST', '/api/data', { settings: { intensity: 'veel' } })).status, 400);
+  });
+
+  test('de startweek is in het voorbeeld nooit een herstelweek (canon:PER-32)', async () => {
+    const answers = { mainSport: 'running', goalType: 'fit', run: { level: 'active', runsPerWeek: 3, minutesPerRun: 40 } };
+    const { json } = await vraag('POST', '/api/weekplan/preview', { week: 'volgende', answers, slots: dagen(60, 'running') });
+    assert.deepEqual(json.forecast.slice(0, 4).map(w => w.is_deload), [false, false, false, true]);
   });
 });

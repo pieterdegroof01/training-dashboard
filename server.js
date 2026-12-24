@@ -4473,6 +4473,12 @@ app.post('/api/data', async (req, res) => {
         return res.status(400).json({ error: "mainSport moet null, 'running' of 'cycling' zijn" });
       }
     }
+    // Gekozen intensiteit (canon:PER-31); null = het aantal harde sessies uit PER-23.
+    if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'intensity')) {
+      const v = body.settings.intensity;
+      if (v === null || v === '') body.settings.intensity = null;
+      else if (!planStart.INTENSITIES.includes(v)) return res.status(400).json({ error: `intensity moet null of een van ${planStart.INTENSITIES.join(', ')} zijn` });
+    }
     // Loopniveau en loopblessure volgens eigen opgave (canon:LOP-11, canon:LOP-21).
     if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'runStart')) {
       const v = body.settings.runStart;
@@ -4527,7 +4533,7 @@ app.post('/api/data', async (req, res) => {
     // Het vaste weekpatroon heeft een eigen route met validatie (PUT /api/week-pattern).
     // Formulieren sturen hun hele kopie van settings mee; een oude kopie mag het niet terugzetten.
     // Voor het eigen krachtschema geldt hetzelfde (PUT /api/strength-plan).
-    if (body.settings) { delete body.settings.weekPattern; delete body.settings.strengthPlan; }
+    if (body.settings) { delete body.settings.weekPattern; delete body.settings.strengthPlan; delete body.settings.planStart; }
     if (body.settings  !== undefined) fields.settings  = { ...(user.settings  || {}), ...body.settings };
     if (body.patterns  !== undefined) fields.patterns  = normalizeFixedSessions(body.patterns);
     if (body.weekPlan  !== undefined) {
@@ -5787,6 +5793,7 @@ app.get('/api/plan/overview', async (req, res) => {
   async function computeWeekPlan(userId, { weekStart, nowMs, draft = null }) {
     const todayISO = new Date(nowMs).toISOString().split('T')[0];
     const saved = await getUserById(userId);
+    if (draft?.settings) draft = { ...draft, settings: { ...draft.settings, planStart: planStart.planStartFor(saved.settings, saved.week_plan, weekStart) } };
     const user  = draft ? { ...saved,
       settings: { ...(saved.settings || {}), ...(draft.settings || {}), ...(draft.weekPattern ? { weekPattern: draft.weekPattern } : {}) },
       goals: { ...(saved.goals || {}), ...(draft.goals || {}) } } : saved;
@@ -5994,7 +6001,7 @@ async function planStartProfiles(user, settings, nowMs) {
   const wp = user.week_plan || {};
   const level = (p, types) => ({
     known: activities.some(a => types.includes(a.type) && String(a.start_date).slice(0, 10) >= addDaysISO(today, -28)),
-    mode: p.mode, perWeek: p.referenceDays || 0, usualMin: Math.round(p.usualMin || 0) || null, longestMin: Math.round(p.longestMin || 0) || null,
+    mode: p.mode, perWeek: p.referenceDays || 0, weekMin: Math.round(p.referenceMinutes || 0), usualMin: Math.round(p.usualMin || 0) || null, longestMin: Math.round(p.longestMin || 0) || null,
   });
   const raw = { running: engine.computeRunProfile(activities, wp, settings, monday, today), cycling: engine.computeRideProfile(activities, wp, settings, monday, today) };
   return { activities, today, monday, raw,
@@ -6065,6 +6072,7 @@ app.post('/api/plan/start', async (req, res) => {
     await saveUserFields(user.id, {
       goals: { ...(user.goals || {}), ...draft.goals },
       settings: { ...(user.settings || {}), ...draft.settings, weekPattern: draft.weekPattern,
+        planStart: planStart.planStartFor(user.settings, user.week_plan, monday),
         onboardingDone: user.settings?.onboardingDone || new Date(nowMs).toISOString() },
     });
     const { sessions, message } = await runWeekplanGeneration(user.id, monday);

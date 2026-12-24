@@ -12,10 +12,12 @@ const {
   RUN_WEEK_GROWTH_CAP, RUNNING_SESSION_MIN, RUN_RACE_MAX_AGE_DAYS,
   RIDE_NOVICE_PROGRAM, RIDE_NOVICE_MAX_RIDES, RIDE_DAYS_ADVISED, RIDE_GOAL_LONG_FRACTION, RIDE_WEEK_GROWTH,
   RIDE_RESTART_GAP_DAYS, RIDE_RESTART_LONG_GAP_DAYS, RIDE_DEFAULT_SPEED_KMH, RIEGEL_EXPONENT,
+  INTENSITY_HARD_MIN_RIDES, RIDE_QUALITY_MIN_WEEK_MINUTES,
 } = require('./canonConstants.generated');
 
 const SPORTS = ['running', 'cycling'];
 const GOAL_TYPES = ['event', 'ftp', 'fit'];
+const INTENSITIES = ['easy', 'normal', 'hard']; // canon:PER-31
 const LEVELS = ['new', 'back', 'active'];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const isDate = v => ISO.test(String(v || '')) && !Number.isNaN(Date.parse(v)) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
@@ -27,6 +29,7 @@ const wholeIn = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 //   run:  { level, runsPerWeek, minutesPerRun }
 //   ride: { level, ridesPerWeek, minutesPerRide, longestRide, weeksOff }
 //   race: { distanceKm, timeSec }   thresholdPace: seconden per km (voorstel uit Strava)
+//   intensity: easy | normal | hard (hard alleen met fietsen als hoofdsport)
 //   ftpTest: { kind, watts }        runInjuryDate: datum of null
 function parsePlanAnswers(answers, todayISO) {
   const a = answers || {};
@@ -34,6 +37,10 @@ function parsePlanAnswers(answers, todayISO) {
   if (!GOAL_TYPES.includes(a.goalType)) return { error: 'Kies een doel' };
   if (a.goalType === 'ftp' && a.mainSport !== 'cycling') return { error: 'Een hogere FTP is een fietsdoel' };
   const settings = { mainSport: a.mainSport };
+  if (a.intensity != null) {
+    if (!INTENSITIES.includes(a.intensity) || (a.intensity === 'hard' && a.mainSport !== 'cycling')) return { error: 'Kies hoe intensief je wilt trainen' };
+    settings.intensity = a.intensity;
+  }
 
   if (a.run) {
     const { level, runsPerWeek: n, minutesPerRun: min } = a.run;
@@ -85,6 +92,15 @@ function parsePlanAnswers(answers, todayISO) {
   }
 
   return { settings, goals: { mode: a.goalType === 'ftp' ? 'ftp' : 'auto' } };
+}
+
+// Maandag waarop dit plan begint (canon:PER-32). Wie al een lopend plan heeft,
+// houdt zijn blokritme; de route opnieuw doorlopen mag de herstelweek niet
+// wegschuiven.
+function planStartFor(settings, weekPlan, monday) {
+  const running = Object.entries(weekPlan || {}).some(([d, list]) => d < monday && d >= addDaysISO(monday, -14)
+    && (list || []).some(s => s.source === 'planner'));
+  return running ? (settings || {}).planStart || null : monday;
 }
 
 // Tempo en vermogen bij de antwoorden, voor de regel onder stap 2.
@@ -150,7 +166,7 @@ const LIMITS = Object.freeze({
   runNoviceMaxKm: RUN_NOVICE_MAX_KM, runRestartDays: RUN_RESTART_GAP_DAYS, runDaysAdvised: RUN_WALK_DAYS, raceMaxAgeWeeks: RUN_RACE_MAX_AGE_DAYS / 7,
   rideNoviceMaxRides: RIDE_NOVICE_MAX_RIDES, rideRestartWeeks: RIDE_RESTART_GAP_DAYS / 7, rideRestartLongWeeks: RIDE_RESTART_LONG_GAP_DAYS / 7, rideDaysAdvised: RIDE_DAYS_ADVISED,
   rideSpeedKmh: RIDE_DEFAULT_SPEED_KMH, longRideMin: engine.EVENT_PROFILE_BOUNDS.longMinMin, longRideElevation: engine.EVENT_PROFILE_BOUNDS.longMinElevationM,
-  hillsElevation: engine.EVENT_PROFILE_BOUNDS.runHillsMinElevationM,
+  hardMinRides: INTENSITY_HARD_MIN_RIDES, qualityWeekMin: RIDE_QUALITY_MIN_WEEK_MINUTES,
 });
 
-module.exports = { parsePlanAnswers, thresholdNotes, defaultWeek, goalLongMinutes, predictedRaceTime, goalTiming, LIMITS };
+module.exports = { INTENSITIES, parsePlanAnswers, planStartFor, thresholdNotes, defaultWeek, goalLongMinutes, predictedRaceTime, goalTiming, LIMITS };

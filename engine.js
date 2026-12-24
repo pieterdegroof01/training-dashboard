@@ -2613,7 +2613,7 @@ function computeMacrocycle(input) {
   const {
     eventDate = null, nowMs = Date.now(), ctl = 0, historyDays = null, runningCtl = null,
     weeklyHours = null, masters = false, goalType = 'base', lastEventDate = null,
-    mainSport = 'cycling',
+    mainSport = 'cycling', planStart = null,
     events: eventsIn = [], params: paramsIn = {},
   } = input || {};
   // Populatie-priors als vangnet; geleerde of meegegeven waarden winnen.
@@ -2665,7 +2665,9 @@ function computeMacrocycle(input) {
       phase = 'build';
       // Zonder volgend A-doel: blokweek 1 in de week na de herstelweek die op
       // het laatste A-doel volgt, anders vanaf PLAN_ORIGIN_MONDAY.
-      const rollingAnchor = prevMonday ? _addDaysISO(prevMonday, 14) : PLAN_ORIGIN_MONDAY;
+      // Een later begonnen plan telt vanaf zijn eigen startweek (canon:PER-32).
+      const eventAnchor = prevMonday ? _addDaysISO(prevMonday, 14) : PLAN_ORIGIN_MONDAY;
+      const rollingAnchor = planStart && planStart > eventAnchor && weekStart >= planStart ? planStart : eventAnchor;
       const n = Math.floor(_daysBetweenISO(rollingAnchor, weekStart) / 7);
       weekIndex = ((n % cadence) + cadence) % cadence + 1;
     }
@@ -2674,7 +2676,8 @@ function computeMacrocycle(input) {
     if (postEventRecovery && !inTaper) { isDeload = true; weekIndex = cadence; }
     // Nooit twee herstelweken op rij: na de verplichte herstelweek volgt een
     // belastingsweek, ook als de terugtelling vanaf de taper daar herstel zet.
-    else if (isDeload && prevWeekWasPostEvent) { isDeload = false; weekIndex = null; }
+    // canon:PER-32: de startweek van een plan ook niet.
+    else if (isDeload && (prevWeekWasPostEvent || weekStart === planStart)) { isDeload = false; weekIndex = null; }
 
     const weekEvents = events.filter(e => e.date >= weekStart && e.date <= weekEnd);
     const bShare = bTaperShareForWeek(events, weekStart, weekEnd);
@@ -3168,6 +3171,7 @@ function computeTrainingPlan(data, state) {
     nowMs, ctl, historyDays: historyDaysOf(metrics.history),
     runningCtl: typeof state?.runningCtl === 'number' ? state.runningCtl : null,
     weeklyHours, masters, goalType, params, mainSport: state?.mainSport,
+    planStart: settings.planStart || null,
   });
   const now = macro.rows[0];
   const pcts = now.distribution;

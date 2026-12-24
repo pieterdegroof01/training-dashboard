@@ -24,6 +24,7 @@
     stap: 0, sport: {}, hoofd: null, doel: null, week: 'volgende', slots: null, slotsVan: null,
     running: { niveau: null, keer: 2, min: 30, tempo: null, afstand: 10, tijd: '', letsel: false, letselDatum: '' },
     cycling: { niveau: null, keer: 3, min: 60, lang: 90, pauze: 'kort', ftp: null, soort: '20min', watt: '' },
+    int: 'normal',
     d: { soort: null, km: 0, duur: 0, hm: 0, rijd: 'steady', loop: 'uit', tijd: '', onder: 'vlak', wanneer: null, datum: '' },
   });
 
@@ -34,11 +35,25 @@
   const bekend = k => W[k].known;
 
   // ── Stappen ────────────────────────────────────────────────────────────────
-  const stappen = () => ['sport', 'niveau', ...(A.doel === 'event' ? ['doel'] : []), 'tijd', 'voorbeeld'];
+  const stappen = () => ['sport', 'niveau', ...(A.doel === 'event' || intensiteiten().length > 1 ? ['doel'] : []), 'tijd', 'voorbeeld'];
   const stap = () => stappen()[A.stap];
 
+  // Rustig, gewoon of stevig (canon:PER-31). Stevig pas als niveau, FTP en ritten
+  // van nu het toelaten; de planner toetst dat elke week opnieuw.
+  function magStevig() {
+    if (hoofd() !== 'cycling' || A.doel === 'fit' || !A.doel || A.cycling.ftp === 'gevoel') return false;
+    const w = W.cycling, f = A.cycling;
+    const [n, min] = bekend('cycling') ? [w.perWeek, w.weekMin] : f.niveau === 'active' ? [f.keer, (f.keer - 1) * f.min + f.lang] : [0, 0];
+    return n >= W.limits.hardMinRides && min >= W.limits.qualityWeekMin;
+  }
+  const intensiteiten = () => (!A.doel ? [] : [
+    ...(A.doel === 'ftp' ? [] : [['easy', 'Rustig', 'Alles op praattempo']]),
+    ['normal', 'Gewoon', A.doel === 'fit' ? 'Vooral rustig, met af en toe een vlot stuk zodra je eraan toe bent' : 'Eén harde training per week, zodra je eraan toe bent'],
+    ...(magStevig() ? [['hard', 'Stevig', 'Twee harde trainingen per week']] : [])]);
+  const intensiteit = () => (intensiteiten().some(i => i[0] === A.int) ? A.int : 'normal');
+
   function antwoorden() {
-    const a = { mainSport: hoofd(), goalType: A.doel, second: sporten().length > 1 };
+    const a = { mainSport: hoofd(), goalType: A.doel, second: sporten().length > 1, intensity: intensiteit() };
     if (A.sport.running) {
       const r = A.running;
       if (!bekend('running')) a.run = r.niveau === 'new' ? { level: 'new' } : { level: r.niveau, runsPerWeek: r.keer, minutesPerRun: r.min };
@@ -69,7 +84,7 @@
   const magVerder = () => ({
     sport: () => !!hoofd() && !!A.doel,
     niveau: () => sporten().every(niveauKlaar),
-    doel: () => !!event(),
+    doel: () => A.doel !== 'event' || !!event(),
     tijd: () => (A.slots || []).some(s => s.modalities.includes(hoofd())),
     voorbeeld: () => !!V && !V.fout && Object.keys(V.days || {}).length > 0,
   })[stap()]();
@@ -226,13 +241,22 @@
         : loopKm() > 21.1 ? 'Op de marathon is je tijd vooraf niet goed te voorspellen.' : 'Of dat haalbaar is, zie je na je eerste snelle loop.') + ' Je traint op je tempo van nu.';
   }
 
+  function intensTegel() {
+    const l = intensiteiten();
+    if (l.length < 2) return '';
+    return tegel('Hoe intensief wil je trainen?', opties('int', intensiteit(), l, 'pm-een') +
+      (fietst() && A.doel !== 'fit' && !magStevig() ? noot('Twee harde trainingen per week kan vanaf ' + W.limits.hardMinRides + ' ritten per week en met een bekende FTP.') : '') +
+      (intensiteit() === 'easy' && streeftijd() ? noot('<b>Voor een snellere tijd helpt één harde training per week.</b>') : ''));
+  }
+
   function stapDoel() {
     const d = A.d, w = eigenDoel();
+    if (A.doel !== 'event') return kop(teller(), 'Hoe intensief?', 'Je kunt dit later aanpassen.') + intensTegel();
     return kop(teller(), fietst() ? 'Wat ga je rijden?' : 'Welke afstand?', 'Je plan past zich aan je doel aan.') +
       tegel('Je doel', opties('d.soort', d.soort, [...(w ? [['houd', esc(w.name || 'Je huidige doel'), 'Je doel op ' + datum(w.date) + ' houden']] : []),
         ...(fietst() ? FIETS.map(f => f.slice(0, 3)) : LOOP)])) +
       (d.soort && d.soort !== 'houd' ? doelDetails() + tegel('Wanneer?', opties('d.wanneer', d.wanneer, [['datum', 'Ik heb een datum'], ['kies', 'Kies voor mij', G?.date ? '<span id="pmKies">' + datum(G.date) + '</span>' : '<span id="pmKies"></span>']]) +
-        (d.wanneer === 'datum' ? '<div class="pm-velden">' + invoer('d.datum', 'Datum', d.datum, 'type="date" min="' + W.today + '"') + '</div>' : '') + noot('', 'pmWanneer')) : '');
+        (d.wanneer === 'datum' ? '<div class="pm-velden">' + invoer('d.datum', 'Datum', d.datum, 'type="date" min="' + W.today + '"') + '</div>' : '') + noot('', 'pmWanneer')) : '') + (d.soort ? intensTegel() : '');
   }
 
   // Weken, datum en verwachte tijd bij het gekozen doel. Alleen de teksten

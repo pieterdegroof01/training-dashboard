@@ -122,7 +122,8 @@
         "urenbudget"
       ],
       "regels": [
-        "PER-02"
+        "PER-02",
+        "PER-32"
       ],
       "leeg": []
     },
@@ -512,7 +513,8 @@
         "urenbudget"
       ],
       "regels": [
-        "PER-23"
+        "PER-23",
+        "PER-31"
       ],
       "leeg": []
     },
