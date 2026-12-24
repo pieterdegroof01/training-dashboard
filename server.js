@@ -4457,6 +4457,14 @@ app.post('/api/data', async (req, res) => {
       }
       body.settings[key] = n;
     }
+    // Hoofdsport volgens eigen opgave, uit "Maak je plan"; gesporte uren gaan voor (canon:PER-24).
+    if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'mainSport')) {
+      const v = body.settings.mainSport;
+      if (v === null || v === '') body.settings.mainSport = null;
+      else if (!['running', 'cycling'].includes(v)) {
+        return res.status(400).json({ error: "mainSport moet null, 'running' of 'cycling' zijn" });
+      }
+    }
     // Loopniveau en loopblessure volgens eigen opgave (canon:LOP-11, canon:LOP-21).
     if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'runStart')) {
       const v = body.settings.runStart;
