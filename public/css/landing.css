@@ -15,8 +15,6 @@
   --block-soft: #a9b9ec;
   --route-from: #7d95e8;
   --route-glow: rgba(91, 128, 255, 0.16);
-  --coach-bg: rgba(6, 17, 46, 0.92);
-  --coach-line: rgba(255, 255, 255, 0.14);
   --hero-sky: linear-gradient(180deg, #fdfbf5 0%, #f4f5fa 38%, #e3eafb 100%);
   --night-sky: linear-gradient(180deg, #04081a 0%, #0d1530 40%, #1b2860 100%);
 }
@@ -27,6 +25,13 @@
   --peak-near: #16204a;
   --peak-near-fade: #0a1230;
   --peak-snow: #bdbfc3;
+  --track: rgba(255, 255, 255, 0.10);
+  --line-soft: rgba(255, 255, 255, 0.14);
+  --bar-soft: #4a62b8;
+  --block-soft: #3a4d94;
+  --route-from: #9cb1ff;
+  --route-glow: rgba(91, 128, 255, 0.22);
+  --hero-sky: linear-gradient(180deg, #04081a 0%, #070d24 38%, #0a1230 100%);
 }
 
 :root {
@@ -128,18 +133,16 @@ body {
 .btn-light { background: var(--text); color: var(--text-inv); }
 .btn-light:hover { background: var(--accent2); }
 
-/* ── Koppen: zware zin, lichte vervolgzin ──────────────────────────────── */
+/* ── Koppen: .pf-verdict uit de app, hier alleen vloeiende maten ───────── */
 .kop {
-  font: 700 clamp(32px, 4vw, 52px)/1.1 var(--font-tight);
-  letter-spacing: -0.024em;
+  font-size: clamp(32px, 4vw, 52px);
+  line-height: 1.1;
   text-wrap: pretty;
 }
 .kop--groot {
   font-size: clamp(38px, 5.2vw, 70px);
   line-height: 1.06;
-  letter-spacing: -0.028em;
 }
-.kop span { font-weight: 300; color: var(--text-soft); }
 
 /* ── Bergscène ─────────────────────────────────────────────────────────── */
 .scene { position: relative; }
@@ -155,6 +158,8 @@ body {
 .stop-far-fade { stop-color: var(--peak-far-fade); }
 .stop-near { stop-color: var(--peak-near); }
 .stop-near-fade { stop-color: var(--peak-near-fade); }
+.stop-route-from { stop-color: var(--route-from); }
+.stop-route-to { stop-color: var(--accent); }
 .peak-snow { fill: var(--peak-snow); }
 .peak-base { fill: var(--scene-base); }
 
@@ -182,8 +187,6 @@ body {
   gap: 16px;
   padding-bottom: clamp(56px, 7vw, 96px);
 }
-.card-label { font-size: 14px; font-weight: 500; color: var(--muted); }
-
 .card-ready { flex: 1 1 250px; display: flex; flex-direction: column; }
 .ring { position: relative; width: 176px; height: 176px; margin: auto; }
 .ring svg { display: block; transform: rotate(-90deg); }
@@ -219,6 +222,8 @@ body {
 .session-chart .easy { fill: var(--block-soft); }
 .session-chart .ftp { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 5; }
 .session-chart text { fill: var(--text-inv); font: 600 19px var(--font-tight); }
+/* de tekening schaalt mee; op de telefoon blijft het label zo boven --fs-label */
+@media (max-width: 480px) { .session-chart text { font-size: 24px; } }
 .session-note { margin-top: 12px; font-size: 14px; color: var(--muted); }
 
 .card-coach {
@@ -228,19 +233,15 @@ body {
   flex-direction: column;
   gap: 14px;
   padding: 22px 24px 24px;
-  border-radius: var(--radius-glass);
-  background: var(--coach-bg);
-  color: var(--text);
-  box-shadow: var(--glass-shadow);
 }
 .coach-text { font: 600 24px/1.28 var(--font-tight); letter-spacing: -0.01em; }
-.coach-text span { font-weight: 300; color: var(--text-soft); }
+.coach-text span { font-weight: 300; }
 .coach-note {
   margin-top: auto;
   padding-top: 14px;
-  border-top: 1px solid var(--coach-line);
+  border-top: 1px solid color-mix(in srgb, var(--ink-card-text) 16%, transparent);
   font-size: 14px;
-  color: var(--muted);
+  color: var(--ink-card-accent);
 }
 
 /* ── Duur en kracht ────────────────────────────────────────────────────── */
@@ -303,7 +304,8 @@ body {
   max-width: 460px;
   padding: 4px;
   border-radius: var(--radius-pill);
-  background: var(--track);
+  background: var(--glass-inset);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
 }
 .segment button {
   min-height: 46px;
@@ -318,6 +320,7 @@ body {
   cursor: pointer;
 }
 .segment button[aria-pressed="true"] { background: var(--accent); color: var(--text-inv); }
+.segment button:not([aria-pressed="true"]):hover { color: var(--text); }
 .score-note { margin-top: 20px; max-width: 460px; font-size: 15px; color: var(--muted); }
 
 .score-result { flex: 1.15 1 420px; min-width: 0; }
@@ -402,7 +405,7 @@ body {
   padding: clamp(24px, 6vw, 72px) var(--pad-x) 96px;
 }
 .signup-card { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 20px; }
-.signup-title { font: 700 34px/1.1 var(--font-tight); letter-spacing: -0.024em; text-wrap: balance; }
+.signup-title { font-size: 34px; line-height: 1.1; }
 .signup-copy { font-size: 16px; color: var(--text-soft); }
 .signup-back { font-size: 15px; font-weight: 500; color: var(--text-soft); }
 .signup-back:hover { color: var(--accent2); }

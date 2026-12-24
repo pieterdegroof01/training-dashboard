@@ -375,6 +375,7 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-24 | L8 | afstemming op de app: landing en aanmelden negeerden pf-theme en hadden een eigen coachkaart en kopstijl; de FAQ beloofde een export die niet bestaat | donker thema toegevoegd, .pf-verdict en .pf-card--ink hergebruikt, exportbelofte geschrapt; login.html is nog de oude stijl en blijft G11
 - 2026-12-24 | L8 | Nieuw item (Pieter: landing moet bij de app passen en niet als AI-ontwerp ogen). /welkom stond nog in de stijl van voor G1 | herbouwd op tokens.css en components.css; design-reference/SPEC.md vervalt als bron, LANDING_GLASSTIJL.md vervangt hem
 - 2026-12-24 | L8 | titel en H1 zeiden dat kracht meetelt in de vormcurve, maar computeLoadMetrics krijgt alleen enduranceDailyETL en de TSB-component in readinessScore is alleen duurtraining | claim verwijderd; test bewaakt dat het woord vormcurve niet terugkomt op de landing
 - 2026-12-24 | L8 | LANDING_HTML gaf alleen tokens.css, landing.css en landing.js een hash; components.css en pf-mark.js niet, dezelfde fout als bij G13 | LANDING_HTML gaat nu door bustLocalAssets

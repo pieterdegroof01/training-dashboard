@@ -21,7 +21,9 @@ Ontwerp: https://claude.ai/artifact/VooAucUZuXpZzMxUBmqscr (alleen zichtbaar voo
 |---|---|---|
 | Kleur, type, vorm | tokens | `tokens.css` |
 | Glaskaart, bergscène aanmelden | `.pf-glass`, `.pf-scene` | `components.css` |
-| Koppen: zware zin, lichte vervolgzin | `.kop` | `landing.css`, zelfde idee als `.pf-verdict` |
+| Koppen: zware zin, lichte vervolgzin | `.pf-verdict`, `.pf-verdict__light` | `components.css`; `.kop` zet alleen de maat |
+| Coachkaart | `.pf-tile.pf-card--ink` | `components.css` |
+| Licht of donker | `pf-theme` in localStorage | zelfde script als `login.html` en het dashboard |
 | Bergen hero en afsluiting | `.scene-svg` | inline SVG in `landing.html`, kleuren `--peak-*` |
 | Nachtversie onderaan | `data-theme="dark"` op `.closing` | donkere tokens |
 
@@ -31,5 +33,6 @@ De bergrug is links laag en rechts hoog, zodat hij nooit achter de kop of de kno
 
 - Duur (TSS) en kracht (op basis van RPE) worden nergens opgeteld.
 - Kracht telt niet mee in de vormcurve, wel in readiness (8 van 100 punten).
+- Geen belofte over exporteren: PeakForm heeft nog geen exportfunctie.
 - Voorbeeldcijfers staan als voorbeeld gemarkeerd.
 - De krachtpunten in `landing.js` volgen `readinessScore`; `test/landing.test.js` bewaakt dat.

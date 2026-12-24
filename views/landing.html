@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>(function(){try{var t=localStorage.getItem('pf-theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
 <script>(function(){try{if('animate' in Element.prototype&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('pf-intro');}catch(e){}})();</script>
 <title>PeakForm: je deadlift telt mee</title>
 <meta name="description" content="PeakForm leest je ritten uit Strava en je sets uit Hevy, en rekent beide door in één dagelijks beeld van wat je lichaam vandaag aankan.">
@@ -50,7 +51,7 @@
   </svg>
   <section class="wrap">
     <div class="hero-copy">
-      <h1 class="kop kop--groot">Je deadlift telt mee. <span>PeakForm leest je ritten en je sets, en zegt wat je vandaag aankunt.</span></h1>
+      <h1 class="pf-verdict kop kop--groot">Je deadlift telt mee. <span class="pf-verdict__light">PeakForm leest je ritten en je sets, en zegt wat je vandaag aankunt.</span></h1>
       <div class="hero-actions">
         <a class="btn btn-primary" href="/aanmelden">Zet me op de lijst</a>
         <span>Gratis zolang PeakForm in opbouw is.</span>
@@ -59,7 +60,7 @@
 
     <div class="hero-cards">
       <div class="pf-glass card-ready">
-        <p class="card-label">Readiness</p>
+        <p class="pf-label">Readiness</p>
         <div class="ring">
           <svg width="176" height="176" viewBox="0 0 176 176" role="img" aria-label="Readiness 78 van 100">
             <circle class="ring-track" cx="88" cy="88" r="74"/>
@@ -70,7 +71,7 @@
       </div>
 
       <div class="pf-glass card-session">
-        <p class="card-label">Sessie van vandaag</p>
+        <p class="pf-label">Sessie van vandaag</p>
         <p class="session-title">Sweet spot 2×20 <span>fiets, 75 min</span></p>
         <svg class="session-chart" viewBox="0 0 580 150" role="img" aria-label="Opbouw van de sessie: inrijden, twee blokken van 20 minuten, uitrijden">
           <path class="easy" d="M0 150V104Q0 98 6 97L86 72Q92 71 92 77V150Z"/>
@@ -85,8 +86,8 @@
         <p class="session-note">Stippellijn is je drempelvermogen.</p>
       </div>
 
-      <div class="card-coach" data-theme="dark">
-        <p class="card-label">Coach</p>
+      <div class="pf-tile pf-card--ink card-coach">
+        <p class="pf-label">Coach</p>
         <p class="coach-text">Fris genoeg voor intensiteit. <span>Je benen zijn nog niet hersteld van gisteren, dus houd het bij twee blokken.</span></p>
         <p class="coach-note">Voorbeeld. De cijfers op deze pagina zijn niet van een echte atleet.</p>
       </div>
@@ -95,11 +96,11 @@
 </div>
 
   <section class="wrap pair-section" id="duur-en-kracht">
-    <h2 class="kop">Duur en kracht staan naast elkaar. <span>Opgeteld zijn ze een getal zonder eenheid.</span></h2>
+    <h2 class="pf-verdict kop">Duur en kracht staan naast elkaar. <span class="pf-verdict__light">Opgeteld zijn ze een getal zonder eenheid.</span></h2>
     <div class="pair">
       <div class="pair-ride">
         <svg class="route" viewBox="0 0 640 330" role="img" aria-label="Route van een voorbeeldrit">
-          <defs><linearGradient id="route-verloop" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d95e8"/><stop offset="1" stop-color="#012296"/></linearGradient></defs>
+          <defs><linearGradient id="route-verloop" x1="0" y1="0" x2="1" y2="0"><stop class="stop-route-from" offset="0"/><stop class="stop-route-to" offset="1"/></linearGradient></defs>
           <path class="route-glow" d="M40 236C48 234.7 75 233 88 228C101 223 104.2 210.5 118 206C131.8 201.5 159.7 207.3 171 201C182.3 194.7 184.8 180.2 186 168C187.2 155.8 173.3 139 178 128C182.7 117 199.8 105.3 214 102C228.2 98.7 250 111 263 108C276 105 279.5 88.7 292 84C304.5 79.3 326.5 86.7 338 80C349.5 73.3 347.8 51.7 361 44C374.2 36.3 401.8 31.7 417 34C432.2 36.3 436.8 55 452 58C467.2 61 489 49.7 508 52C527 54.3 550 61 566 72C582 83 600 103.7 604 118C608 132.3 590.2 143.5 590 158C589.8 172.5 607 193.7 603 205C599 216.3 575.2 215.5 566 226C556.8 236.5 560.3 262 548 268C535.7 274 505 258 492 262C479 266 482.8 285.7 470 292C457.2 298.3 429 303.3 415 300C401 296.7 388.8 283.3 386 272C383.2 260.7 402 243 398 232C394 221 375.3 209 362 206C348.7 203 328.2 206.3 318 214C307.8 221.7 312 244 301 252C290 260 264.5 264.3 252 262C239.5 259.7 238.3 244.7 226 238C213.7 231.3 195.3 223 178 222C160.7 221 141.7 226.3 122 232C102.3 237.7 70.3 252 60 256"/>
           <path class="route-line" d="M40 236C48 234.7 75 233 88 228C101 223 104.2 210.5 118 206C131.8 201.5 159.7 207.3 171 201C182.3 194.7 184.8 180.2 186 168C187.2 155.8 173.3 139 178 128C182.7 117 199.8 105.3 214 102C228.2 98.7 250 111 263 108C276 105 279.5 88.7 292 84C304.5 79.3 326.5 86.7 338 80C349.5 73.3 347.8 51.7 361 44C374.2 36.3 401.8 31.7 417 34C432.2 36.3 436.8 55 452 58C467.2 61 489 49.7 508 52C527 54.3 550 61 566 72C582 83 600 103.7 604 118C608 132.3 590.2 143.5 590 158C589.8 172.5 607 193.7 603 205C599 216.3 575.2 215.5 566 226C556.8 236.5 560.3 262 548 268C535.7 274 505 258 492 262C479 266 482.8 285.7 470 292C457.2 298.3 429 303.3 415 300C401 296.7 388.8 283.3 386 272C383.2 260.7 402 243 398 232C394 221 375.3 209 362 206C348.7 203 328.2 206.3 318 214C307.8 221.7 312 244 301 252C290 260 264.5 264.3 252 262C239.5 259.7 238.3 244.7 226 238C213.7 231.3 195.3 223 178 222C160.7 221 141.7 226.3 122 232C102.3 237.7 70.3 252 60 256"/>
           <circle class="route-start" cx="40" cy="236" r="8"/>
@@ -143,7 +144,7 @@
   <section class="score-section" id="readiness">
     <div class="wrap score-grid">
       <div class="score-copy">
-        <h2 class="kop">Ze komen samen in één score. <span>Kijk wat een beendag met je ochtend doet.</span></h2>
+        <h2 class="pf-verdict kop">Ze komen samen in één score. <span class="pf-verdict__light">Kijk wat een beendag met je ochtend doet.</span></h2>
         <fieldset>
           <legend>Laatste keer benen getraind</legend>
           <div class="segment">
@@ -171,7 +172,7 @@
   </section>
 
   <section class="wrap faq" id="vragen">
-    <h2 class="kop">Goed om te weten</h2>
+    <h2 class="pf-verdict kop">Goed om te weten</h2>
     <div class="faq-list">
       <details open>
         <summary>Voor wie is PeakForm?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -183,7 +184,7 @@
       </details>
       <details>
         <summary>Wat gebeurt er met mijn gegevens?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-        <p>Ze staan op servers in Europa, worden nooit doorverkocht, en je kunt alles exporteren wanneer je wilt.</p>
+        <p>Ze staan op servers in Europa en worden nooit doorverkocht.</p>
       </details>
       <details>
         <summary>Wat kost het?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -205,7 +206,7 @@
     <path class="peak-base" d="M0 430L200 396L420 422L640 386L880 430L1100 398L1300 422L1440 406V480H0Z"/>
   </svg>
   <div class="wrap">
-    <h2 class="kop">Weet elke ochtend waar je staat. <span>Op de fiets én onder de stang.</span></h2>
+    <h2 class="pf-verdict kop">Weet elke ochtend waar je staat. <span class="pf-verdict__light">Op de fiets én onder de stang.</span></h2>
     <a class="btn btn-light" href="/aanmelden">Zet me op de lijst</a>
     <p class="closing-note">PeakForm is nog in besloten opbouw. Je hoort het als er plek is.</p>
     <footer class="site-footer"><span>Gebouwd door een hybride atleet</span><span>© 2026 PeakForm</span></footer>

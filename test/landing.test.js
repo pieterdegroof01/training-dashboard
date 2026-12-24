@@ -16,7 +16,7 @@ const LANDING_CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 
 const SERVER_JS = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 const engine = require('../engine');
 
-const H1_COPY = 'Je deadlift telt mee. <span>PeakForm leest je ritten en je sets, en zegt wat je vandaag aankunt.</span>';
+const H1_COPY = 'Je deadlift telt mee. <span class="pf-verdict__light">PeakForm leest je ritten en je sets, en zegt wat je vandaag aankunt.</span>';
 
 function countH1(html) {
   const matches = html.match(/<h1[\s>]/g);
@@ -132,6 +132,19 @@ describe('landing: readiness-voorbeeld volgt engine.js', () => {
     }
     const knoppen = [...LANDING_HTML.matchAll(/data-dagen="(\d+)"/g)].map(m => m[1]);
     assert.deepStrictEqual(knoppen, Object.keys(punten));
+  });
+});
+
+describe('landing en aanmelden volgen de app', () => {
+  test('thema uit pf-theme, net als login en dashboard', () => {
+    for (const html of [LANDING_HTML, SIGNUP_HTML]) assert.match(html, /localStorage\.getItem\('pf-theme'\)/);
+  });
+  test('coachkaart en koppen zijn de gedeelde componenten', () => {
+    assert.match(LANDING_HTML, /class="pf-tile pf-card--ink card-coach"/);
+    for (const [, cls] of LANDING_HTML.matchAll(/<h[12] class="([^"]*)"/g)) assert.match(cls, /\bpf-verdict\b/);
+  });
+  test('geen belofte over exporteren zolang die functie niet bestaat', () => {
+    assert.doesNotMatch(LANDING_HTML, /exporteren/i);
   });
 });
 
