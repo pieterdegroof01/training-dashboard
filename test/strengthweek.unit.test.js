@@ -5,7 +5,7 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const CANON = require('../canonConstants.generated');
 const engine = require('../engine');
-const { solveWeek, buildMacrocycle, goalsToGoalSet } = require('../planner');
+const { solveWeek, buildMacrocycle, goalsToGoalSet, applyFixedSessions, normalizeFixedSessions } = require('../planner');
 const { planWeek } = require('../planWeek');
 const { planDiagnostics } = require('../planOverview');
 const W = require('../strengthWeek');
@@ -120,6 +120,14 @@ describe('INT-13: past niet alles', () => {
     const r = plan(duur({ strength_sessions: 2 }), [vak(6, OCHTEND, 180, 'cycling', 'strength')]);
     assert.equal(kracht(r).length, 0);
     assert.deepEqual(r.diagnostics.constraints.find(c => c.kind === 'strength_reduced'), { kind: 'strength_reduced', date: null, placed: 0, wanted: 2 });
+  });
+
+  test('een vaste harde rit is de harde sessie van de week: kracht hoeft daar geen dag voor vrij te houden', () => {
+    const vast = hard => applyFixedSessions({}, normalizeFixedSessions([{ day: 'saturday', modality: 'cycling', zone: 'Z3', duration: 150, time: '09:00', long: true, hard }]), MONDAY, MONDAY);
+    const week = [vak(0, OCHTEND, 60, 'strength'), vak(2, OCHTEND, 60, 'strength'), vak(2, AVOND, 60, 'cycling')];
+    const splits = hard => kracht(plan(duur({ strength_sessions: 2 }), week, {}, { existing: vast(hard) })).map(s => s.split);
+    assert.deepEqual(splits(false), ['full', 'upper']);
+    assert.deepEqual(splits(true), ['full', 'full']);
   });
 
   test('krachtdoel: kracht blijft staan en duur krijgt wat overblijft', () => {

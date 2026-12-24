@@ -2366,9 +2366,12 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     // canon:INT-11: hoogstens 2 beensessies naast duur, 1 vanaf de piek. Een eigen
     // schema volgt PeakForm zoals het is.
     const legSessions = ['base', 'build'].includes(mesocycle.phase) ? CANON.LEG_SESSIONS_BUILD : CANON.LEG_SESSIONS_RACE;
+    // canon:INT-13: een harde dag blijft vrij, tenzij een vaste rit of loop of een wedstrijd die al is.
+    const wantHard = strengthFirst || mesocycle.is_deload || state.intensity === 'easy'
+      || fixedHardRides.length || fixedHardRuns.length || raceDates.length ? 0 : 1;
     const { chosen, room } = placeTrainings({
       trainings, candidates: strengthCandidates, endurance: enduranceSlots, long: longGroups, legsEvents, strengthStarts,
-      goalFirst: strengthFirst, wantHard: strengthFirst || mesocycle.is_deload || state.intensity === 'easy' ? 0 : 1,
+      goalFirst: strengthFirst, wantHard,
       maxLegs: strengthFirst || trainings.own ? Infinity : Math.max(0, legSessions - existingLegsInWindow),
       blocked: reserved,
     });
