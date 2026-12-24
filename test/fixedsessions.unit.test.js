@@ -138,7 +138,10 @@ describe('solveWeek met vaste sessies als bestaande sessies', () => {
     const strength = placed.filter(s => s.type === 'strength');
     assert.equal(strength.length, 1, 'één vaste kracht + één geplande = doel 2');
     assert.notEqual(strength[0].split, 'legs', 'legsbudget is al op door de vaste legs');
-    assert.equal(r.diagnostics.zoneCeilings['2026-07-14'], 2, 'dag na vaste legs: Z2');
+    // Sinds KR2 kiest de planner het dinsdagvak voor kracht (die rit mocht toch
+    // alleen Z2, canon:INT-13); woensdag toont het plafond van de vaste legs.
+    assert.equal(strength[0].split, 'upper');
+    assert.equal(r.diagnostics.zoneCeilings['2026-07-15'], 3, 'twee dagen na vaste legs: Z3');
     assert.equal(r.sessions['2026-07-16'], undefined, 'donderdag is al bezet door de vaste rit');
     const plannedTSS = placed.filter(s => s.type === 'cycling').reduce((a, s) => a + (s.targetTSS || 0), 0);
     assert.ok(plannedTSS <= 300 - existing['2026-07-16'][0].targetTSS + 5, `geplande TSS ${plannedTSS} houdt rekening met de vaste rit`);

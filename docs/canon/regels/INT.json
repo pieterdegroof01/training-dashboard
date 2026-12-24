@@ -186,8 +186,12 @@
         "robineau2016",
         "doma2019"
       ],
-      "engine_volgt": "KR2",
+      "engine": [
+        "strengthWeek.enduranceCeiling",
+        "strengthWeek.placeTrainings"
+      ],
       "tests": [
+        "test/strengthweek.unit.test.js",
         "test/canonint.unit.test.js"
       ],
       "toelichting": "Eddens et al. (2018), 10 studies: kracht vóór duur in dezelfde sessie gaf 6,9 procent (1,96 tot 11,87) meer dynamische beenkracht; spiergroei, VO2max en vetpercentage verschilden niet. Doma et al. (2019) adviseren voor een duurdoel juist duur eerst, met minstens een halve dag ertussen, omdat vermoeidheid van een krachtsessie langer doorwerkt dan andersom. Die twee spreken elkaar niet tegen: ze kijken naar een ander doel. De 6 uur geldt ook voor bovenlichaam, als keuze voor een eenvoudige regel; voor bovenlichaam is geen effect aangetoond.",
@@ -346,11 +350,15 @@
         "doma2014",
         "decarvalho2022"
       ],
-      "engine_volgt": "KR2",
+      "engine": [
+        "strengthWeek.enduranceCeiling",
+        "planner.solveWeek"
+      ],
       "tests": [
+        "test/strengthweek.unit.test.js",
         "test/canonint.unit.test.js"
       ],
-      "toelichting": "Doma et al. (2017), 12 lopers zonder krachtervaring: na een zware beensessie liepen ze tot de derde keer nog 20 procent korter tot uitputting na 24 uur en 12 procent korter na 48 uur. Doma en Deakin (2014): 6 uur na een zware sessie was de loopeconomie onder de drempel ongewijzigd, de tijd tot uitputting erboven korter. Rustig lopen kan dus, hard lopen niet. De review van de Carvalho e Silva et al. (2022) bevestigt spierpijn en krachtverlies, maar geeft geen hersteltijd per uur. De uurklassen zelf zijn die van INT-07 en dus een schatting. De planner kent voor lopen nog geen zoneplafond, alleen de scheidingstijd van INT-03.",
+      "toelichting": "Doma et al. (2017), 12 lopers zonder krachtervaring: na een zware beensessie liepen ze tot de derde keer nog 20 procent korter tot uitputting na 24 uur en 12 procent korter na 48 uur. Doma en Deakin (2014): 6 uur na een zware sessie was de loopeconomie onder de drempel ongewijzigd, de tijd tot uitputting erboven korter. Rustig lopen kan dus, hard lopen niet. De review van de Carvalho e Silva et al. (2022) bevestigt spierpijn en krachtverlies, maar geeft geen hersteltijd per uur. De uurklassen zelf zijn die van INT-07 en dus een schatting. De planner geeft lopen hetzelfde zoneplafond als fietsen, naast de scheidingstijd van INT-03.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -382,11 +390,16 @@
         "doma2017",
         "moran2017"
       ],
-      "engine_volgt": "KR2",
+      "engine": [
+        "strengthWeek.legsBeforeLong",
+        "strengthWeek.placeTrainings",
+        "planner.solveWeek"
+      ],
       "tests": [
+        "test/strengthweek.unit.test.js",
         "test/canonint.unit.test.js"
       ],
-      "toelichting": "Bij lopers werkt een zware beensessie 48 uur door (Doma et al., 2017). Voor een lange, rustige sessie is dat effect niet gemeten; de regel is daar een voorzorg. De planner past hem nu alleen toe bij een lang wedstrijddoel. Bij een weekend als enige lange trainingsdag betekent dit: benen uiterlijk donderdag voor een lange sessie op zaterdag, of een lichte sessie.",
+      "toelichting": "Bij lopers werkt een zware beensessie 48 uur door (Doma et al., 2017). Voor een lange, rustige sessie is dat effect niet gemeten; de regel is daar een voorzorg. De planner past hem toe bij elk duurdoel; bij kracht als hoofddoel is het een voorkeur, want daar wijkt duur eerst (INT-13). Bij een weekend als enige lange trainingsdag betekent dit: benen uiterlijk donderdag voor een lange sessie op zaterdag, of een lichte sessie.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -505,11 +518,15 @@
         "llanoslagos2024",
         "ronnestad2010"
       ],
-      "engine_volgt": "KR2",
+      "engine": [
+        "strengthWeek.placeTrainings",
+        "planner.solveWeek"
+      ],
       "tests": [
+        "test/strengthweek.unit.test.js",
         "test/canonint.unit.test.js"
       ],
-      "toelichting": "Fietsers (Llanos-Lagos et al., 2025; 17 studies, 262 deelnemers): prestatie 0,46 (0,11 tot 0,82), efficiëntie 0,35, zekerheid laag, gemiddeld 2,2 sessies per week op 80 procent van 1RM of zwaarder; frequentie was geen aantoonbare moderator. Lopers (Llanos-Lagos et al., 2024; 38 studies): zware kracht 0,47 (0,07 tot 0,87), zekerheid matig; plyometrie alleen niet aantoonbaar. Eén sessie per week hield de winst 13 weken vast (Rønnestad et al., 2010; 6 fietsers per groep). De planner geeft nu altijd 1 beensessie. Met hele-lichaamstraining (KRA-13) komen de benen vanzelf 2 keer aan bod, met minder sets per keer.",
+      "toelichting": "Fietsers (Llanos-Lagos et al., 2025; 17 studies, 262 deelnemers): prestatie 0,46 (0,11 tot 0,82), efficiëntie 0,35, zekerheid laag, gemiddeld 2,2 sessies per week op 80 procent van 1RM of zwaarder; frequentie was geen aantoonbare moderator. Lopers (Llanos-Lagos et al., 2024; 38 studies): zware kracht 0,47 (0,07 tot 0,87), zekerheid matig; plyometrie alleen niet aantoonbaar. Eén sessie per week hield de winst 13 weken vast (Rønnestad et al., 2010; 6 fietsers per groep). Een eigen schema telt hier niet: PeakForm verandert daar niets aan. Met hele-lichaamstraining (KRA-13) komen de benen vanzelf 2 keer aan bod, met minder sets per keer.",
       "herbeoordeling": "Een studie die 1 en 2 beensessies per week direct vergelijkt bij duursporters.",
       "laatste_beoordeling": "2026-12-24"
     },
@@ -576,8 +593,12 @@
         "ronnestad2010",
         "spiering2021"
       ],
-      "engine_volgt": "KR2",
+      "engine": [
+        "strengthWeek.placeTrainings",
+        "planner.solveWeek"
+      ],
       "tests": [
+        "test/strengthweek.unit.test.js",
         "test/canonint.unit.test.js"
       ],
       "toelichting": "Verdedigbaar omdat 1 krachtsessie per week de winst vasthoudt (Rønnestad et al., 2010; Spiering et al., 2021). Welke sessie moet wijken is zelf niet onderzocht. Bij 0 krachtsessies loopt de kracht wel terug, dus dat is de laatste stap en komt met een melding.",
@@ -664,8 +685,13 @@
         "spiering2021",
         "schumann2022"
       ],
-      "engine_volgt": "KR2",
+      "engine": [
+        "engine.GOAL_PROFILES",
+        "strengthWeek.sessionsForWeek",
+        "planner.solveWeek"
+      ],
       "tests": [
+        "test/strengthweek.unit.test.js",
         "test/canonint.unit.test.js"
       ],
       "voorrang": [

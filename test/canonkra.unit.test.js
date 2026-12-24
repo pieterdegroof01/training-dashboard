@@ -1,7 +1,7 @@
 'use strict';
 // Domein KRA van het regelregister (docs/canon/regels/KRA.json). Regels met
 // engine_volgt worden getoetst op samenhang en op de rekenvoorbeelden uit hun
-// toelichting, tot CAN08a, KR2 en KR4 ze bouwen.
+// toelichting, tot CAN08a ze bouwt; de planner zelf staat in strengthweek.unit.test.js.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const CANON = require('../canonConstants.generated');

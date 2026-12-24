@@ -440,9 +440,10 @@
       "id": "B-PER-23",
       "domein": "PER",
       "beslissing": "Sessieaantallen per dominante modaliteit.",
-      "waarde_nu": "fiets dominant 4 fiets, 2 kracht (1 vanaf de piek), 1 loop; loop dominant gespiegeld; kracht dominant 3 kracht, 2 fiets, 1 loop",
+      "waarde_nu": "fiets dominant 4 fiets, 2 kracht (1 vanaf de piek), 1 loop; loop dominant gespiegeld; kracht dominant 2 tot 4 kracht naar niveau (KRA-17) en 2 duursessies samen (INT-15)",
       "engine": [
-        "planner.SESSION_TABLE"
+        "planner.SESSION_TABLE",
+        "strengthWeek.sessionsForWeek"
       ],
       "onderbouwing": "eigen_keuze",
       "canon_sectie": null,
@@ -579,7 +580,7 @@
       "id": "B-TAP-05",
       "domein": "TAP",
       "beslissing": "Frequentie van kracht en lopen in de taper.",
-      "waarde_nu": "aantal krachtsessies en loopminuten maal 0,8",
+      "waarde_nu": "loopminuten maal 0,8; kracht volgt vanaf de piek KRA-15",
       "engine": [
         "planner.buildMacrocycle"
       ],
@@ -1300,9 +1301,9 @@
       "id": "B-INT-07",
       "domein": "INT",
       "beslissing": "Aantal beensessies per week.",
-      "waarde_nu": "1, of 2 als kracht dominant is; de beensessie wordt als eerste geplaatst",
+      "waarde_nu": "2 in base en build, 1 vanaf de piek; past dat niet, dan vervangt een training voor het bovenlichaam de tweede",
       "engine": [
-        "planner.selectStrengthSplits",
+        "strengthWeek.placeTrainings",
         "planner.solveWeek"
       ],
       "onderbouwing": "canon",
@@ -1401,11 +1402,11 @@
       "id": "B-KRA-05",
       "domein": "KRA",
       "beslissing": "Indeling van krachtsessies.",
-      "waarde_nu": "push, pull, benen in vaste volgorde; full body bij een lang doel; 60 minuten per sessie",
+      "waarde_nu": "1 of 2 keer het hele lichaam, derde keer bovenlichaam; krachtdoel met 4 trainingen boven en onder; lengte 30, 45 of 60 minuten naar het tijdvak",
       "engine": [
-        "planner.STRENGTH_SPLIT_ORDER",
-        "planner.STRENGTH_SESSION_MIN",
-        "planner.buildStrengthSession"
+        "strengthLibrary.splitPlan",
+        "strengthWeek.weekTrainings",
+        "strengthWeek.sessionSize"
       ],
       "onderbouwing": "canon",
       "canon_sectie": "Kracht in de week: frequentie, indeling en zwaarte",
@@ -1423,9 +1424,10 @@
       "id": "B-KRA-06",
       "domein": "KRA",
       "beslissing": "Krachtfrequentie naast duursport.",
-      "waarde_nu": "2 sessies in base en build, 1 vanaf de piek; 3 als kracht dominant is",
+      "waarde_nu": "2 sessies in base en build, 1 vanaf de piek; eigen keuze 1 tot 3; met kracht als hoofddoel 2, 3 of 4 naar niveau",
       "engine": [
-        "planner.SESSION_TABLE"
+        "planner.SESSION_TABLE",
+        "strengthWeek.sessionsForWeek"
       ],
       "onderbouwing": "canon",
       "canon_sectie": "Kracht in de week: frequentie, indeling en zwaarte",

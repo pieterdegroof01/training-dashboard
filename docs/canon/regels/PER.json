@@ -346,7 +346,9 @@
             "ftp": 0.9,
             "vo2max": 0.85,
             "fatloss": 0.8,
-            "maintenance": 0
+            "maintenance": 0,
+            "strength": 0,
+            "hypertrophy": 0
           },
           "eenheid": "vermenigvuldiger op het opbouwtempo per doeltype",
           "constante": "GOAL_RAMP_MULTIPLIER"
@@ -362,7 +364,7 @@
         "engine.GOAL_PROFILES",
         "engine.computeMacrocycle"
       ],
-      "toelichting": "De vermenigvuldigers zijn productkeuzes: geen studie vergelijkt opbouwtempo per doeltype. Alleen de richting bij fatloss heeft indirecte steun: lage energiebeschikbaarheid verslechtert de trainingsrespons en verhoogt ziekte- en botstressrisico (Mountjoy 2023, Gallant 2025). De redenering bij ftp en vo2max is dat meer intensiteit minder volumegroei toelaat. Maintenance op 0 is een definitie van het doel.",
+      "toelichting": "De vermenigvuldigers zijn productkeuzes: geen studie vergelijkt opbouwtempo per doeltype. Alleen de richting bij fatloss heeft indirecte steun: lage energiebeschikbaarheid verslechtert de trainingsrespons en verhoogt ziekte- en botstressrisico (Mountjoy 2023, Gallant 2025). De redenering bij ftp en vo2max is dat meer intensiteit minder volumegroei toelaat. Maintenance op 0 is een definitie van het doel. Strength en hypertrophy op 0 volgt uit INT-15: naast kracht als hoofddoel groeit de duurbelasting niet.",
       "herbeoordeling": "Een studie naar belastingsopbouw tijdens een energietekort.",
       "tests": [
         "test/canonper.unit.test.js"
@@ -753,6 +755,16 @@
               "low": 0,
               "mid": 0,
               "high": 0
+            },
+            "strength": {
+              "low": 0,
+              "mid": 0,
+              "high": 0
+            },
+            "hypertrophy": {
+              "low": 0,
+              "mid": 0,
+              "high": 0
             }
           },
           "eenheid": "verschuiving van het aandeel per band per doeltype",
@@ -770,7 +782,7 @@
         "engine.GOAL_PROFILES",
         "engine.weekDistribution"
       ],
-      "toelichting": "De grootte van de verschuivingen is een productkeuze. De richting bij vo2max heeft steun: intervallen van minstens 2 minuten met minstens 15 minuten werk geven de grootste VO2max-winst (Wen 2019, Milanović 2015, bij volwassenen in het algemeen). Voor drempelvermogen liet geen verdeling een gepoold voordeel zien (Oliveira 2024), dus de verschuiving bij ftp rust op specificiteit, niet op bewijs. Bij fatloss gaat intensiteit omlaag terwijl het bewijs voor behoud bij minder volume juist intensiteit vooropstelt; zie PER-22.",
+      "toelichting": "De grootte van de verschuivingen is een productkeuze. De richting bij vo2max heeft steun: intervallen van minstens 2 minuten met minstens 15 minuten werk geven de grootste VO2max-winst (Wen 2019, Milanović 2015, bij volwassenen in het algemeen). Voor drempelvermogen liet geen verdeling een gepoold voordeel zien (Oliveira 2024), dus de verschuiving bij ftp rust op specificiteit, niet op bewijs. Bij fatloss gaat intensiteit omlaag terwijl het bewijs voor behoud bij minder volume juist intensiteit vooropstelt; zie PER-22. Strength en hypertrophy verschuiven niets; hoogstens een harde duursessie regelt INT-15.",
       "tests": [
         "test/canonper.unit.test.js"
       ],

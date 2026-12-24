@@ -16,8 +16,7 @@ secties zijn statusinventaris.
 3. C7 Reviewcadans (na: C2b, klaar). Ontgrendelt C9, dat aanlooptijd nodig heeft
    omdat het op voldoende session_outcomes wacht.
 
-Eerstvolgende in de afleiding, met één ontgrendeling: CAN03, daarna CAN10, KR2 en
-R10.
+Eerstvolgende in de afleiding, met één ontgrendeling: CAN03, daarna CAN10 en R10.
 
 ## Legenda
 
@@ -113,7 +112,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] PM1b Weekinvoer met schuiven en dagdelen op Doelen en Week: één week in plaats van losse velden, om de week, tweede training per dag, voorstel uit Strava en Hevy (akkoord Pieter 2026-12-24) (na: PM1) (2026-12-24)
 - [x] PM2 Volgende week plannen, voorbeeldplan met weekprognose zonder opslaan, wekelijkse automatische run voor accounts met een weekpatroon (op slot tot CAN09a, akkoord Pieter 2026-12-24) (na: PM1) (2026-12-24)
 - [!] PM4 Route "Maak je plan" (/plan, ook als slot van /start) voor lopen en fietsen: sport, niveau, doel met lengte, datum en intensiteit, vaste week, voorbeeldplan en opslaan (stap doel wacht op akkoord Pieter) (na: PM1b, PM2, CAN09a, CAN13a) (2026-12-24)
-- [ ] KR2 Planner volgt de canon voor kracht naast duur: kracht en duur op één dag met 6 uur ertussen, indeling per frequentie (herstelt dat pull bij 2 trainingen nooit gekozen wordt), gekozen aantal en minuten, plafond voor lopen, 48 uur voor de lange sessie, herstelweek, doelkeuze strength en hypertrophy (INT-05, 08, 09, 11, 13, 15, KRA-13, 14, 15, 17, 20, 21) (Voorstel krachttraining) (na: KR1)
+- [x] KR2 Planner volgt de canon voor kracht naast duur: kracht en duur op één dag met 6 uur ertussen, indeling per frequentie (herstelt dat pull bij 2 trainingen nooit gekozen wordt), gekozen aantal en minuten, plafond voor lopen, 48 uur voor de lange sessie, herstelweek, doelkeuze strength en hypertrophy (INT-05, 08, 09, 11, 13, 15, KRA-13, 14, 15, 17, 20, 21) (Voorstel krachttraining) (na: KR1) (2026-12-24)
 - [x] KR4 Krachtschema's van PeakForm in kracht.json, met niveau, beginnersstart, herstart, zwaarte, progressie, onderhoud en kracht zonder zware gewichten (INT-12, KRA-08, 09, 11, 12, 16, 18, 19, 23, 24, 27) (Voorstel krachttraining) (na: KR1) (2026-12-24)
 - [ ] KR5 Krachtvragen en voorbeeldweek in "Maak je plan" (Voorstel krachttraining) (na: KR2, KR3, KR4)
 - [x] KR6 PeakForm-schema als routine in Hevy zetten, alleen na een klik van de gebruiker (akkoord Pieter 2026-12-24) (Voorstel krachttraining) (na: KR4) (2026-12-24)
@@ -352,7 +351,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] WB4 Workoutbibliotheek lopen: docs/canon/workouts/lopen.json (44 formats: WB1-pariteit plus families drempel/cruise, VO2max met 4x4 Helgerud, critical speed, tempoblokken, racesimulatie), solveWeek kiest loopformats met de TSS+10%-regel op de slotbelasting, loopsessies dragen een workout, progressie per sport (Trainingsbibliotheek-voorstel §7) (na: WB3) (2026-12-20)
 - [x] WB5 Workoutbibliotheek: binnen of buiten per geplande fietssessie (standaard buiten), keuze per dag in users.workout_environment, format direct opnieuw gekozen via planner.rebuildForEnvironment, knop in het Week-sessiemenu en coachactie omgeving (Trainingsbibliotheek-voorstel, besluit Pieter 2026-12-20) (na: WB3) (2026-12-20)
 - [x] WB4b Loopvolume na de loopbibliotheek: minuten die een kwaliteitsloopformat in zijn slot overlaat komen als Z2-blok direct na de herhalingen, vóór de uitloop (besluit Pieter 2026-12-21) (na: WB4) (2026-12-21)
-- [!] CAN02a Herstelweek: korte intensiteitsprikkel behouden in plaats van alleen lage band (PER-04, PER-05); het krachtdeel is vastgelegd in KRA-20 en gaat naar KR2 (Canon-herbouw) (na: CAN02) (2026-12-24)
+- [!] CAN02a Herstelweek: korte intensiteitsprikkel behouden in plaats van alleen lage band (PER-04, PER-05); het krachtdeel is vastgelegd in KRA-20 en gebouwd in KR2 (Canon-herbouw) (na: CAN02) (2026-12-24)
 - [!] CAN02b Opbouwtabel: build staat op 7 CTL-punten maar het plafond is 6; tabel naar 6 of plafond naar 7 (PER-06) (Canon-herbouw) (na: CAN02) (2026-12-18)
 - [!] CAN02c Doel zonder event: doorlopend blok heet altijd build, zonder basisfase of wissel van nadruk per blok (PER-10) (Canon-herbouw) (na: CAN02) (2026-12-18)
 - [!] CAN02d Urenbudget voor de hybride atleet: plafond telt het hele budget als fietsuren en de sessietabel verandert niet met het budget; tweede duursport op één sessie houdt volgens het bewijs niet vast (PER-11, PER-14, PER-24) (Canon-herbouw) (na: CAN02) (2026-12-18)
@@ -393,6 +392,11 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-24 | KR2 | Nieuwe module strengthWeek.js bepaalt aantal, lichtere week, schema en plaatsing; solveWeek sluit alleen nog het gebruikte tijdvak uit in plaats van de hele dag. INT-05, 08, 09, 11, 13, 15 en KRA-13, 14, 15, 17, 20, 21, 24 dragen geen engine_volgt meer | regressiecorpus bewust opnieuw vastgelegd: 636 van 648 weken wijzigen, 552 push en 540 benen worden 770 hele lichaam en 254 bovenlichaam, harde sessies 760 naar 570 (weken met minstens een harde 504 naar 496), loopminuten +17%, fiets-TSS -1,3%
+- 2026-12-24 | KR2 | Contract voor KR5: settings.strengthChoice { source: 'eigen' of 'peakform', equipment, level, sessions, enduranceSessions, swaps }. Zonder keuze maar met settings.strengthPlan geldt het eigen schema, zonder beide alleen de indeling | KR5 schrijft het veld via een eigen route; POST /api/data negeert het
+- 2026-12-24 | KR2 | Aantal krachttrainingen: eigen keuze (1 tot 3 naast duur, 2 tot 4 als hoofddoel) in elke fase, dan de krachtdagen uit het weekpatroon (vanaf de piek hoogstens de canon), dan weekCapacity.strengthSessions, dan KRA-15 of KRA-17 | past het aantal niet zonder de lange of de enige harde duursessie te verliezen, dan wijkt kracht ook bij een eigen keuze (INT-13), met melding
+- 2026-12-24 | KR2 | Eigen keuzes waar de canon ruimte laat: twee niet-lichte beensessies liggen buiten elkaars Z2-uren (48 uur is een voorkeur); mag er geen beensessie meer bij, dan komt er bovenlichaam in plaats van niets; binnen 6 uur na kracht hoogstens Z2; een vak onder 30 minuten krijgt geen kracht; een eigen schema wordt nooit gewijzigd en loopt A, B, C door over de weken; bij alleen kracht telt de lichtere week vanaf de vorige lichtere week of de blokstart | coachingskeuzes zonder eigen canonregel
+- 2026-12-24 | KR2 | hevyRoutines.js (KR6) bouwt zijn routine zonder lichtere week, en PER-24 noemt nog een eigen krachttabel waar KRA-17 en INT-15 voorgaan | niet gewijzigd, buiten de opdracht: mee te nemen bij KR5
 - 2026-12-24 | KR6 | hevyRoutines.js zet elke training als eigen routine in Hevy via POST /api/strength-plan/hevy, alleen op een klik. Koppeling per training in settings.strengthHevy (geen migratie). Alleen een routine die PeakForm zelf maakte wordt bijgewerkt; paste de gebruiker hem in Hevy aan, dan blijft hij staan tot overwrite: true. Een aanmaak zonder antwoord wordt bij de volgende klik teruggezocht, want de API van Hevy kan niet verwijderen | KR5 bouwt de knop, de melding van ontbrekende oefeningen en de keuze vervangen of laten staan. Niet tegen een echte Hevy getest
 - 2026-12-24 | KR6 | 41 van de 48 oefeningen bestaan met precies deze naam in Hevy, 5 gaan als dezelfde beweging met ander materiaal (split squat, Bulgaarse split squat en hip hinge zonder gewicht, hip thrust met dumbbell, roeien met rugzak), 2 ontbreken (leg curl met glijdende hielen, omgekeerde sneeuwengel). Bron: twee openbare lijsten, niet de API zelf | een ontbrekende oefening staat niet in de routine en wordt gemeld; eigen oefeningen in Hevy aanmaken is bewust niet gedaan
 - 2026-12-24 | KR6 | De zesde oefening kan per week wisselen (KRA-24), een routine staat vast | de routine krijgt de oefening van deze week, de opmerking noemt de volgende; een nieuwe klik werkt hem bij

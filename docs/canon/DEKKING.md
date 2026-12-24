@@ -1221,7 +1221,7 @@ Voorgestelde extra modifierfactoren, nog niet in assen.json:
 | B-PER-20 | Onderhoudsmodus. | geen opbouw, 2 tot 3 sessies, harde sessie sweetspot | eigen_keuze | niets | V-PER-14 |
 | B-PER-21 | Soort harde sessie per doeltype zonder eventprofiel. | event drempel en VO2max in piek en raceweek; ftp drempel; vo2max VO2max; maintenance sweetspot; base en fatloss geen harde sessie | eigen_keuze | doeltype | V-PER-15 |
 | B-PER-22 | Aantal en spreiding van harde sessies. | hoogstens 3 per week, minstens 48 uur ertussen; aantal uit het hoge aandeel van het weekdoel gedeeld door 70 TSS; 2 bij sweetspot | eigen_keuze | niets | V-PER-16 |
-| B-PER-23 | Sessieaantallen per dominante modaliteit. | fiets dominant 4 fiets, 2 kracht (1 vanaf de piek), 1 loop; loop dominant gespiegeld; kracht dominant 3 kracht, 2 fiets, 1 loop | eigen_keuze | discipline | V-PER-17 |
+| B-PER-23 | Sessieaantallen per dominante modaliteit. | fiets dominant 4 fiets, 2 kracht (1 vanaf de piek), 1 loop; loop dominant gespiegeld; kracht dominant 2 tot 4 kracht naar niveau (KRA-17) en 2 duursessies samen (INT-15) | eigen_keuze | discipline | V-PER-17 |
 | B-PER-24 | Voorrang tussen doelen. | doel binnen 4 weken wint; bij gelijk gewicht kracht in de basisfase, uithouding daarna | literatuur_in_code | niets | V-PER-18 |
 | B-PER-25 | Verdeling van het weekdoel over de dagen. | langste dag 35 procent van het resterende weekdoel; elke andere dag hoogstens 20 procent; ondergrens 15 tot 20 TSS | eigen_keuze | niets | V-PER-19 |
 | B-PER-26 | Kracht- en loopdoelen zonder event zijn niet bereikbaar. | de planner kent de typen strength en running, maar de doelomzetting levert alleen event, composition, base, ftp, vo2max en maintenance | geen | niets | V-PER-17 |
@@ -1229,7 +1229,7 @@ Voorgestelde extra modifierfactoren, nog niet in assen.json:
 | B-TAP-02 | Volumereductie in de taper. | taperweek 0,50 en raceweek 0,30 van CTL maal 7, in stappen | canon: "Tapering: de kunst van het aftapereren" | niets | V-TAP-02 |
 | B-TAP-03 | Intensiteit in de taper. | taper en raceweek erven de verdeling en het model van de piekfase | canon: "Tapering: de kunst van het aftapereren" | niets | V-TAP-03 |
 | B-TAP-04 | Geen herstelweek direct voor de taper. | blokweken tellen terug vanaf de start van de taper | afleiding: "Tapering: de kunst van het aftapereren" | niets | V-TAP-04 |
-| B-TAP-05 | Frequentie van kracht en lopen in de taper. | aantal krachtsessies en loopminuten maal 0,8 | canon: "Tapering: de kunst van het aftapereren" | niets | V-TAP-05 |
+| B-TAP-05 | Frequentie van kracht en lopen in de taper. | loopminuten maal 0,8; kracht volgt vanaf de piek KRA-15 | canon: "Tapering: de kunst van het aftapereren" | niets | V-TAP-05 |
 | B-TAP-06 | Week na een A-doel. | altijd een herstelweek, nooit twee herstelweken op rij | canon: "Meerdere doelen: A-, B- en C-prioriteit" | niets | V-TAP-06 |
 | B-EVT-01 | Dagregels rond A-, B- en C-doelen. | A: dag geblokkeerd; B: twee dagen ervoor en een dag erna hoogstens Z2; C: dag ervoor hoogstens Z2 | canon: "Meerdere doelen: A-, B- en C-prioriteit" | niets | V-EVT-01 |
 | B-EVT-02 | Weekdoel in de week van een B-doel. | maal 0,80 | canon: "Meerdere doelen: A-, B- en C-prioriteit" | niets | V-EVT-01 |
@@ -1271,13 +1271,13 @@ Voorgestelde extra modifierfactoren, nog niet in assen.json:
 | B-INT-04 | Fietsplafond na een beensessie. | matig vanaf score 4: 24 uur Z2 en tot 48 uur Z3; zwaar vanaf 10: 48 en 72 uur; zeer zwaar vanaf 18: 48 en 96 uur | canon: "Beenbelasting uit krachttraining en het fietsplafond" | niets | V-INT-04 |
 | B-INT-05 | Fietsen voor een beensessie. | binnen 6 uur ervoor hoogstens Z2 | canon: "Concurrent training: fietsen en krachttraining combineren" | niets | V-INT-02 |
 | B-INT-06 | Vlag voor excentrische belasting bij lopen. | meer dan 250 dalingsmeters of meer dan 25 procent van de tijd in Z4 en Z5 | canon: "Excentrische belasting en spierschade" | niets | V-INT-05 |
-| B-INT-07 | Aantal beensessies per week. | 1, of 2 als kracht dominant is; de beensessie wordt als eerste geplaatst | canon: "Concurrent training: fietsen en krachttraining combineren" | niets | V-INT-06 |
+| B-INT-07 | Aantal beensessies per week. | 2 in base en build, 1 vanaf de piek; past dat niet, dan vervangt een training voor het bovenlichaam de tweede | canon: "Concurrent training: fietsen en krachttraining combineren" | niets | V-INT-06 |
 | B-KRA-01 | Schatting van de e1RM. | Epley: gewicht maal (1 plus herhalingen gedeeld door 30) | canon: "e1RM en krachtprogressie" | niets | V-KRA-01 |
 | B-KRA-02 | Meetruis en plateau. | verschil kleiner dan 4,2 procent is ruis; plateau als de e1RM over 3 maanden binnen die ruis blijft | canon: "e1RM en krachtprogressie" | niets | V-KRA-02 |
 | B-KRA-03 | Weekvolume per spiergroep. | richtwaarde 10 werksets; primaire spier telt 1, secundaire 0,5; warming-up telt niet | canon: "Weekvolume per spiergroep en progressie per sessie" | niets | V-KRA-03 |
 | B-KRA-04 | Progressie per sessie. | een herhaling erbij; vanaf 12 herhalingen de kleinste gewichtsstap (2,5 kg vanaf 20 kg, anders 1 kg); drie keer dezelfde topset is stilstand | canon: "Weekvolume per spiergroep en progressie per sessie" | niets | V-KRA-04 |
-| B-KRA-05 | Indeling van krachtsessies. | push, pull, benen in vaste volgorde; full body bij een lang doel; 60 minuten per sessie | canon: "Kracht in de week: frequentie, indeling en zwaarte" | niets | V-KRA-05 |
-| B-KRA-06 | Krachtfrequentie naast duursport. | 2 sessies in base en build, 1 vanaf de piek; 3 als kracht dominant is | canon: "Kracht in de week: frequentie, indeling en zwaarte" | niets | V-KRA-06 |
+| B-KRA-05 | Indeling van krachtsessies. | 1 of 2 keer het hele lichaam, derde keer bovenlichaam; krachtdoel met 4 trainingen boven en onder; lengte 30, 45 of 60 minuten naar het tijdvak | canon: "Kracht in de week: frequentie, indeling en zwaarte" | niets | V-KRA-05 |
+| B-KRA-06 | Krachtfrequentie naast duursport. | 2 sessies in base en build, 1 vanaf de piek; eigen keuze 1 tot 3; met kracht als hoofddoel 2, 3 of 4 naar niveau | canon: "Kracht in de week: frequentie, indeling en zwaarte" | niets | V-KRA-06 |
 | B-KRA-07 | RPE als er niets gelogd is. | 7,5 voor de belasting, 8 voor de beenbelasting | canon: "Weekvolume per spiergroep en progressie per sessie" | meetmiddelen | V-KRA-07, M-MTM-03 |
 | B-LOP-01 | Belasting van een loop. | rTSS uit snelheid tegen drempeltempo; anders hartslag tegen LTHR; anders TRIMP maal 1,2; anders 90 per uur | canon: "Hardloopbelasting: rTSS, NGP en decoupling" | meetmiddelen | V-LOP-01 |
 | B-LOP-02 | Groei van het weekvolume lopen. | hoogstens 10 procent meer loopminuten dan vorige week | coachingpraktijk: "Hardloopvolume en blessurepreventie" | niets | V-LOP-02 |

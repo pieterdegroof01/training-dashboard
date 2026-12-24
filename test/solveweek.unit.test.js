@@ -34,7 +34,10 @@ describe('solveWeek — C5a', () => {
     ];
     const state = baseState({ thresholdPace: null });
 
-    const result = solveWeek(meso, slots, state, {}, planParams(), NOW_MS);
+    // Sinds KR2 plant de planner zelf hele lichaam (matig); een zware beensessie
+    // staat er dus al, bijvoorbeeld als vaste sessie.
+    const legs = { '2026-07-13': [{ type: 'strength', split: 'legs', timeOfDay: '18:00', duration: 60 }] };
+    const result = solveWeek(meso, slots, state, legs, planParams(), NOW_MS);
 
     assert.strictEqual(result.diagnostics.zoneCeilings['2026-07-14'], 2);
     assert.strictEqual(result.diagnostics.zoneCeilings['2026-07-15'], 3);
@@ -45,9 +48,12 @@ describe('solveWeek — C5a', () => {
     assert.notStrictEqual(tuePresc.session_type, 'sweetspot');
     assert.notStrictEqual(tuePresc.session_type, 'threshold');
 
-    const legsPresc = result.prescriptions.find(p => p.modality === 'strength');
-    assert.strictEqual(legsPresc.session_type, 'legs');
-    assert.strictEqual(legsPresc.prescribed_date, '2026-07-13');
+    assert.ok(!result.prescriptions.some(p => p.modality === 'strength'), 'de vaste beensessie is de krachttraining van de week');
+
+    const planned = solveWeek(meso, slots, state, {}, planParams(), NOW_MS);
+    const strength = planned.prescriptions.find(p => p.modality === 'strength');
+    assert.deepStrictEqual([strength.session_type, strength.prescribed_date], ['full', '2026-07-13']);
+    assert.deepStrictEqual(['14', '15'].map(d => planned.diagnostics.zoneCeilings[`2026-07-${d}`]), [3, 5]);
   });
 
   test('b. idempotentie: tweede aanroep met output van de eerste levert nul nieuwe sessies', () => {

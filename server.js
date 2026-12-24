@@ -4552,10 +4552,10 @@ app.post('/api/data', async (req, res) => {
     }
     // Het vaste weekpatroon heeft een eigen route met validatie (PUT /api/week-pattern).
     // Formulieren sturen hun hele kopie van settings mee; een oude kopie mag het niet terugzetten.
-    // Voor het eigen krachtschema (PUT /api/strength-plan), de routines die PeakForm
+    // Voor het eigen krachtschema (PUT /api/strength-plan), de krachtkeuze (KR5), de routines die PeakForm
     // in Hevy zette (POST /api/strength-plan/hevy) en de start van het plan
     // (POST /api/plan/start) geldt hetzelfde.
-    if (body.settings) { for (const k of ['weekPattern', 'strengthPlan', 'strengthHevy', 'planStart']) delete body.settings[k]; }
+    if (body.settings) { for (const k of ['weekPattern', 'strengthPlan', 'strengthChoice', 'strengthHevy', 'planStart']) delete body.settings[k]; }
     if (body.settings  !== undefined) fields.settings  = { ...(user.settings  || {}), ...body.settings };
     if (body.patterns  !== undefined) fields.patterns  = normalizeFixedSessions(body.patterns);
     if (body.weekPlan  !== undefined) {
@@ -5759,7 +5759,7 @@ app.get('/api/plan/overview', async (req, res) => {
     // C8: eventDate = het eerstvolgende A-doel (of het laatste verlopen).
     const effGoals = engine.effectiveGoals(goals, inputs.goalEvents, nowMs);
     const goalSet = goalsToGoalSet(effGoals, state.currentWeight, nowMs, inputs.goalEvents);
-    const macrocycle = buildMacrocycle(goalSet, tp, nowMs);
+    const macrocycle = buildMacrocycle(goalSet, tp, nowMs, { settings, hevyWorkouts });
 
     res.json({
       today: todayISO,
@@ -5846,7 +5846,7 @@ app.get('/api/plan/overview', async (req, res) => {
     // Weekrij: fase, blokweek, herstel, taper, weekdoel en verdeling uit de
     // engine (C5j); buildMacrocycle voegt alleen de sessieverdeling toe.
     const goalSet = goalsToGoalSet(engine.effectiveGoals(goals, goalEvents, nowMs), state.currentWeight, nowMs, goalEvents);
-    const rows = buildMacrocycle(goalSet, state.trainingPlan, nowMs);
+    const rows = buildMacrocycle(goalSet, state.trainingPlan, nowMs, { settings, hevyWorkouts });
     const meso = rows.find(r => r.week_start === weekStart);
     if (!meso) return { message: 'Geen macrocyclus kon worden opgebouwd.' };
 

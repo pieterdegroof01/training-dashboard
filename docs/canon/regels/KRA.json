@@ -653,11 +653,15 @@
         "schoenfeld2016",
         "currier2026"
       ],
-      "engine_volgt": "KR2",
+      "engine": [
+        "strengthLibrary.splitPlan",
+        "strengthWeek.weekTrainings"
+      ],
       "tests": [
+        "test/strengthweek.unit.test.js",
         "test/canonkra.unit.test.js"
       ],
-      "toelichting": "Ramos-Campo et al. (2024), 14 studies met 392 deelnemers: bij gelijk volume geen verschil tussen split en hele lichaam. De verdeling doet er dus pas toe als een spiergroep wegvalt, en dat gebeurt nu: bij 2 trainingen kiest de planner benen en duwen, en trekken komt nooit aan bod. Met hele-lichaamstrainingen krijgt elke spiergroep 2 prikkels per week. Dat de derde training alleen bovenlichaam is, volgt uit INT-11 (hoogstens 2 beensessies) en is een keuze.",
+      "toelichting": "Ramos-Campo et al. (2024), 14 studies met 392 deelnemers: bij gelijk volume geen verschil tussen split en hele lichaam. De verdeling doet er dus pas toe als een spiergroep wegvalt. Dat gebeurde tot KR2: bij 2 trainingen koos de planner benen en duwen, en trekken kwam nooit aan bod. Met hele-lichaamstrainingen krijgt elke spiergroep 2 prikkels per week. Dat de derde training alleen bovenlichaam is, volgt uit INT-11 (hoogstens 2 beensessies) en is een keuze.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -704,8 +708,12 @@
         "schoenfeld2016",
         "currier2026"
       ],
-      "engine_volgt": "KR2",
+      "engine": [
+        "strengthLibrary.splitPlan",
+        "strengthWeek.weekTrainings"
+      ],
       "tests": [
+        "test/strengthweek.unit.test.js",
         "test/canonkra.unit.test.js"
       ],
       "toelichting": "Zelfde bewijs als KRA-13. Vier keer het hele lichaam kan ook, maar maakt elke training lang of het herstel krap; boven en onder houdt elke spiergroep op 2 keer per week en in alle gevallen op hoogstens 2 beensessies zodra er duur bij komt.",
@@ -768,13 +776,14 @@
         "blagrove2018"
       ],
       "engine": [
-        "planner.SESSION_TABLE"
+        "planner.SESSION_TABLE",
+        "strengthWeek.sessionsForWeek"
       ],
-      "engine_volgt": "KR2",
       "tests": [
+        "test/strengthweek.unit.test.js",
         "test/canonkra.unit.test.js"
       ],
-      "toelichting": "Rønnestad et al. (2010): 12 weken 2 keer per week en daarna 13 weken 1 keer hield kracht en spieromvang vast, met betere fietsprestaties dan zonder kracht. De aantallen staan ook in PER-24 en in de planner; deze regel onderbouwt ze. Nieuw is dat de eigen keuze van de gebruiker telt: het aantal uit de startvragen wordt nu niet gelezen.",
+      "toelichting": "Rønnestad et al. (2010): 12 weken 2 keer per week en daarna 13 weken 1 keer hield kracht en spieromvang vast, met betere fietsprestaties dan zonder kracht. De aantallen staan ook in PER-24 en in de planner; deze regel onderbouwt ze. De eigen keuze van de gebruiker telt in elke fase. Een vast weekpatroon zegt alleen wanneer er ruimte is; dan geldt vanaf de piek het lagere aantal.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -892,8 +901,12 @@
         "currier2026",
         "ralston2018"
       ],
-      "engine_volgt": "KR2",
+      "engine": [
+        "strengthLibrary.strengthSessions",
+        "strengthWeek.sessionsForWeek"
+      ],
       "tests": [
+        "test/strengthweek.unit.test.js",
         "test/canonkra.unit.test.js"
       ],
       "voorrang": [
@@ -902,7 +915,7 @@
           "reden": "PER-24 beschrijft de huidige vaste tabel met 3 krachttrainingen voor elk niveau."
         }
       ],
-      "toelichting": "De ACSM adviseerde in 2009 2 tot 3 dagen voor beginners, 3 tot 4 voor gemiddelden en 4 tot 5 voor gevorderden; de versie van 2026 zegt alleen minstens 2. Bij gelijk volume maakt frequentie voor kracht niets aantoonbaars uit (Ralston et al., 2018: 0,03 met -0,20 tot 0,27). Het aantal is dus vooral een manier om de sets te verdelen, en de keuze van de gebruiker gaat voor. De planner geeft bij een krachtdoel nu altijd 3 kracht, 2 fiets en 1 loop (PER-24). Bij spiermassa past het aantal bij het setdoel: een beginner haalt met 2 keer 60 minuten de 6 sets van KRA-26, een gemiddelde sporter met 3 keer 60 de 10 van KRA-07.",
+      "toelichting": "De ACSM adviseerde in 2009 2 tot 3 dagen voor beginners, 3 tot 4 voor gemiddelden en 4 tot 5 voor gevorderden; de versie van 2026 zegt alleen minstens 2. Bij gelijk volume maakt frequentie voor kracht niets aantoonbaars uit (Ralston et al., 2018: 0,03 met -0,20 tot 0,27). Het aantal is dus vooral een manier om de sets te verdelen, en de keuze van de gebruiker gaat voor. Bij een krachtdoel gaat deze regel voor op het vaste aantal van PER-24. Bij spiermassa past het aantal bij het setdoel: een beginner haalt met 2 keer 60 minuten de 6 sets van KRA-26, een gemiddelde sporter met 3 keer 60 de 10 van KRA-07.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -1132,8 +1145,12 @@
         "coleman2024",
         "spiering2021"
       ],
-      "engine_volgt": "KR2",
+      "engine": [
+        "strengthWeek.lighterWeek",
+        "strengthLibrary.lighterRule"
+      ],
       "tests": [
+        "test/strengthweek.unit.test.js",
         "test/canonkra.unit.test.js"
       ],
       "toelichting": "Vult het krachtdeel van CAN02a in. Krachtsporters verlagen in een lichte week vooral sets en inspanning en houden meestal hetzelfde aantal trainingen (Rogerson et al., 2024). Een week helemaal stoppen gaf geen betere spiergroei en iets minder krachtwinst (Coleman et al., 2024). Zelfde gewicht en 1 RPE lager betekent 1 herhaling minder per set. De helft is een keuze; het effect van een lichtere week zelf is niet aangetoond.",
@@ -1198,8 +1215,12 @@
         "bell2023",
         "coleman2024"
       ],
-      "engine_volgt": "KR2",
+      "engine": [
+        "strengthWeek.lighterWeek",
+        "strengthLibrary.lighterRule"
+      ],
       "tests": [
+        "test/strengthweek.unit.test.js",
         "test/canonkra.unit.test.js"
       ],
       "voorrang": [
@@ -1377,17 +1398,18 @@
         "currier2026"
       ],
       "engine": [
+        "strengthWeek.sessionSize",
         "planner.STRENGTH_SESSION_MIN",
         "planner.buildStrengthSession",
         "strengthLibrary.sessionContent",
         "strengthLibrary.buildStrengthPlan"
       ],
-      "engine_volgt": "KR2",
       "tests": [
+        "test/strengthweek.unit.test.js",
         "test/canonkra.unit.test.js",
         "test/krachtbibliotheek.unit.test.js"
       ],
-      "toelichting": "Iversen et al. (2021): minstens een beenoefening, een duw- en een trekoefening, alle meergewrichts, met 2 minuten rust of meer voor getrainden. De ACSM (2026) zet de belangrijkste oefening vooraan. De aantallen volgen uit ongeveer 3 minuten per set met rust. De zesde oefening bij 60 minuten wisselt per training tussen de vier hoofdbewegingen, zodat elke spiergroep in de week ongeveer evenveel sets krijgt. Een tijdvak tussen twee waarden krijgt de kleinere training. Naast een duurdoel begrenst INT-12 de beensets, ook bij 60 minuten. De schema's van PeakForm volgen de minuten; de planner maakt nu nog elke training 60 minuten (KR2).",
+      "toelichting": "Iversen et al. (2021): minstens een beenoefening, een duw- en een trekoefening, alle meergewrichts, met 2 minuten rust of meer voor getrainden. De ACSM (2026) zet de belangrijkste oefening vooraan. De aantallen volgen uit ongeveer 3 minuten per set met rust. De zesde oefening bij 60 minuten wisselt per training tussen de vier hoofdbewegingen, zodat elke spiergroep in de week ongeveer evenveel sets krijgt. Een tijdvak tussen twee waarden krijgt de kleinere training. Naast een duurdoel begrenst INT-12 de beensets, ook bij 60 minuten. De schema's van PeakForm volgen de minuten en de planner volgt het tijdvak. Een krachtvak korter dan 30 minuten blijft leeg, met een melding.",
       "laatste_beoordeling": "2026-12-24"
     },
     {

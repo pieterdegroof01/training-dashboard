@@ -97,11 +97,30 @@ const PLAN_NOTES = {
   },
   strength_kept_from_long: (c) => {
     const m = /(\d+) krachtslot\(s\) niet gebruikt: binnen (\d+) u/.exec(c.detail || '');
+    const light = /(\d+) krachtslot\(s\) zonder zware benen: binnen (\d+) u/.exec(c.detail || '');
+    if (light) return { tone: 'info', title: 'Geen zware benen vlak voor de lange sessie',
+      text: (light[1] === '1' ? 'Eén krachtvak valt' : light[1] + ' krachtvakken vallen') + ' op de dag van de lange sessie of binnen ' + light[2] +
+            ' uur ervoor. Daar plant PeakForm geen zware benen, zodat je fris aan de lange sessie begint.' };
     return { tone: 'info', title: 'Kracht weggehouden van de lange sessie',
       text: m ? m[1] + (m[1] === '1' ? ' krachtslot valt' : ' krachtsloten vallen') + (m[2] === '0' ? ' op de dag van de lange sessie' : ' binnen ' + m[2] + ' uur vóór de lange sessie') +
                 (m[1] === '1' ? ' en is' : ' en zijn') + ' niet gebruikt, zodat je benen fris zijn.'
               : 'Een krachtslot vlak vóór de lange sessie is niet gebruikt, zodat je benen fris zijn.' };
   },
+  // Kracht in de week (domeinen INT en KRA).
+  strength_lighter: (c) => ({ tone: 'info', title: 'Lichtere krachtweek',
+    text: 'De helft van de sets op hetzelfde gewicht, en stop een herhaling eerder dan anders. ' +
+      (c.rule === 'KRA-21' ? 'Zo herstel je van de zware weken ervoor.' : 'Zo herstelt je kracht mee met de herstelweek van je duurplan.') }),
+  strength_reduced: (c) => ({ tone: 'warn', title: c.placed ? c.placed + ' van ' + c.wanted + ' krachttrainingen deze week' : 'Geen krachttraining deze week',
+    text: c.placed === 1 ? canonText('INT-13')
+      : c.placed ? 'De andere past niet naast je lange en je harde duursessie.'
+      : 'Kracht past deze week niet naast je lange en je harde duursessie. Maak een krachtvak vrij op minstens twee dagen voor je lange sessie.' }),
+  strength_no_slot: (c) => (c.wanted ? { tone: 'info', title: c.placed + ' van ' + c.wanted + ' krachttrainingen gepland',
+    text: 'Er zijn deze week niet genoeg dagen met een vrij krachtvak van minstens 30 minuten.' } : null),
+  strength_slot_too_short: (c) => ({ tone: 'info', title: 'Krachtvak te kort',
+    text: 'Een krachttraining duurt minstens ' + c.need + ' minuten; een vak van ' + c.minutes + ' minuten blijft daarom leeg.' }),
+  strength_plan_long: (c) => ({ tone: 'info', title: (c.title || 'Je krachttraining') + ' past niet helemaal',
+    text: 'Je schema heeft meer sets dan er in ' + c.minutes + ' minuten passen. Doe de belangrijkste oefeningen eerst of maak het vak langer.' }),
+  strength_once: () => ({ tone: 'info', title: 'Eén krachttraining per week', text: canonText('KRA-28') }),
   run_quality_no_slot: () => ({ tone: 'warn', title: 'Geen ruimte voor de kwaliteitsloop',
     text: 'Er is geen loopslot op twee of meer dagen afstand van de lange loop. Zonder die afstand plant de planner alleen duurlopen.' }),
   back_to_back_no_slot: () => ({ tone: 'warn', title: 'Geen back-to-back naast de lange rit',
@@ -192,7 +211,8 @@ function planDiagnostics(skeleton, mondayISO) {
   return (skeleton.diagnostics.constraints || [])
     .filter(c => PLAN_NOTES[c.kind])
     .filter(c => { const k = c.kind + '|' + (c.date || ''); if (seen.has(k)) return false; seen.add(k); return true; })
-    .map(c => Object.assign({ kind: c.kind, date: c.date || null }, PLAN_NOTES[c.kind](c)));
+    .map(c => [c, PLAN_NOTES[c.kind](c)]).filter(([, n]) => n)
+    .map(([c, n]) => Object.assign({ kind: c.kind, date: c.date || null }, n));
 }
 
 module.exports = { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan, planDiagnostics };
