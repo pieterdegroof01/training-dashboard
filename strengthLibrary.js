@@ -264,6 +264,7 @@ function buildStrengthPlan({ goal, equipment, level, sessions = null, minutes = 
     equipment === 'lichaamsgewicht' && 'KRA-23',
     goal === 'hypertrophy' && level === 'novice' && 'KRA-26',
     !support && shortfall.length && !inNoviceFirst(level, weekIndex) && 'KRA-27',
+    support && count === 1 && shortfall.length && 'KRA-28',
     !support && !withEndurance && 'KRA-25',
   ].filter(Boolean);
   return {

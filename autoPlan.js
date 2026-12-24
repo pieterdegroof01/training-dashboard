@@ -12,12 +12,12 @@ const { CANON_REGELS } = require('./canonConstants.generated');
 // grotendeels gedaan en de nieuwe week staat klaar voor maandagochtend.
 const SUNDAY_HOUR_UTC = 17;
 
-// Volgt de planner de hardloopcanon (domein LOP) al helemaal? Een regel die de
-// engine nog niet uitvoert draagt engine_volgt in het register (CAN09a, PM3).
-// Tot die tijd kan solveWeek een beginner te veel en te hard laten lopen.
+// Volgt de planner de hardloop- en fietscanon (domeinen LOP en FIE) al helemaal?
+// Een regel die de engine nog niet uitvoert draagt engine_volgt in het register.
+// Tot die tijd kan solveWeek een beginner te veel en te hard laten trainen.
 function runRulesReady(rules = CANON_REGELS) {
-  const lop = Object.entries(rules).filter(([id]) => id.startsWith('LOP-'));
-  return lop.length > 0 && !lop.some(([, r]) => r.engine_volgt);
+  const of = domein => Object.entries(rules).filter(([id]) => id.startsWith(domein + '-'));
+  return ['LOP', 'FIE'].every(d => of(d).length > 0 && !of(d).some(([, r]) => r.engine_volgt));
 }
 
 // De week die nu automatisch gepland mag worden: zondagavond de volgende week;

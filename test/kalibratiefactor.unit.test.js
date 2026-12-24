@@ -15,12 +15,13 @@ function ride(date, np, suffer, extra = {}) {
   return {
     id: Math.floor(Math.random() * 1e9), type: 'Ride', name: 'rit', start_date: `${date}T08:00:00Z`,
     moving_time: 3600, average_watts: np, weighted_average_watts: np, suffer_score: suffer,
-    powerSource: 'measured', device_watts: true, ...extra,
+    powerSource: 'measured', device_watts: true,
+    mmp: { powerSource: extra.powerSource || 'measured', mmpArray: Array(1200).fill(np) }, ...extra,
   };
 }
 
 // Elke rit in zijn eigen 60-dagenvenster: rollingFtp ankert dan op die rit zelf
-// (afgerond NP x 0,95), dus IF ~ 1/0,95.
+// (afgerond beste 20 min x 0,95, hier gelijk aan de NP), dus IF ~ 1/0,95.
 const tssSelf = np => (np / Math.round(np * 0.95)) ** 2 * 100;
 
 describe('computeCalibrationFactor: alleen gemeten vermogen', () => {

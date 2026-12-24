@@ -81,6 +81,15 @@ test('KRA-27: de ondergrens past in elke tijd bij het minimale aantal trainingen
   assert.equal(grens, par('KRA-26', 'muscleSetsWeekNoviceFirst'));
 });
 
+test('KRA-28: één training naast een duurdoel haalt de ondergrens, niet het setdoel van KRA-05', () => {
+  const grens = par('KRA-28', 'muscleSetsWeekFloor');
+  assert.ok(grens < par('KRA-05', 'muscleSetsWeek'));
+  assert.deepEqual(R['KRA-28'].toepassing.doeltype, R['KRA-05'].toepassing.doeltype);
+  for (const min of [30, 45, 60]) {
+    assert.ok(setsPerWeek(1, min) >= grens && setsPerWeek(1, min) < par('KRA-05', 'muscleSetsWeek'), `${min} minuten`);
+  }
+});
+
 test('KRA-08 en KRA-09: elk doel heeft precies één herhalingsbereik, kracht zwaarder dan massa', () => {
   for (const d of assen.doeltype) assert.equal(['KRA-08', 'KRA-09'].filter(id => R[id].toepassing.doeltype.includes(d)).length, 1, d);
   assert.ok(par('KRA-08', 'repRange')[1] <= par('KRA-09', 'repRange')[0]);

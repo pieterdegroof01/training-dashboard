@@ -1564,6 +1564,7 @@ async function renderPlanningTab() {
     if (w.kind === 'a_events_close') chips.push('<span class="pf-chip pf-chip--warn">Twee A-doelen ' + w.weeks + ' weken uit elkaar: de tweede piek is beperkt</span>');
     if (w.kind === 'event_recovery_breaks_block') chips.push('<span class="pf-chip pf-chip--warn">' + _plEsc((w.name || 'Je ' + w.priority + '-doel') + ': ' + w.easyDays + ' rustige dagen erna, dat onderbreekt in de praktijk je blok') + '</span>');
     if (w.kind === 'run_goal_tight') chips.push('<span class="pf-chip pf-chip--warn">' + _plEsc((w.name || 'Je loopdoel') + ' is krap voor je langste loop: ' + w.weeksLeft + ' weken, opbouwen vraagt er ' + w.weeksNeeded) + '</span>');
+    if (w.kind === 'ride_goal_tight') chips.push('<span class="pf-chip pf-chip--warn">' + _plEsc((w.name || 'Je fietsdoel') + ' is krap voor je langste rit: ' + w.weeksLeft + ' weken, opbouwen vraagt er ' + w.weeksNeeded) + '</span>');
   });
   document.getElementById('plChips').innerHTML = chips.join('');
 

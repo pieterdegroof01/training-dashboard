@@ -336,6 +336,8 @@ function phaseCore(trainingPlan, todayISO, { doneTSS = null, plannedTSS = null }
       ? w.priority + '-doel ' + (w.name || '') + ' op ' + w.date + ' geeft ' + w.easyDays + ' hersteldagen (Z2, waarvan ' + w.noRunDays + ' zonder lopen): onderbreekt in de praktijk het blok'
       : w.kind === 'run_goal_tight'
         ? 'Loopdoel ' + (w.name || '') + ' op ' + w.date + ' is krap: ' + w.weeksLeft + ' weken, opbouwen vraagt er ' + w.weeksNeeded
+      : w.kind === 'ride_goal_tight'
+        ? 'Fietsdoel ' + (w.name || '') + ' op ' + w.date + ' is krap: ' + w.weeksLeft + ' weken, opbouwen vraagt er ' + w.weeksNeeded
       : JSON.stringify(w));
   if (warn.length) out.waarschuwingen = warn;
   return out;

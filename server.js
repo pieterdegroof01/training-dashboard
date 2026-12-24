@@ -402,7 +402,7 @@ async function loadData() {
       weight: {},
       weekPlan: {},
       activityCache: { lastSync: null, activities: [] },
-      settings: { unreliablePowerStart: '2020-01-01', unreliablePowerEnd: '2020-12-31', ftp: 280, lthr: null },
+      settings: { unreliablePowerStart: '2020-01-01', unreliablePowerEnd: '2020-12-31', ftp: null, lthr: null },
       aiInsights: {},
       weekAvailability: {}
     };
@@ -613,7 +613,7 @@ function engineMemo(name, user, extraKey, compute) {
 function calcMetrics(activities, settings) {
   const dailyLoad = {};
   const _m = {};
-  const ftpAsOf = (d) => (_m[d] ??= engine.ftpForDate(activities, settings, d, 60));
+  const ftpAsOf = (d) => (_m[d] ??= engine.ftpForDate(activities, settings, d));
   activities.filter(a => ENDURANCE_TYPES.has(a.type)).forEach(a => {
     const d = a.start_date?.split('T')[0];
     if (d) dailyLoad[d] = (dailyLoad[d] || 0) + engine.computeETLForActivity(a, settings, ftpAsOf(d)).etl;
@@ -1406,7 +1406,7 @@ async function recomputeCpModel(userId) {
     const user = await getUserById(userId);
     const allActivities = await getActivities(userId);
     const mmpEntries = allActivities.map(a => a.mmp).filter(Boolean);
-    const ftp = (user.settings || {}).ftp || 280;
+    const ftp = (user.settings || {}).ftp || null;
     const cpModel = engine.computeCriticalPower(mmpEntries, ftp, {
       now: Date.now(), windowDays: 90,
     });
@@ -1558,7 +1558,7 @@ app.get('/api/charts/power-trends', async (req, res) => {
   try {
     const user = await reqUser(req);
     const settings = user.settings || {};
-    const ftp = settings.ftp || 280;
+    const ftp = settings.ftp || null;
     const activities = await getActivitiesLite(user.id);
     const weightMap = await getWeightMap(user.id);
     const _fp = analyticsFingerprint(activities, weightMap, settings);
@@ -1879,7 +1879,7 @@ async function getActivityDetail(stravaId, userId, activities, weekPlan, setting
   const actDate  = activity?.start_date?.split('T')[0] || '';
   const FTP  = actDate
     ? engine.ftpForDate(acts, settings, actDate)
-    : (settings.ftp || 280);
+    : (settings.ftp || null);
   // Zonder gemeten of ingestelde FTP tonen we geen IF, vermogenszones of FTP-lijn.
   const knownFTP = actDate ? engine.knownFtpForDate(acts, settings, actDate) : (settings.ftp || null);
   const isRun    = activity?.type === 'Run' || activity?.type === 'TrailRun';
@@ -2759,7 +2759,7 @@ app.get('/api/charts/data', async (req, res) => {
       getNutrition(userId),
     ]);
     const settings = user.settings || {};
-    const cfg = { ftp: settings.ftp || 280, unreliablePowerStart: settings.unreliablePowerStart || '2020-01-01', unreliablePowerEnd: settings.unreliablePowerEnd || '2020-12-31', sufferToTSSFactor: settings.sufferToTSSFactor || 1.0 };
+    const cfg = { ftp: settings.ftp || null, unreliablePowerStart: settings.unreliablePowerStart || '2020-01-01', unreliablePowerEnd: settings.unreliablePowerEnd || '2020-12-31', sufferToTSSFactor: settings.sufferToTSSFactor || 1.0 };
 
     const weightSeries = Object.entries(weightMap || {})
       .sort((a, b) => a[0].localeCompare(b[0]))
@@ -2768,7 +2768,7 @@ app.get('/api/charts/data', async (req, res) => {
     // ATL/CTL/TSB — alleen duurtraining
     const dailyLoad = {};
     const _mt = {};
-    const ftpAsOf = (d) => (_mt[d] ??= engine.ftpForDate(activities, settings, d, 60));
+    const ftpAsOf = (d) => (_mt[d] ??= engine.ftpForDate(activities, settings, d));
     activities.filter(a => ENDURANCE_TYPES.has(a.type)).forEach(a => {
       const d = a.start_date?.split('T')[0];
       if (d) dailyLoad[d] = (dailyLoad[d] || 0) + engine.computeETLForActivity(a, settings, ftpAsOf(d)).etl;
@@ -3408,6 +3408,14 @@ app.post('/api/weight/import', upload.single('csvfile'), async (req, res) => {
 // wordt bewaard in users.ai_insights.coach_report en pas opnieuw gemaakt als de
 // vingerafdruk (coachReport.coachFingerprint) verandert of als Pieter een
 // notitie meegeeft.
+// De FTP waarmee het plan rekent, met de regels van canon:FIE-04, canon:FIE-11
+// en canon:FIE-13; dezelfde die planWeek gebruikt.
+function planFtp({ activities, weekPlan, settings, monday, today }) {
+  const profile = engine.computeRideProfile(activities, weekPlan, settings, monday, today);
+  const status = engine.ftpStatus(activities, settings, today, { beginner: profile.mode === 'beginner', pauseBefore: profile.pauseBefore });
+  return { ftp: status.ftp, ftpIndoor: engine.indoorFtp(status, profile) };
+}
+
 async function loadCoachContext(userId) {
   const user = await getUserById(userId);
   // planInputs (C5j): zelfde urenbudget en leerlaag als de planner, zodat de
@@ -4255,7 +4263,7 @@ app.post('/api/coach/proposal/:id', async (req, res) => {
     const slotsByDate = await availabilityByDate(fresh, availDates);
     const result = coachApply.applyProposal(fresh.week_plan || {}, p, {
       todayISO,
-      ftp: ctx.state.ftpInfo?.ftp || ctx.settings.ftp || null,   // geen FTP = geen wattdoel
+      ...planFtp(ctx),   // geen FTP = geen wattdoel
       thresholdPace: ctx.settings.thresholdPace,
       messageId: id,
       slotsByDate,
@@ -4490,6 +4498,27 @@ app.post('/api/data', async (req, res) => {
       else if (!(body.settings.runInjuryDate = nutritionPhase.parseSince(v))) {
         return res.status(400).json({ error: 'runInjuryDate moet null zijn of een datum YYYY-MM-DD' });
       }
+    }
+    // Fietsniveau en klachten volgens eigen opgave (canon:FIE-01, canon:FIE-14).
+    if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'rideStart')) {
+      const v = body.settings.rideStart;
+      if (v === null || v === '') body.settings.rideStart = null;
+      else if (!(body.settings.rideStart = engine.parseRideStart(v))) {
+        return res.status(400).json({ error: 'rideStart moet null zijn of { date, ridesPerWeek 0-7, minutesPerRide 1-600, longestRide, rodeLastYear, weeksOff }' });
+      }
+    }
+    if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'rideComplaintSince')) {
+      const v = body.settings.rideComplaintSince;
+      if (v === null || v === '') body.settings.rideComplaintSince = null;
+      else if (!(body.settings.rideComplaintSince = nutritionPhase.parseSince(v))) {
+        return res.status(400).json({ error: 'rideComplaintSince moet null zijn of een datum YYYY-MM-DD' });
+      }
+    }
+    // FTP met datum (canon:FIE-04): de server zet de datum, nooit het formulier.
+    if (body.settings) {
+      const { patch, error } = engine.resolveFtpSettings(user.settings, body.settings, new Date().toISOString().slice(0, 10));
+      if (error) return res.status(400).json({ error });
+      body.settings = patch;
     }
     // Voedingsfase (cut/onderhoud/opbouw) en startdatum: leeg = niet ingesteld.
     if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'nutritionPhase')) {
@@ -4944,8 +4973,9 @@ app.post('/api/weekplan/:date/:index/omgeving', async (req, res) => {
     const fresh = await reqUser(req);
     const freshDay = (fresh.week_plan || {})[date] || [];
     if (JSON.stringify(freshDay[idx]) !== JSON.stringify(s)) return res.status(409).json({ error: 'De sessie is intussen veranderd; probeer het opnieuw' });
+    const planned = planFtp(ctx);
     const rebuilt = rebuildForEnvironment(s, omgeving, {
-      ftp: ctx.state.ftpInfo?.ftp || ctx.settings.ftp || null,
+      ftp: (omgeving === 'binnen' && planned.ftpIndoor) || planned.ftp,
       progression: computeProgressionLevels((fresh.progression_levels || {}).log || [], todayISO),
     });
     const next = rebuilt || { ...s, omgeving };
@@ -5617,12 +5647,17 @@ function runGoalWarnings(events, activities, user, todayISO) {
   const profile = engine.computeRunProfile(activities, user.week_plan || {}, settings, getMondayOf(todayISO), todayISO);
   return engine.runGoalWarnings(events, profile, settings.thresholdPace > 0 ? settings.thresholdPace / engine.RUN_ZONE_IF.Z2 : null);
 }
+// canon:FIE-12: tochten die krapper zijn dan de opbouw van de lange rit vraagt.
+function rideGoalWarnings(events, activities, user, todayISO) {
+  return engine.rideGoalWarnings(events, engine.computeRideProfile(activities, user.week_plan || {}, user.settings || {}, getMondayOf(todayISO), todayISO));
+}
 async function goalEventsResponse(userId) {
   const events = await getGoalEvents(userId);
   const todayISO = new Date().toISOString().split('T')[0];
   const user = await getUserById(userId);
+  const activities = await getActivitiesLite(userId);
   return { goalEvents: events, goalWarnings: [...engine.goalEventWarnings(events, todayISO),
-    ...runGoalWarnings(events, await getActivitiesLite(userId), user, todayISO)] };
+    ...runGoalWarnings(events, activities, user, todayISO), ...rideGoalWarnings(events, activities, user, todayISO)] };
 }
 function parseGoalEvent(body) {
   const [e] = engine.normalizeGoalEvents([body || {}]);
@@ -5716,7 +5751,8 @@ app.get('/api/plan/overview', async (req, res) => {
       mode: resolveModeInfo(effGoals, state.currentWeight, nowMs),
       event: effGoals.eventDate ? { name: effGoals.eventName || '', date: effGoals.eventDate } : null,
       goalEvents: tp.events || [],
-      goalWarnings: [...(tp.goalWarnings || []), ...runGoalWarnings(tp.events, activities, user, todayISO)],
+      goalWarnings: [...(tp.goalWarnings || []), ...runGoalWarnings(tp.events, activities, user, todayISO),
+        ...rideGoalWarnings(tp.events, activities, user, todayISO)],
       weightTarget: goals.weightTarget || null,
       weightGoal: weightGoalInfo(goals, state.currentWeight, todayISO),
       currentWeight: state.currentWeight ?? null,
@@ -5789,8 +5825,6 @@ app.get('/api/plan/overview', async (req, res) => {
     const state = engine.computeFullState(allActivities, hevyWorkouts, weight, nutrition,
                                           user.week_plan || {}, settings, engineData, nowMs);
 
-    const ftp    = state.ftpInfo?.ftp || settings.ftp || null;   // geen FTP = geen wattdoel
-
     // Weekrij: fase, blokweek, herstel, taper, weekdoel en verdeling uit de
     // engine (C5j); buildMacrocycle voegt alleen de sessieverdeling toe.
     const goalSet = goalsToGoalSet(engine.effectiveGoals(goals, goalEvents, nowMs), state.currentWeight, nowMs, goalEvents);
@@ -5802,9 +5836,8 @@ app.get('/api/plan/overview', async (req, res) => {
       fixedSessions: patterns,
       derivedRoles: fixedDerivedRoles(patterns, allActivities, settings, todayISO),
       state: {
-        ftp,
         thresholdPace: settings.thresholdPace,
-        settings,
+        settings,   // hieruit bepaalt planWeek de geldige FTP (canon:FIE-04)
         activities: allActivities,
         runningDailyETL: state.runningDailyETL,
         historyStartISO: Object.keys(state.enduranceDailyETL || {}).sort()[0] || null,

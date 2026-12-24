@@ -10,12 +10,12 @@ const { mainEnduranceSport } = require('./athleteProfile');
 
 const ATL_TAU = 7;
 const CTL_TAU = 42;
-const DEFAULT_FTP = 280;
 const DEFAULT_HR_MAX = 197;
 
 const ENDURANCE_TYPES = new Set(['Ride','VirtualRide','Run','TrailRun','Swim','Hike','Walk']);
 const RUN_TYPES = new Set(['Run','TrailRun']);
 const runPlan = require('./runPlan');
+const ridePlan = require('./ridePlan');
 const STRENGTH_TYPES  = new Set(['WeightTraining','Workout']);
 
 // Setwaarde per rol van de spier (canon:KRA-04); aangenomen RPE zonder logging (canon:KRA-22).
@@ -84,7 +84,8 @@ function computeCalibrationFactor(activities, settings) {
     const date = a.start_date?.split('T')[0] || '';
     if (!date || isUnreliablePower(date, settings)) return;
     if (!a.average_watts || a.moving_time < 600) return;
-    const ftp = (ftpMemo[date] ??= ftpForDate(activities, settings, date, 60));
+    const ftp = (ftpMemo[date] ??= ftpForDate(activities, settings, date));
+    if (!ftp) return;
     const durH = a.moving_time / 3600;
     const np = a.weighted_average_watts || a.average_watts;
     const IF = np / ftp;
@@ -101,24 +102,23 @@ function computeCalibrationFactor(activities, settings) {
 // ────────────────────────────────────────────────────────────────────────────
 // ROLLING FTP ESTIMATE
 // ────────────────────────────────────────────────────────────────────────────
-// FTP wordt uitsluitend afgeleid van measured/unknown vermogen (echte powermeter,
-// Pieter rijdt alleen zijn TT-fiets met meter). powerSource === 'estimated'
-// (Strava device_watts:false, snelheid-afgeleide schatting) wordt hier bewust
-// nooit meegenomen: dat model kent geen wind/drafting en is geen betrouwbare
-// FTP-bron. Aggregatie is de hoogste NP in het venster, niet een mediaan: bij
-// een sporadisch gebruikte powermeter (vaak maar 1-2 ritten per venster) gaf
-// mediaan-van-top-3 bij precies 2 ritten de LAAGSTE van de twee terug
-// (top3[Math.floor(2/2)] = index 1), wat de FTP structureel onderschatte.
+// canon:FIE-04. Een FTP uit ritten is 95 procent van het beste gemiddelde over
+// 20 minuten uit gemeten vermogen (secondedata, mmpArray[1199]). Geschat of
+// ongeverifieerd vermogen en het genormaliseerde ritvermogen tellen nooit.
+// Aggregatie is de hoogste waarde in het venster, geen mediaan: bij een
+// sporadisch gebruikte powermeter gaf een mediaan de laagste van twee ritten.
 //
 // _ftpRides: de ritten die los van de datum in aanmerking komen. Wie per
 // activiteit een FTP opvraagt, geeft deze korte lijst door in plaats van de
 // hele historie; de uitkomst is dezelfde.
+const FTP_EFFORT_SEC = 1200;
+const _best20 = a => (a.mmp?.powerSource === 'measured' && Array.isArray(a.mmp.mmpArray)
+  && a.mmp.mmpArray.length >= FTP_EFFORT_SEC && a.mmp.mmpArray[FTP_EFFORT_SEC - 1]) || 0;
 function _ftpRides(activities) {
-  return (activities || []).filter(a => (a.type === 'Ride' || a.type === 'VirtualRide')
-    && (a.powerSource === 'measured' || a.powerSource === 'unknown') && a.average_watts && !(a.moving_time < 1200));
+  return (activities || []).filter(a => (a.type === 'Ride' || a.type === 'VirtualRide') && a.powerSource === 'measured' && _best20(a) > 0);
 }
 
-function rollingFtp(activities, settings, asOfDate = null, windowDays = 60) {
+function rollingFtp(activities, settings, asOfDate = null, windowDays = CANON.RIDE_FTP_WINDOW_DAYS) {
   const cutoffEnd = asOfDate ? new Date(asOfDate) : new Date();
   const cutoffStart = new Date(cutoffEnd); cutoffStart.setDate(cutoffStart.getDate() - windowDays);
 
@@ -127,51 +127,95 @@ function rollingFtp(activities, settings, asOfDate = null, windowDays = 60) {
   const toISO = cutoffEnd.toISOString().slice(0, 10);
   const fromISO = new Date(Math.ceil(cutoffStart.getTime() / 86400000) * 86400000).toISOString().slice(0, 10);
 
-  const candidates = activities.filter(a => {
-    if (a.type !== 'Ride' && a.type !== 'VirtualRide') return false;
-    if (a.powerSource !== 'measured' && a.powerSource !== 'unknown') return false;
-    const d = a.start_date?.split('T')[0] || '';
-    if (!d || isUnreliablePower(d, settings)) return false;
-    if (d < fromISO || d > toISO) return false;
-    if (!a.average_watts || a.moving_time < 1200) return false;
-    return true;
-  });
+  const top3 = _ftpRides(activities)
+    .filter(a => {
+      const d = a.start_date?.split('T')[0] || '';
+      return d && d >= fromISO && d <= toISO && !isUnreliablePower(d, settings);
+    })
+    .map(a => ({ id: a.id, date: a.start_date.split('T')[0], np: _best20(a), name: a.name, powerSource: a.powerSource,
+                 effortSource: 'mmp20', indoor: a.type === 'VirtualRide' || a.trainer === true }))
+    .sort((a, b) => b.np - a.np).slice(0, 3);
+  if (!top3.length) return null;
 
-  if (!candidates.length) return null;
-
-  const efforts = candidates.map(a => {
-    const arr = a.mmp?.mmpArray;
-    const has20 = a.mmp?.powerSource === 'measured'
-      && Array.isArray(arr) && arr.length >= 1200 && arr[1199] > 0;
-    // Echte beste aaneengesloten 20 minuten uit de per-seconde MMP-array.
-    // Valt terug op rit-NP voor ritten zonder measured mmpArray (oude historie,
-    // unknown-source), zodat de vroege tijdlijn niet leegvalt.
-    const effort = has20 ? arr[1199] : (a.weighted_average_watts || a.average_watts);
-    return {
-      id: a.id,
-      date: a.start_date.split('T')[0],
-      np: effort,
-      name: a.name,
-      powerSource: a.powerSource,
-      effortSource: has20 ? 'mmp20' : 'ride-np'
-    };
-  });
-  const sorted = efforts.sort((a, b) => b.np - a.np);
-  const top3 = sorted.slice(0, 3);
-  const best = sorted[0];
-  const uncertainCount = top3.filter(r => r.powerSource === 'unknown').length;
-
-  return { ftp: Math.round(best.np * 0.95), basedOn: top3, best, uncertainCount, method: 'best measured 20min (mmp[1199]) × 0.95, ride-NP fallback' };
+  return { ftp: Math.round(top3[0].np * CANON.RIDE_FTP_20MIN_FACTOR), basedOn: top3, best: top3[0], uncertainCount: 0, method: 'best measured 20min (mmp[1199]) × 0.95' };
 }
 
-// Gemeten of ingestelde FTP op een datum; null als geen van beide er is.
-function knownFtpForDate(activities, settings, date, windowDays = 60) {
-  return rollingFtp(activities, settings, date, windowDays)?.ftp || settings?.ftp || null;
+// Een zelf gedane test: { date, kind: '20min' | 'ramp' | 'ftp', watts }, met
+// watts het gemeten getal, of bij 'ftp' de FTP zelf. Geeft de test met de
+// omgerekende ftp, of null bij ongeldige invoer. canon:FIE-04.
+const FTP_TEST_FACTORS = { '20min': CANON.RIDE_FTP_20MIN_FACTOR, ramp: CANON.RIDE_FTP_RAMP_FACTOR, ftp: 1 };
+function parseFtpTest(v) {
+  const factor = v && typeof v === 'object' ? FTP_TEST_FACTORS[v.kind] : null;
+  const watts = Math.round(Number(v?.watts));
+  if (!factor || !/^\d{4}-\d{2}-\d{2}$/.test(String(v.date || '')) || isNaN(Date.parse(v.date))) return null;
+  const ftp = Math.round(watts * factor);
+  return ftp >= 50 && ftp <= 600 ? { date: v.date, kind: v.kind, watts, ftp } : null;
 }
 
-function ftpForDate(activities, settings, date, windowDays = 60) {
-  return knownFtpForDate(activities, settings, date, windowDays) || DEFAULT_FTP;
+// Puur. Bepaalt ftp, ftpDate en ftpTest voor een wijziging van de instellingen;
+// een datum uit de invoer telt nooit. Een nieuwe ftpTest zet de FTP op zijn
+// testdatum; een andere ftp is vandaag ingevuld. Een ramptest wijkt voor een
+// 20-minutentest die nog geldt (canon:FIE-04).
+// → { patch } of { error }; ongewijzigde velden vallen uit de patch.
+function resolveFtpSettings(before, patch, todayISO) {
+  const cur = before || {};
+  const { ftp, ftpDate, ftpTest, ...rest } = patch || {};
+  const same = (a, b) => (a || null) === (b || null);
+  if (ftpTest && JSON.stringify(ftpTest) !== JSON.stringify(cur.ftpTest || null)) {
+    const test = parseFtpTest(ftpTest);
+    if (!test || test.date > todayISO) return { error: "ftpTest moet { date, kind: '20min' | 'ramp' | 'ftp', watts } zijn, met een datum tot en met vandaag en een FTP van 50 tot 600 watt" };
+    const prev = cur.ftpTest;
+    if (test.kind === 'ramp' && prev && prev.kind === '20min' && Math.abs(_daysBetweenISO(prev.date, test.date)) <= CANON.RIDE_FTP_MAX_AGE_DAYS) return { patch: rest };
+    const { ftp: value, ...stored } = test;
+    return { patch: { ...rest, ftp: value, ftpDate: test.date, ftpTest: stored } };
+  }
+  if (ftp === undefined || same(Number(ftp), Number(cur.ftp))) return { patch: rest };
+  return { patch: { ...rest, ftp, ftpDate: Number(ftp) > 0 ? todayISO : null, ftpTest: null } };
 }
+
+// canon:FIE-04 en canon:FIE-11. De FTP die op een datum geldt, met de reden.
+//   settings.ftp met settings.ftpDate: de ingevulde of geteste waarde.
+//   opts.beginner: tijdens het beginschema geldt nog geen FTP.
+//   opts.pauseBefore: laatste rit vóór een pauze van 28 dagen of langer; een
+//   waarde van toen telt voor 90 procent, tot er een nieuwe is.
+// Geldige waarden: gemeten ritten van 60 dagen en een test van hoogstens 84
+// dagen; de hoogste telt, want een rustige rit laat de FTP niet zien.
+// → { ftp, source: 'ride' | 'test' | null, date, fresh, reason, indoor }
+//   fresh false: wel te gebruiken voor rustige ritten, niet voor hard werk.
+function ftpStatus(activities, settings, dateISO, { beginner = false, pauseBefore = null } = {}) {
+  if (beginner) return { ftp: null, source: null, date: null, fresh: false, reason: 'beginner', indoor: null };
+  const old = d => pauseBefore != null && (!d || d <= pauseBefore);
+  const scale = (ftp, d) => (old(d) ? Math.round(ftp * CANON.RIDE_RESTART_FTP_FACTOR) : ftp);
+  const rides = _ftpRides(activities);
+  const sets = pauseBefore == null ? [rides] : [rides.filter(a => !old(a.start_date.slice(0, 10))), rides.filter(a => old(a.start_date.slice(0, 10)))];
+  const valid = sets.map(list => rollingFtp(list, settings, dateISO)).filter(Boolean)
+    .map(r => ({ ftp: scale(r.ftp, r.best.date), source: 'ride', date: r.best.date, indoor: r.best.indoor }));
+
+  const own = Number(settings?.ftp) > 0 ? Number(settings.ftp) : null;
+  const ownDate = settings?.ftpDate && settings.ftpDate <= dateISO ? settings.ftpDate : null;
+  const test = own ? { ftp: scale(own, ownDate), source: 'test', date: ownDate, indoor: null } : null;
+  if (test && ownDate && _daysBetweenISO(ownDate, dateISO) <= CANON.RIDE_FTP_MAX_AGE_DAYS) valid.push(test);
+
+  const best = valid.sort((a, b) => b.ftp - a.ftp)[0];
+  if (best) return { ...best, fresh: true, reason: null };
+  if (test) return { ...test, fresh: false, reason: ownDate ? 'verouderd' : 'datum onbekend' };
+  return { ftp: null, source: null, date: null, fresh: false, reason: 'onbekend', indoor: null };
+}
+
+// canon:FIE-13. Lagere FTP voor een rit binnen, of null als de gewone geldt:
+// alleen als de waarde van een rit buiten komt en de laatste sessie binnen
+// zwaarder voelde dan bedoeld.
+function indoorFtp(status, rideProfile) {
+  return status.ftp && status.source === 'ride' && !status.indoor && rideProfile.indoorHeavy
+    ? Math.round(status.ftp * (1 - CANON.RIDE_INDOOR_FTP_REDUCTION)) : null;
+}
+
+// FTP op een datum voor belasting en zones; null als er geen is. Er wordt
+// nooit met een aangenomen FTP gerekend (canon:FIE-03).
+function knownFtpForDate(activities, settings, date) {
+  return ftpStatus(activities, settings, date).ftp;
+}
+const ftpForDate = knownFtpForDate;
 
 // ────────────────────────────────────────────────────────────────────────────
 // ZONE-CLASSIFICATIE
@@ -264,7 +308,7 @@ function computeETLForActivity(activity, settings, ftpOverride = null) {
   const date = activity.start_date?.split('T')[0] || '';
   const inUnreliable = isUnreliablePower(date, settings);
   const durH = (activity.moving_time || 0) / 3600;
-  const ftp = ftpOverride ?? (settings?.ftp || DEFAULT_FTP);
+  const ftp = ftpOverride ?? (settings?.ftp || null);
   const hrMax = settings?.hrMax || DEFAULT_HR_MAX;
   const sufferFactor = settings?.sufferToTSSFactor || 1.0;
   const lthr = settings?.lthr || null;
@@ -276,8 +320,9 @@ function computeETLForActivity(activity, settings, ftpOverride = null) {
       if (activity.suffer_score > 0) return { etl: Math.round(activity.suffer_score * sufferFactor), tssSource: 'fallback' };
       return { etl: Math.round(durH * 50), tssSource: 'fallback' };
     }
-    // Prioriteit 2: gemeten of onbekend-bron vermogen
-    if ((activity.powerSource === 'measured' || activity.powerSource === 'unknown') && activity.average_watts && durH > 0) {
+    // Prioriteit 2: gemeten of onbekend-bron vermogen, alleen met een bekende
+    // FTP (canon:FIE-03); anders hartslag, Relative Effort of duur.
+    if (ftp > 0 && (activity.powerSource === 'measured' || activity.powerSource === 'unknown') && activity.average_watts && durH > 0) {
       const np = activity.weighted_average_watts || activity.average_watts;
       const IF = np / ftp;
       const tssSource = activity.powerSource === 'measured' ? 'power' : 'power_unverified';
@@ -386,7 +431,7 @@ function buildDailyETLSeries(activities, hevyWorkouts, settings) {
 
   const _ftpMemo = {};
   const ftpRides = _ftpRides(activities);
-  const ftpAsOf = (d) => (_ftpMemo[d] ??= ftpForDate(ftpRides, settings, d, 60));
+  const ftpAsOf = (d) => (_ftpMemo[d] ??= ftpForDate(ftpRides, settings, d));
 
   activities.forEach(a => {
     const d = a.start_date?.split('T')[0];
@@ -2719,6 +2764,9 @@ function computeMacrocycle(input) {
       distribution,
       time_budget: prof.timeBudget,
       level,
+      // Fietsniveau voor de opbouwregels van het fietsen (canon:FIE-05, canon:FIE-06),
+      // ook als het plan om een loopdoel draait.
+      cycling_level: deriveLevel({ ctl: ctlProj, historyDays }, 'cycling'),
       discipline,
       rationale: prof.rationale,
       ...(derived ? { event_profile: eventProfileForWeek(derived, phase, isDeload, prof.timeBudget) } : {}),
@@ -3310,7 +3358,8 @@ function computeCriticalPower(mmpEntries, ftp, opts = {}) {
   }
 
   const n = points.length;
-  const cpPrior = 0.94 * ftp;
+  // Zonder FTP is er geen prior: dan telt alleen een geldige fit.
+  const cpPrior = ftp > 0 ? 0.94 * ftp : null;
   const wPrimePrior = 21000;
 
   let cpFit = null, wPrimeFit = null, wPrimeSE = null, fitQuality = null;
@@ -3346,12 +3395,13 @@ function computeCriticalPower(mmpEntries, ftp, opts = {}) {
 
   const validFit = n >= 3 && cpFit !== null && minT > 0 &&
     (maxT / minT) >= 3 && cpFit > 0 && wPrimeFit > 0 &&
-    cpFit >= 0.70 * ftp && cpFit <= 1.10 * ftp;
+    (cpPrior == null || (cpFit >= 0.70 * ftp && cpFit <= 1.10 * ftp));
+  if (!validFit && cpPrior == null) return null;
 
   let cp, wPrime, wPrimeSEOut, source;
   if (validFit) {
-    const w = n / (n + 6);
-    cp = cpPrior + (cpFit - cpPrior) * w;
+    const w = cpPrior == null ? 1 : n / (n + 6);
+    cp = cpFit * w + (cpPrior ?? 0) * (1 - w);
     wPrime = wPrimePrior + (wPrimeFit - wPrimePrior) * w;
     wPrimeSEOut = wPrimeSE;
     source = w < 1 ? 'blended' : 'fitted';
@@ -3903,7 +3953,7 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
     metrics: enduranceMetrics, currentWeight, settings, nowMs,
     runningCtl: computeLoadMetrics(runningDailyETL).ctl,
     recentEnduranceHours: defaultWeeklyHours(activities, nowMs),
-    mainSport: mainEnduranceSport(activities, new Date(nowMs).toISOString().slice(0, 10), MAIN_SPORT_WEEKS),
+    mainSport: mainEnduranceSport(activities, new Date(nowMs).toISOString().slice(0, 10), MAIN_SPORT_WEEKS, settings?.mainSport),
   });
 
   const readiness = readinessScore(enduranceMetrics, strengthMetrics, recentNutrition, currentWeight, personalModel, settings, sleepMetrics);
@@ -5090,7 +5140,7 @@ function deriveFixedSessionRole(fixed, activities, settings, todayISO) {
     const { etl, tssSource } = running
       ? computeETLForActivity(a, settings)
       : computeETLForActivity({ ...a, _unreliablePower: isUnreliablePower(d, settings) }, settings,
-                              (ftpMemo[d] ??= ftpForDate(activities, settings, d, 60)));
+                              (ftpMemo[d] ??= ftpForDate(activities, settings, d)));
     if (tssSource === 'fallback' || !(etl > 0)) continue;
     const durH = a.moving_time / 3600;
     rides.push({ date: d, min: Math.round(a.moving_time / 60), tss: etl, IF: Math.sqrt(etl / durH / 100) });
@@ -6049,7 +6099,7 @@ module.exports = {
   computeStrengthMetrics,
   computeStrengthTrends,
   computeCalibrationFactor,
-  rollingFtp, ftpForDate,
+  rollingFtp, ftpForDate, ftpStatus, parseFtpTest, resolveFtpSettings, indoorFtp,
   activityZoneClassification, zoneToCategory,
   weeklyZoneBreakdown, classifyTrainingModel,
   performanceTrends,
@@ -6109,5 +6159,6 @@ module.exports = {
   runMinutesInWeek,
   // Loopweek volgens de hardloopcanon (runPlan.js).
   ...runPlan,
+  ...ridePlan,
   TAPER_LOAD_FACTOR, RACE_WEEK_LOAD_FACTOR,
 };
