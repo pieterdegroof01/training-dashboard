@@ -55,7 +55,7 @@
 
   // ── De vragen ──────────────────────────────────────────────────────────────
   const legeTraining = () => ({ id: null, naam: '', tekst: '' });
-  const leeg = () => ({ bron: null, hevy: [], zelf: [legeTraining()], zelfOpen: false, alle: false, spier: {}, vraag: [], mat: null, erv: null, lag: false, uit: null, swaps: {} });
+  const leeg = () => ({ bron: null, hevy: [], zelf: [legeTraining()], zelfOpen: false, alle: false, spier: {}, vraag: [], mat: null, erv: null, uit: null, open: null, swaps: {} });
 
   // Vult in wat al bewaard is. ctx: context van GET /api/strength-choice of /api/plan/start.
   function vooraf(k, ctx) {
@@ -75,14 +75,14 @@
   const vraagtPauze = (k, ctx) => !ctx.known && (k.bron === 'eigen' || ['mid', 'long'].includes(k.erv));
 
   function klaar(k, ctx) {
-    if (!k.bron || (vraagtPauze(k, ctx) && k.lag && !k.uit)) return false;
+    if (!k.bron) return false;
     if (k.bron === 'peakform') return !!k.mat && (ctx.known || !!k.erv);
     return (k.hevy.length > 0 || (zelfZichtbaar(k, ctx) && k.zelf.some(ingevuld))) && k.vraag.every(t => k.spier[t]);
   }
 
   // → { answer } voor de server, of { error }.
   function antwoord(k, ctx) {
-    const pause = vraagtPauze(k, ctx) && k.lag ? k.uit : null;
+    const pause = vraagtPauze(k, ctx) ? k.uit : null;
     if (k.bron === 'peakform') return { answer: { source: 'peakform', equipment: k.mat, ...(ctx.known ? {} : { experience: k.erv }), pause, swaps: k.swaps } };
     const trainings = k.hevy.map(id => ({ hevyRoutineId: id }));
     for (const [i, t] of (zelfZichtbaar(k, ctx) ? k.zelf : []).entries()) {
@@ -98,6 +98,13 @@
   const opties = (veld, nu, lijst, een) => '<div class="pm-opts' + (een ? ' pm-een' : '') + '">' + lijst.map(([w, t, s]) => optie(veld, w, t, s, nu === w)).join('') + '</div>';
   const kopje = t => '<h3 class="pm-tussen">' + t + '</h3>';
   const enLijst = l => (l.length > 1 ? l.slice(0, -1).join(', ') + ' en ' : '') + l[l.length - 1];
+  // Eén vraag. Beantwoord klapt hij dicht tot een regel die je weer opent met een tik;
+  // de regel houdt het id van het gekozen antwoord, zodat de focus daar blijft.
+  const vraag = (k, veld, titel, lijst, kop = true) => {
+    const nu = lijst.find(([w]) => w === (veld === 'uit' ? k.uit || '' : k[veld]));
+    if (!nu || k.open === veld) return (kop ? kopje(titel) : '') + opties(veld, nu?.[0], lijst, true);
+    return '<button type="button" class="kr-rij" id="kr-' + veld + '-' + esc(nu[0]) + '" data-kr="open" data-waarde="' + veld + '" aria-expanded="false"><span>' + esc(titel) + '</span><b>' + esc(nu[1]) + '</b><i>Wijzig</i></button>';
+  };
   const letter = i => String.fromCharCode(65 + i);
 
   function eigenHtml(k, ctx) {
@@ -130,19 +137,20 @@
 
   function pauzeHtml(k, ctx) {
     const L = ctx.limits, w = L.pauseWeeks;
-    return '<div class="pm-opts pm-een pm-los"><button type="button" class="pm-opt" id="kr-lag" data-kr="lag" aria-pressed="' + k.lag + '"><b>' + w.short + ' weken of langer niet getraind?</b><span>Tik aan, dan begin je lichter.</span></button></div>' +
-      (k.lag ? kopje('Hoe lang lag je eruit?') + opties('uit', k.uit, [['short', w.short + ' tot ' + w.long + ' weken'], ['long', 'Langer dan ' + w.long + ' weken'], ['reset', 'Langer dan ' + L.resetMonths + ' maanden', 'Je begint opnieuw, licht']], true) : '');
+    return vraag(k, 'uit', w.short + ' weken of langer gestopt?', [['', 'Nee'], ['short', w.short + ' tot ' + w.long + ' weken', 'Je begint lichter'],
+      ['long', 'Langer dan ' + w.long + ' weken', 'Je begint lichter'], ['reset', 'Langer dan ' + L.resetMonths + ' maanden', 'Je begint opnieuw, licht']]);
   }
 
   // Hoe het schema bij de rest past. naast: 'fietsen', 'lopen' of null; hoofd: kracht is het hoofddoel.
   function html(k, ctx, { naast = null, hoofd = false } = {}) {
-    const m = ctx.limits.levelMonths;
-    return '<div class="kr" data-kr-vorm>' + opties('bron', k.bron, [['eigen', 'Mijn eigen schema', 'PeakForm kiest de dagen, je schema blijft zoals het is'],
-      ['peakform', 'Een schema van PeakForm', naast && !hoofd ? 'Hele lichaam, passend naast je ' + naast : 'Passend bij je doel en je ervaring']], true) +
+    const m = ctx.limits.levelMonths, pf = k.bron === 'peakform';
+    return '<div class="kr" data-kr-vorm>' + vraag(k, 'bron', 'Schema', [['eigen', 'Mijn eigen schema', 'PeakForm kiest de dagen, je schema blijft zoals het is'],
+      ['peakform', 'Een schema van PeakForm', naast && !hoofd ? 'Hele lichaam, passend naast je ' + naast : 'Passend bij je doel en je ervaring']], false) +
       (k.bron === 'eigen' ? eigenHtml(k, ctx) : '') +
-      (k.bron === 'peakform' ? kopje('Waar train je?') + opties('mat', k.mat, MATERIAAL, true) +
-        (ctx.known ? '<p class="pl-note">Je ervaring halen we uit je trainingen in Hevy.</p>' : kopje('Deed je al aan krachttraining?') + opties('erv', k.erv, [['new', 'Nee, of korter dan ' + maanden(m.intermediate), 'Je begint licht'],
-          ['mid', maanden(m.intermediate).replace(/^./, c => c.toUpperCase()) + ' tot ' + maanden(m.advanced)], ['long', 'Langer dan ' + maanden(m.advanced)]], true)) : '') +
+      (pf ? vraag(k, 'mat', 'Waar train je?', MATERIAAL) : '') +
+      (pf && ctx.known ? '<p class="pl-note">Je ervaring halen we uit je trainingen in Hevy.</p>' : '') +
+      (pf && k.mat && !ctx.known ? vraag(k, 'erv', 'Deed je al aan krachttraining?', [['new', 'Nee, of korter dan ' + maanden(m.intermediate), 'Je begint licht'],
+        ['mid', maanden(m.intermediate).replace(/^./, c => c.toUpperCase()) + ' tot ' + maanden(m.advanced)], ['long', 'Langer dan ' + maanden(m.advanced)]]) : '') +
       (k.bron && vraagtPauze(k, ctx) ? pauzeHtml(k, ctx) : '') + '</div>';
   }
 
@@ -150,11 +158,11 @@
   function klik(k, b) {
     const v = b.dataset.kr, w = b.dataset.waarde;
     if (v === 'hevy') { const i = k.hevy.indexOf(w); if (i >= 0) k.hevy.splice(i, 1); else if (k.hevy.length < MAX_TRAININGS) k.hevy.push(w); }
-    else if (v === 'lag') { k.lag = !k.lag; if (!k.lag) k.uit = null; }
+    else if (v === 'open') k.open = w;
     else if (v === 'alle') k.alle = true;
     else if (v === 'zelfOpen') k.zelfOpen = true;
     else if (v === 'meer') k.zelf.push(legeTraining());
-    else if (['bron', 'mat', 'erv', 'uit'].includes(v)) { if (v === 'mat' && k.mat !== w) k.swaps = {}; k[v] = w; }
+    else if (['bron', 'mat', 'erv', 'uit'].includes(v)) { if (v === 'mat' && k.mat !== w) k.swaps = {}; k[v] = w || null; k.open = null; }
     else return false;
     return true;
   }
@@ -204,7 +212,7 @@
       if (d?.lightLoad) n.push('Zijn je dumbbells daar te licht voor? Doe ' + d.lightLoad.reps + ' tot ' + d.lightLoad.repsMax + ' herhalingen, tot je er nog ' + (10 - d.lightLoad.rpe) + ' over hebt.');
     } else if (st?.kind === 'restart') n.push('Begin met de helft van je sets, op ongeveer ' + Math.round(st.loadFraction * 100) + '% van je oude gewicht.');
     else if (st?.kind === 'novice') n.push('Je was er lang uit. Doe nu ' + st.sets + ' sets van ' + st.reps + ' per oefening, met steeds nog ' + st.left + ' herhalingen over.');
-    if (s.strengthLighter) n.push(pf ? 'Lichtere week: minder sets op hetzelfde gewicht.' : 'Lichtere week: doe de helft van je sets op hetzelfde gewicht.');
+    if (s.strengthLighter) n.push(pf ? 'Lichtere week: minder sets, ' + (d?.equipment === 'lichaamsgewicht' ? 'dezelfde oefeningen.' : 'hetzelfde gewicht.') : 'Lichtere week: doe de helft van je sets op hetzelfde gewicht.');
     return h + (n.length ? '<p class="pl-note">' + n.join(' ') + '</p>' : '');
   }
 

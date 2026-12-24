@@ -167,7 +167,7 @@ function routineFor(training, { templatesById, workouts = [], equipment, stage, 
     });
   }
   const notes = ['Schema van PeakForm.',
-    training.lighter && 'Lichtere week: minder sets op hetzelfde gewicht. Zet de routine volgende week opnieuw klaar vanuit PeakForm.',
+    training.lighter && `Lichtere week: minder sets${equipment === 'lichaamsgewicht' ? '' : ' op hetzelfde gewicht'}. Zet de routine volgende week opnieuw klaar vanuit PeakForm.`,
     training.rotates && !training.lighter && 'Eén oefening kan per week wisselen. Zet de routine opnieuw klaar als je nieuwe week er staat.',
     lightLoad && `Zijn je dumbbells te licht? Doe dan ${lightLoad.reps} tot ${lightLoad.repsMax} herhalingen, tot je nog ${repsLeft(lightLoad.rpe)} over hebt.`,
     missing.length && `Niet in Hevy, doe zelf: ${missing.map(m => m.name).join(', ')}.`].filter(Boolean).join(' ');

@@ -152,17 +152,18 @@ function strengthCourse({ own, state, restart, novice, goal, equipment, withEndu
         { label: weeks(a + 1, b), text: `Nog ${repsLeft(CANON.STRENGTH_NOVICE_BUILD_RPE)} herhalingen over` });
       from = b + 1;
     } else if (restart) {
-      steps.push({ label: weeks(1, restart.weeks), text: `Halve sets, ${Math.round(restart.loadFraction * 100)}% van je gewicht` });
+      steps.push({ label: weeks(1, restart.weeks), text: equipment === 'lichaamsgewicht' ? 'Halve sets, met een lichtere variant' : `Halve sets, ${Math.round(restart.loadFraction * 100)}% van je gewicht` });
       from = restart.weeks + 1;
     }
     if (steps.length) steps.push({ label: `Vanaf week ${from}`, text: usual });
   }
+  const bodyweight = equipment === 'lichaamsgewicht', sameLoad = bodyweight ? 'van dezelfde oefeningen' : 'op hetzelfde gewicht';
   const n = CANON.PROGRESSION_CONFIRM_SESSIONS[state.level];
   const progress = [
-    !own && `Eerst komt er een herhaling bij. Haal je er ${main.repsMax}${n > 1 ? `, ${n} trainingen op rij` : ''}, dan ${equipment === 'lichaamsgewicht' ? 'kies je een zwaardere variant' : 'gaat het gewicht een klein stapje omhoog'} en begin je weer bij ${main.reps}.`,
+    !own && `Eerst komt er een herhaling bij. Haal je er ${main.repsMax}${n > 1 ? `, ${n} trainingen op rij` : ''}, dan ${bodyweight ? 'kies je een zwaardere variant' : 'gaat het gewicht een klein stapje omhoog'} en begin je weer bij ${main.reps}.`,
     goalFirst && state.level === 'novice' ? `De eerste ${CANON.STRENGTH_NOVICE_NO_DELOAD_WEEKS} weken heb je nog geen lichtere week nodig.`
-      : goalFirst && !withEndurance ? `Na ${CANON.STRENGTH_LOAD_WEEKS} zware weken volgt een lichtere, met de helft van de sets op hetzelfde gewicht.`
-      : 'In een rustweek doe je de helft van de sets op hetzelfde gewicht.',
+      : goalFirst && !withEndurance ? `Na ${CANON.STRENGTH_LOAD_WEEKS} zware weken volgt een lichtere, met de helft van de sets ${sameLoad}.`
+      : `In een rustweek doe je de helft van de sets ${sameLoad}.`,
   ].filter(Boolean);
   return { steps, progress };
 }
@@ -205,6 +206,8 @@ function strengthDetails({ days, settings, weekPlan, hevyWorkouts, today, asOf, 
   if (Object.values(days).some(l => l.some(isEndurance) && l.some(s => s.type === 'strength'))) notices.push(canonNotice('INT-01'));
   if (Object.values(days).flat().some(s => s.type === 'running') && !isStrengthGoal(goal)) notices.push(canonNotice('INT-14'));
   if (withEndurance && (hevyWorkouts || []).length) notices.push(canonNotice('KRA-22'));
+  // Zonder materiaal valt er geen gewicht te kiezen; de rest van de melding blijft canon:KRA-18.
+  if (peakform.length && choice.equipment === 'lichaamsgewicht') notices = notices.map(x => (x.rule === 'KRA-18' ? { ...x, text: x.text.replace(/^Kies een gewicht[^.]*\.\s*/, '') } : x));
   const MAIN = ['KRA-18', 'KRA-19', 'KRA-23', 'KRA-27', 'KRA-28'];
 
   return {

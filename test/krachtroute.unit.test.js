@@ -130,6 +130,16 @@ describe('uitleg en een andere oefening', () => {
     const s = settings({ equipment: 'lichaamsgewicht' });
     assert.ok(details(s, week(s)).notices.some(n => n.rule === 'KRA-23' && n.main));
   });
+  test('zonder materiaal vraagt geen enkele uitleg om een gewicht te kiezen', () => {
+    for (const extra of [{ experience: 'new' }, { pause: 'short' }, { pause: 'long' }]) {
+      const s = settings({ equipment: 'lichaamsgewicht', ...extra }), d = details(s, week(s, { level: s.strengthChoice.level }));
+      const tekst = JSON.stringify([d.notices.filter(n => n.rule !== 'KRA-23'), d.course]);
+      assert.doesNotMatch(tekst, /Kies een gewicht|hetzelfde gewicht|van je gewicht/);
+      if (extra.experience) assert.match(d.notices.find(n => n.rule === 'KRA-18').text, /^De eerste weken voelen bewust licht/);
+    }
+    const s = settings({ experience: 'new' });
+    assert.equal(details(s, week(s, { level: 'novice' })).notices.find(n => n.rule === 'KRA-18').text, CANON.CANON_REGELS['KRA-18'].atleetmelding.tekst);
+  });
   test('wisselen geldt voor open trainingen, houdt de sets en is terug te draaien', () => {
     const s = settings(), days = week(s), van = Object.values(days)[0][0].exercises[0].exerciseId;
     const gedaan = { ...days, [plus(MA, 0)]: [{ ...Object.values(days)[0][0] }] };
@@ -168,6 +178,19 @@ describe('Hevy vanuit de geplande week', () => {
   });
   test('zonder geplande PeakForm-training is er niets te sturen', () => {
     assert.equal(HEVY.planFromWeek({ settings: s, weekPlan: { [NU]: [{ type: 'strength', strengthSource: 'eigen' }] }, workouts: [], today: NU }), null);
+  });
+});
+
+describe('vragen op het scherm', () => {
+  const ctx = { known: false, hevy: false, limits: { levelMonths: { intermediate: 6, advanced: 24 }, pauseWeeks: { short: 3, long: 8 }, resetMonths: 8 } };
+  const tik = (k, kr, waarde) => K.klik(k, { dataset: { kr, waarde } }), open = k => (K.html(k, ctx).match(/class="pm-opts/g) || []).length;
+  test('steeds hoogstens één open vraag; een beantwoorde vraag klapt weer open met een tik', () => {
+    const k = K.leeg();
+    for (const [v, w] of [['bron', 'peakform'], ['mat', 'dumbbells'], ['erv', 'mid']]) { assert.equal(open(k), 1); assert.equal(K.klaar(k, ctx), false); tik(k, v, w); }
+    assert.equal(open(k), 0); assert.equal(K.klaar(k, ctx), true); assert.equal(K.antwoord(k, ctx).answer.pause, null);
+    tik(k, 'open', 'uit'); assert.equal(open(k), 1);
+    tik(k, 'uit', 'long'); assert.equal(open(k), 0); assert.equal(K.antwoord(k, ctx).answer.pause, 'long');
+    tik(k, 'open', 'uit'); tik(k, 'uit', ''); assert.equal(K.antwoord(k, ctx).answer.pause, null);
   });
 });
 
