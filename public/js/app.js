@@ -1844,6 +1844,7 @@ function renderWeekGrid() {
   const dates = getWeekDates(S.currentWeekOffset);
   const t = today();
   const wp = S.data.weekPlan || {};
+  document.getElementById('pmWeekCta')?.classList.toggle('hidden', !!S.data.settings?.weekPattern || Object.values(wp).some(l => (l || []).some(s => s.source === 'planner')));
   const row = _wkRow(dates[0]);
   const off = S.currentWeekOffset;
 
@@ -4800,12 +4801,12 @@ const TAB_INSIGHTS = {
 const TAB_SLUGS = {
   overview: '', week: 'week', activiteiten: 'activiteiten', nutrition: 'voeding',
   analyse: 'coach', planning: 'doelen', voortgang: 'voortgang', instellingen: 'instellingen',
-  geheugen: 'coach/geheugen', welkom: 'start'
+  geheugen: 'coach/geheugen', welkom: 'start', planmaken: 'plan'
 };
 const TAB_TITLES = {
   overview: 'Vandaag', week: 'Week', activiteiten: 'Activiteiten', nutrition: 'Voeding',
   analyse: 'Coach', planning: 'Doelen', voortgang: 'Voortgang', instellingen: 'Instellingen',
-  geheugen: 'Coachgeheugen', welkom: 'Welkom'
+  geheugen: 'Coachgeheugen', welkom: 'Welkom', planmaken: 'Maak je plan'
 };
 const SLUG_TABS = { ...Object.fromEntries(Object.entries(TAB_SLUGS).map(([k, v]) => [v, k])), trends: 'voortgang' }; // oude /trends-links blijven werken
 function tabPath(name) { return '/' + (TAB_SLUGS[name] || ''); }
@@ -4834,7 +4835,8 @@ function showTab(name, btn) {
   if (name === 'analyse') renderCoachTab();
   if (name === 'nutrition') renderNutritionTab();
   if (name === 'geheugen') renderMemoryPage(true);
-  document.body.classList.toggle('pf-welkom-on', name === 'welkom');
+  document.body.classList.toggle('pf-welkom-on', name === 'welkom' || name === 'planmaken');
+  if (name === 'planmaken' && window.PFPlanMaken) PFPlanMaken.open(); // plan-maken.js laadt na app.js en opent zelf bij de eerste keer
   if (name === 'welkom' && typeof openWelkom === 'function') openWelkom(); // welkom.js laadt na app.js en opent zelf bij de eerste keer
   if (name !== 'analyse') {
     _coachReturnContext = null;
