@@ -267,10 +267,15 @@
     {
       "id": "KRA-07",
       "status": "actief",
-      "regel": "Voor meer spiermassa krijgt elke spiergroep minstens 10 werksets per week; meer kan, met afnemend rendement.",
+      "regel": "Voor meer spiermassa krijgt elke spiergroep vanaf niveau gemiddeld minstens 10 werksets per week; meer kan, met afnemend rendement.",
       "toepassing": {
         "discipline": [
           "kracht"
+        ],
+        "niveau": [
+          "intermediate",
+          "advanced",
+          "elite"
         ],
         "doeltype": [
           "hypertrophy"
@@ -308,7 +313,7 @@
       "tests": [
         "test/canonkra.unit.test.js"
       ],
-      "toelichting": "De ACSM (Currier et al., 2026) noemt 10 of meer sets per spiergroep per week. Schoenfeld et al. (2017), 15 studies: elke set erbij gaf ongeveer 0,37 procent meer groei; de indeling in minder dan 5, 5 tot 9 en 10 of meer liet alleen een trend zien (p = 0,074). Tien is dus een richtwaarde op een glijdende schaal en geen drempel. De engine gebruikt de 10 nu voor elk doel; KRA-05 en KRA-06 vervangen dat.",
+      "toelichting": "De ACSM (Currier et al., 2026) noemt 10 of meer sets per spiergroep per week. Schoenfeld et al. (2017), 15 studies: elke set erbij gaf ongeveer 0,37 procent meer groei; de indeling in minder dan 5, 5 tot 9 en 10 of meer liet alleen een trend zien (p = 0,074). Tien is dus een richtwaarde op een glijdende schaal en geen drempel. De engine gebruikt de 10 nu voor elk doel; KRA-05, KRA-06 en KRA-26 vervangen dat. Een beginner groeit er via KRA-26 naartoe; past 10 niet in de gekozen tijd, dan geldt KRA-27.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -864,7 +869,7 @@
           "reden": "PER-24 beschrijft de huidige vaste tabel met 3 krachttrainingen voor elk niveau."
         }
       ],
-      "toelichting": "De ACSM adviseerde in 2009 2 tot 3 dagen voor beginners, 3 tot 4 voor gemiddelden en 4 tot 5 voor gevorderden; de versie van 2026 zegt alleen minstens 2. Bij gelijk volume maakt frequentie voor kracht niets aantoonbaars uit (Ralston et al., 2018: 0,03 met -0,20 tot 0,27). Het aantal is dus vooral een manier om de sets te verdelen, en de keuze van de gebruiker gaat voor. De planner geeft bij een krachtdoel nu altijd 3 kracht, 2 fiets en 1 loop (PER-24).",
+      "toelichting": "De ACSM adviseerde in 2009 2 tot 3 dagen voor beginners, 3 tot 4 voor gemiddelden en 4 tot 5 voor gevorderden; de versie van 2026 zegt alleen minstens 2. Bij gelijk volume maakt frequentie voor kracht niets aantoonbaars uit (Ralston et al., 2018: 0,03 met -0,20 tot 0,27). Het aantal is dus vooral een manier om de sets te verdelen, en de keuze van de gebruiker gaat voor. De planner geeft bij een krachtdoel nu altijd 3 kracht, 2 fiets en 1 loop (PER-24). Bij spiermassa past het aantal bij het setdoel: een beginner haalt met 2 keer 60 minuten de 6 sets van KRA-26, een gemiddelde sporter met 3 keer 60 de 10 van KRA-07.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -1326,7 +1331,7 @@
       "tests": [
         "test/canonkra.unit.test.js"
       ],
-      "toelichting": "Iversen et al. (2021): minstens een beenoefening, een duw- en een trekoefening, alle meergewrichts, met 2 minuten rust of meer voor getrainden. De ACSM (2026) zet de belangrijkste oefening vooraan. De aantallen volgen uit ongeveer 3 minuten per set met rust. Een tijdvak tussen twee waarden krijgt de kleinere training. Naast een duurdoel begrenst INT-12 de beensets, ook bij 60 minuten. De planner maakt nu elke training 60 minuten.",
+      "toelichting": "Iversen et al. (2021): minstens een beenoefening, een duw- en een trekoefening, alle meergewrichts, met 2 minuten rust of meer voor getrainden. De ACSM (2026) zet de belangrijkste oefening vooraan. De aantallen volgen uit ongeveer 3 minuten per set met rust. De zesde oefening bij 60 minuten wisselt per training tussen de vier hoofdbewegingen, zodat elke spiergroep in de week ongeveer evenveel sets krijgt. Een tijdvak tussen twee waarden krijgt de kleinere training. Naast een duurdoel begrenst INT-12 de beensets, ook bij 60 minuten. De planner maakt nu elke training 60 minuten.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -1358,6 +1363,115 @@
         "schumann2022"
       ],
       "toelichting": "De WHO (Bull et al., 2020) adviseert volwassenen 150 tot 300 minuten matige of 75 tot 150 minuten intensieve beweging per week, naast 2 dagen spierversterking. Voor de krachtwinst hoeft iemand duur niet te vermijden (INT-01).",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-26",
+      "status": "actief",
+      "regel": "Een beginner die meer spiermassa wil, krijgt na de beginnersstart minstens 4 werksets per spiergroep per week en vanaf week 13 als doel 6. De stap naar 10 volgt op niveau gemiddeld.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "niveau": [
+          "novice"
+        ],
+        "doeltype": [
+          "hypertrophy"
+        ]
+      },
+      "parameters": {
+        "muscleSetsWeek": {
+          "waarde": 6,
+          "eenheid": "werksets per spiergroep per week",
+          "band": [
+            4,
+            10
+          ],
+          "constante": "MUSCLE_SETS_WEEK_NOVICE"
+        },
+        "muscleSetsWeekNoviceFirst": {
+          "waarde": 4,
+          "eenheid": "werksets per spiergroep per week, na de beginnersstart tot noviceGrowthWeek",
+          "band": [
+            3,
+            6
+          ],
+          "constante": "MUSCLE_SETS_WEEK_NOVICE_FIRST"
+        },
+        "noviceGrowthWeek": {
+          "waarde": 13,
+          "eenheid": "week waarin het hogere setdoel begint",
+          "band": [
+            5,
+            17
+          ],
+          "constante": "MUSCLE_SETS_NOVICE_GROWTH_WEEK"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Als beginner groei je al met weinig sets. We beginnen daarom met minder en bouwen op naar ongeveer 10 per spiergroep per week."
+      },
+      "bronnen": [
+        "pelland2026",
+        "schoenfeld2017",
+        "ronnestad2007",
+        "radaelli2015",
+        "behm2024"
+      ],
+      "engine_volgt": "CAN08a",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "Vier sets per week is in de meta-regressie van Pelland et al. de kleinste hoeveelheid met meetbare spiergroei, en van 5 tot 10 levert elke extra set het meest op. In Schoenfeld et al. (2017), met vooral ongetrainde deelnemers, was de groei 5,4 procent onder 5 sets, 6,6 bij 5 tot 9 en 9,8 vanaf 10; dat verschil was niet significant. Meer sets werkt dus ook bij beginners beter. Bij ongetrainde mannen groeide het bovenbeen 7 procent met 1 set en 11 procent met 3 sets per oefening, 3 keer per week (Rønnestad et al., 2007), en in een studie van 6 maanden werden de armen niet meetbaar dikker met 1 set per oefening en wel met 5 (Radaelli et al., 2015). Een lagere start is daarom een keuze voor wennen, minder spierpijn en haalbaarheid, geen bewijs dat een beginner minder nodig heeft. De eerste 12 weken volstaat weinig volume (Behm et al., 2024). Met de training uit KRA-24 geeft 2 keer 45 minuten gemiddeld 4 sets, 2 keer 60 ongeveer 7 en 3 keer 45 er 6. Wil een beginner sneller meer, dan mag hij direct 3 keer trainen (KRA-17).",
+      "herbeoordeling": "Een studie bij beginners die een opbouw van 4 naar 10 sets vergelijkt met meteen 10.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-27",
+      "status": "actief",
+      "regel": "Past het setdoel niet in de gekozen dagen en minuten, dan volgt het plan de tijd van de gebruiker en houdt het minstens 4 werksets per spiergroep per week aan. De app zegt wat een extra training of langere trainingen opleveren en voegt die niet zelf toe.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "strength",
+          "hypertrophy"
+        ]
+      },
+      "parameters": {
+        "muscleSetsWeekFloor": {
+          "waarde": 4,
+          "eenheid": "werksets per spiergroep per week",
+          "band": [
+            3,
+            6
+          ],
+          "constante": "MUSCLE_SETS_WEEK_FLOOR"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "In deze tijd passen minder sets dan ideaal is voor je doel. Je gaat wel vooruit. Met een extra training of langere trainingen gaat het sneller."
+      },
+      "bronnen": [
+        "pelland2026",
+        "iversen2021",
+        "currier2026"
+      ],
+      "engine_volgt": "KR4",
+      "tests": [
+        "test/canonkra.unit.test.js"
+      ],
+      "toelichting": "Vier sets is genoeg voor meetbare spiergroei en ruim genoeg voor krachtwinst (Pelland et al.), en is ook het minimum voor een tijdzuinig schema bij Iversen et al. (2021). Twee trainingen van 30 minuten met de inhoud van KRA-24 halen het al. De regel geldt voor elk niveau: ook een gemiddelde sporter met 3 keer 45 minuten komt op 6 en niet op 10. De melding komt niet in de eerste 12 weken van een beginner, want dan is 4 het doel (KRA-26). In een lichtere week (KRA-21) en bij vasthouden (KRA-16) geldt de ondergrens niet.",
       "laatste_beoordeling": "2026-12-24"
     }
   ]

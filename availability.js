@@ -43,7 +43,8 @@ function toISODate(v) {
 
 // ── Vast weekpatroon (PM1) ──────────────────────────────────────────────────
 // settings.weekPattern = { from: 'YYYY-MM-DD' (maandag), slots: [{ day, minutes,
-// modalities, time_of_day }] }. Het patroon wordt nergens naar losse dagen
+// modalities, time_of_day, biweekly_from? }] }. biweekly_from (maandag) = om de
+// week, in die week en elke tweede week ervoor en erna. Het patroon wordt nergens naar losse dagen
 // gekopieerd: mergeAvailabilityView vult er bij het lezen elke dag mee die de
 // atleet niet zelf invulde. Een zelf leeggemaakte dag heeft geen rijen en krijgt
 // daarom de markering { leeg: true } in week_availability.
@@ -72,7 +73,10 @@ function parseWeekPattern(slots, from) {
     // availability_slots kent per dag één tijdvak per starttijd.
     if (time !== null && seen.has(s.day + time)) return { error: 'Twee tijdvakken op dezelfde dag en tijd' };
     seen.add(s.day + time);
-    out.push({ day: s.day, minutes: s.minutes, modalities: PATTERN_MODALITIES.filter(m => s.modalities.includes(m)), time_of_day: time });
+    const biweekly = s.biweekly_from || null;
+    if (biweekly !== null && !isMonday(biweekly)) return { error: 'Om de week heeft een maandag als beginweek nodig' };
+    out.push({ day: s.day, minutes: s.minutes, modalities: PATTERN_MODALITIES.filter(m => s.modalities.includes(m)), time_of_day: time,
+               ...(biweekly ? { biweekly_from: biweekly } : {}) });
   }
   out.sort((a, b) => PATTERN_DAYS.indexOf(a.day) - PATTERN_DAYS.indexOf(b.day) || (a.time_of_day || '').localeCompare(b.time_of_day || ''));
   return { pattern: out.length ? { from, slots: out } : null };
@@ -82,11 +86,25 @@ function hasWeekPattern(pattern) {
   return !!(pattern && Array.isArray(pattern.slots) && pattern.slots.length);
 }
 
+const WEEK_MS = 7 * 86400000;
+
+function isMonday(date) {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const d = new Date(date + 'T00:00:00Z');
+  return !isNaN(d) && d.toISOString().slice(0, 10) === date && d.getUTCDay() === 1;
+}
+
+// Geldt een tijdvak in de week van deze datum? Zonder biweekly_from altijd.
+function inPatternWeek(slot, date) {
+  if (!slot.biweekly_from) return true;
+  return Math.floor((Date.parse(date + 'T00:00:00Z') - Date.parse(slot.biweekly_from + 'T00:00:00Z')) / WEEK_MS) % 2 === 0;
+}
+
 // Tijdvakken van het patroon op één datum; vóór pattern.from geldt het niet.
 function patternSlotsForDate(pattern, date) {
   if (!hasWeekPattern(pattern) || (pattern.from && date < pattern.from)) return [];
   const day = PATTERN_DAYS[(new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7];
-  return pattern.slots.filter(s => s.day === day).map(s => ({
+  return pattern.slots.filter(s => s.day === day && inPatternWeek(s, date)).map(s => ({
     slot_date: date, minutes: s.minutes, modalities: [...s.modalities], time_of_day: s.time_of_day ?? null, source: 'pattern',
   }));
 }
@@ -135,4 +153,43 @@ function mergeAvailabilityView(dbSlots, weekAvailability, from, to, pattern = nu
   return all;
 }
 
-module.exports = { legacyToSlots, slotsToLegacyDay, toISODate, mergeAvailabilityView, parseWeekPattern, hasWeekPattern, patternSlotsForDate, dayFollowsPattern, mirrorDay };
+// ── Urenbudget ──────────────────────────────────────────────────────────────
+// Uren duurtraining in een week: tijdvakken voor fietsen of lopen (een tijdvak
+// zonder sport telt mee, een krachttijdvak niet, C5n) plus de vaste ritten en
+// loopjes (users.patterns). Een vaste sessie op een dag met een tijdvak voor
+// alleen diezelfde sport neemt dat tijdvak in en telt alleen voor wat hij langer is.
+// slots en fixed: [{ key, minutes, modalities }] met key = dag of datum.
+function enduranceHours(slots, fixed) {
+  const isEndurance = mods => !Array.isArray(mods) || !mods.length || mods.includes('cycling') || mods.includes('running');
+  const open = slots.filter(s => isEndurance(s.modalities)).map(s => ({ ...s }));
+  let minutes = open.reduce((t, s) => t + s.minutes, 0);
+  for (const f of fixed) {
+    if (!isEndurance(f.modalities)) continue;
+    const i = open.findIndex(s => s.key === f.key && (s.modalities || []).length === 1 && s.modalities[0] === f.modalities[0]);
+    minutes += Math.max(0, f.minutes - (i === -1 ? 0 : open[i].minutes));
+    if (i !== -1) open.splice(i, 1);
+  }
+  return minutes / 60;
+}
+
+// Weekuren voor het weekdoel (canon:PER-11). Met een vast weekpatroon zijn dat de
+// uren van het patroon: een eigenschap van de atleet, geen uitkomst van één
+// drukke of lege week. Om de week telt als gemiddelde van beide weken. Zonder
+// patroon tellen de tijdvakken van de week van monday.
+function weeklyEnduranceHours({ pattern, fixedSessions, view, monday }) {
+  const fixed = fixedSessions || [];
+  const asFixed = (f, key) => ({ key, minutes: Number(f.duration) || 0, modalities: [f.modality] });
+  const dateOf = day => new Date(Date.parse(monday + 'T00:00:00Z') + PATTERN_DAYS.indexOf(day) * 86400000).toISOString().slice(0, 10);
+  if (hasWeekPattern(pattern)) {
+    const week = shift => pattern.slots
+      .filter(s => inPatternWeek(s, new Date(Date.parse(monday + 'T00:00:00Z') + shift * WEEK_MS).toISOString().slice(0, 10)))
+      .map(s => ({ key: s.day, minutes: s.minutes, modalities: s.modalities }));
+    const list = fixed.map(f => asFixed(f, f.day));
+    return (enduranceHours(week(0), list) + enduranceHours(week(1), list)) / 2;
+  }
+  return enduranceHours(
+    (view || []).map(s => ({ key: s.slot_date, minutes: s.minutes, modalities: s.modalities })),
+    fixed.filter(f => !(f.skipDates || []).includes(dateOf(f.day))).map(f => asFixed(f, dateOf(f.day))));
+}
+
+module.exports = { weeklyEnduranceHours, isMonday, PATTERN_DAYS, PATTERN_MODALITIES, PATTERN_MIN_MINUTES, PATTERN_MAX_MINUTES, legacyToSlots, slotsToLegacyDay, toISODate, mergeAvailabilityView, parseWeekPattern, hasWeekPattern, patternSlotsForDate, dayFollowsPattern, mirrorDay };

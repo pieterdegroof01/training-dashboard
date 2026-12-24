@@ -244,6 +244,10 @@ const CONSTANTEN = {
   "MAX_HIT_SESSIONS_PER_WEEK": 3,
   "MIN_HOURS_BETWEEN_HIT": 48,
   "MIN_HOURS_RUN_TO_LEGS": 6,
+  "MUSCLE_SETS_NOVICE_GROWTH_WEEK": 13,
+  "MUSCLE_SETS_WEEK_FLOOR": 4,
+  "MUSCLE_SETS_WEEK_NOVICE": 6,
+  "MUSCLE_SETS_WEEK_NOVICE_FIRST": 4,
   "MUSCLE_SETS_WEEK_STRENGTH": 6,
   "MUSCLE_SETS_WEEK_SUPPORT": 4,
   "MUSCLE_SETS_WEEK_TARGET": 10,
@@ -1937,6 +1941,11 @@ const CANON_REGELS = {
       "discipline": [
         "kracht"
       ],
+      "niveau": [
+        "intermediate",
+        "advanced",
+        "elite"
+      ],
       "doeltype": [
         "hypertrophy"
       ]
@@ -2676,6 +2685,84 @@ const CANON_REGELS = {
       ]
     },
     "type": "bewijs"
+  },
+  "KRA-26": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Als beginner groei je al met weinig sets. We beginnen daarom met minder en bouwen op naar ongeveer 10 per spiergroep per week."
+    },
+    "engine_volgt": "CAN08a",
+    "parameters": {
+      "muscleSetsWeek": {
+        "band": [
+          4,
+          10
+        ],
+        "constante": "MUSCLE_SETS_WEEK_NOVICE",
+        "eenheid": "werksets per spiergroep per week",
+        "waarde": 6
+      },
+      "muscleSetsWeekNoviceFirst": {
+        "band": [
+          3,
+          6
+        ],
+        "constante": "MUSCLE_SETS_WEEK_NOVICE_FIRST",
+        "eenheid": "werksets per spiergroep per week, na de beginnersstart tot noviceGrowthWeek",
+        "waarde": 4
+      },
+      "noviceGrowthWeek": {
+        "band": [
+          5,
+          17
+        ],
+        "constante": "MUSCLE_SETS_NOVICE_GROWTH_WEEK",
+        "eenheid": "week waarin het hogere setdoel begint",
+        "waarde": 13
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "niveau": [
+        "novice"
+      ],
+      "doeltype": [
+        "hypertrophy"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "KRA-27": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "In deze tijd passen minder sets dan ideaal is voor je doel. Je gaat wel vooruit. Met een extra training of langere trainingen gaat het sneller."
+    },
+    "engine_volgt": "KR4",
+    "parameters": {
+      "muscleSetsWeekFloor": {
+        "band": [
+          3,
+          6
+        ],
+        "constante": "MUSCLE_SETS_WEEK_FLOOR",
+        "eenheid": "werksets per spiergroep per week",
+        "waarde": 4
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "strength",
+        "hypertrophy"
+      ]
+    },
+    "type": "afleiding"
   },
   "LOP-01": {
     "parameters": {

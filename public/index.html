@@ -376,10 +376,10 @@
 
       <section class="pf-tile wk-b-avail" id="wkAvailTile">
         <div class="pl-tile-h"><h2 class="pf-label">Beschikbaarheid</h2><button type="button" class="pf-btn-soft" onclick="togglePlEdit('wkAvailEdit', this)" aria-expanded="false" aria-controls="wkAvailEdit">Wijzigen</button></div>
-        <p class="pl-note" style="margin:0">Per dag, vanaf vandaag. Met een vast weekpatroon (Doelen, Beschikbaarheid) staat elke week al ingevuld. De planner plant de rest van de week rond je beschikbaarheid en vaste sessies.</p>
+        <p class="pl-note" style="margin:0">Hoeveel tijd je hebt in de week die je bekijkt. Je vaste week vul je in op Doelen.</p>
         <div class="pl-edit hidden" id="wkAvailEdit">
           <div id="wkAvail"></div>
-          <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnGenCycling" onclick="generateCyclingPlan()">Plan opnieuw maken</button></div>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnGenCycling" onclick="replanWeek()">Plan opnieuw maken</button></div>
           <p class="pl-note" id="wkGenMsg">De planner plant de rest van deze week opnieuw rond je beschikbaarheid en vaste sessies.</p>
         </div>
       </section>
@@ -580,37 +580,8 @@
         </section>
 
         <section class="pf-tile pn-b-cap">
-          <div class="pl-tile-h"><h2 class="pf-label">Beschikbaarheid</h2><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditCap', this)" aria-expanded="false" aria-controls="plEditCap">Wijzigen</button></div>
-          <div class="pl-row"><span>Trainingsuren per week</span><b id="plCapHours">–</b></div>
-          <div class="pl-row"><span>Krachtsessies per week</span><b id="plCapStrength">–</b></div>
-          <div class="pl-days" id="plCapDays"></div>
-          <div class="pl-legend"><span><i style="background:var(--accent2)"></i>Fiets</span><span><i style="background:var(--chart-hr)"></i>Loop</span><span><i style="background:var(--chart-cad)"></i>Kracht</span><span>Een losse week aanpassen kan op de Week-tab</span></div>
-          <div class="pl-edit pn-form hidden" id="plEditCap">
-            <div class="form-grid">
-              <div class="fg"><label for="wcHours">Trainingsuren per week</label><input type="number" id="wcHours" min="1" max="25" step="0.5" placeholder="10"></div>
-              <div class="fg"><label for="wcStrength">Krachtsessies per week</label><input type="number" id="wcStrength" min="0" max="7" placeholder="3"></div>
-              <div class="fg full">
-                <label>Voorkeursdagen</label>
-                <div class="pn-daypick">
-                  <button type="button" class="pf-day-toggle" data-day="monday" onclick="toggleWcDay(this)">Ma</button>
-                  <button type="button" class="pf-day-toggle" data-day="tuesday" onclick="toggleWcDay(this)">Di</button>
-                  <button type="button" class="pf-day-toggle" data-day="wednesday" onclick="toggleWcDay(this)">Wo</button>
-                  <button type="button" class="pf-day-toggle" data-day="thursday" onclick="toggleWcDay(this)">Do</button>
-                  <button type="button" class="pf-day-toggle" data-day="friday" onclick="toggleWcDay(this)">Vr</button>
-                  <button type="button" class="pf-day-toggle" data-day="saturday" onclick="toggleWcDay(this)">Za</button>
-                  <button type="button" class="pf-day-toggle" data-day="sunday" onclick="toggleWcDay(this)">Zo</button>
-                </div>
-              </div>
-            </div>
-            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveWeekCapacity()" id="btnWc">Weekcapaciteit opslaan</button></div>
-            <div class="pn-pat">
-              <h3 class="pf-label">Vast weekpatroon</h3>
-              <p class="pl-note">Vul één keer in wanneer je kunt trainen en hoeveel tijd je hoogstens hebt. Dit vult elke week, vanaf deze week. Dagen die je op de Week-tab zelf hebt ingevuld blijven staan. Vaste sessies hoef je hier niet te herhalen.</p>
-              <div id="patDays"></div>
-              <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveWeekPattern()" id="btnPat">Weekpatroon opslaan</button></div>
-              <p class="pl-note" id="patMsg" role="status"></p>
-            </div>
-          </div>
+          <div class="pl-tile-h"><h2 class="pf-label">Hoeveel tijd heb je per dag?</h2></div>
+          <div id="plWeek"></div>
         </section>
       </div>
 
@@ -1175,6 +1146,7 @@
 <script src="/js/last-activity.js"></script>
 <script src="/js/strength-session.js"></script>
 <script src="/js/goal-form.js"></script>
+<script src="/js/week-editor.js"></script>
 <script src="/js/load-order.js"></script>
 <script src="/js/bronnen-view.js"></script>
 <script src="/js/pf-charttip.js"></script>

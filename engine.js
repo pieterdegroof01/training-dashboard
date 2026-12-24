@@ -3104,7 +3104,10 @@ function computeTrainingPlan(data, state) {
   const goalType = (goals.mode && goals.mode !== 'auto')
     ? goals.mode
     : deriveMode(effGoals, state?.currentWeight, nowMs);
-  const capHours = Number(settings.weekCapacity?.hours) > 0 ? Number(settings.weekCapacity.hours) : null;
+  // Met een vast weekpatroon komen de uren uit dat patroon (planWeeklyHours); het
+  // oude losse veld telt dan niet meer mee.
+  const hasPattern = !!settings.weekPattern?.slots?.length;
+  const capHours = !hasPattern && Number(settings.weekCapacity?.hours) > 0 ? Number(settings.weekCapacity.hours) : null;
   const availHours = typeof data?.planWeeklyHours === 'number' && data.planWeeklyHours > 0 ? data.planWeeklyHours : null;
   // C5n (canon:PER-29): zonder weekcapaciteit en beschikbaarheid geldt het
   // gemiddelde aan fiets- en loopuren van de laatste weken plus marge, zodat
@@ -3142,7 +3145,7 @@ function computeTrainingPlan(data, state) {
     events: macro.events,
     goalWarnings: macro.warnings,
     weeklyHours,
-    budgetSource: capHours ? 'weekCapacity' : (availHours != null ? 'availability' : (recentHours != null ? 'recent' : null)),
+    budgetSource: capHours ? 'weekCapacity' : (availHours != null ? (hasPattern ? 'weekPattern' : 'availability') : (recentHours != null ? 'recent' : null)),
     cadence: macro.cadence,
     macrocycle: macro.rows,
   };
