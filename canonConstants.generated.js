@@ -507,7 +507,6 @@ const CONSTANTEN = {
 
 const CANON_REGELS = {
   "FIE-01": {
-    "engine_volgt": "CAN13a",
     "parameters": {
       "rideNoviceMaxRides": {
         "band": [
@@ -550,7 +549,6 @@ const CANON_REGELS = {
       "niveau": "waarschuwing",
       "tekst": "Begin rustig. Heb je pijn op de borst, ben je snel buiten adem of duizelig bij inspanning, of heb je een hart-, nier- of stofwisselingsziekte, overleg dan eerst met je huisarts."
     },
-    "engine_volgt": "CAN13a",
     "parameters": {
       "rideNoviceFitMinutes": {
         "band": [
@@ -635,7 +633,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "FIE-03": {
-    "engine_volgt": "CAN13a",
     "parameters": {
       "rideEasyRpeMax": {
         "band": [
@@ -656,7 +653,6 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "FIE-04": {
-    "engine_volgt": "CAN13a",
     "parameters": {
       "rideFtp20minFactor": {
         "band": [
@@ -708,7 +704,6 @@ const CANON_REGELS = {
       "niveau": "info",
       "tekst": "Deze week is een stuk langer dan je gewend bent. Dat kan, maar rijd alles rustig en let op je knieën, nek en zitvlak."
     },
-    "engine_volgt": "CAN13a",
     "parameters": {
       "rideGrowthReferenceWeeks": {
         "band": [
@@ -750,7 +745,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "FIE-06": {
-    "engine_volgt": "CAN13a",
     "parameters": {
       "rideLongMaxStepFraction": {
         "band": [
@@ -796,7 +790,6 @@ const CANON_REGELS = {
       "niveau": "waarschuwing",
       "tekst": "Sla de eerste weken een zware spinningles of felle groepsrit over. Krijg je na een harde rit hevige spierpijn, zwakke benen of donkere urine, bel dan direct een arts."
     },
-    "engine_volgt": "CAN13a",
     "parameters": {
       "rideFirstInterval": {
         "constante": "RIDE_FIRST_INTERVAL",
@@ -847,7 +840,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "FIE-08": {
-    "engine_volgt": "CAN13a",
     "parameters": {
       "rideQualityMinRides": {
         "band": [
@@ -890,7 +882,6 @@ const CANON_REGELS = {
       "niveau": "info",
       "tekst": "Met één rit per week blijf je bezig, maar ga je weinig vooruit. Twee of drie ritten werken beter. Eén mag gewoon."
     },
-    "engine_volgt": "CAN13a",
     "parameters": {
       "rideDaysAdvised": {
         "band": [
@@ -929,7 +920,6 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "FIE-10": {
-    "engine_volgt": "CAN13a",
     "parameters": {
       "rideExtraDayFraction": {
         "band": [
@@ -990,7 +980,6 @@ const CANON_REGELS = {
       "niveau": "info",
       "tekst": "Je hebt een maand of langer niet gefietst. Je conditie is wat gezakt, dus we beginnen korter. Doe een nieuwe FTP-test zodra je weer in je ritme zit."
     },
-    "engine_volgt": "CAN13a",
     "parameters": {
       "rideRestartEasyWeeks": {
         "band": [
@@ -1078,7 +1067,6 @@ const CANON_REGELS = {
       "niveau": "waarschuwing",
       "tekst": "Deze datum is krap voor je huidige langste rit. Meedoen kan, maar rijd rustig, eet onderweg en plan pauzes, of kies een kortere afstand."
     },
-    "engine_volgt": "CAN13a",
     "parameters": {
       "rideDefaultSpeedKmh": {
         "band": [
@@ -1124,7 +1112,6 @@ const CANON_REGELS = {
       "niveau": "info",
       "tekst": "Binnen voelt hetzelfde vermogen vaak zwaarder. Zet een ventilator neer en verlaag het doel gerust 5 procent."
     },
-    "engine_volgt": "CAN13a",
     "parameters": {
       "rideIndoorFtpReduction": {
         "band": [
@@ -1149,7 +1136,6 @@ const CANON_REGELS = {
       "niveau": "waarschuwing",
       "tekst": "Pijn die terugkomt is geen kwestie van doorbijten. Bouw deze week niet op en controleer zadelhoogte en reikwijdte. Houdt het aan, ga dan naar een fysiotherapeut."
     },
-    "engine_volgt": "CAN13a",
     "parameters": {},
     "sterkte": "advies",
     "toepassing": {

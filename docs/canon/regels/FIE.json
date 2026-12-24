@@ -44,7 +44,9 @@
       "bronnen": [
         "montero2017"
       ],
-      "engine_volgt": "CAN13a",
+      "engine": [
+        "ridePlan.computeRideProfile"
+      ],
       "tests": [
         "test/canonfie.unit.test.js"
       ],
@@ -148,7 +150,11 @@
         "riebe2015",
         "macmillan_50km"
       ],
-      "engine_volgt": "CAN13a",
+      "engine": [
+        "ridePlan.computeRideProfile",
+        "ridePlan.planRideWeek",
+        "planner.solveWeek"
+      ],
       "tests": [
         "test/canonfie.unit.test.js"
       ],
@@ -201,11 +207,15 @@
         "porcari2018",
         "foster2020"
       ],
-      "engine_volgt": "CAN13a",
+      "engine": [
+        "engine.ftpForDate",
+        "engine.computeETLForActivity",
+        "planner.buildSession"
+      ],
       "tests": [
         "test/canonfie.unit.test.js"
       ],
-      "toelichting": "Porcari et al. (2018), gerandomiseerd, op een fietsergometer: tien weken trainen op het hoogste niveau waarop praten nog lukt gaf evenveel VO2max-winst als trainen op hartslagreserve (10,6 tegen 11,5 procent). Comfortabel praten ligt onder de eerste drempel (Foster et al. 2020). De RPE van 4 is een eigen vertaling. Is de fiets-LTHR bekend, dan mag de hartslag de zone bepalen (canontekst \"Hartslagzones op LTHR voor het fietsen\"). De verwachte belasting volgt uit duur en de IF van de zone, niet uit watts. De engine valt nu terug op 280 watt, de waarde van één atleet; bij een beginner met een FTP van 150 zou een rit van 120 watt dan nog geen derde van de echte belasting krijgen.",
+      "toelichting": "Porcari et al. (2018), gerandomiseerd, op een fietsergometer: tien weken trainen op het hoogste niveau waarop praten nog lukt gaf evenveel VO2max-winst als trainen op hartslagreserve (10,6 tegen 11,5 procent). Comfortabel praten ligt onder de eerste drempel (Foster et al. 2020). De RPE van 4 is een eigen vertaling. Is de fiets-LTHR bekend, dan mag de hartslag de zone bepalen (canontekst \"Hartslagzones op LTHR voor het fietsen\"). De verwachte belasting volgt uit duur en de IF van de zone, niet uit watts. Zonder FTP telt een rit met vermogensmeter dus op hartslag, Relative Effort of duur: met de FTP van een ander zou een beginner met een FTP van 150 voor een rit van 120 watt nog geen derde van de echte belasting krijgen.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -270,14 +280,15 @@
         "zwift_ftp"
       ],
       "engine": [
+        "engine.ftpStatus",
         "engine.rollingFtp",
-        "engine.knownFtpForDate"
+        "engine.parseFtpTest",
+        "engine.resolveFtpSettings"
       ],
-      "engine_volgt": "CAN13a",
       "tests": [
         "test/canonfie.unit.test.js"
       ],
-      "toelichting": "De 20-minutentest ligt bij getrainde fietsers gemiddeld dicht bij de maximale lactaat-steady-state (1,4 procent verschil, spreiding 9,2 procent; Borszcz et al. 2019). Bij recreatieve fietsers viel hij lager uit dan de lactaatdrempel (Valenzuela et al. 2018, 11 van de 20 deelnemers): de watts zijn dan eerder te laag dan te hoog, de veilige kant. Voor de 75 procent van de ramptest is geen vergelijkende studie gevonden; het is de rekenwijze van TrainerRoad en Zwift, en Zwift noemt zelf dat explosieve renners te hoog uitkomen. Is er ook een 20-minutenwaarde, dan gaat die voor. De 84 dagen zijn een keuze, gelijk aan LOP-08; ongetrainden wonnen in 6 weken al 12 procent VO2peak (Gillen et al. 2016). Tijdens het beginschema zou een waarde uit rustige ritten ver onder de echte FTP liggen. De engine gebruikt nu bij ritten zonder secondedata ook het genormaliseerde ritvermogen en kent geen ramptest of leeftijd van een ingevulde waarde. Verhuist mogelijk naar domein ZON bij CAN06.",
+      "toelichting": "De 20-minutentest ligt bij getrainde fietsers gemiddeld dicht bij de maximale lactaat-steady-state (1,4 procent verschil, spreiding 9,2 procent; Borszcz et al. 2019). Bij recreatieve fietsers viel hij lager uit dan de lactaatdrempel (Valenzuela et al. 2018, 11 van de 20 deelnemers): de watts zijn dan eerder te laag dan te hoog, de veilige kant. Voor de 75 procent van de ramptest is geen vergelijkende studie gevonden; het is de rekenwijze van TrainerRoad en Zwift, en Zwift noemt zelf dat explosieve renners te hoog uitkomen. Is er ook een 20-minutenwaarde, dan gaat die voor. De 84 dagen zijn een keuze, gelijk aan LOP-08; ongetrainden wonnen in 6 weken al 12 procent VO2peak (Gillen et al. 2016). Tijdens het beginschema zou een waarde uit rustige ritten ver onder de echte FTP liggen. Genormaliseerd ritvermogen telt niet: het is geen gemiddelde over 20 minuten. Gelden een gemeten rit en een ingevulde waarde allebei, dan telt de hoogste, want een rustige rit laat de FTP niet zien. Is de testdatum niet bekend, dan geldt de waarde als verouderd. Verhuist mogelijk naar domein ZON bij CAN06.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -330,7 +341,9 @@
       "bronnen": [
         "dutoit2020"
       ],
-      "engine_volgt": "CAN13a",
+      "engine": [
+        "ridePlan.planRideWeek"
+      ],
       "tests": [
         "test/canonfie.unit.test.js"
       ],
@@ -385,7 +398,10 @@
         "cyclinguk_100km",
         "cyclinguk_100mijl"
       ],
-      "engine_volgt": "CAN13a",
+      "engine": [
+        "ridePlan.planRideWeek",
+        "ridePlan.maxLongRide"
+      ],
       "tests": [
         "test/canonfie.unit.test.js"
       ],
@@ -454,7 +470,10 @@
         "santos2023",
         "cyclinguk_100km"
       ],
-      "engine_volgt": "CAN13a",
+      "engine": [
+        "ridePlan.firstIntervalReps",
+        "planner.solveWeek"
+      ],
       "tests": [
         "test/canonfie.unit.test.js"
       ],
@@ -501,7 +520,10 @@
       },
       "type": "keuze",
       "sterkte": "standaard",
-      "engine_volgt": "CAN13a",
+      "engine": [
+        "ridePlan.rideQualityReady",
+        "ridePlan.planRideWeek"
+      ],
       "tests": [
         "test/canonfie.unit.test.js"
       ],
@@ -562,7 +584,9 @@
         "church2007",
         "sarzynski2022"
       ],
-      "engine_volgt": "CAN13a",
+      "engine": [
+        "planner.solveWeek"
+      ],
       "tests": [
         "test/canonfie.unit.test.js"
       ],
@@ -631,7 +655,9 @@
         "montero2017",
         "bull2020"
       ],
-      "engine_volgt": "CAN13a",
+      "engine": [
+        "ridePlan.planRideWeek"
+      ],
       "tests": [
         "test/canonfie.unit.test.js"
       ],
@@ -737,7 +763,11 @@
         "barbieri2024",
         "lepers2024"
       ],
-      "engine_volgt": "CAN13a",
+      "engine": [
+        "ridePlan.computeRideProfile",
+        "ridePlan.restartRideMinutes",
+        "engine.ftpStatus"
+      ],
       "tests": [
         "test/canonfie.unit.test.js"
       ],
@@ -798,7 +828,10 @@
         "britishcycling_longest",
         "macmillan_50km"
       ],
-      "engine_volgt": "CAN13a",
+      "engine": [
+        "ridePlan.weeksToRideGoal",
+        "ridePlan.rideGoalWarnings"
+      ],
       "tests": [
         "test/canonfie.unit.test.js"
       ],
@@ -839,7 +872,10 @@
       "bronnen": [
         "vinetti2023"
       ],
-      "engine_volgt": "CAN13a",
+      "engine": [
+        "engine.indoorFtp",
+        "ridePlan.computeRideProfile"
+      ],
       "tests": [
         "test/canonfie.unit.test.js"
       ],
@@ -871,7 +907,9 @@
         "dutoit2020",
         "bini2018"
       ],
-      "engine_volgt": "CAN13a",
+      "engine": [
+        "ridePlan.planRideWeek"
+      ],
       "tests": [
         "test/canonfie.unit.test.js"
       ],

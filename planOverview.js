@@ -162,6 +162,25 @@ const PLAN_NOTES = {
     text: 'Hij is hoogstens 10 procent langer dan je langste loop van de afgelopen 30 dagen.' }),
   no_threshold_pace: () => ({ tone: 'info', title: 'Lopen op gevoel',
     text: 'Je drempeltempo is niet bekend, dus alle lopen zijn rustig: je kunt hele zinnen praten. Loop een wedstrijd van 5 of 10 km of vul je tempo in onder Instellingen voor tempo per zone.' }),
+  // Fietsregels (domein FIE).
+  ride_novice: (c) => ({ tone: 'info', title: 'Beginschema fietsen, week ' + c.week + ' van ' + c.weken, text: canonText('FIE-02') }),
+  ride_novice_no_slot: (c) => ({ tone: 'warn', title: 'Geen fietsvak lang genoeg voor je lange rit',
+    text: 'De lange rit van deze week van het beginschema duurt ' + c.need + ' min. Maak één fietsdag zo lang vrij; zonder die rit blijft het schema op deze week staan.' }),
+  ride_restart: () => ({ tone: 'info', title: 'Rustig terug na een fietspauze', text: canonText('FIE-11') }),
+  ride_no_ftp: () => ({ tone: 'info', title: 'Fietsen op gevoel',
+    text: 'Je FTP is niet bekend, dus er staan geen watts in je plan en alle ritten zijn rustig: je kunt hele zinnen praten. Doe een test van 20 minuten of een ramptest voor intervallen met wattdoelen.' }),
+  ride_ftp_stale: (c) => ({ tone: 'warn', title: 'Nieuwe FTP-test nodig voor intervallen',
+    text: (c.known ? 'Je FTP is ouder dan 12 weken' : 'Van je ingevulde FTP is de testdatum niet bekend') +
+      ' en er is geen gemeten rit van de laatste 60 dagen. Tot er een nieuwe waarde is plant PeakForm alleen rustige ritten.' }),
+  ride_quality_not_ready: () => ({ tone: 'info', title: 'Nog geen intervallen op vermogen',
+    text: 'Sweetspot, drempel en VO2max komen in je plan als je vier weken gemiddeld minstens twee ritten en 120 minuten per week fietst.' }),
+  ride_first_interval: () => ({ tone: 'info', title: 'Je eerste intervallen', text: canonText('FIE-07') }),
+  ride_extra_day: (c) => ({ tone: 'info', title: c.dagen === 1 ? 'Een extra ritdag' : c.dagen + ' extra ritdagen',
+    text: 'De nieuwe rit is rustig en kort, en je andere ritten blijven even lang. Daarna blijft het weektotaal een week gelijk.' }),
+  ride_days_advice: () => ({ tone: 'info', title: 'Eén rit deze week', text: canonText('FIE-09') }),
+  ride_week_growth: () => ({ tone: 'info', title: 'Meer fietsen dan je gewend bent', text: canonText('FIE-05') }),
+  ride_complaint: () => ({ tone: 'warn', title: 'Niet opbouwen met klachten', text: canonText('FIE-14') }),
+  ride_indoor: () => ({ tone: 'info', title: 'Lager wattdoel binnen', text: canonText('FIE-13') }),
   acwr_warn: () => ({ tone: 'info', title: 'Meer lopen dan je gewend bent', text: canonText('LOP-05') }),
 };
 function planDiagnostics(skeleton, mondayISO) {

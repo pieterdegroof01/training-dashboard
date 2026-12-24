@@ -80,7 +80,8 @@ describe('zelfde cijfers op elke pagina', () => {
     // Gemeten FTP 285 uit een rit van 20 oktober; het venster begint op 26 oktober.
     const base = { type: 'Ride', moving_time: 3600, powerSource: 'measured', average_heartrate: 140 };
     const acts = [
-      { ...base, id: 1, start_date: '2026-10-20T08:00:00Z', average_watts: 300, weighted_average_watts: 300 },
+      { ...base, id: 1, start_date: '2026-10-20T08:00:00Z', average_watts: 300, weighted_average_watts: 300,
+        mmp: { powerSource: 'measured', mmpArray: Array(1200).fill(300) } },
       { ...base, id: 2, start_date: '2026-12-01T08:00:00Z', average_watts: 200, weighted_average_watts: 200, powerSource: 'estimated' },
     ];
     const settings = { ftp: 200 };

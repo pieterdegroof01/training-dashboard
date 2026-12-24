@@ -64,7 +64,7 @@ describe('coachvoorstel toepassen zonder FTP', () => {
 
 describe('server.js: geen FTP-terugval op 280 W bij wattdoelen', () => {
   test('weekplangeneratie en coachvoorstel vallen terug op null', () => {
-    assert.ok(SERVER_JS.includes('const ftp    = state.ftpInfo?.ftp || settings.ftp || null;'));
-    assert.ok(SERVER_JS.includes('ftp: ctx.state.ftpInfo?.ftp || ctx.settings.ftp || null,'));
+    assert.ok(SERVER_JS.includes('...planFtp(ctx),'));
+    assert.ok(!/ftp[^\n]*\|\| 280/i.test(SERVER_JS), 'nergens een aangenomen FTP (canon:FIE-03)');
   });
 });

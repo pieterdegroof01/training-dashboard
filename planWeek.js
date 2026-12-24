@@ -62,22 +62,31 @@ function mergeWeek(weekPlan, fixedSessions, planSessions, monday, todayISO, fixe
 
 // input: { meso, slots, weekPlan, fixedSessions, derivedRoles, state, params, nowMs }
 //   meso:  weekrij uit planner.buildMacrocycle, van deze of een latere week
-//   state: { ftp, thresholdPace, settings (runStart, runInjuryDate), activities, runningDailyETL, historyStartISO,
+//   state: { thresholdPace, settings (runStart, runInjuryDate, rideStart, ftp, ftpDate, rideComplaintSince), activities, runningDailyETL, historyStartISO,
 //            hevyWorkouts, templatesById, progression, lighterToday, workoutEnvironment }
+//   assumeDone: prognose; het plan van eerdere weken geldt als uitgevoerd
 // → { plan, weekPlan, skeleton, fixedCtx }
-function planWeek({ meso, slots, weekPlan, fixedSessions, derivedRoles, state, params, nowMs }) {
+function planWeek({ meso, slots, weekPlan, fixedSessions, derivedRoles, state, params, nowMs, assumeDone = false }) {
   const monday = meso.week_start;
   const today = isoDay(nowMs);
   const asOf = monday > today ? monday : today;
+  const rideProfile = engine.computeRideProfile(state.activities, weekPlan, state.settings, monday, today, assumeDone);
+  // canon:FIE-04 en canon:FIE-11: welke FTP geldt voor deze week, en of er hard
+  // werk op mag rusten.
+  const ftpStatus = engine.ftpStatus(state.activities, state.settings, today,
+    { beginner: rideProfile.mode === 'beginner', pauseBefore: rideProfile.pauseBefore });
   const runs = withOpenRuns(state, weekPlan, today, asOf);
   const solverState = {
-    ftp: state.ftp,
+    ftp: ftpStatus.ftp,
+    ftpStatus,
+    ftpIndoor: engine.indoorFtp(ftpStatus, rideProfile),
+    rideProfile,
     thresholdPace: state.thresholdPace,
     runBaseline: engine.longestRunDistance(runs.activities, asOf),
     runAcwr: engine.computeRunAcwr(runs.runningDailyETL, asOf, { historyStartISO: state.historyStartISO || null }),
     // Loophistorie voor de canonregels LOP. Leest open lopen zelf uit weekPlan,
     // dus de oorspronkelijke activiteiten meegeven.
-    runProfile: engine.computeRunProfile(state.activities, weekPlan, state.settings, monday, today),
+    runProfile: engine.computeRunProfile(state.activities, weekPlan, state.settings, monday, today, assumeDone),
     // C5m: beenbelasting uit Hevy voor het fietsplafond.
     hevyWorkouts: state.hevyWorkouts,
     templatesById: state.templatesById,
@@ -139,7 +148,7 @@ function forecastWeeks({ rows, from, slotsFor, weekPlan, ...input }) {
   let wp = weekPlan;
   return rows.filter(r => r.week_start >= from).map(meso => {
     const slots = meso.week_start === from ? [] : slotsFor(meso.week_start);
-    if (slots && meso.week_start !== from) wp = planWeek({ ...input, meso, slots, weekPlan: wp }).weekPlan;
+    if (slots && meso.week_start !== from) wp = planWeek({ ...input, meso, slots, weekPlan: wp, assumeDone: true }).weekPlan;
     return {
       week_start: meso.week_start,
       phase: meso.phase,

@@ -1107,9 +1107,8 @@
       "id": "B-ZON-05",
       "domein": "ZON",
       "beslissing": "Standaardwaarden zonder instelling.",
-      "waarde_nu": "FTP 280 watt en HRmax 197 voor de belastingsberekening; de planner schrijft zonder FTP geen watt voor",
+      "waarde_nu": "HRmax 197 voor de belastingsberekening; zonder FTP geen aangenomen waarde (FIE-03) en geen watt in het plan",
       "engine": [
-        "engine.DEFAULT_FTP",
         "engine.DEFAULT_HR_MAX"
       ],
       "onderbouwing": "geen",

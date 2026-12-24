@@ -6,6 +6,7 @@
 
 const coachData = require('./coachData');
 const foodLog = require('./foodLog');
+const { resolveFtpSettings } = require('./engine');
 
 async function loadSettingsAndGoals(db, userId) {
   const { rows } = await db.query('SELECT settings, goals FROM users WHERE id = $1', [userId]);
@@ -137,7 +138,12 @@ async function decideSettings({ db, userId, message, besluit }) {
     if (p.status !== 'open') throw new Conflict('Voorstel is al ' + p.status + '.');
     const r = coachData.applySettingsProposal(p, cur);
     if (r.conflicts) throw new Conflict('Toepassen kan niet: ' + r.conflicts.map(c => c.reden).join(' ') + ' Vraag de coach om een nieuw voorstel.');
-    const u = await db.updateCoachSettingsProposal(userId, message.id, 'open', { ...p, status: 'toegepast', toegepast_op: new Date().toISOString() });
+    // Een andere FTP krijgt de datum van vandaag (canon:FIE-04); de oude datum
+    // gaat mee voor ongedaan maken.
+    const todayISO = new Date().toISOString().slice(0, 10);
+    if (r.settings) r.settings = { ...cur.settings, ...resolveFtpSettings(cur.settings, r.settings, todayISO).patch };
+    const { ftpDate = null, ftpTest = null } = cur.settings || {};
+    const u = await db.updateCoachSettingsProposal(userId, message.id, 'open', { ...p, status: 'toegepast', toegepast_op: new Date().toISOString(), ftp_oud: { ftpDate, ftpTest } });
     if (!u) throw new Conflict('Voorstel is al beslist.');
     try { await db.saveUserFields(userId, r); } catch (e) { await db.updateCoachSettingsProposal(userId, message.id, 'toegepast', p).catch(() => {}); throw e; }
     return u;
@@ -147,6 +153,7 @@ async function decideSettings({ db, userId, message, besluit }) {
     if (p.status !== 'toegepast') throw new Conflict('Alleen een toegepast voorstel kan ongedaan worden gemaakt.');
     const r = coachData.undoSettingsProposal(p, cur);
     if (r.conflicts) throw new Conflict('Ongedaan maken kan niet meer: ' + r.conflicts.map(c => c.reden).join(' ') + ' Pas het zo nodig aan in Instellingen.');
+    if (r.settings && p.wijzigingen.some(w => w.veld === 'ftp')) Object.assign(r.settings, p.ftp_oud || { ftpDate: null, ftpTest: null });
     const u = await db.updateCoachSettingsProposal(userId, message.id, 'toegepast', { ...p, status: 'teruggedraaid', teruggedraaid_op: new Date().toISOString() });
     if (!u) throw new Conflict('Voorstel is intussen al gewijzigd.');
     try { await db.saveUserFields(userId, r); } catch (e) { await db.updateCoachSettingsProposal(userId, message.id, 'teruggedraaid', p).catch(() => {}); throw e; }

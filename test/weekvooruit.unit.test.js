@@ -112,10 +112,10 @@ describe('forecastWeeks', () => {
     assert.equal(f[0].minutes.total, f[0].minutes.running);
   });
   test('elke week is wat de planner op dat moment zou plannen', () => {
-    // Zelfde uitkomst als de weken één voor één plannen.
+    // Zelfde uitkomst als de weken één voor één plannen en steeds uitvoeren.
     let wp = eerste.weekPlan;
     for (const [i, row] of s.rows.slice(2).entries()) {
-      const r = planWeek({ ...s.input, meso: row, slots: s.slotsFor(row.week_start), weekPlan: wp });
+      const r = planWeek({ ...s.input, meso: row, slots: s.slotsFor(row.week_start), weekPlan: wp, assumeDone: true });
       wp = r.weekPlan;
       assert.equal(f[i + 1].minutes.running, minuten(Object.values(r.plan.sessions).flat()), row.week_start);
     }

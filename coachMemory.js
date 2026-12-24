@@ -289,7 +289,7 @@ const SESSION_TYPES = {
   'cycling:threshold': 'Drempelintervallen (fiets)', 'cycling:over_under': 'Over-unders',
   'cycling:race_pace': 'Racetempo (fiets)', 'cycling:race_sim': 'Racesimulatie (fiets)', 'cycling:surges': 'Surges',
   'cycling:vo2max': 'VO2max-intervallen (fiets)', 'cycling:vo2max_30_15': 'VO2max 30/15', 'cycling:anaerobic': 'Anaerobe intervallen',
-  'cycling:opener': 'Opener (fiets)', 'running:opener': 'Opener (loop)',
+  'cycling:first_interval': 'Rustige rit met eerste intervallen', 'cycling:opener': 'Opener (fiets)', 'running:opener': 'Opener (loop)',
   'running:recovery': 'Herstelloop', 'running:endurance': 'Duurloop', 'running:tempo': 'Tempoloop',
   'running:tempo_blocks': 'Tempoblokken (loop)', 'running:threshold': 'Drempelloop', 'running:critical_speed': 'Critical speed',
   'running:race_sim': 'Racesimulatie (loop)', 'running:vo2max': 'VO2max-intervallen (loop)', 'running:repetition': 'Herhalingen',

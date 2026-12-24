@@ -1,8 +1,10 @@
 'use strict';
 // Shared fixture-builders for deterministic test data. No clock calls here.
 
-function makeRide({ date, durationSec, watts, npWatts, type = 'Ride' }) {
+// best20: beste 20 minuten uit de secondedata (mmp); alleen die telt voor de FTP.
+function makeRide({ date, durationSec, watts, npWatts, type = 'Ride', best20 = null }) {
   return {
+    ...(best20 ? { mmp: { powerSource: 'measured', mmpArray: Array(1200).fill(best20) } } : {}),
     type,
     start_date: date + 'T12:00:00Z',
     moving_time: durationSec,
@@ -117,7 +119,22 @@ function runProfile(weekStart, minutes, { weeks = 8, settings = {}, weekPlan = {
   return require('../engine').computeRunProfile(runHistory(weekStart, minutes, weeks), weekPlan, settings, weekStart, today);
 }
 
+// Rithistorie en fietsprofiel, zelfde opzet als runHistory en runProfile. extra
+// gaat op elke rit (bijvoorbeeld { best20: 250 } voor gemeten vermogen).
+function rideHistory(weekStart, minutes, weeks = 8, extra = {}) {
+  const out = [];
+  for (let w = 1; w <= weeks; w++) minutes.forEach((min, i) => {
+    const date = new Date(Date.parse(weekStart + 'T00:00:00Z') + (RUN_DAY_OFFSETS[i] - 7 * w) * 86400000).toISOString().slice(0, 10);
+    out.push({ ...makeRide({ date, durationSec: min * 60, watts: 150, ...extra }), id: w * 10 + i });
+  });
+  return out;
+}
+function rideProfile(weekStart, minutes, { weeks = 8, settings = {}, weekPlan = {}, today = weekStart } = {}) {
+  return require('../engine').computeRideProfile(rideHistory(weekStart, minutes, weeks), weekPlan, settings, weekStart, today);
+}
+
 module.exports = {
+  rideHistory, rideProfile,
   runHistory, runProfile,
   makeRide, makeRun,
   constantDailyETL, impulseDailyETL,

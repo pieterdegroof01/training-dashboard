@@ -151,7 +151,7 @@ function lichaamLines({ settings = {}, weight = {}, today }) {
   const hrMax = pos(settings.hrMax);
   if (hrMax) out.push(site('lichaam', 'settings.hrMax', I, `Maximale hartslag (ingesteld): ${Math.round(hrMax)} bpm`));
   const ftp = pos(settings.ftp);
-  if (ftp) out.push(site('lichaam', 'settings.ftp', I, `FTP-terugval (ingesteld, alleen gebruikt zonder rit met vermogensmeter in de afgelopen 60 dagen): ${Math.round(ftp)} W`));
+  if (ftp) out.push(site('lichaam', 'settings.ftp', I, `FTP ingesteld${settings.ftpDate ? ' op ' + settings.ftpDate : ', testdatum onbekend'} (geldt 84 dagen; een hogere waarde uit een gemeten rit van de afgelopen 60 dagen gaat voor): ${Math.round(ftp)} W`));
   return out;
 }
 
