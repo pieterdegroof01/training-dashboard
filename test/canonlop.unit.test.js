@@ -376,3 +376,55 @@ test('LOP-21: na een blessure 5% per week, geen nieuwe intensiteit, met melding'
   assert.ok(w.kinds.includes('run_injury'));
   assert.equal(profiel([60], { settings: { runInjuryDate: dag(-400) } }).injury, null);
 });
+
+// ── LOP-22: bovengrens van de loopweek ───────────────────────────────────────
+const ELKE_DAG = [0, 1, 2, 3, 4, 5, 6].map(d => [d, 180]);
+// Weekrij zoals buildMacrocycle hem voor een loper maakt: 4 sessies, 180 minuten.
+const STANDAARD = { sessies: 4 };
+// Zonder drempeltempo geen kwaliteitsloop, dus geen week die daarom gelijk blijft (LOP-17).
+const RUSTIG = { thresholdPace: null };
+const lang = fase => ({ phase: fase, dominant_type: 'event',
+  event_profile: engine.eventProfileForWeek(engine.deriveEventProfile({ sport: 'running', preset: 'marathon', duration_min: 240 }), fase, false, 'moderate') });
+
+test('LOP-22: wie structureel meer dan 180 minuten loopt houdt zijn minuten en dagen', () => {
+  const zes = week(profiel([80, 45, 45, 45, 45, 40]), ELKE_DAG, STANDAARD);
+  assert.equal(zes.lopen.length, 6);
+  assert.ok(som(zes.min) > 290 && som(zes.min) <= 300, String(zes.min));
+  // Herstelweek en taper rekenen vanaf het eigen niveau.
+  const herstel = week(profiel([80, 45, 45, 45, 45, 40]), ELKE_DAG, { ...STANDAARD, meso: { is_deload: true } });
+  assert.ok(Math.abs(som(herstel.min) - 300 * CANON.RECOVERY_LOAD_FACTOR) <= 10, String(herstel.min));
+  // Zeven dagen worden er hoogstens zes.
+  assert.equal(week(profiel([45, 45, 45, 45, 45, 45, 45]), ELKE_DAG, STANDAARD).lopen.length, par('LOP-22', 'runOwnDaysMax'));
+});
+
+test('LOP-22: tot 180 minuten verandert er niets en één uitschieter telt niet', () => {
+  const vier = week(profiel([60, 40, 40, 38]), ELKE_DAG, STANDAARD);
+  assert.ok(som(vier.min) <= 180 && vier.lopen.length <= 4, String(vier.min));
+  const acts = [...runHistory(MA, [45, 45, 45], 8), ...[0, 2, 4].map(d => makeRun({ date: dag(d - 7), durationSec: 5400, distanceM: 16000 }))];
+  const p = engine.computeRunProfile(acts, {}, {}, MA, MA);
+  assert.ok(p.referenceMinutes > 300 && p.ownMinutes < 180, `${p.referenceMinutes} ${p.ownMinutes}`);
+  assert.ok(som(week(p, ELKE_DAG, STANDAARD).min) <= 180);
+});
+
+test('LOP-22: alleen een lang doel laat boven 180 minuten groeien, tot 64 km per week', () => {
+  const p = profiel([80, 45, 45, 45]); // 215 min, 39 km
+  assert.ok(som(week(p, ELKE_DAG, STANDAARD).min) <= 215);
+  assert.ok(som(week(p, ELKE_DAG, { ...STANDAARD, meso: metDoel('base') }).min) <= 215);
+  const groei = week(p, ELKE_DAG, { ...STANDAARD, meso: lang('base'), state: RUSTIG });
+  assert.ok(som(groei.min) > 215 && som(groei.min) <= 236, String(groei.min));
+  assert.ok(!groei.kinds.includes('run_volume_high'));
+  // 400 min op 5:30 is 73 km: vasthouden, niet verlagen, met uitleg.
+  const veel = week(profiel([120, 60, 60, 60, 50, 50]), ELKE_DAG, { ...STANDAARD, meso: lang('base'), state: RUSTIG });
+  assert.ok(som(veel.min) > 385 && som(veel.min) <= 400, String(veel.min));
+  assert.ok(veel.kinds.includes('run_volume_high'));
+  // Net onder de grens groeit de week er niet overheen.
+  const net = week(profiel([100, 60, 60, 60, 60]), ELKE_DAG, { ...STANDAARD, meso: lang('base'), state: RUSTIG });
+  assert.ok(som(net.min) <= Math.round(par('LOP-22', 'runGrowthStopKm') * 5.5), String(net.min));
+});
+
+test('LOP-22: tijdvakken blijven het maximum en lopen als tweede sport verandert niet', () => {
+  const p = profiel([80, 45, 45, 45, 45, 40]);
+  assert.ok(week(p, [[0, 45], [2, 45], [4, 60]], STANDAARD).min.every((m, i) => m <= [45, 45, 60][i]));
+  const tweede = week(p, ELKE_DAG, { sessies: 1, meso: { dominant_modality: 'cycling' } });
+  assert.deepEqual([tweede.lopen.length, som(tweede.min) <= 45], [1, true]);
+});

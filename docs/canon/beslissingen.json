@@ -1490,7 +1490,8 @@
       "beslissing": "Groei van het weekvolume lopen.",
       "waarde_nu": "hoogstens 10 procent meer loopminuten dan vorige week",
       "engine": [
-        "planner.RUN_WEEK_GROWTH_CAP"
+        "planner.RUN_WEEK_GROWTH_CAP",
+        "runPlan.runWeekLimits"
       ],
       "onderbouwing": "coachingpraktijk",
       "canon_sectie": "Hardloopvolume en blessurepreventie",
@@ -1500,7 +1501,8 @@
       ],
       "regels": [
         "LOP-02",
-        "LOP-03"
+        "LOP-03",
+        "LOP-22"
       ]
     },
     {

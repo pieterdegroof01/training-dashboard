@@ -133,14 +133,20 @@ describe('EP4 regressie: zonder event_profile', () => {
     // tweede harde sessies vallen vaker in de uren na de benen. Geplande
     // fiets-TSS -1,3%, loopminuten +17% (een loop mag nu op een krachtdag).
     // Vorige: 05ffcf6d..., zonder workout 755a5594....
+    // Bewust bijgewerkt 2026-12-24 (CAN09c, canon:LOP-22): 4 x 45 minuten is geen
+    // plafond meer voor wie structureel meer loopt. 124 van de 648 weken
+    // wijzigen, allemaal loop-A-doel met de loper van 215 min per week; geen week
+    // boven 215. Loopminuten daar +16%, aantal lopen gelijk, geplande fiets-TSS
+    // -12% (lopen en fietsen delen het weekdoel), krachtsessies bit-gelijk.
+    // Vorige: de03230e..., zonder workout 7240e510....
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), 'de03230e71b68a6c718339f3e755b33f1c7362c859c8b761fe885116ea3c4cda');
+    assert.equal(sha(out), 'a943e540d62111020afea3fd9837ee7bb9aef6bdcbe58eea6aa81678ab1831d2');
     const withoutWorkout = JSON.parse(JSON.stringify(out, (k, v) => (k === 'workout' ? undefined : v)));
     for (const res of withoutWorkout) {
       if (res.diagnostics) res.diagnostics.constraints = res.diagnostics.constraints.filter(c => c.kind !== 'library_no_fit');
     }
-    assert.equal(sha(withoutWorkout), '7240e510cf6c8ce59eb5ad458bf84aaf9fc668c723ec66a0011b9167a1b45076');
+    assert.equal(sha(withoutWorkout), '8eac8abce97920455009f3bca4a7e8879a51e26b89d1d4b96422a90840c7bdfb');
     for (const res of out) {
       for (const p of res.prescriptions || []) {
         if (p.modality === 'strength') continue;

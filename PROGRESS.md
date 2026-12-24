@@ -371,6 +371,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] CAN09 Domein LOP hardlopen: 21 regels (LOP-01 tot en met LOP-21) over belasting, opbouw, lange loop, beginnen, herstarten en weken tot een doel, constanten gegenereerd, canontekst herschreven met nieuwe sectie "Beginnen met hardlopen" (Canon-herbouw) (na: CAN02) (2026-12-24)
 - [x] CAN09a Engine en planner volgen de loopregels met engine_volgt in LOP.json (LOP-03, 05, 07, 08, 11 tot en met 21); is PM3 uit het voorstel eerste-plan-maken (Canon-herbouw) (na: CAN09) (2026-12-24)
 - [x] CAN09b DOI van damsted2018 bevestigd via de registratie bij doi.org (Canon-herbouw) (na: CAN09) (2026-12-24)
+- [x] CAN09c Bovengrens loopweek: eigen dagen en minuten blijven staan, groei tot 64 km per week bij een doel langer dan 10 km (LOP-22), planner volgt (Canon-herbouw) (na: CAN09a) (2026-12-24)
 - [ ] CAN10 Domein VOE voeding (Canon-herbouw) (na: CAN09)
 - [ ] CAN11 Domein HER herstel en readiness (Canon-herbouw) (na: CAN10)
 - [ ] CAN12 Cijfercontrole: getallen in de Trainingstheorie getoetst tegen het register; productgedrag uit de uitleglaag naar productdocumentatie (Canon-herbouw) (na: CAN11)
@@ -392,6 +393,7 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-24 | CAN09c | Lost het open punt uit CAN09a op: 4 keer 45 = 180 loopminuten was een rekenwaarde zonder bron en werkte als plafond; het hield ook de lange loop van 25 km uit LOP-20 tegen. Literatuur kent geen bewezen bovengrens (Fredette 2022 tegenstrijdig; 64 km per week uit cohorten van 1989 in van Gent 2007) | nieuwe regel LOP-22, zekerheid laag; runPlan.runWeekLimits verruimt minuten en dagen alleen als lopen de hoofdsport is. Lopen als tweede sport blijft 1 keer 45 minuten, ook voor wie veel loopt (LOP-06, CAN02d). Nu ongewijzigd. Alleen staging, naar main na akkoord Pieter
 - 2026-12-24 | KR5 | Kracht staat in "Maak je plan" als ondersteuning of als hoofddoel. strengthStart.js (puur) zet antwoorden om naar settings.strengthPlan of settings.strengthChoice, verdeelt de krachtdagen (INT-05, INT-15) en levert de uitleg met canonmeldingen; public/js/strength-plan.js is de weergave. Nieuwe route GET/PUT /api/strength-choice | geen migratie; het krachtdeel van het voorbeeld is door Pieter nog niet goedgekeurd, dus alleen staging. Ontgrendelt niets, Nu ongewijzigd
 - 2026-12-24 | KR5 | Zonder krachttrainingen in Hevy kon niemand opgeven dat hij gestopt was geweest, dus KRA-19 bleef uit | strengthChoice.pause { date, gapDays }, telt alleen zonder krachttrainingen in Hevy; grenzen uit canonConstants
 - 2026-12-24 | KR5 | POST /api/strength-plan/hevy zonder doel bouwt de routines nu uit de geplande week, inclusief lichtere week (KRA-20: minder sets, zelfde gewicht als de vorige keer). Sluit het open punt uit KR2 | getest met een nagebootste Hevy; de eerste echte klik doet Pieter
