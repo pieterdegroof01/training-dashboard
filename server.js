@@ -27,7 +27,7 @@ const { createUserIntegrations } = require('./userIntegrations');
 const integrations = require('./integrations');
 const { STRAVA_API_BASE, STRAVA_OAUTH_TOKEN_URL } = require('./stravaApi');
 const { toCsv } = require('./csv');
-const { legacyToSlots, slotsToLegacyDay, mergeAvailabilityView } = require('./availability');
+const { mergeAvailabilityView, parseWeekPattern, dayFollowsPattern, mirrorDay } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan, planDiagnostics } = require('./planOverview');
 const coachReport = require('./coachReport');
 const aiBlock = require('./aiBlock');
@@ -703,7 +703,7 @@ function getISOWeekBounds() {
 async function planInputs(user, dbSlots = null) {
   const { monday, sunday } = getISOWeekBounds();
   const rawSlots = dbSlots ?? await getAvailabilitySlots(user.id, monday, sunday);
-  const slots = mergeAvailabilityView(rawSlots, user.week_availability || {}, monday, sunday);
+  const slots = mergeAvailabilityView(rawSlots, user.week_availability || {}, monday, sunday, user.settings?.weekPattern);
   const athleteParams = await getAthleteParams(user.id);
   const templatesById = await getExerciseTemplates(user.id);
   // C8: doelen met A/B/C-prioriteit uit de goals-tabel; de engine leest ze als
@@ -3630,7 +3630,7 @@ async function loadCoachProfile(ctx, memories, keys = null) {
   ]);
   return coachProfile.buildProfile({
     user: ctx.user, settings: ctx.settings, goalEvents: ctx.goalEvents || [], weight: ctx.weight || {},
-    availabilitySlots: mergeAvailabilityView(slots, ctx.user.week_availability || {}, ctx.today, end),
+    availabilitySlots: mergeAvailabilityView(slots, ctx.user.week_availability || {}, ctx.today, end, ctx.user.settings?.weekPattern),
     bronStatus: bron?.bronnen || null, memories, today: ctx.today, keys,
   });
 }
@@ -4059,22 +4059,26 @@ app.post('/api/coach/settings-proposal/:id', async (req, res) => {
 // zet de geraakte dagen terug zolang ze sinds het toepassen niet veranderden.
 const COACH_PLAN_PAGES = ['vandaag_ai', 'vandaag', 'integratie', 'activiteiten', 'voeding', 'week', 'weekplanning', 'trends', 'voortgang_ai', 'voorspelling'];
 
+// Eén dag beschikbaarheid opslaan (Week-tab en Coach). Een dag die gelijk is
+// aan het vaste weekpatroon wordt niet los bewaard en blijft het patroon volgen.
 async function saveAvailabilityDay(userId, date, slots) {
-  const toStore = slots.map(s => ({ ...s, source: 'concrete' }));
+  const pattern = (await getUserById(userId)).settings?.weekPattern;
+  const follows = dayFollowsPattern(slots, pattern, date);
+  const toStore = follows ? [] : slots.map(s => ({ ...s, source: 'concrete' }));
   await replaceAvailabilitySlotsForDate(userId, date, toStore);
-  // Zelfde dubbelschrijf-brug als POST /api/availability-slots.
+  // Dubbelschrijf-brug: spiegel naar week_availability zodat
+  // mergeAvailabilityView gevoed blijft; blijft bestaan tot C5f de
+  // spiegel opruimt (C5b-besluitlog: vervalt niet zoals C4a aannam).
   const fresh = await getUserById(userId);
-  const wa = { ...(fresh.week_availability || {}) };
-  const mirror = slotsToLegacyDay(toStore);
-  if (mirror !== null) wa[date] = mirror; else delete wa[date];
-  await saveUserFields(userId, { week_availability: wa });
+  await saveUserFields(userId, { week_availability: mirrorDay(fresh.week_availability, date, slots, pattern) });
+  return follows ? slots.map(s => ({ ...s, source: 'pattern' })) : toStore;
 }
 
 async function availabilityByDate(user, dates) {
   if (!dates.length) return {};
   const sorted = [...dates].sort();
   const from = sorted[0], to = sorted[sorted.length - 1];
-  const view = mergeAvailabilityView(await getAvailabilitySlots(user.id, from, to), user.week_availability || {}, from, to);
+  const view = mergeAvailabilityView(await getAvailabilitySlots(user.id, from, to), user.week_availability || {}, from, to, user.settings?.weekPattern);
   const out = {};
   for (const d of dates) out[d] = view.filter(s => s.slot_date === d).map(s => ({ minutes: s.minutes, modalities: s.modalities, time_of_day: s.time_of_day ?? null }));
   return out;
@@ -4378,6 +4382,9 @@ app.post('/api/data', async (req, res) => {
         return res.status(400).json({ error: 'nutritionPhaseSince moet null zijn of een datum YYYY-MM-DD' });
       }
     }
+    // Het vaste weekpatroon heeft een eigen route met validatie (PUT /api/week-pattern).
+    // Formulieren sturen hun hele kopie van settings mee; een oude kopie mag het niet terugzetten.
+    if (body.settings) delete body.settings.weekPattern;
     if (body.settings  !== undefined) fields.settings  = { ...(user.settings  || {}), ...body.settings };
     if (body.patterns  !== undefined) fields.patterns  = normalizeFixedSessions(body.patterns);
     if (body.weekPlan  !== undefined) {
@@ -4897,7 +4904,7 @@ app.get('/api/availability-slots', async (req, res) => {
     // Leesadapter-union: dagen die nog niet in availability_slots staan maar wel
     // in het oude week_availability-JSONB blijven leesbaar via de legacy-spiegel.
     // Slots uit availability_slots winnen per dag van de legacy-spiegel.
-    const view = mergeAvailabilityView(slots, user.week_availability || {}, from, to);
+    const view = mergeAvailabilityView(slots, user.week_availability || {}, from, to, user.settings?.weekPattern);
     res.json(view);
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
@@ -4909,20 +4916,22 @@ app.post('/api/availability-slots', async (req, res) => {
       return res.status(400).json({ error: 'date (YYYY-MM-DD) en slots (array) zijn verplicht' });
     }
     const user = await reqUser(req);
-    const toStore = slots.map(s => ({ ...s, source: 'concrete' }));
-    await replaceAvailabilitySlotsForDate(user.id, date, toStore);
+    res.json(await saveAvailabilityDay(user.id, date, slots));
+  } catch(err) { res.status(500).json({ error: err.message }); }
+});
 
-    // Dubbelschrijf-brug: spiegel naar week_availability zodat
-    // mergeAvailabilityView gevoed blijft; blijft bestaan tot C5f de
-    // spiegel opruimt (C5b-besluitlog: vervalt niet zoals C4a aannam).
-    const freshUser = await reqUser(req);
-    const wa = { ...(freshUser.week_availability || {}) };
-    const mirror = slotsToLegacyDay(toStore);
-    if (mirror !== null) wa[date] = mirror;
-    else delete wa[date];
-    await saveUserFields(user.id, { week_availability: wa });
-
-    res.json(toStore);
+// PM1: vast weekpatroon (dag, sport, minuten). Vult vanaf de maandag van deze
+// week elke dag die niet los is ingevuld; een lege lijst zet het patroon uit.
+// Plant zelf niets opnieuw: dat blijft POST /api/weekplan/generate.
+app.put('/api/week-pattern', async (req, res) => {
+  try {
+    const { pattern, error } = parseWeekPattern(req.body?.slots, getISOWeekBounds().monday);
+    if (error) return res.status(400).json({ error });
+    const user = await reqUser(req);
+    const settings = { ...(user.settings || {}) };
+    if (pattern) settings.weekPattern = pattern; else delete settings.weekPattern;
+    await saveUserFields(user.id, { settings });
+    res.json({ weekPattern: pattern });
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -5617,7 +5626,7 @@ app.get('/api/plan/overview', async (req, res) => {
 
     // Beschikbaarheid: dezelfde adapter als GET /api/availability-slots, geen
     // tweede adapter bouwen (C5b-besluitlog).
-    const slots = mergeAvailabilityView(dbSlots, user.week_availability || {}, monday, sunday);
+    const slots = mergeAvailabilityView(dbSlots, user.week_availability || {}, monday, sunday, user.settings?.weekPattern);
     if (!slots.length) return { sessions: [], message: 'Geen beschikbare slots ingesteld.' };
 
     const inputs = await planInputs(user, dbSlots);

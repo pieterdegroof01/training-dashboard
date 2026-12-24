@@ -692,6 +692,10 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .wk-av-day + .wk-av-day { border-top: 1px solid var(--divider); }
 .wk-av-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; }
 .wk-av-h .pf-btn-text, .wk-slot .pf-btn-text { min-height: 36px; font-size: 12px; }
+.wk-av-h b { flex: 1; }
+.wk-av-h b, .wk-av-h .pf-btn-text { white-space: nowrap; }
+.wk-av-pat { font-size: 12px; color: var(--muted); }
+.pn-pat { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--divider); }
 .wk-slot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0; }
 .wk-slot select, .wk-slot input { min-height: 36px; padding: 0 8px; border: 1px solid var(--divider); border-radius: 10px; background: var(--surface2); color: var(--text); font: 500 13px var(--font-body); }
 .wk-slot select { flex: none; width: auto; }
