@@ -30,7 +30,7 @@ const { toCsv } = require('./csv');
 const { mergeAvailabilityView, parseWeekPattern, hasWeekPattern, dayFollowsPattern, mirrorDay } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan, planDiagnostics } = require('./planOverview');
 const { skeletonForWeek, storeSkeleton, mergeWeek, planWeek, forecastWeeks } = require('./planWeek');
-const { createAutoPlan, runRulesReady } = require('./autoPlan');
+const { createAutoPlan, runRulesReady, isOwnerStrict } = require('./autoPlan');
 const strengthPlan = require('./strengthPlan');
 const coachReport = require('./coachReport');
 const aiBlock = require('./aiBlock');
@@ -5928,7 +5928,7 @@ const autoPlan = createAutoPlan({
   runRulesReady: runRulesReady(),
   listUserIds: listUserIdsWithWeekPattern,
   getUser: getUserById,
-  isOwnerId,
+  isOwnerId: id => isOwnerStrict(id, getDefaultUser, AUTH_USERNAME),
   generate: runWeekplanGeneration,
 });
 
@@ -6572,8 +6572,13 @@ app.listen(PORT, () => {
     };
     setTimeout(tick, 60 * 1000).unref();
     setInterval(tick, 60 * 60 * 1000).unref();
-    if (autoPlan.blockedBy) console.info(`Automatisch weekplan uit: ${autoPlan.blockedBy}`);
-    else {
+    setTimeout(async () => {
+      try {
+        const owner = await getDefaultUser();
+        console.info(`${await autoPlan.describe()}; eigenaar is gebruiker ${owner.id}${owner.username === AUTH_USERNAME ? '' : ' (niet via AUTH_USERNAME)'}`);
+      } catch (e) { console.warn('Automatisch weekplan:', e.message); }
+    }, 15 * 1000).unref();
+    if (!autoPlan.blockedBy) {
       const plan = () => autoPlan.tick().catch(e => console.warn('Automatisch weekplan:', e.message));
       setTimeout(plan, 2 * 60 * 1000).unref();
       setInterval(plan, 60 * 60 * 1000).unref();

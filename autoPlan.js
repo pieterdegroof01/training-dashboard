@@ -43,6 +43,16 @@ function weekToAutoPlan(user, isOwner, nowMs) {
   return monday;
 }
 
+// Is dit account de eigenaar? Gooit een fout als de eigenaar niet zeker vaststaat
+// (databasefout, of AUTH_USERNAME hoort bij geen account en getDefaultUser viel
+// terug op het eerste). tick() slaat het account dan over: liever geen plan dan
+// het plan van de eigenaar overschrijven.
+async function isOwnerStrict(userId, getDefaultUser, ownerUsername) {
+  const owner = await getDefaultUser();
+  if (!ownerUsername || owner.username !== ownerUsername) throw new Error('eigenaar niet vast te stellen via AUTH_USERNAME');
+  return String(owner.id) === String(userId);
+}
+
 // deps: { enabled, runRulesReady, listUserIds, getUser, isOwnerId, generate, log }
 // Twee sloten, allebei nodig: enabled is de schakelaar per omgeving
 // (AUTO_WEEKPLAN=1), runRulesReady volgt uit het canonregister en is met geen
@@ -70,7 +80,18 @@ function createAutoPlan(deps) {
     if (planned.length) log.info(`Automatisch weekplan: ${planned.length} gebruiker(s) gepland`);
     return planned;
   }
-  return { tick, blockedBy };
+  // Eén regel voor het log bij het opstarten: wie de run zou overslaan of plannen.
+  async function describe() {
+    const parts = [];
+    for (const id of await deps.listUserIds()) {
+      let who;
+      try { who = await deps.isOwnerId(id) ? 'eigenaar, overgeslagen' : 'doet mee'; }
+      catch (e) { who = `overgeslagen: ${e.message}`; }
+      parts.push(`gebruiker ${id} ${who}`);
+    }
+    return `Automatisch weekplan ${blockedBy ? `uit (${blockedBy})` : 'aan'}; accounts met weekpatroon: ${parts.join(', ') || 'geen'}`;
+  }
+  return { tick, describe, blockedBy };
 }
 
-module.exports = { runRulesReady, autoPlanTarget, weekToAutoPlan, createAutoPlan, SUNDAY_HOUR_UTC };
+module.exports = { runRulesReady, isOwnerStrict, autoPlanTarget, weekToAutoPlan, createAutoPlan, SUNDAY_HOUR_UTC };

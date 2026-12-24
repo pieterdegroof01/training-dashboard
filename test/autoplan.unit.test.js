@@ -3,7 +3,7 @@
 
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { runRulesReady, autoPlanTarget, weekToAutoPlan, createAutoPlan } = require('../autoPlan');
+const { isOwnerStrict, runRulesReady, autoPlanTarget, weekToAutoPlan, createAutoPlan } = require('../autoPlan');
 const { solveWeek } = require('../planner');
 const { POPULATION_PRIORS, computeRunProfile } = require('../engine');
 
@@ -47,6 +47,17 @@ describe('tick en de twee sloten', () => {
     const { auto, calls } = maak();
     assert.deepEqual(await auto.tick(ZO_AVOND), [{ id: '3', monday: VOLGENDE }]);
     assert.deepEqual(calls, [['2', VOLGENDE], ['3', VOLGENDE]]);
+  });
+  test('zonder zekere eigenaar wordt niemand gepland', async () => {
+    const eigenaar = async () => ({ id: 1, username: 'pieter' });
+    assert.equal(await isOwnerStrict('1', eigenaar, 'pieter'), true);
+    assert.equal(await isOwnerStrict('2', eigenaar, 'pieter'), false);
+    for (const getDefaultUser of [async () => { throw new Error('db weg'); }, async () => ({ id: 1, username: 'ander' })]) {
+      const { auto, calls } = maak({ isOwnerId: id => isOwnerStrict(id, getDefaultUser, 'pieter') });
+      assert.deepEqual(await auto.tick(ZO_AVOND), []);
+      assert.deepEqual(calls, []);
+      assert.match(await auto.describe(), /gebruiker 1 overgeslagen/);
+    }
   });
   test('doet niets zonder schakelaar of zonder loopregels', async () => {
     for (const dicht of [{ enabled: false }, { runRulesReady: false }]) {
