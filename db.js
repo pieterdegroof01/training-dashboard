@@ -1442,7 +1442,7 @@ async function upsertExerciseTemplate(userId, tpl) {
 
 async function getExerciseTemplates(userId) {
   const { rows } = await query(
-    `SELECT template_id, title, primary_muscle_group, secondary_muscle_groups, is_custom
+    `SELECT template_id, title, primary_muscle_group, secondary_muscle_groups, is_custom, type
      FROM exercise_templates WHERE user_id = $1`,
     [userId]
   );
@@ -1453,6 +1453,7 @@ async function getExerciseTemplates(userId) {
       secondary: row.secondary_muscle_groups || [],
       title:     row.title,
       isCustom:  row.is_custom,
+      type:      row.type,
     };
   }
   return map;

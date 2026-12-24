@@ -34,6 +34,7 @@ const planStart = require('./planStart');
 const { skeletonForWeek, storeSkeleton, mergeWeek, planWeek, forecastWeeks } = require('./planWeek');
 const { createAutoPlan, runRulesReady, isOwnerStrict } = require('./autoPlan');
 const strengthPlan = require('./strengthPlan');
+const { createHevyRoutines } = require('./hevyRoutines');
 const coachReport = require('./coachReport');
 const aiBlock = require('./aiBlock');
 const aiUsageLib = require('./aiUsage');
@@ -3038,6 +3039,25 @@ app.put('/api/strength-plan', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// KR6: het schema van PeakForm als routines in de Hevy van de gebruiker. Alleen op
+// een klik; niets anders in de app roept dit aan. Body: de keuzes van
+// strengthLibrary.buildStrengthPlan ({ goal, equipment, level?, sessions?, minutes?,
+// withEndurance?, phase?, age?, swaps? }) en overwrite: true om een routine die de
+// gebruiker in Hevy aanpaste toch te vervangen.
+const hevyRoutines = createHevyRoutines({
+  http: axios,
+  db: { getUserById, saveUserSetting, getHevyWorkouts, getExerciseTemplates, upsertExerciseTemplate },
+  getSecret: userId => koppelingen.secret(userId, 'hevy'),
+  listRoutines: fetchHevyRoutines,
+});
+app.post('/api/strength-plan/hevy', async (req, res) => {
+  try {
+    const user = await reqUser(req);
+    const { overwrite, ...choice } = req.body || {};
+    res.json(await hevyRoutines.send(user.id, choice, { overwrite: overwrite === true }));
+  } catch (err) { res.status(err.status || 500).json({ error: err.message, ...(err.result || {}) }); }
+});
+
 app.get('/api/hevy/workout/:hevyId/muscles', async (req, res) => {
   try {
     const user = await reqUser(req);
@@ -4532,8 +4552,10 @@ app.post('/api/data', async (req, res) => {
     }
     // Het vaste weekpatroon heeft een eigen route met validatie (PUT /api/week-pattern).
     // Formulieren sturen hun hele kopie van settings mee; een oude kopie mag het niet terugzetten.
-    // Voor het eigen krachtschema geldt hetzelfde (PUT /api/strength-plan).
-    if (body.settings) { delete body.settings.weekPattern; delete body.settings.strengthPlan; delete body.settings.planStart; }
+    // Voor het eigen krachtschema (PUT /api/strength-plan), de routines die PeakForm
+    // in Hevy zette (POST /api/strength-plan/hevy) en de start van het plan
+    // (POST /api/plan/start) geldt hetzelfde.
+    if (body.settings) { for (const k of ['weekPattern', 'strengthPlan', 'strengthHevy', 'planStart']) delete body.settings[k]; }
     if (body.settings  !== undefined) fields.settings  = { ...(user.settings  || {}), ...body.settings };
     if (body.patterns  !== undefined) fields.patterns  = normalizeFixedSessions(body.patterns);
     if (body.weekPlan  !== undefined) {
