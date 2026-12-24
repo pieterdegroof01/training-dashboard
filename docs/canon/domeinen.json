@@ -9,6 +9,7 @@
     { "prefix": "INT",  "naam": "Concurrent training en interferentie",           "bestand": "regels/INT.json",  "status": "gepland" },
     { "prefix": "KRA",  "naam": "Krachttraining: volume, progressie, e1RM",       "bestand": "regels/KRA.json",  "status": "gepland" },
     { "prefix": "LOP",  "naam": "Hardlopen: loopbelasting, opbouw, lange loop",   "bestand": "regels/LOP.json",  "status": "omgezet" },
+    { "prefix": "FIE",  "naam": "Fietsen: beginnen, herstarten, opbouw, FTP",   "bestand": "regels/FIE.json",  "status": "omgezet" },
     { "prefix": "VOE",  "naam": "Voeding: energie, macro's, fueling",             "bestand": "regels/VOE.json",  "status": "in_omzetting" },
     { "prefix": "HER",  "naam": "Herstel en readiness: slaap, HRV, overreaching", "bestand": "regels/HER.json",  "status": "gepland" }
   ]

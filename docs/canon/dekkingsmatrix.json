@@ -2967,6 +2967,176 @@
           "gedrag": "De engine gebruikt geen HRV en geen rusthartslag."
         }
       ]
+    },
+    {
+      "id": "V-FIE-01",
+      "domein": "FIE",
+      "vraag": "Hoe begin je met fietsen zonder rithistorie?",
+      "pico": {
+        "p": "Volwassenen die niet of nauwelijks fietsen",
+        "i": "Vast beginschema in minuten op lage intensiteit",
+        "c": "Direct trainen naar beschikbare tijd of CTL-doel",
+        "o": "Volhouden, klachten, conditie"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "onderscheid": [
+        "niveau"
+      ],
+      "regels": [
+        "FIE-01",
+        "FIE-02",
+        "FIE-14"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-FIE-02",
+      "domein": "FIE",
+      "vraag": "Hoeveel ritten per week heb je nodig, en hoe voeg je er een toe?",
+      "pico": {
+        "p": "Fietsers met 1 tot 3 ritten per week",
+        "i": "Meer ritdagen",
+        "c": "Dezelfde tijd in minder ritten",
+        "o": "VO2max, vermogen, volhouden"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "onderscheid": [
+        "urenbudget"
+      ],
+      "regels": [
+        "FIE-09",
+        "FIE-10"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-FIE-03",
+      "domein": "FIE",
+      "vraag": "Hoe snel mogen het weekvolume en de langste rit groeien bij weinig fietsuren?",
+      "pico": {
+        "p": "Fietsers op niveau novice",
+        "i": "Plafond in minuten per week en per rit",
+        "c": "Alleen een CTL-plafond, of de tienprocentregel van het lopen",
+        "o": "Klachten, duurvermogen"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "onderscheid": [
+        "niveau"
+      ],
+      "regels": [
+        "FIE-05",
+        "FIE-06",
+        "FIE-09"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-FIE-04",
+      "domein": "FIE",
+      "vraag": "Wanneer komen de eerste intervallen, en wanneer sessies op watts?",
+      "pico": {
+        "p": "Beginnende en weinig trainende fietsers",
+        "i": "Intervallen na een inleiding",
+        "c": "Intervallen vanaf de eerste week of nooit",
+        "o": "VO2max, vermogen, spierschade, volhouden"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "onderscheid": [
+        "niveau"
+      ],
+      "regels": [
+        "FIE-07",
+        "FIE-08"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-FIE-05",
+      "domein": "FIE",
+      "vraag": "Hoe plan je fietsen zonder bekende FTP, en wat telt als FTP?",
+      "pico": {
+        "p": "Fietsers zonder vermogensmeter of recente test",
+        "i": "Sturen op gevoel en duur, met een eenvoudige test later",
+        "c": "Een aangenomen FTP",
+        "o": "Juiste intensiteit en belasting"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "onderscheid": [
+        "niveau"
+      ],
+      "regels": [
+        "FIE-03",
+        "FIE-04",
+        "FIE-13"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-FIE-06",
+      "domein": "FIE",
+      "vraag": "Hoe herstart je na een periode zonder fietsen?",
+      "pico": {
+        "p": "Fietsers die een maand of langer niet reden",
+        "i": "Korter beginnen en de FTP verlagen",
+        "c": "Verdergaan op het oude niveau",
+        "o": "Tijd tot het oude niveau, klachten"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "onderscheid": [
+        "niveau"
+      ],
+      "regels": [
+        "FIE-11"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-FIE-07",
+      "domein": "FIE",
+      "vraag": "Hoeveel weken en welke langste rit vraagt een fietsdoel?",
+      "pico": {
+        "p": "Recreatieve fietsers met een tocht of wedstrijd",
+        "i": "Plan vanaf de langste rit van nu",
+        "c": "Vast aantal weken per doel",
+        "o": "Doel gehaald, klachten"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "onderscheid": [
+        "niveau",
+        "doeltype"
+      ],
+      "regels": [
+        "FIE-12"
+      ],
+      "leeg": []
     }
   ],
   "niet_van_toepassing": [
@@ -3017,6 +3187,16 @@
         ]
       },
       "reden": "Loopregels gelden voor de discipline lopen; de wisselwerking met kracht staat in INT."
+    },
+    {
+      "domein": "FIE",
+      "toepassing": {
+        "discipline": [
+          "loop",
+          "kracht"
+        ]
+      },
+      "reden": "Fietsregels gelden voor de discipline fietsen; de wisselwerking met lopen en kracht staat in INT."
     }
   ],
   "modifiers": {
@@ -3153,13 +3333,15 @@
           "PER",
           "KRA",
           "LOP",
-          "VOE"
+          "VOE",
+          "FIE"
         ],
         "doel_vragen": [
           "V-PER-04",
           "V-KRA-03",
           "V-LOP-02",
-          "V-VOE-03"
+          "V-VOE-03",
+          "V-FIE-03"
         ],
         "regels": [],
         "leeg": {
@@ -3389,7 +3571,8 @@
         "domeinen": [
           "PER",
           "LOP",
-          "INT"
+          "INT",
+          "FIE"
         ],
         "doel_vragen": [
           "V-PER-04",
@@ -3398,12 +3581,13 @@
           "V-LOP-02",
           "V-LOP-03",
           "V-LOP-05",
-          "V-INT-05"
+          "V-INT-05",
+          "V-FIE-01"
         ],
         "regels": [],
         "leeg": {
           "soort": "geen",
-          "gedrag": "Bij een loop-A-doel komt het niveau uit de loop-CTL, dus een sterke fietser die begint met lopen krijgt daar het beginnersniveau; zonder loopdoel komt het niveau uit de fiets-CTL en remt alleen de groeigrens van 10 procent het loopvolume. LOP-11 en LOP-12 maken van een fietser zonder loophistorie een beginnende loper; de planner volgt die nog niet (CAN09a)."
+          "gedrag": "Bij een loop-A-doel komt het niveau uit de loop-CTL, dus een sterke fietser die begint met lopen krijgt daar het beginnersniveau; zonder loopdoel komt het niveau uit de fiets-CTL en remt alleen de groeigrens van 10 procent het loopvolume. LOP-11 en LOP-12 maken van een fietser zonder loophistorie een beginnende loper; de planner volgt die nog niet (CAN09a). Voor een loper die begint met fietsen legt FIE-02 een latere instap in het beginschema vast; de planner volgt die nog niet (CAN13a)."
         }
       },
       {
@@ -3508,7 +3692,8 @@
         "domeinen": [
           "LOP",
           "PER",
-          "BEL"
+          "BEL",
+          "FIE"
         ],
         "doel_vragen": [
           "V-LOP-02",
@@ -3517,12 +3702,13 @@
           "V-LOP-05",
           "V-LOP-07",
           "V-PER-04",
-          "V-BEL-07"
+          "V-BEL-07",
+          "V-FIE-01"
         ],
         "regels": [],
         "leeg": {
           "soort": "geen",
-          "gedrag": "Geen aanpassing. Het coachgeheugen kent de categorie blessure, maar de engine leest die niet. LOP-21 geeft een advies met een waarschuwing."
+          "gedrag": "Geen aanpassing. Het coachgeheugen kent de categorie blessure, maar de engine leest die niet. LOP-21 geeft een advies met een waarschuwing. FIE-14 geeft bij fietsklachten een advies."
         }
       },
       {
@@ -3810,19 +3996,21 @@
           "BEL",
           "LOP",
           "INT",
-          "EVT"
+          "EVT",
+          "FIE"
         ],
         "doel_vragen": [
           "V-ZON-01",
           "V-BEL-02",
           "V-LOP-01",
           "V-INT-05",
-          "V-EVT-10"
+          "V-EVT-10",
+          "V-FIE-05"
         ],
         "regels": [],
         "leeg": {
           "soort": "engine",
-          "gedrag": "Hellingcorrectie alleen op de detailpagina van een loop; de weekbelasting rekent op gemiddelde snelheid, wat heuvellopen onderschat.",
+          "gedrag": "Hellingcorrectie alleen op de detailpagina van een loop; de weekbelasting rekent op gemiddelde snelheid, wat heuvellopen onderschat. FIE-13 geeft een advies voor binnen rijden.",
           "engine": [
             "engine.runZoneFromActivity",
             "engine.computeNGP"
@@ -3847,7 +4035,8 @@
           "BEL",
           "ZON",
           "PER",
-          "LOP"
+          "LOP",
+          "FIE"
         ],
         "doel_vragen": [
           "V-BEL-02",
@@ -3859,12 +4048,13 @@
           "V-PER-08",
           "V-LOP-01",
           "V-LOP-08",
-          "V-ZON-03"
+          "V-ZON-03",
+          "V-FIE-05"
         ],
         "regels": [],
         "leeg": {
           "soort": "engine",
-          "gedrag": "Terugvalketen naar hartslag, suffer score en vaste waarden; de bron wordt gelabeld, maar weegt even zwaar.",
+          "gedrag": "Terugvalketen naar hartslag, suffer score en vaste waarden; de bron wordt gelabeld, maar weegt even zwaar. FIE-03 en FIE-04 leggen fietsen zonder vermogensmeter vast; de planner volgt die nog niet (CAN13a).",
           "engine": [
             "engine.computeETLForActivity"
           ]
@@ -3887,18 +4077,20 @@
         "domeinen": [
           "ZON",
           "LOP",
-          "PER"
+          "PER",
+          "FIE"
         ],
         "doel_vragen": [
           "V-ZON-05",
           "V-ZON-06",
           "V-LOP-06",
-          "V-PER-13"
+          "V-PER-13",
+          "V-FIE-05"
         ],
         "regels": [],
         "leeg": {
           "soort": "engine",
-          "gedrag": "Fiets: sessies zonder wattdoel. Lopen: geen sessies. Belasting rekent met FTP 280 watt. LOP-07 en LOP-08 leggen lopen zonder drempeltempo vast; de planner volgt die nog niet (CAN09a).",
+          "gedrag": "Fiets: sessies zonder wattdoel. Lopen: geen sessies. Belasting rekent met FTP 280 watt. LOP-07 en LOP-08 leggen lopen zonder drempeltempo vast; de planner volgt die nog niet (CAN09a). FIE-03 verbiedt een aangenomen FTP; de engine volgt dat nog niet (CAN13a).",
           "engine": [
             "planner.zoneWatts",
             "planner.solveWeek"
@@ -3994,18 +4186,20 @@
           "PER",
           "BEL",
           "KRA",
-          "LOP"
+          "LOP",
+          "FIE"
         ],
         "doel_vragen": [
           "V-PER-04",
           "V-BEL-01",
           "V-KRA-04",
-          "V-LOP-02"
+          "V-LOP-02",
+          "V-FIE-06"
         ],
         "regels": [],
         "leeg": {
           "soort": "engine",
-          "gedrag": "Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht en lopen hervatten op de oude zwaarte en de groeigrens van 10 procent. Voor lopen legt LOP-16 de herstart vast; de planner volgt die nog niet (CAN09a).",
+          "gedrag": "Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht en lopen hervatten op de oude zwaarte en de groeigrens van 10 procent. Voor lopen legt LOP-16 de herstart vast; de planner volgt die nog niet (CAN09a). Voor fietsen legt FIE-11 de herstart vast; de planner volgt die nog niet (CAN13a).",
           "engine": [
             "engine.computeMacrocycle"
           ]
@@ -4369,6 +4563,36 @@
         "factor": "materiaal_en_faciliteiten",
         "domein": "HER",
         "reden": "Materiaal bepaalt welke kracht- en fietssessies uitvoerbaar zijn (sessieverdeling en kracht); de regels van dit domein hangen er niet van af."
+      },
+      {
+        "factor": "geslacht_cyclus",
+        "domein": "FIE",
+        "reden": "De gevonden fietsstudies geven geen aanwijzing voor een ander beginschema per geslacht; herbeoordelen bij nieuw bewijs."
+      },
+      {
+        "factor": "energiebeschikbaarheid",
+        "domein": "FIE",
+        "reden": "Een energietekort werkt via het opbouwtempo in PER en de voeding in VOE."
+      },
+      {
+        "factor": "slaap_stress",
+        "domein": "FIE",
+        "reden": "Loopt via de readiness (V-HER-05), niet via eigen fietsregels."
+      },
+      {
+        "factor": "ziekte",
+        "domein": "FIE",
+        "reden": "Ziekte bepaalt of en hoeveel er getraind wordt (periodisering en herstel); de regels van dit domein veranderen er niet door."
+      },
+      {
+        "factor": "medicatie",
+        "domein": "FIE",
+        "reden": "Medicatie werkt via hartslag en zones (ZON) en via het advies van een arts; het beginschema stuurt op gevoel."
+      },
+      {
+        "factor": "materiaal_en_faciliteiten",
+        "domein": "FIE",
+        "reden": "Binnen of buiten staat in FIE-13; de keuze van het format hoort bij de workoutbibliotheek."
       }
     ]
   },

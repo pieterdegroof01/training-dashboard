@@ -28,7 +28,7 @@ TSS is de valuta van het systeem. Andrew Coggan en Hunter Allen definieerden Tra
 
 FTP, het Functioneel Drempelvermogen, is het gemiddeld vermogen dat je theoretisch 60 minuten vol kunt houden. In de praktijk wordt het meestal bepaald als 95% van je gemiddeld vermogen over een 20-minutentest, of via andere protocollen. FTP is het ankerpunt van het systeem: alle zonegrenzen, alle TSS-berekeningen en alle trainingsintensiteiten zijn ervan afgeleid. Als je FTP verkeerd is, is alles wat ervan afhangt ook verkeerd.
 
-PeakForm berekent FTP automatisch als de mediaan van de top-3 genormaliseerde vermogenswaarden uit je Strava-ritten van de afgelopen 60 dagen, vermenigvuldigd met 0.95. Dit is een pragmatische aanpak die goed werkt als je regelmatig intensieve ritten doet. Na periodes van ziekte of rust zal de berekende FTP te hoog uitvallen omdat de historische ritten zwaarder wegen dan je actuele conditie. Daarom heeft PeakForm een tijdsgewogen decay ingebouwd: ritten ouder dan 30 dagen wegen minder mee, ritten ouder dan 45 dagen nog minder.
+PeakForm leidt de FTP af uit het beste gemeten vermogen over 20 minuten van de laatste 60 dagen, maal 0,95 (FIE-04). Dat werkt goed als je regelmatig voluit rijdt; na een periode met alleen rustige ritten valt de waarde te laag uit, en na een pauze te hoog tot de oude ritten uit het venster lopen (zie FIE-11). Vermogen dat Strava uit snelheid schat telt nooit mee. Zonder FTP plant de app op gevoel en in minuten (FIE-03), zie "Beginnen met fietsen".
 
 ---
 
@@ -349,6 +349,24 @@ Drie loopdagen is het advies, één mag (LOP-14). Bij weinig conditie helpt twee
 Intensiteit komt later. Eerst een paar weken aaneengesloten lopen, dan enkele korte versnellingen op gevoel (LOP-18), en pas met een drempeltempo en genoeg loopminuten echt tempo- en drempelwerk (LOP-19). Bij beginners ging een week met een hogere ervaren zwaarte samen met meer blessures (Kluitenberg et al., 2016). Hoe lang het tot een doel duurt volgt uit de langste loop van nu en de sprongregel, niet uit een vaste toeslag per niveau (LOP-20).
 
 De week zelf is eenvoudig: hoogstens één kwaliteitsloop, op afstand van de lange loop, en de rest rustig (LOP-09).
+
+---
+
+## Beginnen met fietsen
+
+Deze sectie legt uit; de getallen staan in het regelregister (docs/canon/regels/FIE.json). Fietsen geeft geen schokbelasting. De loopregels over sprongen en tien procent per week gelden hier dus niet, en iemand met een goede conditie kan sneller instappen. Wat wel tijd kost is wennen aan duur en houding: nek, knieën en zitvlak zijn de plekken waar recreatieve fietsers het vaakst last van krijgen (Wilber et al., 1995).
+
+Een beginnende fietser reed het afgelopen jaar minder dan twaalf keer (FIE-01). Hij volgt acht weken lang een vast schema van drie rustige ritten, van drie keer een half uur naar drie uur per week met een lange rit van anderhalf uur (FIE-02). De basis is het HERITAGE-onderzoek, waarin ongetrainde volwassenen drie keer per week fietsten, 742 van de 855 het afmaakten en de VO2max gemiddeld 17 procent steeg (Sarzynski et al., 2022). Wie al genoeg aan een andere duursport doet, stapt halverwege in.
+
+Drie ritten per week is het advies, één mag (FIE-09). In een studie met ongetrainde mannen gaf één uur per week vrijwel geen winst en vier of vijf uur bij iedereen (Montero en Lundby, 2017). Meer dagen betekende daar ook meer minuten, dus hoeveel aan de frequentie ligt is niet te zeggen. Extra dagen beginnen kort en rustig (FIE-10).
+
+Voor de groei per week en van de langste rit bestaat bij fietsers geen goed onderzoek. De grenzen zijn daarom keuzes naar gangbare schema's: hoogstens vijftien procent of een half uur per week erbij (FIE-05) en de langste rit hoogstens een half uur langer (FIE-06). Ze gelden op niveau novice, omdat het CTL-plafond (PER-07) daar te veel toelaat: bij een CTL van nul vraagt het al ruim vier uur in de eerste week.
+
+De eerste intervallen komen na vier weken, op gevoel (FIE-07). Voor de conditie zou eerder kunnen: ongetrainde mannen deden sprints vanaf week één (Gillen et al., 2016). We wachten omdat een eerste zware spinningles in zeldzame gevallen ernstige spierafbraak geeft (Masuda et al., 2022). Sessies met wattdoel vragen een bekende FTP en genoeg fietsminuten (FIE-08).
+
+Zonder FTP stuurt de app op praattempo en minuten, nooit op een aangenomen waarde (FIE-03). Als FTP telt een 20-minutentest, een ramptest of gemeten vermogen uit ritten (FIE-04). De 20-minutentest is bij minder getrainde fietsers eerder te laag dan te hoog (Valenzuela et al., 2018); de 75 procent van de ramptest is praktijk zonder gevonden studie. Binnen valt hetzelfde vermogen vaak zwaarder (FIE-13).
+
+Na een maand of langer zonder fietsen begint de atleet korter en met een lagere FTP (FIE-11). Hoe lang het tot een doel duurt volgt uit de langste rit van nu, met een minimum per afstand (FIE-12). Bij klachten groeit de week niet en is de afstelling het eerste om na te kijken (FIE-14).
 
 ---
 

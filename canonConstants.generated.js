@@ -256,6 +256,106 @@ const CONSTANTEN = {
     }
   },
   "RECOVERY_LOAD_FACTOR": 0.6,
+  "RIDE_DAYS_ADVISED": 3,
+  "RIDE_DEFAULT_SPEED_KMH": 22,
+  "RIDE_EASY_RPE_MAX": 4,
+  "RIDE_EXTRA_DAYS_LOW_VOLUME": 2,
+  "RIDE_EXTRA_DAY_FRACTION": 0.5,
+  "RIDE_EXTRA_DAY_HOLD_WEEKS": 1,
+  "RIDE_EXTRA_DAY_MIN_MINUTES": 30,
+  "RIDE_FEW_DAYS_LONG_SHARE": 0.5,
+  "RIDE_FEW_DAYS_MAX": 3,
+  "RIDE_FIRST_INTERVAL": {
+    "herhalingen": 3,
+    "maxHerhalingen": 5,
+    "werkMin": 5,
+    "herstelMin": 5,
+    "warmupMin": 10,
+    "cooldownMin": 5
+  },
+  "RIDE_FIRST_INTERVAL_AFTER_WEEKS": 4,
+  "RIDE_FIRST_INTERVAL_RPE": 6,
+  "RIDE_FIRST_INTERVAL_STEP_WEEKS": 2,
+  "RIDE_FTP_20MIN_FACTOR": 0.95,
+  "RIDE_FTP_MAX_AGE_DAYS": 84,
+  "RIDE_FTP_RAMP_FACTOR": 0.75,
+  "RIDE_FTP_WINDOW_DAYS": 60,
+  "RIDE_GOAL_LONG_FRACTION": 0.75,
+  "RIDE_GOAL_MIN_WEEKS": {
+    "gran_fondo_75": 8,
+    "gran_fondo_100": 10,
+    "gran_fondo_150": 12,
+    "time_trial": 12,
+    "criterium": 12,
+    "road_race": 12
+  },
+  "RIDE_GROWTH_REFERENCE_WEEKS": 4,
+  "RIDE_INDOOR_FTP_REDUCTION": 0.05,
+  "RIDE_LONG_MAX_STEP_FRACTION": 0.5,
+  "RIDE_LONG_MAX_STEP_MINUTES": 30,
+  "RIDE_LONG_WINDOW_DAYS": 30,
+  "RIDE_LOW_VOLUME_MINUTES": 150,
+  "RIDE_NOVICE_FIT_MINUTES": 120,
+  "RIDE_NOVICE_FIT_START_WEEK": 5,
+  "RIDE_NOVICE_MAX_MISSED": 1,
+  "RIDE_NOVICE_MAX_RIDES": 12,
+  "RIDE_NOVICE_MIN_RIDE_MINUTES": 20,
+  "RIDE_NOVICE_PROGRAM": [
+    [
+      30,
+      30,
+      30
+    ],
+    [
+      30,
+      30,
+      40
+    ],
+    [
+      35,
+      35,
+      45
+    ],
+    [
+      35,
+      35,
+      55
+    ],
+    [
+      40,
+      40,
+      60
+    ],
+    [
+      40,
+      40,
+      70
+    ],
+    [
+      45,
+      45,
+      75
+    ],
+    [
+      45,
+      45,
+      90
+    ]
+  ],
+  "RIDE_NOVICE_WINDOW_DAYS": 365,
+  "RIDE_QUALITY_MIN_RIDES": 2,
+  "RIDE_QUALITY_MIN_WEEK_MINUTES": 120,
+  "RIDE_QUALITY_WINDOW_WEEKS": 4,
+  "RIDE_RESTART_EASY_WEEKS": 2,
+  "RIDE_RESTART_FRACTION": 0.7,
+  "RIDE_RESTART_FTP_FACTOR": 0.9,
+  "RIDE_RESTART_GAP_DAYS": 28,
+  "RIDE_RESTART_HOLD_WEEKS": 1,
+  "RIDE_RESTART_LONG_FRACTION": 0.5,
+  "RIDE_RESTART_LONG_GAP_DAYS": 84,
+  "RIDE_RESTART_MAX_MINUTES": 90,
+  "RIDE_WEEK_GROWTH": 1.15,
+  "RIDE_WEEK_GROWTH_MIN_MINUTES": 30,
   "RIEGEL_EXPONENT": 1.07,
   "ROLLING_BLOCK_WEEKS": 12,
   "RPE_HIGH_MARGIN": 1,
@@ -405,6 +505,659 @@ const CONSTANTEN = {
 };
 
 const CANON_REGELS = {
+  "FIE-01": {
+    "engine_volgt": "CAN13a",
+    "parameters": {
+      "rideNoviceMaxRides": {
+        "band": [
+          6,
+          24
+        ],
+        "constante": "RIDE_NOVICE_MAX_RIDES",
+        "eenheid": "ritten in de laatste 12 maanden",
+        "waarde": 12
+      },
+      "rideNoviceMinRideMinutes": {
+        "band": [
+          15,
+          30
+        ],
+        "constante": "RIDE_NOVICE_MIN_RIDE_MINUTES",
+        "eenheid": "minuten vanaf wanneer een rit telt",
+        "waarde": 20
+      },
+      "rideNoviceWindowDays": {
+        "band": [
+          180,
+          365
+        ],
+        "constante": "RIDE_NOVICE_WINDOW_DAYS",
+        "eenheid": "dagen terug",
+        "waarde": 365
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ]
+    },
+    "type": "keuze"
+  },
+  "FIE-02": {
+    "atleetmelding": {
+      "niveau": "waarschuwing",
+      "tekst": "Begin rustig. Heb je pijn op de borst, ben je snel buiten adem of duizelig bij inspanning, of heb je een hart-, nier- of stofwisselingsziekte, overleg dan eerst met je huisarts."
+    },
+    "engine_volgt": "CAN13a",
+    "parameters": {
+      "rideNoviceFitMinutes": {
+        "band": [
+          90,
+          180
+        ],
+        "constante": "RIDE_NOVICE_FIT_MINUTES",
+        "eenheid": "minuten andere duursport per week",
+        "waarde": 120
+      },
+      "rideNoviceFitStartWeek": {
+        "band": [
+          3,
+          6
+        ],
+        "constante": "RIDE_NOVICE_FIT_START_WEEK",
+        "eenheid": "startweek in het schema bij een goede conditie",
+        "waarde": 5
+      },
+      "rideNoviceMaxMissed": {
+        "band": [
+          0,
+          1
+        ],
+        "constante": "RIDE_NOVICE_MAX_MISSED",
+        "eenheid": "gemiste korte ritten waarmee een week nog telt",
+        "waarde": 1
+      },
+      "rideNoviceProgram": {
+        "constante": "RIDE_NOVICE_PROGRAM",
+        "eenheid": "minuten per rit per week, de lange rit als laatste",
+        "waarde": [
+          [
+            30,
+            30,
+            30
+          ],
+          [
+            30,
+            30,
+            40
+          ],
+          [
+            35,
+            35,
+            45
+          ],
+          [
+            35,
+            35,
+            55
+          ],
+          [
+            40,
+            40,
+            60
+          ],
+          [
+            40,
+            40,
+            70
+          ],
+          [
+            45,
+            45,
+            75
+          ],
+          [
+            45,
+            45,
+            90
+          ]
+        ]
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "FIE-03": {
+    "engine_volgt": "CAN13a",
+    "parameters": {
+      "rideEasyRpeMax": {
+        "band": [
+          3,
+          5
+        ],
+        "constante": "RIDE_EASY_RPE_MAX",
+        "eenheid": "RPE op een schaal van 0 tot 10",
+        "waarde": 4
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "FIE-04": {
+    "engine_volgt": "CAN13a",
+    "parameters": {
+      "rideFtp20minFactor": {
+        "band": [
+          0.9,
+          0.95
+        ],
+        "constante": "RIDE_FTP_20MIN_FACTOR",
+        "eenheid": "fractie van het gemiddelde vermogen over 20 minuten",
+        "waarde": 0.95
+      },
+      "rideFtpMaxAgeDays": {
+        "band": [
+          42,
+          120
+        ],
+        "constante": "RIDE_FTP_MAX_AGE_DAYS",
+        "eenheid": "dagen dat een testwaarde zonder nieuwe test geldt",
+        "waarde": 84
+      },
+      "rideFtpRampFactor": {
+        "band": [
+          0.72,
+          0.77
+        ],
+        "constante": "RIDE_FTP_RAMP_FACTOR",
+        "eenheid": "fractie van de beste minuut in een ramptest",
+        "waarde": 0.75
+      },
+      "rideFtpWindowDays": {
+        "band": [
+          42,
+          90
+        ],
+        "constante": "RIDE_FTP_WINDOW_DAYS",
+        "eenheid": "dagen terug voor FTP uit ritten",
+        "waarde": 60
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "FIE-05": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Deze week is een stuk langer dan je gewend bent. Dat kan, maar rijd alles rustig en let op je knieën, nek en zitvlak."
+    },
+    "engine_volgt": "CAN13a",
+    "parameters": {
+      "rideGrowthReferenceWeeks": {
+        "band": [
+          3,
+          6
+        ],
+        "constante": "RIDE_GROWTH_REFERENCE_WEEKS",
+        "eenheid": "volle weken terug",
+        "waarde": 4
+      },
+      "rideWeekGrowth": {
+        "band": [
+          1.1,
+          1.3
+        ],
+        "constante": "RIDE_WEEK_GROWTH",
+        "eenheid": "factor op de fietsminuten van de referentieweek",
+        "waarde": 1.15
+      },
+      "rideWeekGrowthMinMinutes": {
+        "band": [
+          15,
+          45
+        ],
+        "constante": "RIDE_WEEK_GROWTH_MIN_MINUTES",
+        "eenheid": "minuten die er altijd bij mogen",
+        "waarde": 30
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ],
+      "niveau": [
+        "novice"
+      ]
+    },
+    "type": "keuze"
+  },
+  "FIE-06": {
+    "engine_volgt": "CAN13a",
+    "parameters": {
+      "rideLongMaxStepFraction": {
+        "band": [
+          0.25,
+          0.5
+        ],
+        "constante": "RIDE_LONG_MAX_STEP_FRACTION",
+        "eenheid": "fractie boven de langste rit",
+        "waarde": 0.5
+      },
+      "rideLongMaxStepMinutes": {
+        "band": [
+          20,
+          45
+        ],
+        "constante": "RIDE_LONG_MAX_STEP_MINUTES",
+        "eenheid": "minuten boven de langste rit",
+        "waarde": 30
+      },
+      "rideLongWindowDays": {
+        "band": [
+          21,
+          42
+        ],
+        "constante": "RIDE_LONG_WINDOW_DAYS",
+        "eenheid": "dagen terug",
+        "waarde": 30
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ],
+      "niveau": [
+        "novice"
+      ]
+    },
+    "type": "keuze"
+  },
+  "FIE-07": {
+    "atleetmelding": {
+      "niveau": "waarschuwing",
+      "tekst": "Sla de eerste weken een zware spinningles of felle groepsrit over. Krijg je na een harde rit hevige spierpijn, zwakke benen of donkere urine, bel dan direct een arts."
+    },
+    "engine_volgt": "CAN13a",
+    "parameters": {
+      "rideFirstInterval": {
+        "constante": "RIDE_FIRST_INTERVAL",
+        "eenheid": "format",
+        "waarde": {
+          "herhalingen": 3,
+          "maxHerhalingen": 5,
+          "werkMin": 5,
+          "herstelMin": 5,
+          "warmupMin": 10,
+          "cooldownMin": 5
+        }
+      },
+      "rideFirstIntervalAfterWeeks": {
+        "band": [
+          2,
+          6
+        ],
+        "constante": "RIDE_FIRST_INTERVAL_AFTER_WEEKS",
+        "eenheid": "weken fietsen",
+        "waarde": 4
+      },
+      "rideFirstIntervalRpe": {
+        "band": [
+          5,
+          7
+        ],
+        "constante": "RIDE_FIRST_INTERVAL_RPE",
+        "eenheid": "RPE op een schaal van 0 tot 10",
+        "waarde": 6
+      },
+      "rideFirstIntervalStepWeeks": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "RIDE_FIRST_INTERVAL_STEP_WEEKS",
+        "eenheid": "weken per extra herhaling",
+        "waarde": 2
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ]
+    },
+    "type": "keuze"
+  },
+  "FIE-08": {
+    "engine_volgt": "CAN13a",
+    "parameters": {
+      "rideQualityMinRides": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "RIDE_QUALITY_MIN_RIDES",
+        "eenheid": "ritten per week",
+        "waarde": 2
+      },
+      "rideQualityMinWeekMinutes": {
+        "band": [
+          90,
+          180
+        ],
+        "constante": "RIDE_QUALITY_MIN_WEEK_MINUTES",
+        "eenheid": "fietsminuten per week",
+        "waarde": 120
+      },
+      "rideQualityWindowWeeks": {
+        "band": [
+          3,
+          8
+        ],
+        "constante": "RIDE_QUALITY_WINDOW_WEEKS",
+        "eenheid": "weken terug",
+        "waarde": 4
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ]
+    },
+    "type": "keuze"
+  },
+  "FIE-09": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Met één rit per week blijf je bezig, maar ga je weinig vooruit. Twee of drie ritten werken beter. Eén mag gewoon."
+    },
+    "engine_volgt": "CAN13a",
+    "parameters": {
+      "rideDaysAdvised": {
+        "band": [
+          2,
+          4
+        ],
+        "constante": "RIDE_DAYS_ADVISED",
+        "eenheid": "ritten per week",
+        "waarde": 3
+      },
+      "rideFewDaysLongShare": {
+        "band": [
+          0.35,
+          0.6
+        ],
+        "constante": "RIDE_FEW_DAYS_LONG_SHARE",
+        "eenheid": "fractie van de fietsminuten van de week",
+        "waarde": 0.5
+      },
+      "rideFewDaysMax": {
+        "band": [
+          2,
+          3
+        ],
+        "constante": "RIDE_FEW_DAYS_MAX",
+        "eenheid": "ritten per week waarbij de ruimere lange rit geldt",
+        "waarde": 3
+      }
+    },
+    "sterkte": "advies",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "FIE-10": {
+    "engine_volgt": "CAN13a",
+    "parameters": {
+      "rideExtraDayFraction": {
+        "band": [
+          0.3,
+          1
+        ],
+        "constante": "RIDE_EXTRA_DAY_FRACTION",
+        "eenheid": "fractie van de gewone ritduur",
+        "waarde": 0.5
+      },
+      "rideExtraDayHoldWeeks": {
+        "band": [
+          1,
+          2
+        ],
+        "constante": "RIDE_EXTRA_DAY_HOLD_WEEKS",
+        "eenheid": "weken op hetzelfde weektotaal",
+        "waarde": 1
+      },
+      "rideExtraDayMinMinutes": {
+        "band": [
+          20,
+          45
+        ],
+        "constante": "RIDE_EXTRA_DAY_MIN_MINUTES",
+        "eenheid": "minuten",
+        "waarde": 30
+      },
+      "rideExtraDaysLowVolume": {
+        "band": [
+          1,
+          2
+        ],
+        "constante": "RIDE_EXTRA_DAYS_LOW_VOLUME",
+        "eenheid": "extra dagen tegelijk onder de grens",
+        "waarde": 2
+      },
+      "rideLowVolumeMinutes": {
+        "band": [
+          90,
+          180
+        ],
+        "constante": "RIDE_LOW_VOLUME_MINUTES",
+        "eenheid": "fietsminuten per week",
+        "waarde": 150
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ]
+    },
+    "type": "keuze"
+  },
+  "FIE-11": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Je hebt een maand of langer niet gefietst. Je conditie is wat gezakt, dus we beginnen korter. Doe een nieuwe FTP-test zodra je weer in je ritme zit."
+    },
+    "engine_volgt": "CAN13a",
+    "parameters": {
+      "rideRestartEasyWeeks": {
+        "band": [
+          1,
+          4
+        ],
+        "constante": "RIDE_RESTART_EASY_WEEKS",
+        "eenheid": "weken zonder intervallen",
+        "waarde": 2
+      },
+      "rideRestartFraction": {
+        "band": [
+          0.5,
+          0.9
+        ],
+        "constante": "RIDE_RESTART_FRACTION",
+        "eenheid": "fractie van de gewone ritduur van voor de pauze",
+        "waarde": 0.7
+      },
+      "rideRestartFtpFactor": {
+        "band": [
+          0.8,
+          1
+        ],
+        "constante": "RIDE_RESTART_FTP_FACTOR",
+        "eenheid": "factor op de FTP van voor de pauze",
+        "waarde": 0.9
+      },
+      "rideRestartGapDays": {
+        "band": [
+          21,
+          42
+        ],
+        "constante": "RIDE_RESTART_GAP_DAYS",
+        "eenheid": "dagen zonder rit",
+        "waarde": 28
+      },
+      "rideRestartHoldWeeks": {
+        "band": [
+          1,
+          2
+        ],
+        "constante": "RIDE_RESTART_HOLD_WEEKS",
+        "eenheid": "weken gelijk houden",
+        "waarde": 1
+      },
+      "rideRestartLongFraction": {
+        "band": [
+          0.3,
+          0.7
+        ],
+        "constante": "RIDE_RESTART_LONG_FRACTION",
+        "eenheid": "fractie van de gewone ritduur na een lange pauze",
+        "waarde": 0.5
+      },
+      "rideRestartLongGapDays": {
+        "band": [
+          56,
+          120
+        ],
+        "constante": "RIDE_RESTART_LONG_GAP_DAYS",
+        "eenheid": "dagen zonder rit",
+        "waarde": 84
+      },
+      "rideRestartMaxMinutes": {
+        "band": [
+          60,
+          120
+        ],
+        "constante": "RIDE_RESTART_MAX_MINUTES",
+        "eenheid": "minuten per rit",
+        "waarde": 90
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ]
+    },
+    "type": "keuze"
+  },
+  "FIE-12": {
+    "atleetmelding": {
+      "niveau": "waarschuwing",
+      "tekst": "Deze datum is krap voor je huidige langste rit. Meedoen kan, maar rijd rustig, eet onderweg en plan pauzes, of kies een kortere afstand."
+    },
+    "engine_volgt": "CAN13a",
+    "parameters": {
+      "rideDefaultSpeedKmh": {
+        "band": [
+          18,
+          28
+        ],
+        "constante": "RIDE_DEFAULT_SPEED_KMH",
+        "eenheid": "km per uur zolang de eigen snelheid onbekend is",
+        "waarde": 22
+      },
+      "rideGoalLongFraction": {
+        "band": [
+          0.6,
+          0.9
+        ],
+        "constante": "RIDE_GOAL_LONG_FRACTION",
+        "eenheid": "fractie van de verwachte duur van de tocht",
+        "waarde": 0.75
+      },
+      "rideGoalMinWeeks": {
+        "constante": "RIDE_GOAL_MIN_WEEKS",
+        "eenheid": "weken tot het doel",
+        "waarde": {
+          "gran_fondo_75": 8,
+          "gran_fondo_100": 10,
+          "gran_fondo_150": 12,
+          "time_trial": 12,
+          "criterium": 12,
+          "road_race": 12
+        }
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "FIE-13": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Binnen voelt hetzelfde vermogen vaak zwaarder. Zet een ventilator neer en verlaag het doel gerust 5 procent."
+    },
+    "engine_volgt": "CAN13a",
+    "parameters": {
+      "rideIndoorFtpReduction": {
+        "band": [
+          0,
+          0.15
+        ],
+        "constante": "RIDE_INDOOR_FTP_REDUCTION",
+        "eenheid": "fractie lager wattdoel binnen",
+        "waarde": 0.05
+      }
+    },
+    "sterkte": "advies",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "FIE-14": {
+    "atleetmelding": {
+      "niveau": "waarschuwing",
+      "tekst": "Pijn die terugkomt is geen kwestie van doorbijten. Bouw deze week niet op en controleer zadelhoogte en reikwijdte. Houdt het aan, ga dan naar een fysiotherapeut."
+    },
+    "engine_volgt": "CAN13a",
+    "parameters": {},
+    "sterkte": "advies",
+    "toepassing": {
+      "discipline": [
+        "fiets"
+      ]
+    },
+    "type": "bewijs"
+  },
   "LOP-01": {
     "parameters": {
       "runFallbackLoadPerHour": {

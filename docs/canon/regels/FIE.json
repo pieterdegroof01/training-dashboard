@@ -1,0 +1,882 @@
+{
+  "domein": "FIE",
+  "regels": [
+    {
+      "id": "FIE-01",
+      "status": "actief",
+      "regel": "Een beginnende fietser heeft in de laatste 12 maanden minder dan 12 ritten van minstens 20 minuten gereden. Wie er meer reed maar 28 dagen of langer niet, is een herstarter (FIE-11).",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "parameters": {
+        "rideNoviceMaxRides": {
+          "waarde": 12,
+          "eenheid": "ritten in de laatste 12 maanden",
+          "band": [
+            6,
+            24
+          ],
+          "constante": "RIDE_NOVICE_MAX_RIDES"
+        },
+        "rideNoviceMinRideMinutes": {
+          "waarde": 20,
+          "eenheid": "minuten vanaf wanneer een rit telt",
+          "band": [
+            15,
+            30
+          ],
+          "constante": "RIDE_NOVICE_MIN_RIDE_MINUTES"
+        },
+        "rideNoviceWindowDays": {
+          "waarde": 365,
+          "eenheid": "dagen terug",
+          "band": [
+            180,
+            365
+          ],
+          "constante": "RIDE_NOVICE_WINDOW_DAYS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "montero2017"
+      ],
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "toelichting": "Geen studie geeft een grens. Twaalf ritten is gemiddeld één per maand, veel minder dan de ene rit per week die bij Montero en Lundby (2017) al geen aantoonbare winst gaf. Ritten naar het werk tellen mee. Dit is een andere indeling dan het niveau novice uit PER-12 en PER-13, dat op CTL en historie rust: een novice kan al jaren rustig fietsen. De grens is ruimer dan LOP-11 omdat fietsen geen schokbelasting geeft; hier gaat het om wennen aan duur en houding, niet om botten en pezen die een heel jaar tellen.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "FIE-02",
+      "status": "actief",
+      "regel": "Een beginnende fietser volgt een schema van 8 weken met 3 ritten per week, van 3 keer 30 minuten naar 45, 45 en 90 minuten, rustig (FIE-03) op het blok van FIE-07 na en zonder herstelweek. Wie eraan begint maakt het af, ook als hij intussen 12 ritten heeft. Hij gaat een week verder als de lange rit gereden is en hoogstens 1 andere rit ontbreekt; anders herhaalt hij de week. Wie de laatste 4 weken gemiddeld minstens 120 minuten per week een andere duursport deed, begint bij week 5.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "parameters": {
+        "rideNoviceProgram": {
+          "waarde": [
+            [
+              30,
+              30,
+              30
+            ],
+            [
+              30,
+              30,
+              40
+            ],
+            [
+              35,
+              35,
+              45
+            ],
+            [
+              35,
+              35,
+              55
+            ],
+            [
+              40,
+              40,
+              60
+            ],
+            [
+              40,
+              40,
+              70
+            ],
+            [
+              45,
+              45,
+              75
+            ],
+            [
+              45,
+              45,
+              90
+            ]
+          ],
+          "eenheid": "minuten per rit per week, de lange rit als laatste",
+          "constante": "RIDE_NOVICE_PROGRAM"
+        },
+        "rideNoviceMaxMissed": {
+          "waarde": 1,
+          "eenheid": "gemiste korte ritten waarmee een week nog telt",
+          "band": [
+            0,
+            1
+          ],
+          "constante": "RIDE_NOVICE_MAX_MISSED"
+        },
+        "rideNoviceFitMinutes": {
+          "waarde": 120,
+          "eenheid": "minuten andere duursport per week",
+          "band": [
+            90,
+            180
+          ],
+          "constante": "RIDE_NOVICE_FIT_MINUTES"
+        },
+        "rideNoviceFitStartWeek": {
+          "waarde": 5,
+          "eenheid": "startweek in het schema bij een goede conditie",
+          "band": [
+            3,
+            6
+          ],
+          "constante": "RIDE_NOVICE_FIT_START_WEEK"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "waarschuwing",
+        "tekst": "Begin rustig. Heb je pijn op de borst, ben je snel buiten adem of duizelig bij inspanning, of heb je een hart-, nier- of stofwisselingsziekte, overleg dan eerst met je huisarts."
+      },
+      "bronnen": [
+        "sarzynski2022",
+        "montero2017",
+        "riebe2015",
+        "macmillan_50km"
+      ],
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "voorrang": [
+        {
+          "boven": "PER-04",
+          "reden": "Het schema is licht en heeft geen herstelweken; herhalen vervangt ze."
+        },
+        {
+          "boven": "FIE-05",
+          "reden": "De weekstappen liggen vast in het schema."
+        },
+        {
+          "boven": "FIE-06",
+          "reden": "De lange rit ligt vast in het schema."
+        }
+      ],
+      "toelichting": "De basis is het HERITAGE-programma: ongetrainde volwassenen fietsten 3 keer per week, eerst 30 minuten op 55 procent van VO2max en na 14 weken 50 minuten op 75 procent, zonder herstelweken; 742 van de 855 deelnemers maakten het af en de VO2max steeg gemiddeld 17 procent (Sarzynski et al. 2022). Ons schema groeit in duur in plaats van in intensiteit, omdat een beginner voor een tocht vooral zadeltijd nodig heeft. De eindweek van 180 minuten blijft binnen wat ongetrainde jonge mannen bij Montero en Lundby (2017) zes weken lang vanaf dag één deden (tot 300 minuten, bovendien intensiever). Het is rustiger dan het schema van 8 weken naar 50 km van Macmillan (90 naar 270 minuten). Dit schema zelf is niet getest. Bij 2 ritten per week vervalt een korte rit, bij 1 rit blijft alleen de lange over. Wie rustig begint zonder klachten hoeft volgens het ACSM-advies niet eerst langs een arts (Riebe et al. 2015). De instap op week 5 voor een fitte loper is een keuze: hart en longen zijn er al, zitvlak, nek en knieën nog niet.",
+      "herbeoordeling": "Eigen gegevens over welke week mensen herhalen.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "FIE-03",
+      "status": "actief",
+      "regel": "Zonder bekende FTP plant de app fietsen in minuten en op gevoel: rustig is hele zinnen kunnen praten, hoogstens 4 op een schaal van 10. Er staan geen watts in het plan en er wordt nooit met een aangenomen FTP gerekend. Zwaarder werk is alleen het blok uit FIE-07.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "parameters": {
+        "rideEasyRpeMax": {
+          "waarde": 4,
+          "eenheid": "RPE op een schaal van 0 tot 10",
+          "band": [
+            3,
+            5
+          ],
+          "constante": "RIDE_EASY_RPE_MAX"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Trainingsstudie op de fiets, maar bij jonge, fitte volwassenen en zonder kracht of lopen ernaast."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "porcari2018",
+        "foster2020"
+      ],
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "toelichting": "Porcari et al. (2018), gerandomiseerd, op een fietsergometer: tien weken trainen op het hoogste niveau waarop praten nog lukt gaf evenveel VO2max-winst als trainen op hartslagreserve (10,6 tegen 11,5 procent). Comfortabel praten ligt onder de eerste drempel (Foster et al. 2020). De RPE van 4 is een eigen vertaling. Is de fiets-LTHR bekend, dan mag de hartslag de zone bepalen (canontekst \"Hartslagzones op LTHR voor het fietsen\"). De verwachte belasting volgt uit duur en de IF van de zone, niet uit watts. De engine valt nu terug op 280 watt, de waarde van één atleet; bij een beginner met een FTP van 150 zou een rit van 120 watt dan nog geen derde van de echte belasting krijgen.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "FIE-04",
+      "status": "actief",
+      "regel": "Als FTP geldt alleen: 95 procent van het beste gemiddelde over 20 minuten, uit een test of uit gemeten vermogen van de laatste 60 dagen; 75 procent van de beste minuut van een ramptest; of een waarde die de atleet zelf uit zo een test invult. Door Strava geschat vermogen telt nooit. Een waarde ouder dan 84 dagen vraagt om een nieuwe test voordat er hard werk op rust, en tijdens het schema van FIE-02 geldt nog geen FTP: een beginner test pas daarna.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "parameters": {
+        "rideFtp20minFactor": {
+          "waarde": 0.95,
+          "eenheid": "fractie van het gemiddelde vermogen over 20 minuten",
+          "band": [
+            0.9,
+            0.95
+          ],
+          "constante": "RIDE_FTP_20MIN_FACTOR"
+        },
+        "rideFtpRampFactor": {
+          "waarde": 0.75,
+          "eenheid": "fractie van de beste minuut in een ramptest",
+          "band": [
+            0.72,
+            0.77
+          ],
+          "constante": "RIDE_FTP_RAMP_FACTOR"
+        },
+        "rideFtpWindowDays": {
+          "waarde": 60,
+          "eenheid": "dagen terug voor FTP uit ritten",
+          "band": [
+            42,
+            90
+          ],
+          "constante": "RIDE_FTP_WINDOW_DAYS"
+        },
+        "rideFtpMaxAgeDays": {
+          "waarde": 84,
+          "eenheid": "dagen dat een testwaarde zonder nieuwe test geldt",
+          "band": [
+            42,
+            120
+          ],
+          "constante": "RIDE_FTP_MAX_AGE_DAYS"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Kleine studies bij vooral mannelijke, getrainde fietsers; de ramptest rust alleen op praktijk."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "valenzuela2018",
+        "borszcz2019",
+        "gillen2016",
+        "trainerroad_ramp",
+        "zwift_ftp"
+      ],
+      "engine": [
+        "engine.rollingFtp",
+        "engine.knownFtpForDate"
+      ],
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "toelichting": "De 20-minutentest ligt bij getrainde fietsers gemiddeld dicht bij de maximale lactaat-steady-state (1,4 procent verschil, spreiding 9,2 procent; Borszcz et al. 2019). Bij recreatieve fietsers viel hij lager uit dan de lactaatdrempel (Valenzuela et al. 2018, 11 van de 20 deelnemers): de watts zijn dan eerder te laag dan te hoog, de veilige kant. Voor de 75 procent van de ramptest is geen vergelijkende studie gevonden; het is de rekenwijze van TrainerRoad en Zwift, en Zwift noemt zelf dat explosieve renners te hoog uitkomen. Is er ook een 20-minutenwaarde, dan gaat die voor. De 84 dagen zijn een keuze, gelijk aan LOP-08; ongetrainden wonnen in 6 weken al 12 procent VO2peak (Gillen et al. 2016). Tijdens het beginschema zou een waarde uit rustige ritten ver onder de echte FTP liggen. De engine gebruikt nu bij ritten zonder secondedata ook het genormaliseerde ritvermogen en kent geen ramptest of leeftijd van een ingevulde waarde. Verhuist mogelijk naar domein ZON bij CAN06.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "FIE-05",
+      "status": "actief",
+      "regel": "Een fietser op niveau novice rijdt per week hoogstens 15 procent meer dan in de zwaarste van zijn laatste 4 volle weken, of 30 minuten meer als dat ruimer is. Dit plafond in minuten geldt naast het CTL-plafond (PER-07); het laagste wint.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ],
+        "niveau": [
+          "novice"
+        ]
+      },
+      "parameters": {
+        "rideWeekGrowth": {
+          "waarde": 1.15,
+          "eenheid": "factor op de fietsminuten van de referentieweek",
+          "band": [
+            1.1,
+            1.3
+          ],
+          "constante": "RIDE_WEEK_GROWTH"
+        },
+        "rideWeekGrowthMinMinutes": {
+          "waarde": 30,
+          "eenheid": "minuten die er altijd bij mogen",
+          "band": [
+            15,
+            45
+          ],
+          "constante": "RIDE_WEEK_GROWTH_MIN_MINUTES"
+        },
+        "rideGrowthReferenceWeeks": {
+          "waarde": 4,
+          "eenheid": "volle weken terug",
+          "band": [
+            3,
+            6
+          ],
+          "constante": "RIDE_GROWTH_REFERENCE_WEEKS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Deze week is een stuk langer dan je gewend bent. Dat kan, maar rijd alles rustig en let op je knieën, nek en zitvlak."
+      },
+      "bronnen": [
+        "dutoit2020"
+      ],
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "toelichting": "Er is geen onderzoek naar opbouwtempo en klachten bij fietsers gevonden, dus dit getal is een keuze en geen blessuregrens. De tien procent van het lopen is niet overgenomen: bij 21.824 deelnemers aan een toertocht hing de weekafstand in het volledige model niet samen met geleidelijk ontstane klachten, het aantal sessies maar zwak (du Toit et al. 2020). Het plafond is er omdat PER-07 bij een lage CTL te ruim is: het weekdoel is (CTL + 4 / (1 - e^(-7/42))) maal 7, dus bij CTL 0 al ongeveer 180 TSS, ruim 4 uur rustig fietsen in de eerste week. De 30 minuten houden kleine weken werkbaar: 60 minuten wordt 90, niet 69. Een herstelweek telt niet als nieuw startpunt, zoals in LOP-03.",
+      "herbeoordeling": "Een cohort dat veranderingen in fietsvolume aan klachten koppelt.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "FIE-06",
+      "status": "actief",
+      "regel": "De langste rit van een fietser op niveau novice is hoogstens 30 minuten en hoogstens de helft langer dan zijn langste rit van de laatste 30 dagen.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ],
+        "niveau": [
+          "novice"
+        ]
+      },
+      "parameters": {
+        "rideLongMaxStepMinutes": {
+          "waarde": 30,
+          "eenheid": "minuten boven de langste rit",
+          "band": [
+            20,
+            45
+          ],
+          "constante": "RIDE_LONG_MAX_STEP_MINUTES"
+        },
+        "rideLongMaxStepFraction": {
+          "waarde": 0.5,
+          "eenheid": "fractie boven de langste rit",
+          "band": [
+            0.25,
+            0.5
+          ],
+          "constante": "RIDE_LONG_MAX_STEP_FRACTION"
+        },
+        "rideLongWindowDays": {
+          "waarde": 30,
+          "eenheid": "dagen terug",
+          "band": [
+            21,
+            42
+          ],
+          "constante": "RIDE_LONG_WINDOW_DAYS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "cyclinguk_100km",
+        "cyclinguk_100mijl"
+      ],
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "toelichting": "De sprongregel van het lopen (LOP-04, 10 procent) komt uit een studie bij lopers en geldt hier niet. De stap volgt gangbare schema's: Cycling UK laat de weekendrit naar 100 km met ongeveer 10 km per week groeien en naar 100 mijl met 5 tot 10 mijl, bij rustig tempo ongeveer een half uur. Voorbeeld: 60 minuten wordt 90, 120, 150. Vanaf niveau intermediate geldt geen grens; daar begrenzen het weekdoel en het urenbudget.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "FIE-07",
+      "status": "actief",
+      "regel": "De eerste intervallen komen na 4 weken fietsen, op 1 rit per week, ook bij maar 1 rit per week: 3 keer 5 minuten vlot (RPE 6 van 10, korte zinnen) met 5 minuten rustig ertussen, in een rit van minstens 40 minuten. Het blok komt in plaats van rustige minuten, dus de week mag gewoon groeien. Zonder FTP komt er elke 2 weken een herhaling bij, tot 5.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "parameters": {
+        "rideFirstIntervalAfterWeeks": {
+          "waarde": 4,
+          "eenheid": "weken fietsen",
+          "band": [
+            2,
+            6
+          ],
+          "constante": "RIDE_FIRST_INTERVAL_AFTER_WEEKS"
+        },
+        "rideFirstInterval": {
+          "waarde": {
+            "herhalingen": 3,
+            "maxHerhalingen": 5,
+            "werkMin": 5,
+            "herstelMin": 5,
+            "warmupMin": 10,
+            "cooldownMin": 5
+          },
+          "eenheid": "format",
+          "constante": "RIDE_FIRST_INTERVAL"
+        },
+        "rideFirstIntervalRpe": {
+          "waarde": 6,
+          "eenheid": "RPE op een schaal van 0 tot 10",
+          "band": [
+            5,
+            7
+          ],
+          "constante": "RIDE_FIRST_INTERVAL_RPE"
+        },
+        "rideFirstIntervalStepWeeks": {
+          "waarde": 2,
+          "eenheid": "weken per extra herhaling",
+          "band": [
+            1,
+            3
+          ],
+          "constante": "RIDE_FIRST_INTERVAL_STEP_WEEKS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "waarschuwing",
+        "tekst": "Sla de eerste weken een zware spinningles of felle groepsrit over. Krijg je na een harde rit hevige spierpijn, zwakke benen of donkere urine, bel dan direct een arts."
+      },
+      "bronnen": [
+        "gillen2016",
+        "masuda2022",
+        "santos2023",
+        "cyclinguk_100km"
+      ],
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "toelichting": "Voor de conditie is wachten niet nodig: ongetrainde mannen deden bij Gillen et al. (2016) vanaf de eerste week sprints van 20 seconden en wonnen in 12 weken evenveel VO2peak als met 45 minuten rustig fietsen (19 procent). Dat was in een lab met 9 deelnemers per groep. We wachten toch om twee redenen. Een eerste zware spinningles kan spierafbraak geven: een review vond 97 patiënten, de meeste gezond en bij hun eerste les (Masuda et al. 2022); hoe vaak het voorkomt is onbekend. En zonder begeleiding houden mensen intervallen niet beter vol dan rustig werk (63 tegen 68 procent, geen aantoonbaar verschil; Santos et al. 2023). De vorm volgt het 100 km-schema van Cycling UK, dat in week 5 met 3 keer 5 minuten begint. Anders dan bij lopen (LOP-17) hoeven de minuten in die week niet gelijk te blijven, want die regel is er voor pezen en botten. Een herstarter wacht volgens FIE-11.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "FIE-08",
+      "status": "actief",
+      "regel": "Sessies met wattdoel uit de bibliotheek (sweetspot, drempel, VO2max en zwaarder) komen pas in het plan met een geldige FTP (FIE-04) en gemiddeld minstens 2 ritten en 120 fietsminuten per week over de laatste 4 weken; dan mag het ook in week 1.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "parameters": {
+        "rideQualityMinRides": {
+          "waarde": 2,
+          "eenheid": "ritten per week",
+          "band": [
+            1,
+            3
+          ],
+          "constante": "RIDE_QUALITY_MIN_RIDES"
+        },
+        "rideQualityMinWeekMinutes": {
+          "waarde": 120,
+          "eenheid": "fietsminuten per week",
+          "band": [
+            90,
+            180
+          ],
+          "constante": "RIDE_QUALITY_MIN_WEEK_MINUTES"
+        },
+        "rideQualityWindowWeeks": {
+          "waarde": 4,
+          "eenheid": "weken terug",
+          "band": [
+            3,
+            8
+          ],
+          "constante": "RIDE_QUALITY_WINDOW_WEEKS"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "toelichting": "Het lichtste sweetspotformat (2 keer 10 minuten) is bij 120 minuten een zesde van de week, wat past bij de pyramidale verdeling van een beginner (PER-15, PER-16). Lager dan de grens bij lopen (3 lopen, 90 minuten, LOP-19), want 2 ritten per week is een normale fietsweek en fietsen geeft geen schokbelasting. De grens zelf is een keuze. Wie eronder zit krijgt FIE-07. Het aantal harde sessies en de rust ertussen staan in PER-23.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "FIE-09",
+      "status": "actief",
+      "regel": "Drie ritten per week is het advies; 4 geeft meer winst als de tijd er is, en 1 of 2 mag altijd. Bij hoogstens 3 ritten mag de lange rit tot de helft van de fietsminuten van de week zijn.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "parameters": {
+        "rideDaysAdvised": {
+          "waarde": 3,
+          "eenheid": "ritten per week",
+          "band": [
+            2,
+            4
+          ],
+          "constante": "RIDE_DAYS_ADVISED"
+        },
+        "rideFewDaysMax": {
+          "waarde": 3,
+          "eenheid": "ritten per week waarbij de ruimere lange rit geldt",
+          "band": [
+            2,
+            3
+          ],
+          "constante": "RIDE_FEW_DAYS_MAX"
+        },
+        "rideFewDaysLongShare": {
+          "waarde": 0.5,
+          "eenheid": "fractie van de fietsminuten van de week",
+          "band": [
+            0.35,
+            0.6
+          ],
+          "constante": "RIDE_FEW_DAYS_LONG_SHARE"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Ongetrainde volwassenen zonder kracht of lopen ernaast; Church mengde fietsen en wandelen."
+      },
+      "sterkte": "advies",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Met één rit per week blijf je bezig, maar ga je weinig vooruit. Twee of drie ritten werken beter. Eén mag gewoon."
+      },
+      "bronnen": [
+        "montero2017",
+        "church2007",
+        "sarzynski2022"
+      ],
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "toelichting": "Montero en Lundby (2017) lieten 78 ongetrainde jonge mannen zes weken 1 tot 5 keer per week 60 minuten fietsen. Het maximale vermogen steeg ongeveer 1, 5, 7, 24 en 32 procent; 69, 40, 29, 0 en 0 procent van de deelnemers ging niet vooruit. Meer dagen was daar ook meer minuten, dus het effect van frequentie alleen is niet te scheiden. Church et al. (2007), gerandomiseerd, 464 inactieve vrouwen: 72 minuten per week gaf al 4,2 procent meer VO2peak, 192 minuten 8,2 procent. Drie is het advies omdat gangbare beginnersschema's en HERITAGE daarop zitten en kracht en lopen ook tijd vragen. De verdeling van PER-26 (35 en 20 procent) telt bij 3 ritten op tot 75 procent en laat dan een kwart van de week liggen. Bij 1 rit is die rit de hele week.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "FIE-10",
+      "status": "actief",
+      "regel": "Een extra ritdag is rustig en half zo lang als de gewone rit, minstens 30 minuten; de bestaande ritten blijven gelijk en het weektotaal blijft 1 week staan. Onder 150 fietsminuten per week mogen er 2 dagen tegelijk bij, daarboven 1.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "parameters": {
+        "rideExtraDayFraction": {
+          "waarde": 0.5,
+          "eenheid": "fractie van de gewone ritduur",
+          "band": [
+            0.3,
+            1
+          ],
+          "constante": "RIDE_EXTRA_DAY_FRACTION"
+        },
+        "rideExtraDayMinMinutes": {
+          "waarde": 30,
+          "eenheid": "minuten",
+          "band": [
+            20,
+            45
+          ],
+          "constante": "RIDE_EXTRA_DAY_MIN_MINUTES"
+        },
+        "rideExtraDayHoldWeeks": {
+          "waarde": 1,
+          "eenheid": "weken op hetzelfde weektotaal",
+          "band": [
+            1,
+            2
+          ],
+          "constante": "RIDE_EXTRA_DAY_HOLD_WEEKS"
+        },
+        "rideLowVolumeMinutes": {
+          "waarde": 150,
+          "eenheid": "fietsminuten per week",
+          "band": [
+            90,
+            180
+          ],
+          "constante": "RIDE_LOW_VOLUME_MINUTES"
+        },
+        "rideExtraDaysLowVolume": {
+          "waarde": 2,
+          "eenheid": "extra dagen tegelijk onder de grens",
+          "band": [
+            1,
+            2
+          ],
+          "constante": "RIDE_EXTRA_DAYS_LOW_VOLUME"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "montero2017",
+        "bull2020"
+      ],
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "voorrang": [
+        {
+          "boven": "FIE-05",
+          "reden": "De groeigrens zou een extra ritdag bij weinig minuten onmogelijk maken."
+        }
+      ],
+      "toelichting": "Geen studie onderzocht deze dosering. Voorbeeld: 1 keer 60 minuten met drie ritdagen wordt 60 + 30 + 30. Ruimer dan bij lopen (LOP-15: 10 minuten, 2 weken), omdat ongetrainden zonder opbouw 5 keer 60 minuten per week aankonden (Montero en Lundby 2017) en een rit onder een half uur weinig toevoegt naast omkleden en klaarzetten. De 150 minuten is de ondergrens uit het beweegadvies van de WHO (Bull et al. 2020).",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "FIE-11",
+      "status": "actief",
+      "regel": "Na 28 dagen of langer zonder rit begint een herstarter op 70 procent van zijn gewone ritduur, na meer dan 84 dagen op 50 procent, met ritten van hoogstens 90 minuten. De eerste week telt als nieuwe referentie; na 1 gelijke week gelden de gewone groeiregels. De eerste 2 weken zijn rustig, en zonder nieuwe test rekent de app met 90 procent van de oude FTP.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "parameters": {
+        "rideRestartGapDays": {
+          "waarde": 28,
+          "eenheid": "dagen zonder rit",
+          "band": [
+            21,
+            42
+          ],
+          "constante": "RIDE_RESTART_GAP_DAYS"
+        },
+        "rideRestartLongGapDays": {
+          "waarde": 84,
+          "eenheid": "dagen zonder rit",
+          "band": [
+            56,
+            120
+          ],
+          "constante": "RIDE_RESTART_LONG_GAP_DAYS"
+        },
+        "rideRestartFraction": {
+          "waarde": 0.7,
+          "eenheid": "fractie van de gewone ritduur van voor de pauze",
+          "band": [
+            0.5,
+            0.9
+          ],
+          "constante": "RIDE_RESTART_FRACTION"
+        },
+        "rideRestartLongFraction": {
+          "waarde": 0.5,
+          "eenheid": "fractie van de gewone ritduur na een lange pauze",
+          "band": [
+            0.3,
+            0.7
+          ],
+          "constante": "RIDE_RESTART_LONG_FRACTION"
+        },
+        "rideRestartMaxMinutes": {
+          "waarde": 90,
+          "eenheid": "minuten per rit",
+          "band": [
+            60,
+            120
+          ],
+          "constante": "RIDE_RESTART_MAX_MINUTES"
+        },
+        "rideRestartHoldWeeks": {
+          "waarde": 1,
+          "eenheid": "weken gelijk houden",
+          "band": [
+            1,
+            2
+          ],
+          "constante": "RIDE_RESTART_HOLD_WEEKS"
+        },
+        "rideRestartEasyWeeks": {
+          "waarde": 2,
+          "eenheid": "weken zonder intervallen",
+          "band": [
+            1,
+            4
+          ],
+          "constante": "RIDE_RESTART_EASY_WEEKS"
+        },
+        "rideRestartFtpFactor": {
+          "waarde": 0.9,
+          "eenheid": "factor op de FTP van voor de pauze",
+          "band": [
+            0.8,
+            1
+          ],
+          "constante": "RIDE_RESTART_FTP_FACTOR"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Je hebt een maand of langer niet gefietst. Je conditie is wat gezakt, dus we beginnen korter. Doe een nieuwe FTP-test zodra je weer in je ritme zit."
+      },
+      "bronnen": [
+        "barbieri2024",
+        "lepers2024"
+      ],
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "toelichting": "Hoe snel conditie zakt is onderzocht: in de studies die Barbieri et al. (2024) bespreken daalt de VO2max van duursporters ongeveer 4 procent in 2 tot 3 weken, 10 procent in 5 weken en tot 20 procent in 2 maanden. De 90 procent voor de FTP volgt die orde van grootte; het is een schatting, geen meting. Hoe je terugkomt is nauwelijks onderzocht. In een casus van één masteratleet begon de herstart na 12 weken op de helft en was het oude volume na 6 weken terug (Lepers et al. 2024). De overige getallen zijn eigen inschattingen. Komt de pauze door ziekte of een blessure, dan gaat het advies van een behandelaar voor.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "FIE-12",
+      "status": "actief",
+      "regel": "Laat de atleet de datum aan de app, dan duurt het plan minstens 8 weken voor een tocht tot 75 km, 10 tot 100 km, 12 tot 150 km en 12 voor een tijdrit, criterium of wegwedstrijd. Bij een tocht duurt het zo veel langer als nodig is om de lange rit met de stappen van FIE-06 en een herstelweek na elke 3 weken naar 75 procent van de verwachte duur te brengen, plus 2 weken taper. Een beginner doet eerst FIE-02. Een eigen, krappere datum mag, met een melding. FTP verhogen zonder datum volgt het blok van PER-10.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "parameters": {
+        "rideGoalMinWeeks": {
+          "waarde": {
+            "gran_fondo_75": 8,
+            "gran_fondo_100": 10,
+            "gran_fondo_150": 12,
+            "time_trial": 12,
+            "criterium": 12,
+            "road_race": 12
+          },
+          "eenheid": "weken tot het doel",
+          "constante": "RIDE_GOAL_MIN_WEEKS"
+        },
+        "rideGoalLongFraction": {
+          "waarde": 0.75,
+          "eenheid": "fractie van de verwachte duur van de tocht",
+          "band": [
+            0.6,
+            0.9
+          ],
+          "constante": "RIDE_GOAL_LONG_FRACTION"
+        },
+        "rideDefaultSpeedKmh": {
+          "waarde": 22,
+          "eenheid": "km per uur zolang de eigen snelheid onbekend is",
+          "band": [
+            18,
+            28
+          ],
+          "constante": "RIDE_DEFAULT_SPEED_KMH"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "zeer_laag",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "waarschuwing",
+        "tekst": "Deze datum is krap voor je huidige langste rit. Meedoen kan, maar rijd rustig, eet onderweg en plan pauzes, of kies een kortere afstand."
+      },
+      "bronnen": [
+        "cyclinguk_100km",
+        "cyclinguk_100mijl",
+        "britishcycling_longest",
+        "macmillan_50km"
+      ],
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "toelichting": "Rekenwijze: duur = afstand / snelheid, of de duur die de atleet invult; doelrit = 75 procent daarvan; opbouwweken n = het aantal stappen van FIE-06 vanaf de langste rit van nu; daarbij naar beneden afgerond (n - 1) / 3 herstelweken; plus 2 weken taper; nooit minder dan het minimum. Een afstand ertussen neemt het eerstvolgende hogere minimum. Voorbeelden bij 22 km per uur: wie nu 60 minuten rijdt haalt 75 km in 8, 100 km in 10 en 150 km in 13 weken; een beginner in 13, 15 en 20 weken. De 75 procent is coachingpraktijk, de bovenkant van de bestaande richtlijn (canontekst \"Lange rit, lange loop en het urenbudget\"); schema's voor beginners gaan hoger, van 80 van de 100 km (British Cycling) tot 90 tot 100 van de 100 km (Cycling UK). Voor een groter deel is geen bewijs gevonden. De minimumduren volgen die schema's (8 tot 10 weken). De 12 weken voor een wedstrijd zijn een keuze: 4 weken basis plus de laatste 8 weken van PER-01; FIE-08 moet gehaald zijn als de build begint. Hoogtemeters verlengen de duur; daarom gaat een ingevulde duur voor.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "FIE-13",
+      "status": "actief",
+      "regel": "Binnen rijden telt minuut voor minuut mee als buiten rijden. Gebruik binnen bij voorkeur een FTP die binnen gemeten is; is er alleen een buitenwaarde en voelt een blok zwaarder dan bedoeld, dan zakt het wattdoel binnen 5 procent.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "parameters": {
+        "rideIndoorFtpReduction": {
+          "waarde": 0.05,
+          "eenheid": "fractie lager wattdoel binnen",
+          "band": [
+            0,
+            0.15
+          ],
+          "constante": "RIDE_INDOOR_FTP_REDUCTION"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "zeer_laag",
+      "directheid": {
+        "oordeel": "laag",
+        "toelichting": "Negen getrainde junioren; twee verschillende tests."
+      },
+      "sterkte": "advies",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Binnen voelt hetzelfde vermogen vaak zwaarder. Zet een ventilator neer en verlaag het doel gerust 5 procent."
+      },
+      "bronnen": [
+        "vinetti2023"
+      ],
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "toelichting": "Vinetti et al. (2023) maten bij 9 junioren buiten bergop een FTP van 269 watt en binnen een critical power van 236 watt. Dat zijn verschillende tests, in koelere lucht en op een helling, dus het verschil van 12 procent is niet zomaar over te nemen. De 5 procent is een voorzichtige eigen waarde en geldt alleen als het gevoel erom vraagt. Een goede ventilator verkleint het verschil waarschijnlijk. Voor minuut is minuut bestaat geen bewijs; het houdt het plan eenvoudig. Welke formats alleen binnen kunnen staat in de workoutbibliotheek.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "FIE-14",
+      "status": "actief",
+      "regel": "Bij klachten aan knie, nek, rug, handen of zitvlak groeit het fietsvolume niet tot ze weg zijn, komt er geen nieuwe intensiteit bij en is de afstelling van de fiets het eerste om na te kijken.",
+      "toepassing": {
+        "discipline": [
+          "fiets"
+        ]
+      },
+      "type": "bewijs",
+      "zekerheid": "zeer_laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Recreatieve fietsers, maar enquêtes en dwarsdoorsnedes: oorzaak en gevolg zijn niet te scheiden."
+      },
+      "sterkte": "advies",
+      "atleetmelding": {
+        "niveau": "waarschuwing",
+        "tekst": "Pijn die terugkomt is geen kwestie van doorbijten. Bouw deze week niet op en controleer zadelhoogte en reikwijdte. Houdt het aan, ga dan naar een fysiotherapeut."
+      },
+      "bronnen": [
+        "wilber1995",
+        "dutoit2020",
+        "bini2018"
+      ],
+      "engine_volgt": "CAN13a",
+      "tests": [
+        "test/canonfie.unit.test.js"
+      ],
+      "toelichting": "Klachten zijn gewoon: 85 procent van 518 recreatieve fietsers meldde er een, vooral aan nek (49 procent), knieën (42), zitvlak (36), handen (31) en rug (30) (Wilber et al. 1995). Het verband met volume is zwak (du Toit et al. 2020: 10 procent hogere prevalentie per extra sessie per week, afstand verviel in het volledige model). Bini en Flores Bini (2018) vonden bij kniepijn vooral verschillen in beweging en afstelling onderzocht, met weinig studies. Dat pauzeren of afstellen helpt is niet getoetst; vandaar een advies.",
+      "laatste_beoordeling": "2026-12-24"
+    }
+  ]
+}

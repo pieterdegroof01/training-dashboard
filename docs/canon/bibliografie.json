@@ -834,6 +834,166 @@
       "titel": "Novice-schema's 5 km (8 weken), 10 km (8 weken), halve marathon (12 weken) en marathon (18 weken)",
       "bron": "TrainingPeaks, gelezen in december 2026",
       "url": "https://www.trainingpeaks.com/training-plans/running/marathon/tp-139218/hal-higdon-marathon-novice-1"
+    },
+    "montero2017": {
+      "soort": "observationeel",
+      "auteurs": "Montero D, Lundby C",
+      "jaar": 2017,
+      "titel": "Refuting the myth of non-response to exercise training: 'non-responders' do respond to higher dose of training",
+      "bron": "J Physiol 595(11):3377-3387",
+      "doi": "10.1113/JP273480"
+    },
+    "sarzynski2022": {
+      "soort": "narratieve_review",
+      "auteurs": "Sarzynski MA, Rice TK, Després JP, et al.",
+      "jaar": 2022,
+      "titel": "The HERITAGE Family Study: a review of the effects of exercise training on cardiometabolic health, with insights into molecular transducers",
+      "bron": "Med Sci Sports Exerc 54(5 Suppl):S1-S43",
+      "doi": "10.1249/MSS.0000000000002859"
+    },
+    "church2007": {
+      "soort": "rct",
+      "auteurs": "Church TS, Earnest CP, Skinner JS, Blair SN",
+      "jaar": 2007,
+      "titel": "Effects of different doses of physical activity on cardiorespiratory fitness among sedentary, overweight or obese postmenopausal women with elevated blood pressure: a randomized controlled trial",
+      "bron": "JAMA 297(19):2081-2091",
+      "doi": "10.1001/jama.297.19.2081"
+    },
+    "gillen2016": {
+      "soort": "observationeel",
+      "auteurs": "Gillen JB, Martin BJ, MacInnis MJ, Skelly LE, Tarnopolsky MA, Gibala MJ",
+      "jaar": 2016,
+      "titel": "Twelve weeks of sprint interval training improves indices of cardiometabolic health similar to traditional endurance training despite a five-fold lower exercise volume and time commitment",
+      "bron": "PLoS ONE 11(4):e0154075",
+      "doi": "10.1371/journal.pone.0154075"
+    },
+    "santos2023": {
+      "soort": "meta_analyse",
+      "auteurs": "Santos A, Braaten K, MacPherson M, Vasconcellos D, Vis-Dunbar M, Lonsdale C, Lubans D, Jung ME",
+      "jaar": 2023,
+      "titel": "Rates of compliance and adherence to high-intensity interval training: a systematic review and meta-analyses",
+      "bron": "Int J Behav Nutr Phys Act 20:134",
+      "doi": "10.1186/s12966-023-01535-w"
+    },
+    "masuda2022": {
+      "soort": "systematische_review",
+      "auteurs": "Masuda Y, Wam R, Paik B, Ngoh C, Choong AMTL, Ng JJ",
+      "jaar": 2022,
+      "titel": "Clinical characteristics and outcomes of exertional rhabdomyolysis after indoor spinning: a systematic review",
+      "bron": "Phys Sportsmed",
+      "doi": "10.1080/00913847.2022.2049645"
+    },
+    "riebe2015": {
+      "soort": "position_stand",
+      "auteurs": "Riebe D, Franklin BA, Thompson PD, Garber CE, Whitfield GP, Magal M, Pescatello LS",
+      "jaar": 2015,
+      "titel": "Updating ACSM's recommendations for exercise preparticipation health screening",
+      "bron": "Med Sci Sports Exerc 47(11):2473-2479",
+      "doi": "10.1249/MSS.0000000000000664"
+    },
+    "valenzuela2018": {
+      "soort": "observationeel",
+      "auteurs": "Valenzuela PL, Morales JS, Foster C, Lucia A",
+      "jaar": 2018,
+      "titel": "Is the functional threshold power a valid surrogate of the lactate threshold?",
+      "bron": "Int J Sports Physiol Perform 13(10):1293-1298",
+      "doi": "10.1123/ijspp.2018-0008"
+    },
+    "borszcz2019": {
+      "soort": "observationeel",
+      "auteurs": "Borszcz FK et al.",
+      "jaar": 2019,
+      "titel": "Is the functional threshold power interchangeable with the maximal lactate steady state in trained cyclists?",
+      "bron": "Int J Sports Physiol Perform 14(8):1029-1035",
+      "doi": "10.1123/ijspp.2018-0572"
+    },
+    "vinetti2023": {
+      "soort": "observationeel",
+      "auteurs": "Vinetti G, Rossi H, Bruseghini P, Corti M, Ferretti G, Piva S, Taboni A, Fagoni N",
+      "jaar": 2023,
+      "titel": "Functional threshold power field test exceeds laboratory performance in junior road cyclists",
+      "bron": "J Strength Cond Res 37(9):1815-1820",
+      "doi": "10.1519/JSC.0000000000004471"
+    },
+    "dutoit2020": {
+      "soort": "observationeel",
+      "auteurs": "du Toit F, Schwellnus M, Wood P, Swanevelder S, Killops J, Jordaan E",
+      "jaar": 2020,
+      "titel": "History of chronic disease is a novel intrinsic risk factor associated with gradual onset injuries in recreational road cyclists: a cross-sectional study in 21,824 cyclists - SAFER XIV",
+      "bron": "Phys Ther Sport 46:137-144",
+      "doi": "10.1016/j.ptsp.2020.08.008"
+    },
+    "wilber1995": {
+      "soort": "observationeel",
+      "auteurs": "Wilber CA et al.",
+      "jaar": 1995,
+      "titel": "An epidemiological analysis of overuse injuries among recreational cyclists",
+      "bron": "Int J Sports Med 16(3):201-206",
+      "doi": "10.1055/s-2007-972992"
+    },
+    "bini2018": {
+      "soort": "systematische_review",
+      "auteurs": "Bini RR, Flores Bini A",
+      "jaar": 2018,
+      "titel": "Potential factors associated with knee pain in cyclists: a systematic review",
+      "bron": "Open Access J Sports Med 9:99-106",
+      "doi": "10.2147/OAJSM.S136653"
+    },
+    "lepers2024": {
+      "soort": "observationeel",
+      "auteurs": "Lepers R, Mater A, Assadi H, Zanou N, Gremeaux V, Place N",
+      "jaar": 2024,
+      "titel": "Effect of 12 weeks of detraining and retraining on the cardiorespiratory fitness in a competitive master athlete: a case study",
+      "bron": "Front Physiol 15:1508642",
+      "doi": "10.3389/fphys.2024.1508642"
+    },
+    "cyclinguk_100km": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "Cycling UK",
+      "jaar": 2026,
+      "titel": "10-week training plan for a 100km ride",
+      "bron": "cyclinguk.org, gelezen in december 2026",
+      "url": "https://www.cyclinguk.org/article/10-week-training-plan-100km-ride"
+    },
+    "cyclinguk_100mijl": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "Cycling UK",
+      "jaar": 2026,
+      "titel": "How to train for a 100-mile cycle ride",
+      "bron": "cyclinguk.org, gelezen in december 2026",
+      "url": "https://www.cyclinguk.org/cycle/training-100-mile-ride"
+    },
+    "britishcycling_longest": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "British Cycling",
+      "jaar": 2016,
+      "titel": "Supporting document: Why don't I ride my event distance in training?",
+      "bron": "britishcycling.org.uk, gelezen in december 2026",
+      "url": "https://www.britishcycling.org.uk/knowledge/training-plans/supporting-documents/article/izn20160404-Supporting-documents-Supporting-Document--Why-don%E2%80%99t-I-ride-my-event-distance-in-training--0"
+    },
+    "macmillan_50km": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "Macmillan Cancer Support",
+      "jaar": 2026,
+      "titel": "8-week sofa to 50 km",
+      "bron": "macmillan.org.uk, gelezen in december 2026",
+      "url": "https://www.macmillan.org.uk/assets/8-week-sofa-to-50km.pdf"
+    },
+    "trainerroad_ramp": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "TrainerRoad",
+      "jaar": 2026,
+      "titel": "Ramp test FAQs",
+      "bron": "support.trainerroad.com, gelezen in december 2026",
+      "url": "https://support.trainerroad.com/hc/en-us/articles/360006903031-Ramp-Test-FAQs"
+    },
+    "zwift_ftp": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "Zwift Insider",
+      "jaar": 2026,
+      "titel": "How (and why) to take an FTP test on Zwift",
+      "bron": "zwiftinsider.com, gelezen in december 2026",
+      "url": "https://zwiftinsider.com/zwift-ftp-tests"
     }
   }
 }
