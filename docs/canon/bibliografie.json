@@ -994,6 +994,328 @@
       "titel": "How (and why) to take an FTP test on Zwift",
       "bron": "zwiftinsider.com, gelezen in december 2026",
       "url": "https://zwiftinsider.com/zwift-ftp-tests"
+    },
+    "wilson2012": {
+      "soort": "meta_analyse",
+      "auteurs": "Wilson JM, Marin PJ, Rhea MR, et al.",
+      "jaar": 2012,
+      "titel": "Concurrent training: a meta-analysis examining interference of aerobic and resistance exercises",
+      "bron": "J Strength Cond Res 26(8):2293-2307",
+      "doi": "10.1519/JSC.0b013e31823a3e2d",
+      "doi_gecontroleerd": false
+    },
+    "huiberts2024": {
+      "soort": "meta_analyse",
+      "auteurs": "Huiberts RO, Wüst RCI, van der Zwaard S",
+      "jaar": 2024,
+      "titel": "Concurrent strength and endurance training: a systematic review and meta-analysis on the impact of sex and training status",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-023-01943-9"
+    },
+    "lundberg2022": {
+      "soort": "meta_analyse",
+      "auteurs": "Lundberg TR, Feuerbacher JF, Sünkeler M, Schumann M",
+      "jaar": 2022,
+      "titel": "The effects of concurrent aerobic and strength training on muscle fiber hypertrophy: a systematic review and meta-analysis",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-022-01688-x"
+    },
+    "robineau2016": {
+      "soort": "rct",
+      "auteurs": "Robineau J, Babault N, Piscione J, Lacome M, Bigard AX",
+      "jaar": 2016,
+      "titel": "Specific training effects of concurrent aerobic and strength exercises depend on recovery duration",
+      "bron": "J Strength Cond Res 30(3):672-683",
+      "doi": "10.1519/JSC.0000000000000798"
+    },
+    "eddens2018": {
+      "soort": "meta_analyse",
+      "auteurs": "Eddens L, van Someren K, Howatson G",
+      "jaar": 2018,
+      "titel": "The role of intra-session exercise sequence in the interference effect: a systematic review with meta-analysis",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-017-0784-1"
+    },
+    "doma2014": {
+      "soort": "observationeel",
+      "auteurs": "Doma K, Deakin GB",
+      "jaar": 2014,
+      "titel": "The acute effects intensity and volume of strength training on running performance",
+      "bron": "Eur J Sport Sci 14(2):107-115",
+      "doi": "10.1080/17461391.2012.726653",
+      "doi_gecontroleerd": false
+    },
+    "doma2017": {
+      "soort": "observationeel",
+      "auteurs": "Doma K, Schumann M, Leicht AS, Heilbronn B, Damas F, Burt D",
+      "jaar": 2017,
+      "titel": "The repeated bout effect of traditional resistance exercises on running performance across three bouts",
+      "bron": "Appl Physiol Nutr Metab 42(9):978-985",
+      "doi": "10.1139/apnm-2017-0214"
+    },
+    "doma2019": {
+      "soort": "narratieve_review",
+      "auteurs": "Doma K, Deakin GB, Schumann M, Bentley DJ",
+      "jaar": 2019,
+      "titel": "Training considerations for optimising endurance development: an alternate concurrent training perspective",
+      "bron": "Sports Med 49(5):669-682",
+      "doi": "10.1007/s40279-019-01072-2",
+      "doi_gecontroleerd": false
+    },
+    "devantier2024": {
+      "soort": "observationeel",
+      "auteurs": "Devantier-Thomas B, Deakin GB, Crowther F, Schumann M, Doma K",
+      "jaar": 2024,
+      "titel": "The repeated bout effect of traditional resistance training on cycling efficiency and performance",
+      "bron": "Eur J Appl Physiol",
+      "doi": "10.1007/s00421-024-05422-5"
+    },
+    "decarvalho2022": {
+      "soort": "meta_analyse",
+      "auteurs": "de Carvalho e Silva GI, Brandão LHA, dos Santos Silva D, et al.",
+      "jaar": 2022,
+      "titel": "Acute neuromuscular, physiological and performance responses after strength training in runners: a systematic review and meta-analysis",
+      "bron": "Sports Med Open 8:105",
+      "doi": "10.1186/s40798-022-00497-w"
+    },
+    "moran2017": {
+      "soort": "observationeel",
+      "auteurs": "Morán-Navarro R, Pérez CE, Mora-Rodríguez R, et al.",
+      "jaar": 2017,
+      "titel": "Time course of recovery following resistance training leading or not to failure",
+      "bron": "Eur J Appl Physiol 117(12):2387-2399",
+      "doi": "10.1007/s00421-017-3725-7"
+    },
+    "bontemps2020": {
+      "soort": "narratieve_review",
+      "auteurs": "Bontemps B, Vercruyssen F, Gruet M, Louis J",
+      "jaar": 2020,
+      "titel": "Downhill running: what are the effects and how can we adapt? A narrative review",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-020-01355-z"
+    },
+    "llanoslagos2025": {
+      "soort": "meta_analyse",
+      "auteurs": "Llanos-Lagos C, Ramirez-Campillo R, Sáez de Villarreal E",
+      "jaar": 2025,
+      "titel": "Heavy strength training effects on physiological determinants of endurance cyclist performance: a systematic review with meta-analysis",
+      "bron": "Eur J Appl Physiol 126(1):193-222",
+      "doi": "10.1007/s00421-025-05883-2"
+    },
+    "llanoslagos2024": {
+      "soort": "meta_analyse",
+      "auteurs": "Llanos-Lagos C, Ramirez-Campillo R, Moran J, Sáez de Villarreal E",
+      "jaar": 2024,
+      "titel": "The effect of strength training methods on middle-distance and long-distance runners' athletic performance: a systematic review with meta-analysis",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-024-02018-z"
+    },
+    "wu2024": {
+      "soort": "meta_analyse",
+      "auteurs": "Wu H, Brooke-Wavell K, Fong DTP, et al.",
+      "jaar": 2024,
+      "titel": "Do exercise-based prevention programs reduce injury in endurance runners? A systematic review and meta-analysis",
+      "bron": "Sports Med 54(5):1249-1267",
+      "doi": "10.1007/s40279-024-01993-7"
+    },
+    "currier2026": {
+      "soort": "position_stand",
+      "auteurs": "Currier BS, D'Souza AC, Fiatarone Singh MA, et al.",
+      "jaar": 2026,
+      "titel": "American College of Sports Medicine position stand. Resistance training prescription for muscle function, hypertrophy, and physical performance in healthy adults: an overview of reviews",
+      "bron": "Med Sci Sports Exerc 58(4):851-872",
+      "doi": "10.1249/MSS.0000000000003897"
+    },
+    "acsm2009": {
+      "soort": "position_stand",
+      "auteurs": "American College of Sports Medicine",
+      "jaar": 2009,
+      "titel": "Progression models in resistance training for healthy adults",
+      "bron": "Med Sci Sports Exerc 41(3):687-708",
+      "doi": "10.1249/MSS.0b013e3181915670"
+    },
+    "reynolds2006": {
+      "soort": "observationeel",
+      "auteurs": "Reynolds JM, Gordon TJ, Robergs RA",
+      "jaar": 2006,
+      "titel": "Prediction of 1 repetition maximum strength from multiple repetition maximum testing and anthropometry",
+      "bron": "J Strength Cond Res 20(3):584-592",
+      "doi": "10.1519/R-15304.1",
+      "doi_gecontroleerd": false
+    },
+    "mayhew2008": {
+      "soort": "observationeel",
+      "auteurs": "Mayhew JL, Johnson BD, LaMonte MJ, Lauber D, Kemmler W",
+      "jaar": 2008,
+      "titel": "Accuracy of prediction equations for determining one repetition maximum bench press in women before and after resistance training",
+      "bron": "J Strength Cond Res 22(5):1570-1577",
+      "doi": "10.1519/JSC.0b013e31817b02ad",
+      "doi_gecontroleerd": false
+    },
+    "nuzzo2024": {
+      "soort": "meta_analyse",
+      "auteurs": "Nuzzo JL, Pinto MD, Nosaka K, Steele J",
+      "jaar": 2024,
+      "titel": "Maximal number of repetitions at percentages of the one repetition maximum: a meta-regression and moderator analysis of sex, age, training status, and exercise",
+      "bron": "Sports Med 54(2):303-321",
+      "doi": "10.1007/s40279-023-01937-7"
+    },
+    "grgic2020": {
+      "soort": "systematische_review",
+      "auteurs": "Grgic J, Lazinica B, Schoenfeld BJ, Pedisic Z",
+      "jaar": 2020,
+      "titel": "Test-retest reliability of the one-repetition maximum (1RM) strength assessment: a systematic review",
+      "bron": "Sports Med Open",
+      "doi": "10.1186/s40798-020-00260-z"
+    },
+    "steele2023": {
+      "soort": "observationeel",
+      "auteurs": "Steele J, Fisher JP, Giessing J, et al.",
+      "jaar": 2023,
+      "titel": "Long-term time-course of strength adaptation to minimal dose resistance training",
+      "bron": "Res Q Exerc Sport 94(4):913-930",
+      "doi": "10.1080/02701367.2022.2070592"
+    },
+    "pelland2026": {
+      "soort": "meta_analyse",
+      "auteurs": "Pelland JC, Remmert JF, Robinson ZP, Hinson SR, Zourdos MC",
+      "jaar": 2026,
+      "titel": "The resistance training dose response: meta-regressions exploring the effects of weekly volume and frequency on muscle hypertrophy and strength gains",
+      "bron": "Sports Med; gelezen als preprint, sportrxiv.org/index.php/server/preprint/view/460",
+      "doi": "10.1007/s40279-025-02344-w",
+      "doi_gecontroleerd": false
+    },
+    "iversen2021": {
+      "soort": "narratieve_review",
+      "auteurs": "Iversen VM, Norum M, Schoenfeld BJ, Fimland MS",
+      "jaar": 2021,
+      "titel": "No time to lift? Designing time-efficient training programs for strength and hypertrophy: a narrative review",
+      "bron": "Sports Med 51(10):2079-2095",
+      "doi": "10.1007/s40279-021-01490-1"
+    },
+    "ralston2017": {
+      "soort": "meta_analyse",
+      "auteurs": "Ralston GW, Kilgore L, Wyatt FB, Baker JS",
+      "jaar": 2017,
+      "titel": "The effect of weekly set volume on strength gain: a meta-analysis",
+      "bron": "Sports Med 47(12):2585-2601",
+      "doi": "10.1007/s40279-017-0762-7"
+    },
+    "ralston2018": {
+      "soort": "meta_analyse",
+      "auteurs": "Ralston GW, Kilgore L, Wyatt FB, Buchan D, Baker JS",
+      "jaar": 2018,
+      "titel": "Weekly training frequency effects on strength gain: a meta-analysis",
+      "bron": "Sports Med Open 4:36",
+      "doi": "10.1186/s40798-018-0149-9"
+    },
+    "schoenfeld2017": {
+      "soort": "meta_analyse",
+      "auteurs": "Schoenfeld BJ, Ogborn D, Krieger JW",
+      "jaar": 2017,
+      "titel": "Dose-response relationship between weekly resistance training volume and increases in muscle mass: a systematic review and meta-analysis",
+      "bron": "J Sports Sci 35(11):1073-1082",
+      "doi": "10.1080/02640414.2016.1210197",
+      "doi_gecontroleerd": false
+    },
+    "robinson2024": {
+      "soort": "meta_analyse",
+      "auteurs": "Robinson ZP, Pelland JC, Remmert JF, et al.",
+      "jaar": 2024,
+      "titel": "Exploring the dose-response relationship between estimated resistance training proximity to failure, strength gain, and muscle hypertrophy: a series of meta-regressions",
+      "bron": "Sports Med 54(9):2209-2231",
+      "doi": "10.1007/s40279-024-02069-2",
+      "doi_gecontroleerd": false
+    },
+    "lopez2021": {
+      "soort": "meta_analyse",
+      "auteurs": "Lopez P, Radaelli R, Taaffe DR, et al.",
+      "jaar": 2021,
+      "titel": "Resistance training load effects on muscle hypertrophy and strength gain: systematic review and network meta-analysis",
+      "bron": "Med Sci Sports Exerc 53(6):1206-1216",
+      "doi": "10.1249/MSS.0000000000002585"
+    },
+    "plotkin2022": {
+      "soort": "rct",
+      "auteurs": "Plotkin D, Coleman M, Van Every D, et al.",
+      "jaar": 2022,
+      "titel": "Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations",
+      "bron": "PeerJ 10:e14142",
+      "doi": "10.7717/peerj.14142"
+    },
+    "santosjunior2021": {
+      "soort": "coachingpraktijk",
+      "auteurs": "Santos Junior ER, de Salles BF, Dias I, et al.",
+      "jaar": 2021,
+      "titel": "Classification and determination model of resistance training status",
+      "bron": "Strength Cond J",
+      "doi": "10.1519/SSC.0000000000000627",
+      "doi_gecontroleerd": false
+    },
+    "ramoscampo2024": {
+      "soort": "meta_analyse",
+      "auteurs": "Ramos-Campo DJ, Benito-Peinado PJ, Caravaca LA, et al.",
+      "jaar": 2024,
+      "titel": "Efficacy of split versus full-body resistance training on strength and muscle growth: a systematic review with meta-analysis",
+      "bron": "J Strength Cond Res 38(7):1330-1340",
+      "doi": "10.1519/JSC.0000000000004774"
+    },
+    "bickel2011": {
+      "soort": "rct",
+      "auteurs": "Bickel CS, Cross JM, Bamman MM",
+      "jaar": 2011,
+      "titel": "Exercise dosing to retain resistance training adaptations in young and older adults",
+      "bron": "Med Sci Sports Exerc 43(7):1177-1187",
+      "doi": "10.1249/MSS.0b013e318207c15d"
+    },
+    "behm2024": {
+      "soort": "narratieve_review",
+      "auteurs": "Behm DG, Granacher U, Warneke K, et al.",
+      "jaar": 2024,
+      "titel": "Minimalist training: is lower dosage or intensity resistance training effective to improve physical fitness? A narrative review",
+      "bron": "Sports Med 54(2):289-302",
+      "doi": "10.1007/s40279-023-01949-3"
+    },
+    "chen2012": {
+      "soort": "rct",
+      "auteurs": "Chen HL, Nosaka K, Chen TC",
+      "jaar": 2012,
+      "titel": "Muscle damage protection by low-intensity eccentric contractions remains for 2 weeks but not 3 weeks",
+      "bron": "Eur J Appl Physiol 112(2):555-565",
+      "doi": "10.1007/s00421-011-1999-8"
+    },
+    "bosquet2013": {
+      "soort": "meta_analyse",
+      "auteurs": "Bosquet L, Berryman N, Dupuy O, et al.",
+      "jaar": 2013,
+      "titel": "Effect of training cessation on muscular performance: a meta-analysis",
+      "bron": "Scand J Med Sci Sports 23(3):e140-e149",
+      "doi": "10.1111/sms.12047"
+    },
+    "halonen2024": {
+      "soort": "rct",
+      "auteurs": "Halonen EJ, Gabriel I, Kelahaara MM, et al.",
+      "jaar": 2024,
+      "titel": "Does taking a break matter: adaptations in muscle strength and size between continuous and periodic resistance training",
+      "bron": "Scand J Med Sci Sports 34(10):e14739",
+      "doi": "10.1111/sms.14739"
+    },
+    "coleman2024": {
+      "soort": "rct",
+      "auteurs": "Coleman M, Burke R, Augustin F, et al.",
+      "jaar": 2024,
+      "titel": "Gaining more from doing less? The effects of a one-week deload period during supervised resistance training on muscular adaptations",
+      "bron": "PeerJ 12:e16777",
+      "doi": "10.7717/peerj.16777"
+    },
+    "halperin2022": {
+      "soort": "meta_analyse",
+      "auteurs": "Halperin I, Malleron T, Har-Nir I, et al.",
+      "jaar": 2022,
+      "titel": "Accuracy in predicting repetitions to task failure in resistance exercise: a scoping review and exploratory meta-analysis",
+      "bron": "Sports Med 52:377-390",
+      "doi": "10.1007/s40279-021-01559-x",
+      "doi_gecontroleerd": false
     }
   }
 }

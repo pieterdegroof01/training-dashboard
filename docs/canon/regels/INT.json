@@ -1,0 +1,678 @@
+{
+  "domein": "INT",
+  "regels": [
+    {
+      "id": "INT-01",
+      "status": "actief",
+      "regel": "Duurtraining naast kracht remt maximale kracht en spiergroei gemiddeld weinig of niet, explosieve kracht licht. De rem op beenkracht is het grootst bij wie al getraind is en beide in dezelfde sessie doet.",
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Meta-analyses vergelijken combineren met alleen kracht, vooral bij jonge mannen en programma's korter dan 12 weken. Hybride atleten met een hoog duurvolume komen weinig voor."
+      },
+      "sterkte": "advies",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Kracht en duur gaan goed samen. Doe ze niet direct na elkaar, dan verlies je er het minst mee."
+      },
+      "bronnen": [
+        "schumann2022",
+        "petre2021",
+        "huiberts2024",
+        "wilson2012"
+      ],
+      "toelichting": "Schumann et al. (2022), 43 studies: maximale kracht SMD -0,06 (-0,20 tot 0,09), spiergroei -0,01, explosieve kracht -0,28 (-0,48 tot -0,08), dat laatste vooral in dezelfde sessie. Petré et al. (2021), 27 studies: beenkracht ongetraind 0,03, matig getraind -0,20 (niet significant), getraind -0,35 (-0,59 tot -0,11); bij getrainden in dezelfde sessie -0,66 en in aparte sessies -0,10 (niet significant). Dat effect in dezelfde sessie leunt grotendeels op één studie. Huiberts et al. (2024), 59 studies: beenkracht mannen -0,43, vrouwen 0,08, geen verschil naar trainingsstatus; dat spreekt Petré op dat punt tegen. Per geslacht wordt niets aangepast: er zijn te weinig studies bij vrouwen.",
+      "herbeoordeling": "Een meta-analyse bij duursporters met meer dan 6 uur per week.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-02",
+      "status": "actief",
+      "regel": "Lopen weegt 1,75 keer zo zwaar als fietsen in de wisselwerking met beenkracht; fietsen is het ijkpunt 1,0.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runInterferenceWeight": {
+          "waarde": 1.75,
+          "eenheid": "gewicht ten opzichte van fietsen",
+          "band": [
+            1.5,
+            2
+          ],
+          "constante": "RUN_INTERFERENCE_WEIGHT"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "zeer_laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "wilson2012",
+        "lundberg2022",
+        "schumann2022"
+      ],
+      "engine": [
+        "athleteParams.POPULATION_PRIORS",
+        "planner.modalityInterferenceWeight",
+        "planner.clampInterferenceParams"
+      ],
+      "tests": [
+        "test/canonint.unit.test.js"
+      ],
+      "toelichting": "De richting komt uit Wilson et al. (2012) en uit Lundberg et al. (2022): bij type I-vezels -0,81 (-1,26 tot -0,36) voor lopen, op maar drie studies. Schumann et al. (2022) vonden geen verschil tussen fietsen en lopen op spier- en krachtniveau. Het getal is dus een eigen schatting. De planner bewaart het gewicht, maar neemt er geen beslissing mee; de scheidingstijden doen het werk (INT-03).",
+      "herbeoordeling": "Zodra het gewicht een planbeslissing gaat sturen: dan eerst het nut aantonen.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-03",
+      "status": "actief",
+      "regel": "Tussen een loop en een beensessie zit minstens 6 uur en bij voorkeur 24 uur, in beide volgordes.",
+      "toepassing": {
+        "discipline": [
+          "loop",
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "minHoursRunToLegs": {
+          "waarde": 6,
+          "eenheid": "uur",
+          "band": [
+            6,
+            12
+          ],
+          "constante": "MIN_HOURS_RUN_TO_LEGS"
+        },
+        "preferredHoursRunToLegs": {
+          "waarde": 24,
+          "eenheid": "uur",
+          "band": [
+            6,
+            48
+          ],
+          "constante": "PREFERRED_HOURS_RUN_TO_LEGS"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Eén gerandomiseerde studie bij 58 amateurrugbyers over 7 weken, kracht steeds vóór duur; geen lopers met een duurdoel."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "robineau2016",
+        "schumann2022",
+        "petre2021"
+      ],
+      "engine": [
+        "athleteParams.POPULATION_PRIORS",
+        "planner.requiredSeparationHours",
+        "planner.separationLevel"
+      ],
+      "tests": [
+        "test/canonint.unit.test.js"
+      ],
+      "toelichting": "Robineau et al. (2016): de winst op squat en bankdrukken was bij 0 uur kleiner dan bij 6 uur, 24 uur of alleen kracht; VO2peak steeg het meest bij 24 uur. Hun advies: niet minder dan 6 uur. Bij Schumann et al. (2022) verdween de rem op explosieve kracht al vanaf 3 uur. De code noemde 6 uur een harde fysiologische grens uit Wilson et al. (2012); dat klopt niet, de 6 uur komt uit Robineau en is door één studie gedragen.",
+      "herbeoordeling": "Een tweede studie die 3, 6 en 24 uur vergelijkt.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-04",
+      "status": "actief",
+      "regel": "Een rit die binnen 6 uur vóór een niet-lichte beensessie valt, blijft in Z2.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "legsPreSeparationHours": {
+          "waarde": 6,
+          "eenheid": "uur",
+          "band": [
+            3,
+            12
+          ],
+          "constante": "LEGS_PRE_SEPARATION_HOURS"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "robineau2016",
+        "schumann2022"
+      ],
+      "engine": [
+        "engine.LEGS_PRE_SEPARATION_HOURS",
+        "engine.cyclingCeilingFromEvent"
+      ],
+      "tests": [
+        "test/canonint.unit.test.js"
+      ],
+      "toelichting": "Overgenomen van INT-03: Robineau trainde met lopen op een veld, niet met fietsen. Een harde rit 's ochtends en benen 's avonds, met 6 uur of meer ertussen, mag dus wel. Dat is de dubbele dag uit het voorstel voor krachttraining.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-05",
+      "status": "actief",
+      "regel": "Vallen kracht en duur op één dag, dan zit er minstens 6 uur tussen en gaat het hoofddoel voor. Kan het alleen direct na elkaar, dan gaat kracht voor als kracht telt, en blijft de duurtraining erna rustig.",
+      "parameters": {
+        "sameDayMinHours": {
+          "waarde": 6,
+          "eenheid": "uur tussen kracht en duur op dezelfde dag",
+          "band": [
+            3,
+            12
+          ],
+          "constante": "SAME_DAY_MIN_HOURS"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "De volgorde is getest binnen één sessie, vooral bij recreatieve en ongetrainde volwassenen; niet bij duursporters met uren ertussen."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "eddens2018",
+        "robineau2016",
+        "doma2019"
+      ],
+      "engine_volgt": "KR2",
+      "tests": [
+        "test/canonint.unit.test.js"
+      ],
+      "toelichting": "Eddens et al. (2018), 10 studies: kracht vóór duur in dezelfde sessie gaf 6,9 procent (1,96 tot 11,87) meer dynamische beenkracht; spiergroei, VO2max en vetpercentage verschilden niet. Doma et al. (2019) adviseren voor een duurdoel juist duur eerst, met minstens een halve dag ertussen, omdat vermoeidheid van een krachtsessie langer doorwerkt dan andersom. Die twee spreken elkaar niet tegen: ze kijken naar een ander doel. De 6 uur geldt ook voor bovenlichaam, als keuze voor een eenvoudige regel; voor bovenlichaam is geen effect aangetoond.",
+      "herbeoordeling": "Onderzoek naar volgorde met uren ertussen bij duursporters.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-06",
+      "status": "actief",
+      "regel": "De beenbelasting van een krachtsessie is het aantal werksets op beenspieren maal spiergewicht maal oefeningsfactor maal RPE-factor. De naam van de training telt nooit.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "legMuscleWeight": {
+          "waarde": {
+            "quadriceps": 1,
+            "hamstrings": 1,
+            "glutes": 1,
+            "adductors": 0.5,
+            "abductors": 0.5,
+            "calves": 0.5
+          },
+          "eenheid": "gewicht als primaire spier; secundair telt de helft",
+          "constante": "LEG_MUSCLE_WEIGHT"
+        },
+        "legExerciseFactor": {
+          "waarde": {
+            "A": 1.5,
+            "B": 1,
+            "C": 0.6,
+            "D": 0.4
+          },
+          "eenheid": "factor per klasse: A vrij meergewrichts op lange spierlengte, B geleid meergewrichts, C eengewrichts, D kuiten",
+          "constante": "LEG_EXERCISE_FACTOR"
+        },
+        "legRpeFactor": {
+          "waarde": {
+            "6": 0.5,
+            "7": 0.8,
+            "8": 1,
+            "9": 1.2,
+            "10": 1.4
+          },
+          "eenheid": "factor per RPE, ertussen lineair"
+        },
+        "plannedLegsDefaultScore": {
+          "waarde": {
+            "legs": 14,
+            "full": 7
+          },
+          "eenheid": "score van een geplande sessie zonder eigen historie",
+          "constante": "PLANNED_LEGS_DEFAULT_SCORE"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "zeer_laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "moran2017",
+        "doma2014",
+        "doma2017"
+      ],
+      "engine": [
+        "engine.computeLegLoad",
+        "engine.LEG_MUSCLE_WEIGHT",
+        "engine.LEG_EXERCISE_CLASSES",
+        "engine.legRpeFactor",
+        "engine.PLANNED_LEGS_DEFAULT_SCORE"
+      ],
+      "tests": [
+        "test/canonint.unit.test.js"
+      ],
+      "toelichting": "De richting is onderbouwd: tot falen trainen verlengt het herstel van sprong en stangsnelheid (Morán-Navarro et al., 2017, 10 getrainde mannen) en alleen de zware sessies verkortten de tijd tot uitputting bij lopers, de lichte niet (Doma en Deakin, 2014). Alle getallen zijn eigen schattingen, want geen studie levert zo'n score. Tonnage telt niet mee, omdat kilo's tussen oefeningen niet te vergelijken zijn. Voorbeeld: drie werksets squat en drie Romanian deadlift op RPE 8 geven 9,0 en dus matig; op RPE 9 is dat 10,8 en dus zwaar.",
+      "herbeoordeling": "Eigen gegevens: score tegen vermogen of tempo van de eerstvolgende harde sessie.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-07",
+      "status": "actief",
+      "regel": "Na een beensessie geldt een zoneplafond op de fiets: matig (score vanaf 4) 24 uur Z2 en tot 48 uur Z3, zwaar (vanaf 10) 48 en 72 uur, zeer zwaar (vanaf 18) 48 en 96 uur. Een lichte sessie beperkt niets.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "legLoadLimits": {
+          "waarde": {
+            "light": {
+              "minScore": 0,
+              "z2Hours": 0,
+              "freeHours": 0
+            },
+            "moderate": {
+              "minScore": 4,
+              "z2Hours": 24,
+              "freeHours": 48
+            },
+            "heavy": {
+              "minScore": 10,
+              "z2Hours": 48,
+              "freeHours": 72
+            },
+            "very_heavy": {
+              "minScore": 18,
+              "z2Hours": 48,
+              "freeHours": 96
+            }
+          },
+          "eenheid": "ondergrens score, uren alleen Z2, uren hoogstens Z3, vanaf de start van de krachtsessie",
+          "constante": "LEG_LOAD_LIMITS"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "zeer_laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "devantier2024",
+        "moran2017",
+        "doma2017"
+      ],
+      "engine": [
+        "engine.LEG_LOAD_CLASSES",
+        "engine.cyclingCeilingFromEvent"
+      ],
+      "tests": [
+        "test/canonint.unit.test.js"
+      ],
+      "toelichting": "De uren zijn schattingen en waarschijnlijk aan de voorzichtige kant. In de enige gelezen studie op de fiets (Devantier-Thomas et al., 2024; 10 fietsers zonder recente krachttraining, 12 zware beensets) waren de benen 24 en 48 uur later duidelijk gevoelig (6 op 10), maar de tijdrit werd niet significant langzamer: 934 tegen 941 en 934 seconden, 259 tegen 250 en 254 watt; alleen in de eerste kilometers daalde het vermogen aantoonbaar. Bij lopers was het verlies wel groot (INT-08). Het plafond beschermt dus vooral de kwaliteit van de harde sessie, niet de gezondheid.",
+      "herbeoordeling": "Eigen gegevens over harde ritten binnen 72 uur na een beensessie; bij geen verschil het plafond verkorten.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-08",
+      "status": "actief",
+      "regel": "Na een beensessie gelden voor lopen dezelfde uren als voor fietsen: in de Z2-uren alleen rustig lopen en niet binnen 6 uur, tot het einde van de Z3-uren geen intervallen of tempo boven Z3.",
+      "toepassing": {
+        "discipline": [
+          "loop",
+          "kracht"
+        ]
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Kleine studies bij recreatieve en matig getrainde mannen, deels zonder krachtervaring; de protocollen waren zwaar (12 sets op 95 procent van 6RM)."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "doma2017",
+        "doma2014",
+        "decarvalho2022"
+      ],
+      "engine_volgt": "KR2",
+      "tests": [
+        "test/canonint.unit.test.js"
+      ],
+      "toelichting": "Doma et al. (2017), 12 lopers zonder krachtervaring: na een zware beensessie liepen ze tot de derde keer nog 20 procent korter tot uitputting na 24 uur en 12 procent korter na 48 uur. Doma en Deakin (2014): 6 uur na een zware sessie was de loopeconomie onder de drempel ongewijzigd, de tijd tot uitputting erboven korter. Rustig lopen kan dus, hard lopen niet. De review van de Carvalho e Silva et al. (2022) bevestigt spierpijn en krachtverlies, maar geeft geen hersteltijd per uur. De uurklassen zelf zijn die van INT-07 en dus een schatting. De planner kent voor lopen nog geen zoneplafond, alleen de scheidingstijd van INT-03.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-09",
+      "status": "actief",
+      "regel": "Een niet-lichte beensessie valt nooit binnen 48 uur vóór de lange rit of lange loop, bij elk doel met duur.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop",
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "legsBeforeLongHours": {
+          "waarde": 48,
+          "eenheid": "uur",
+          "band": [
+            24,
+            72
+          ],
+          "constante": "LEGS_BEFORE_LONG_HOURS"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "doma2017",
+        "moran2017"
+      ],
+      "engine_volgt": "KR2",
+      "tests": [
+        "test/canonint.unit.test.js"
+      ],
+      "toelichting": "Bij lopers werkt een zware beensessie 48 uur door (Doma et al., 2017). Voor een lange, rustige sessie is dat effect niet gemeten; de regel is daar een voorzorg. De planner past hem nu alleen toe bij een lang wedstrijddoel. Bij een weekend als enige lange trainingsdag betekent dit: benen uiterlijk donderdag voor een lange sessie op zaterdag, of een lichte sessie.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-10",
+      "status": "actief",
+      "regel": "Na een loop met meer dan 250 dalingsmeters, of met meer dan een kwart van de tijd in Z4 en Z5, wacht een beensessie 48 uur.",
+      "toepassing": {
+        "discipline": [
+          "loop",
+          "kracht"
+        ]
+      },
+      "parameters": {
+        "eccentricDescentM": {
+          "waarde": 250,
+          "eenheid": "dalingsmeters",
+          "band": [
+            150,
+            500
+          ],
+          "constante": "ECCENTRIC_DESCENT_M"
+        },
+        "eccentricHighFraction": {
+          "waarde": 0.25,
+          "eenheid": "fractie van de tijd in Z4 en Z5",
+          "band": [
+            0.15,
+            0.4
+          ],
+          "constante": "ECCENTRIC_HIGH_FRACTION"
+        },
+        "eimdRecoveryHours": {
+          "waarde": 48,
+          "eenheid": "uur",
+          "band": [
+            48,
+            96
+          ],
+          "constante": "EIMD_RECOVERY_HOURS"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Veel afdalen geeft spierschade die pas na een paar dagen weg is. Voelen je benen nog zwaar, schuif de beentraining dan een dag op."
+      },
+      "bronnen": [
+        "bontemps2020"
+      ],
+      "engine": [
+        "engine.computeEccentricLoad",
+        "athleteParams.POPULATION_PRIORS",
+        "planner.requiredSeparationHours"
+      ],
+      "tests": [
+        "test/canonint.unit.test.js"
+      ],
+      "toelichting": "Bontemps et al. (2020): na bergaf lopen is de maximale kracht van de kniestrekkers 14 tot 55 procent lager; getrainde lopers zijn na ongeveer 72 uur hersteld, ongetrainde na 96 uur nog niet. De protocollen duurden meestal 40 minuten op 12 procent helling, dus rond 900 dalingsmeters, veel meer dan de grens van 250. Na zo'n zware afdaling is 48 uur te kort; de band loopt daarom tot 96 uur. De review geeft geen grens in dalingsmeters; 250 meter en 25 procent zijn eigen waarden. Een eerdere afdaling beschermt tegen de volgende; de engine telt dat niet mee.",
+      "herbeoordeling": "Of de wachttijd moet oplopen met de dalingsmeters: 72 uur vanaf ongeveer 750 meter.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-11",
+      "status": "actief",
+      "regel": "Een duursporter traint de benen 2 keer per week zwaar in de opbouw en 1 keer vanaf de piek; past 2 niet, dan 1. Dat verbetert de prestatie op de fiets en bij het lopen.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance",
+          "short_steady",
+          "threshold_steady",
+          "variable",
+          "long_steady",
+          "run_short",
+          "run_threshold",
+          "run_long"
+        ]
+      },
+      "parameters": {
+        "legSessionsBuild": {
+          "waarde": 2,
+          "eenheid": "beensessies per week in base en build",
+          "band": [
+            1,
+            2
+          ],
+          "constante": "LEG_SESSIONS_BUILD"
+        },
+        "legSessionsRace": {
+          "waarde": 1,
+          "eenheid": "beensessies per week vanaf de piek",
+          "band": [
+            1,
+            2
+          ],
+          "constante": "LEG_SESSIONS_RACE"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "hoog",
+        "toelichting": "Direct onderzocht bij getrainde fietsers en lopers die kracht aan hun duurtraining toevoegden; weinig vrouwen."
+      },
+      "sterkte": "standaard",
+      "bronnen": [
+        "llanoslagos2025",
+        "llanoslagos2024",
+        "ronnestad2010"
+      ],
+      "engine_volgt": "KR2",
+      "tests": [
+        "test/canonint.unit.test.js"
+      ],
+      "toelichting": "Fietsers (Llanos-Lagos et al., 2025; 17 studies, 262 deelnemers): prestatie 0,46 (0,11 tot 0,82), efficiëntie 0,35, zekerheid laag, gemiddeld 2,2 sessies per week op 80 procent van 1RM of zwaarder; frequentie was geen aantoonbare moderator. Lopers (Llanos-Lagos et al., 2024; 38 studies): zware kracht 0,47 (0,07 tot 0,87), zekerheid matig; plyometrie alleen niet aantoonbaar. Eén sessie per week hield de winst 13 weken vast (Rønnestad et al., 2010; 6 fietsers per groep). De planner geeft nu altijd 1 beensessie. Met hele-lichaamstraining (KRA-13) komen de benen vanzelf 2 keer aan bod, met minder sets per keer.",
+      "herbeoordeling": "Een studie die 1 en 2 beensessies per week direct vergelijkt bij duursporters.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-12",
+      "status": "actief",
+      "regel": "In een ondersteunend schema heeft een training hoogstens 6 zware beensets op RPE 8, zodat de beenbelasting matig blijft.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance",
+          "short_steady",
+          "threshold_steady",
+          "variable",
+          "long_steady",
+          "run_short",
+          "run_threshold",
+          "run_long"
+        ]
+      },
+      "parameters": {
+        "supportLegSetsMax": {
+          "waarde": 6,
+          "eenheid": "werksets zware beenoefeningen per training",
+          "band": [
+            3,
+            8
+          ],
+          "constante": "SUPPORT_LEG_SETS_MAX"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "bronnen": [
+        "llanoslagos2025"
+      ],
+      "engine_volgt": "KR4",
+      "tests": [
+        "test/canonint.unit.test.js"
+      ],
+      "toelichting": "Volgt uit INT-06 en INT-07: 6 sets maal 1,5 op RPE 8 is 9,0, net onder de grens van 10 voor zwaar. Daarmee is de tweede dag na de training weer Z3 toegestaan. Studies bij fietsers gebruikten meestal 1 tot 4 beenoefeningen van 3 tot 4 sets, dus vaak meer; daar is niet gemeten wat dat met de harde sessies in dezelfde week deed. Alleen voor schema's van PeakForm; een eigen schema blijft zoals het is.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-13",
+      "status": "actief",
+      "regel": "Past niet alles in de week, dan wijkt het onderdeel dat het hoofddoel ondersteunt. Bij een duurdoel gaat kracht eerst terug naar 1 keer; de lange en de harde duursessie blijven. Bij kracht als hoofddoel vervalt eerst duur.",
+      "type": "keuze",
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Deze week past niet alles. Eén krachttraining op je gewone gewicht is genoeg om je kracht vast te houden."
+      },
+      "bronnen": [
+        "ronnestad2010",
+        "spiering2021"
+      ],
+      "engine_volgt": "KR2",
+      "tests": [
+        "test/canonint.unit.test.js"
+      ],
+      "toelichting": "Verdedigbaar omdat 1 krachtsessie per week de winst vasthoudt (Rønnestad et al., 2010; Spiering et al., 2021). Welke sessie moet wijken is zelf niet onderzocht. Bij 0 krachtsessies loopt de kracht wel terug, dus dat is de laatste stap en komt met een melding.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-14",
+      "status": "actief",
+      "regel": "Kracht is voor lopers een middel voor prestatie, geen bewezen bescherming tegen blessures.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance",
+          "short_steady",
+          "threshold_steady",
+          "variable",
+          "long_steady",
+          "run_short",
+          "run_threshold",
+          "run_long"
+        ]
+      },
+      "type": "bewijs",
+      "zekerheid": "matig",
+      "directheid": {
+        "oordeel": "hoog",
+        "toelichting": "Negen gerandomiseerde studies bij duurlopers; de programma's waren vaak oefeningen thuis en geen zware krachttraining."
+      },
+      "sterkte": "advies",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Krachttraining maakt je waarschijnlijk een zuinigere loper. Dat het blessures voorkomt is niet aangetoond."
+      },
+      "bronnen": [
+        "wu2024"
+      ],
+      "toelichting": "Wu et al. (2024), 9 studies met 1904 deelnemers: risicoverhouding omgerekend 0,81 (0,63 tot 1,05), niet significant. In drie kleine studies onder begeleiding was het verschil wel groot (0,46), een analyse achteraf. PeakForm mag dus nergens beloven dat kracht blessures voorkomt.",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "INT-15",
+      "status": "actief",
+      "regel": "Naast kracht of spiermassa als hoofddoel blijft duur op behoudsniveau: 2 duursessies per week, waarvan hoogstens 1 hard, en de weekbelasting groeit niet. Meer rustige duur mag als de gebruiker dat kiest.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ],
+        "doeltype": [
+          "strength",
+          "hypertrophy"
+        ]
+      },
+      "parameters": {
+        "strengthGoalEnduranceSessions": {
+          "waarde": 2,
+          "eenheid": "duursessies per week, fietsen en lopen samen",
+          "band": [
+            0,
+            4
+          ],
+          "constante": "STRENGTH_GOAL_ENDURANCE_SESSIONS"
+        },
+        "strengthGoalHardSessionsMax": {
+          "waarde": 1,
+          "eenheid": "harde duursessies per week",
+          "band": [
+            0,
+            1
+          ],
+          "constante": "STRENGTH_GOAL_HARD_SESSIONS_MAX"
+        }
+      },
+      "type": "afleiding",
+      "zekerheid": "laag",
+      "sterkte": "standaard",
+      "bronnen": [
+        "spiering2021",
+        "schumann2022"
+      ],
+      "engine_volgt": "KR2",
+      "tests": [
+        "test/canonint.unit.test.js"
+      ],
+      "voorrang": [
+        {
+          "boven": "PER-24",
+          "reden": "PER-24 beschrijft de huidige vaste tabel (3 kracht, 2 fiets, 1 loop), ook voor wie geen duursport doet."
+        }
+      ],
+      "toelichting": "Spiering et al. (2021): duurvermogen blijft tot 15 weken behouden met 2 sessies per week, zolang de intensiteit gelijk blijft. Of dat genoeg is voor iemand met een hoog duurvolume is niet onderzocht. Doet iemand geen duursport, dan plant PeakForm ook geen duur (KRA-25). Begint iemand net met lopen of fietsen, dan gelden de beginschema's LOP-12 en FIE-02, zonder harde sessie. Wie wil dat duur wél groeit, kiest een duurdoel met kracht ernaast.",
+      "laatste_beoordeling": "2026-12-24"
+    }
+  ]
+}

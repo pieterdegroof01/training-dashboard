@@ -68,7 +68,7 @@ geen uitzondering: met zwak bewijs worden ze `standaard` of `advies`, met een
 
 `dekkingsmatrix.json` vertaalt het ontwerpprincipe dat elk type hybride atleet een
 onderbouwde aanpak krijgt. Een cel is een combinatie van discipline, niveau,
-urenbudget en doeltype: 432 cellen. De prioriteit van een discipline (primair,
+urenbudget en doeltype: 504 cellen. De prioriteit van een discipline (primair,
 secundair, ondersteunend) is geen vijfde as maar volgt uit het doeltype en staat
 onder `rollen`. `DEKKING.md` is de leesversie; de generator schrijft hem.
 

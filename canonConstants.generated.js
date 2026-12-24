@@ -29,6 +29,11 @@ const CONSTANTEN = {
       "high": 0.1
     }
   },
+  "E1RM_MAX_REPS": 10,
+  "E1RM_NOISE_FRACTION": 0.042,
+  "ECCENTRIC_DESCENT_M": 250,
+  "ECCENTRIC_HIGH_FRACTION": 0.25,
+  "EIMD_RECOVERY_HOURS": 48,
   "EXEC_COMPLETE_FRAC": 0.9,
   "EXEC_PARTIAL_FRAC": 0.5,
   "EXEC_REP_TOLERANCE": 0.03,
@@ -160,6 +165,53 @@ const CONSTANTEN = {
     "maintenance": 0
   },
   "HIT_SESSION_TSS": 70,
+  "HYPERTROPHY_REP_RANGE": [
+    6,
+    12
+  ],
+  "HYPERTROPHY_TARGET_RPE": 8.5,
+  "LEGS_BEFORE_LONG_HOURS": 48,
+  "LEGS_PRE_SEPARATION_HOURS": 6,
+  "LEG_DEFAULT_RPE": 8,
+  "LEG_EXERCISE_FACTOR": {
+    "A": 1.5,
+    "B": 1,
+    "C": 0.6,
+    "D": 0.4
+  },
+  "LEG_LOAD_LIMITS": {
+    "light": {
+      "minScore": 0,
+      "z2Hours": 0,
+      "freeHours": 0
+    },
+    "moderate": {
+      "minScore": 4,
+      "z2Hours": 24,
+      "freeHours": 48
+    },
+    "heavy": {
+      "minScore": 10,
+      "z2Hours": 48,
+      "freeHours": 72
+    },
+    "very_heavy": {
+      "minScore": 18,
+      "z2Hours": 48,
+      "freeHours": 96
+    }
+  },
+  "LEG_MUSCLE_WEIGHT": {
+    "quadriceps": 1,
+    "hamstrings": 1,
+    "glutes": 1,
+    "adductors": 0.5,
+    "abductors": 0.5,
+    "calves": 0.5
+  },
+  "LEG_RPE_COVERAGE_MIN": 0.5,
+  "LEG_SESSIONS_BUILD": 2,
+  "LEG_SESSIONS_RACE": 1,
   "LEVEL_CTL_BOUNDS": {
     "cycling": {
       "novice": 40,
@@ -173,6 +225,16 @@ const CONSTANTEN = {
     }
   },
   "LEVEL_MIN_HISTORY_DAYS": 84,
+  "LIGHT_LOAD_REP_RANGE": [
+    12,
+    30
+  ],
+  "LIGHT_LOAD_RPE": 9,
+  "LOAD_STEP_KG": {
+    "light": 1,
+    "heavy": 2.5,
+    "heavyFromKg": 20
+  },
   "LOAD_WEEKS_BEFORE_RECOVERY": 3,
   "LONGEST_DAY_LOAD_SHARE": 0.35,
   "MAINTENANCE_HIT_SESSIONS": 2,
@@ -181,6 +243,10 @@ const CONSTANTEN = {
   "MAIN_SPORT_WEEKS": 12,
   "MAX_HIT_SESSIONS_PER_WEEK": 3,
   "MIN_HOURS_BETWEEN_HIT": 48,
+  "MIN_HOURS_RUN_TO_LEGS": 6,
+  "MUSCLE_SETS_WEEK_STRENGTH": 6,
+  "MUSCLE_SETS_WEEK_SUPPORT": 4,
+  "MUSCLE_SETS_WEEK_TARGET": 10,
   "NOVICE_RAMP_CAP_CTL_PER_WEEK": 4,
   "OTHER_DAY_MAX_LOAD_SHARE": 0.2,
   "PEAK_MAX_WEEKS_TO_EVENT": 4,
@@ -188,6 +254,18 @@ const CONSTANTEN = {
     "base": 6,
     "build": 7,
     "peak": 4
+  },
+  "PLANNED_LEGS_DEFAULT_SCORE": {
+    "legs": 14,
+    "full": 7
+  },
+  "PREFERRED_HOURS_RUN_TO_LEGS": 24,
+  "PRIMARY_WEIGHT": 1,
+  "PROGRESSION_CONFIRM_SESSIONS": {
+    "novice": 1,
+    "intermediate": 2,
+    "advanced": 2,
+    "elite": 2
   },
   "PROGRESSION_DETRAIN_DAYS": 14,
   "PYRAMIDAL_PHASE_DIST": {
@@ -256,6 +334,7 @@ const CONSTANTEN = {
     }
   },
   "RECOVERY_LOAD_FACTOR": 0.6,
+  "REP_CEILING_FOR_LOAD_STEP": 12,
   "RIDE_DAYS_ADVISED": 3,
   "RIDE_DEFAULT_SPEED_KMH": 22,
   "RIDE_EASY_RPE_MAX": 4,
@@ -419,6 +498,7 @@ const CONSTANTEN = {
   "RUN_INJURY_WEEK_GROWTH": 1.05,
   "RUN_INJURY_WINDOW_DAYS": 365,
   "RUN_INTENSITY_HOLD_WEEKS": 1,
+  "RUN_INTERFERENCE_WEIGHT": 1.75,
   "RUN_KCAL_PER_KG_KM": 1,
   "RUN_LOW_VOLUME_MINUTES": 60,
   "RUN_NOVICE_MAX_KM": 10,
@@ -499,6 +579,121 @@ const CONSTANTEN = {
   "RUN_WALK_REST_DAYS": 1,
   "RUN_WALK_WARMUP_MIN": 5,
   "RUN_WEEK_GROWTH_CAP": 1.1,
+  "SAME_DAY_MIN_HOURS": 6,
+  "SECONDARY_WEIGHT": 0.5,
+  "STALL_SESSIONS": 3,
+  "STRENGTH_DEFAULT_RPE": 7.5,
+  "STRENGTH_DELOAD_RPE_DROP": 1,
+  "STRENGTH_DELOAD_SET_FRACTION": 0.5,
+  "STRENGTH_GOAL_DELOAD_RPE_DROP": 1,
+  "STRENGTH_GOAL_DELOAD_SET_FRACTION": 0.5,
+  "STRENGTH_GOAL_ENDURANCE_SESSIONS": 2,
+  "STRENGTH_GOAL_HARD_SESSIONS_MAX": 1,
+  "STRENGTH_GOAL_RANGE": [
+    2,
+    4
+  ],
+  "STRENGTH_GOAL_SESSIONS": {
+    "novice": 2,
+    "intermediate": 3,
+    "advanced": 4,
+    "elite": 4
+  },
+  "STRENGTH_LEVEL_MONTHS": {
+    "intermediate": 6,
+    "advanced": 24
+  },
+  "STRENGTH_LOAD_WEEKS": 5,
+  "STRENGTH_MAINTENANCE_MIN_SETS": 1,
+  "STRENGTH_MAINTENANCE_SESSIONS_60": 2,
+  "STRENGTH_MAINTENANCE_SET_FRACTION": 0.3333333333333333,
+  "STRENGTH_MONTH_MIN_SESSIONS": 4,
+  "STRENGTH_NOVICE_BUILD_WEEKS": 2,
+  "STRENGTH_NOVICE_NO_DELOAD_WEEKS": 12,
+  "STRENGTH_NOVICE_RESET_MONTHS": 8,
+  "STRENGTH_NOVICE_SESSIONS": 2,
+  "STRENGTH_NOVICE_START_LEG_EXERCISES": 2,
+  "STRENGTH_NOVICE_START_REPS": 10,
+  "STRENGTH_NOVICE_START_RPE": 6,
+  "STRENGTH_NOVICE_START_SETS": 2,
+  "STRENGTH_NOVICE_START_WEEKS": 2,
+  "STRENGTH_REP_RANGE": [
+    3,
+    6
+  ],
+  "STRENGTH_RESTART": {
+    "short": {
+      "weeks": 1,
+      "loadFraction": 0.9,
+      "setFraction": 0.5
+    },
+    "long": {
+      "weeks": 2,
+      "loadFraction": 0.8,
+      "setFraction": 0.5
+    }
+  },
+  "STRENGTH_RESTART_GAP_DAYS": 21,
+  "STRENGTH_RESTART_LONG_GAP_DAYS": 56,
+  "STRENGTH_SESSION_CONTENT": {
+    "30": {
+      "exercises": 4,
+      "sets": 2
+    },
+    "45": {
+      "exercises": 5,
+      "sets": 2
+    },
+    "60": {
+      "exercises": 6,
+      "sets": 3
+    }
+  },
+  "STRENGTH_SESSION_MIN": 60,
+  "STRENGTH_SPLIT_GOAL": {
+    "2": [
+      "full",
+      "full"
+    ],
+    "3": [
+      "full",
+      "full",
+      "full"
+    ],
+    "4": [
+      "upper",
+      "lower",
+      "upper",
+      "lower"
+    ]
+  },
+  "STRENGTH_SPLIT_SUPPORT": {
+    "1": [
+      "full"
+    ],
+    "2": [
+      "full",
+      "full"
+    ],
+    "3": [
+      "full",
+      "full",
+      "upper"
+    ]
+  },
+  "STRENGTH_SUPPORT_RANGE": [
+    1,
+    3
+  ],
+  "STRENGTH_SUPPORT_SESSIONS": {
+    "base": 2,
+    "build": 2,
+    "peak": 1,
+    "taper": 1,
+    "race_week": 1
+  },
+  "STRENGTH_TARGET_RPE": 8,
+  "SUPPORT_LEG_SETS_MAX": 6,
   "TIME_BUDGET_HIGH_MIN_HOURS": 12,
   "TIME_BUDGET_MODERATE_MIN_HOURS": 6,
   "TRAINING_DAY_EXTRA_KCAL_FRACTION": 0.5,
@@ -1155,6 +1350,1329 @@ const CANON_REGELS = {
     "toepassing": {
       "discipline": [
         "fiets"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "INT-01": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Kracht en duur gaan goed samen. Doe ze niet direct na elkaar, dan verlies je er het minst mee."
+    },
+    "parameters": {},
+    "sterkte": "advies",
+    "type": "bewijs"
+  },
+  "INT-02": {
+    "parameters": {
+      "runInterferenceWeight": {
+        "band": [
+          1.5,
+          2
+        ],
+        "constante": "RUN_INTERFERENCE_WEIGHT",
+        "eenheid": "gewicht ten opzichte van fietsen",
+        "waarde": 1.75
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "INT-03": {
+    "parameters": {
+      "minHoursRunToLegs": {
+        "band": [
+          6,
+          12
+        ],
+        "constante": "MIN_HOURS_RUN_TO_LEGS",
+        "eenheid": "uur",
+        "waarde": 6
+      },
+      "preferredHoursRunToLegs": {
+        "band": [
+          6,
+          48
+        ],
+        "constante": "PREFERRED_HOURS_RUN_TO_LEGS",
+        "eenheid": "uur",
+        "waarde": 24
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop",
+        "kracht"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "INT-04": {
+    "parameters": {
+      "legsPreSeparationHours": {
+        "band": [
+          3,
+          12
+        ],
+        "constante": "LEGS_PRE_SEPARATION_HOURS",
+        "eenheid": "uur",
+        "waarde": 6
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "kracht"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "INT-05": {
+    "engine_volgt": "KR2",
+    "parameters": {
+      "sameDayMinHours": {
+        "band": [
+          3,
+          12
+        ],
+        "constante": "SAME_DAY_MIN_HOURS",
+        "eenheid": "uur tussen kracht en duur op dezelfde dag",
+        "waarde": 6
+      }
+    },
+    "sterkte": "standaard",
+    "type": "bewijs"
+  },
+  "INT-06": {
+    "parameters": {
+      "legExerciseFactor": {
+        "constante": "LEG_EXERCISE_FACTOR",
+        "eenheid": "factor per klasse: A vrij meergewrichts op lange spierlengte, B geleid meergewrichts, C eengewrichts, D kuiten",
+        "waarde": {
+          "A": 1.5,
+          "B": 1,
+          "C": 0.6,
+          "D": 0.4
+        }
+      },
+      "legMuscleWeight": {
+        "constante": "LEG_MUSCLE_WEIGHT",
+        "eenheid": "gewicht als primaire spier; secundair telt de helft",
+        "waarde": {
+          "quadriceps": 1,
+          "hamstrings": 1,
+          "glutes": 1,
+          "adductors": 0.5,
+          "abductors": 0.5,
+          "calves": 0.5
+        }
+      },
+      "legRpeFactor": {
+        "eenheid": "factor per RPE, ertussen lineair",
+        "waarde": {
+          "6": 0.5,
+          "7": 0.8,
+          "8": 1,
+          "9": 1.2,
+          "10": 1.4
+        }
+      },
+      "plannedLegsDefaultScore": {
+        "constante": "PLANNED_LEGS_DEFAULT_SCORE",
+        "eenheid": "score van een geplande sessie zonder eigen historie",
+        "waarde": {
+          "legs": 14,
+          "full": 7
+        }
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "INT-07": {
+    "parameters": {
+      "legLoadLimits": {
+        "constante": "LEG_LOAD_LIMITS",
+        "eenheid": "ondergrens score, uren alleen Z2, uren hoogstens Z3, vanaf de start van de krachtsessie",
+        "waarde": {
+          "light": {
+            "minScore": 0,
+            "z2Hours": 0,
+            "freeHours": 0
+          },
+          "moderate": {
+            "minScore": 4,
+            "z2Hours": 24,
+            "freeHours": 48
+          },
+          "heavy": {
+            "minScore": 10,
+            "z2Hours": 48,
+            "freeHours": 72
+          },
+          "very_heavy": {
+            "minScore": 18,
+            "z2Hours": 48,
+            "freeHours": 96
+          }
+        }
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "kracht"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "INT-08": {
+    "engine_volgt": "KR2",
+    "parameters": {},
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop",
+        "kracht"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "INT-09": {
+    "engine_volgt": "KR2",
+    "parameters": {
+      "legsBeforeLongHours": {
+        "band": [
+          24,
+          72
+        ],
+        "constante": "LEGS_BEFORE_LONG_HOURS",
+        "eenheid": "uur",
+        "waarde": 48
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop",
+        "kracht"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "INT-10": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Veel afdalen geeft spierschade die pas na een paar dagen weg is. Voelen je benen nog zwaar, schuif de beentraining dan een dag op."
+    },
+    "parameters": {
+      "eccentricDescentM": {
+        "band": [
+          150,
+          500
+        ],
+        "constante": "ECCENTRIC_DESCENT_M",
+        "eenheid": "dalingsmeters",
+        "waarde": 250
+      },
+      "eccentricHighFraction": {
+        "band": [
+          0.15,
+          0.4
+        ],
+        "constante": "ECCENTRIC_HIGH_FRACTION",
+        "eenheid": "fractie van de tijd in Z4 en Z5",
+        "waarde": 0.25
+      },
+      "eimdRecoveryHours": {
+        "band": [
+          48,
+          96
+        ],
+        "constante": "EIMD_RECOVERY_HOURS",
+        "eenheid": "uur",
+        "waarde": 48
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop",
+        "kracht"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "INT-11": {
+    "engine_volgt": "KR2",
+    "parameters": {
+      "legSessionsBuild": {
+        "band": [
+          1,
+          2
+        ],
+        "constante": "LEG_SESSIONS_BUILD",
+        "eenheid": "beensessies per week in base en build",
+        "waarde": 2
+      },
+      "legSessionsRace": {
+        "band": [
+          1,
+          2
+        ],
+        "constante": "LEG_SESSIONS_RACE",
+        "eenheid": "beensessies per week vanaf de piek",
+        "waarde": 1
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "base",
+        "ftp",
+        "vo2max",
+        "fatloss",
+        "maintenance",
+        "short_steady",
+        "threshold_steady",
+        "variable",
+        "long_steady",
+        "run_short",
+        "run_threshold",
+        "run_long"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "INT-12": {
+    "engine_volgt": "KR4",
+    "parameters": {
+      "supportLegSetsMax": {
+        "band": [
+          3,
+          8
+        ],
+        "constante": "SUPPORT_LEG_SETS_MAX",
+        "eenheid": "werksets zware beenoefeningen per training",
+        "waarde": 6
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "base",
+        "ftp",
+        "vo2max",
+        "fatloss",
+        "maintenance",
+        "short_steady",
+        "threshold_steady",
+        "variable",
+        "long_steady",
+        "run_short",
+        "run_threshold",
+        "run_long"
+      ]
+    },
+    "type": "keuze"
+  },
+  "INT-13": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Deze week past niet alles. Eén krachttraining op je gewone gewicht is genoeg om je kracht vast te houden."
+    },
+    "engine_volgt": "KR2",
+    "parameters": {},
+    "sterkte": "standaard",
+    "type": "keuze"
+  },
+  "INT-14": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Krachttraining maakt je waarschijnlijk een zuinigere loper. Dat het blessures voorkomt is niet aangetoond."
+    },
+    "parameters": {},
+    "sterkte": "advies",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "base",
+        "ftp",
+        "vo2max",
+        "fatloss",
+        "maintenance",
+        "short_steady",
+        "threshold_steady",
+        "variable",
+        "long_steady",
+        "run_short",
+        "run_threshold",
+        "run_long"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "INT-15": {
+    "engine_volgt": "KR2",
+    "parameters": {
+      "strengthGoalEnduranceSessions": {
+        "band": [
+          0,
+          4
+        ],
+        "constante": "STRENGTH_GOAL_ENDURANCE_SESSIONS",
+        "eenheid": "duursessies per week, fietsen en lopen samen",
+        "waarde": 2
+      },
+      "strengthGoalHardSessionsMax": {
+        "band": [
+          0,
+          1
+        ],
+        "constante": "STRENGTH_GOAL_HARD_SESSIONS_MAX",
+        "eenheid": "harde duursessies per week",
+        "waarde": 1
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ],
+      "doeltype": [
+        "strength",
+        "hypertrophy"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "KRA-01": {
+    "engine_volgt": "CAN08a",
+    "parameters": {
+      "e1rmMaxReps": {
+        "band": [
+          8,
+          12
+        ],
+        "constante": "E1RM_MAX_REPS",
+        "eenheid": "herhalingen",
+        "waarde": 10
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "KRA-02": {
+    "parameters": {
+      "e1rmNoiseFraction": {
+        "band": [
+          0.03,
+          0.12
+        ],
+        "constante": "E1RM_NOISE_FRACTION",
+        "eenheid": "fractie van de eerdere e1RM",
+        "waarde": 0.042
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "KRA-03": {
+    "engine_volgt": "CAN08a",
+    "parameters": {
+      "strengthPlateauMonths": {
+        "band": [
+          2,
+          6
+        ],
+        "eenheid": "maanden",
+        "waarde": 3
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "KRA-04": {
+    "parameters": {
+      "primaryWeight": {
+        "constante": "PRIMARY_WEIGHT",
+        "eenheid": "set per werkset",
+        "waarde": 1
+      },
+      "secondaryWeight": {
+        "band": [
+          0,
+          1
+        ],
+        "constante": "SECONDARY_WEIGHT",
+        "eenheid": "set per werkset",
+        "waarde": 0.5
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "KRA-05": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Dit schema maakt je sterker voor je sport. Voor duidelijk meer spiermassa zijn ongeveer 10 sets per spiergroep per week nodig."
+    },
+    "engine_volgt": "CAN08a",
+    "parameters": {
+      "muscleSetsWeek": {
+        "band": [
+          2,
+          10
+        ],
+        "constante": "MUSCLE_SETS_WEEK_SUPPORT",
+        "eenheid": "werksets per spiergroep per week",
+        "waarde": 4
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "base",
+        "ftp",
+        "vo2max",
+        "fatloss",
+        "maintenance",
+        "short_steady",
+        "threshold_steady",
+        "variable",
+        "long_steady",
+        "run_short",
+        "run_threshold",
+        "run_long"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "KRA-06": {
+    "engine_volgt": "CAN08a",
+    "parameters": {
+      "muscleSetsWeek": {
+        "band": [
+          4,
+          12
+        ],
+        "constante": "MUSCLE_SETS_WEEK_STRENGTH",
+        "eenheid": "werksets per spiergroep per week",
+        "waarde": 6
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "strength"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "KRA-07": {
+    "engine_volgt": "CAN08a",
+    "parameters": {
+      "muscleSetsWeek": {
+        "band": [
+          6,
+          20
+        ],
+        "constante": "MUSCLE_SETS_WEEK_TARGET",
+        "eenheid": "werksets per spiergroep per week",
+        "waarde": 10
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "hypertrophy"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "KRA-08": {
+    "engine_volgt": "KR4",
+    "parameters": {
+      "repRange": {
+        "constante": "STRENGTH_REP_RANGE",
+        "eenheid": "herhalingen per werkset, hoofdoefeningen",
+        "waarde": [
+          3,
+          6
+        ]
+      },
+      "targetRpe": {
+        "band": [
+          7,
+          9
+        ],
+        "constante": "STRENGTH_TARGET_RPE",
+        "eenheid": "RPE",
+        "waarde": 8
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "base",
+        "ftp",
+        "vo2max",
+        "fatloss",
+        "maintenance",
+        "short_steady",
+        "threshold_steady",
+        "variable",
+        "long_steady",
+        "run_short",
+        "run_threshold",
+        "run_long",
+        "strength"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "KRA-09": {
+    "engine_volgt": "KR4",
+    "parameters": {
+      "repRange": {
+        "constante": "HYPERTROPHY_REP_RANGE",
+        "eenheid": "herhalingen per werkset",
+        "waarde": [
+          6,
+          12
+        ]
+      },
+      "targetRpe": {
+        "band": [
+          8,
+          10
+        ],
+        "constante": "HYPERTROPHY_TARGET_RPE",
+        "eenheid": "RPE",
+        "waarde": 8.5
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "hypertrophy"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "KRA-10": {
+    "parameters": {
+      "loadStepKg": {
+        "constante": "LOAD_STEP_KG",
+        "eenheid": "kilo per stap; de zware stap geldt vanaf heavyFromKg",
+        "waarde": {
+          "light": 1,
+          "heavy": 2.5,
+          "heavyFromKg": 20
+        }
+      },
+      "repCeilingForLoadStep": {
+        "band": [
+          6,
+          15
+        ],
+        "constante": "REP_CEILING_FOR_LOAD_STEP",
+        "eenheid": "herhalingen, als het schema geen bereik heeft",
+        "waarde": 12
+      },
+      "stallSessions": {
+        "band": [
+          2,
+          5
+        ],
+        "constante": "STALL_SESSIONS",
+        "eenheid": "trainingen met dezelfde topset",
+        "waarde": 3
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "KRA-11": {
+    "engine_volgt": "KR4",
+    "parameters": {
+      "progressionConfirmSessions": {
+        "constante": "PROGRESSION_CONFIRM_SESSIONS",
+        "eenheid": "trainingen op rij aan de bovenkant van het bereik",
+        "waarde": {
+          "novice": 1,
+          "intermediate": 2,
+          "advanced": 2,
+          "elite": 2
+        }
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "KRA-12": {
+    "engine_volgt": "KR4",
+    "parameters": {
+      "strengthLevelMonths": {
+        "constante": "STRENGTH_LEVEL_MONTHS",
+        "eenheid": "maanden regelmatige krachttraining, ondergrens per niveau",
+        "waarde": {
+          "intermediate": 6,
+          "advanced": 24
+        }
+      },
+      "strengthMonthMinSessions": {
+        "band": [
+          2,
+          8
+        ],
+        "constante": "STRENGTH_MONTH_MIN_SESSIONS",
+        "eenheid": "krachttrainingen in een maand die meetelt",
+        "waarde": 4
+      },
+      "strengthNoviceResetMonths": {
+        "band": [
+          6,
+          12
+        ],
+        "constante": "STRENGTH_NOVICE_RESET_MONTHS",
+        "eenheid": "maanden zonder krachttraining",
+        "waarde": 8
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "keuze"
+  },
+  "KRA-13": {
+    "engine_volgt": "KR2",
+    "parameters": {
+      "strengthSplitPlan": {
+        "constante": "STRENGTH_SPLIT_SUPPORT",
+        "eenheid": "soort training per aantal per week",
+        "waarde": {
+          "1": [
+            "full"
+          ],
+          "2": [
+            "full",
+            "full"
+          ],
+          "3": [
+            "full",
+            "full",
+            "upper"
+          ]
+        }
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "base",
+        "ftp",
+        "vo2max",
+        "fatloss",
+        "maintenance",
+        "short_steady",
+        "threshold_steady",
+        "variable",
+        "long_steady",
+        "run_short",
+        "run_threshold",
+        "run_long"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "KRA-14": {
+    "engine_volgt": "KR2",
+    "parameters": {
+      "strengthSplitPlan": {
+        "constante": "STRENGTH_SPLIT_GOAL",
+        "eenheid": "soort training per aantal per week",
+        "waarde": {
+          "2": [
+            "full",
+            "full"
+          ],
+          "3": [
+            "full",
+            "full",
+            "full"
+          ],
+          "4": [
+            "upper",
+            "lower",
+            "upper",
+            "lower"
+          ]
+        }
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "strength",
+        "hypertrophy"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "KRA-15": {
+    "engine_volgt": "KR2",
+    "parameters": {
+      "strengthSupportRange": {
+        "constante": "STRENGTH_SUPPORT_RANGE",
+        "eenheid": "minimum en maximum per week bij eigen keuze",
+        "waarde": [
+          1,
+          3
+        ]
+      },
+      "strengthSupportSessions": {
+        "constante": "STRENGTH_SUPPORT_SESSIONS",
+        "eenheid": "krachttrainingen per week per fase",
+        "waarde": {
+          "base": 2,
+          "build": 2,
+          "peak": 1,
+          "taper": 1,
+          "race_week": 1
+        }
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "base",
+        "ftp",
+        "vo2max",
+        "fatloss",
+        "maintenance",
+        "short_steady",
+        "threshold_steady",
+        "variable",
+        "long_steady",
+        "run_short",
+        "run_threshold",
+        "run_long"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "KRA-16": {
+    "engine_volgt": "KR4",
+    "parameters": {
+      "maintenanceMinSetsPerExercise": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "STRENGTH_MAINTENANCE_MIN_SETS",
+        "eenheid": "werksets per oefening",
+        "waarde": 1
+      },
+      "maintenanceSessionsFrom60": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "STRENGTH_MAINTENANCE_SESSIONS_60",
+        "eenheid": "trainingen per week vanaf 60 jaar",
+        "waarde": 2
+      },
+      "maintenanceSetFraction": {
+        "band": [
+          0.2,
+          0.6
+        ],
+        "constante": "STRENGTH_MAINTENANCE_SET_FRACTION",
+        "eenheid": "fractie van de gewone sets",
+        "waarde": 0.3333333333333333
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "KRA-17": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Twee trainingen per week is al genoeg om sterker te worden. Vaker trainen helpt vooral omdat je dan meer sets kwijt kunt."
+    },
+    "engine_volgt": "KR2",
+    "parameters": {
+      "strengthGoalRange": {
+        "constante": "STRENGTH_GOAL_RANGE",
+        "eenheid": "minimum en maximum per week bij eigen keuze",
+        "waarde": [
+          2,
+          4
+        ]
+      },
+      "strengthGoalSessions": {
+        "constante": "STRENGTH_GOAL_SESSIONS",
+        "eenheid": "krachttrainingen per week per niveau",
+        "waarde": {
+          "novice": 2,
+          "intermediate": 3,
+          "advanced": 4,
+          "elite": 4
+        }
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "strength",
+        "hypertrophy"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "KRA-18": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Kies een gewicht waarmee je na 10 herhalingen nog 4 zou kunnen. De eerste weken voelen bewust licht: je leert de beweging en voorkomt dagen spierpijn."
+    },
+    "engine_volgt": "KR4",
+    "parameters": {
+      "noviceBuildWeeks": {
+        "band": [
+          1,
+          6
+        ],
+        "constante": "STRENGTH_NOVICE_BUILD_WEEKS",
+        "eenheid": "weken op RPE 7",
+        "waarde": 2
+      },
+      "noviceSessions": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "STRENGTH_NOVICE_SESSIONS",
+        "eenheid": "trainingen per week in de eerste 4 weken",
+        "waarde": 2
+      },
+      "noviceStartLegExercises": {
+        "band": [
+          1,
+          2
+        ],
+        "constante": "STRENGTH_NOVICE_START_LEG_EXERCISES",
+        "eenheid": "beenoefeningen per training",
+        "waarde": 2
+      },
+      "noviceStartReps": {
+        "band": [
+          8,
+          15
+        ],
+        "constante": "STRENGTH_NOVICE_START_REPS",
+        "eenheid": "herhalingen",
+        "waarde": 10
+      },
+      "noviceStartRpe": {
+        "band": [
+          5,
+          7
+        ],
+        "constante": "STRENGTH_NOVICE_START_RPE",
+        "eenheid": "RPE",
+        "waarde": 6
+      },
+      "noviceStartSets": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "STRENGTH_NOVICE_START_SETS",
+        "eenheid": "werksets per oefening",
+        "waarde": 2
+      },
+      "noviceStartWeeks": {
+        "band": [
+          1,
+          4
+        ],
+        "constante": "STRENGTH_NOVICE_START_WEEKS",
+        "eenheid": "weken op RPE 6",
+        "waarde": 2
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "KRA-19": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Je bent een tijd weggeweest. We beginnen lichter; je oude kracht komt sneller terug dan je hem hebt opgebouwd."
+    },
+    "engine_volgt": "KR4",
+    "parameters": {
+      "strengthRestart": {
+        "constante": "STRENGTH_RESTART",
+        "eenheid": "weken, fractie van het oude gewicht en van de sets",
+        "waarde": {
+          "short": {
+            "weeks": 1,
+            "loadFraction": 0.9,
+            "setFraction": 0.5
+          },
+          "long": {
+            "weeks": 2,
+            "loadFraction": 0.8,
+            "setFraction": 0.5
+          }
+        }
+      },
+      "strengthRestartGapDays": {
+        "band": [
+          14,
+          28
+        ],
+        "constante": "STRENGTH_RESTART_GAP_DAYS",
+        "eenheid": "dagen zonder kracht",
+        "waarde": 21
+      },
+      "strengthRestartLongGapDays": {
+        "band": [
+          42,
+          84
+        ],
+        "constante": "STRENGTH_RESTART_LONG_GAP_DAYS",
+        "eenheid": "dagen zonder kracht",
+        "waarde": 56
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "KRA-20": {
+    "engine_volgt": "KR2",
+    "parameters": {
+      "strengthDeloadRpeDrop": {
+        "band": [
+          0,
+          2
+        ],
+        "constante": "STRENGTH_DELOAD_RPE_DROP",
+        "eenheid": "RPE lager",
+        "waarde": 1
+      },
+      "strengthDeloadSetFraction": {
+        "band": [
+          0.4,
+          0.7
+        ],
+        "constante": "STRENGTH_DELOAD_SET_FRACTION",
+        "eenheid": "fractie van de gewone sets",
+        "waarde": 0.5
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "base",
+        "ftp",
+        "vo2max",
+        "fatloss",
+        "maintenance",
+        "short_steady",
+        "threshold_steady",
+        "variable",
+        "long_steady",
+        "run_short",
+        "run_threshold",
+        "run_long"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "KRA-21": {
+    "engine_volgt": "KR2",
+    "parameters": {
+      "noviceNoDeloadWeeks": {
+        "band": [
+          8,
+          16
+        ],
+        "constante": "STRENGTH_NOVICE_NO_DELOAD_WEEKS",
+        "eenheid": "eerste weken zonder lichtere week",
+        "waarde": 12
+      },
+      "strengthDeloadRpeDrop": {
+        "band": [
+          0,
+          2
+        ],
+        "constante": "STRENGTH_GOAL_DELOAD_RPE_DROP",
+        "eenheid": "RPE lager",
+        "waarde": 1
+      },
+      "strengthDeloadSetFraction": {
+        "band": [
+          0.4,
+          0.7
+        ],
+        "constante": "STRENGTH_GOAL_DELOAD_SET_FRACTION",
+        "eenheid": "fractie van de gewone sets",
+        "waarde": 0.5
+      },
+      "strengthLoadWeeks": {
+        "band": [
+          3,
+          8
+        ],
+        "constante": "STRENGTH_LOAD_WEEKS",
+        "eenheid": "zware weken voor een lichtere week",
+        "waarde": 5
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "strength",
+        "hypertrophy"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "KRA-22": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Log de RPE van je beensets. Dan weet PeakForm beter wanneer je weer hard kunt fietsen of lopen."
+    },
+    "parameters": {
+      "legDefaultRpe": {
+        "band": [
+          7,
+          9
+        ],
+        "constante": "LEG_DEFAULT_RPE",
+        "eenheid": "RPE",
+        "waarde": 8
+      },
+      "legRpeCoverageMin": {
+        "band": [
+          0.25,
+          0.75
+        ],
+        "constante": "LEG_RPE_COVERAGE_MIN",
+        "eenheid": "fractie van de beensets met een RPE",
+        "waarde": 0.5
+      },
+      "strengthDefaultRpe": {
+        "band": [
+          6,
+          9
+        ],
+        "constante": "STRENGTH_DEFAULT_RPE",
+        "eenheid": "RPE",
+        "waarde": 7.5
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "keuze"
+  },
+  "KRA-23": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Zonder zware gewichten win je minder maximale kracht. Voor spiermassa maakt het weinig uit, als je de laatste sets echt zwaar maakt."
+    },
+    "engine_volgt": "KR4",
+    "parameters": {
+      "lightLoadRepRange": {
+        "constante": "LIGHT_LOAD_REP_RANGE",
+        "eenheid": "herhalingen per werkset",
+        "waarde": [
+          12,
+          30
+        ]
+      },
+      "lightLoadRpe": {
+        "band": [
+          8,
+          10
+        ],
+        "constante": "LIGHT_LOAD_RPE",
+        "eenheid": "RPE",
+        "waarde": 9
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "KRA-24": {
+    "engine_volgt": "KR4",
+    "parameters": {
+      "strengthSessionContent": {
+        "constante": "STRENGTH_SESSION_CONTENT",
+        "eenheid": "oefeningen en werksets per oefening bij het aantal minuten",
+        "waarde": {
+          "30": {
+            "exercises": 4,
+            "sets": 2
+          },
+          "45": {
+            "exercises": 5,
+            "sets": 2
+          },
+          "60": {
+            "exercises": 6,
+            "sets": 3
+          }
+        }
+      },
+      "strengthSessionMin": {
+        "band": [
+          20,
+          90
+        ],
+        "constante": "STRENGTH_SESSION_MIN",
+        "eenheid": "minuten, als het tijdvak niets anders zegt",
+        "waarde": 60
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ]
+    },
+    "type": "keuze"
+  },
+  "KRA-25": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Kracht is goed voor je spieren en botten. Voor hart en bloedvaten helpt daarnaast 150 minuten per week fietsen, wandelen of iets anders waar je licht van gaat hijgen."
+    },
+    "parameters": {},
+    "sterkte": "advies",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "strength",
+        "hypertrophy"
       ]
     },
     "type": "bewijs"

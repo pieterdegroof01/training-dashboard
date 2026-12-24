@@ -1188,13 +1188,16 @@
         "planner.modalityInterferenceWeight",
         "athleteParams.POPULATION_PRIORS"
       ],
-      "onderbouwing": "literatuur_in_code",
+      "onderbouwing": "canon",
       "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
       "varieert_nu_op": [
         "discipline"
       ],
       "vragen": [
         "V-INT-01"
+      ],
+      "regels": [
+        "INT-02"
       ]
     },
     {
@@ -1206,11 +1209,15 @@
         "planner.requiredSeparationHours",
         "planner.clampInterferenceParams"
       ],
-      "onderbouwing": "literatuur_in_code",
+      "onderbouwing": "canon",
       "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
       "varieert_nu_op": [],
       "vragen": [
         "V-INT-02"
+      ],
+      "regels": [
+        "INT-03",
+        "INT-10"
       ]
     },
     {
@@ -1225,11 +1232,14 @@
         "engine.legRpeFactor",
         "engine.PLANNED_LEGS_DEFAULT_SCORE"
       ],
-      "onderbouwing": "eigen_keuze",
+      "onderbouwing": "canon",
       "canon_sectie": "Beenbelasting uit krachttraining en het fietsplafond",
       "varieert_nu_op": [],
       "vragen": [
         "V-INT-03"
+      ],
+      "regels": [
+        "INT-06"
       ]
     },
     {
@@ -1241,11 +1251,14 @@
         "engine.LEG_LOAD_CLASSES",
         "engine.cyclingCeilingFromEvent"
       ],
-      "onderbouwing": "eigen_keuze",
+      "onderbouwing": "canon",
       "canon_sectie": "Beenbelasting uit krachttraining en het fietsplafond",
       "varieert_nu_op": [],
       "vragen": [
         "V-INT-04"
+      ],
+      "regels": [
+        "INT-07"
       ]
     },
     {
@@ -1261,6 +1274,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-INT-02"
+      ],
+      "regels": [
+        "INT-04"
       ]
     },
     {
@@ -1271,11 +1287,14 @@
       "engine": [
         "engine.computeEccentricLoad"
       ],
-      "onderbouwing": "eigen_keuze",
+      "onderbouwing": "canon",
       "canon_sectie": "Excentrische belasting en spierschade",
       "varieert_nu_op": [],
       "vragen": [
         "V-INT-05"
+      ],
+      "regels": [
+        "INT-10"
       ]
     },
     {
@@ -1287,11 +1306,14 @@
         "planner.selectStrengthSplits",
         "planner.solveWeek"
       ],
-      "onderbouwing": "literatuur_in_code",
+      "onderbouwing": "canon",
       "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
       "varieert_nu_op": [],
       "vragen": [
         "V-INT-06"
+      ],
+      "regels": [
+        "INT-11"
       ]
     },
     {
@@ -1308,6 +1330,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-KRA-01"
+      ],
+      "regels": [
+        "KRA-01"
       ]
     },
     {
@@ -1325,6 +1350,10 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-KRA-02"
+      ],
+      "regels": [
+        "KRA-02",
+        "KRA-03"
       ]
     },
     {
@@ -1343,6 +1372,10 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-KRA-03"
+      ],
+      "regels": [
+        "KRA-04",
+        "KRA-07"
       ]
     },
     {
@@ -1360,6 +1393,9 @@
       "varieert_nu_op": [],
       "vragen": [
         "V-KRA-04"
+      ],
+      "regels": [
+        "KRA-10"
       ]
     },
     {
@@ -1372,11 +1408,16 @@
         "planner.STRENGTH_SESSION_MIN",
         "planner.buildStrengthSession"
       ],
-      "onderbouwing": "eigen_keuze",
-      "canon_sectie": null,
+      "onderbouwing": "canon",
+      "canon_sectie": "Kracht in de week: frequentie, indeling en zwaarte",
       "varieert_nu_op": [],
       "vragen": [
         "V-KRA-05"
+      ],
+      "regels": [
+        "KRA-13",
+        "KRA-14",
+        "KRA-24"
       ]
     },
     {
@@ -1387,11 +1428,15 @@
       "engine": [
         "planner.SESSION_TABLE"
       ],
-      "onderbouwing": "eigen_keuze",
-      "canon_sectie": "Concurrent training: fietsen en krachttraining combineren",
+      "onderbouwing": "canon",
+      "canon_sectie": "Kracht in de week: frequentie, indeling en zwaarte",
       "varieert_nu_op": [],
       "vragen": [
         "V-KRA-06"
+      ],
+      "regels": [
+        "KRA-15",
+        "KRA-17"
       ]
     },
     {
@@ -1403,14 +1448,17 @@
         "engine.computeETLForHevyWorkout",
         "engine.computeLegLoad"
       ],
-      "onderbouwing": "eigen_keuze",
-      "canon_sectie": null,
+      "onderbouwing": "canon",
+      "canon_sectie": "Weekvolume per spiergroep en progressie per sessie",
       "varieert_nu_op": [
         "meetmiddelen"
       ],
       "vragen": [
         "V-KRA-07",
         "M-MTM-03"
+      ],
+      "regels": [
+        "KRA-22"
       ]
     },
     {

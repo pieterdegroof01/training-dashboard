@@ -18,8 +18,8 @@ const RUN_TYPES = new Set(['Run','TrailRun']);
 const runPlan = require('./runPlan');
 const STRENGTH_TYPES  = new Set(['WeightTraining','Workout']);
 
-const PRIMARY_WEIGHT   = 1.0;
-const SECONDARY_WEIGHT = 0.5;
+// Setwaarde per rol van de spier (canon:KRA-04); aangenomen RPE zonder logging (canon:KRA-22).
+const { PRIMARY_WEIGHT, SECONDARY_WEIGHT, STRENGTH_DEFAULT_RPE, LEG_DEFAULT_RPE, LEG_RPE_COVERAGE_MIN } = CANON;
 
 // ────────────────────────────────────────────────────────────────────────────
 // HULPFUNCTIES
@@ -351,7 +351,7 @@ function computeETLForHevyWorkout(workout, opts = {}) {
 
   if (totalSets === 0) return 0;
 
-  const defaultRPE = opts.defaultRPE ?? 7.5;
+  const defaultRPE = opts.defaultRPE ?? STRENGTH_DEFAULT_RPE;
   let avgRPE = defaultRPE;
   if (highRPESets.length) {
     avgRPE = highRPESets.reduce((a, b) => a + b, 0) / highRPESets.length;
@@ -1109,8 +1109,8 @@ function performanceTrends(activities, hevyWorkouts, settings) {
 // Krachtplateau: e1RM-verandering over 3 maanden kleiner dan de meetruis van een
 // 1RM-test (mediane test-hertest-CV 4,2%, Grgic e.a. 2020). Relatief, zodat een
 // stap van 2 kg bij een lichte isolatieoefening telt als progressie en 2,5 kg bij
-// een zware squat niet. Canon: "e1RM en krachtprogressie".
-const STRENGTH_PLATEAU_REL = 0.042;
+// een zware squat niet. canon:KRA-02 canon:KRA-03
+const STRENGTH_PLATEAU_REL = CANON.E1RM_NOISE_FRACTION;
 
 // Een plateau vraagt drie maanden met data die samen hooguit vier
 // kalendermaanden beslaan en waarvan de laatste deze of vorige maand is.
@@ -2759,18 +2759,14 @@ function computeMacrocycle(input) {
 const LEGS_TIMEZONE = 'Europe/Amsterdam';
 const HOUR_MS = 3600000;
 
-// Ondergrens score per klasse; z2Hours: tot dan alleen Z2; freeHours: tot dan max Z3.
-const LEG_LOAD_CLASSES = Object.freeze([
-  Object.freeze({ key: 'light',      label: 'lichte beensessie',     minScore: 0,  z2Hours: 0,  freeHours: 0 }),
-  Object.freeze({ key: 'moderate',   label: 'matige beensessie',     minScore: 4,  z2Hours: 24, freeHours: 48 }),
-  Object.freeze({ key: 'heavy',      label: 'zware beensessie',      minScore: 10, z2Hours: 48, freeHours: 72 }),
-  Object.freeze({ key: 'very_heavy', label: 'zeer zware beensessie', minScore: 18, z2Hours: 48, freeHours: 96 }),
-]);
-// Canon "Concurrent training": zes uur ondergrens tussen een beensessie en
-// duurwerk, ook als de rit ervóór valt.
-const LEGS_PRE_SEPARATION_HOURS = 6;
-// Representatieve score voor een geplande sessie zonder eigen historie.
-const PLANNED_LEGS_DEFAULT_SCORE = Object.freeze({ legs: 14, full: 7 });
+// Ondergrens score per klasse; z2Hours: tot dan alleen Z2; freeHours: tot dan max Z3 (canon:INT-07).
+const LEG_LOAD_LABELS = { light: 'lichte beensessie', moderate: 'matige beensessie', heavy: 'zware beensessie', very_heavy: 'zeer zware beensessie' };
+const LEG_LOAD_CLASSES = Object.freeze(['light', 'moderate', 'heavy', 'very_heavy']
+  .map(key => Object.freeze({ key, label: LEG_LOAD_LABELS[key], ...CANON.LEG_LOAD_LIMITS[key] })));
+// Een rit binnen zes uur vóór een beensessie (canon:INT-04).
+const { LEGS_PRE_SEPARATION_HOURS } = CANON;
+// Representatieve score voor een geplande sessie zonder eigen historie (canon:INT-06).
+const PLANNED_LEGS_DEFAULT_SCORE = Object.freeze(CANON.PLANNED_LEGS_DEFAULT_SCORE);
 const PLANNED_ESTIMATE_LOOKBACK_DAYS = 42;
 const PLANNED_ESTIMATE_SAMPLES = 3;
 // Uitgevoerde workouts die nog een plafond kunnen geven (zeer zwaar = 96 u).
@@ -2778,21 +2774,18 @@ const EXECUTED_LOOKBACK_DAYS = 5;
 
 const NO_CYCLING_CEILING = Object.freeze({ maxZone: 5, reason: 'no_restriction' });
 
-// Spiergewicht per Hevy-spiergroep als primaire spier; secundair telt de helft.
-const LEG_MUSCLE_WEIGHT = Object.freeze({
-  quadriceps: 1.0, hamstrings: 1.0, glutes: 1.0,
-  adductors: 0.5, abductors: 0.5, calves: 0.5,
-});
+// Spiergewicht per Hevy-spiergroep als primaire spier; secundair telt de helft (canon:INT-06).
+const LEG_MUSCLE_WEIGHT = Object.freeze(CANON.LEG_MUSCLE_WEIGHT);
 
 // Oefeningsklasse op templatetitel. Volgorde telt: specifieke machines (B)
 // vóór de brede squatregel (A), Nordic (A) vóór curls (C).
 const LEG_EXERCISE_CLASSES = Object.freeze([
-  Object.freeze({ key: 'D', factor: 0.4, re: /calf/i }),
-  Object.freeze({ key: 'B', factor: 1.0, re: /leg press|hack squat|belt squat|pendulum|hip thrust|glute bridge|step[ -]?up/i }),
-  Object.freeze({ key: 'A', factor: 1.5, re: /squat|deadlift|\brdl\b|romanian|stiff[ -]?leg|good ?morning|lunge|split squat|bulgarian|nordic/i }),
-  Object.freeze({ key: 'C', factor: 0.6, re: /leg extension|leg curl|hamstring curl|lying curl|seated curl|adduct|abduct/i }),
+  Object.freeze({ key: 'D', factor: CANON.LEG_EXERCISE_FACTOR.D, re: /calf/i }),
+  Object.freeze({ key: 'B', factor: CANON.LEG_EXERCISE_FACTOR.B, re: /leg press|hack squat|belt squat|pendulum|hip thrust|glute bridge|step[ -]?up/i }),
+  Object.freeze({ key: 'A', factor: CANON.LEG_EXERCISE_FACTOR.A, re: /squat|deadlift|\brdl\b|romanian|stiff[ -]?leg|good ?morning|lunge|split squat|bulgarian|nordic/i }),
+  Object.freeze({ key: 'C', factor: CANON.LEG_EXERCISE_FACTOR.C, re: /leg extension|leg curl|hamstring curl|lying curl|seated curl|adduct|abduct/i }),
 ]);
-const LEG_EXERCISE_DEFAULT = Object.freeze({ key: 'B', factor: 1.0 });
+const LEG_EXERCISE_DEFAULT = Object.freeze({ key: 'B', factor: CANON.LEG_EXERCISE_FACTOR.B });
 
 function legMuscleWeight(template) {
   if (!template) return 0;
@@ -2807,7 +2800,7 @@ function legExerciseClass(title) {
   return LEG_EXERCISE_CLASSES.find(c => c.re.test(t)) || LEG_EXERCISE_DEFAULT;
 }
 
-// Lineair tussen de ankers RPE 6 → 0,5, 7 → 0,8, 8 → 1,0, 9 → 1,2, 10 → 1,4.
+// Lineair tussen de ankers RPE 6 → 0,5, 7 → 0,8, 8 → 1,0, 9 → 1,2, 10 → 1,4 (canon:INT-06).
 function legRpeFactor(rpe) {
   const r = Math.max(6, Math.min(10, Number(rpe)));
   if (r <= 7) return 0.5 + (r - 6) * 0.3;
@@ -2841,14 +2834,14 @@ function computeLegLoad(workout, templatesById = {}) {
   }
   const withRpe = legSets.filter(s => s.rpe != null || s.failure).length;
   const rpeCoverage = legSets.length ? withRpe / legSets.length : 0;
-  const lowRpeCoverage = legSets.length > 0 && rpeCoverage < 0.5;
+  const lowRpeCoverage = legSets.length > 0 && rpeCoverage < LEG_RPE_COVERAGE_MIN;
 
   let score = 0, countedSets = 0, hardLegSets = 0;
   for (const s of legSets) {
     let f;
     if (s.failure) f = legRpeFactor(10);
     else if (s.rpe != null) f = legRpeFactor(s.rpe);
-    else if (lowRpeCoverage) f = legRpeFactor(8);
+    else if (lowRpeCoverage) f = legRpeFactor(LEG_DEFAULT_RPE);
     else continue;
     score += s.weight * s.factor * f;
     countedSets++;
@@ -4245,13 +4238,11 @@ function workoutMuscleRegionVolume(workout, templatesById = {}) {
 // 0,5), e1RM-verschil kleiner dan de test-hertest-CV van 4,2% is meetruis,
 // drie keer dezelfde topset is stilstand, en progressie per sessie loopt via
 // één herhaling meer of, vanaf 12 herhalingen, de kleinste gewichtsstap.
-const MUSCLE_SETS_WEEK_TARGET = 10;
-const E1RM_NOISE_FRACTION = 0.042;
-const STALL_SESSIONS = 3;
-const REP_CEILING_FOR_LOAD_STEP = 12;
+// canon:KRA-02 canon:KRA-07 canon:KRA-10
+const { MUSCLE_SETS_WEEK_TARGET, E1RM_NOISE_FRACTION, STALL_SESSIONS, REP_CEILING_FOR_LOAD_STEP, LOAD_STEP_KG } = CANON;
 const PLAN_LOOKAHEAD_DAYS = 7;
 
-function _loadStep(weight) { return weight >= 20 ? 2.5 : 1; }
+function _loadStep(weight) { return weight >= LOAD_STEP_KG.heavyFromKg ? LOAD_STEP_KG.heavy : LOAD_STEP_KG.light; }
 
 // Beste werkset van een oefening op e1RM (Epley, zelfde als computeWorkoutStrengthSummary).
 function _topSet(ex) {
@@ -5480,8 +5471,10 @@ function computeRunPaceZones(gapTimeline, settings) {
 
 // ────────────────────────────────────────────────────────────────────────────
 // ECCENTRISCHE BELASTING — interferentie-flag voor krachttraining
-// Bron: Wilson 2012 — hardlopen (niet fietsen) drijft lower-body interferentie.
+// canon:INT-10. Bron: Bontemps e.a. 2020; de twee grenzen zijn eigen schattingen.
 // ────────────────────────────────────────────────────────────────────────────
+const { ECCENTRIC_DESCENT_M, ECCENTRIC_HIGH_FRACTION } = CANON;
+
 // altitudeTimeline: [{t, alt}, ...] op 5s-resolutie
 function computeEccentricLoad(altitudeTimeline, runHrZones) {
   let descentM = 0;
@@ -5495,7 +5488,7 @@ function computeEccentricLoad(altitudeTimeline, runHrZones) {
   let eccentricFlag = false;
   let reason = 'Geen verhoogde eccentrische belasting';
 
-  if (descentM > 250) {
+  if (descentM > ECCENTRIC_DESCENT_M) {
     eccentricFlag = true;
     reason = `Substantiële afdaling (${Math.round(descentM)}m dalingsmeters)`;
   } else if (runHrZones) {
@@ -5503,7 +5496,7 @@ function computeEccentricLoad(altitudeTimeline, runHrZones) {
                   (runHrZones.z3Min || 0) + (runHrZones.z4Min || 0) + (runHrZones.z5Min || 0);
     if (total > 0) {
       const highFrac = ((runHrZones.z4Min || 0) + (runHrZones.z5Min || 0)) / total;
-      if (highFrac > 0.25) {
+      if (highFrac > ECCENTRIC_HIGH_FRACTION) {
         eccentricFlag = true;
         reason = `Hoge intensiteit: ${Math.round(highFrac * 100)}% tijd in Z4/Z5`;
       }

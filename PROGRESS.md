@@ -13,11 +13,11 @@ secties zijn statusinventaris.
    anker op de platte fallback draait.
 2. [vast] L7 Beheerscherm-traject (L7a-L7e). Pieter heeft dit op 2026-08-11
    expliciet boven C5h gesteld.
-3. C7 Reviewcadans (na: C2b, klaar). Ontgrendelt C9, dat aanlooptijd nodig heeft
-   omdat het op voldoende session_outcomes wacht.
+3. KR4 Krachtschema's van PeakForm (na: KR1, klaar). Ontgrendelt KR5 en KR6.
 
-Eerstvolgende in de afleiding, met één ontgrendeling en zonder klok: CAN03,
-daarna CAN10 en R10.
+Eerstvolgende in de afleiding, met één ontgrendeling: C7, daarna CAN03, CAN10,
+KR2 en R10. C7 ontgrendelt C9, dat aanlooptijd nodig heeft omdat het op voldoende
+session_outcomes wacht.
 
 ## Legenda
 
@@ -111,6 +111,10 @@ Regels voor wie dit bestand bijwerkt:
 - [x] C5n Weekdoel van computeMacrocycle bouwt de CTL op: ramp uit PER-06 als CTL-stijging per week, taper en raceweek op de laatste belastingsweek, standaard urenbudget zonder budget (PER-29) (M5-prognose) (na: -) (2026-12-20)
 - [x] PM1 Vast weekpatroon (dag, sport, minuten) vult elke week de tijdvakken; losse week blijft aanpasbaar, instelbaar op Doelen onder Beschikbaarheid (akkoord Pieter 2026-12-24) (na: C5b) (2026-12-24)
 - [x] PM2 Volgende week plannen, voorbeeldplan met weekprognose zonder opslaan, wekelijkse automatische run voor accounts met een weekpatroon (op slot tot CAN09a, akkoord Pieter 2026-12-24) (na: PM1) (2026-12-24)
+- [ ] KR2 Planner volgt de canon voor kracht naast duur: kracht en duur op één dag met 6 uur ertussen, indeling per frequentie (herstelt dat pull bij 2 trainingen nooit gekozen wordt), gekozen aantal en minuten, plafond voor lopen, 48 uur voor de lange sessie, herstelweek, doelkeuze strength en hypertrophy (INT-05, 08, 09, 11, 13, 15, KRA-13, 14, 15, 17, 20, 21) (Voorstel krachttraining) (na: KR1)
+- [ ] KR4 Krachtschema's van PeakForm in kracht.json, met niveau, beginnersstart, herstart, zwaarte, progressie, onderhoud en kracht zonder zware gewichten (INT-12, KRA-08, 09, 11, 12, 16, 18, 19, 23, 24) (Voorstel krachttraining) (na: KR1)
+- [ ] KR5 Krachtvragen en voorbeeldweek in "Maak je plan" (Voorstel krachttraining) (na: KR2, KR3, KR4)
+- [ ] KR6 PeakForm-schema als routine in Hevy zetten, alleen na een klik van de gebruiker (akkoord Pieter 2026-12-24) (Voorstel krachttraining) (na: KR4)
 - [ ] C5d Mid-band-realisatie: mid komt alleen uit otherNonHit-dagen, waardoor het mid-doel onhaalbaar is zodra HIT en de lange duurrit de meeste minuten opeisen (H12) (na: C5b)
 - [x] EP4 Planner bouwt sessies uit het eventprofiel: harde sessie per profiel, lange rit/loop naar eventduur met 10%-grens lopen, full-body kracht min. 1x/wk en geen niet-lichte beensessie < 48 u voor de lange rit, waarschuwing bij te korte langste dag (Eventprofiel-voorstel) (na: EP3) (2026-12-18)
 - [x] EP6 TT-piek: eerste harde sessie racetempo op tijdritvermogen, tweede VO2max 30/15 als budget en dagplafond het toelaten; geldt voor drempel-constant én fietsdoelen zonder profiel, canon rechtgetrokken (besluit Pieter 2026-12-18) (na: EP4) (2026-12-18)
@@ -346,7 +350,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] WB4 Workoutbibliotheek lopen: docs/canon/workouts/lopen.json (44 formats: WB1-pariteit plus families drempel/cruise, VO2max met 4x4 Helgerud, critical speed, tempoblokken, racesimulatie), solveWeek kiest loopformats met de TSS+10%-regel op de slotbelasting, loopsessies dragen een workout, progressie per sport (Trainingsbibliotheek-voorstel §7) (na: WB3) (2026-12-20)
 - [x] WB5 Workoutbibliotheek: binnen of buiten per geplande fietssessie (standaard buiten), keuze per dag in users.workout_environment, format direct opnieuw gekozen via planner.rebuildForEnvironment, knop in het Week-sessiemenu en coachactie omgeving (Trainingsbibliotheek-voorstel, besluit Pieter 2026-12-20) (na: WB3) (2026-12-20)
 - [x] WB4b Loopvolume na de loopbibliotheek: minuten die een kwaliteitsloopformat in zijn slot overlaat komen als Z2-blok direct na de herhalingen, vóór de uitloop (besluit Pieter 2026-12-21) (na: WB4) (2026-12-21)
-- [!] CAN02a Herstelweek: korte intensiteitsprikkel behouden in plaats van alleen lage band, en kracht laten meedalen (PER-04, PER-05) (Canon-herbouw) (na: CAN02) (2026-12-18)
+- [!] CAN02a Herstelweek: korte intensiteitsprikkel behouden in plaats van alleen lage band (PER-04, PER-05); het krachtdeel is vastgelegd in KRA-20 en gaat naar KR2 (Canon-herbouw) (na: CAN02) (2026-12-24)
 - [!] CAN02b Opbouwtabel: build staat op 7 CTL-punten maar het plafond is 6; tabel naar 6 of plafond naar 7 (PER-06) (Canon-herbouw) (na: CAN02) (2026-12-18)
 - [!] CAN02c Doel zonder event: doorlopend blok heet altijd build, zonder basisfase of wissel van nadruk per blok (PER-10) (Canon-herbouw) (na: CAN02) (2026-12-18)
 - [!] CAN02d Urenbudget voor de hybride atleet: plafond telt het hele budget als fietsuren en de sessietabel verandert niet met het budget; tweede duursport op één sessie houdt volgens het bewijs niet vast (PER-11, PER-14, PER-24) (Canon-herbouw) (na: CAN02) (2026-12-18)
@@ -359,8 +363,10 @@ Regels voor wie dit bestand bijwerkt:
 - [ ] CAN04 Domein EVT eventspecificiteit en piekfase, inclusief de TT-tegenspraak racetempo of VO2max in de piek (Canon-herbouw) (na: CAN03)
 - [ ] CAN05 Domein BEL belasting: TSS, CTL/ATL/TSB, ACWR (Canon-herbouw) (na: CAN04)
 - [ ] CAN06 Domein ZON zones en drempels: FTP, LTHR, drempeltempo (Canon-herbouw) (na: CAN05)
-- [ ] CAN07 Domein INT concurrent training en interferentie (Canon-herbouw) (na: CAN06)
-- [ ] CAN08 Domein KRA krachttraining, inclusief het e1RM-punt Epley boven 10 herhalingen (Canon-herbouw) (na: CAN07)
+- [x] KR1 Canon voor kracht en interferentie, ook voor kracht als hoofddoel; is CAN07 plus CAN08 (Voorstel krachttraining) (na: CAN02) (2026-12-24)
+- [x] CAN07 Domein INT concurrent training en interferentie: 15 regels (INT-01 tot en met INT-15), constanten gegenereerd naar engine.js, planner.js en athleteParams.js, drie canonsecties herschreven (Canon-herbouw) (na: CAN02) (2026-12-24)
+- [x] CAN08 Domein KRA krachttraining: 25 regels (KRA-01 tot en met KRA-25) over e1RM, volume, zwaarte, progressie, niveau, beginnen, hervatten, lichtere week en kracht als hoofddoel, doeltypen strength en hypertrophy in de matrix, twee nieuwe canonsecties (Canon-herbouw) (na: CAN02) (2026-12-24)
+- [ ] CAN08a Engine volgt de krachtregels voor e1RM (alleen sets tot en met 10 herhalingen), setdoel per hoofddoel in plaats van 10 voor iedereen, en plateau naar niveau (KRA-01, 03, 05, 06, 07) (Canon-herbouw) (na: CAN08)
 - [x] CAN09 Domein LOP hardlopen: 21 regels (LOP-01 tot en met LOP-21) over belasting, opbouw, lange loop, beginnen, herstarten en weken tot een doel, constanten gegenereerd, canontekst herschreven met nieuwe sectie "Beginnen met hardlopen" (Canon-herbouw) (na: CAN02) (2026-12-24)
 - [x] CAN09a Engine en planner volgen de loopregels met engine_volgt in LOP.json (LOP-03, 05, 07, 08, 11 tot en met 21); is PM3 uit het voorstel eerste-plan-maken (Canon-herbouw) (na: CAN09) (2026-12-24)
 - [x] CAN09b DOI van damsted2018 bevestigd via de registratie bij doi.org (Canon-herbouw) (na: CAN09) (2026-12-24)
@@ -385,6 +391,11 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-24 | KR1 | Naar voren gehaald op verzoek van Pieter (kracht in "Maak je plan", "Dit moet gewoon altijd het canon volgen", en kracht ook als hoofddoel); de keten CAN03 tot en met CAN06 was volgorde, geen inhoudelijke afhankelijkheid | CAN07 en CAN08 naar (na: CAN02), beide klaar: 40 regels, geen enkele hard. Nieuwe items KR2, KR4, KR5, KR6 en CAN08a. Nu herberekend: KR4 ontgrendelt er twee en gaat daarmee voor C7, dat er één ontgrendelt
+- 2026-12-24 | CAN08 | Fout in de canon: boven 10 herhalingen zou het gemiddelde van Epley en Brzycki de overschatting van Epley dempen. De formules zijn gelijk bij 10 herhalingen en daarboven geeft Brzycki een hogere uitkomst (15 herhalingen: 1,64 tegen 1,50 maal het gewicht) | KRA-01: sets boven 10 herhalingen tellen niet voor de e1RM. De engine rekent nog Epley over elk aantal; dat is CAN08a
+- 2026-12-24 | CAN08 | Het doeltype kende geen kracht. Sterker worden en meer spiermassa vragen een ander setdoel en herhalingsbereik (KRA-06 en 08 tegen KRA-07 en 09) | twee waarden op de as: strength en hypertrophy. De matrix gaat van 432 naar 504 cellen; drie ontbrekende aswaarden vervallen (kracht als hoofddoel, spieropbouw, krachtniveau). De planner kent de doelen nog niet (KR2)
+- 2026-12-24 | KR1 | Verschillen tussen register en code, gemarkeerd met engine_volgt en niet stil aangepast: (1) richtwaarde 10 sets voor elk doel; (2) bij 2 krachttrainingen kiest de planner benen en push, pull vervalt elke week; (3) het gekozen aantal trainingen en de minuten worden niet gelezen; (4) lopen heeft geen plafond na een beensessie; (5) 48 uur voor de lange sessie geldt alleen bij een lang doel; (6) kracht daalt niet mee in een herstelweek; (7) kracht heeft geen niveau, beginnersstart of herstart; (8) PER-24 geeft bij kracht als hoofddoel altijd 3 kracht, 2 fiets en 1 loop, ook zonder duursport | KR2, KR4 en CAN08a. Alle bestaande waarden zijn ongewijzigd verhuisd naar het register, dus geen gedragswijziging
+- 2026-12-24 | CAN07 | Drie beweringen in code en canon klopten niet met de bron: de 6 uur tussen lopen en benen heette een harde grens uit Wilson 2012 maar komt uit één studie (Robineau 2016); 48 uur na veel afdalen is aan de korte kant (getraind ongeveer 72 uur bij ongeveer 900 dalingsmeters, Bontemps 2020); het fietsplafond is waarschijnlijk te voorzichtig (tijdrit na 24 en 48 uur niet aantoonbaar langzamer, Devantier-Thomas 2024) | teksten verbeterd, waarden gelijk gelaten, herbeoordeling staat bij INT-07 en INT-10
 - 2026-12-24 | PM2 | Controle vóór het aanzetten op staging: isOwnerId geeft bij een databasefout false, dus de automatische run had de eigenaar dan kunnen plannen, en zonder passende AUTH_USERNAME geldt het eerste account als eigenaar | autoPlan.isOwnerStrict: staat de eigenaar niet zeker vast, dan wordt niemand gepland. Bij het opstarten staat in het log wie meedoet en wie wordt overgeslagen. Ontgrendelt niets, Nu ongewijzigd
 - 2026-12-24 | KR3 | Nieuw item (voorstel krachttraining-plannen.md, besluit Pieter: Hevy-routines én zelf invullen). Schema staat in settings.strengthPlan, geschreven per sleutel (db.saveUserSetting), dus geen schemawijziging en geen migratie; POST /api/data negeert het veld, net als weekPattern. Een Hevy-training is een kopie van de routine en volgt wijzigingen bij elke Hevy-sync; is de routine in Hevy weg, dan blijft de kopie | Beenbelasting via engine.computeLegLoad: een schema heeft geen RPE, dus RPE 8 zoals bij een workout zonder RPE. Een zelf ingevulde oefening zonder spiergroep die de engine niet aan de titel herkent (bijvoorbeeld Beenpers) komt in unknownExercises en telt niet stil als licht; KR5 moet daar naar de spiergroep vragen | Vorm van routines uit de openapi-spec van Hevy, niet met echte data getest | De planner leest het schema nog niet, dat is KR2
 - 2026-12-24 | CAN13 | Nieuw domein FIE naast LOP, op verzoek van Pieter ("Maak dit ook voor wielrennen"): het register had geen plek voor beginnen, herstarten en opbouwen op de fiets | 14 regels, geen enkele hard. Loopregels niet overgenomen: geen tienprocentregel, geen sprongregel van LOP-04, minuten hoeven niet stil te staan bij het eerste interval. Groei per week en per rit, de beginnersgrens, de drempel voor wattsessies en de herstart zijn keuzes; bij fietsers is er geen onderzoek naar opbouwtempo en klachten gevonden

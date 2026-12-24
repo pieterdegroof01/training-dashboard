@@ -7,7 +7,8 @@
     "doeltype": [
       "base", "ftp", "vo2max", "fatloss", "maintenance",
       "short_steady", "threshold_steady", "variable", "long_steady",
-      "run_short", "run_threshold", "run_long"
+      "run_short", "run_threshold", "run_long",
+      "strength", "hypertrophy"
     ]
   },
   "as_definities": {
@@ -16,7 +17,7 @@
       "engine": ["planner.goalModalityOf", "planner.SESSION_TABLE"]
     },
     "niveau": {
-      "betekenis": "Het niveau van de atleet in de discipline van de cel. Fiets: CTL onder 40 novice, tot en met 70 intermediate, tot en met 100 advanced, daarboven elite. Lopen: loop-CTL 20, 40 en 60. Kracht heeft nog geen niveaudefinitie. De engine gebruikt nu voor elke discipline het fietsniveau.",
+      "betekenis": "Het niveau van de atleet in de discipline van de cel. Fiets: CTL onder 40 novice, tot en met 70 intermediate, tot en met 100 advanced, daarboven elite. Lopen: loop-CTL 20, 40 en 60. Kracht: maanden regelmatige krachttraining, 6 en 24 (KRA-12); elite wordt daar niet afgeleid. De macrocyclus gebruikt nu voor elke discipline het fietsniveau, en de engine berekent het krachtniveau nog niet (KR4).",
       "engine": ["engine.LEVEL_CTL_BOUNDS", "engine.deriveLevel"]
     },
     "urenbudget": {
@@ -24,7 +25,7 @@
       "engine": ["athleteParams.POPULATION_PRIORS", "engine.selectPeriodizationProfile"]
     },
     "doeltype": {
-      "betekenis": "De vijf doelen zonder event (base, ftp, vo2max, fatloss, maintenance) en de zeven eventprofielen. Een event zonder profielvelden heeft geen eigen waarde; zie ontbrekende_aswaarden in dekkingsmatrix.json.",
+      "betekenis": "De vijf doelen zonder event (base, ftp, vo2max, fatloss, maintenance), de zeven eventprofielen en twee krachtdoelen zonder event: strength (sterker worden) en hypertrophy (meer spiermassa). De krachtdoelen gelden met en zonder duursport ernaast; de planner kent ze nog niet als doelkeuze (KR2). Een event zonder profielvelden heeft geen eigen waarde; zie ontbrekende_aswaarden in dekkingsmatrix.json.",
       "engine": ["engine.GOAL_PROFILES", "engine.EVENT_PROFILES"]
     }
   },

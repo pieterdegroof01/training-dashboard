@@ -210,35 +210,31 @@ Voor lopen (docs/canon/workouts/lopen.json) geldt hetzelfde schema. Eén format 
 
 ## Concurrent training: fietsen en krachttraining combineren
 
-Het interferentie-effect is het fenomeen waarbij gelijktijdige kracht- en duurtraining tot suboptimale aanpassingen leidt vergeleken met uitsluitend kracht- of uitsluitend duurtraining. Het werd voor het eerst experimenteel beschreven door Hickson in 1980 en is sindsdien uitgebreid onderzocht.
+Deze sectie legt uit; de getallen staan in het regelregister (docs/canon/regels/INT.json). Hickson beschreef in 1980 dat kracht en duur elkaar kunnen hinderen. Sindsdien is duidelijk dat het effect klein is. Schumann et al. (2022) vonden over 43 studies geen verschil in maximale kracht en spiergroei, en een kleine rem op explosieve kracht (INT-01). De bekende verklaring, AMPK dat mTOR remt, verklaart een effect dat over programma's van weken nauwelijks te meten is.
 
-De mechanistische verklaring is dat duurtraining en krachtraining deels conflicterende celulaire signaleringsroutes activeren. AMPK, een energiesensor die actief is bij langdurige aerobe inspanning, remt mTOR, de centrale regulator van eiwitaanmaak en spierhypertrofie. Wanneer je te kort na een intensieve duurtraining met gewichten traint, is mTOR nog onderdrukt en is de signaleringsomgeving voor krachtaanpassing suboptimaal.
+Er blijven twee nuances. Bij Petré et al. (2021) hadden getrainde sporters wel minder beenkracht, vooral als kracht en duur in dezelfde sessie vielen, al leunt dat laatste grotendeels op één studie. Huiberts et al. (2024) vonden het verschil bij mannen en niet bij vrouwen, en juist geen verschil naar trainingsstatus. Die onzekerheid is de reden dat PeakForm sessies uit elkaar houdt en niemand kracht afraadt.
 
-In de praktijk valt het mee, zeker voor jouw situatie. Een meta-analyse van Schumann et al. (2022) en een systematische review van Wilson et al. (2012) tonen dat het interferentie-effect beheersbaar is wanneer je de volgende principes toepast.
+Lopen weegt zwaarder dan fietsen (INT-02). De richting komt uit Wilson et al. (2012) en uit Lundberg et al. (2022), op spiervezelniveau en met maar drie loopstudies. Schumann et al. (2022) zagen geen verschil tussen fietsen en lopen. Het gewicht zelf is een schatting, en de planner neemt er geen beslissing mee.
 
-Interferentie is modaliteitsspecifiek, en dat is het scherpste onderscheid dat de literatuur biedt. Wilson et al. (2012) vonden dat krachttraining gecombineerd met hardlopen wel significante verliezen op hypertrofie en kracht gaf, en gecombineerd met fietsen niet. Een latere meta-analyse op vezelniveau (Sports Medicine, 2022) bevestigt dit richtingsgewijs: een significant negatief effect op type I-vezelhypertrofie bij hardlopen, niet bij fietsen. De verklaring is de excentrische component: hardlopen belast meer spiergroepen en veroorzaakt meer spierschade bij gelijke belasting. PeakForm hanteert daarom een interferentieweging waarin hardlopen ongeveer anderhalf tot twee keer zo zwaar weegt als fietsen bij gelijke belasting richting beenkracht en hypertrofie. Die factor is een expliciete schatting: de literatuur levert effectgroottes en een richting, geen exacte vermenigvuldiger, en nieuwere meta-analyses uit 2021 en 2022 laten zien dat het effect kleiner is dan lang werd aangenomen mits het goed gemanaged wordt.
+De tijd ertussen doet er wel toe. Robineau et al. (2016) lieten rugbyers kracht en duur combineren met nul, zes of 24 uur ertussen. Direct na elkaar gaf de minste krachtwinst; hun advies is minstens zes uur. Daar komen de ondergrens en de voorkeur van 24 uur tussen lopen en benen vandaan (INT-03), en ook de zes uur waarin een rit vóór de benen rustig blijft (INT-04). Het is één studie, dus geen harde grens.
 
-Kortere aerobe sessies (30-40 minuten) geven minder interferentie dan langere (meer dan 50-60 minuten). Dit suggereert dat een herstelrit van 45 minuten na een krachtsessie nauwelijks interferentie geeft, terwijl een lange drempelsessie van 90 minuten dat wel doet.
+Op één dag gaat het hoofddoel voor, met zes uur ertussen (INT-05). Moet het in één sessie, dan geeft kracht eerst meer beenkracht (Eddens et al., 2018) en verandert er voor de conditie niets. Past niet alles in de week, dan wijkt het onderdeel dat ondersteunt: bij een duurdoel gaat kracht terug naar één training, bij een krachtdoel vervalt eerst duur (INT-13). Eén training per week op het gewone gewicht houdt de winst vast (Rønnestad et al., 2010).
 
-De scheiding tussen beide sessies bepaalt hoeveel interferentie overblijft. Robineau et al. (2016) vergeleken scheidingen van nul, zes en 24 uur en vonden alleen bij uitvoering binnen dezelfde sessie een negatief effect op krachtwinst; zes uur was beter dan nul en 24 uur beter dan zes. De eerder in dit document gehanteerde vuistregel van drie uur is daarmee niet houdbaar: drie uur is geen gemeten drempel en de suggestie dat daarmee nagenoeg alle interferentie verdwijnt gaat verder dan het bewijs. PeakForm hanteert zes uur als ondergrens en 24 uur als voorkeur tussen een zware beensessie en duurtraining, met hardlopen strenger dan fietsen. Bij dezelfde dag geldt: kracht eerst, duurtraining daarna, als kracht of hypertrofie de prioriteit heeft. Robineau vond het effect bovendien duidelijker bij getrainde dan bij ongetrainde atleten, wat aansluit bij het werk van Coffey en Hawley: hoe beter getraind, hoe kleiner de marge en hoe belangrijker de scheiding.
+Voor een duursporter is kracht de moeite waard. Fietsers en lopers presteerden er iets beter door (Llanos-Lagos et al., 2024 en 2025), met meestal twee zware sessies per week in de opbouw. Daarom twee beensessies in basis en opbouw en één vanaf de piek (INT-11), elk licht genoeg om de harde duursessies niet te raken (INT-12). Dat kracht loopblessures voorkomt is niet aangetoond (Wu et al., 2024); dat belooft PeakForm dus niet (INT-14).
 
-PeakForm vertaalt dit naar concrete planningsregels. De dag van een beentraining en de dag erna zijn alleen geschikt voor Z2 herstelritten. Op de eerste dag na een beendag is ook sweetspot (Z3) nog niet optimaal; dat kan vanaf 48 uur na de beensessie. Push- en pulldagen kennen geen beperking voor fietsintensiteit.
-
-Belangrijk: dit zijn regels voor het optimaliseren van krachtaanpassingen. Als je cycling de prioriteit geeft (wat het geval is in de aanloop naar het event), mag je de regel voor jezelf omdraaien: plan intense fietssessies op de meest gunstige dagen en pas je PPL-volgorde daaraan aan. PeakForm kan dit ook suggereren op basis van je beschikbaarheid.
+Is kracht het hoofddoel, dan blijft duur op behoudsniveau: twee sessies per week, hoogstens één hard (INT-15). Wie wil dat de duur wel groeit, kiest een duurdoel met kracht ernaast.
 
 ---
 
 ## Beenbelasting uit krachttraining en het fietsplafond
 
-Niet elke beendag is even zwaar. Hoe lang een krachtsessie de fietsprestatie boven de drempel drukt, hangt af van drie dingen: welke oefeningen, hoeveel harde sets en hoe dicht bij falen. Doma, Deakin en Bentley (2017) vatten samen dat een enkele krachtsessie een volgende duursessie uren tot dagen kan verslechteren, via verminderde neurale rekrutering, lagere bewegingsefficiëntie, spierpijn en lagere glycogeenvoorraad. Doma en Deakin (2014) vonden zes uur na een zware krachtsessie, zowel whole body als alleen benen, een kortere time-to-exhaustion boven de drempel, terwijl een lichte sessie geen effect had en de loopeconomie onder de drempel in alle gevallen gelijk bleef. Het werk boven de drempel lijdt dus, Z2 nauwelijks.
+Niet elke beendag is even zwaar. Hoe lang een krachtsessie doorwerkt hangt af van de oefeningen, het aantal harde sets en hoe dicht die bij falen eindigen. Doma en Deakin (2014) vonden zes uur na een zware sessie een kortere tijd tot uitputting boven de drempel, terwijl een lichte sessie niets deed en rustig lopen even zuinig bleef. Hard werk lijdt dus, Z2 nauwelijks. Tot falen trainen verlengt het herstel met 24 tot 48 uur (Morán-Navarro et al., 2017).
 
-Nabijheid tot falen bepaalt de hersteltijd. Morán-Navarro et al. (2017) vonden dat squat en bench tot falen het herstel van springhoogte en barsnelheid met ongeveer 24 tot 48 uur verlengen ten opzichte van hetzelfde volume met herhalingen in reserve. Pareja-Blanco et al. (2019) zagen dat squatprotocollen met weinig snelheidsverlies op zware last na 48 uur hersteld waren, en protocollen met veel herhalingen en groot snelheidsverlies niet. RPE is de beste beschikbare proxy voor dat snelheidsverlies: RPE 10 is falen, RPE 8 twee herhalingen in reserve.
+PeakForm berekent daarom per krachtsessie een beenbelastingsscore uit de echte Hevy-oefeningen: werksets op beenspieren maal spiergewicht, oefening en RPE (INT-06). Vrije meergewrichtsoefeningen op lange spierlengte, zoals squat, deadlift, lunge en Nordic, tellen het zwaarst; daarna geleide oefeningen, eengewrichtsoefeningen en kuiten. Warming-ups tellen niet mee en tonnage evenmin, omdat kilo's tussen oefeningen niet vergelijkbaar zijn. Voor een geplande sessie zonder oefeningen schat PeakForm de score uit de eigen recente sessies met dezelfde routine, workoutnaam of split. Kiest de atleet zelf een workout uit Hevy, dan telt die op zijn laatste keren, ook als die langer dan zes weken geleden zijn, en bepaalt de score of het een beensessie is; de naam van de workout doet dat nooit.
 
-Oefeningkeuze bepaalt de spierschade. Excentrisch werk op lange spierlengte geeft duidelijk meer schade dan dezelfde inspanning op korte lengte (Nosaka en Sakamoto 2001). Squat, RDL, lunges en Bulgarian split squats belasten de beenspieren excentrisch op lange lengte en met veel stabilisatie; leg extension, leg curl en kuitheffen zijn eengewrichts en geven minder systemische vermoeidheid. Spierschade verslechtert de tijdritprestatie (Burt en Twist 2011). Een tweede vergelijkbare sessie vermindert wel de spierpijn, maar niet de verhoogde ventilatie en waargenomen inspanning op de fiets 24 en 48 uur later (Devantier-Thomas et al. 2024). Gewenning is dus geen reden om het plafond te verkorten.
+De score bepaalt hoe lang op de fiets alleen Z2 en daarna hoogstens Z3 mag, vanaf de start van de krachtsessie (INT-07). Een lichte sessie beperkt niets. De factoren en de uren zijn schattingen, waarschijnlijk aan de voorzichtige kant: bij tien fietsers was de tijdrit 24 en 48 uur na twaalf zware beensets niet aantoonbaar langzamer, hoewel hun benen duidelijk pijn deden (Devantier-Thomas et al., 2024). Het plafond beschermt de kwaliteit van de harde rit, niet de gezondheid.
 
-PeakForm berekent daarom per krachtsessie een beenbelastingsscore uit de echte Hevy-oefeningen: elke werkset op een beenspier telt, vermenigvuldigd met een spiergewicht (quadriceps, hamstrings en bilspieren 1,0 als primaire spier, adductoren, abductoren en kuiten 0,5, secundair de helft), een oefeningsfactor (meergewrichts en excentrisch op lange lengte zoals squat, deadlift, RDL, lunge en Nordic 1,5; geleide meergewrichtsoefeningen zoals leg press, hack squat en hip thrust 1,0; eengewrichts 0,6; kuiten 0,4) en een RPE-factor (RPE 6 of lager 0,5, RPE 7 0,8, RPE 8 1,0, RPE 9 1,2, RPE 10 of falen 1,4). Warming-ups tellen niet mee. Tonnage wordt niet gebruikt, omdat kilo's tussen oefeningen niet vergelijkbaar zijn. Voor een geplande sessie zonder oefeningen schat PeakForm de score uit de eigen recente sessies met dezelfde routine, workoutnaam of split. Kiest de atleet zelf een workout uit Hevy, dan telt die op zijn laatste keren, ook als die langer dan zes weken geleden zijn, en bepaalt de score of het een beensessie is; de naam van de workout doet dat nooit.
-
-De score bepaalt in uren vanaf de start van de krachtsessie hoe lang alleen Z2 en daarna maximaal Z3 is toegestaan. Een lichte sessie (score onder 4) geeft geen beperking. Een matige (4 tot 10) geeft 24 uur Z2 en tot 48 uur Z3. Een zware (10 tot 18) geeft 48 uur Z2 en tot 72 uur Z3; dat is de klassieke beendag uit de vorige sectie. Een zeer zware (18 of meer) geeft 48 uur Z2 en tot 96 uur Z3. Een rit die binnen zes uur vóór een niet-lichte beensessie valt, blijft Z2, conform de zes uur ondergrens uit de vorige sectie. De factoren en grenzen zijn expliciete schattingen: de literatuur levert richting en hersteltijden, geen exacte vermenigvuldigers.
+Lopers hebben er meer last van. Na een zware beensessie hielden lopers zonder krachtervaring het 24 en 48 uur later duidelijk korter vol, ook bij de derde keer nog (Doma et al., 2017). Voor lopen gelden daarom dezelfde uren, met minstens zes uur rust ertussen (INT-08). Een niet-lichte beensessie valt nooit binnen 48 uur vóór de lange rit of loop (INT-09).
 
 ---
 
@@ -310,13 +306,11 @@ Voor wedstrijdvoorspelling, intervalvoorschriften en balansbewaking tijdens de s
 
 ## Excentrische belasting en spierschade
 
-De excentrische component is waarom hardlopen anders is dan fietsen, en bergaf lopen is daarvan de zuiverste vorm. De spier verlengt onder belasting tijdens het remmen, wat ultrastructurele schade geeft, spierpijn, verhoogd creatinekinase en krachtverlies. In één studie daalde het isometrische piekkoppel van de kniestrekkers met ruim 36 procent direct na dertig minuten afdalen op vijftien procent helling, met volledig herstel na 48 uur bij getrainde proefpersonen. Bij ongetrainden of na langer en intensiever afdalen kan het verlies van functie en loopeconomie tot ongeveer vijf dagen aanhouden.
+Bergaf lopen is anders dan fietsen of vlak lopen: de spier verlengt terwijl hij remt. Dat geeft spierpijn en krachtverlies. Bontemps et al. (2020) vatten samen dat de kniestrekkers direct na een afdaling 14 tot 55 procent zwakker zijn, dat getrainde lopers na ongeveer 72 uur hersteld zijn en ongetrainde na 96 uur nog niet. Die proeven duurden meestal 40 minuten op een steile helling, veel zwaarder dan een gewone heuvelloop.
 
-Er is een gunstig mechanisme dat repeated bout effect heet: één eerdere afdaalsessie beschermt tegen de volgende, met minder spierpijn, minder creatinekinase en minder krachtverlies. Geleidelijke gewenning aan excentrisch werk is dus zelf de bescherming, en dat pleit tegen het volledig vermijden van afdalingen.
+Eén eerdere afdaling beschermt tegen de volgende. Geleidelijk wennen is dus de beste bescherming, en afdalingen helemaal mijden is niet nodig. PeakForm telt die gewenning niet mee.
 
-Wat níet werkt is wat vaak wordt geadviseerd. Een studie die staplengte en cadans met acht procent aanpaste bij constante snelheid vond geen significant effect op spierpijn, creatinekinase of krachtverlies bij afdalen. Cadansoptimalisatie is dus geen geloofwaardige mitigatie; het volume, de steilheid en de snelheid van de afdaling zijn de dominante factoren.
-
-PeakForm schaalt daarom de excentrische belasting met het negatieve hoogteverschil, de steilheid van de afdaling en het totale loopvolume, en koppelt een hoge score aan een langere hersteltijd en aan een zwaardere interferentiepenalty richting beentraining. Een sessie met veel afdaling of een ongewend hoog loopvolume vraagt minimaal 48 uur voordat een zware beensessie zinvol is.
+PeakForm zet een vlag bij veel dalingsmeters of veel tijd in Z4 en Z5, en laat een beensessie dan 48 uur wachten (INT-10). De grenzen zijn eigen keuzes; de literatuur geeft geen drempel in meters. Na een echt zware afdaling is 48 uur te kort, en daarom zegt de melding dat zware benen een reden zijn om een dag te schuiven.
 
 ---
 
@@ -432,23 +426,47 @@ StrengthFatigue is de meest experimentele component. Hij beoordeelt de belasting
 
 ## e1RM en krachtprogressie
 
-De 1RM (one-repetition maximum) is het maximale gewicht dat je eenmalig kunt heffen. Het direct testen van 1RM bij elke oefening is tijdrovend en vermoeiend, dus PeakForm schat het via een predictieformule op basis van submaximale sets.
+Deze sectie legt uit; de getallen staan in het regelregister (docs/canon/regels/KRA.json). De 1RM is het gewicht dat je één keer kunt heffen. Steeds testen kost tijd en herstel, dus PeakForm schat hem uit gewone werksets met de formule van Epley (KRA-01).
 
-Voor sets van 10 herhalingen of minder gebruikt PeakForm de Epley-formule (1985): 1RM = gewicht × (1 + herhalingen/30). Voor sets van meer dan 10 herhalingen wordt het gemiddelde genomen van Epley en de Brzycki-formule (1993): 1RM = gewicht / (1.0278 - 0.0278 × herhalingen). Epley overschat bij hoge rep ranges; Brzycki compenseert dit gedeeltelijk. Het gemiddelde van beide is een robuustere schatting.
+Die schatting is goed tot en met tien herhalingen en daarna steeds minder. Reynolds et al. (2006) raden meer dan tien herhalingen af; vijf herhalingen voorspelden het best. Een eerdere versie van deze tekst nam boven de tien het gemiddelde met de formule van Brzycki, die dat zou goedmaken. Dat klopte niet: de twee zijn gelijk bij tien herhalingen en daarboven komt Brzycki juist hoger uit. Sets boven de tien tellen daarom niet voor de e1RM. De oefening telt ook: op 80 procent haalt men gemiddeld negen herhalingen bij bankdrukken en dertien op de leg press (Nuzzo et al., 2024). Vergelijk een e1RM alleen met dezelfde oefening.
 
-e1RM-trends over tijd zijn de meest directe indicator van krachtprogressie in het systeem. Een stijgende trend over 4-8 weken voor een oefening toont aan dat de training werkt. Stagnatie of daling signaleert dat aanpassing nodig is in volume, intensiteit, of herstel.
-
-Wanneer is een trend vlak? Een gemeten 1RM heeft een mediane test-hertestvariatie (CV) van 4,2%, met een spreiding van 0,5 tot 12,1% over studies (Grgic e.a., 2020, systematische review). Een e1RM uit submaximale sets is minstens zo ruisgevoelig. PeakForm noemt een oefening daarom pas een plateau als de e1RM over drie maanden minder dan 4,2% van de beginwaarde verandert. Een vaste drempel in kilo's werkt niet: 2,5 kg is bij een squat van 120 kg ruis, maar bij een isolatieoefening van 20 kg 12% progressie.
+Een gemeten 1RM schommelt vanzelf een paar procent (Grgic et al., 2020). Een kleiner verschil geldt als gelijk (KRA-02). Een verschil er net boven is nog geen bewijs van vooruitgang; daarvoor telt de trend over weken. Blijft een oefening drie maanden binnen die ruis, dan staat hij stil (KRA-03). Voor een beginner is dat een reden om iets te veranderen. Wie jaren traint mag het verwachten, want de winst vlakt na een tot twee jaar af (Steele et al., 2023).
 
 ---
 
 ## Weekvolume per spiergroep en progressie per sessie
 
-Het aantal harde werksets per spiergroep per week is de bruikbaarste maat voor krachtvolume. Schoenfeld, Ogborn en Krieger (2017) vonden in een meta-analyse een dosis-responsrelatie tussen wekelijkse sets en spiergroei, met duidelijk meer groei vanaf ongeveer tien sets per spiergroep per week dan daaronder. Voor kracht is het verband vlakker: Ralston et al. (2017) zagen dat meer sets per week meer krachtwinst geven, maar met een kleinere meerwaarde per extra set. Pelland et al. (2024, preprint op SportRxiv) bevestigen in een meta-regressie het afnemende rendement en tellen sets fractioneel: een set telt volledig voor de primaire spier en half voor een meewerkende spier. PeakForm telt op dezelfde manier (primair 1, secundair 0,5) en hanteert tien werksets per spiergroep per week als richtwaarde. Voor een time-crunched atleet met concurrent training is dat een richtpunt, geen minimum: minder volume houdt kracht grotendeels in stand (Spiering e.a., 2021), meer volume levert steeds minder op en kost hersteltijd die het fietsen nodig heeft.
+Het aantal werksets per spiergroep per week is de bruikbaarste maat voor krachtvolume. Een set telt voor de hoofdspier heel en voor een meewerkende spier half (KRA-04), de telwijze die in de analyse van Pelland et al. het best paste.
 
-Progressie per sessie meet PeakForm op de zwaarste werkset per oefening (hoogste e1RM, zie e1RM en krachtprogressie). Een verschil met de vorige keer dezelfde routine kleiner dan 4,2% van de e1RM valt binnen de test-hertestvariatie (Grgic e.a., 2020) en geldt als gelijk, niet als vooruitgang of achteruitgang. Drie sessies op rij exact dezelfde zwaarste set (gewicht en herhalingen) noemt PeakForm stilstand.
+Hoeveel sets genoeg is, hangt van het doel af. Voor spiermassa is de richtwaarde tien of meer per week (KRA-07). Het verband loopt geleidelijk op (Schoenfeld et al., 2017), dus tien is geen drempel. Voor kracht als hoofddoel volstaan er minder (KRA-06), en als ondersteuning van een duursport nog minder (KRA-05). De app toont nu voor iedereen tien; dat verandert met CAN08a.
 
-Het advies voor de volgende keer volgt dubbele progressie. Plotkin et al. (2022) vonden dat progressie via meer herhalingen bij gelijk gewicht en progressie via meer gewicht vergelijkbare winst in kracht en spiermassa geven. PeakForm adviseert daarom één herhaling meer op de zwaarste set bij hetzelfde gewicht, en vanaf twaalf herhalingen de kleinste gewichtsstap (2,5 kg, onder 20 kg 1 kg), omdat de e1RM boven tien tot twaalf herhalingen minder betrouwbaar wordt. Bij stilstand krijgt die oefening voorrang. De grens van twaalf herhalingen en de stapgrootte zijn een expliciete keuze van PeakForm, geen waarde uit de literatuur.
+Progressie per sessie meet PeakForm op de zwaarste werkset per oefening. Het advies volgt dubbele progressie: eerst een herhaling erbij, en aan de bovenkant van het bereik de kleinste gewichtsstap (KRA-10). Meer herhalingen of meer gewicht gaf in een studie van acht weken vergelijkbare winst (Plotkin et al., 2022). Een beginner mag sneller omhoog dan iemand met ervaring (KRA-11). Drie keer dezelfde zwaarste set is stilstand, en die oefening krijgt dan voorrang.
+
+Logt de atleet geen RPE, dan neemt PeakForm een vaste waarde aan, voor de benen iets hoger (KRA-22). Te laag schatten is daar de duurdere fout, want dan volgt een harde rit op vermoeide benen.
+
+---
+
+## Beginnen met kracht en hervatten
+
+Deze sectie legt uit; de getallen staan in het regelregister (docs/canon/regels/KRA.json). Het krachtniveau volgt uit de maanden regelmatige krachttraining en staat los van het niveau in de duursport (KRA-12). Een sterke fietser kan een beginner in kracht zijn. Er bestaat geen gevalideerde grens; PeakForm kiest de voorzichtige kant.
+
+Een beginner start twee weken bewust licht, met twee trainingen per week voor het hele lichaam, en bouwt daarna in twee weken op naar de gewone zwaarte (KRA-18). Dat kost weinig, want beginners worden al sterker met één training per week en lichte gewichten (Behm et al., 2024). Het voorkomt wel dagen spierpijn, en juist die zitten het lopen en fietsen in de weg. Een lichte eerste prikkel beschermt ongeveer twee weken tegen spierschade van een zwaardere (Chen et al., 2012).
+
+Na drie weken of langer zonder kracht begint de atleet lichter (KRA-19). Oude kracht komt snel terug: na tien weken pauze waren kracht en spiermaat na ongeveer vijf weken weer terug, en aan het eind was er geen verschil met doortrainen (Halonen et al., 2024). De percentages van de herstart zijn eigen waarden.
+
+---
+
+## Kracht in de week: frequentie, indeling en zwaarte
+
+Naast een duursport doet PeakForm twee krachttrainingen per week in de basis en de opbouw en één vanaf de piek (KRA-15). Dat is het patroon dat Rønnestad et al. (2010) bij getrainde fietsers gebruikten. Is kracht of spiermassa het hoofddoel, dan hangt het aantal van het niveau af, van twee tot vier (KRA-17). Vaker trainen helpt vooral omdat er dan meer sets in de week passen; bij gelijk volume maakt het aantal dagen voor kracht niets aantoonbaars uit (Ralston et al., 2018).
+
+Bij weinig trainingen is elke training voor het hele lichaam (KRA-13, KRA-14). Een split is niet beter of slechter bij gelijk volume (Ramos-Campo et al., 2024), maar bij twee trainingen valt er een spiergroep weg. Een training bevat altijd een kniebuiging, een heupbuiging, duwen en trekken, en minder sets als er minder tijd is (KRA-24).
+
+Voor kracht zijn de sets zwaar en kort, met twee herhalingen over (KRA-08). Voor spiermassa maakt het gewicht weinig uit en telt hoe dicht de set bij falen eindigt (KRA-09). Zonder zware gewichten kan spiermassa dus even goed, maximale kracht minder (KRA-23).
+
+In een herstelweek van het duurplan halveren de krachtsets en blijft het gewicht gelijk (KRA-20). Zonder wedstrijd volgt na ongeveer vijf zware weken een lichtere (KRA-21). Dat laatste is wat krachtsporters doen, geen bewezen voordeel: een week helemaal stoppen gaf in een studie iets minder krachtwinst (Coleman et al., 2024). Vasthouden kost weinig: één training per week op hetzelfde gewicht met een derde van de sets, en vanaf 60 jaar twee (KRA-16).
+
+Wie alleen kracht traint krijgt het advies om daarnaast te bewegen voor hart en bloedvaten (KRA-25). PeakForm plant dat niet ongevraagd in.
 
 ---
 
@@ -522,8 +540,6 @@ Helms, E.R. et al. (2014). A systematic review of dietary protein during caloric
 
 Thomas, D.T., Erdman, K.A., Burke, L.M. (2016). Position of the Academy of Nutrition and Dietetics, Dietitians of Canada, and the American College of Sports Medicine: nutrition and athletic performance. *Medicine & Science in Sports & Exercise.*
 
-Brzycki, M. (1993). Strength testing: predicting a one-rep max from reps-to-fatigue. *Journal of Physical Education, Recreation & Dance.*
-
 Foster, C. et al. (1998). A new approach to monitoring exercise training. *Journal of Strength and Conditioning Research.*
 
 Friel, J. (2012). *The Cyclist's Training Bible.* VeloPress.
@@ -538,23 +554,27 @@ Jones, A.M., Vanhatalo, A., Poole, D.C. Critical power en critical speed: het zw
 
 Vanhatalo, A., Doust, J.H., Burnley, M. (2007). Determination of critical power using a 3-min all-out cycling test. *Medicine & Science in Sports & Exercise.*
 
-Doma, K., Deakin, G.B., Bentley, D.J. (2017). Implications of impaired endurance performance following single bouts of resistance training: an alternate concurrent training perspective. *Sports Medicine.*
-
 Doma, K. & Deakin, G.B. (2014). The acute effects intensity and volume of strength training on running performance. *European Journal of Sport Science.*
 
 Morán-Navarro, R. et al. (2017). Time course of recovery following resistance training leading or not to failure. *European Journal of Applied Physiology.*
-
-Pareja-Blanco, F. et al. (2019). Time course of recovery following resistance exercise with different loading magnitudes and velocity loss in the set. *Sports.*
-
-Nosaka, K. & Sakamoto, K. (2001). Effect of elbow joint angle on the magnitude of muscle damage to the elbow flexors. *Medicine & Science in Sports & Exercise.*
-
-Burt, D.G. & Twist, C. (2011). The effects of exercise-induced muscle damage on cycling time-trial performance. *Journal of Strength and Conditioning Research.*
 
 Devantier-Thomas, B. et al. (2024). The repeated bout effect of traditional resistance training on cycling efficiency and performance. *European Journal of Applied Physiology.*
 
 Robineau, J. et al. (2016). Specific training effects of concurrent aerobic and strength exercises depend on recovery duration. *Journal of Strength and Conditioning Research.*
 
-Coffey, V.G. & Hawley, J.A. Concurrent exercise training: moleculaire interferentie en trainingsstatus.
+Regels in de domeinen INT en KRA verwijzen naar docs/canon/bibliografie.json, met DOI en controle. De belangrijkste daarvan:
+
+Currier, B.S. et al. (2026). American College of Sports Medicine position stand. Resistance training prescription for muscle function, hypertrophy, and physical performance in healthy adults: an overview of reviews. *Medicine & Science in Sports & Exercise.*
+
+Petré, H. et al. (2021). Development of maximal dynamic strength during concurrent resistance and endurance training in untrained, moderately trained, and trained individuals. *Sports Medicine.*
+
+Huiberts, R.O. et al. (2024). Concurrent strength and endurance training: the impact of sex and training status. *Sports Medicine.*
+
+Llanos-Lagos, C. et al. (2024, 2025). Strength training and performance in runners; heavy strength training in cyclists. *Sports Medicine; European Journal of Applied Physiology.*
+
+Bontemps, B. et al. (2020). Downhill running: what are the effects and how can we adapt? *Sports Medicine.*
+
+Reynolds, J.M. et al. (2006). Prediction of one repetition maximum strength from multiple repetition maximum testing and anthropometry. *Journal of Strength and Conditioning Research.*
 
 Frandsen, J. et al. (2025). Single-session running distance spikes and injury risk (Garmin RunSafe). *British Journal of Sports Medicine.*
 
