@@ -77,10 +77,18 @@ function coachMeta(s, ctx, actie) {
   return base;
 }
 
-// Bouwt een duursessie opnieuw met de plannerbouwers. Geeft null als er geen
-// anker is (lopen zonder drempeltempo): dan mag niemand een zone gokken.
+// Waarom een loop niet opnieuw te bouwen is. canon:LOP-12: een training van het
+// beginnersschema ligt vast; herhalen of overslaan kan, inkorten niet.
+const noRebuildReason = s => (s.runWalk
+  ? 'Een training uit het beginnersschema ligt vast en is al rustig. Verplaats hem of sla hem over.'
+  : 'Zonder drempeltempo kan de planner deze loop niet opnieuw opbouwen. Vul het drempeltempo in onder Instellingen.');
+
+// Bouwt een duursessie opnieuw met de plannerbouwers. Geeft null als dat niet
+// kan (tempowerk zonder drempeltempo, beginnersschema).
 function rebuildEndurance(s, date, sessionType, targetTSS, maxDur, ctx, actie) {
   const mod = planner.sessionModality(s);
+  if (s.runWalk) return null;
+  if (sessionType === 'strides') sessionType = 'recovery';
   const build = type => (mod === 'running'
     ? planner.buildRunSession(date, type, targetTSS, maxDur, ctx.thresholdPace)
     : planner.buildSession(date, type, targetTSS, maxDur, ctx.ftp));
@@ -89,6 +97,7 @@ function rebuildEndurance(s, date, sessionType, targetTSS, maxDur, ctx, actie) {
   if (!built) return null;
   // De bouwer zet source 'planner' en aiGenerated; de herkomst blijft herkenbaar.
   const out = { ...coachMeta(s, ctx, actie), ...built, date };
+  if (built.sessionType !== s.sessionType) delete out.runQuality;
   if (REBUILD_SOURCES.has(s.source)) out.source = COACH_SOURCE;
   else if (s.source === undefined) delete out.source;
   else out.source = s.source;
@@ -225,7 +234,7 @@ function applyProposal(weekPlan, proposal, ctx) {
     }
     if (w.actie === 'inkorten') {
       const neu = shorten(s, w.datum, w.duur_min, ctx, w.actie);
-      if (!neu) return { conflicts: [{ id: w.id, reden: 'Zonder drempeltempo kan de planner deze loop niet opnieuw opbouwen. Vul het drempeltempo in onder Instellingen.' }] };
+      if (!neu) return { conflicts: [{ id: w.id, reden: noRebuildReason(s) }] };
       replace(w.datum, s, neu);
       continue;
     }
@@ -242,7 +251,7 @@ function applyProposal(weekPlan, proposal, ctx) {
     if (w.actie === 'intensiteit_verlagen') {
       const type = w.intensiteit === 'herstel' ? 'recovery' : 'endurance';
       const neu = rebuildEndurance(s, w.datum, type, FILL_TSS, Math.max(MIN_SESSION_MIN, Math.round(sessionDuration(s))), ctx, w.actie);
-      if (!neu) return { conflicts: [{ id: w.id, reden: 'Zonder drempeltempo kan de planner deze loop niet opnieuw opbouwen. Vul het drempeltempo in onder Instellingen.' }] };
+      if (!neu) return { conflicts: [{ id: w.id, reden: noRebuildReason(s) }] };
       replace(w.datum, s, neu);
     }
   }
@@ -298,7 +307,7 @@ function applyProposal(weekPlan, proposal, ctx) {
       if (budget < MIN_SESSION_MIN) { remove(w.datum, s); notes.push(sessionLabel(s) + ' op ' + dayLabel(w.datum) + ' vervalt: geen tijd meer op die dag.'); continue; }
       if (dur > budget) {
         const neu = shorten(s, w.datum, budget, ctx, 'beschikbaarheid');
-        if (!neu) { remove(w.datum, s); notes.push(sessionLabel(s) + ' op ' + dayLabel(w.datum) + ' vervalt: past niet meer en zonder drempeltempo kan hij niet korter.'); continue; }
+        if (!neu) { remove(w.datum, s); notes.push(sessionLabel(s) + ' op ' + dayLabel(w.datum) + ' vervalt: past niet meer en kan niet korter.'); continue; }
         replace(w.datum, s, neu);
         notes.push(sessionLabel(s) + ' op ' + dayLabel(w.datum) + ' wordt ' + sessionLabel(neu) + ' om in de tijd te passen.');
         budget -= sessionDuration(neu);

@@ -58,7 +58,7 @@ test('solveWeek: Posterior gebruikt het legsbudget en stuurt het fietsplafond', 
     slot({ date: '2026-07-14', modalities: ['cycling'], minutes: 90, hour: '18:00' }),
     slot({ date: '2026-07-17', modalities: ['strength'], minutes: 90, hour: '18:00' }),
   ];
-  const state = { ftp: 250, thresholdPace: null, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0, hevyWorkouts: WORKOUTS, templatesById: T };
+  const state = { ftp: 250, thresholdPace: null, runBaseline: null, runAcwr: null, hevyWorkouts: WORKOUTS, templatesById: T };
   const r = solveWeek(meso, slots, state, existing, planParams(), NOW);
   const strength = Object.values(r.sessions).flat().filter(s => s.type === 'strength');
   assert.equal(strength.length, 1);

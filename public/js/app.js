@@ -1570,6 +1570,7 @@ async function renderPlanningTab() {
   (d.goalWarnings || []).forEach(w => {
     if (w.kind === 'a_events_close') chips.push('<span class="pf-chip pf-chip--warn">Twee A-doelen ' + w.weeks + ' weken uit elkaar: de tweede piek is beperkt</span>');
     if (w.kind === 'event_recovery_breaks_block') chips.push('<span class="pf-chip pf-chip--warn">' + _plEsc((w.name || 'Je ' + w.priority + '-doel') + ': ' + w.easyDays + ' rustige dagen erna, dat onderbreekt in de praktijk je blok') + '</span>');
+    if (w.kind === 'run_goal_tight') chips.push('<span class="pf-chip pf-chip--warn">' + _plEsc((w.name || 'Je loopdoel') + ' is krap voor je langste loop: ' + w.weeksLeft + ' weken, opbouwen vraagt er ' + w.weeksNeeded) + '</span>');
   });
   document.getElementById('plChips').innerHTML = chips.join('');
 
@@ -2524,7 +2525,7 @@ function renderAiModal() {
       const col     = ZONE_COLORS[b.zone] || '#888';
       let html = `<div class="cyc-detail-row">
         <div class="cyc-dot" style="background:${col}"></div>
-        <span><strong>${prefix}${b.type || 'blok'}</strong> · ${workDur}min · ${b.zone}${wattTxt}</span>
+        <span><strong>${prefix}${b.wandelen ? 'wandelen' : b.type || 'blok'}</strong> · ${String(workDur).replace('.', ',')}min · ${b.opGevoel && !b.wandelen ? _plEsc(b.structuur) : b.zone + wattTxt}</span>
       </div>`;
       if (b.herstelBlok) {
         const hb   = b.herstelBlok;
@@ -2532,7 +2533,7 @@ function renderAiModal() {
         const hW   = (hb.wattMin && hb.wattMax) ? ` · ${hb.wattMin}–${hb.wattMax}W` : '';
         html += `<div class="cyc-detail-row cyc-detail-recovery">
           <div class="cyc-dot" style="background:${hCol}"></div>
-          <span>↳ herstel · ${hb.duration}min · ${hb.zone}${hW}</span>
+          <span>↳ ${hb.wandelen ? 'wandelen' : 'herstel'} · ${String(hb.duration).replace('.', ',')}min · ${hb.zone}${hW}</span>
         </div>`;
       }
       return html;
@@ -8547,7 +8548,7 @@ function renderInstellingenTab() {
     const meta = ST_THR_SUG[kind];
     const from = `${_stEsc(sg.name || 'activiteit')}, ${dmy(sg.date)}`;
     const how = kind === 'thresholdPace'
-      ? `beste 45 min hellinggecorrigeerd · ${sg.race ? 'wedstrijd' : 'training'}`
+      ? (sg.basis === 'race' ? 'omgerekend uit je wedstrijd' : `beste 45 min hellinggecorrigeerd · ${sg.race ? 'wedstrijd' : 'training'}`)
       : sg.basis === 'hr60' ? 'beste 60 min hartslag' : 'beste 20 min hartslag × 0,95';
     const val = kind === 'thresholdPace' ? formatSecToPace(sg.value) : sg.value;
     const unit = kind === 'thresholdPace' ? '/km' : 'bpm';

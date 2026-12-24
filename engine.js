@@ -15,6 +15,7 @@ const DEFAULT_HR_MAX = 197;
 
 const ENDURANCE_TYPES = new Set(['Ride','VirtualRide','Run','TrailRun','Swim','Hike','Walk']);
 const RUN_TYPES = new Set(['Run','TrailRun']);
+const runPlan = require('./runPlan');
 const STRENGTH_TYPES  = new Set(['WeightTraining','Workout']);
 
 const PRIMARY_WEIGHT   = 1.0;
@@ -3833,6 +3834,15 @@ function suggestThresholds(activities, settings, nowMs = Date.now()) {
     if (!paceBest || p.paceSecPerKm < paceBest.value) paceBest = { value: p.paceSecPerKm, a, p, isRace };
   }
 
+  // canon:LOP-08. Een wedstrijd van 5 km tot en met de halve marathon geeft ook
+  // onder de 45 minuten een drempeltempo. Zelfde drempels als hierboven.
+  const todayISO = end.toISOString().slice(0, 10);
+  for (const a of activities || []) {
+    if (!inWindow(a) || !_isRoadRun(a) || Number(a.workout_type) !== 1) continue;
+    const { value } = runPlan.thresholdPaceFromRace({ distanceKm: a.distance / 1000, timeSec: a.moving_time, date: a.start_date.slice(0, 10) }, todayISO);
+    if (value && (!paceBest || value < paceBest.value)) paceBest = { value, a, p: { gainPerKm: Math.round((a.total_elevation_gain || 0) / (a.distance / 1000)) }, isRace: true, basis: 'race' };
+  }
+
   const lthrOut = (best, current, dismissed) => {
     if (!best) return null;
     const value = Math.round(best.value);
@@ -3847,7 +3857,7 @@ function suggestThresholds(activities, settings, nowMs = Date.now()) {
     const v = paceBest.value;
     const dis = s.thresholdPaceSuggestionDismissed;
     if ((!cur || v <= cur - THR.paceDeadBand) && !(Number.isFinite(dis) && v >= dis)) {
-      thresholdPace = { value: v, current: cur, basis: 'pace45', gainPerKm: paceBest.p.gainPerKm, race: !!paceBest.isRace, ...src(paceBest.a) };
+      thresholdPace = { value: v, current: cur, basis: paceBest.basis || 'pace45', gainPerKm: paceBest.p.gainPerKm, race: !!paceBest.isRace, ...src(paceBest.a) };
     }
   }
 
@@ -6101,4 +6111,7 @@ module.exports = {
   RUN_TYPES, RUN_ACWR_BAND, RUN_SPIKE_BAND,
   computeRunAcwr, longestRunDistance, classifyRunSpike,
   runMinutesInWeek,
+  // Loopweek volgens de hardloopcanon (runPlan.js).
+  ...runPlan,
+  TAPER_LOAD_FACTOR, RACE_WEEK_LOAD_FACTOR,
 };

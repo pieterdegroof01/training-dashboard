@@ -94,7 +94,7 @@ describe('planDiagnostics (G7)', () => {
       { kind: 'run_quality_no_slot', date: null, detail: 'x' },
       { kind: 'back_to_back_no_slot', date: '2026-12-19', detail: 'x' },
       { kind: 'event_day', date: '2026-12-20', detail: 'x' },
-      { kind: 'acwr_warn', date: null, detail: 'x' },
+      { kind: 'library_no_fit', date: null, detail: 'x' },
     ]), '2026-12-14');
     assert.deepEqual(r.map(n => n.kind), ['long_session_short', 'strength_min_not_met', 'strength_kept_from_long', 'run_quality_no_slot', 'back_to_back_no_slot']);
     assert.match(r[0].text, /fietsslot deze week is 120 min; voor je event is 180 tot 270 min/);
@@ -103,6 +103,18 @@ describe('planDiagnostics (G7)', () => {
     assert.match(r[2].text, /^1 krachtslot valt binnen 24 uur/);
     assert.equal(r[0].tone, 'warn');
   });
+});
+
+test('planDiagnostics: loopmeldingen hebben een titel en tekst zonder lege velden', () => {
+  const { planDiagnostics } = require('../planOverview');
+  const list = [{ kind: 'run_walk', stap: 2, stappen: 10 }, { kind: 'run_walk_no_slot', need: 28.5 }, { kind: 'run_walk_skipped' }, { kind: 'run_restart' },
+    { kind: 'run_injury' }, { kind: 'run_days_advice', dagen: 1, langDoel: false }, { kind: 'run_extra_day', dagen: 2 }, { kind: 'run_quality_not_ready' },
+    { kind: 'run_spike_capped', date: '2026-12-19' }, { kind: 'no_threshold_pace' }, { kind: 'acwr_warn' }];
+  const r = planDiagnostics({ weekStart: '2026-12-14', diagnostics: { constraints: list } }, '2026-12-14');
+  assert.equal(r.length, list.length);
+  for (const n of r) assert.ok(n.title && n.text && !/undefined|null|NaN/.test(n.title + n.text), n.kind);
+  assert.equal(r[0].title, 'Beginnersschema, stap 2 van 10');
+  assert.match(r[1].text, /28,5 min/);
 });
 
 test('planDiagnostics: krachtslot op de dag van de lange sessie (0 u)', () => {

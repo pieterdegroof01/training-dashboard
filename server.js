@@ -4455,6 +4455,21 @@ app.post('/api/data', async (req, res) => {
       }
       body.settings[key] = n;
     }
+    // Loopniveau en loopblessure volgens eigen opgave (canon:LOP-11, canon:LOP-21).
+    if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'runStart')) {
+      const v = body.settings.runStart;
+      if (v === null || v === '') body.settings.runStart = null;
+      else if (!(body.settings.runStart = engine.parseRunStart(v))) {
+        return res.status(400).json({ error: 'runStart moet null zijn of { date, runsPerWeek 0-7, minutesPerRun 1-300, ranLastYear }' });
+      }
+    }
+    if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'runInjuryDate')) {
+      const v = body.settings.runInjuryDate;
+      if (v === null || v === '') body.settings.runInjuryDate = null;
+      else if (!(body.settings.runInjuryDate = nutritionPhase.parseSince(v))) {
+        return res.status(400).json({ error: 'runInjuryDate moet null zijn of een datum YYYY-MM-DD' });
+      }
+    }
     // Voedingsfase (cut/onderhoud/opbouw) en startdatum: leeg = niet ingesteld.
     if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'nutritionPhase')) {
       const v = body.settings.nutritionPhase;
@@ -5564,10 +5579,19 @@ app.post('/api/goals', async (req, res) => {
 // Opslag in de goals-tabel. Validatie via engine.normalizeGoalEvents, zodat
 // server en engine dezelfde regels hanteren. Elk antwoord geeft de hele lijst
 // plus de waarschuwingen (A-doelen dichter dan 12 weken op elkaar).
+// canon:LOP-20: loopdoelen die krapper zijn dan de opbouw van de lange loop vraagt.
+// Rustig tempo: het midden van Z2 bij een bekend drempeltempo.
+function runGoalWarnings(events, activities, user, todayISO) {
+  const settings = user.settings || {};
+  const profile = engine.computeRunProfile(activities, user.week_plan || {}, settings, getMondayOf(todayISO), todayISO);
+  return engine.runGoalWarnings(events, profile, settings.thresholdPace > 0 ? settings.thresholdPace / engine.RUN_ZONE_IF.Z2 : null);
+}
 async function goalEventsResponse(userId) {
   const events = await getGoalEvents(userId);
   const todayISO = new Date().toISOString().split('T')[0];
-  return { goalEvents: events, goalWarnings: engine.goalEventWarnings(events, todayISO) };
+  const user = await getUserById(userId);
+  return { goalEvents: events, goalWarnings: [...engine.goalEventWarnings(events, todayISO),
+    ...runGoalWarnings(events, await getActivitiesLite(userId), user, todayISO)] };
 }
 function parseGoalEvent(body) {
   const [e] = engine.normalizeGoalEvents([body || {}]);
@@ -5661,7 +5685,7 @@ app.get('/api/plan/overview', async (req, res) => {
       mode: resolveModeInfo(effGoals, state.currentWeight, nowMs),
       event: effGoals.eventDate ? { name: effGoals.eventName || '', date: effGoals.eventDate } : null,
       goalEvents: tp.events || [],
-      goalWarnings: tp.goalWarnings || [],
+      goalWarnings: [...(tp.goalWarnings || []), ...runGoalWarnings(tp.events, activities, user, todayISO)],
       weightTarget: goals.weightTarget || null,
       weightGoal: weightGoalInfo(goals, state.currentWeight, todayISO),
       currentWeight: state.currentWeight ?? null,
@@ -5749,6 +5773,7 @@ app.get('/api/plan/overview', async (req, res) => {
       state: {
         ftp,
         thresholdPace: settings.thresholdPace,
+        settings,
         activities: allActivities,
         runningDailyETL: state.runningDailyETL,
         historyStartISO: Object.keys(state.enduranceDailyETL || {}).sort()[0] || null,

@@ -334,6 +334,8 @@ function phaseCore(trainingPlan, todayISO, { doneTSS = null, plannedTSS = null }
     ? 'A-doelen ' + w.first + ' en ' + w.second + ' liggen ' + w.weeks + ' weken uit elkaar (minder dan ' + engine.A_EVENT_MIN_SPACING_WEEKS + ')'
     : w.kind === 'event_recovery_breaks_block'
       ? w.priority + '-doel ' + (w.name || '') + ' op ' + w.date + ' geeft ' + w.easyDays + ' hersteldagen (Z2, waarvan ' + w.noRunDays + ' zonder lopen): onderbreekt in de praktijk het blok'
+      : w.kind === 'run_goal_tight'
+        ? 'Loopdoel ' + (w.name || '') + ' op ' + w.date + ' is krap: ' + w.weeksLeft + ' weken, opbouwen vraagt er ' + w.weeksNeeded
       : JSON.stringify(w));
   if (warn.length) out.waarschuwingen = warn;
   return out;

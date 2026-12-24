@@ -6,7 +6,6 @@
 // ze nooit andere regels volgen.
 
 const engine = require('./engine');
-const { RUN_GROWTH_REFERENCE_WEEKS } = require('./canonConstants.generated');
 const { addDaysISO } = require('./planOverview');
 const {
   applyFixedSessions, fixedSkipNotes, isReplaceableSession, plannedRunDistanceM,
@@ -32,8 +31,7 @@ function storeSkeleton(stored, skeleton, thisMonday) {
 }
 
 // Loopjes die tussen vandaag en de planweek nog open staan, tellen als gedaan.
-// Anders ziet de 10%-grens een halve week en de spike-grens een te korte
-// langste loop.
+// Anders ziet de sprongregel een te korte langste loop.
 function withOpenRuns({ activities, runningDailyETL, thresholdPace }, weekPlan, fromISO, untilISO) {
   const acts = [...(activities || [])];
   const etl = { ...(runningDailyETL || {}) };
@@ -50,21 +48,6 @@ function withOpenRuns({ activities, runningDailyETL, thresholdPace }, weekPlan, 
   return { activities: acts, runningDailyETL: etl };
 }
 
-// Loopminuten van de week vóór de planweek, voor de 10%-grens in solveWeek.
-// Loopt die week nog en staat er geen loop in het plan, dan zegt een halve week
-// niets (op maandag 0, en 0 betekent in solveWeek: geen grens). Dan geldt de
-// hoogste van de laatste volle weken (canon:LOP-03) als die hoger is.
-function previousRunMinutes(activities, weekPlan, monday, today) {
-  const prev = addDaysISO(monday, -7);
-  const minutes = engine.runMinutesInWeek(activities, prev);
-  if (today < prev || today >= monday) return minutes;
-  const planned = Object.entries(weekPlan || {}).some(([d, list]) => d >= prev && d < monday &&
-    (list || []).some(s => s && !s.unplanned && sessionModality(s) === 'running'));
-  if (planned) return minutes;
-  const full = Array.from({ length: RUN_GROWTH_REFERENCE_WEEKS }, (_, i) => engine.runMinutesInWeek(activities, addDaysISO(prev, -7 * (i + 1))));
-  return Math.max(minutes, ...full);
-}
-
 // Vaste sessies en nieuwe plannersessies in het weekplan van één week; alles wat
 // isReplaceableSession niet vervangbaar noemt, blijft staan.
 function mergeWeek(weekPlan, fixedSessions, planSessions, monday, todayISO, fixedCtx) {
@@ -79,7 +62,7 @@ function mergeWeek(weekPlan, fixedSessions, planSessions, monday, todayISO, fixe
 
 // input: { meso, slots, weekPlan, fixedSessions, derivedRoles, state, params, nowMs }
 //   meso:  weekrij uit planner.buildMacrocycle, van deze of een latere week
-//   state: { ftp, thresholdPace, activities, runningDailyETL, historyStartISO,
+//   state: { ftp, thresholdPace, settings (runStart, runInjuryDate), activities, runningDailyETL, historyStartISO,
 //            hevyWorkouts, templatesById, progression, lighterToday, workoutEnvironment }
 // → { plan, weekPlan, skeleton, fixedCtx }
 function planWeek({ meso, slots, weekPlan, fixedSessions, derivedRoles, state, params, nowMs }) {
@@ -92,7 +75,9 @@ function planWeek({ meso, slots, weekPlan, fixedSessions, derivedRoles, state, p
     thresholdPace: state.thresholdPace,
     runBaseline: engine.longestRunDistance(runs.activities, asOf),
     runAcwr: engine.computeRunAcwr(runs.runningDailyETL, asOf, { historyStartISO: state.historyStartISO || null }),
-    lastWeekRunMinutes: previousRunMinutes(runs.activities, weekPlan, monday, today),
+    // Loophistorie voor de canonregels LOP. Leest open lopen zelf uit weekPlan,
+    // dus de oorspronkelijke activiteiten meegeven.
+    runProfile: engine.computeRunProfile(state.activities, weekPlan, state.settings, monday, today),
     // C5m: beenbelasting uit Hevy voor het fietsplafond.
     hevyWorkouts: state.hevyWorkouts,
     templatesById: state.templatesById,

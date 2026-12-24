@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const crypto = require('crypto');
 const { deriveEventProfile, eventProfileForWeek } = require('../engine');
 const { solveWeek, zoneWatts } = require('../planner');
-const { slot, mesoRow, planParams } = require('./helpers');
+const { slot, mesoRow, planParams, runProfile } = require('./helpers');
 const { corpus } = require('./eventprofiel-planner.corpus');
 
 const NOW_MS = Date.UTC(2026, 6, 13); // maandag 2026-07-13
@@ -22,7 +22,7 @@ function meso(event_profile, overrides = {}) {
     strength_sessions: 2, running_minutes_cap: 0, endurance_tss_target: 600, event_profile, ...overrides });
 }
 function state(o = {}) {
-  return { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0, ...o };
+  return { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, runProfile: runProfile('2026-07-13', [130, 60, 60, 45]), ...o };
 }
 const bike = (res, type) => res.prescriptions.filter(p => p.modality === 'cycling' && (!type || p.session_type === type));
 const sessionOn = (res, date, type) => (res.sessions[date] || []).find(s => s.type === type);
@@ -112,14 +112,20 @@ describe('EP4 regressie: zonder event_profile', () => {
     // min). 285 van de 648 weken wijzigen, uitsluitend weken met zo'n dubbele
     // dag; alle loop- en krachtsessies bit-gelijk, geplande fiets-TSS -5,2%.
     // Vorige: 2907779a..., zonder workout 7801a374....
+    // Bewust bijgewerkt 2026-12-24 (CAN09a, besluit Pieter: het plan volgt altijd
+    // de canon): de loopweek komt uit runPlan.js volgens domein LOP en het corpus
+    // kreeg een loophistorie per toestand. Alle 648 weken wijzigen (minuten,
+    // meldingen, budget). Krachtsessies bit-gelijk; fietssessies wijzigen alleen
+    // in 213 weken waar ook de lopen wijzigen, want een loop deelt TSS en slot.
+    // Vorige: 1c503341..., zonder workout dad2e062....
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), '1c5033411ae2b9ea5be80414161494e8b0bd498e9f2e0ddc14000fffbc83eb3d');
+    assert.equal(sha(out), 'd63a39f1d6ba8d86392f1ee02046c3a25425f8fe2bfa1f9e27b03a2fa2363ca5');
     const withoutWorkout = JSON.parse(JSON.stringify(out, (k, v) => (k === 'workout' ? undefined : v)));
     for (const res of withoutWorkout) {
       if (res.diagnostics) res.diagnostics.constraints = res.diagnostics.constraints.filter(c => c.kind !== 'library_no_fit');
     }
-    assert.equal(sha(withoutWorkout), 'dad2e062546bf36a2e5276de7a9bef2b44fc7480d20fd512b92d63b6bec950d7');
+    assert.equal(sha(withoutWorkout), 'ab649e3780c0c8e8dffa5f09d3c3210013499c779247e6c14601a0457c565024');
     for (const res of out) {
       for (const p of res.prescriptions || []) {
         if (p.modality === 'strength') continue;

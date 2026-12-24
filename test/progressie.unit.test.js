@@ -234,7 +234,7 @@ describe('PER-28 selectWorkout op progressieniveau', () => {
       endurance_tss_target: 500, level: 'intermediate' });
     const now = Date.UTC(2026, 6, 14, 6);
     const slots = ['2026-07-14', '2026-07-16', '2026-07-18'].map(date => slot({ date, minutes: 90 }));
-    const base = { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0 };
+    const base = { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null };
     const plain = solveWeek(meso, slots, base, [], planParams(), now);
     const light = solveWeek(meso, slots, { ...base, lighterToday: { reden: 'readiness 42/100' } }, [], planParams(), now);
     const todayBike = r => (r.sessions['2026-07-14'] || []).find(s => s.type === 'cycling');

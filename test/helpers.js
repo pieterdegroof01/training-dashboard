@@ -102,7 +102,23 @@ function mesoRow(overrides) {
   }, overrides);
 }
 
+// Loophistorie zoals engine.computeRunProfile hem ziet: `weeks` weken lang elke
+// week dezelfde lopen (minuten) vóór de maandag weekStart, op 5:30 per km.
+const RUN_DAY_OFFSETS = [6, 1, 3, 5, 0, 2, 4];
+function runHistory(weekStart, minutes, weeks = 8, secPerKm = 330) {
+  const out = [];
+  for (let w = 1; w <= weeks; w++) minutes.forEach((min, i) => {
+    const date = new Date(Date.parse(weekStart + 'T00:00:00Z') + (RUN_DAY_OFFSETS[i] - 7 * w) * 86400000).toISOString().slice(0, 10);
+    out.push(makeRun({ date, durationSec: min * 60, distanceM: Math.round(min * 60 / secPerKm * 1000) }));
+  });
+  return out;
+}
+function runProfile(weekStart, minutes, { weeks = 8, settings = {}, weekPlan = {}, today = weekStart } = {}) {
+  return require('../engine').computeRunProfile(runHistory(weekStart, minutes, weeks), weekPlan, settings, weekStart, today);
+}
+
 module.exports = {
+  runHistory, runProfile,
   makeRide, makeRun,
   constantDailyETL, impulseDailyETL,
   makePowerTimeline,

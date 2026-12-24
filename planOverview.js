@@ -3,6 +3,8 @@
 // Geen I/O en geen eigen klok: datum en nowMs komen van de aanroeper.
 
 const { deriveMode } = require('./planner');
+const { CANON_REGELS } = require('./canonConstants.generated');
+const canonText = id => CANON_REGELS[id].atleetmelding.tekst;
 
 function addDaysISO(iso, n) {
   return new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
@@ -139,10 +141,28 @@ const PLAN_NOTES = {
     const m = /(Fiets|Loop)slot (\d+) min, opener vraagt (\d+)/.exec(c.detail || '');
     return { tone: 'info', title: 'Geen opener vóór je doel',
       text: m ? 'De dag vóór je doel heb je een ' + m[1].toLowerCase() + 'slot van ' + m[2] + ' min; een opener vraagt minstens ' + m[3] + ' min.'
-        : c.detail === 'geen drempeltempo' ? 'Zonder drempeltempo kan de planner geen loopopener voorschrijven.'
         : c.detail === 'herstel na vorig doel' ? 'De dag vóór je doel valt nog in het herstel na je vorige wedstrijd, zonder lopen.'
         : 'De dag vóór je doel is er geen slot in de sport van je doel voor een korte opener.' };
   },
+  // Loopregels (domein LOP). Teksten met een atleetmelding komen uit het register.
+  run_walk: (c) => ({ tone: 'info', title: 'Beginnersschema, stap ' + c.stap + ' van ' + c.stappen, text: canonText('LOP-12') }),
+  run_walk_no_slot: (c) => ({ tone: 'warn', title: 'Geen tijdvak lang genoeg voor je looptraining',
+    text: 'Deze stap van het beginnersschema duurt ' + String(c.need).replace('.', ',') + ' min, inclusief wandelen vooraf en na afloop. Maak een loopdag zo lang vrij.' }),
+  run_walk_skipped: () => ({ tone: 'info', title: 'Geen looptraining met wandelen deze week',
+    text: 'Je liep deze week al een stuk van 20 minuten of langer aaneen. Lopen met wandelpauzes hoort niet in dezelfde week.' }),
+  run_restart: () => ({ tone: 'info', title: 'Rustig terug na een looppauze', text: canonText('LOP-16') }),
+  run_injury: () => ({ tone: 'warn', title: 'Langzamer opbouwen na je blessure', text: canonText('LOP-21') }),
+  run_days_advice: (c) => ({ tone: 'info', title: (c.dagen === 1 ? 'Eén loopdag' : c.dagen + ' loopdagen') + ' deze week',
+    text: c.langDoel ? 'Voor een halve of hele marathon zijn minstens drie loopdagen per week het advies. Minder mag, maar reken op minder vooruitgang.' : canonText('LOP-14') }),
+  run_extra_day: (c) => ({ tone: 'info', title: c.dagen === 1 ? 'Een extra loopdag' : c.dagen + ' extra loopdagen',
+    text: 'De nieuwe loop is rustig en kort, en je andere lopen blijven even lang. Daarna blijft het weektotaal twee weken gelijk.' }),
+  run_quality_not_ready: () => ({ tone: 'info', title: 'Nog geen tempowerk',
+    text: 'Tempo- en drempellopen komen erbij als je vier weken gemiddeld minstens drie keer en 90 minuten per week loopt.' }),
+  run_spike_capped: () => ({ tone: 'info', title: 'Lange loop korter dan gepland',
+    text: 'Hij is hoogstens 10 procent langer dan je langste loop van de afgelopen 30 dagen.' }),
+  no_threshold_pace: () => ({ tone: 'info', title: 'Lopen op gevoel',
+    text: 'Je drempeltempo is niet bekend, dus alle lopen zijn rustig: je kunt hele zinnen praten. Loop een wedstrijd van 5 of 10 km of vul je tempo in onder Instellingen voor tempo per zone.' }),
+  acwr_warn: () => ({ tone: 'info', title: 'Meer lopen dan je gewend bent', text: canonText('LOP-05') }),
 };
 function planDiagnostics(skeleton, mondayISO) {
   if (!skeleton || skeleton.weekStart !== mondayISO || !skeleton.diagnostics) return null;

@@ -110,11 +110,14 @@
       },
       "type": "keuze",
       "sterkte": "standaard",
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "runPlan.computeRunProfile",
+        "runPlan.planRunWeek"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
-      "toelichting": "Vier weken is precies een blok van 3 om 1 (PER-02), dus de zwaarste belastingsweek blijft na een herstelweek het ijkpunt. De planner neemt nu de vorige week als ijkpunt en verlaagt de loopminuten in een herstelweek niet. Zou hij dat laatste wel doen zonder deze regel, dan begon elk blok op 60 procent en kwam het volume nooit terug. Na een pauze langer dan het venster geldt LOP-16.",
+      "toelichting": "Vier weken is precies een blok van 3 om 1 (PER-02), dus de zwaarste belastingsweek blijft na een herstelweek het ijkpunt. Zonder deze regel zou elk blok na een herstelweek op 60 procent beginnen en kwam het volume nooit terug. Na een pauze langer dan het venster geldt LOP-16.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -228,13 +231,13 @@
       ],
       "engine": [
         "engine.RUN_ACWR_BAND",
-        "engine.computeRunAcwr"
+        "engine.computeRunAcwr",
+        "planner.solveWeek"
       ],
-      "engine_volgt": "CAN09a",
       "tests": [
         "test/canonlop.unit.test.js"
       ],
-      "toelichting": "Frandsen et al. (2025) vonden bij lopers geen hoger risico bij een hoge ACWR; het verband liep zelfs omgekeerd (boven een verdubbeling 0,75, 0,59 tot 0,96). Impellizzeri et al. (2020) vinden geen bewijs om training op deze verhouding te sturen. De sprongregel (LOP-04) en de weekgroei (LOP-02) doen het werk. De planner zet nu alle loopsessies stil boven 1,5; dat past niet bij dit bewijs.",
+      "toelichting": "Frandsen et al. (2025) vonden bij lopers geen hoger risico bij een hoge ACWR; het verband liep zelfs omgekeerd (boven een verdubbeling 0,75, 0,59 tot 0,96). Impellizzeri et al. (2020) vinden geen bewijs om training op deze verhouding te sturen. De sprongregel (LOP-04) en de weekgroei (LOP-02) doen het werk.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -306,11 +309,14 @@
         "foster2020",
         "kluitenberg2016"
       ],
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "planner.buildRunSession",
+        "planner.solveWeek"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
-      "toelichting": "Porcari et al. (2018), gerandomiseerd, 44 jonge volwassenen, tien weken: trainen op het hoogste niveau waarop praten nog lukt gaf evenveel VO2max-winst als trainen op hartslagreserve (10,6 tegen 11,5 procent). Comfortabel praten ligt onder de eerste drempel, \"ja, maar\" ongeveer erop (Foster et al. 2020). Kluitenberg et al. (2016) zagen bij 1696 beginners meer blessures na een week met een hogere ervaren zwaarte. De RPE van 4 is een eigen vertaling. De geplande belasting kan zonder tempo toch: duur en RUN_ZONE_IF van Z1 of Z2. De planner plaatst nu geen enkele loop zonder drempeltempo.",
+      "toelichting": "Porcari et al. (2018), gerandomiseerd, 44 jonge volwassenen, tien weken: trainen op het hoogste niveau waarop praten nog lukt gaf evenveel VO2max-winst als trainen op hartslagreserve (10,6 tegen 11,5 procent). Comfortabel praten ligt onder de eerste drempel, \"ja, maar\" ongeveer erop (Foster et al. 2020). Kluitenberg et al. (2016) zagen bij 1696 beginners meer blessures na een week met een hogere ervaren zwaarte. De RPE van 4 is een eigen vertaling. De geplande belasting kan zonder tempo toch: duur en RUN_ZONE_IF van Z1 of Z2.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -366,7 +372,10 @@
       "bronnen": [
         "vickers2016"
       ],
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "runPlan.thresholdPaceFromRace",
+        "engine.suggestThresholds"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
@@ -514,7 +523,9 @@
         "nielsen2014",
         "buist2007"
       ],
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "runPlan.computeRunProfile"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
@@ -638,7 +649,11 @@
         "relph2023",
         "kluitenberg2016"
       ],
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "runPlan.computeRunProfile",
+        "runPlan.planRunWeek",
+        "planner.buildRunWalkSession"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
@@ -656,7 +671,7 @@
           "reden": "Het schema heeft geen herstelweken; herhalen vervangt ze."
         }
       ],
-      "toelichting": "Het schema volgt Couch to 5K van de NHS, met één wijziging: daar springt week 5 binnen drie trainingen van 5 naar 8 naar 20 minuten aaneengesloten. Bij Relph et al. (2023) rondde 27 procent van 110 deelnemers het programma af, en afhakers noemden juist die week te snel; de auteurs adviseren een geleidelijker en langer schema. Daarom een extra stap en binnen een week steeds dezelfde training. De loopminuten gaan van 24 naar 90 per week in 10 weken. Dat ligt tussen de twee schema's van Buist et al. (30 naar 95 minuten in 7 weken en 30 naar 90 in 12 weken), die evenveel blessures gaven, ongeveer 1 op 5. Dit schema zelf is niet getest. De eerste week is ongeveer 3 km lopen; meer dan dat gaf in het Deense cohort bij een BMI boven 30 meer blessures. Bij 1 of 2 dagen per week duurt het langer: met 1 dag 2 weken per stap. Binnen het schema geen herstelweken.",
+      "toelichting": "Het schema volgt Couch to 5K van de NHS, met één wijziging: daar springt week 5 binnen drie trainingen van 5 naar 8 naar 20 minuten aaneengesloten. Bij Relph et al. (2023) rondde 27 procent van 110 deelnemers het programma af, en afhakers noemden juist die week te snel; de auteurs adviseren een geleidelijker en langer schema. Daarom een extra stap en binnen een week steeds dezelfde training. De loopminuten gaan van 24 naar 90 per week in 10 weken. Dat ligt tussen de twee schema's van Buist et al. (30 naar 95 minuten in 7 weken en 30 naar 90 in 12 weken), die evenveel blessures gaven, ongeveer 1 op 5. Dit schema zelf is niet getest. De eerste week is ongeveer 3 km lopen; meer dan dat gaf in het Deense cohort bij een BMI boven 30 meer blessures. Bij 1 of 2 dagen per week duurt het langer: met 1 dag 2 weken per stap. Binnen het schema geen herstelweken. Wie het schema niet afmaakt en er 30 dagen of langer uit ligt, begint weer bij stap 1; de herstartregel (LOP-16) geldt pas voor wie het schema heeft afgerond.",
       "herbeoordeling": "Een vergelijkende studie van startschema's, of eigen gegevens over welke stap mensen herhalen.",
       "laatste_beoordeling": "2026-12-24"
     },
@@ -682,7 +697,9 @@
       },
       "type": "keuze",
       "sterkte": "standaard",
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "runPlan.planRunWeek"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
@@ -726,7 +743,9 @@
         "fokkema2020",
         "fredette2022"
       ],
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "planner.solveWeek"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
@@ -786,7 +805,9 @@
         "buist2008",
         "haugen2022"
       ],
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "runPlan.planRunWeek"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
@@ -855,7 +876,10 @@
       "bronnen": [
         "frandsen2025"
       ],
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "runPlan.computeRunProfile",
+        "runPlan.planRunWeek"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
@@ -888,7 +912,10 @@
         "ramskov2018",
         "kluitenberg2016"
       ],
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "runPlan.planRunWeek",
+        "planner.solveWeek"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
@@ -946,7 +973,10 @@
       "bronnen": [
         "bangsbo2024"
       ],
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "runPlan.planRunWeek",
+        "planner.buildStridesSession"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
@@ -996,11 +1026,13 @@
       "bronnen": [
         "kluitenberg2016"
       ],
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "runPlan.planRunWeek"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
-      "toelichting": "Bij 90 minuten eindigt het beginnersschema (3 keer 30), en het kleinste drempelformat uit de bibliotheek (4 keer 6 minuten) is dan ongeveer een kwart van de week, wat past bij de pyramidale verdeling van PER-16. Beginners hadden meer blessures na een week met hogere ervaren zwaarte (Kluitenberg et al. 2016). De grens zelf is een eigen keuze. De planner plaatst nu bij een loopdoel meteen drempelblokken, ook zonder loophistorie. Wie eronder zit krijgt de versnellingen van LOP-18.",
+      "toelichting": "Bij 90 minuten eindigt het beginnersschema (3 keer 30), en het kleinste drempelformat uit de bibliotheek (4 keer 6 minuten) is dan ongeveer een kwart van de week, wat past bij de pyramidale verdeling van PER-16. Beginners hadden meer blessures na een week met hogere ervaren zwaarte (Kluitenberg et al. 2016). De grens zelf is een eigen keuze. Wie eronder zit krijgt de versnellingen van LOP-18.",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -1055,7 +1087,10 @@
         "knopp2024",
         "higdon_plans"
       ],
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "runPlan.weeksToRunGoal",
+        "runPlan.runGoalWarnings"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
@@ -1089,6 +1124,15 @@
             8
           ],
           "constante": "RUN_INJURY_EASY_WEEKS"
+        },
+        "runInjuryWindowDays": {
+          "waarde": 365,
+          "eenheid": "dagen terug",
+          "band": [
+            180,
+            365
+          ],
+          "constante": "RUN_INJURY_WINDOW_DAYS"
         }
       },
       "type": "bewijs",
@@ -1105,11 +1149,14 @@
       "bronnen": [
         "vanpoppel2021"
       ],
-      "engine_volgt": "CAN09a",
+      "engine": [
+        "runPlan.computeRunProfile",
+        "runPlan.planRunWeek"
+      ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
-      "toelichting": "Dat een eerdere blessure de sterkste voorspeller is van een nieuwe staat vast in de review van van Poppel et al. (2021): matige kwaliteit van bewijs bij lange afstand, hoge kwaliteit bij korte afstand voor eerdere klachten die niet door lopen kwamen. Dat langzamer opbouwen dan helpt is niet onderzocht; de 5 procent en de 4 weken zijn eigen waarden, vandaar zekerheid zeer laag en alleen een advies. De engine kent geen blessurehistorie.",
+      "toelichting": "Dat een eerdere blessure de sterkste voorspeller is van een nieuwe staat vast in de review van van Poppel et al. (2021): matige kwaliteit van bewijs bij lange afstand, hoge kwaliteit bij korte afstand voor eerdere klachten die niet door lopen kwamen. Dat langzamer opbouwen dan helpt is niet onderzocht; de 5 procent en de 4 weken zijn eigen waarden, vandaar zekerheid zeer laag en alleen een advies. De engine kent geen blessurehistorie; de atleet geeft de datum zelf op (settings.runInjuryDate).",
       "laatste_beoordeling": "2026-12-24"
     }
   ]

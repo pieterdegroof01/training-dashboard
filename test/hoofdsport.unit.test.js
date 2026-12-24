@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const engine = require('../engine');
 const { goalsToGoalSet, buildMacrocycle, solveWeek } = require('../planner');
 const { mainEnduranceSport } = require('../athleteProfile');
-const { planParams, slot } = require('./helpers');
+const { planParams, slot, runProfile } = require('./helpers');
 
 const NOW = Date.parse('2026-12-21T06:00:00Z'); // maandag
 const day = n => new Date(NOW + n * 864e5).toISOString().slice(0, 10);
@@ -47,12 +47,12 @@ describe('hoofdsport uit gesporte uren', () => {
   test('weekplan van een loper bevat meerdere loopjes, met de weekgroei begrensd', () => {
     const meso = rows(runner)[0];
     const slots = [0, 2, 3, 5, 6].map(d => slot({ date: day(d), minutes: 60, modalities: ['running', 'cycling'] }));
-    const runs = m => Object.values(solveWeek(m, slots, { ftp: null, thresholdPace: 330, lastWeekRunMinutes: 123 }, {}, planParams(), NOW).sessions)
+    const runs = m => Object.values(solveWeek(m, slots, { ftp: null, thresholdPace: 330, runProfile: runProfile(day(0), [45, 40, 38]) }, {}, planParams(), NOW).sessions)
       .flat().filter(s => /run/i.test(s.type));
     const minutes = runs(meso).reduce((t, s) => t + s.duration, 0);
     assert.ok(runs(meso).length >= 2, `${runs(meso).length} loopjes`);
     assert.ok(minutes > 45 && minutes <= 135, `${minutes} min`);
     assert.ok(runs(meso).every(s => Number.isInteger(s.duration)), 'hele minuten');
-    assert.equal(runs({ ...meso, running_minutes_cap: 45 }).length, 1);
+    assert.equal(runs({ ...meso, running_sessions: 1, running_minutes_cap: 45 }).length, 1);
   });
 });

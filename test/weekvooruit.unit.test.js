@@ -125,10 +125,14 @@ describe('forecastWeeks', () => {
     assert.ok(g[0].minutes.running > 0);
     assert.ok(g.slice(1).every(w => w.minutes === null));
   });
-  test('loopminuten groeien nooit meer dan 10% per week', () => {
-    for (let i = 1; i < f.length; i++) {
-      if (f[i - 1].minutes.running) assert.ok(f[i].minutes.running <= Math.floor(f[i - 1].minutes.running * 1.1), `week ${i}`);
-    }
+  test('loopminuten groeien nooit meer dan 10% boven de hoogste van de laatste vier weken (canon:LOP-02, canon:LOP-03)', () => {
+    const run = (d, m) => ({ type: 'Run', start_date: d + 'T08:00:00Z', moving_time: m * 60, distance: m * 180 });
+    const activities = [1, 2, 3, 4, 5].flatMap(w => [0, 2, 4].map(d => run(addDaysISO(MA, d - 7 * w), 35)));
+    const l = setup({ activities });
+    const w1 = planWeek({ ...l.input, meso: l.rows[1], slots: l.slotsFor(VOLGENDE), weekPlan: {} });
+    const m = [105, ...forecastWeeks({ ...l.input, rows: l.rows, from: VOLGENDE, slotsFor: l.slotsFor, weekPlan: w1.weekPlan }).map(w => w.minutes.running)];
+    for (let i = 1; i < m.length; i++) assert.ok(m[i] > 0 && m[i] <= Math.floor(Math.max(...m.slice(Math.max(0, i - 4), i)) * 1.1), `week ${i}: ${m}`);
+    assert.ok(Math.max(...m) > 105, 'de weken groeien');
   });
 });
 

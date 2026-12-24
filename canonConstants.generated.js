@@ -417,6 +417,7 @@ const CONSTANTEN = {
   "RUN_GROWTH_REFERENCE_WEEKS": 4,
   "RUN_INJURY_EASY_WEEKS": 4,
   "RUN_INJURY_WEEK_GROWTH": 1.05,
+  "RUN_INJURY_WINDOW_DAYS": 365,
   "RUN_INTENSITY_HOLD_WEEKS": 1,
   "RUN_KCAL_PER_KG_KM": 1,
   "RUN_LOW_VOLUME_MINUTES": 60,
@@ -1208,7 +1209,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "LOP-03": {
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runGrowthReferenceWeeks": {
         "band": [
@@ -1275,7 +1275,6 @@ const CANON_REGELS = {
       "niveau": "info",
       "tekst": "Je loopt deze week duidelijk meer dan je gewend bent. Let op pijntjes en houd de volgende lopen rustig."
     },
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runAcwrBand": {
         "constante": "RUN_ACWR_BAND",
@@ -1325,7 +1324,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "LOP-07": {
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runEasyRpeMax": {
         "band": [
@@ -1346,7 +1344,6 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "LOP-08": {
-    "engine_volgt": "CAN09a",
     "parameters": {
       "riegelExponent": {
         "band": [
@@ -1467,7 +1464,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "LOP-11": {
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runNoviceMaxKm": {
         "band": [
@@ -1501,7 +1497,6 @@ const CANON_REGELS = {
       "niveau": "info",
       "tekst": "Lukt een training niet of voel je pijn, herhaal dan deze week. Dat is normaal en kost je niets."
     },
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runWalkAdvanceSessions": {
         "band": [
@@ -1605,7 +1600,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "LOP-13": {
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runContinuousMin": {
         "band": [
@@ -1630,7 +1624,6 @@ const CANON_REGELS = {
       "niveau": "info",
       "tekst": "Met één loop per week ga je langzaam vooruit. Twee of drie rustige lopen werken beter, maar één mag."
     },
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runDaysAdvised": {
         "band": [
@@ -1651,7 +1644,6 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "LOP-15": {
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runExtraDayFraction": {
         "band": [
@@ -1703,7 +1695,6 @@ const CANON_REGELS = {
       "niveau": "waarschuwing",
       "tekst": "Je hebt een maand of langer niet gelopen. Je conditie komt sneller terug dan de belastbaarheid van je pezen, dus we beginnen korter dan je gewend was."
     },
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runRestartFraction": {
         "band": [
@@ -1751,7 +1742,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "LOP-17": {
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runIntensityHoldWeeks": {
         "band": [
@@ -1772,7 +1762,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "LOP-18": {
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runFirstInterval": {
         "constante": "RUN_FIRST_INTERVAL",
@@ -1819,7 +1808,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "LOP-19": {
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runQualityMinRuns": {
         "band": [
@@ -1862,7 +1850,6 @@ const CANON_REGELS = {
       "niveau": "waarschuwing",
       "tekst": "Deze datum is krap voor je huidige langste loop. Je kunt meedoen, maar reken op een rustig tempo of kies een latere datum."
     },
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runDefaultEasyPace": {
         "band": [
@@ -1907,7 +1894,6 @@ const CANON_REGELS = {
       "niveau": "waarschuwing",
       "tekst": "Je had het afgelopen jaar een loopblessure. Dat is de sterkste voorspeller van een nieuwe, dus bouw langzamer op dan het plan toelaat en stop bij pijn."
     },
-    "engine_volgt": "CAN09a",
     "parameters": {
       "runInjuryEasyWeeks": {
         "band": [
@@ -1926,6 +1912,15 @@ const CANON_REGELS = {
         "constante": "RUN_INJURY_WEEK_GROWTH",
         "eenheid": "factor op de loopminuten van de referentieweek",
         "waarde": 1.05
+      },
+      "runInjuryWindowDays": {
+        "band": [
+          180,
+          365
+        ],
+        "constante": "RUN_INJURY_WINDOW_DAYS",
+        "eenheid": "dagen terug",
+        "waarde": 365
       }
     },
     "sterkte": "advies",

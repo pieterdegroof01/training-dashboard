@@ -176,9 +176,9 @@ describe('computeTrainingPlan en effectiveGoals', () => {
 
 describe('solveWeek leest de dagbeperkingen van doelen (C8)', () => {
   const { solveWeek, EVENT_DAY_TSS_RESERVE } = require('../planner');
-  const { slot, mesoRow, planParams } = require('./helpers');
+  const { slot, mesoRow, planParams, runProfile } = require('./helpers');
   const NOW_MS = Date.UTC(2026, 6, 13); // maandag
-  const state = { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0 };
+  const state = { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, runProfile: runProfile('2026-07-13', [45, 45]) };
   const ev = normalizeGoalEvents([{ name: 'B', date: '2026-07-18', priority: 'B' }]);
   const eventDays = {};
   for (const d of ['2026-07-13', '2026-07-14', '2026-07-15', '2026-07-16', '2026-07-17', '2026-07-18', '2026-07-19']) {

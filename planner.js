@@ -1,13 +1,14 @@
 'use strict';
 // Eenrichtingsafhankelijkheid: planner.js mag engine.js importeren, nooit andersom.
 // engine.js mag planner.js nooit importeren.
-const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, RUN_ACWR_BAND, classifyRunSpike,
+const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, classifyRunSpike,
         runZoneFromActivity, computeRunningLoad, activityZoneClassification,
         ZONE_IF, GOAL_PROFILES, DIST_BASE, LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
         deriveLevel, historyDaysOf, clampProfileParams, selectPeriodizationProfile, deriveMode,
         phaseForWeeksToEvent, weekDistribution,
         isPlannedLegsSession, isChosenWorkout, ftpForDate, computeETLForActivity, legLoadHistory, legLoadEvents, estimatePlannedLegLoad,
-        cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING, EVENT_PROFILES, EVENT_DAY_TSS_FALLBACK, deriveFixedSessionRole } = require('./engine');
+        cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING, EVENT_PROFILES, EVENT_DAY_TSS_FALLBACK, deriveFixedSessionRole,
+        planRunWeek, firstIntervalFor, runWalkMinutes, runWalkDuration, TAPER_LOAD_FACTOR, RACE_WEEK_LOAD_FACTOR } = require('./engine');
 // Periodiseringsconstanten uit het regelregister (docs/canon/regels/PER.json):
 // harde sessies (canon:PER-23) en dagverdeling (canon:PER-26). Niet hier
 // wijzigen: pas het register aan en draai `npm run canon:gen`.
@@ -16,7 +17,9 @@ const { MIN_HOURS_BETWEEN_HIT, MAINTENANCE_HIT_SESSIONS, HIT_SESSION_TSS,
         FIXED_LONG_MIN_CYCLING, FIXED_LONG_MIN_RUNNING,
         // WB2a progressie op uitvoering (canon:PER-28).
         EXEC_REP_TOLERANCE, EXEC_COMPLETE_FRAC, EXEC_PARTIAL_FRAC, PROGRESSION_DETRAIN_DAYS,
-        RPE_HIGH_MARGIN, EXPECTED_RPE } = require('./canonConstants.generated');
+        RPE_HIGH_MARGIN, EXPECTED_RPE,
+        // Lopen op gevoel en het beginnersschema (canon:LOP-07, canon:LOP-12).
+        RUN_EASY_RPE_MAX, RUN_WALK_PROGRAM, RUN_WALK_WARMUP_MIN } = require('./canonConstants.generated');
 // Sinds C5j zijn fase, blokweek, herstelweek, taper, weekdoel en verdeling
 // engine-uitvoer (computeTrainingPlan/computeMacrocycle). De planner verdeelt
 // die cijfers alleen nog over sessies.
@@ -51,7 +54,9 @@ function zoneWatts(ftp) {
 // [paceSnelSec, paceTraagSec], paceSnelSec < paceTraagSec. Z1 heeft geen trage
 // bovengrens (null), Z6 geen snelle ondergrens (null): buiten drempel is er geen
 // vastgelegd uiterste.
+// Zonder drempeltempo geen tempodoel: elke zone [null, null], zoals zoneWatts.
 function runPaceZones(thresholdPace) {
+  if (!(thresholdPace > 0)) return Object.fromEntries(['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'].map(z => [z, [null, null]]));
   const b = RUN_ZONE_BOUNDS;
   const pace = ratio => Math.round(thresholdPace / ratio);
   return {
@@ -143,10 +148,11 @@ function calcSessionDuration(blokken) {
 // calcBlockDuration/calcSessionDuration zijn IF-agnostisch (alleen duration ×
 // herhalingen) en gelden onveranderd voor loopblokken. calcBlockTSS niet: die
 // leest ZONE_IF via blockTSS, dus loopblokken hebben hun eigen paar op RUN_ZONE_IF.
+// Wandelen (beginnersschema, canon:LOP-12) telt niet als loopbelasting.
 function calcRunBlockTSS(b) {
   const n = b.herhalingen || 1;
-  const tss = runBlockTSS(b.duration, b._tssZone || b.zone) * n;
-  return tss + (b.herstelBlok ? runBlockTSS(b.herstelBlok.duration, b.herstelBlok.zone) * n : 0);
+  const tss = b.wandelen ? 0 : runBlockTSS(b.duration, b._tssZone || b.zone) * n;
+  return tss + (b.herstelBlok && !b.herstelBlok.wandelen ? runBlockTSS(b.herstelBlok.duration, b.herstelBlok.zone) * n : 0);
 }
 
 function calcRunSessionTSS(blokken) {
@@ -622,7 +628,8 @@ function repTarget(block, zones) {
 function plannedReps(planned, zones) {
   const groups = [];
   for (const b of planned.blokken || []) {
-    if (b.type !== 'work' || (ZONE_RANK[b.zone] || 0) < 3 || !(b.duration > 0)) continue;
+    // Op gevoel (canon:LOP-18): geen tempodoel, dus beoordeeld op duur.
+    if (b.type !== 'work' || b.opGevoel || (ZONE_RANK[b.zone] || 0) < 3 || !(b.duration > 0)) continue;
     groups.push({ sec: Math.round(b.duration * 60), n: b.herhalingen || 1, target: repTarget(b, zones), zone: b.zone });
   }
   return groups;
@@ -1040,11 +1047,25 @@ function buildSession(date, sessionType, targetTSS, maxDur, ftp, workout = null,
   };
 }
 
-// Zonder thresholdPace is er geen anker en dus geen loopzone: de planner mag dan
-// niet gokken, vandaar null i.p.v. een fallback-schatting.
+// canon:LOP-07. Zonder drempeltempo is er geen tempodoel: alleen rustige lopen
+// op gevoel (en de opener, met versnellingen op gevoel). Tempo-, drempel- en
+// VO2max-sessies geven null; de planner gokt nooit een tempo.
+const RUN_FEEL_TYPES = new Set(['recovery', 'endurance', 'opener']);
+const RUN_FEEL_TEXT = `Op gevoel: hele zinnen kunnen praten, hoogstens ${RUN_EASY_RPE_MAX} op een schaal van 10`;
+const RUN_FAST_TEXT = 'Vlot op gevoel, geen sprint; daarna rustig doorlopen';
+function onFeel(session) {
+  for (const b of session.blokken) {
+    for (const x of [b, b.herstelBlok]) if (x) { delete x.paceMinSec; delete x.paceMaxSec; }
+    b.opGevoel = true;
+    if (!b.structuur && !b.wandelen) b.structuur = RUN_FEEL_TEXT;
+  }
+  return session;
+}
+
 // workout (WB4): format uit selectWorkout('loop', ...); zonder workout bouwt de switch.
 function buildRunSession(date, sessionType, targetTSS, maxDur, thresholdPace, workout = null, doelniveau = null) {
-  if (!(thresholdPace > 0)) return null;
+  const feel = !(thresholdPace > 0);
+  if (feel && !RUN_FEEL_TYPES.has(sessionType)) return null;
 
   const zones = runPaceZones(thresholdPace);
   const rawBlokken = workout
@@ -1056,13 +1077,13 @@ function buildRunSession(date, sessionType, targetTSS, maxDur, thresholdPace, wo
   const targetTSSCalc = Math.round(calcRunSessionTSS(rawBlokken));
   const duration = calcSessionDuration(rawBlokken);
 
-  return {
+  const session = {
     date,
     type: 'running',
     sessionType,
     aiGenerated: true,
     source: 'planner',
-    title: runSessionTitle(sessionType, blokken),
+    title: feel && sessionType !== 'opener' ? `Rustige loop ${duration}min op gevoel` : runSessionTitle(sessionType, blokken),
     targetTSS: targetTSSCalc,
     duration,
     blokken,
@@ -1071,6 +1092,43 @@ function buildRunSession(date, sessionType, targetTSS, maxDur, thresholdPace, wo
       energiesysteem: workout.energiesysteem, sport: 'loop', ...(Number.isFinite(doelniveau) ? { doelniveau } : {}),
     } } : {}),
   };
+  return feel ? onFeel(session) : session;
+}
+
+function runSessionFrom(date, sessionType, title, blokken, extra) {
+  return { date, type: 'running', sessionType, aiGenerated: true, source: 'planner', title,
+    targetTSS: Math.round(calcRunSessionTSS(blokken)), duration: calcSessionDuration(blokken), blokken, ...extra };
+}
+
+// canon:LOP-12. Eén training van het beginnersschema: wandelen vooraf en na
+// afloop, wandelpauzes alleen tússen de herhalingen.
+function buildRunWalkSession(date, stap) {
+  const p = RUN_WALK_PROGRAM[stap - 1];
+  const walk = type => ({ type, zone: 'Z1', duration: RUN_WALK_WARMUP_MIN, wandelen: true, opGevoel: true, structuur: 'Wandelen' });
+  const run = extra => ({ type: 'work', zone: 'Z1', duration: p.lopen_min, opGevoel: true, structuur: RUN_FEEL_TEXT, ...extra });
+  const blokken = [walk('warmup')];
+  if (p.herhalingen > 1) blokken.push(run({ herhalingen: p.herhalingen - 1, herstelBlok: { duration: p.wandelen_min, zone: 'Z1', wandelen: true } }));
+  blokken.push(run(), walk('cooldown'));
+  const nl = n => String(n).replace('.', ',');
+  const title = p.herhalingen > 1 ? `Lopen en wandelen ${p.herhalingen}×${nl(p.lopen_min)}min` : `Rustige loop ${p.lopen_min}min aaneen`;
+  return runSessionFrom(date, 'run_walk', title, blokken,
+    { duration: runWalkDuration(stap), runWalk: { stap, loopMin: runWalkMinutes(stap), wandelen: p.wandelen_min > 0 } });
+}
+
+// canon:LOP-18. Rustige loop met de eerste korte versnellingen, op gevoel. De
+// duur van de loop blijft gelijk (canon:LOP-17).
+function buildStridesSession(date, minutes) {
+  const f = firstIntervalFor(minutes);
+  const work = f.werkS / 60, rust = f.herstelS / 60;
+  const rest = minutes - f.herhalingen * (work + rust);
+  const cooldown = Math.min(5, Math.floor(rest / 2));
+  const easy = (type, duration) => ({ type, zone: 'Z1', duration, opGevoel: true, structuur: RUN_FEEL_TEXT });
+  const blokken = [
+    easy('warmup', rest - cooldown),
+    { type: 'work', zone: 'Z5', duration: work, herhalingen: f.herhalingen, opGevoel: true, structuur: RUN_FAST_TEXT, herstelBlok: { duration: rust, zone: 'Z1' } },
+    easy('cooldown', cooldown),
+  ];
+  return runSessionFrom(date, 'strides', `Rustige loop ${minutes}min met ${f.herhalingen}×${f.werkS < 60 ? f.werkS + 's' : f.werkS / 60 + 'min'} vlot`, blokken, {});
 }
 
 // ─── Dag-selectie helpers ─────────────────────────────────────────────────────
@@ -1571,9 +1629,10 @@ function resolveGoalPriority(goalSet, weekStartISO, nowMs) {
 }
 
 // Loopregels uit het regelregister (docs/canon/regels/LOP.json): duur per
-// loopsessie (canon:LOP-06), weekgroei (canon:LOP-02) en afstand tussen
-// kwaliteitsloop en lange loop (canon:LOP-09). Niet hier wijzigen.
-const { RUNNING_SESSION_MIN, RUN_WEEK_GROWTH_CAP, RUN_QUALITY_LONG_GAP_DAYS } = require('./canonConstants.generated');
+// loopsessie (canon:LOP-06), afstand tussen kwaliteitsloop en lange loop
+// (canon:LOP-09) en het aanbevolen aantal loopdagen (canon:LOP-14). De opbouw
+// van de week zelf staat in runPlan.js. Niet hier wijzigen.
+const { RUNNING_SESSION_MIN, RUN_WEEK_GROWTH_CAP, RUN_QUALITY_LONG_GAP_DAYS, RUN_DAYS_ADVISED, RECOVERY_LOAD_FACTOR } = require('./canonConstants.generated');
 
 // Puur. Neemt de weekrijen van de engine (trainingPlan.macrocycle) over en
 // voegt alleen toe wat de planner zelf beslist: de sessieverdeling over
@@ -1591,20 +1650,33 @@ function buildMacrocycle(goalSet, trainingPlan, nowMs) {
     const dominantType = priority.dominant ? priority.dominant.type : 'base';
     const dominantModality = priority.dominant ? goalModalityOf(priority.dominant) : 'cycling';
     let strengthSessions = priority.sessionBudget.strength;
-    let runningMinutesCap = priority.sessionBudget.running * RUNNING_SESSION_MIN;
+    let runningSessions = priority.sessionBudget.running;
+    let runningMinutesCap = runningSessions * RUNNING_SESSION_MIN;
     if (row.phase === 'taper' || row.phase === 'race_week') {
       // Frequentie hooguit 20% omlaag in de taper; intensiteit blijft ongemoeid.
       strengthSessions = Math.max(1, Math.round(strengthSessions * 0.8));
-      runningMinutesCap = Math.round(runningMinutesCap * 0.8);
+      // Is lopen de hoofdsport, dan verlaagt runVolumeFactor de minuten al.
+      if (runningSessions > 0) runningSessions = Math.max(1, Math.round(runningSessions * 0.8));
+      if (dominantModality !== 'running') runningMinutesCap = Math.round(runningMinutesCap * 0.8);
     }
     return {
       ...row,
       strength_sessions: strengthSessions,
+      running_sessions: runningSessions,
       running_minutes_cap: runningMinutesCap,
       dominant_modality: dominantModality,
       dominant_type: dominantType,
     };
   });
+}
+
+// Loopvolume van de week als deel van normaal: herstelweek volgens PER-04
+// (canon:LOP-03); in taper en raceweek dezelfde factoren als het weekdoel van de
+// engine, als lopen de hoofdsport is.
+function runVolumeFactor(row) {
+  if (row.is_deload) return RECOVERY_LOAD_FACTOR;
+  if (row.dominant_modality !== 'running') return 1;
+  return row.phase === 'taper' ? TAPER_LOAD_FACTOR : row.phase === 'race_week' ? RACE_WEEK_LOAD_FACTOR : 1;
 }
 
 // ─── C5a Multimodale weeksolver ───────────────────────────────────────────────
@@ -2035,12 +2107,16 @@ function longSessionMinutes(shareMinutes, target, slotMinutes) {
 // Groot genoeg zodat de sessieduur nooit TSS-gebonden is: alleen maxDur (het
 // toegewezen minutenbudget) begrenst de gebouwde loopsessie.
 const RUN_TSS_SENTINEL = 9999;
+// Kortste loop waarvoor de bibliotheek een format heeft (L-HER-Z1, L-DUU-Z2).
+const RUN_LIBRARY_MIN = 20;
 // Hoogste loopzone (Z6, herhalingswerk); lopen kent geen dagplafond.
 const RUN_ZONES_MAX = 6;
 
 // Puur. mesocycle is één rij uit buildMacrocycle. slots is
 // [{ slot_date, minutes, modalities, time_of_day }]. state is { ftp,
-// thresholdPace, runBaseline, runAcwr, lastWeekRunMinutes }. existingSessions
+// thresholdPace, runProfile (engine.computeRunProfile), runBaseline, runAcwr }.
+// Zonder runProfile plaatst de solver geen lopen: zonder historie is er geen
+// grens om een loopweek op te bouwen. existingSessions
 // is { 'YYYY-MM-DD': [session] } in week_plan-vorm. Retourneert
 // { sessions, prescriptions, diagnostics }.
 // Rol van een vaste fiets- of loopinstantie in het weekplan. Nieuwe instanties
@@ -2128,7 +2204,6 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
                                      templatesById: state.templatesById || {}, nowMs });
   let existingStrengthInWindow = 0;
   let existingLegsInWindow = 0;
-  let existingRunMinutesInWindow = 0;
   let existingEnduranceTSSInWindow = 0; // fietsen + lopen delen dezelfde PMC-as
 
   for (const [date, sessOnDate] of Object.entries(existingSessions || {})) {
@@ -2140,7 +2215,6 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       if (inWindow(date) && isPlannedLegsSession(s, legHistory)) existingLegsInWindow++;
       if (modality === 'strength' && inWindow(date)) existingStrengthInWindow++;
       if (modality === 'running' && inWindow(date)) {
-        existingRunMinutesInWindow += s.duration || 0;
         existingEnduranceTSSInWindow += s.targetTSS || 0;
       }
       if (modality === 'cycling' && inWindow(date)) {
@@ -2354,18 +2428,26 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   // een vaste harde loop is die kwaliteitsloop al.
   const runHitWanted = epSport === 'running' && !mesocycle.is_deload && (ep.hit_types || []).find(t => RUN_HIT_TYPES.has(t));
   const runHitReplaced = !!(runHitWanted && fixedHardRuns.length);
-  const growthCap = state.lastWeekRunMinutes > 0 ? Math.floor(state.lastWeekRunMinutes * RUN_WEEK_GROWTH_CAP) : Infinity;
-  let runBudget = Math.max(0, Math.min(mesocycle.running_minutes_cap, growthCap) - existingRunMinutesInWindow);
+  const rp = state.runProfile || null;
+  // Al vaste lopen in deze week: nog open sessies, plus uitgevoerde waarvan de
+  // activiteit niet in het profiel zit. Gedane lopen telt het profiel zelf.
+  const plannedRuns = [];
+  let runQualityInWeek = false;
+  const doneRunDates = new Set(rp ? rp.done.map(r => r.date) : []);
+  for (const [date, list] of Object.entries(existingSessions || {})) {
+    if (!inWindow(date)) continue;
+    for (const s of list) {
+      if (sessionModality(s) !== 'running' || s.missed) continue;
+      if (s.runQuality || s.sessionType === 'strides') runQualityInWeek = true;
+      const done = s.matchedActivityId != null || s.unplanned || s.completionScore !== undefined;
+      if (done ? !doneRunDates.has(date) : date >= today) plannedRuns.push({ date, minutes: s.duration || 0 });
+    }
+  }
 
-  if (state.runAcwr && state.runAcwr.status === 'high') {
-    diagnostics.constraints.push({ kind: 'acwr_blocked', date: null, detail: `runAcwr=${state.runAcwr.acwr} > crit ${RUN_ACWR_BAND.crit}` });
-    runBudget = 0;
-  } else if (state.runAcwr && state.runAcwr.status === 'warn') {
-    // De 10%-cap (RUN_WEEK_GROWTH_CAP) dekt de groei al af; een tweede rem op
-    // dezelfde as zou dubbeltellen, dus warn blokkeert niet.
+  // canon:LOP-05: de ACWR geeft hooguit een melding en houdt geen loop tegen.
+  if (state.runAcwr && (state.runAcwr.status === 'high' || state.runAcwr.status === 'warn')) {
     diagnostics.constraints.push({ kind: 'acwr_warn', date: null, detail: `runAcwr=${state.runAcwr.acwr}` });
   }
-  diagnostics.budget.running = { budgetMinutes: runBudget };
 
   // C8b: loopopener vóór een A- of B-loopdoel, vóór de rest van het loopbudget.
   for (const d of openerDates.filter(x => openerSport(x) === 'running')) {
@@ -2379,13 +2461,13 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       ? buildRunSession(d, 'opener', RUN_TSS_SENTINEL, slot.minutes, state.thresholdPace) : null;
     if (!session) {
       diagnostics.constraints.push({ kind: 'opener_no_slot', date: d,
-        detail: slot ? (state.thresholdPace > 0 ? `Loopslot ${slot.minutes} min, opener vraagt ${OPENER_MIN_SLOT.running}` : 'geen drempeltempo') : 'geen loopslot' });
+        detail: slot ? `Loopslot ${slot.minutes} min, opener vraagt ${OPENER_MIN_SLOT.running}` : 'geen loopslot' });
       continue;
     }
     addSession(d, session, 'running');
     runMinutesBySlot.set(slot, session.duration);
     prescriptions.push(openerPrescription(d, session, 'running'));
-    runBudget = Math.max(0, runBudget - session.duration);
+    plannedRuns.push({ date: d, minutes: session.duration });
   }
 
   const runCandidatesRaw = windowSlots.filter(s =>
@@ -2421,145 +2503,144 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     runnableCandidates.push(cand);
   }
 
-  if (!(state.thresholdPace > 0)) {
-    diagnostics.constraints.push({ kind: 'no_threshold_pace', date: null, detail: 'Geen thresholdPace: geen loopsessies geplaatst' });
-  } else if (runBudget > 0 && runnableCandidates.length) {
-    // Verdeling: de langste kandidaat krijgt de lange duurloop, de rest
-    // krijgt easy runs.
-    const sortedCands = [...runnableCandidates].sort((a, b) =>
-      b.minutes - a.minutes || a.slot_date.localeCompare(b.slot_date));
+  const paceKnown = state.thresholdPace > 0;
+  const runSessions = mesocycle.running_sessions ?? Math.ceil((mesocycle.running_minutes_cap || 0) / RUNNING_SESSION_MIN);
+  if (!rp && runSessions > 0 && runnableCandidates.length) {
+    diagnostics.constraints.push({ kind: 'run_profile_missing', date: null, detail: 'geen loopprofiel: geen loopsessies geplaatst' });
+  } else if (rp && runSessions > 0) {
     // EP4: bij een loopdoel met vastgelegde lange-loopdag krijgt die dag de lange duurloop.
     const epRun = epSport === 'running' ? ep : null;
-    const anchored = epRun && longAnchor ? sortedCands.find(c => c.slot_date === longAnchor.date) : null;
-    // canon:PER-27: een vaste lange loop is de lange loop van de week; de
-    // planner zet de overige looptijd in duurlopen. canon:PER-30: niet in het
-    // herstelvenster na een doel.
-    const longPool = sortedCands.filter(c => !recoveryRunOnly(c.slot_date));
-    const longCand = fixedLongRun ? null : (anchored || longPool[0] || null);
-    const restCands = sortedCands.filter(c => c !== longCand).sort((a, b) => a.slot_date.localeCompare(b.slot_date));
-    const longRunDate = fixedLongRun ? fixedLongRun.date : longCand ? longCand.slot_date : null;
+    // Eén slot per dag: bij meerdere loopslots het langste.
+    const candByDate = new Map();
+    for (const c of runnableCandidates) if (!candByDate.has(c.slot_date) || c.minutes > candByDate.get(c.slot_date).minutes) candByDate.set(c.slot_date, c);
+    // canon:PER-30: geen lange of kwaliteitsloop in het herstelvenster na een doel.
+    const days = [...candByDate.values()].map(c => ({ date: c.slot_date, minutes: c.minutes, long: !recoveryRunOnly(c.slot_date) }));
 
-    let remaining = runBudget;
-    const placements = [];
-    let longDur = longCand ? Math.min(longCand.minutes, remaining) : 0;
-    if (longCand && epRun && epLong) {
-      // EP4: lengte uit het engine-aandeel van de loopminuten, binnen de
-      // eventrichtlijn; de 10%-grens t.o.v. de langste loop in 30 dagen
-      // bewaakt de spike-guard hieronder (RUN_SPIKE_BAND.small = 10%).
-      const target = longTargetFor(epLong, mesocycle);
-      longDur = Math.min(remaining, longSessionMinutes(runBudget * epLong.share_of_week, target, longCand.minutes));
-      // De spike-guard hieronder kort de lange loop in; doe dat hier al, zodat
-      // de vrijgekomen minuten naar de kwaliteits- en herstelloop gaan.
-      const probe = longDur > 0 ? buildRunSession(longCand.slot_date, 'endurance', RUN_TSS_SENTINEL, longDur, state.thresholdPace) : null;
-      if (probe) {
-        const spike = classifyRunSpike(plannedRunDistanceM(probe.blokken, state.thresholdPace), state.runBaseline);
-        if (spike.reliability !== 'insufficient' && spike.severity !== 'none') {
-          const speedZ1 = (1000 / state.thresholdPace) * RUN_ZONE_IF.Z1;
-          const speedZ2 = (1000 / state.thresholdPace) * RUN_ZONE_IF.Z2;
-          const capM = (1 + RUN_SPIKE_BAND.small) * state.runBaseline.longestM;
-          longDur = Math.min(longDur, Math.floor(10 + Math.max(0, capM - 10 * 60 * speedZ1) / (60 * speedZ2)));
-        }
-      }
-      if (target && longCand.minutes < target[0]) {
-        diagnostics.constraints.push({ kind: 'long_session_short', date: longCand.slot_date,
-          detail: `Langste loopslot ${longCand.minutes} min, richtlijn ${target[0]}-${target[1]} min` });
-      }
+    // canon:LOP-04: sprongregel op afstand, vertaald naar minuten van een
+    // duurloop (10 min Z1, dan Z2). Zonder tempo of afstanden rekent runPlan
+    // met de duur.
+    let maxRunMin = null;
+    const base = state.runBaseline;
+    if (paceKnown && base && classifyRunSpike(0, base).reliability === 'ok') {
+      const perMin = z => (60000 / state.thresholdPace) * RUN_ZONE_IF[z];
+      const capM = (1 + RUN_SPIKE_BAND.small) * base.longestM;
+      maxRunMin = Math.floor(capM <= 10 * perMin('Z1') ? capM / perMin('Z1') : 10 + (capM - 10 * perMin('Z1')) / perMin('Z2'));
     }
-    if (longDur > 0) { placements.push({ cand: longCand, sessionType: 'endurance', duration: longDur, isLong: true }); remaining -= longDur; }
-    // EP4: één kwaliteitsloop, minstens 2 dagen van de lange loop.
-    const runHit = runHitReplaced ? null : runHitWanted;
-    let qualityCand = null;
-    if (runHit) {
-      qualityCand = restCands.find(c => !recoveryRunOnly(c.slot_date)
-        && (longRunDate == null || Math.abs(daysBetween(c.slot_date, longRunDate)) >= RUN_QUALITY_LONG_GAP_DAYS)
-        && !fixedHardRides.some(r => Math.abs(daysBetween(r.date, c.slot_date)) < hitGapDays)) || null;
-      if (!qualityCand) diagnostics.constraints.push({ kind: 'run_quality_no_slot', date: null, detail: `Geen loopslot voor ${runHit} op ${RUN_QUALITY_LONG_GAP_DAYS}+ dagen van de lange loop` });
-    }
-    for (const cand of restCands) {
-      if (remaining <= 0) break;
-      const dur = Math.min(cand.minutes, remaining);
-      const isQuality = cand === qualityCand;
-      if (dur > 0) { placements.push({ cand, sessionType: isQuality ? runHit : 'recovery', duration: dur, isLong: false, isQuality }); remaining -= dur; }
-    }
+    const longTarget = epRun && epLong ? longTargetFor(epLong, mesocycle) : null;
+    const inTaper = mesocycle.phase === 'taper' || mesocycle.phase === 'race_week';
+    const week = { running_sessions: runSessions, running_minutes_cap: mesocycle.running_minutes_cap,
+                   running_volume_factor: runVolumeFactor(mesocycle), is_deload: !!mesocycle.is_deload, loading: !inTaper };
+    const opts = {
+      planned: plannedRuns, hasLong: !!fixedLongRun, longDate: fixedLongRun ? fixedLongRun.date : epRun && longAnchor ? longAnchor.date : null,
+      // EP4: lengte uit het engine-aandeel van de loopminuten, binnen de eventrichtlijn.
+      longWant: epRun && epLong ? (budget, slotMin) => longSessionMinutes(budget * epLong.share_of_week, longTarget, slotMin) : null,
+      maxRunMin, hit: paceKnown && runHitWanted ? runHitWanted : null, hasQuality: runHitReplaced || runQualityInWeek,
+      // canon:LOP-09: minstens 2 dagen van de lange loop.
+      qualityDay: (date, longDate) => (longDate == null || Math.abs(daysBetween(date, longDate)) >= RUN_QUALITY_LONG_GAP_DAYS)
+        && !fixedHardRides.some(r => Math.abs(daysBetween(r.date, date)) < hitGapDays),
+    };
+    let runPlan = planRunWeek(rp, week, days, opts);
 
     // WB4: format uit de loopbibliotheek. Lopen heeft geen dag-TSS maar een
     // minutenbudget; de doel-TSS voor de TSS+10%-regel is wat het slot onder de
     // switch opleverde, zodat een vast format de loopbelasting niet opdrijft.
     const runZones = runPaceZones(state.thresholdPace);
+    let progression = state.progression || null;
     const pickRun = (date, sType, dur) => {
       const lighter = date === today && state.lighterToday ? state.lighterToday : null;
-      const pick = selectWorkout('loop', sType, {
+      return { lighter, ...selectWorkout('loop', sType, {
         phase: mesocycle.phase, profile: epRun ? epRun.key : 'geen', level: mesocycle.level,
         maxZone: RUN_ZONES_MAX, maxDur: dur, zones: runZones,
         targetTSS: calcRunSessionTSS(buildRunSessionBlocks(sType, RUN_TSS_SENTINEL, dur, runZones)),
-        progression: state.progression || null, lighter: !!lighter,
-      });
-      if (!pick.workout) diagnostics.constraints.push({ kind: 'library_no_fit', date, detail: `loop ${sType}: ${pick.reason}` });
-      else if (lighter) diagnostics.constraints.push({ kind: 'lighter_format', date, detail: `loop ${sType}: ${lighter.reden}` });
-      return pick;
+        progression, lighter: !!lighter,
+      }) };
     };
-    for (const p of placements) {
-      let duration = p.duration;
-      let pick = pickRun(p.cand.slot_date, p.sessionType, duration);
-      let session = buildRunSession(p.cand.slot_date, p.sessionType, RUN_TSS_SENTINEL, duration, state.thresholdPace, pick.workout, pick.workout ? pick.doelniveau : null);
-      if (!session) continue;
+    // canon:LOP-17: een zwaarder format en meer minuten niet in dezelfde week.
+    // Om de beurt: na een week met een zwaarder format groeien de minuten en
+    // blijft het niveau staan, anders blijven de minuten gelijk.
+    const hardRun = runPlan.runs.find(r => r.kind === 'quality');
+    if (hardRun && runPlan.growing && rp.quality.last > 0) {
+      const { workout } = pickRun(hardRun.date, runHitWanted, hardRun.minutes);
+      if (workout && workout.niveau > rp.quality.last) {
+        if (rp.quality.raised) {
+          const key = progressionKey('loop', workout.energiesysteem);
+          progression = { ...progression, [key]: { ...((progression || {})[key] || {}), niveau: rp.quality.last } };
+        } else runPlan = planRunWeek(rp, week, days, { ...opts, hold: true });
+      }
+    }
+    diagnostics.budget.running = { budgetMinutes: runPlan.budget, mode: runPlan.mode, referenceMinutes: rp.referenceMinutes };
+    for (const { kind, date = null, ...extra } of runPlan.notes) {
+      diagnostics.constraints.push({ kind, date, ...extra, ...(kind === 'run_quality_no_slot'
+        ? { detail: `Geen loopslot voor ${runHitWanted} op ${RUN_QUALITY_LONG_GAP_DAYS}+ dagen van de lange loop` } : {}) });
+    }
+    if (runPlan.runs.length && rp.injury) diagnostics.constraints.push({ kind: 'run_injury', date: null });
+    if (runPlan.runs.length && !paceKnown && runPlan.mode === 'loper') {
+      diagnostics.constraints.push({ kind: 'no_threshold_pace', date: null, detail: 'Geen drempeltempo: lopen op gevoel' });
+    }
+    // canon:LOP-14: advies, nooit een blokkade.
+    const loopdagen = new Set([...runPlan.runs, ...plannedRuns, ...rp.done].map(r => r.date)).size;
+    const langDoel = !!epRun && epRun.key !== 'run_short';
+    if (mesocycle.dominant_modality === 'running' && !inTaper && loopdagen > 0 && loopdagen < (langDoel ? RUN_DAYS_ADVISED : 2)) {
+      diagnostics.constraints.push({ kind: 'run_days_advice', date: null, dagen: loopdagen, langDoel });
+    }
 
-      if (p.isLong) {
-        // Spike-guard op de lange duurloop, en alleen daar.
-        const distanceM = plannedRunDistanceM(session.blokken, state.thresholdPace);
-        const spike = classifyRunSpike(distanceM, state.runBaseline);
-        if (spike.reliability === 'insufficient') {
-          diagnostics.constraints.push({ kind: 'spike_baseline_insufficient', date: p.cand.slot_date, detail: 'onvoldoende loophistorie voor spike-cap' });
-        } else if (spike.severity !== 'none') {
-          const speedZ1 = (1000 / state.thresholdPace) * RUN_ZONE_IF.Z1;
-          const speedZ2 = (1000 / state.thresholdPace) * RUN_ZONE_IF.Z2;
-          const capM = (1 + RUN_SPIKE_BAND.small) * state.runBaseline.longestM;
-          const warmupDist = 10 * 60 * speedZ1;
-          const workDurTarget = Math.max(0, capM - warmupDist) / (60 * speedZ2);
-          duration = Math.floor(10 + workDurTarget);
-          diagnostics.constraints.push({ kind: 'run_spike_capped', date: p.cand.slot_date, detail: `severity=${spike.severity}` });
-          pick = duration < 20 ? pick : pickRun(p.cand.slot_date, p.sessionType, duration);
-          session = duration < 20 ? null : buildRunSession(p.cand.slot_date, p.sessionType, RUN_TSS_SENTINEL, duration, state.thresholdPace, pick.workout, pick.workout ? pick.doelniveau : null);
-          if (!session) {
-            diagnostics.constraints.push({ kind: 'run_spike_dropped', date: p.cand.slot_date, detail: 'sessie geschrapt: ingekorte duur < 20min' });
+    const RUN_KIND_LABEL = { long: 'lange duurloop', easy: 'herstelloop', strides: 'rustige loop met versnellingen' };
+    for (const r of runPlan.runs) {
+      const cand = candByDate.get(r.date);
+      let kind = r.kind, session, runNote = '';
+      if (kind === 'runwalk') session = buildRunWalkSession(r.date, runPlan.stap);
+      else if (kind === 'strides') session = buildStridesSession(r.date, r.minutes);
+      else {
+        const build = sType => {
+          const pick = pickRun(r.date, sType, r.minutes);
+          const built = buildRunSession(r.date, sType, RUN_TSS_SENTINEL, r.minutes, state.thresholdPace, pick.workout, pick.workout ? pick.doelniveau : null);
+          const past = built && built.duration <= r.minutes;
+          if (!pick.workout && !(past && r.minutes < RUN_LIBRARY_MIN)) diagnostics.constraints.push({ kind: 'library_no_fit', date: r.date, detail: `loop ${sType}: ${pick.reason}` });
+          else if (pick.lighter) diagnostics.constraints.push({ kind: 'lighter_format', date: r.date, detail: `loop ${sType}: ${pick.lighter.reden}` });
+          return { pick, built: past ? built : null };
+        };
+        const easyType = k => (k === 'long' && r.minutes >= RUN_LIBRARY_MIN ? 'endurance' : 'recovery');
+        let res = build(kind === 'quality' ? runHitWanted : easyType(kind));
+        // Past het harde format niet in de toegestane minuten: rustig lopen.
+        if (!res.built && kind === 'quality') { kind = 'easy'; res = build('recovery'); }
+        session = res.built;
+        if (!session) continue;
+        if (kind === 'quality') {
+          session.runQuality = true;
+          // Vrijgekomen minuten van een kwaliteitsformat als Z2 (niet bij een
+          // lichter format vandaag: dat is juist bedoeld om minder te doen).
+          const freed = r.minutes - session.duration;
+          if (res.pick.workout && !res.pick.lighter && addRunZ2Tail(session, freed, state.thresholdPace)) {
+            runNote = `, ${freed} min Z2 aansluitend`;
+            diagnostics.constraints.push({ kind: 'run_z2_tail', date: r.date, detail: `${freed} min Z2 aansluitend` });
           }
+          if (epWork && epWork.hill_work && applyHillWork(session)) runNote += ', bergop';
         }
-      }
-
-      let runNote = '';
-      // Vrijgekomen minuten van een kwaliteitsformat als Z2 (niet bij een
-      // lichter format vandaag: dat is juist bedoeld om minder te doen).
-      const lighterHere = p.cand.slot_date === today && state.lighterToday;
-      const freed = session ? duration - session.duration : 0;
-      if (session && p.isQuality && pick.workout && !lighterHere && addRunZ2Tail(session, freed, state.thresholdPace)) {
-        runNote = `, ${freed} min Z2 aansluitend`;
-        diagnostics.constraints.push({ kind: 'run_z2_tail', date: p.cand.slot_date, detail: `${freed} min Z2 aansluitend` });
-      }
-      if (session && epWork && epRun) {
-        if (p.isQuality && epWork.hill_work && applyHillWork(session)) runNote += ', bergop';
-        if (p.isLong && epWork.downhill_min) {
+        if (kind === 'long' && epWork && epRun && epWork.downhill_min) {
           if (applyDownhill(session, epWork.downhill_min)) runNote = `, ${epWork.downhill_min} min bergaf`;
-          else diagnostics.constraints.push({ kind: 'downhill_no_room', date: p.cand.slot_date,
-            detail: `Lange loop te kort voor ${epWork.downhill_min} min bergaf` });
+          else diagnostics.constraints.push({ kind: 'downhill_no_room', date: r.date, detail: `Lange loop te kort voor ${epWork.downhill_min} min bergaf` });
+        }
+        if (kind === 'long' && longTarget && r.minutes < longTarget[0] && cand.minutes < longTarget[0]) {
+          diagnostics.constraints.push({ kind: 'long_session_short', date: r.date, detail: `Langste loopslot ${cand.minutes} min, richtlijn ${longTarget[0]}-${longTarget[1]} min` });
         }
       }
 
-      if (session) {
-        addSession(p.cand.slot_date, session, 'running');
-        runMinutesBySlot.set(p.cand, session.duration);
-        prescriptions.push({
-          prescribed_date: p.cand.slot_date,
-          session_type: p.sessionType,
-          target_duration_min: session.duration,
-          target_tss: session.targetTSS,
-          target_if: session.duration > 0 ? +Math.sqrt(session.targetTSS / (session.duration / 60 * 100)).toFixed(3) : 0,
-          blocks: session.blokken,
-          mesocycle: { phase: mesocycle.phase, mesocycleWeek: mesocycle.week_index, isRecoveryWeek: mesocycle.is_deload, weeksToEvent: mesocycle.weeks_to_event ?? null },
-          distribution_model: mesocycle.distribution_model,
-          rationale: (p.isLong ? 'lange duurloop' : p.isQuality ? `${RUN_HIT_LABEL[p.sessionType]} — ${mesocycle.phase}` : 'herstelloop') + runNote,
-          modality: 'running',
-        });
-      }
+      const label = kind === 'quality' ? `${RUN_HIT_LABEL[runHitWanted]} — ${mesocycle.phase}`
+        : kind === 'runwalk' ? `beginnersschema stap ${runPlan.stap} van ${RUN_WALK_PROGRAM.length}` : RUN_KIND_LABEL[kind];
+      addSession(r.date, session, 'running');
+      runMinutesBySlot.set(cand, session.duration);
+      prescriptions.push({
+        prescribed_date: r.date,
+        session_type: session.sessionType,
+        target_duration_min: session.duration,
+        target_tss: session.targetTSS,
+        target_if: session.duration > 0 ? +Math.sqrt(session.targetTSS / (session.duration / 60 * 100)).toFixed(3) : 0,
+        blocks: session.blokken,
+        mesocycle: { phase: mesocycle.phase, mesocycleWeek: mesocycle.week_index, isRecoveryWeek: mesocycle.is_deload, weeksToEvent: mesocycle.weeks_to_event ?? null },
+        distribution_model: mesocycle.distribution_model,
+        rationale: label + runNote,
+        modality: 'running',
+      });
     }
   }
 
@@ -3256,7 +3337,7 @@ module.exports = {
   DIST_BASE, ZONE_IF, GOAL_PROFILES,
   dateToUTCms, daysBetweenUTC, getMondayOf, computePlanWindow,
   goalsToGoalSet, resolveGoalPriority, buildMacrocycle, goalModalityOf, EVENT_DAY_TSS_RESERVE,
-  buildRunSession, runPaceZones, runBlockTSS, buildRunSessionBlocks,
+  buildRunSession, buildRunWalkSession, buildStridesSession, runVolumeFactor, runPaceZones, runBlockTSS, buildRunSessionBlocks,
   buildSessionBlocks, buildBlocksFromWorkout, buildRunBlocksFromWorkout, selectWorkout, workoutMinDuration,
   WORKOUT_ENVIRONMENTS, workoutEnvironmentApplies, environmentFor, rebuildForEnvironment,
   scoreWorkoutExecution, computeProgressionLevels, progressionEntry, mergeProgressionLog, START_WORKOUT_LEVEL,

@@ -5,7 +5,7 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { runRulesReady, autoPlanTarget, weekToAutoPlan, createAutoPlan } = require('../autoPlan');
 const { solveWeek } = require('../planner');
-const { POPULATION_PRIORS } = require('../engine');
+const { POPULATION_PRIORS, computeRunProfile } = require('../engine');
 
 const MA = '2026-07-13', VOLGENDE = '2026-07-20';
 const ZO_AVOND = Date.parse('2026-07-19T17:05:00Z'), ZO_OCHTEND = Date.parse('2026-07-19T08:00:00Z');
@@ -65,13 +65,13 @@ test('het slot volgt het canonregister', () => {
 });
 
 // Verdwijnt engine_volgt uit alle LOP-regels, dan moet solveWeek een beginner
-// zonder loophistorie ook echt begrenzen. Nu vult hij alle tijdvakken.
+// zonder loophistorie ook echt begrenzen (canon:LOP-11, canon:LOP-12).
 test('de loopregels zijn pas klaar als een beginner geen volle week met intervallen krijgt', () => {
   const slots = ['2026-07-20', '2026-07-22', '2026-07-25'].map(slot_date => ({ slot_date, minutes: 60, modalities: ['running'], time_of_day: null }));
   const meso = { week_start: VOLGENDE, phase: 'build', week_index: 1, is_deload: false, endurance_tss_target: 150, running_minutes_cap: 180,
     strength_sessions: 0, dominant_modality: 'running', dominant_type: 'event', distribution_model: 'pyramidal', level: 'novice', discipline: 'running',
     event_profile: { key: 'threshold_steady', sport: 'running', hit_types: ['threshold'], long_session: { share_of_week: 0.4 } } };
-  const { prescriptions } = solveWeek(meso, slots, { thresholdPace: 330, runBaseline: { longestM: 0, runCount: 0 }, runAcwr: { status: 'insufficient' }, lastWeekRunMinutes: 0,
+  const { prescriptions } = solveWeek(meso, slots, { thresholdPace: 330, runBaseline: { longestM: 0, runCount: 0 }, runAcwr: { status: 'insufficient' }, runProfile: computeRunProfile([], {}, {}, VOLGENDE, '2026-07-19'),
     hevyWorkouts: [], templatesById: {} }, {}, { ...POPULATION_PRIORS }, MAANDAG);
   const minuten = prescriptions.reduce((t, p) => t + p.target_duration_min, 0);
   const begrensd = !prescriptions.some(p => p.session_type === 'threshold') && minuten < 180 * 0.8;

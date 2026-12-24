@@ -247,7 +247,7 @@ describe('WB2: selectWorkout kiest het format', () => {
     const meso = mesoRow({ dominant_type: 'event', dominant_modality: 'cycling', strength_sessions: 0, running_minutes_cap: 0,
       endurance_tss_target: 700, event_profile: ep, level: 'intermediate' });
     const slots = ['2026-07-14', '2026-07-16', '2026-07-18', '2026-07-19'].map(date => slot({ date, minutes: 90 }));
-    const res = solveWeek(meso, slots, { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0 },
+    const res = solveWeek(meso, slots, { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null },
       [], planParams(), Date.UTC(2026, 6, 13));
     const bikes = Object.values(res.sessions).flat().filter(s => s.type === 'cycling');
     const t3015 = bikes.find(s => s.sessionType === 'vo2max_30_15');

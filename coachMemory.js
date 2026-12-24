@@ -293,6 +293,7 @@ const SESSION_TYPES = {
   'running:recovery': 'Herstelloop', 'running:endurance': 'Duurloop', 'running:tempo': 'Tempoloop',
   'running:tempo_blocks': 'Tempoblokken (loop)', 'running:threshold': 'Drempelloop', 'running:critical_speed': 'Critical speed',
   'running:race_sim': 'Racesimulatie (loop)', 'running:vo2max': 'VO2max-intervallen (loop)', 'running:repetition': 'Herhalingen',
+  'running:run_walk': 'Lopen en wandelen', 'running:strides': 'Rustige loop met versnellingen',
   'strength:push': 'Kracht push', 'strength:pull': 'Kracht pull', 'strength:legs': 'Kracht benen', 'strength:full': 'Kracht full body',
 };
 

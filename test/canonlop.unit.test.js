@@ -1,7 +1,8 @@
 'use strict';
 // Domein LOP van het regelregister (docs/canon/regels/LOP.json). Regels die de
-// code al uitvoert worden tegen engine en planner getoetst; regels met
-// engine_volgt alleen op onderlinge samenhang, tot CAN09a ze in de planner zet.
+// code uitvoert worden tegen engine en planner getoetst (onderaan de hele
+// loopweek uit runPlan.js en solveWeek); een regel met engine_volgt zou alleen
+// op onderlinge samenhang getoetst worden.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,6 +10,7 @@ const path = require('node:path');
 const CANON = require('../canonConstants.generated');
 const engine = require('../engine');
 const planner = require('../planner');
+const { slot, mesoRow, planParams, makeRun, runHistory, runProfile } = require('./helpers');
 
 const R = CANON.CANON_REGELS;
 const par = (id, naam) => R[id].parameters[naam].waarde;
@@ -149,4 +151,228 @@ test('LOP: regels die de code nog niet volgt wijzen naar een bestaand PROGRESS-i
   for (const [id, r] of Object.entries(R)) {
     if (r.engine_volgt) assert.match(progress, new RegExp(`^- \\[[ ~!]\\] ${r.engine_volgt} `, 'm'), `${id}: ${r.engine_volgt} staat niet open in PROGRESS.md`);
   }
+});
+
+// ── De loopweek die de planner maakt (CAN09a) ────────────────────────────────
+const MA = '2026-07-13';
+const dag = n => new Date(Date.parse(MA + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const NOW = Date.parse(MA + 'T00:00:00Z');
+const profiel = (minuten, o) => runProfile(MA, minuten, o);
+// dagen: [[offset, minuten]]
+const week = (runProfiel, dagen, { sessies = dagen.length, meso = {}, state = {}, bestaand = {} } = {}) => {
+  const r = planner.solveWeek(
+    mesoRow({ strength_sessions: 0, dominant_modality: 'running', dominant_type: 'base', running_sessions: sessies, running_minutes_cap: sessies * 45, endurance_tss_target: 300, ...meso }),
+    dagen.map(([d, minutes]) => slot({ date: dag(d), modalities: ['running'], minutes, hour: '08:00' })),
+    { ftp: null, thresholdPace: 300, runBaseline: null, runAcwr: null, runProfile: runProfiel, ...state }, bestaand, planParams(), NOW);
+  const lopen = r.prescriptions.filter(p => p.modality === 'running').sort((a, b) => a.prescribed_date.localeCompare(b.prescribed_date));
+  return { r, lopen, min: lopen.map(p => p.target_duration_min), types: lopen.map(p => p.session_type), kinds: r.diagnostics.constraints.map(c => c.kind) };
+};
+const som = l => l.reduce((t, x) => t + x, 0);
+const DRIE = [[0, 90], [2, 90], [5, 90]];
+const doel = { preset: '10k', duration_min: 48 };
+const metDoel = (fase = 'peak') => ({ phase: fase, dominant_type: 'event',
+  event_profile: engine.eventProfileForWeek(engine.deriveEventProfile({ sport: 'running', ...doel }), fase, false, 'moderate') });
+
+test('LOP-02 en LOP-03: 10% boven de beste van vier weken, herstelweek lager en geen nieuw startpunt', () => {
+  const gewoon = week(profiel([45, 30, 30]), DRIE, { meso: { running_minutes_cap: 300 } });
+  assert.ok(som(gewoon.min) <= 115 && som(gewoon.min) > 105, String(gewoon.min));
+  const herstel = week(profiel([45, 30, 30]), DRIE, { meso: { is_deload: true } });
+  assert.equal(som(herstel.min), Math.round(105 * CANON.RECOVERY_LOAD_FACTOR));
+  // De week na een herstelweek van 63 min rekent nog met 105.
+  const acts = runHistory(MA, [45, 30, 30]).map(a => a.start_date >= dag(-7) ? { ...a, moving_time: a.moving_time * 0.6 } : a);
+  const p = engine.computeRunProfile(acts, {}, {}, MA, MA);
+  assert.equal(p.referenceMinutes, 105);
+});
+
+test('LOP-04: de lange loop is de langste van de week en springt nooit meer dan 10%', () => {
+  for (const hist of [[45], [40, 20], [60, 30, 30], [90, 45, 45, 35]]) {
+    const w = week(profiel(hist), [[0, 120], [2, 120], [4, 120], [6, 120]], { sessies: hist.length, meso: { running_minutes_cap: 400 } });
+    assert.ok(Math.max(...w.min) <= Math.floor(hist[0] * 1.1), `${hist}: ${w.min}`);
+    const lang = w.lopen.find(l => l.rationale.startsWith('lange duurloop'));
+    if (lang) assert.equal(lang.target_duration_min, Math.max(...w.min), `${hist}: ${w.min}`);
+  }
+});
+
+test('LOP-05: een hoge ACWR verandert niets aan de lopen', () => {
+  const p = profiel([45, 30, 30]);
+  const hoog = week(p, DRIE, { state: { runAcwr: { status: 'high', acwr: 1.8 } } });
+  assert.deepEqual(hoog.min, week(p, DRIE).min);
+  assert.ok(hoog.kinds.includes('acwr_warn'));
+});
+
+test('LOP-07: zonder drempeltempo alleen rustig op gevoel, zonder tempodoel', () => {
+  const { r, lopen } = week(profiel([60, 45, 45]), DRIE, { meso: metDoel(), state: { thresholdPace: null } });
+  assert.equal(lopen.length, 3);
+  for (const s of Object.values(r.sessions).flat()) {
+    assert.ok(['recovery', 'endurance'].includes(s.sessionType));
+    for (const b of s.blokken) assert.ok(b.opGevoel && b.paceMinSec === undefined && b.paceMaxSec === undefined);
+  }
+  assert.equal(planner.buildRunSession(MA, 'threshold', 9999, 60, null), null);
+});
+
+test('LOP-08: drempeltempo uit een wedstrijd, met de grenzen op afstand en ouderdom', () => {
+  const t = (distanceKm, timeSec, date = null) => engine.thresholdPaceFromRace({ distanceKm, timeSec, date }, MA).value;
+  assert.equal(t(5, 1500), 318);
+  assert.equal(t(3, 800), null);
+  assert.equal(t(42.2, 12600), null);
+  assert.equal(t(10, 3000, dag(-84)), t(10, 3000));
+  assert.equal(t(10, 3000, dag(-85)), null);
+  const race = { ...makeRun({ date: dag(-10), durationSec: 1500, distanceM: 5000 }), id: 1, workout_type: 1 };
+  const sug = engine.suggestThresholds([race], {}, NOW).thresholdPace;
+  assert.deepEqual([sug.value, sug.basis], [318, 'race']);
+  assert.equal(engine.suggestThresholds([{ ...race, workout_type: 0 }], {}, NOW).thresholdPace, null);
+});
+
+test('LOP-09: één kwaliteitsloop, minstens twee dagen van de lange loop', () => {
+  const { lopen } = week(profiel([75, 45, 45, 45]), [[0, 60], [2, 60], [4, 60], [6, 120]], { meso: { ...metDoel(), running_minutes_cap: 300 } });
+  const hard = lopen.filter(l => l.session_type === 'critical_speed'), lang = lopen.find(l => l.rationale.startsWith('lange duurloop'));
+  assert.equal(hard.length, 1);
+  assert.ok(Math.abs(Date.parse(hard[0].prescribed_date) - Date.parse(lang.prescribed_date)) >= 2 * 864e5);
+});
+
+test('LOP-11: onder de 10 km in een jaar beginner, ook met veel tijd; daarboven niet', () => {
+  assert.equal(engine.computeRunProfile([], {}, {}, MA, MA).mode, 'beginner');
+  const run = km => makeRun({ date: dag(-100), durationSec: km * 360, distanceM: km * 1000 });
+  assert.equal(engine.computeRunProfile([run(9)], {}, {}, MA, MA).mode, 'beginner');
+  assert.equal(engine.computeRunProfile([run(11)], {}, {}, MA, MA).mode, 'herstart');
+  assert.equal(profiel([45], { weeks: 4 }).mode, 'loper');
+  // Eigen opgave als Strava leeg is.
+  const zelf = v => engine.computeRunProfile([], {}, { runStart: { date: MA, ...v } }, MA, MA);
+  assert.equal(zelf({ runsPerWeek: 0 }).mode, 'beginner');
+  assert.equal(zelf({ runsPerWeek: 0, ranLastYear: true }).mode, 'herstart');
+  const loper = zelf({ runsPerWeek: 3, minutesPerRun: 60 });
+  assert.deepEqual([loper.mode, loper.referenceMinutes, loper.referenceDays], ['loper', 180, 3]);
+  // Donderdag opgegeven, volgende week plannen: de week van de opgave is geen gat.
+  const later = engine.computeRunProfile([], {}, { runStart: { date: dag(-4), runsPerWeek: 3, minutesPerRun: 60 } }, MA, dag(-4));
+  assert.deepEqual([later.weeks[0].days, engine.runQualityReady(later)], [3, true]);
+  assert.equal(engine.parseRunStart({ date: MA, runsPerWeek: 2 }), null, 'keer per week zonder minuten');
+});
+
+test('LOP-12: schema met rustdagen, en pas door na twee afgeronde trainingen', () => {
+  const p = engine.computeRunProfile([], {}, {}, MA, MA);
+  const { r, lopen, types } = week(p, [0, 1, 2, 3, 4, 5, 6].map(d => [d, 60]), { sessies: 4, state: { thresholdPace: null } });
+  assert.deepEqual(types, ['run_walk', 'run_walk', 'run_walk']);
+  assert.deepEqual(lopen.map(l => l.prescribed_date), [dag(0), dag(2), dag(4)]);
+  const s = Object.values(r.sessions).flat()[0];
+  assert.deepEqual(s.runWalk, { stap: 1, loopMin: 8, wandelen: true });
+  assert.equal(s.duration, Math.ceil(5 + 8 * 1 + 7 * 1.5 + 5));
+  assert.ok(s.blokken[0].wandelen && s.blokken.at(-1).wandelen);
+
+  // Voortgang: 2 van de 3 afgerond = volgende stap, 1 = herhalen.
+  const stapNa = af => {
+    const plan = {}, acts = [];
+    [0, 2, 4].forEach((d, i) => {
+      const done = i < af;
+      plan[dag(d)] = [{ ...planner.buildRunWalkSession(dag(d), 3), ...(done ? { matchedActivityId: d + 1, actualDuration: 27, completionScore: 90 } : { missed: true }) }];
+      if (done) acts.push({ ...makeRun({ date: dag(d), durationSec: 27 * 60, distanceM: 2500 }), id: d + 1 });
+    });
+    return engine.computeRunProfile(acts, plan, {}, dag(7), dag(7)).stap;
+  };
+  assert.deepEqual([1, 2, 3].map(stapNa), [3, 4, 4]);
+});
+
+test('LOP-12: is geen tijdvak lang genoeg, dan een melding en geen ingekorte training', () => {
+  const { lopen, kinds } = week(engine.computeRunProfile([], {}, {}, MA, MA), [[0, 25], [2, 25]]);
+  assert.equal(lopen.length, 0);
+  assert.ok(kinds.includes('run_walk_no_slot'));
+});
+
+test('LOP-13: geen wandeltraining in een week met een loop van 20 minuten aaneen; een loper wandelt nooit', () => {
+  const p = engine.computeRunProfile([], {}, {}, MA, MA);
+  const vast = { [dag(6)]: [{ type: 'running', source: 'fixed', duration: 30, targetTSS: 25, blokken: [], title: 'Vaste loop' }] };
+  const w = week(p, DRIE, { sessies: 3, bestaand: vast });
+  assert.equal(w.lopen.length, 0);
+  assert.ok(w.kinds.includes('run_walk_skipped'));
+  for (const hist of [[20], [45, 30], [60, 60, 60, 60]]) {
+    const { r } = week(profiel(hist), DRIE);
+    assert.ok(Object.values(r.sessions).flat().every(s => !s.runWalk && s.blokken.every(b => !b.wandelen)));
+  }
+});
+
+test('LOP-14: één loop per week mag en geeft alleen een advies', () => {
+  const w = week(profiel([45]), [[2, 60]]);
+  assert.equal(w.lopen.length, 1);
+  assert.ok(w.kinds.includes('run_days_advice'));
+  assert.ok(!week(profiel([45]), [[2, 60]], { meso: { dominant_modality: 'cycling' } }).kinds.includes('run_days_advice'));
+});
+
+test('LOP-15: van 1 keer 20 minuten naar drie dagen is 20 + 10 + 10; boven 60 minuten één dag per keer', () => {
+  const w = week(profiel([20]), DRIE);
+  assert.deepEqual([...w.min].sort((a, b) => b - a), [20, 10, 10]);
+  assert.ok(w.kinds.includes('run_extra_day'));
+  const veel = week(profiel([45, 45]), [[0, 90], [2, 90], [4, 90], [6, 90]], { meso: { running_minutes_cap: 300 } });
+  assert.equal(veel.lopen.length, 3);
+  // Ook bij een loopdoel blijft de bestaande loop 20 minuten.
+  assert.equal(Math.max(...week(profiel([20]), DRIE, { meso: metDoel('build') }).min), 20);
+  // De week erna blijft het totaal staan.
+  const acts = [...runHistory(MA, [45, 45]), makeRun({ date: dag(-4), durationSec: 23 * 60, distanceM: 4000 })];
+  const na = week(engine.computeRunProfile(acts, {}, {}, MA, MA), [[0, 90], [2, 90], [4, 90], [6, 90]], { meso: { running_minutes_cap: 300 } });
+  assert.deepEqual([na.lopen.length, som(na.min)], [3, 113]);
+});
+
+test('LOP-16: na 30 dagen halve duur, hoogstens 30 minuten, twee weken gelijk en daarna gewoon', () => {
+  const lopenTot = (min, dagen) => runHistory(dag(-dagen), min, 4);
+  const p = engine.computeRunProfile(lopenTot([45, 45, 45], 28), {}, {}, MA, MA);
+  assert.equal(p.mode, 'herstart');
+  const w = week(p, DRIE, { meso: metDoel() });
+  assert.deepEqual(w.min, [23, 23, 23]);
+  assert.ok(w.types.every(t => t === 'recovery'));
+  assert.ok(week(engine.computeRunProfile(lopenTot([90, 90], 28), {}, {}, MA, MA), DRIE).min.every(m => m <= 30));
+  assert.equal(engine.computeRunProfile(lopenTot([45], 21), {}, {}, MA, MA).mode, 'loper', 'pauze van 22 dagen');
+  const terug = n => engine.computeRunProfile([...lopenTot([45, 45, 45], 30 + 7 * n),
+    ...Array.from({ length: n }, (_, i) => makeRun({ date: dag(-7 * (i + 1)), durationSec: 23 * 60, distanceM: 4000 }))], {}, {}, MA, MA).mode;
+  assert.deepEqual([1, 2].map(terug), ['herstart', 'loper']);
+});
+
+test('LOP-17: nieuwe intensiteit houdt de loopminuten gelijk', () => {
+  const p = profiel([60, 45, 45]);
+  const met = week(p, DRIE, { meso: { ...metDoel(), running_minutes_cap: 300 } });
+  assert.ok(met.types.includes('critical_speed'));
+  assert.ok(som(met.min) <= 150, String(met.min));
+  assert.ok(som(week(p, DRIE, { meso: { running_minutes_cap: 300 } }).min) > 150);
+});
+
+test('LOP-18: eerste versnellingen na vier loopweken en op minstens twee loopdagen', () => {
+  const dagen = [[0, 60], [3, 60]];
+  const heeft = (p, d = dagen) => week(p, d).types.includes('strides');
+  assert.equal(heeft(profiel([30, 30], { weeks: 4 })), true);
+  assert.equal(heeft(profiel([30, 30], { weeks: 3 })), false);
+  assert.equal(heeft(profiel([45]), [[0, 60]]), false);
+  for (const [min, aantal, werk] of [[25, 4, 0.5], [30, 6, 1]]) {
+    const s = planner.buildStridesSession(MA, min), b = s.blokken.find(x => x.herhalingen);
+    assert.deepEqual([s.duration, b.herhalingen, b.duration, b.herstelBlok.duration], [min, aantal, werk, 1]);
+    assert.ok(s.blokken.every(x => x.opGevoel && x.paceMinSec === undefined));
+  }
+});
+
+test('LOP-19: tempowerk pas bij drie lopen en 90 minuten per week, dan ook in week 1', () => {
+  const hard = p => week(p, DRIE, { meso: { ...metDoel(), running_minutes_cap: 300 } });
+  assert.ok(hard(profiel([60, 45, 45], { weeks: 4 })).types.includes('critical_speed'));
+  for (const hist of [[60, 60], [25, 25, 25]]) {
+    const w = hard(profiel(hist));
+    assert.ok(!w.types.includes('critical_speed'), String(hist));
+    assert.ok(w.kinds.includes('run_quality_not_ready'), String(hist));
+  }
+});
+
+test('LOP-20: weken tot het doel uit het profiel, en een melding bij een krappe datum', () => {
+  const begin = engine.computeRunProfile([], {}, {}, MA, MA);
+  assert.equal(engine.weeksToRunGoal('5k', begin), 15);
+  assert.equal(engine.weeksToRunGoal('10k', begin), 22);
+  assert.equal(engine.weeksToRunGoal('10k', profiel([20])), 17);
+  assert.equal(engine.weeksToRunGoal('marathon', profiel([60])), 17);
+  assert.equal(engine.weeksToRunGoal('5k', profiel([60, 60, 60])), 8);
+  const ev = weken => [{ name: 'Tien', sport: 'running', preset: '10k', priority: 'A', date: dag(7 * weken - 1) }];
+  assert.deepEqual(engine.runGoalWarnings(ev(10), begin).map(w => [w.kind, w.weeksNeeded, w.weeksLeft]), [['run_goal_tight', 22, 10]]);
+  assert.deepEqual(engine.runGoalWarnings(ev(22), begin), []);
+  assert.deepEqual(engine.runGoalWarnings([{ ...ev(10)[0], sport: 'cycling' }], begin), []);
+});
+
+test('LOP-21: na een blessure 5% per week, geen nieuwe intensiteit, met melding', () => {
+  const p = profiel([60, 45, 45], { settings: { runInjuryDate: dag(-14) } });
+  const w = week(p, DRIE, { meso: { ...metDoel(), running_minutes_cap: 300 } });
+  assert.ok(som(w.min) <= Math.floor(150 * 1.05));
+  assert.ok(!w.types.includes('critical_speed'));
+  assert.ok(w.kinds.includes('run_injury'));
+  assert.equal(profiel([60], { settings: { runInjuryDate: dag(-400) } }).injury, null);
 });

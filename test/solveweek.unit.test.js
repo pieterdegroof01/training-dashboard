@@ -6,7 +6,7 @@
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { solveWeek } = require('../planner');
-const { slot, mesoRow, planParams } = require('./helpers');
+const { slot, mesoRow, planParams, runProfile } = require('./helpers');
 
 const NOW_MS = Date.UTC(2026, 6, 13);
 
@@ -16,7 +16,7 @@ function baseState(overrides) {
     thresholdPace: 300, // 5:00/km
     runBaseline: null,
     runAcwr: null,
-    lastWeekRunMinutes: 0,
+    runProfile: runProfile('2026-07-13', [60, 60, 45]),
   }, overrides);
 }
 
@@ -129,7 +129,7 @@ describe('solveWeek — C5a', () => {
     const slots = [
       slot({ date: '2026-07-13', modalities: ['running'], minutes: 97, hour: '18:00' }),
     ];
-    const state = baseState({ runBaseline: { longestM: 10000, runCount: 5 } });
+    const state = baseState({ runBaseline: { longestM: 10000, runCount: 5, reliability: 'ok' }, runProfile: runProfile('2026-07-13', [90]) });
 
     const result = solveWeek(meso, slots, state, {}, planParams(), NOW_MS);
 
@@ -141,7 +141,7 @@ describe('solveWeek — C5a', () => {
     assert.ok(result.diagnostics.constraints.some(c => c.kind === 'run_spike_capped'));
   });
 
-  test('f. runAcwr.status high blokkeert alle nieuwe loopsessies', () => {
+  test('f. runAcwr.status high geeft een melding en houdt geen loop tegen (canon:LOP-05)', () => {
     const meso = mesoRow({
       phase: 'build', dominant_type: 'base', dominant_modality: 'cycling',
       strength_sessions: 0, running_minutes_cap: 200, endurance_tss_target: 100,
@@ -153,12 +153,13 @@ describe('solveWeek — C5a', () => {
 
     const result = solveWeek(meso, slots, state, {}, planParams(), NOW_MS);
 
-    const hasRunning = Object.values(result.sessions).flat().some(s => s.type === 'running');
-    assert.strictEqual(hasRunning, false);
-    assert.ok(result.diagnostics.constraints.some(c => c.kind === 'acwr_blocked'));
+    const zonder = solveWeek(meso, slots, baseState(), {}, planParams(), NOW_MS);
+    assert.ok(Object.values(result.sessions).flat().some(s => s.type === 'running'));
+    assert.deepStrictEqual(result.sessions, zonder.sessions);
+    assert.ok(result.diagnostics.constraints.some(c => c.kind === 'acwr_warn'));
   });
 
-  test('g. lastWeekRunMinutes=100 cappt loopvolume op 110 minuten ondanks hogere running_minutes_cap', () => {
+  test('g. referentieweek van 100 min begrenst het loopvolume op 110 min ondanks hogere running_minutes_cap', () => {
     const meso = mesoRow({
       phase: 'build', dominant_type: 'base', dominant_modality: 'cycling',
       strength_sessions: 0, running_minutes_cap: 300, endurance_tss_target: 100,
@@ -167,7 +168,7 @@ describe('solveWeek — C5a', () => {
       slot({ date: '2026-07-13', modalities: ['running'], minutes: 90, hour: '18:00' }),
       slot({ date: '2026-07-14', modalities: ['running'], minutes: 90, hour: '18:00' }),
     ];
-    const state = baseState({ lastWeekRunMinutes: 100, runBaseline: { longestM: 100000, runCount: 10 } });
+    const state = baseState({ runProfile: runProfile('2026-07-13', [50, 50]) });
 
     const result = solveWeek(meso, slots, state, {}, planParams(), NOW_MS);
 
@@ -224,7 +225,7 @@ describe('solveWeek — C5a', () => {
     }
   });
 
-  test('j. zonder thresholdPace: geen loopsessie, diagnostiek no_threshold_pace', () => {
+  test('j. zonder thresholdPace: rustige loop op gevoel zonder tempodoel (canon:LOP-07)', () => {
     const meso = mesoRow({
       phase: 'build', dominant_type: 'base', dominant_modality: 'cycling',
       strength_sessions: 0, running_minutes_cap: 100, endurance_tss_target: 100,
@@ -236,9 +237,19 @@ describe('solveWeek — C5a', () => {
 
     const result = solveWeek(meso, slots, state, {}, planParams(), NOW_MS);
 
-    const hasRunning = Object.values(result.sessions).flat().some(s => s.type === 'running');
-    assert.strictEqual(hasRunning, false);
+    const [loop] = Object.values(result.sessions).flat().filter(s => s.type === 'running');
+    assert.ok(loop && loop.duration > 0);
+    assert.match(loop.title, /op gevoel/);
+    assert.ok(loop.blokken.every(b => b.opGevoel && b.paceMinSec === undefined && ['Z1', 'Z2'].includes(b.zone)));
     assert.ok(result.diagnostics.constraints.some(c => c.kind === 'no_threshold_pace'));
+  });
+
+  test('k. zonder loopprofiel plaatst de solver geen lopen: er is dan geen grens om op te bouwen', () => {
+    const meso = mesoRow({ strength_sessions: 0, running_minutes_cap: 100 });
+    const result = solveWeek(meso, [slot({ date: '2026-07-13', modalities: ['running'], minutes: 60, hour: '18:00' })],
+      baseState({ runProfile: null }), {}, planParams(), NOW_MS);
+    assert.deepStrictEqual(result.sessions, {});
+    assert.ok(result.diagnostics.constraints.some(c => c.kind === 'run_profile_missing'));
   });
 });
 

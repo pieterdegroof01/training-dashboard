@@ -131,7 +131,7 @@ describe('solveWeek met vaste sessies als bestaande sessies', () => {
       slot({ date: '2026-07-16', modalities: ['cycling'], minutes: 90, hour: '18:00' }),
       slot({ date: '2026-07-17', modalities: ['strength', 'cycling'], minutes: 90, hour: '18:00' }),
     ];
-    const state = { ftp: 250, thresholdPace: null, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0 };
+    const state = { ftp: 250, thresholdPace: null, runBaseline: null, runAcwr: null };
     const r = solveWeek(meso, slots, state, existing, planParams(), NOW_MS);
 
     const placed = Object.values(r.sessions).flat();

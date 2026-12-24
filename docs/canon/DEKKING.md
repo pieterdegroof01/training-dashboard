@@ -900,7 +900,7 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 
 - Populatie: Getrainde atleten die een nieuwe discipline starten (fietser die gaat lopen, loper die gaat fietsen). Ingreep: Opbouw op de belastbaarheid van de nieuwe discipline. Vergelijking: Opbouw op de algemene fitheid. Uitkomst: Blessures, vooruitgang in de nieuwe discipline.
 - Verschuift: V-PER-04, V-PER-08, V-PER-10, V-LOP-02, V-LOP-03, V-LOP-05, V-INT-05, V-FIE-01.
-- Leeg, terugval geen: Bij een loop-A-doel komt het niveau uit de loop-CTL, dus een sterke fietser die begint met lopen krijgt daar het beginnersniveau; zonder loopdoel komt het niveau uit de fiets-CTL en remt alleen de groeigrens van 10 procent het loopvolume. LOP-11 en LOP-12 maken van een fietser zonder loophistorie een beginnende loper; de planner volgt die nog niet (CAN09a). Voor een loper die begint met fietsen legt FIE-02 een latere instap in het beginschema vast; de planner volgt die nog niet (CAN13a).
+- Leeg, terugval geen: Bij een loop-A-doel komt het niveau uit de loop-CTL, dus een sterke fietser die begint met lopen krijgt daar het beginnersniveau; zonder loopdoel komt het niveau uit de fiets-CTL en remt alleen de groeigrens van 10 procent het loopvolume. LOP-11 en LOP-12 maken van een fietser zonder loophistorie een beginnende loper; de planner geeft die het beginnersschema (runPlan.computeRunProfile). Voor een loper die begint met fietsen legt FIE-02 een latere instap in het beginschema vast; de planner volgt die nog niet (CAN13a).
 
 **M-TRL-02** (trainingsleeftijd: onder_1_jaar, 1_tot_3_jaar, 3_tot_10_jaar, boven_10_jaar) Verandert het krachtvolume, de progressie en de interferentie met trainingsjaren in kracht?
 
@@ -984,7 +984,7 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 
 - Populatie: Nieuwe atleten zonder FTP, LTHR of drempeltempo. Ingreep: Plannen op ervaren zwaarte en een startprotocol om drempels te vinden. Vergelijking: Aangenomen drempels of geen plan. Uitkomst: Bruikbaar plan vanaf de eerste week.
 - Verschuift: V-ZON-05, V-ZON-06, V-LOP-06, V-PER-13, V-FIE-05.
-- Leeg, terugval engine: Fiets: sessies zonder wattdoel. Lopen: geen sessies. Belasting rekent met FTP 280 watt. LOP-07 en LOP-08 leggen lopen zonder drempeltempo vast; de planner volgt die nog niet (CAN09a). FIE-03 verbiedt een aangenomen FTP; de engine volgt dat nog niet (CAN13a). Bron: planner.zoneWatts, planner.solveWeek.
+- Leeg, terugval engine: Fiets: sessies zonder wattdoel. Lopen: alleen rustig op gevoel, zonder tempodoel (LOP-07); een wedstrijd geeft een voorstel voor het drempeltempo (LOP-08). Belasting rekent met FTP 280 watt. FIE-03 verbiedt een aangenomen FTP; de engine volgt dat nog niet (CAN13a). Bron: planner.zoneWatts, planner.solveWeek.
 
 **M-MTM-03** (meetmiddelen: kracht_rpe_gelogd) Wat verandert er als de atleet geen RPE logt bij kracht?
 
@@ -1002,7 +1002,7 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 
 - Populatie: Hybride atleten die hervatten na twee weken of langer zonder training. Ingreep: Startbelasting en opbouwtempo afgestemd op de duur van de pauze en het niveau ervoor. Vergelijking: Doorrekenen op de gedaalde CTL met het gewone opbouwtempo. Uitkomst: Tijd tot het oude niveau, blessures bij hervatten.
 - Verschuift: V-PER-04, V-BEL-01, V-KRA-04, V-LOP-02, V-FIE-06.
-- Leeg, terugval engine: Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht en lopen hervatten op de oude zwaarte en de groeigrens van 10 procent. Voor lopen legt LOP-16 de herstart vast; de planner volgt die nog niet (CAN09a). Voor fietsen legt FIE-11 de herstart vast; de planner volgt die nog niet (CAN13a). Bron: engine.computeMacrocycle.
+- Leeg, terugval engine: Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht hervat op de oude zwaarte. Lopen begint na 30 dagen op de helft (LOP-16, runPlan.planRunWeek). Voor fietsen legt FIE-11 de herstart vast; de planner volgt die nog niet (CAN13a). Bron: engine.computeMacrocycle.
 
 **M-ZKT-01** (ziekte: klachten_boven_de_nek, klachten_onder_de_nek_of_koorts, herstellend_na_ziekte) Wanneer train je door bij ziekte, wanneer niet, en hoe hervat je daarna?
 
