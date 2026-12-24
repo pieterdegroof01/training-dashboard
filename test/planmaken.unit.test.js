@@ -202,6 +202,12 @@ describe('routes van Maak je plan voor een leeg account', () => {
     }
   });
 
+  test('de startweek is in het voorbeeld nooit een herstelweek (canon:PER-32)', async () => {
+    const answers = { mainSport: 'running', goalType: 'fit', run: { level: 'active', runsPerWeek: 3, minutesPerRun: 40 } };
+    const { json } = await vraag('POST', '/api/weekplan/preview', { week: 'volgende', answers, slots: dagen(60, 'running') });
+    assert.deepEqual(json.forecast.slice(0, 4).map(w => w.is_deload), [false, false, false, true]);
+  });
+
   test('ongeldige antwoorden bewaren niets', async () => {
     const answers = { mainSport: 'running', goalType: 'fit', run: { level: 'new' } };
     for (const body of [{}, { answers }, { answers, slots: [] }, { answers: { mainSport: 'x' }, slots: dagen(60, 'running') },
@@ -236,11 +242,5 @@ describe('routes van Maak je plan voor een leeg account', () => {
     const r = await vraag('POST', '/api/data', { settings: { mainSport: 'zwemmen' } });
     assert.equal(r.status, 400); assert.deepEqual(r.writes, []);
     assert.equal((await vraag('POST', '/api/data', { settings: { intensity: 'veel' } })).status, 400);
-  });
-
-  test('de startweek is in het voorbeeld nooit een herstelweek (canon:PER-32)', async () => {
-    const answers = { mainSport: 'running', goalType: 'fit', run: { level: 'active', runsPerWeek: 3, minutesPerRun: 40 } };
-    const { json } = await vraag('POST', '/api/weekplan/preview', { week: 'volgende', answers, slots: dagen(60, 'running') });
-    assert.deepEqual(json.forecast.slice(0, 4).map(w => w.is_deload), [false, false, false, true]);
   });
 });

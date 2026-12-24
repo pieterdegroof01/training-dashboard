@@ -2111,7 +2111,8 @@ body.pf-welkom-on .bottom-nav { display: none; }
 .pm-velden :is(input, select) { width: 100%; min-height: 48px; }
 .pm-sch { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
 .pm-sch + .pm-sch { margin-top: 12px; }
-.pm-sch label { font: 600 15px var(--font-body); color: var(--text); }
+.pm-sch label { margin: 0; font: 600 15px var(--font-body); letter-spacing: 0; text-transform: none; color: var(--text); }
+#pmWanneer .pf-btn-text { display: block; padding-left: 0; }
 .pm-sch output { font: 700 17px var(--font-tight); color: var(--text); font-variant-numeric: tabular-nums; }
 .pm-tussen:first-child { margin-top: 0; }
 .pm-feit { display: flex; gap: 14px; margin: 16px 0 4px; }
