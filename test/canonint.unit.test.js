@@ -1,7 +1,7 @@
 'use strict';
 // Domein INT van het regelregister (docs/canon/regels/INT.json): kracht naast
 // duurtraining. Regels met engine_volgt worden getoetst op onderlinge samenhang
-// en op de rekenvoorbeelden uit hun toelichting, tot KR2 en KR4 ze bouwen.
+// en op de rekenvoorbeelden uit hun toelichting, tot de code ze bouwt; de planner zelf staat in strengthweek.unit.test.js.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const CANON = require('../canonConstants.generated');
@@ -78,7 +78,6 @@ test('INT-07: klassen en uren van het fietsplafond komen uit het register', () =
 
 test('INT-08: de lichtste beperking na benen is langer dan de ondergrens voor lopen', () => {
   assert.ok(par('INT-07', 'legLoadLimits').moderate.z2Hours >= par('INT-03', 'minHoursRunToLegs'));
-  assert.equal(R['INT-08'].engine_volgt, 'KR2');
 });
 
 test('INT-09: 48 uur voor de lange sessie dekt de Z2-uren van elke klasse', () => {

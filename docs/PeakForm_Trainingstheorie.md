@@ -192,7 +192,7 @@ Bij hardlopen begrenst de sprongregel (LOP-04, sectie "Hardloopvolume en blessur
 
 Kracht hoeft in de aanloop naar een event niet weg. Rønnestad et al. (2010) lieten bij goed getrainde fietsers zien dat één krachtsessie per week in het wedstrijdseizoen de krachtwinst behield en het vermogen over veertig minuten en het maximale aerobe vermogen nog verbeterde. Voor spiermassa vonden Spiering et al. (2021) dat kracht en spiermassa bij jongere volwassenen tot ongeveer 32 weken behouden blijven met één sessie per week en één set per oefening, mits de relatieve belasting gelijk blijft, en Bickel et al. (2011) dat een derde van het oorspronkelijke trainingsvolume bij jongeren de hypertrofie behield en zelfs nog groei gaf. De kanttekening is dat die studies geen hoog duurvolume en geen energietekort hadden. Tijdens de opbouw naar een lang doel horen daarom een eiwitinname van 1,6 tot 2,2 g per kg (zie de sectie "Macrodoelen bij concurrent training") en geen groot energietekort.
 
-PeakForm vertaalt dat naar een minimum: bij een lang doel krijgt de atleet vanaf de buildperiode minstens één zware full-body sessie per week, met alle grote spiergroepen, één tot drie werksets per oefening en een zware relatieve belasting (RPE 7 tot 9), en twee sessies als het urenbudget dat toelaat. Het beenvolume is in die periode het laagst, en een niet-lichte beensessie valt nooit binnen 48 uur vóór de lange rit, om de redenen uit de sectie "Beenbelasting uit krachttraining en het fietsplafond". Intensiteit is de variabele die blijft; volume en frequentie geven mee. Buiten de laatste acht tot twaalf weken voor een lang doel, en bij korte, drempel- of wisselende doelen, blijft het krachtschema zoals het is.
+PeakForm vertaalt dat naar een minimum: bij een lang doel krijgt de atleet vanaf de buildperiode minstens één zware full-body sessie per week, met alle grote spiergroepen, één tot drie werksets per oefening en een zware relatieve belasting (RPE 7 tot 9), en twee sessies als het urenbudget dat toelaat. Het beenvolume is in die periode het laagst, en een niet-lichte beensessie valt nooit binnen 48 uur vóór de lange rit, om de redenen uit de sectie "Beenbelasting uit krachttraining en het fietsplafond". Intensiteit is de variabele die blijft; volume en frequentie geven mee. Buiten de laatste acht tot twaalf weken voor een lang doel, en bij korte, drempel- of wisselende doelen, geldt de gewone indeling uit de sectie "Kracht in de week: frequentie, indeling en zwaarte".
 
 ---
 
@@ -316,11 +316,13 @@ PeakForm zet een vlag bij veel dalingsmeters of veel tijd in Z4 en Z5, en laat e
 
 ## Hardloopvolume en blessurepreventie
 
-De regels staan in het register, LOP-02 tot en met LOP-06, LOP-15 tot en met LOP-17 en LOP-21. Geen ervan is hard: over blessures bij hardlopen is veel onderzocht en weinig vastgesteld. Een systematische review van 36 prospectieve studies noemt het bewijs over frequentie, volume, duur en intensiteit tegenstrijdig (Fredette et al., 2022).
+De regels staan in het register, LOP-02 tot en met LOP-06, LOP-15 tot en met LOP-17, LOP-21 en LOP-22. Geen ervan is hard: over blessures bij hardlopen is veel onderzocht en weinig vastgesteld. Een systematische review van 36 prospectieve studies noemt het bewijs over frequentie, volume, duur en intensiteit tegenstrijdig (Fredette et al., 2022).
 
 Het sterkste signaal is de sprong in één loop (LOP-04). In een cohort van 5205 lopers gaf een loop die meer dan tien procent langer was dan de langste van de laatste dertig dagen duidelijk meer overbelastingsblessures, met het hoogste risico bij een verdubbeling (Frandsen et al., 2025). Het blijft één observationele studie, bij lopers met mediaan ruim negen jaar ervaring. PeakForm begrenst daar de lange loop op en waarschuwt bij een grotere sprong.
 
 De tienprocentregel voor het weektotaal (LOP-02) is een vuistregel. Beginners die met ongeveer tien procent per week opbouwden hadden evenveel blessures als beginners die met ongeveer 24 procent opbouwden (Buist et al., 2008), en bij Nielsen et al. (2014) begon een niet-significant signaal pas boven dertig procent. We houden de regel aan omdat een beter getal ontbreekt en rustig opbouwen weinig kost, niet omdat hij beschermt. Het ijkpunt is de zwaarste van de laatste weken en niet de vorige week, zodat een herstelweek de opbouw niet terugzet (LOP-03).
+
+Een vaste bovengrens voor het weektotaal is er niet (LOP-22). Is lopen de hoofdsport, dan bouwt het plan op tot vier loopdagen en drie uur per week, maar wie structureel meer loopt houdt zijn eigen dagen en minuten. Met een doel langer dan ongeveer tien kilometer groeit de week door tot 64 kilometer. In twee cohorten uit 1989 hadden lopers boven die afstand vaker een blessure, terwijl meer kilometers juist samengingen met minder knieblessures (van Gent et al., 2007); nieuwere studies spreken elkaar tegen. Daarom stopt PeakForm daar met laten groeien en brengt het niemand terug. Dat snellere marathonlopers veel meer en vooral rustig lopen (Muniz-Pumares et al., 2024) is een verband en geen bewijs dat meer lopen iedereen sneller maakt.
 
 De acute-chronische belastingsratio van Gabbett is bij lopers geen goede stuurknop (LOP-05). In dezelfde studie van Frandsen et al. voorspelde hij geen hoger risico, het verband liep zelfs andersom, en Impellizzeri et al. (2020) laten zien dat de verhouding statistisch gebrekkig is. PeakForm gebruikt hem hooguit voor een melding.
 
@@ -631,6 +633,10 @@ Fredette, A. et al. (2022). The association between running injuries and trainin
 Impellizzeri, F.M. et al. (2020). Acute:chronic workload ratio: conceptual issues and fundamental pitfalls. *International Journal of Sports Physiology and Performance.*
 
 Kluitenberg, B. et al. (2016). The NLstart2run study: training-related factors associated with running-related injuries in novice runners. *Journal of Science and Medicine in Sport.*
+
+van Gent, R.N. et al. (2007). Incidence and determinants of lower extremity running injuries in long distance runners: a systematic review. *British Journal of Sports Medicine*, 41(8), 469-480.
+
+Muniz-Pumares, D. et al. (2024). The training intensity distribution of marathon runners across performance levels. *Sports Medicine.*
 
 Nielsen, R.O. et al. (2014). Excessive progression in weekly running distance and risk of running-related injuries. *Journal of Orthopaedic & Sports Physical Therapy.*
 

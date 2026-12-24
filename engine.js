@@ -603,6 +603,12 @@ function computeStrengthMetrics(hevyWorkouts, nowMs = Date.now()) {
   };
 }
 
+// Multi-joint bewegingen waarop een 1RM-schatting fysiologisch betekenis heeft.
+// Stuurt de frontend-default van de krachttrend (de harde gate blijft repbereik)
+// en telt in de planner als hoofdoefening bij stilstand (canon:KRA-21).
+const MULTIJOINT_KWS = ['squat','deadlift','rdl','bench','chest press','shoulder press','overhead','incline','row','pulldown','pull-up','pullup','chin-up','chinup','leg press','hip thrust','lunge','dip'];
+const isMultiJointLift = title => { const lc = String(title || '').toLowerCase(); return MULTIJOINT_KWS.some(k => lc.includes(k)); };
+
 // ────────────────────────────────────────────────────────────────────────────
 // KRACHT TRENDS — wekelijkse spiergroep-tonnage + e1RM-reeks per main lift
 // Tijdreeks-variant van computeStrengthMetrics. Bewust NIET die functie herhaald
@@ -697,18 +703,13 @@ function computeStrengthTrends(hevyWorkouts, opts = {}) {
     return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
   }
 
-  // Multi-joint bewegingen waarop een 1RM-schatting fysiologisch betekenis heeft.
-  // Alleen gebruikt om de frontend-default te sturen; de harde gate blijft repbereik.
-  const MULTIJOINT_KWS = ['squat','deadlift','rdl','bench','chest press','shoulder press','overhead','incline','row','pulldown','pull-up','pullup','chin-up','chinup','leg press','hip thrust','lunge','dip'];
-
   const e1rmSeries = Object.entries(e1rmByExercise)
     .filter(([, rec]) => _median(rec.reps) <= repCeiling)
     .map(([exercise, rec]) => {
       const sessions = [...rec.sessions.entries()]
         .sort((a, b) => a[0].localeCompare(b[0]))
         .map(([date, e1rm]) => ({ date, e1rm: Math.round(e1rm) }));
-      const lc = exercise.toLowerCase();
-      const compound = MULTIJOINT_KWS.some(k => lc.includes(k));
+      const compound = isMultiJointLift(exercise);
       return { exercise, sessions, enough: sessions.length >= minSessions, compound };
     })
     .sort((a, b) => (b.sessions.length - a.sessions.length) || a.exercise.localeCompare(b.exercise));
@@ -1930,6 +1931,9 @@ const GOAL_PROFILES = {
   vo2max:      _goal('vo2max',      { hit: 'vo2max' }),
   fatloss:     _goal('fatloss',     { hit: 'low', deficitVolumeFactor: 0.85, protectIntensity: true }),
   maintenance: _goal('maintenance', { hit: 'hold', minSessions: MAINTENANCE_MIN_SESSIONS, maxSessions: MAINTENANCE_MAX_SESSIONS }),
+  // Kracht of spiermassa als hoofddoel: duur blijft op behoud en groeit niet (canon:INT-15).
+  strength:    _goal('strength',    { hit: 'hold' }),
+  hypertrophy: _goal('hypertrophy', { hit: 'hold' }),
 };
 // DIST_BASE (streefverdeling per model) komt uit het register. canon:PER-16
 
@@ -2974,6 +2978,7 @@ const isChosenWorkout = (s, w) => _isHevyChoice(s) && _matchesHevyChoice(s, { ro
 // Telt deze geplande sessie als beensessie? Een gekozen Hevy-workout telt op de
 // echte beenbelasting, nooit op naam; de rest zoals isLegsSession.
 function isPlannedLegsSession(s, history, atMs = Infinity) {
+  if (_isStrengthLike(s) && Number.isFinite(s.legScore)) return legLoadClass(s.legScore).key !== 'light';
   if (!_isHevyChoice(s) || !_isStrengthLike(s)) return isLegsSession(s);
   return estimatePlannedLegLoad(s, history, atMs).loadClass !== 'light';
 }
@@ -2998,7 +3003,11 @@ function hevyWorkoutOptions(history, nowMs) {
 // de laatste zes weken vóór de sessie. Een gekozen Hevy-workout die langer
 // geleden is, telt op zijn laatste keren: de naam (Posterior) zegt niets over
 // beenwerk. Zonder historie: legs zwaar, full body matig, rest licht.
+// Een sessie uit een krachtschema draagt zijn eigen score (legScore, strengthWeek.js).
 function estimatePlannedLegLoad(session, history, atMs) {
+  if (Number.isFinite(session?.legScore)) {
+    return { score: session.legScore, loadClass: legLoadClass(session.legScore).key, source: 'plan_scheme', samples: 0 };
+  }
   const split = _splitKey(session?.split) || _splitKey(session?.title) || (isLegsSession(session) ? 'legs' : null);
   const from = Number.isFinite(atMs) ? atMs - PLANNED_ESTIMATE_LOOKBACK_DAYS * 86400000 : -Infinity;
   const pool = (history || []).filter(h => h.startMs < atMs && h.startMs >= from);
@@ -5428,7 +5437,7 @@ function todayPlacement(weekPlan, todayISO, { enduranceDailyETL = {}, legEvents 
     const k = ride ? plannedSessionKind(ride.s) : null;
     legs = {
       date: legsEv.date, dayOffset: Math.round((new Date(legsEv.date + 'T12:00:00Z') - t) / 864e5),
-      loadClass: legsEv.loadClass, executed: legsEv.source !== 'plan_estimate' && legsEv.source !== 'plan_default',
+      loadClass: legsEv.loadClass, executed: legsEv.source === 'hevy',
       nextRide: ride ? {
         date: ride.date, dayOffset: ride.dayOffset, kind: k?.label || null,
         maxZone: c.maxZone < 5 ? c.maxZone : null,
@@ -6150,7 +6159,7 @@ module.exports = {
   powerProfileLevel, POWER_PROFILE_MALE, POWER_PROFILE_CATEGORIES, classifyRiderType,
   ENDURANCE_TYPES, STRENGTH_TYPES,
   computeWorkoutMuscleVolume, PRIMARY_WEIGHT, SECONDARY_WEIGHT, weeklyMuscleRegionVolume, workoutMuscleRegionVolume, MUSCLE_REGIONS,
-  workoutCoachContext, MUSCLE_SETS_WEEK_TARGET, muscleRegionVolumeByWeek, e1rmChange, weightByWeek,
+  workoutCoachContext, isMultiJointLift, MUSCLE_SETS_WEEK_TARGET, muscleRegionVolumeByWeek, e1rmChange, weightByWeek,
   computeWorkoutStrengthSummary,
   gradeAdjustFactor, computeNGP,
   computeRunningLoad, computeRunningEF, computeRunningDecoupling,

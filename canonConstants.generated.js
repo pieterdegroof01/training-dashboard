@@ -153,6 +153,16 @@ const CONSTANTEN = {
       "low": 0,
       "mid": 0,
       "high": 0
+    },
+    "strength": {
+      "low": 0,
+      "mid": 0,
+      "high": 0
+    },
+    "hypertrophy": {
+      "low": 0,
+      "mid": 0,
+      "high": 0
     }
   },
   "GOAL_PRIORITY_WINDOW_DAYS": 28,
@@ -162,7 +172,9 @@ const CONSTANTEN = {
     "ftp": 0.9,
     "vo2max": 0.85,
     "fatloss": 0.8,
-    "maintenance": 0
+    "maintenance": 0,
+    "strength": 0,
+    "hypertrophy": 0
   },
   "HIT_SESSION_TSS": 70,
   "HYPERTROPHY_REP_RANGE": [
@@ -502,6 +514,7 @@ const CONSTANTEN = {
     "marathon": 16
   },
   "RUN_GROWTH_REFERENCE_WEEKS": 4,
+  "RUN_GROWTH_STOP_KM": 64,
   "RUN_INJURY_EASY_WEEKS": 4,
   "RUN_INJURY_WEEK_GROWTH": 1.05,
   "RUN_INJURY_WINDOW_DAYS": 365,
@@ -511,6 +524,7 @@ const CONSTANTEN = {
   "RUN_LOW_VOLUME_MINUTES": 60,
   "RUN_NOVICE_MAX_KM": 10,
   "RUN_NOVICE_WINDOW_DAYS": 365,
+  "RUN_OWN_DAYS_MAX": 6,
   "RUN_QUALITY_LONG_GAP_DAYS": 2,
   "RUN_QUALITY_MIN_RUNS": 3,
   "RUN_QUALITY_MIN_WEEK_MINUTES": 90,
@@ -1436,7 +1450,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "INT-05": {
-    "engine_volgt": "KR2",
     "parameters": {
       "sameDayMinHours": {
         "band": [
@@ -1541,7 +1554,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "INT-08": {
-    "engine_volgt": "KR2",
     "parameters": {},
     "sterkte": "standaard",
     "toepassing": {
@@ -1553,7 +1565,6 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "INT-09": {
-    "engine_volgt": "KR2",
     "parameters": {
       "legsBeforeLongHours": {
         "band": [
@@ -1619,7 +1630,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "INT-11": {
-    "engine_volgt": "KR2",
     "parameters": {
       "legSessionsBuild": {
         "band": [
@@ -1701,7 +1711,6 @@ const CANON_REGELS = {
       "niveau": "info",
       "tekst": "Deze week past niet alles. Eén krachttraining op je gewone gewicht is genoeg om je kracht vast te houden."
     },
-    "engine_volgt": "KR2",
     "parameters": {},
     "sterkte": "standaard",
     "type": "keuze"
@@ -1735,7 +1744,6 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "INT-15": {
-    "engine_volgt": "KR2",
     "parameters": {
       "strengthGoalEnduranceSessions": {
         "band": [
@@ -2126,7 +2134,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "KRA-13": {
-    "engine_volgt": "KR2",
     "parameters": {
       "strengthSplitPlan": {
         "constante": "STRENGTH_SPLIT_SUPPORT",
@@ -2170,7 +2177,6 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "KRA-14": {
-    "engine_volgt": "KR2",
     "parameters": {
       "strengthSplitPlan": {
         "constante": "STRENGTH_SPLIT_GOAL",
@@ -2207,7 +2213,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "KRA-15": {
-    "engine_volgt": "KR2",
     "parameters": {
       "strengthSupportRange": {
         "constante": "STRENGTH_SUPPORT_RANGE",
@@ -2303,7 +2308,6 @@ const CANON_REGELS = {
       "niveau": "info",
       "tekst": "Twee trainingen per week is al genoeg om sterker te worden. Vaker trainen helpt vooral omdat je dan meer sets kwijt kunt."
     },
-    "engine_volgt": "KR2",
     "parameters": {
       "strengthGoalRange": {
         "constante": "STRENGTH_GOAL_RANGE",
@@ -2473,7 +2477,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "KRA-20": {
-    "engine_volgt": "KR2",
     "parameters": {
       "strengthDeloadRpeDrop": {
         "band": [
@@ -2517,7 +2520,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "KRA-21": {
-    "engine_volgt": "KR2",
     "parameters": {
       "noviceNoDeloadWeeks": {
         "band": [
@@ -2643,7 +2645,6 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "KRA-24": {
-    "engine_volgt": "KR2",
     "parameters": {
       "strengthSessionContent": {
         "constante": "STRENGTH_SESSION_CONTENT",
@@ -3586,6 +3587,39 @@ const CANON_REGELS = {
     },
     "type": "bewijs"
   },
+  "LOP-22": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Je loopt al ongeveer 64 km per week of meer. Het plan houdt dat vast en laat het niet verder groeien, omdat blessures in oudere studies vaker voorkwamen bij lopers met zoveel kilometers. Een harde grens is het niet."
+    },
+    "parameters": {
+      "runGrowthStopKm": {
+        "band": [
+          50,
+          80
+        ],
+        "constante": "RUN_GROWTH_STOP_KM",
+        "eenheid": "km per week waarboven het plan niet meer laat groeien",
+        "waarde": 64
+      },
+      "runOwnDaysMax": {
+        "band": [
+          5,
+          7
+        ],
+        "constante": "RUN_OWN_DAYS_MAX",
+        "eenheid": "loopdagen per week",
+        "waarde": 6
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "bewijs"
+  },
   "PER-01": {
     "parameters": {
       "buildMaxWeeksToEvent": {
@@ -3772,7 +3806,9 @@ const CANON_REGELS = {
           "ftp": 0.9,
           "vo2max": 0.85,
           "fatloss": 0.8,
-          "maintenance": 0
+          "maintenance": 0,
+          "strength": 0,
+          "hypertrophy": 0
         }
       }
     },
@@ -4009,6 +4045,16 @@ const CANON_REGELS = {
             "high": -0.03
           },
           "maintenance": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "strength": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "hypertrophy": {
             "low": 0,
             "mid": 0,
             "high": 0

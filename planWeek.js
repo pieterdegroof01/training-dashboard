@@ -82,6 +82,8 @@ function planWeek({ meso, slots, weekPlan, fixedSessions, derivedRoles, state, p
     ftpIndoor: engine.indoorFtp(ftpStatus, rideProfile),
     rideProfile,
     intensity: (state.settings || {}).intensity || null, // canon:PER-31
+    // Keuze, schema en begin van kracht (strengthWeek.js).
+    settings: state.settings || {},
     thresholdPace: state.thresholdPace,
     runBaseline: engine.longestRunDistance(runs.activities, asOf),
     runAcwr: engine.computeRunAcwr(runs.runningDailyETL, asOf, { historyStartISO: state.historyStartISO || null }),

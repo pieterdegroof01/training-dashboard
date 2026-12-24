@@ -108,7 +108,7 @@ describe('planDiagnostics (G7)', () => {
 test('planDiagnostics: loopmeldingen hebben een titel en tekst zonder lege velden', () => {
   const { planDiagnostics } = require('../planOverview');
   const list = [{ kind: 'run_walk', stap: 2, stappen: 10 }, { kind: 'run_walk_no_slot', need: 28.5 }, { kind: 'run_walk_skipped' }, { kind: 'run_restart' },
-    { kind: 'run_injury' }, { kind: 'run_days_advice', dagen: 1, langDoel: false }, { kind: 'run_extra_day', dagen: 2 }, { kind: 'run_quality_not_ready' },
+    { kind: 'run_injury' }, { kind: 'run_volume_high' }, { kind: 'run_days_advice', dagen: 1, langDoel: false }, { kind: 'run_extra_day', dagen: 2 }, { kind: 'run_quality_not_ready' },
     { kind: 'run_spike_capped', date: '2026-12-19' }, { kind: 'no_threshold_pace' }, { kind: 'acwr_warn' }];
   const r = planDiagnostics({ weekStart: '2026-12-14', diagnostics: { constraints: list } }, '2026-12-14');
   assert.equal(r.length, list.length);

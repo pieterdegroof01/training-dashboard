@@ -1341,6 +1341,22 @@
       "titel": "Effects of minimal dose of strength training on running performance in female recreational runners",
       "bron": "J Sports Med Phys Fitness 58(9):1211-1217",
       "doi": "10.23736/S0022-4707.17.07124-9"
+    },
+    "vangent2007": {
+      "soort": "systematische_review",
+      "auteurs": "van Gent RN, Siem D, van Middelkoop M, van Os AG, Bierma-Zeinstra SMA, Koes BW",
+      "jaar": 2007,
+      "titel": "Incidence and determinants of lower extremity running injuries in long distance runners: a systematic review",
+      "bron": "Br J Sports Med 41(8):469-480",
+      "doi": "10.1136/bjsm.2006.033548"
+    },
+    "munizpumares2024": {
+      "soort": "observationeel",
+      "auteurs": "Muniz-Pumares D, Hunter B, Meyler S, Maunder E, Smyth B",
+      "jaar": 2024,
+      "titel": "The training intensity distribution of marathon runners across performance levels",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-024-02137-7"
     }
   }
 }

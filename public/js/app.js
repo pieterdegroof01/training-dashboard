@@ -453,6 +453,7 @@ function vdRenderSession(s) {
     if (workMin) tiles.push(['Werk', workMin, 'min']);
     box.innerHTML = (blocks.length ? '<svg class="pl-chart" id="vdProf" role="img" aria-label="Opbouw van de sessie per blok"></svg>' : '') +
       (tiles.length ? '<div class="vd-tiles">' + tiles.map(([l, v, u]) => '<div class="vd-tile pf-inset"><span>' + l + '</span><b>' + v + (u ? '<small>' + u + '</small>' : '') + '</b></div>').join('') + '</div>' : '') +
+      (ses.strengthSource ? '<p class="kr-los"><button type="button" class="pf-btn-soft" onclick="openKracht(\'' + t + '\',0)">Oefeningen bekijken</button></p>' : '') +
       (vdIsStrength(ses) ? vdStrengthHtml(ses) : '');
     _vd.prof = { blocks, ftp: ses.type === 'cycling' ? ftp : null, running: ses.type === 'running' };
   }
@@ -1352,7 +1353,7 @@ function renderHistSummary(h) {
 // behalve opmaak.
 const PL_PHASE = { base: ['Basis', '--chart-speed'], build: ['Opbouw', '--accent2'], peak: ['Piek', '--chart-hr'], taper: ['Taper', '--chart-cad'], race_week: ['Raceweek', '--chart-cad'] };
 const PL_DIST = { pyramidal: 'Piramidaal', polarized: 'Gepolariseerd', sweetspot: 'Sweet spot', threshold: 'Drempel' };
-const PL_MODE = { event: 'Event', base: 'Aerobe basis', ftp: 'FTP / drempel', vo2max: 'VO2max', fatloss: 'Vetverlies', composition: 'Vetverlies', maintenance: 'Onderhoud' };
+const PL_MODE = { event: 'Event', base: 'Aerobe basis', ftp: 'FTP / drempel', vo2max: 'VO2max', fatloss: 'Vetverlies', composition: 'Vetverlies', maintenance: 'Onderhoud', strength: 'Sterker worden', hypertrophy: 'Meer spiermassa' };
 const PL_MON = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
 const PL_DAYS = [['monday','Ma'],['tuesday','Di'],['wednesday','Wo'],['thursday','Do'],['friday','Vr'],['saturday','Za'],['sunday','Zo']];
 let _plData = null;
@@ -2002,6 +2003,14 @@ function _wkSession(s, date, si) {
     '<span class="wk-ses-t">' + _esc(title) + '</span>' + (parts.length ? '<span class="wk-ses-d">' + _esc(parts.join(' · ')) + '</span>' : '') + '</button>';
 }
 
+// Paneel met de oefeningen, een andere oefening, Hevy en het krachtschema (KR5, strength-plan.js).
+window.PFKrachtSessie = (date, idx) => S.data?.weekPlan?.[date]?.[idx] || null;
+function openKracht(date, idx) {
+  const s = PFKrachtSessie(date, idx), hoofd = ['strength', 'hypertrophy'].includes(S.data?.goals?.mode);
+  const duur = (S.data?.settings?.strengthChoice || {}).enduranceSessions === 0 ? null : S.data?.settings?.mainSport === 'running' ? 'lopen' : 'fietsen';
+  PFKracht.open(date, idx, { naast: duur, hoofd, gedaan: !!s && (s.completionScore !== undefined || !!s.matchedWorkoutId || !!s.missed || date < today()) });
+}
+
 // Sessiemenu in plaats van een kruisje dat pas bij hover verschijnt.
 async function openWeekSession(date, idx) {
   const s = S.data.weekPlan?.[date]?.[idx];
@@ -2011,6 +2020,7 @@ async function openWeekSession(date, idx) {
   if (actId) actions.push({ label: 'Rit openen', value: 'open' });
   else if (s.matchedWorkoutId) actions.push({ label: 'Workout openen', value: 'workout' });
   if (s.aiGenerated && s.blokken && s.blokken.length && !s.unplanned && !actId) actions.push({ label: 'Blokken bekijken', value: 'blocks' });
+  if (s.type === 'strength') actions.push(s.strengthSource ? { label: 'Oefeningen bekijken', value: 'kracht' } : { label: 'Krachtschema kiezen', value: 'kracht' });
   // WB2a: optionele RPE-tik na een uitgevoerde fiets- of loopsessie.
   const mod = _wkModality(s);
   const canRpe = (mod === 'cycling' || mod === 'running') && !s.missed && (s.completionScore !== undefined || s.unplanned);
@@ -2034,6 +2044,7 @@ async function openWeekSession(date, idx) {
   const choice = await openConfirm({ title: desc, message: dayLabel + (dur ? ' · ' + dur + ' min' : '') + why + exText + (fixedOpen ? '. Overslaan geldt alleen voor deze dag; de vaste sessie blijft.' : ''), actions });
   if (choice === 'open') navigateToActivity(actId);
   else if (choice === 'workout') navigateToWorkout(s.matchedWorkoutId);
+  else if (choice === 'kracht') openKracht(date, idx);
   else if (choice === 'blocks') openAiSession(date, idx);
   else if (choice === 'rpe') setSessionRpe(date, idx);
   else if (choice === 'binnen' || choice === 'buiten') setSessionEnvironment(date, idx, choice);
@@ -5707,7 +5718,9 @@ async function vgRenderHead() {
   // Met FTP-verschil één zin ("FTP +8 W in 90 dagen, fitheid ..."), anders twee zinnen.
   const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
   const lt = dFtp != null ? light.join(', ') : light.map(cap).join('. ');
-  titleEl.innerHTML = _plEsc(heavy) + ' <span class="pf-verdict__light">' + pfGlueTerm(cap(lt) + '.') + '</span>';
+  const ftpLink = ftpNow == null && !S.data?.settings?.ftp
+    ? ' <a href="/instellingen" style="color:var(--accent)" onclick="return openFtpInstelling()">Vul je FTP in bij Instellingen</a>.' : '';
+  titleEl.innerHTML = _plEsc(heavy) + ' <span class="pf-verdict__light">' + pfGlueTerm(cap(lt) + '.') + ftpLink + '</span>';
 
   // Chips alleen bij een waarschuwing.
   const chips = [];
@@ -6469,12 +6482,12 @@ function admDrawHistogram(svgId, data, color, labelKey, valueKey, unitLabel) {
 }
 
 const ADM_SERIES = [
-  { key:'power',    label:'Vermogen', color:'#3B82F6', dataKey:'powerTimeline',    valueKey:'w',   unit:'W',    axisPosition:'left',  yDomain: (data, ftp) => [0, Math.max(...data.map(p=>p.w), (ftp||280)*1.1)] },
+  { key:'power',    label:'Vermogen', color:'#3B82F6', dataKey:'powerTimeline',    valueKey:'w',   unit:'W',    axisPosition:'left',  yDomain: (data, ftp) => [0, Math.max(...data.map(p=>p.w), (ftp||0)*1.1)] },
   { key:'hr',       label:'Hartslag', color:'#EF4444', dataKey:'hrTimeline',       valueKey:'hr',  unit:'bpm',  axisPosition:'right', yDomain: (data) => [Math.min(...data.map(p=>p.hr))-5, Math.max(...data.map(p=>p.hr))+5] },
   { key:'speed',    label:'Snelheid', color:'#10B981', dataKey:'velocityTimeline', valueKey:'v',   unit:'km/u', axisPosition:'right', yDomain: (data) => [0, Math.max(...data.map(p=>p.v))*1.1] },
   { key:'cadence',  label:'Cadans',   color:'#F59E0B', dataKey:'cadenceTimeline',  valueKey:'c',   unit:'rpm',  axisPosition:'right', yDomain: (data) => [Math.min(...data.map(p=>p.c))-5, Math.max(...data.map(p=>p.c))+5] },
   { key:'gradient',     label:'Helling',  color:'#8B5CF6', dataKey:'gradientTimeline',     valueKey:'g', unit:'%',   axisPosition:'right', yDomain: (data) => [Math.min(...data.map(p=>p.g))-1, Math.max(...data.map(p=>p.g))+1] },
-  { key:'rollingpower', label:'Gem. 30s', color:'#FBBF24', dataKey:'rollingPowerTimeline', valueKey:'w', unit:'W',   axisPosition:'left',  yDomain: (data, ftp) => [0, Math.max(...data.map(p=>p.w), (ftp||280)*1.1)] },
+  { key:'rollingpower', label:'Gem. 30s', color:'#FBBF24', dataKey:'rollingPowerTimeline', valueKey:'w', unit:'W',   axisPosition:'left',  yDomain: (data, ftp) => [0, Math.max(...data.map(p=>p.w), (ftp||0)*1.1)] },
 ];
 
 function admSwitchTab() { /* no-op: activity page uses grid layout instead of tabs */ }
@@ -6555,7 +6568,7 @@ function admRenderMainChart(d, FTP) {
 
   // Power zone-bands als achtergrond (context)
   const powerData = clip(d.powerTimeline);
-  if (powerData.length > 1) {
+  if (FTP && powerData.length > 1) {
     const maxP = Math.max(...powerData.map(p => p.w), FTP * 1.1) || 1;
     const powYfn = w => pad.top + (1 - w / maxP) * drawH;
     [[0,0.55],[0.55,0.75],[0.75,0.90],[0.90,1.05],[1.05,1.5]].forEach(([lo,hi], i) => {
@@ -6586,7 +6599,7 @@ function admRenderMainChart(d, FTP) {
   }
 
   // FTP-lijn
-  if (admSeriesVisible['power'] && powerData.length > 1) {
+  if (FTP && admSeriesVisible['power'] && powerData.length > 1) {
     const maxP = Math.max(...powerData.map(p => p.w), FTP * 1.1) || 1;
     const powYfn = w => pad.top + (1 - w / maxP) * drawH;
     const ftpY = powYfn(FTP);
@@ -6871,7 +6884,7 @@ function admToggleSeries(key) {
         '<span class="adm-pill-dot"></span>' + s.label + '</span>';
     }).join('');
   }
-  if (d && FTP) admRenderMainChart(d, FTP);
+  if (d) admRenderMainChart(d, FTP);
 }
 
 function admInitMap(gpsTrack) {
@@ -7008,7 +7021,7 @@ async function renderActivityPage(id) {
   }
 
   const a = d.activity;
-  const FTP = d.ftp || 280;
+  const FTP = d.ftp || null; // null = onbekend: geen zones en geen FTP-lijn
   window._admCurrentDetail = d;
   window._admCurrentFTP = FTP;
 
@@ -7798,8 +7811,7 @@ function admZoneLegend(svgId, zones, unit, pctPerZone) {
   el.after(row);
 }
 
-function admRenderDistributies(d, FTP) {
-  const ftp = FTP || 280;
+function admRenderDistributies(d, ftp) {
   const hasPower = d.powerTimeline?.length > 1;
   // Hartslagzones op LTHR (Friel) uit de detail-API (engine.hrZoneBounds, fiets of
   // loop naar sporttype). Zonder LTHR geen hartslagzones, bewust geen HRmax-terugval.
@@ -7834,7 +7846,9 @@ function admRenderDistributies(d, FTP) {
   ] : null;
   const zonePctThresh = pZ;
 
-  if (hasPower) {
+  if (hasPower && !ftp) {
+    document.getElementById('adm-power-hist').outerHTML = '<p class="adm-no-data">Zonder FTP geen vermogenszones. <a href="/instellingen" style="color:var(--accent)">Vul je FTP in bij Instellingen</a></p>';
+  } else if (hasPower) {
     const powerSvg = document.getElementById('adm-power-hist');
     const counts = [0, 0, 0, 0, 0];
     d.powerTimeline.forEach(p => {
@@ -7894,9 +7908,7 @@ function admRenderDistributies(d, FTP) {
   }
 }
 
-function admRenderAnalyse(d, FTP) {
-  const ftp = FTP || 280;
-
+function admRenderAnalyse(d, ftp) {
   const hasScatter  = d.powerTimeline?.length > 1 && d.hrTimeline?.length > 1;
   const hasDrift    = d.powerTimeline?.length > 1 && d.hrTimeline?.length > 1;
   const hasQuadrant = d.powerTimeline?.length > 1 && d.cadenceTimeline?.length > 1;
@@ -7935,17 +7947,19 @@ function admRenderAnalyse(d, FTP) {
         ctx.fillStyle = '#6B7280'; ctx.font = '8px sans-serif'; ctx.textAlign = 'right';
         ctx.fillText(Math.round(maxHR - (i / 4) * (maxHR - minHR)), pL - 2, y + 3);
       }
-      const ftpX = pL + (ftp / maxW) * dW;
-      ctx.strokeStyle = 'rgba(239,68,68,0.3)'; ctx.setLineDash([4, 4]);
-      ctx.beginPath(); ctx.moveTo(ftpX, pT); ctx.lineTo(ftpX, pT + dH); ctx.stroke();
-      ctx.setLineDash([]);
+      if (ftp) {
+        const ftpX = pL + (ftp / maxW) * dW;
+        ctx.strokeStyle = 'rgba(239,68,68,0.3)'; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(ftpX, pT); ctx.lineTo(ftpX, pT + dH); ctx.stroke();
+        ctx.setLineDash([]);
+      }
       pairs.forEach(p => {
         const x = pL + (p.w / maxW) * dW;
         const y = pT + ((maxHR - p.hr) / (maxHR - minHR)) * dH;
         const r = p.w / ftp;
         const zi = r < 0.55 ? 0 : r < 0.75 ? 1 : r < 0.90 ? 2 : r < 1.05 ? 3 : 4;
         ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2);
-        ctx.fillStyle = ADM_ZONE_COLORS[zi] + '99'; ctx.fill();
+        ctx.fillStyle = ftp ? ADM_ZONE_COLORS[zi] + '99' : 'rgba(59,130,246,0.6)'; ctx.fill();
       });
       ctx.fillStyle = '#6B7280'; ctx.font = '8px sans-serif'; ctx.textAlign = 'center';
       [0, 0.25, 0.5, 0.75, 1.0].forEach(pct => {
@@ -8030,10 +8044,12 @@ function admRenderAnalyse(d, FTP) {
         ctx.fillStyle = `rgba(59,130,246,${Math.min(0.9, val / maxD)})`;
         ctx.fillRect(pL + xi * cw2, pT + yi * ch2, cw2, ch2);
       }));
-      const ftpX = pL + (ftp / maxW) * dW;
-      ctx.strokeStyle = 'rgba(239,68,68,0.5)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(ftpX, pT); ctx.lineTo(ftpX, pT + dH); ctx.stroke();
-      ctx.setLineDash([]);
+      if (ftp) {
+        const ftpX = pL + (ftp / maxW) * dW;
+        ctx.strokeStyle = 'rgba(239,68,68,0.5)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(ftpX, pT); ctx.lineTo(ftpX, pT + dH); ctx.stroke();
+        ctx.setLineDash([]);
+      }
       ctx.fillStyle = '#6B7280'; ctx.font = '8px sans-serif'; ctx.textAlign = 'center';
       [0, 0.5, 1.0].forEach(pct => ctx.fillText(Math.round(pct * maxW) + 'W', pL + pct * dW, pT + dH + 14));
       ctx.textAlign = 'right';
@@ -8382,16 +8398,20 @@ function renderInstellingenTab() {
   const term = (k, lbl, v) => window.PFTip ? PFTip.term(k, lbl, v) : lbl;
   document.getElementById('stDate').textContent = 'Instellingen · ' + new Date().toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
+  // Gemeten FTP, anders de ingevulde, anders onbekend (canon:FIE-03): nooit een aangenomen getal.
+  const ftpVal = ftpInfo?.ftp ?? (cfg.ftp || null);
+
   // Oordeelkop: zwaar wat ontbreekt, licht wat dat kost plus de FTP-bron en open suggesties
-  const missing = [!lthr && 'LTHR fiets', !lthrRun && 'LTHR hardlopen', !pace && 'drempeltempo'].filter(Boolean);
+  const missing = [!ftpVal && 'FTP', !lthr && 'LTHR fiets', !lthrRun && 'LTHR hardlopen', !pace && 'drempeltempo'].filter(Boolean);
   const heavy = missing.length
-    ? (missing.length > 1 ? (missing.length === 2 ? 'Twee' : 'Drie') + ' drempels ontbreken.' : missing[0].charAt(0).toUpperCase() + missing[0].slice(1) + ' ontbreekt.')
+    ? (missing.length > 1 ? ['Twee', 'Drie', 'Vier'][missing.length - 2] + ' drempels ontbreken.' : missing[0].charAt(0).toUpperCase() + missing[0].slice(1) + ' ontbreekt.')
     : 'Drempels op orde.';
   const light = [];
   if (!lthr || !lthrRun) light.push('Zonder ' + term('lthr', 'LTHR') + ' geen hartslagzones en hrTSS voor ' + (!lthr && !lthrRun ? 'fiets en hardlopen' : !lthr ? 'de fiets' : 'hardlopen') + '.');
   if (!pace) light.push('Zonder drempeltempo rekent hardlopen met hrTSS in plaats van rTSS.');
-  light.push(ftpInfo
-    ? 'Je ' + term('ftp', 'FTP') + ' komt uit je beste 20 minuten van de afgelopen 60 dagen.'
+  light.push(!ftpVal
+    ? 'Zonder ' + term('ftp', 'FTP') + ' geen wattdoelen en geen vermogenszones; je fietst op gevoel en hartslag.'
+    : ftpInfo ? 'Je ' + term('ftp', 'FTP') + ' komt uit je beste 20 minuten van de afgelopen 60 dagen.'
     : 'De ' + term('ftp', 'FTP') + ' is je terugval: geen rit met vermogensmeter in 60 dagen.');
   const ftpSug = ftpSuggestion(ftpInfo, cfg);
   const nSug = (ftpSug ? 1 : 0) + ['lthrRide', 'lthrRun', 'thresholdPace'].filter(k => thrSug[k]).length;
@@ -8399,16 +8419,16 @@ function renderInstellingenTab() {
   document.getElementById('stTitle').innerHTML = _stEsc(heavy) + ' <span class="pf-verdict__light">' + light.join(' ') + '</span>';
 
   // Drempels als legenda in de kop van hun zoneband (geen losse KPI-rij)
-  const ftpVal = ftpInfo?.ftp ?? (cfg.ftp || 280);
   const k = (lbl, val, sub) => '<span class="vd-k"><span class="vd-k-l">' + lbl + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>';
-  const kFtp = k(term('ftp', 'FTP', ftpVal + ' W'), ftpVal, 'W · ' + (ftpInfo ? 'berekend' : 'terugval'));
+  const kFtp = !ftpVal ? k(term('ftp', 'FTP'), '–', 'nog niet bekend') : k(term('ftp', 'FTP', ftpVal + ' W'), ftpVal, 'W · ' + (ftpInfo ? 'berekend' : 'terugval'));
   const kLthr = v => k(term('lthr', 'LTHR', v + ' bpm'), v, 'bpm');
   const kPace = pace ? k('Drempeltempo', formatSecToPace(pace), '/km') : '';
 
   // Zonebanden
   const pz = powerZonePct(cfg);
   const pct = v => v + '%';
-  const pwrFoot = `<span>Vermogen genegeerd <b>${dmy(cfg.unreliablePowerStart || '2020-01-01')} tot ${dmy(cfg.unreliablePowerEnd || '2020-12-31')}</b></span><span>Z5 = alles boven Z4</span>`;
+  const ftpLeeg = ftpVal ? '' : '<span>Je FTP volgt uit een rit met vermogensmeter, of vul hem zelf in.</span><button type="button" class="pf-btn-soft" onclick="openFtpInstelling(this)">FTP invullen</button>';
+  const pwrFoot = ftpLeeg || `<span>Vermogen genegeerd <b>${dmy(cfg.unreliablePowerStart || '2020-01-01')} tot ${dmy(cfg.unreliablePowerEnd || '2020-12-31')}</b></span><span>Z5 = alles boven Z4</span>`;
   const hrMaxFoot = th.hrMax ? `<span>Max hartslag <b>${th.hrMax}</b>${th.hrMaxIsDefault ? ' (standaard)' : ''} · terugval zonder vermogen en LTHR</span>` : '';
   const hrRow = (t, b, foot, anchor, extra) => {
     if (!b || !anchor) return `<div class="st-zrow is-off">${_stHead(t, 'uit LTHR · Friel', extra)}<div class="st-zfoot"><span>Stel je LTHR voor deze sport in om de zones te zien.</span></div></div>`;
@@ -8424,7 +8444,7 @@ function renderInstellingenTab() {
   // LTHR hardlopen en drempeltempo uit engine.suggestThresholds. Alle waarden
   // komen uit engine.js; de frontend toont en schrijft alleen bij Overnemen.
   const rows = [];
-  if (ftpSug) rows.push(`<div class="st-sug"><div><b>FTP-terugval</b><small>terugval gelijkzetten aan de berekende FTP</small></div><div class="st-sug-v">+${ftpSug.diff}<small> W boven terugval</small></div><div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnFtpSugTake" onclick="takeFtpSuggestion()">Overnemen</button><button type="button" class="pf-btn-text" onclick="dismissFtpSuggestion()">Negeren</button></div></div>`);
+  if (ftpSug) rows.push(`<div class="st-sug"><div><b>FTP-terugval</b><small>terugval gelijkzetten aan de berekende FTP</small></div><div class="st-sug-v">${ftpSug.diff == null ? ftpSug.ftp + '<small> W · nog niet ingesteld</small>' : '+' + ftpSug.diff + '<small> W boven terugval</small>'}</div><div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnFtpSugTake" onclick="takeFtpSuggestion()">Overnemen</button><button type="button" class="pf-btn-text" onclick="dismissFtpSuggestion()">Negeren</button></div></div>`);
   for (const kind of ['lthrRide', 'lthrRun', 'thresholdPace']) {
     const sg = thrSug[kind];
     if (!sg) continue;
@@ -8441,7 +8461,7 @@ function renderInstellingenTab() {
   document.getElementById('stSuggest').innerHTML = rows.length
     ? rows.join('') + '<div id="stSuggestMsg" class="hidden"></div><p class="pl-note">Alleen omhoog. LTHR fiets telt alleen ritten met gemeten vermogen op minstens 90% FTP; hardlopen alleen wedstrijden of lopen op minstens 95% van je drempelsnelheid.</p>'
     : `<p class="pl-note">${!ftpInfo ? 'Geen FTP-suggestie: er is geen rit met vermogensmeter in de afgelopen 60 dagen.'
-        : ftpInfo.ftp > (Number.isFinite(cfg.ftp) ? cfg.ftp : 280) ? 'FTP-suggestie genegeerd. Hij komt terug zodra je berekende FTP verder stijgt.'
+        : ftpInfo.ftp > (cfg.ftp || 0) ? 'FTP-suggestie genegeerd. Hij komt terug zodra je berekende FTP verder stijgt.'
         : 'Geen FTP-suggestie: je berekende FTP ligt niet boven je terugval.'} Geen LTHR- of tempo-suggestie: geen inspanning in de afgelopen 60 dagen die boven je huidige drempel ligt en de kwaliteitseisen haalt.</p>`;
 
   // Alertdrempels
@@ -8455,7 +8475,7 @@ function renderInstellingenTab() {
   document.getElementById('stRpe').textContent = nl(cfg.defaultRPE || 7.5, 1);
 
   // Paneelhints
-  document.getElementById('stFtpHint').textContent = 'Alleen gebruikt zonder rit met vermogensmeter in de afgelopen 60 dagen. ' + (ftpInfo ? 'Nu niet in gebruik.' : 'Nu in gebruik.');
+  document.getElementById('stFtpHint').textContent = 'Alleen gebruikt zonder rit met vermogensmeter in de afgelopen 60 dagen. ' + (ftpInfo ? 'Nu niet in gebruik.' : ftpVal ? 'Nu in gebruik.' : 'Nog leeg: zonder FTP geen wattdoelen.');
   document.getElementById('stHrMaxHint').textContent = 'Terugval voor zoneclassificatie als vermogen en LTHR ontbreken.' + (th.hrMax && th.hrMaxIsDefault ? ' Leeg: engine-standaard ' + th.hrMax + '.' : '');
   if (th.hrMax) document.getElementById('sHrMax').placeholder = th.hrMax;
   document.getElementById('stZoneHint').textContent = 'Engine-standaard ' + PF_POWER_ZONE_DEFAULTS.join(' · ') + '.';
@@ -8469,10 +8489,10 @@ function renderInstellingenTab() {
 function ftpSuggestion(ftpInfo, cfg) {
   const ftp = ftpInfo?.ftp;
   if (!Number.isFinite(ftp)) return null;
-  const fallback = Number.isFinite(cfg?.ftp) ? cfg.ftp : 280; // zelfde terugval als formulier en kerncijfer
-  if (ftp <= fallback) return null;
+  const fallback = cfg?.ftp || null; // niets ingevuld: voorstel zonder verschil
+  if (fallback && ftp <= fallback) return null;
   if (Number.isFinite(cfg?.ftpSuggestionDismissed) && ftp <= cfg.ftpSuggestionDismissed) return null;
-  return { ftp, diff: ftp - fallback };
+  return { ftp, diff: fallback ? ftp - fallback : null };
 }
 
 async function _saveFtpSuggestion(patch) {
@@ -8648,6 +8668,13 @@ function openStSheet(sec, opener) {
   sheet.classList.add('is-open');
   document.getElementById('stScrim').classList.add('is-open');
   sheet.querySelector('.st-sec.is-active input')?.focus({ preventScroll: true });
+}
+// Naar het FTP-veld, ook vanaf een andere tab (lege staat zonder FTP).
+function openFtpInstelling(opener) {
+  if (currentTab !== 'instellingen') { showTab('instellingen'); opener = null; }
+  openStSheet('drempels', opener);
+  document.getElementById('sFtp')?.focus();
+  return false;
 }
 function closeStSheet() {
   const sheet = document.getElementById('stSheet');

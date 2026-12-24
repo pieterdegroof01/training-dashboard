@@ -7,8 +7,8 @@ const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, classifyRunSpike,
         deriveLevel, historyDaysOf, clampProfileParams, selectPeriodizationProfile, deriveMode,
         phaseForWeeksToEvent, weekDistribution,
         isPlannedLegsSession, isChosenWorkout, ftpForDate, computeETLForActivity, legLoadHistory, legLoadEvents, estimatePlannedLegLoad,
-        cyclingCeilingFromEvent, cyclingCeilingAt, NO_CYCLING_CEILING, EVENT_PROFILES, EVENT_DAY_TSS_FALLBACK, deriveFixedSessionRole,
-        planRideWeek, FIRST_INTERVAL_MIN_RIDE, planRunWeek, firstIntervalFor, runWalkMinutes, runWalkDuration, TAPER_LOAD_FACTOR, RACE_WEEK_LOAD_FACTOR } = require('./engine');
+        cyclingCeilingAt, EVENT_PROFILES, EVENT_DAY_TSS_FALLBACK, deriveFixedSessionRole,
+        planRideWeek, FIRST_INTERVAL_MIN_RIDE, planRunWeek, runWeekLimits, firstIntervalFor, runWalkMinutes, runWalkDuration, TAPER_LOAD_FACTOR, RACE_WEEK_LOAD_FACTOR } = require('./engine');
 // Periodiseringsconstanten uit het regelregister (docs/canon/regels/PER.json):
 // harde sessies (canon:PER-23) en dagverdeling (canon:PER-26). Niet hier
 // wijzigen: pas het register aan en draai `npm run canon:gen`.
@@ -25,6 +25,7 @@ const { MIN_HOURS_BETWEEN_HIT, MAINTENANCE_HIT_SESSIONS, HIT_SESSION_TSS,
         // Gekozen intensiteit (canon:PER-31).
         INTENSITY_NORMAL_HIT_SESSIONS, INTENSITY_HARD_HIT_SESSIONS, INTENSITY_HARD_MIN_RIDES } = require('./canonConstants.generated');
 const CANON = require('./canonConstants.generated');
+const { isStrengthGoal, sessionsForWeek, weekTrainings, placeTrainings, enduranceCeiling, legsBeforeLong, isStrength } = require('./strengthWeek');
 // Sinds C5j zijn fase, blokweek, herstelweek, taper, weekdoel en verdeling
 // engine-uitvoer (computeTrainingPlan/computeMacrocycle). De planner verdeelt
 // die cijfers alleen nog over sessies.
@@ -1577,12 +1578,12 @@ function separationLevel(hoursBetween, required, params) {
 // modaliteit naar hardlopen. Een doel zonder wedstrijd krijgt zijn sport van de
 // weekrij (engine-discipline, canon:PER-24); zie buildMacrocycle.
 function goalModalityOf(goal) {
-  if (goal && goal.sport === 'running' && goal.type !== 'strength') return 'running';
+  if (goal && goal.sport === 'running' && !isStrengthGoal(goal.type)) return 'running';
   return goalModality(goal && goal.type);
 }
 
 function goalModality(type) {
-  if (type === 'strength') return 'strength';
+  if (isStrengthGoal(type)) return 'strength';
   if (type === 'running')  return 'running';
   return 'cycling'; // event, composition, ftp, vo2max, base, maintenance: fiets, tenzij het doel een loopsport draagt
 }
@@ -1604,11 +1605,13 @@ function phaseForGoal(goal, weekStartISO) {
 // kracht-dominant kiest 3 uit 3-4 (ondergrens, PPL-herstelbaarheid). De
 // hardloop-dominante tabel staat niet expliciet in sectie 5 ("etc.") en is
 // naar analogie met de fiets-tabel geëxtrapoleerd.
+// Het aantal krachttrainingen volgt uit canon:KRA-15 en, met kracht als hoofddoel,
+// uit canon:KRA-17; de eigen keuze gaat voor (strengthWeek.sessionsForWeek).
 // canon:PER-24
 const SESSION_TABLE = {
-  cycling:  (phase) => ({ cycling: 4, strength: (phase === 'base' || phase === 'build') ? 2 : 1, running: 1 }),
+  cycling:  (phase) => ({ cycling: 4, strength: CANON.STRENGTH_SUPPORT_SESSIONS[phase], running: 1 }),
   strength: ()      => ({ strength: 3, cycling: 2, running: 1 }),
-  running:  (phase) => ({ running: 4, strength: (phase === 'base' || phase === 'build') ? 2 : 1, cycling: 1 }),
+  running:  (phase) => ({ running: 4, strength: CANON.STRENGTH_SUPPORT_SESSIONS[phase], cycling: 1 }),
 };
 
 function resolveGoalPriority(goalSet, weekStartISO, nowMs) {
@@ -1659,11 +1662,16 @@ function resolveGoalPriority(goalSet, weekStartISO, nowMs) {
 // van de week zelf staat in runPlan.js. Niet hier wijzigen.
 const { RUNNING_SESSION_MIN, RUN_WEEK_GROWTH_CAP, RUN_QUALITY_LONG_GAP_DAYS, RUN_DAYS_ADVISED, RECOVERY_LOAD_FACTOR } = require('./canonConstants.generated');
 
+// Frequentie in taper en raceweek als deel van normaal.
+const TAPER_DAY_FACTOR = 0.8;
+
 // Puur. Neemt de weekrijen van de engine (trainingPlan.macrocycle) over en
 // voegt alleen toe wat de planner zelf beslist: de sessieverdeling over
 // modaliteiten. Fase, blokweek, herstelweek, taper, weekdoel en verdeling
 // komen ongewijzigd uit de engine; hier wordt niets daarvan herrekend.
-function buildMacrocycle(goalSet, trainingPlan, nowMs) {
+// strength: { settings, hevyWorkouts } voor het gekozen aantal krachttrainingen en
+// het krachtniveau; zonder die invoer geldt het aantal van de canon.
+function buildMacrocycle(goalSet, trainingPlan, nowMs, strength = {}) {
   const active = (goalSet || []).filter(g => g.status === 'active');
   return ((trainingPlan && trainingPlan.macrocycle) || []).map(row => {
     // C8: van de A-doelen telt alleen het anker van deze week (engine anchor_date).
@@ -1674,19 +1682,28 @@ function buildMacrocycle(goalSet, trainingPlan, nowMs) {
     const priority = resolveGoalPriority(rowGoals, row.week_start, nowMs);
     const dominantType = priority.dominant ? priority.dominant.type : 'base';
     const dominantModality = priority.dominant ? goalModalityOf(priority.dominant) : 'cycling';
-    let strengthSessions = priority.sessionBudget.strength;
+    const kracht = priority.dominant ? sessionsForWeek({ ...row, dominant_type: dominantType, dominant_modality: dominantModality }, strength) : null;
+    const strengthSessions = kracht ? kracht.sessions : 0;
     let runningSessions = priority.sessionBudget.running;
     let runningMinutesCap = runningSessions * RUNNING_SESSION_MIN;
     if (row.phase === 'taper' || row.phase === 'race_week') {
       // Frequentie hooguit 20% omlaag in de taper; intensiteit blijft ongemoeid.
-      strengthSessions = Math.max(1, Math.round(strengthSessions * 0.8));
+      // Kracht staat vanaf de piek al op zijn eigen aantal (canon:KRA-15).
       // Is lopen de hoofdsport, dan verlaagt runVolumeFactor de minuten al.
-      if (runningSessions > 0) runningSessions = Math.max(1, Math.round(runningSessions * 0.8));
-      if (dominantModality !== 'running') runningMinutesCap = Math.round(runningMinutesCap * 0.8);
+      if (runningSessions > 0) runningSessions = Math.max(1, Math.round(runningSessions * TAPER_DAY_FACTOR));
+      if (dominantModality !== 'running') runningMinutesCap = Math.round(runningMinutesCap * TAPER_DAY_FACTOR);
+    }
+    // canon:INT-15: bij een krachtdoel begrenst endurance_sessions fietsen en
+    // lopen samen; de solver verdeelt ze over de sporten met een tijdvak.
+    if (kracht && kracht.enduranceSessions != null) {
+      runningSessions = kracht.enduranceSessions;
+      runningMinutesCap = runningSessions * RUNNING_SESSION_MIN;
     }
     return {
       ...row,
       strength_sessions: strengthSessions,
+      strength_chosen: !!(kracht && kracht.chosen),
+      endurance_sessions: kracht ? kracht.enduranceSessions : null,
       running_sessions: runningSessions,
       running_minutes_cap: runningMinutesCap,
       dominant_modality: dominantModality,
@@ -1716,10 +1733,7 @@ const DEFAULT_SLOT_HOUR = 18;
 // op beenbelasting uit Hevy (legLoadEvents, cyclingCeilingAt). De planner
 // rekent het niet zelf.
 
-// Temporele voorkeur binnen de week, geen selectievolgorde.
-const STRENGTH_SPLIT_ORDER = ['push', 'pull', 'legs'];
-
-// Lengte van een krachtsessie zolang de planner het tijdvak niet volgt. canon:KRA-24
+// Lengte van een krachtsessie zonder bekend tijdvak (vaste sessies). canon:KRA-24
 const { STRENGTH_SESSION_MIN } = CANON;
 
 // C8: terugval voor de TSS die een wedstrijddag van het weekbudget vrijhoudt,
@@ -1732,6 +1746,12 @@ const EVENT_DAY_TSS_RESERVE = EVENT_DAY_TSS_FALLBACK;
 // een paar korte versnellingen op wedstrijdintensiteit; past bij Bosquet 2007
 // (intensiteit behouden in de taper). Korter slot: geen opener, wel melding.
 const OPENER_MIN_SLOT = { cycling: 30, running: 25 };
+
+// Aangenomen starttijd van een wedstrijd (keuze); telt alleen voor de 48 uur zonder zware benen.
+const RACE_START = '09:00';
+const LEGS_BEFORE_LONG_MS = CANON.LEGS_BEFORE_LONG_HOURS * 3600000;
+// Kortste krachttraining. canon:KRA-24
+const MIN_STRENGTH_SLOT = Math.min(...Object.keys(CANON.STRENGTH_SESSION_CONTENT).map(Number));
 
 // Kortste rit die nog in een slot past waar al een loop in staat (keuze).
 const MIN_SHARED_RIDE_MIN = 30;
@@ -1989,32 +2009,7 @@ function plannedRunDistanceM(blokken, thresholdPace) {
   }, 0);
 }
 
-// Rønnestad en Mujika bouwen hun protocol op zwaar beenwerk, dus bij één of
-// twee krachtsessies per week is legs de sessie die je niet mag laten
-// vallen; STRENGTH_SPLIT_ORDER is de temporele voorkeur, geen prioritering
-// van de pool. Legs gaat daarom eerst, zolang legsBudget het toelaat.
-function selectStrengthSplits(n, legsBudget) {
-  const budget = Math.max(0, legsBudget);
-  const splits = [];
-  let legsUsed = 0;
-  while (legsUsed < budget && splits.length < n) {
-    splits.push('legs');
-    legsUsed++;
-  }
-  let ri = 0;
-  while (splits.length < n) {
-    const candidate = STRENGTH_SPLIT_ORDER[ri % STRENGTH_SPLIT_ORDER.length];
-    ri++;
-    if (candidate === 'legs') {
-      if (legsUsed >= budget) continue;
-      legsUsed++;
-    }
-    splits.push(candidate);
-  }
-  return splits;
-}
-
-const STRENGTH_SPLIT_TITLES = { push: 'Kracht push', pull: 'Kracht pull', legs: 'Kracht benen', full: 'Kracht full body' };
+const STRENGTH_SPLIT_TITLES = { push: 'Kracht push', pull: 'Kracht pull', legs: 'Kracht benen', full: 'Kracht full body', upper: 'Kracht bovenlichaam', lower: 'Kracht onderlichaam' };
 
 function buildStrengthSession(date, split, durationMin, timeOfDay) {
   return {
@@ -2230,7 +2225,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const legHistory = legLoadHistory(state.hevyWorkouts || [], state.templatesById || {});
   const legsEvents = legLoadEvents({ weekPlan: existingSessions || {}, hevyWorkouts: state.hevyWorkouts || [],
                                      templatesById: state.templatesById || {}, nowMs });
-  let existingStrengthInWindow = 0;
+  const existingStrength = []; // krachtsessies in deze week, zonder gemiste
   let existingLegsInWindow = 0;
   let existingEnduranceTSSInWindow = 0; // fietsen + lopen delen dezelfde PMC-as
 
@@ -2240,8 +2235,9 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       const modality = sessionModality(s);
       occupiedByDate[date].add(modality);
 
-      if (inWindow(date) && isPlannedLegsSession(s, legHistory)) existingLegsInWindow++;
-      if (modality === 'strength' && inWindow(date)) existingStrengthInWindow++;
+      const legs = !s.missed && isPlannedLegsSession(s, legHistory);
+      if (inWindow(date) && legs) existingLegsInWindow++;
+      if (inWindow(date) && isStrength(s) && !s.missed) existingStrength.push({ date, s, id: s.strengthTrainingId || null, legs });
       if (modality === 'running' && inWindow(date)) {
         existingEnduranceTSSInWindow += s.targetTSS || 0;
       }
@@ -2299,7 +2295,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       if (!longAnchor || s.minutes > longAnchor.minutes) longAnchor = s;
     }
     if (longAnchor) longAnchor = { date: longAnchor.slot_date, minutes: longAnchor.minutes,
-                                   ms: slotStartMs(longAnchor.slot_date, longAnchor.time_of_day) };
+                                   ms: slotStartMs(longAnchor.slot_date, longAnchor.time_of_day), slot: longAnchor };
   }
   // Back-to-back (meerdaagse koers): fietsslot op de dag na de lange rit, anders
   // de dag ervoor. Ligt net als de lange rit vast vóór kracht en harde dagen.
@@ -2314,124 +2310,113 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       detail: 'Geen fietsslot op de dag na of vóór de lange rit' });
   }
 
-  // Stap 3: kracht.
-  // EP4: bij spierbehoud (lang doel vanaf build) full-body in plaats van de
-  // splits: doel full_body_target, minimaal full_body_min.
-  const strengthTarget = epStrength
-    ? Math.max(0, epStrength.full_body_target - existingStrengthInWindow)
-    : Math.max(0, mesocycle.strength_sessions - existingStrengthInWindow);
-  const legsBudget = Math.max(0, (mesocycle.dominant_modality === 'strength' ? 2 : 1) - existingLegsInWindow);
+  // Stap 3: kracht. strengthWeek.js kiest de trainingen en de tijdvakken volgens
+  // de canondomeinen INT en KRA; hier komen ze in de week.
+  const strengthFirst = isStrengthGoal(mesocycle.dominant_type);
+  const settings = state.settings || {};
+  const withMs = s => ({ ...s, ms: slotStartMs(s.slot_date, s.time_of_day), slot: s });
+  const occupied = (date, modality) => (occupiedByDate[date] || new Set()).has(modality);
+  // Met een eigen gekozen aantal geldt dat; anders het lagere van de canon en
+  // van het eventprofiel, dat het urenbudget meeweegt (EP4, spierbehoud).
+  const strengthWanted = epStrength && !mesocycle.strength_chosen
+    ? Math.min(epStrength.full_body_target, mesocycle.strength_sessions) : mesocycle.strength_sessions;
+  const strengthTarget = Math.max(0, strengthWanted - existingStrength.length);
 
-  let strengthCandidates = windowSlots.filter(s =>
-    (s.modalities || []).includes('strength') && !(occupiedByDate[s.slot_date] || new Set()).has('strength')
-    && !openerDateSet.has(s.slot_date));
-  if (longAnchor) {
-    // EP4: niet op de dag van de lange sessie, en een niet-lichte
-    // (been)sessie nooit binnen no_heavy_legs_hours_before_long ervóór
-    // (canon "Kracht en spierbehoud bij een lang doel"). Beenbelasting komt
-    // uit het bestaande legLoad-model (eigen Hevy-historie, anders default).
-    const freeMs = ((epStrength && epStrength.no_heavy_legs_hours_before_long) || 0) * 3600000;
-    const before = strengthCandidates.length;
-    strengthCandidates = strengthCandidates.filter(s => {
-      if (s.slot_date === longAnchor.date || s.slot_date === b2bDate) return false;
-      const candMs = slotStartMs(s.slot_date, s.time_of_day);
-      if (candMs > longAnchor.ms || longAnchor.ms - candMs >= freeMs) return true;
-      const est = estimatePlannedLegLoad({ split: epStrength ? 'full' : 'legs' }, legHistory, candMs);
-      return est.loadClass === 'light';
-    });
-    if (strengthCandidates.length < before) {
-      diagnostics.constraints.push({ kind: 'strength_kept_from_long', date: longAnchor.date,
-        detail: `${before - strengthCandidates.length} krachtslot(s) niet gebruikt: binnen ${freeMs / 3600000} u vóór de lange sessie` });
-    }
+  // Tijdvakken waar fietsen of lopen nog kan. Bij een krachtdoel vult duur wat overblijft.
+  const enduranceSlots = windowSlots.filter(s => (s.modalities || []).some(m => (m === 'cycling' || m === 'running') && !occupied(s.slot_date, m))).map(withMs);
+  // Dagen van de lange sessie en van wedstrijden: elke groep moet minstens een
+  // tijdvak overhouden zonder zware benen in de 48 uur ervoor. canon:INT-09
+  const longGroups = raceDates.map(d => [{ slot: null, ms: slotStartMs(d, RACE_START) }]);
+  for (const f of [fixedLong, fixedLongRun]) {
+    if (f && f.date >= today) longGroups.push([{ slot: null, ms: slotStartMs(f.date, f.s.timeOfDay) }]);
   }
-  const usedStrengthDates = new Set();
+  if (longAnchor && !longAnchor.fixed) longGroups.push([longAnchor]);
+  else if (!longAnchor && !(mesocycle.dominant_modality === 'running' ? fixedLongRun : fixedLong)) {
+    const mod = mesocycle.dominant_modality === 'running' ? 'running' : 'cycling';
+    const options = enduranceSlots.filter(s => (s.modalities || []).includes(mod) && !occupied(s.slot_date, mod) && !eventDays[s.slot_date]);
+    const longestMin = Math.max(0, ...options.map(s => s.minutes));
+    if (options.length) longGroups.push(options.filter(s => s.minutes === longestMin));
+  }
+
+  const strengthCandidates = windowSlots.filter(s =>
+    (s.modalities || []).includes('strength') && !occupied(s.slot_date, 'strength')
+    && !openerDateSet.has(s.slot_date)).map(withMs);
+  const usedStrengthSlots = new Set();
   // Minuten die een geplande loop al van een slot gebruikt (sleutel = het slot
   // uit windowSlots). Een slot voor fietsen én lopen heeft één tijdvak: de
   // fietsverdeling krijgt alleen wat de loop overlaat.
   const runMinutesBySlot = new Map();
+  // Starttijden van alle krachttrainingen: binnen 6 uur blijft duur rustig (canon:INT-05).
+  const strengthStarts = existingStrength.filter(e => e.s.timeOfDay).map(e => slotStartMs(e.date, e.s.timeOfDay));
+  const note = (kind, extra = {}) => diagnostics.constraints.push({ kind, date: null, ...extra });
 
-  const placedStrengthMs = [];
-  for (const [date, sessOnDate] of Object.entries(existingSessions || {})) {
-    if (!inWindow(date)) continue;
-    for (const s of sessOnDate) {
-      if (sessionModality(s) === 'strength') placedStrengthMs.push(slotStartMs(date, s.timeOfDay));
+  if (strengthTarget > 0) {
+    const withEndurance = strengthFirst && mesocycle.endurance_sessions !== 0
+      && (enduranceSlots.length > 0 || Object.entries(existingSessions || {}).some(([d, list]) => inWindow(d) && list.some(s => ['cycling', 'running'].includes(sessionModality(s)))));
+    const trainings = weekTrainings({ row: mesocycle, settings, weekPlan: existingSessions || {}, hevyWorkouts: state.hevyWorkouts || [],
+      templatesById: state.templatesById || {}, today, sessions: strengthTarget, withEndurance, legHistory, weekEnd, existing: existingStrength });
+    const short = strengthCandidates.filter(s => s.minutes < MIN_STRENGTH_SLOT);
+    if (short.length) note('strength_slot_too_short', { minutes: Math.max(...short.map(s => s.minutes)), need: MIN_STRENGTH_SLOT });
+    // EP4: geen kracht op de dag van de lange sessie of van de tweede lange dag.
+    const reserved = s => !!longAnchor && (s.slot_date === longAnchor.date || s.slot_date === b2bDate);
+    const longFree = (s, t) => t.load.loadClass === 'light' || !longAnchor || !(longAnchor.ms >= s.ms && longAnchor.ms - s.ms < LEGS_BEFORE_LONG_MS);
+    if (longAnchor) {
+      const kept = strengthCandidates.filter(s => s.minutes >= MIN_STRENGTH_SLOT
+        && (reserved(s) || !(trainings.lists(1)[0] || []).every(t => longFree(s, t.build(s)))));
+      if (kept.length) note('strength_kept_from_long', { date: longAnchor.date,
+        detail: `${kept.length} krachtslot(s) zonder zware benen: binnen ${LEGS_BEFORE_LONG_MS / 3600000} u vóór of op de dag van de lange sessie` });
     }
-  }
-
-  const cyclingSlotsForHitDamage = windowSlots.filter(s => (s.modalities || []).includes('cycling'));
-  const splits = epStrength ? Array(strengthTarget).fill('full') : selectStrengthSplits(strengthTarget, legsBudget);
-
-  for (const split of splits) {
-    const available = strengthCandidates.filter(s => !usedStrengthDates.has(s.slot_date));
-    if (!available.length) {
-      diagnostics.constraints.push({ kind: 'strength_no_slot', date: null, detail: `Geen kandidaat-slot meer voor split ${split}` });
-      continue;
-    }
-
-    let chosen = null;
-    if (split === 'legs' || split === 'full') {
-      // Legs stuurt de zoneplafonds, dus een legs-slot dat twee HIT-eligible
-      // fietsslots doodt is objectief slechter dan een dat er nul doodt.
-      let bestDamage = Infinity;
-      for (const cand of available) {
-        const candMs = slotStartMs(cand.slot_date, cand.time_of_day);
-        const candEvent = { startMs: candMs, ...estimatePlannedLegLoad({ split: 'legs' }, legHistory, candMs) };
-        const damage = cyclingSlotsForHitDamage.reduce((sum, c) => {
-          const ceiling = cyclingCeilingFromEvent(candEvent, slotStartMs(c.slot_date, c.time_of_day));
-          return ceiling.maxZone < NO_CYCLING_CEILING.maxZone ? sum + (c.minutes || 0) : sum;
-        }, 0);
-        if (!chosen || damage < bestDamage ||
-            (damage === bestDamage && candMs < slotStartMs(chosen.slot_date, chosen.time_of_day))) {
-          bestDamage = damage;
-          chosen = cand;
-        }
-      }
-    } else {
-      let bestDist = -Infinity;
-      for (const cand of available) {
-        const candMs = slotStartMs(cand.slot_date, cand.time_of_day);
-        const dist = placedStrengthMs.length
-          ? Math.min(...placedStrengthMs.map(ms => Math.abs(candMs - ms)))
-          : Infinity;
-        if (!chosen || dist > bestDist ||
-            (dist === bestDist && candMs < slotStartMs(chosen.slot_date, chosen.time_of_day))) {
-          bestDist = dist;
-          chosen = cand;
-        }
-      }
-    }
-
-    if (!chosen) continue;
-    usedStrengthDates.add(chosen.slot_date);
-    placedStrengthMs.push(slotStartMs(chosen.slot_date, chosen.time_of_day));
-    const session = buildStrengthSession(chosen.slot_date, split, STRENGTH_SESSION_MIN, chosen.time_of_day);
-    if (split === 'full' && epStrength) {
-      session.strengthTarget = { setsPerExercise: epStrength.sets_per_exercise, rpe: epStrength.rpe, legsVolume: epStrength.legs_volume };
-    }
-    addSession(chosen.slot_date, session, 'strength');
-    if (split === 'legs' || split === 'full') {
-      const startMs = slotStartMs(chosen.slot_date, chosen.time_of_day);
-      const est = estimatePlannedLegLoad(session, legHistory, startMs);
-      if (est.loadClass !== 'light') legsEvents.push({ date: chosen.slot_date, startMs, ...est });
-    }
-
-    prescriptions.push({
-      prescribed_date: chosen.slot_date,
-      session_type: split,
-      target_duration_min: STRENGTH_SESSION_MIN,
-      target_tss: null,
-      target_if: null,
-      blocks: [],
-      mesocycle: { phase: mesocycle.phase, mesocycleWeek: mesocycle.week_index, isRecoveryWeek: mesocycle.is_deload, weeksToEvent: mesocycle.weeks_to_event ?? null },
-      distribution_model: mesocycle.distribution_model,
-      rationale: split === 'full' && epStrength
-        ? `Kracht full body: spierbehoud richting lang doel, ${epStrength.sets_per_exercise.join('-')} werksets per oefening op RPE ${epStrength.rpe.join('-')}, beenvolume laag`
-        : `Kracht ${split}`,
-      modality: 'strength',
+    // canon:INT-11: hoogstens 2 beensessies naast duur, 1 vanaf de piek. Een eigen
+    // schema volgt PeakForm zoals het is.
+    const legSessions = ['base', 'build'].includes(mesocycle.phase) ? CANON.LEG_SESSIONS_BUILD : CANON.LEG_SESSIONS_RACE;
+    // canon:INT-13: een harde dag blijft vrij, tenzij een vaste rit of loop of een wedstrijd die al is.
+    const wantHard = strengthFirst || mesocycle.is_deload || state.intensity === 'easy'
+      || fixedHardRides.length || fixedHardRuns.length || raceDates.length ? 0 : 1;
+    const { chosen, room } = placeTrainings({
+      trainings, candidates: strengthCandidates, endurance: enduranceSlots, long: longGroups, legsEvents, strengthStarts,
+      goalFirst: strengthFirst, wantHard,
+      maxLegs: strengthFirst || trainings.own ? Infinity : Math.max(0, legSessions - existingLegsInWindow),
+      blocked: reserved,
     });
+    for (const { slot, training } of chosen) {
+      usedStrengthSlots.add(slot.slot);
+      strengthStarts.push(slot.ms);
+      const { split, minutes, load, fields } = training;
+      const session = Object.assign(buildStrengthSession(slot.slot_date, split, minutes, slot.time_of_day), fields);
+      const lighter = session.strengthLighter;
+      if (lighter) session.title += ', lichte week';
+      if (split === 'full' && epStrength && !session.strengthSource && !lighter) {
+        session.strengthTarget = { setsPerExercise: epStrength.sets_per_exercise, rpe: epStrength.rpe, legsVolume: epStrength.legs_volume };
+      }
+      addSession(slot.slot_date, session, 'strength');
+      if (load.loadClass !== 'light') legsEvents.push({ date: slot.slot_date, startMs: slot.ms, ...load });
+      if (training.short) note('strength_plan_long', { date: slot.slot_date, title: session.title, minutes: slot.minutes });
+      prescriptions.push({
+        prescribed_date: slot.slot_date,
+        session_type: split,
+        target_duration_min: minutes,
+        target_tss: null,
+        target_if: null,
+        blocks: [],
+        mesocycle: { phase: mesocycle.phase, mesocycleWeek: mesocycle.week_index, isRecoveryWeek: mesocycle.is_deload, weeksToEvent: mesocycle.weeks_to_event ?? null },
+        distribution_model: mesocycle.distribution_model,
+        rationale: session.strengthTarget
+          ? `Kracht full body: spierbehoud richting lang doel, ${epStrength.sets_per_exercise.join('-')} werksets per oefening op RPE ${epStrength.rpe.join('-')}, beenvolume laag`
+          : session.title,
+        modality: 'strength',
+      });
+    }
+    if (trainings.lighter && chosen.length) note('strength_lighter', { rule: trainings.lighter.rule });
+    const wanted = Math.min(trainings.count, strengthTarget) + existingStrength.length;
+    const placed = chosen.length + existingStrength.length;
+    if (chosen.length < room) note('strength_reduced', { placed, wanted }); // canon:INT-13
+    else if (placed < wanted) note('strength_no_slot', { placed, wanted, detail: `${placed} van ${wanted} krachttrainingen geplaatst` });
+    // canon:KRA-28: niet in een lichtere week, bij een beginnersstart, een herstart of vanaf de piek.
+    else if (!strengthFirst && mesocycle.strength_sessions === 1 && ['base', 'build'].includes(mesocycle.phase)
+      && !trainings.lighter && trainings.stage === 'normal') note('strength_once');
   }
-  if (epStrength) {
-    const placedFull = prescriptions.filter(p => p.modality === 'strength').length + existingStrengthInWindow;
+  if (epStrength && strengthWanted > 0) {
+    const placedFull = prescriptions.filter(p => p.modality === 'strength' && p.session_type !== 'upper').length + existingStrength.length;
     if (placedFull < epStrength.full_body_min) {
       diagnostics.constraints.push({ kind: 'strength_min_not_met', date: null,
         detail: `${placedFull} van minimaal ${epStrength.full_body_min} krachtsessie(s) geplaatst` });
@@ -2441,10 +2426,10 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   // Stap 4: zoneplafonds. Vervangt maxZoneForDate.
   const remainingCyclingSlots = windowSlots
     .filter(s => (s.modalities || []).includes('cycling')
-      && !usedStrengthDates.has(s.slot_date)
+      && !usedStrengthSlots.has(s)
       && !(occupiedByDate[s.slot_date] || new Set()).has('cycling'))
     .map(s => {
-      const legsZone = cyclingCeilingAt(slotStartMs(s.slot_date, s.time_of_day), legsEvents).maxZone;
+      const legsZone = enduranceCeiling(slotStartMs(s.slot_date, s.time_of_day), legsEvents, strengthStarts);
       const maxZone = eventDays[s.slot_date] ? Math.min(legsZone, eventDays[s.slot_date].maxZone) : legsZone;
       diagnostics.zoneCeilings[s.slot_date] = maxZone;
       return Object.assign({}, s, { maxZone, slot: s });
@@ -2486,7 +2471,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       diagnostics.constraints.push({ kind: 'opener_no_slot', date: d, detail: 'herstel na vorig doel' });
       continue;
     }
-    const slot = windowSlots.find(s => s.slot_date === d && (s.modalities || []).includes('running') && !usedStrengthDates.has(d));
+    const slot = windowSlots.find(s => s.slot_date === d && (s.modalities || []).includes('running') && !usedStrengthSlots.has(s));
     const session = slot && slot.minutes >= OPENER_MIN_SLOT.running
       ? buildRunSession(d, 'opener', RUN_TSS_SENTINEL, slot.minutes, state.thresholdPace) : null;
     if (!session) {
@@ -2503,7 +2488,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const runCandidatesRaw = windowSlots.filter(s =>
     (s.modalities || []).includes('running')
     && !(occupiedByDate[s.slot_date] || new Set()).has('running')
-    && !usedStrengthDates.has(s.slot_date)
+    && !usedStrengthSlots.has(s)
     && (!eventDays[s.slot_date] || recoveryRunOnly(s.slot_date)));
 
   const runnableCandidates = [];
@@ -2530,11 +2515,28 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     if (suboptimal) {
       diagnostics.constraints.push({ kind: 'run_legs_suboptimaal', date: cand.slot_date, detail: 'separationLevel suboptimaal' });
     }
-    runnableCandidates.push(cand);
+    // canon:INT-08 en canon:INT-05: zelfde plafond als voor fietsen; canon:INT-09: geen lange loop.
+    runnableCandidates.push({ ...cand, slot: cand, maxZone: enduranceCeiling(candMs, legsEvents, strengthStarts), afterLegs: legsBeforeLong(candMs, legsEvents) });
+  }
+
+  // canon:INT-15: naast een krachtdoel een vast aantal duursessies samen, verdeeld
+  // over de sporten met een tijdvak; de hoofdsport eerst. Wat er al staat telt mee.
+  const usedRunDates = new Set([...plannedRuns, ...(rp ? rp.done : [])].map(r => r.date));
+  let enduranceLeft = null;
+  if (strengthFirst && mesocycle.endurance_sessions != null) {
+    const usedRides = new Set((state.rideProfile ? state.rideProfile.done : []).map(r => r.date));
+    for (const [date, list] of Object.entries(existingSessions || {})) {
+      if (inWindow(date) && list.some(s => sessionModality(s) === 'cycling' && !s.missed)) usedRides.add(date);
+    }
+    const left = Math.max(0, mesocycle.endurance_sessions - usedRunDates.size - usedRides.size);
+    const room = { running: rp ? new Set(runnableCandidates.map(c => c.slot_date)).size : 0, cycling: new Set(remainingCyclingSlots.map(s => s.slot_date)).size };
+    const [first, second] = mesocycle.discipline === 'running' ? ['running', 'cycling'] : ['cycling', 'running'];
+    const forSecond = Math.min(room[second], Math.max(Math.floor(left / 2), left - room[first]));
+    enduranceLeft = { [first]: Math.min(room[first], left - forSecond), [second]: forSecond };
   }
 
   const paceKnown = state.thresholdPace > 0;
-  const runSessions = mesocycle.running_sessions ?? Math.ceil((mesocycle.running_minutes_cap || 0) / RUNNING_SESSION_MIN);
+  const runSessions = enduranceLeft ? enduranceLeft.running + usedRunDates.size : mesocycle.running_sessions ?? Math.ceil((mesocycle.running_minutes_cap || 0) / RUNNING_SESSION_MIN);
   if (!rp && runSessions > 0 && runnableCandidates.length) {
     diagnostics.constraints.push({ kind: 'run_profile_missing', date: null, detail: 'geen loopprofiel: geen loopsessies geplaatst' });
   } else if (rp && runSessions > 0 && (runnableCandidates.length || plannedRuns.length || rp.done.length)) {
@@ -2542,9 +2544,12 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     const epRun = epSport === 'running' ? ep : null;
     // Eén slot per dag: bij meerdere loopslots het langste.
     const candByDate = new Map();
-    for (const c of runnableCandidates) if (!candByDate.has(c.slot_date) || c.minutes > candByDate.get(c.slot_date).minutes) candByDate.set(c.slot_date, c);
+    for (const c of runnableCandidates) {
+      const best = candByDate.get(c.slot_date);
+      if (!best || c.minutes > best.minutes || (c.minutes === best.minutes && c.maxZone > best.maxZone)) candByDate.set(c.slot_date, c);
+    }
     // canon:PER-30: geen lange of kwaliteitsloop in het herstelvenster na een doel.
-    const days = [...candByDate.values()].map(c => ({ date: c.slot_date, minutes: c.minutes, long: !recoveryRunOnly(c.slot_date) }));
+    const days = [...candByDate.values()].map(c => ({ date: c.slot_date, minutes: c.minutes, long: !recoveryRunOnly(c.slot_date) && !c.afterLegs }));
 
     // canon:LOP-04: sprongregel op afstand, vertaald naar minuten van een
     // duurloop (10 min Z1, dan Z2). Zonder tempo of afstanden rekent runPlan
@@ -2558,15 +2563,24 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     }
     const longTarget = epRun && epLong ? longTargetFor(epLong, mesocycle) : null;
     const inTaper = mesocycle.phase === 'taper' || mesocycle.phase === 'race_week';
-    const week = { running_sessions: runSessions, running_minutes_cap: mesocycle.running_minutes_cap,
-                   running_volume_factor: runVolumeFactor(mesocycle), is_deload: !!mesocycle.is_deload, loading: !inTaper };
+    const langDoel = !!epRun && epRun.key !== 'run_short';
+    // canon:LOP-22: 4 x 45 minuten is geen plafond voor wie structureel meer loopt.
+    // Alleen als lopen de hoofdsport is; bij een krachtdoel geldt canon:INT-15.
+    const limits = !strengthFirst && mesocycle.dominant_modality === 'running'
+      ? runWeekLimits(rp, { sessions: runSessions, minutes: mesocycle.running_minutes_cap, longGoal: langDoel, dayFactor: inTaper ? TAPER_DAY_FACTOR : 1 })
+      : { sessions: runSessions, minutes: enduranceLeft ? runSessions * RUNNING_SESSION_MIN : mesocycle.running_minutes_cap, high: false };
+    const week = { running_sessions: limits.sessions, running_minutes_cap: limits.minutes,
+                   running_volume_factor: runVolumeFactor(mesocycle), is_deload: !!mesocycle.is_deload, loading: !inTaper && !strengthFirst };
+    // canon:INT-08: tempo en intervallen pas als het plafond na de benen het toelaat;
+    // de eerste versnellingen niet in de uren waarin alleen Z2 mag.
+    const runQualityZone = paceKnown && runHitWanted ? HIT_MIN_ZONE[runHitWanted] || 4 : 3;
     const opts = {
       planned: plannedRuns, hasLong: !!fixedLongRun, longDate: fixedLongRun ? fixedLongRun.date : epRun && longAnchor ? longAnchor.date : null,
       // EP4: lengte uit het engine-aandeel van de loopminuten, binnen de eventrichtlijn.
       longWant: epRun && epLong ? (budget, slotMin) => longSessionMinutes(budget * epLong.share_of_week, longTarget, slotMin) : null,
       maxRunMin, hit: paceKnown && runHitWanted ? runHitWanted : null, hasQuality: runHitReplaced || runQualityInWeek, noQuality: easyOnly,
       // canon:LOP-09: minstens 2 dagen van de lange loop.
-      qualityDay: (date, longDate) => (longDate == null || Math.abs(daysBetween(date, longDate)) >= RUN_QUALITY_LONG_GAP_DAYS)
+      qualityDay: (date, longDate) => candByDate.get(date).maxZone >= runQualityZone && (longDate == null || Math.abs(daysBetween(date, longDate)) >= RUN_QUALITY_LONG_GAP_DAYS)
         && !fixedHardRides.some(r => Math.abs(daysBetween(r.date, date)) < hitGapDays),
     };
     let runPlan = planRunWeek(rp, week, days, opts);
@@ -2603,13 +2617,13 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       diagnostics.constraints.push({ kind, date, ...extra, ...(kind === 'run_quality_no_slot'
         ? { detail: `Geen loopslot voor ${runHitWanted} op ${RUN_QUALITY_LONG_GAP_DAYS}+ dagen van de lange loop` } : {}) });
     }
+    if (runPlan.runs.length && limits.high && !inTaper) diagnostics.constraints.push({ kind: 'run_volume_high', date: null });
     if (runPlan.runs.length && rp.injury) diagnostics.constraints.push({ kind: 'run_injury', date: null });
     if (runPlan.runs.length && !paceKnown && runPlan.mode === 'loper') {
       diagnostics.constraints.push({ kind: 'no_threshold_pace', date: null, detail: 'Geen drempeltempo: lopen op gevoel' });
     }
     // canon:LOP-14: advies, nooit een blokkade.
     const loopdagen = new Set([...runPlan.runs, ...plannedRuns, ...rp.done].map(r => r.date)).size;
-    const langDoel = !!epRun && epRun.key !== 'run_short';
     if (mesocycle.dominant_modality === 'running' && !inTaper && loopdagen > 0 && loopdagen < (langDoel ? RUN_DAYS_ADVISED : 2)) {
       diagnostics.constraints.push({ kind: 'run_days_advice', date: null, dagen: loopdagen, langDoel });
     }
@@ -2658,7 +2672,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       const label = kind === 'quality' ? `${RUN_HIT_LABEL[runHitWanted]} — ${mesocycle.phase}`
         : kind === 'runwalk' ? `beginnersschema stap ${runPlan.stap} van ${RUN_WALK_PROGRAM.length}` : RUN_KIND_LABEL[kind];
       addSession(r.date, session, 'running');
-      runMinutesBySlot.set(cand, session.duration);
+      runMinutesBySlot.set(cand.slot, session.duration);
       prescriptions.push({
         prescribed_date: r.date,
         session_type: session.sessionType,
@@ -2746,6 +2760,16 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   }
   cyclingDays = cyclingDays.filter(x => !openerDateSet.has(x.date));
 
+  // canon:INT-15: het langste vak en daarna de dagen met de meeste ruimte na de benen.
+  if (enduranceLeft) {
+    const longestFirst = [...cyclingDays].sort((a, b) => b.maxDuration - a.maxDuration || b.maxZone - a.maxZone || a.date.localeCompare(b.date));
+    const [long, ...rest] = longestFirst;
+    const keep = [long, ...rest.sort((a, b) => b.maxZone - a.maxZone || b.maxDuration - a.maxDuration || a.date.localeCompare(b.date))].slice(0, enduranceLeft.cycling);
+    cyclingDays = cyclingDays.filter(d => keep.includes(d));
+  }
+  // Het plafond van het vak waarin de rit valt; een dag kan twee vakken hebben.
+  for (const d of cyclingDays) diagnostics.zoneCeilings[d.date] = d.maxZone;
+
   // Fietsweek volgens de canon (domein FIE, ridePlan.js): beginschema en
   // herstart liggen in minuten vast; anders begrenst het profiel de ritdagen,
   // de minuten en wat er hard mag.
@@ -2806,6 +2830,11 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       if (state.intensity === 'hard' && !twice) diagnostics.constraints.push({ kind: 'intensity_few_rides', date: null });
       hitCount = Math.max(0, hitCount - prescriptions.filter(p => p.modality === 'running' && RUN_HIT_TYPES.has(p.session_type)).length);
     }
+    // canon:INT-15
+    if (strengthFirst) {
+      hitCount = Math.max(0, Math.min(hitCount, CANON.STRENGTH_GOAL_HARD_SESSIONS_MAX)
+        - prescriptions.filter(p => p.modality === 'running' && RUN_HIT_TYPES.has(p.session_type)).length);
+    }
     // C8: een wedstrijd is de harde sessie van die dag; hij vervangt er één.
     hitCount = Math.max(0, hitCount - raceDates.length);
     // canon:PER-27: een vaste harde rit vervangt er ook één, net als een
@@ -2817,7 +2846,14 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
 
   const isExtraDay = d => !!(ridePlan && ridePlan.extraDates && ridePlan.extraDates.includes(d.date));
   const b2bDay = epBike && b2bDate ? cyclingDays.find(d => d.date === b2bDate) || null : null;
-  const eligibleHIT = cyclingDays.filter(d => d.maxZone >= hitMinZone && d.date !== longBikeDate && d !== b2bDay
+  // canon:INT-09: ligt er een beensessie binnen 48 uur vóór een ritdag, dan gaat de
+  // lange rit naar de langste dag zonder benen ervoor, en blijft die dag rustig
+  // zolang er een andere dag voor de harde rit is.
+  const afterLegs = d => legsBeforeLong(slotStartMs(d.date, d.timeOfDay), legsEvents);
+  const freshLong = !longBikeDate && !fixedLong && cyclingDays.some(afterLegs)
+    ? cyclingDays.filter(d => !afterLegs(d)).reduce((best, d) => (!best || d.maxDuration > best.maxDuration) ? d : best, null) : null;
+  const otherHit = freshLong && cyclingDays.some(d => d !== freshLong && d.maxZone >= hitMinZone && !isExtraDay(d) && !nearFixedHard(d.date));
+  const eligibleHIT = cyclingDays.filter(d => d.maxZone >= hitMinZone && d.date !== longBikeDate && d !== b2bDay && !(otherHit && d === freshLong)
     && !isExtraDay(d) && !nearFixedHard(d.date));
   const hitDays = selectSpreadDays(eligibleHIT, hitCount, minDaysBetweenHIT);
   const hitDaySet = new Set(hitDays);
@@ -2825,7 +2861,12 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const nonHitDays = cyclingDays.filter(d => !hitDaySet.has(d));
   // canon:PER-27: met een vaste lange rit plant de planner geen tweede.
   const longestDay = fixedLong ? null : ((longBikeDate && nonHitDays.find(d => d.date === longBikeDate))
+    || nonHitDays.find(d => d === freshLong)
     || nonHitDays.reduce((best, d) => (!best || d.maxDuration > best.maxDuration) ? d : best, null));
+  // Een rit kort na de benen wordt dan niet alsnog langer dan de lange.
+  if (freshLong && longestDay === freshLong) {
+    for (const d of cyclingDays) if (afterLegs(d)) d.maxDuration = Math.min(d.maxDuration, freshLong.maxDuration);
+  }
   // canon:FIE-09: bij hoogstens drie ritten mag de lange rit tot de helft van de
   // fietsweek zijn en verdelen de andere wat overblijft, zodat er niets van het
   // weekdoel blijft liggen; één rit is de hele week. Daarboven geldt canon:PER-26.
@@ -2899,7 +2940,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     return b.maxDuration - a.maxDuration;
   });
   const totalOtherMin = otherNonHit.reduce((s, d) => s + d.maxDuration, 0);
-  const midBudgetMin = Math.round(totalOtherMin * distribution.mid);
+  const midBudgetMin = strengthFirst ? 0 : Math.round(totalOtherMin * distribution.mid); // canon:INT-15
   let midUsedMin = 0;
 
   for (const d of sortedOtherNonHit) {
@@ -3488,9 +3529,9 @@ module.exports = {
   LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
   solveWeek, buildStrengthSession, slotStartMs, sessionModality,
   stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, linkSessionsToActual,
-  plannedRunDistanceM, selectStrengthSplits, summarizeWeek, isReplaceableSession,
+  plannedRunDistanceM, summarizeWeek, isReplaceableSession,
   DEFAULT_SLOT_HOUR,
-  STRENGTH_SPLIT_ORDER, STRENGTH_SESSION_MIN, RUN_WEEK_GROWTH_CAP,
+  STRENGTH_SESSION_MIN, RUN_WEEK_GROWTH_CAP,
   normalizeFixedSession, normalizeFixedSessions, buildFixedSession, applyFixedSessions,
   fixedSessionRole, fixedRoleDetail, fixedDerivedRoles, fixedInstanceFor, fixedSkipNotes, refreshFixedInstances,
   fixedSessionConflicts, describeFixedSessions, fixedSessionTitle,

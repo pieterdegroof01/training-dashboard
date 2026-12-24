@@ -144,6 +144,7 @@ const inNoviceFirst = (level, weekIndex) => level === 'novice' && weekIndex + 1 
 
 // ─── Schema samenstellen ─────────────────────────────────────────────────────
 
+// Zonder trainingen in de tabel (krachtdoel met één training) undefined.
 function splitPlan(goal, sessions, withEndurance) {
   // Kracht als hoofddoel met duur ernaast: de derde training is bovenlichaam. canon:KRA-14
   if (!isGoal(goal) || (withEndurance && CANON.STRENGTH_SPLIT_SUPPORT[sessions])) return CANON.STRENGTH_SPLIT_SUPPORT[sessions]; // canon:KRA-13
@@ -158,6 +159,11 @@ function rotation(split, noExtraLegs) {
   return MAIN_MOVEMENTS.filter(m => !LEG_MOVEMENTS.includes(m) || (split === 'full' && !noExtraLegs));
 }
 
+// Lichtere week: minder sets en 1 RPE lager op hetzelfde gewicht. canon:KRA-20, canon:KRA-21
+const lighterRule = goal => (isGoal(goal)
+  ? { setFraction: CANON.STRENGTH_GOAL_DELOAD_SET_FRACTION, rpeDrop: CANON.STRENGTH_GOAL_DELOAD_RPE_DROP }
+  : { setFraction: CANON.STRENGTH_DELOAD_SET_FRACTION, rpeDrop: CANON.STRENGTH_DELOAD_RPE_DROP });
+
 function chooseExercise(ids, { equipment, level, swaps, used }) {
   const fits = ids.map(libraryExercise).filter(o => suits(o, equipment, level));
   // Door een vervanger kan de hele lijst al in de training zitten: dan een andere oefening van die beweging.
@@ -166,12 +172,12 @@ function chooseExercise(ids, { equipment, level, swaps, used }) {
   return swap && swap.beweging === pick.beweging && suits(swap, equipment, level) && !used.has(swap.id) ? swap : pick;
 }
 
-function buildTrainings({ goal, equipment, level, sessions, minutes, withEndurance, stage, maintain, weekIndex, swaps }) {
+function buildTrainings({ goal, equipment, level, sessions, minutes, withEndurance, stage, maintain, weekIndex, swaps, splits: chosenSplits, lighter }) {
   const early = isNoviceStart(stage);
   const support = !isGoal(goal);
   const content = sessionContent(minutes);
   const seen = {}, turns = {};
-  return splitPlan(goal, sessions, withEndurance).map((split, i, splits) => {
+  return (chosenSplits || splitPlan(goal, sessions, withEndurance)).map((split, i, splits) => {
     const nr = seen[split] = (seen[split] ?? -1) + 1;
     const template = LIBRARY.trainingen.filter(t => t.split === split)[nr];
     const slots = template.plekken.slice(0, content.exercises).map(p => ({ ...p, ids: p.keuze[equipment] }));
@@ -187,14 +193,16 @@ function buildTrainings({ goal, equipment, level, sessions, minutes, withEnduran
 
     const sets = early ? CANON.STRENGTH_NOVICE_START_SETS : content.sets;
     const restart = stage === 'restart_short' ? CANON.STRENGTH_RESTART.short : stage === 'restart_long' ? CANON.STRENGTH_RESTART.long : null;
-    const fraction = Math.min(restart ? restart.setFraction : 1, maintain ? CANON.STRENGTH_MAINTENANCE_SET_FRACTION : 1); // canon:KRA-19, canon:KRA-16
+    const fraction = Math.min(restart ? restart.setFraction : 1, maintain ? CANON.STRENGTH_MAINTENANCE_SET_FRACTION : 1,
+      lighter ? lighterRule(goal).setFraction : 1); // canon:KRA-19, canon:KRA-16, canon:KRA-20, canon:KRA-21
     const perExercise = spreadSets(slots.length, sets, early ? 1 : fraction, CANON.STRENGTH_MAINTENANCE_MIN_SETS);
 
     const used = new Set();
     const exercises = slots.map((slot, j) => {
       const o = chooseExercise(slot.ids, { equipment, level, swaps, used });
       used.add(o.id);
-      const { reps, repsMax, rpe } = repScheme({ goal, equipment, stage, role: slot.rol });
+      const { reps, repsMax, rpe: usualRpe } = repScheme({ goal, equipment, stage, role: slot.rol });
+      const rpe = lighter ? usualRpe - lighterRule(goal).rpeDrop : usualRpe;
       return { title: o.titel, muscle: o.spier, exerciseId: o.id, movement: o.beweging, role: slot.rol,
         sets: Array.from({ length: perExercise[j] }, () => ({ type: 'normal', reps, repsMax, weightKg: null, seconds: null, rpe })) };
     });
@@ -218,6 +226,10 @@ function limitLegSets(training) {
 const setsPerMovement = trainings => Object.fromEntries(MAIN_MOVEMENTS.map(m => [m,
   trainings.flatMap(t => t.exercises).filter(e => e.movement === m).reduce((n, e) => n + e.sets.length, 0)]));
 
+// Dumbbells thuis: zijn ze te licht voor dit bereik, dan geldt dit. canon:KRA-23
+const lightLoad = (equipment, stage) => (equipment === 'dumbbells' && !isNoviceStart(stage)
+  ? { reps: CANON.LIGHT_LOAD_REP_RANGE[0], repsMax: CANON.LIGHT_LOAD_REP_RANGE[1], rpe: CANON.LIGHT_LOAD_RPE } : null);
+
 // buildStrengthPlan(keuze) → { plan, stage, sessions, loadFraction, weekSets, setTarget, shortfall, notices }
 //   goal          doeltype uit de canon (assen.json)
 //   equipment     'sportschool' | 'dumbbells' | 'lichaamsgewicht'
@@ -228,10 +240,12 @@ const setsPerMovement = trainings => Object.fromEntries(MAIN_MOVEMENTS.map(m => 
 //   phase         fase van het duurplan; vanaf de piek houdt het schema kracht vast
 //   weekIndex, gapDays  uit strengthState; voor een voorbeeld loopt weekIndex door
 //   swaps         { oefening-id: vervanger } uit de knop "Andere oefening"
+//   splits        indeling van de planner, in plaats van de tabel bij sessions (KR2)
+//   lighter       lichtere week (canon:KRA-20, canon:KRA-21); niet in de beginnersstart of een herstart
 // plan.trainings is het schema van die ene week. weekSets is het gemiddelde aantal
 // sets per hoofdbeweging per week, want de zesde oefening wisselt.
 function buildStrengthPlan({ goal, equipment, level, sessions = null, minutes = CANON.STRENGTH_SESSION_MIN,
-  withEndurance = false, phase = 'build', weekIndex = 0, gapDays = null, age = null, swaps = {}, nowIso = null }) {
+  withEndurance = false, phase = 'build', weekIndex = 0, gapDays = null, age = null, swaps = {}, nowIso = null, splits = null, lighter: askLighter = false }) {
   need(isGoal(goal) || SUPPORT_GOALS.includes(goal), `onbekend doel ${goal}`);
   need(EQUIPMENT.includes(equipment), `onbekend materiaal ${equipment}`);
   need(LEVELS.includes(level), `onbekend niveau ${level}`);
@@ -246,17 +260,18 @@ function buildStrengthPlan({ goal, equipment, level, sessions = null, minutes = 
   const restarting = stage.startsWith('restart');
   const maintain = support && !early && MAINTENANCE_PHASES.includes(phase);
   const wanted = sessions ?? strengthSessions({ goal, level, phase, age });
+  const lighter = askLighter && stage === 'normal';
   const range = support ? CANON.STRENGTH_SUPPORT_RANGE : CANON.STRENGTH_GOAL_RANGE; // canon:KRA-15, canon:KRA-17
   const planned = clamp(wanted, range);
-  const count = early ? Math.min(planned, CANON.STRENGTH_NOVICE_SESSIONS) : planned;
+  const count = splits ? splits.length : early ? Math.min(planned, CANON.STRENGTH_NOVICE_SESSIONS) : planned;
 
-  const input = { goal, equipment, level, sessions: count, minutes, withEndurance, stage, maintain, swaps: swaps || {} };
+  const input = { goal, equipment, level, sessions: count, minutes, withEndurance, stage, maintain, swaps: swaps || {}, splits, lighter };
   const trainings = buildTrainings({ ...input, weekIndex });
   const cycle = MAIN_MOVEMENTS.map((_, i) => setsPerMovement(buildTrainings({ ...input, weekIndex: weekIndex + i })));
   const weekSets = Object.fromEntries(MAIN_MOVEMENTS.map(m => [m, cycle.reduce((n, w) => n + w[m], 0) / cycle.length]));
 
-  // Een setdoel geldt niet in de beginnersstart, bij een herstart of bij vasthouden.
-  const setTarget = early || restarting || maintain ? null : weeklySetTarget({ goal, level, weekIndex });
+  // Een setdoel geldt niet in de beginnersstart, bij een herstart, bij vasthouden of in een lichtere week.
+  const setTarget = early || restarting || maintain || lighter ? null : weeklySetTarget({ goal, level, weekIndex });
   const shortfall = setTarget == null ? [] : MAIN_MOVEMENTS.filter(m => weekSets[m] < setTarget);
 
   const rules = [
@@ -269,11 +284,10 @@ function buildStrengthPlan({ goal, equipment, level, sessions = null, minutes = 
   ].filter(Boolean);
   return {
     plan: { updatedAt: nowIso, trainings },
-    stage, maintain, sessions: count, sessionsWanted: wanted, sessionsPlanned: planned,
+    stage, maintain, lighter, sessions: count, sessionsWanted: wanted, sessionsPlanned: planned,
     tooShort: sessionContent(minutes).tooShort,
     loadFraction: restarting ? CANON.STRENGTH_RESTART[stage.slice(8)].loadFraction : 1,
-    // Dumbbells thuis: zijn ze te licht voor dit bereik, dan geldt dit. canon:KRA-23
-    lightLoad: equipment === 'dumbbells' && !early ? { reps: CANON.LIGHT_LOAD_REP_RANGE[0], repsMax: CANON.LIGHT_LOAD_REP_RANGE[1], rpe: CANON.LIGHT_LOAD_RPE } : null,
+    lightLoad: lightLoad(equipment, stage),
     weekSets, setTarget, shortfall,
     notices: rules.map(rule => ({ rule, text: CANON.CANON_REGELS[rule].atleetmelding.tekst })),
   };
@@ -337,4 +351,4 @@ function nextStrengthTarget(history, target, { level, stage = 'normal', gapDays 
 }
 
 module.exports = { EQUIPMENT, LEVELS, MAIN_MOVEMENTS, libraryExercise, alternativeExercises, strengthLevel, strengthState,
-  strengthStage, strengthSessions, repScheme, sessionContent, weeklySetTarget, buildStrengthPlan, nextStrengthTarget };
+  strengthStage, strengthSessions, splitPlan, repScheme, sessionContent, weeklySetTarget, lightLoad, buildStrengthPlan, nextStrengthTarget };

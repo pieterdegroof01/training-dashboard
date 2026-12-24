@@ -295,6 +295,7 @@ const SESSION_TYPES = {
   'running:race_sim': 'Racesimulatie (loop)', 'running:vo2max': 'VO2max-intervallen (loop)', 'running:repetition': 'Herhalingen',
   'running:run_walk': 'Lopen en wandelen', 'running:strides': 'Rustige loop met versnellingen',
   'strength:push': 'Kracht push', 'strength:pull': 'Kracht pull', 'strength:legs': 'Kracht benen', 'strength:full': 'Kracht full body',
+  'strength:upper': 'Kracht bovenlichaam', 'strength:lower': 'Kracht onderlichaam',
 };
 
 const WEEKDAYS = { ma: 'Maandag', di: 'Dinsdag', wo: 'Woensdag', do: 'Donderdag', vr: 'Vrijdag', za: 'Zaterdag', zo: 'Zondag' };

@@ -273,7 +273,7 @@
       "tests": [
         "test/canonlop.unit.test.js"
       ],
-      "toelichting": "Eén sessie is een productkeuze die ruimte laat voor de hoofdsport. Voor behoud van VO2max is twee keer per week op gelijke intensiteit en duur aangetoond (Hickson en Rosenkoetter 1981, fietsen en lopen gemengd; zie PER-21), één keer niet. Voor een fietser houdt het fietsen de VO2max op peil en bewaart de ene loop vooral de belastbaarheid van benen en pezen; hoeveel lopen daarvoor nodig is, is niet onderzocht. De sessietabel zelf staat in PER-24, het open punt over het aantal sessies in CAN02d. RUNNING_SESSION_MIN is ook de rekeneenheid voor de bovengrens van een loper: 4 sessies geeft 180 minuten.",
+      "toelichting": "Eén sessie is een productkeuze die ruimte laat voor de hoofdsport. Voor behoud van VO2max is twee keer per week op gelijke intensiteit en duur aangetoond (Hickson en Rosenkoetter 1981, fietsen en lopen gemengd; zie PER-21), één keer niet. Voor een fietser houdt het fietsen de VO2max op peil en bewaart de ene loop vooral de belastbaarheid van benen en pezen; hoeveel lopen daarvoor nodig is, is niet onderzocht. De sessietabel zelf staat in PER-24, het open punt over het aantal sessies in CAN02d. RUNNING_SESSION_MIN is ook de rekeneenheid voor een week met lopen als hoofdsport: 4 sessies geeft 180 minuten. Dat is geen plafond voor wie meer loopt; zie LOP-22.",
       "herbeoordeling": "Besluit over CAN02d.",
       "laatste_beoordeling": "2026-12-24"
     },
@@ -1157,6 +1157,64 @@
         "test/canonlop.unit.test.js"
       ],
       "toelichting": "Dat een eerdere blessure de sterkste voorspeller is van een nieuwe staat vast in de review van van Poppel et al. (2021): matige kwaliteit van bewijs bij lange afstand, hoge kwaliteit bij korte afstand voor eerdere klachten die niet door lopen kwamen. Dat langzamer opbouwen dan helpt is niet onderzocht; de 5 procent en de 4 weken zijn eigen waarden, vandaar zekerheid zeer laag en alleen een advies. De engine kent geen blessurehistorie; de atleet geeft de datum zelf op (settings.runInjuryDate).",
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "LOP-22",
+      "status": "actief",
+      "regel": "Is lopen de hoofdsport, dan groeit de loopweek standaard tot 180 minuten op 4 dagen. Wie structureel meer loopt houdt zijn eigen minuten en loopdagen, tot 6 dagen per week. Met een doel langer dan ongeveer 10 km groeit de week door volgens LOP-02, tot 64 km per week; wie daar al boven zit houdt zijn niveau vast.",
+      "toepassing": {
+        "discipline": [
+          "loop"
+        ]
+      },
+      "parameters": {
+        "runGrowthStopKm": {
+          "waarde": 64,
+          "eenheid": "km per week waarboven het plan niet meer laat groeien",
+          "band": [
+            50,
+            80
+          ],
+          "constante": "RUN_GROWTH_STOP_KM"
+        },
+        "runOwnDaysMax": {
+          "waarde": 6,
+          "eenheid": "loopdagen per week",
+          "band": [
+            5,
+            7
+          ],
+          "constante": "RUN_OWN_DAYS_MAX"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Observationele studies bij lopers, vaak marathonlopers; geen studie vergelijkt vasthouden met terugbrengen of doorgroeien, en geen studie gaat over lopers die ook fietsen of krachttraining doen."
+      },
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Je loopt al ongeveer 64 km per week of meer. Het plan houdt dat vast en laat het niet verder groeien, omdat blessures in oudere studies vaker voorkwamen bij lopers met zoveel kilometers. Een harde grens is het niet."
+      },
+      "bronnen": [
+        "vangent2007",
+        "fredette2022",
+        "munizpumares2024",
+        "fokkema2020",
+        "spiering2021"
+      ],
+      "engine": [
+        "runPlan.runWeekLimits",
+        "planner.solveWeek"
+      ],
+      "tests": [
+        "test/canonlop.unit.test.js"
+      ],
+      "toelichting": "De 180 minuten (4 keer 45, PER-24 en LOP-06) is een rekenwaarde zonder bron. Als plafond bracht hij een loper met 300 minuten per week terug naar 180 en maakte hij de lange loop van 25 km uit LOP-20 onmogelijk. Er is geen bewezen bovengrens. Fredette et al. (2022) noemen het verband tussen volume en blessures tegenstrijdig: sommige studies vinden meer blessures bij meer kilometers, andere minder of geen verschil. De 64 km komt uit twee cohorten uit 1989 in de review van van Gent et al. (2007): bij mannen odds ratio 2,22 (Walter, tegen minder dan 16 km) en 2,9 (Macera), bij vrouwen 3,42 (Walter). Dat zijn blessures per loper, niet per gelopen uur, en meer kilometers gingen in dezelfde review samen met minder knieblessures. Daarom stopt 64 km alleen de automatische groei en brengt hij niemand terug. Zeven loopdagen gaf bij Walter een odds ratio van 5,9 bij mannen en 5,5 bij vrouwen; één dag vrij kost weinig, vandaar hoogstens 6. Voor doorgroeien bij een lang doel: snellere marathonlopers liepen veel meer, vooral rustig (Muniz-Pumares et al. 2024, 119.452 lopers, gemiddeld 45 km per week; een verband, geen oorzaak), en onder 40 km per week was de marathontijd trager (Fokkema et al. 2020). Tegenargument: het uithoudingsvermogen blijft volgens Spiering et al. (2021) ook bij een derde tot twee derde minder volume maanden behouden als de intensiteit gelijk blijft, dus minder lopen is niet meteen verlies; het is alleen geen keuze die het plan ongevraagd hoort te maken. Eigen keuzes: structureel is wat in minstens twee van de laatste vier volle weken gehaald is, met 10 procent speling, en zonder doel langer dan 10 km groeit de week niet boven 180 minuten of het eigen niveau. Kilometers worden minuten via het eigen gemiddelde tempo. Tijdvakken blijven altijd het maximum. Apps doen het ook zo: Runna start op het huidige weekvolume en begrenst op niveau en aantal loopdagen, Stryd laat de atleet zijn hoogste weekduur zelf instellen; geen van beide publiceert een getal.",
+      "herbeoordeling": "Een studie die bij ervaren lopers volume vasthoudt, verlaagt of laat groeien, of een blessurecohort per volumeklasse met gelopen uren als noemer.",
       "laatste_beoordeling": "2026-12-24"
     }
   ]

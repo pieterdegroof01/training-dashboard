@@ -190,7 +190,7 @@ describe('planner: heuvel- en afdaalwerk bij trail', () => {
   test('lange loop te kort voor het afdaalblok: melding, geen afdaalblok', () => {
     const res = solveWeek(meso(profile({ preset: 'trail', duration_min: 240 }, 'peak', { sport: 'running' }),
       { phase: 'peak', dominant_modality: 'running', running_minutes_cap: 30, endurance_tss_target: 400 }),
-      RUN_WEEK, state(), {}, planParams(), NOW_MS);
+      RUN_WEEK, state({ runProfile: runProfile('2026-07-13', [30]) }), {}, planParams(), NOW_MS);
     assert.ok(res.diagnostics.constraints.some(c => c.kind === 'downhill_no_room'));
   });
 });

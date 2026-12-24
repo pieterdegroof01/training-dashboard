@@ -53,6 +53,6 @@ describe('hoofdsport uit gesporte uren', () => {
     assert.ok(runs(meso).length >= 2, `${runs(meso).length} loopjes`);
     assert.ok(minutes > 45 && minutes <= 135, `${minutes} min`);
     assert.ok(runs(meso).every(s => Number.isInteger(s.duration)), 'hele minuten');
-    assert.equal(runs({ ...meso, running_sessions: 1, running_minutes_cap: 45 }).length, 1);
+    assert.equal(runs({ ...meso, dominant_modality: 'cycling', running_sessions: 1, running_minutes_cap: 45 }).length, 1);
   });
 });
