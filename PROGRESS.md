@@ -13,11 +13,11 @@ secties zijn statusinventaris.
    anker op de platte fallback draait.
 2. [vast] L7 Beheerscherm-traject (L7a-L7e). Pieter heeft dit op 2026-08-11
    expliciet boven C5h gesteld.
-3. KR4 Krachtschema's van PeakForm (na: KR1, klaar). Ontgrendelt KR5 en KR6.
+3. C7 Reviewcadans (na: C2b, klaar). Ontgrendelt C9, dat aanlooptijd nodig heeft
+   omdat het op voldoende session_outcomes wacht.
 
-Eerstvolgende in de afleiding, met één ontgrendeling: C7, daarna CAN03, CAN10,
-KR2 en R10. C7 ontgrendelt C9, dat aanlooptijd nodig heeft omdat het op voldoende
-session_outcomes wacht.
+Eerstvolgende in de afleiding, met één ontgrendeling: CAN03, daarna CAN10, KR2 en
+R10.
 
 ## Legenda
 
@@ -113,7 +113,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] PM1b Weekinvoer met schuiven en dagdelen op Doelen en Week: één week in plaats van losse velden, om de week, tweede training per dag, voorstel uit Strava en Hevy (akkoord Pieter 2026-12-24) (na: PM1) (2026-12-24)
 - [x] PM2 Volgende week plannen, voorbeeldplan met weekprognose zonder opslaan, wekelijkse automatische run voor accounts met een weekpatroon (op slot tot CAN09a, akkoord Pieter 2026-12-24) (na: PM1) (2026-12-24)
 - [ ] KR2 Planner volgt de canon voor kracht naast duur: kracht en duur op één dag met 6 uur ertussen, indeling per frequentie (herstelt dat pull bij 2 trainingen nooit gekozen wordt), gekozen aantal en minuten, plafond voor lopen, 48 uur voor de lange sessie, herstelweek, doelkeuze strength en hypertrophy (INT-05, 08, 09, 11, 13, 15, KRA-13, 14, 15, 17, 20, 21) (Voorstel krachttraining) (na: KR1)
-- [ ] KR4 Krachtschema's van PeakForm in kracht.json, met niveau, beginnersstart, herstart, zwaarte, progressie, onderhoud en kracht zonder zware gewichten (INT-12, KRA-08, 09, 11, 12, 16, 18, 19, 23, 24, 27) (Voorstel krachttraining) (na: KR1)
+- [x] KR4 Krachtschema's van PeakForm in kracht.json, met niveau, beginnersstart, herstart, zwaarte, progressie, onderhoud en kracht zonder zware gewichten (INT-12, KRA-08, 09, 11, 12, 16, 18, 19, 23, 24, 27) (Voorstel krachttraining) (na: KR1) (2026-12-24)
 - [ ] KR5 Krachtvragen en voorbeeldweek in "Maak je plan" (Voorstel krachttraining) (na: KR2, KR3, KR4)
 - [ ] KR6 PeakForm-schema als routine in Hevy zetten, alleen na een klik van de gebruiker (akkoord Pieter 2026-12-24) (Voorstel krachttraining) (na: KR4)
 - [ ] C5d Mid-band-realisatie: mid komt alleen uit otherNonHit-dagen, waardoor het mid-doel onhaalbaar is zodra HIT en de lange duurrit de meeste minuten opeisen (H12) (na: C5b)
@@ -392,6 +392,8 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-24 | KR4 | strengthLibrary.js stelt per week een schema samen uit docs/canon/workouts/kracht.json (48 oefeningen, 7 trainingen) voor elke combinatie van doel, materiaal, niveau, aantal en minuten. De bibliotheek bevat geen getallen. De vorm is die van settings.strengthPlan (KR3) met source peakform en een RPE per set, zodat trainingLegLoad ook een lichte beginnersweek goed telt | Drie getallen stonden alleen in canontekst en zijn nu parameter: bijoefeningen 8 tot 12 (KRA-08), RPE 7 in week 3 en 4 (KRA-18), leeftijd 60 (KRA-16). engine_volgt KR4 is overal weg; KRA-24 houdt KR2 omdat de planner nog 60 minuten maakt. Nu herberekend: C7 in plaats van KR4
+- 2026-12-24 | KR4 | Eigen keuzes waar de canon ruimte laat: (1) zonder gewicht geldt RPE 9 en dan zijn 6 beensets zwaar (10,8); naast duur gaat er een set af tot de belasting matig is, het doel van INT-12; (2) dumbbells volgen het gewone bereik, met 12 tot 30 herhalingen als alternatief als ze te licht zijn; (3) halve sets worden over de oefeningen verdeeld (2, 1, 2, 1); (4) doeltype maintenance krijgt in basis en opbouw gewone sets (KRA-05) en pas vanaf de piek een derde (KRA-16); (5) een gewicht uit een ander herhalingsbereik telt niet als startgewicht, dan kiest de atleet op RPE; (6) een beginner krijgt geen vrije stang | Open voor KR2: de lichtere week (KRA-20, KRA-21) en het gebruik in de planner. Open voor KR5: route, opslag van de keuzes, sets zonder gewicht. Open voor KR6: de Engelse oefeningsnamen zijn niet tegen de Hevy-lijst gecontroleerd en de zesde oefening wisselt per week, dus één vaste routine per training dekt het schema bij 60 minuten niet
 - 2026-12-24 | CAN08 | Knelpunt uit de toets van het krachtvoorstel: een beginner met spiermassa als doel traint 2 keer per week (KRA-17) en haalt met KRA-24 geen 10 sets per spiergroep (KRA-07). Vier sets is de kleinste hoeveelheid met meetbare groei (Pelland); ook beginners groeien meer van meer sets (Schoenfeld 2017, Rønnestad 2007, Radaelli 2015) | KRA-07 geldt vanaf niveau gemiddeld. Nieuw: KRA-26 (beginner 4 sets, vanaf week 13 doel 6) en KRA-27 (tijd van de gebruiker gaat voor, ondergrens 4, met melding). KRA-24: de zesde oefening bij 60 minuten wisselt. Omvang per training ongewijzigd; Nu ongewijzigd
 - 2026-12-24 | PM1b | De velden trainingsuren, krachtsessies en voorkeursdagen (settings.weekCapacity) zijn van Doelen verdwenen; de planner las de laatste twee nooit | met een vast weekpatroon komt het urenbudget (PER-11) uit het patroon plus de vaste ritten en loopjes, om de week als gemiddelde van beide weken, en telt weekCapacity.hours niet meer. Zonder patroon blijft het oude veld gelden en tellen vaste sessies nu mee bij de tijdvakken van die week
 - 2026-12-24 | PM1b | Kracht en duur op één dag kan de atleet nu invullen, maar solveWeek sluit elke datum met kracht uit voor fietsen en lopen (usedStrengthDates), zonder melding | hoort bij KR2 (INT-05), dat dezelfde regels bouwt; dagdelen worden bewaard als 08:00, 14:00 en 20:00 zodat de 6 uur gehaald wordt

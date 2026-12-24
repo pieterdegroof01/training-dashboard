@@ -933,7 +933,7 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 
 - Populatie: Hybride atleten vanaf 40 jaar. Ingreep: Hogere krachtprioriteit, zware belasting, hogere eiwitinname per maaltijd. Vergelijking: Dezelfde kracht- en eiwitregels. Uitkomst: Spiermassa, kracht, botdichtheid.
 - Verschuift: V-KRA-03, V-KRA-06, V-INT-04, V-INT-06, V-VOE-01, V-HER-06, V-EVT-07, V-KRA-04, V-VOE-04.
-- Leeg, terugval geen: Geen aanpassing. KRA-16 legt voor behoud van kracht vanaf 60 jaar 2 trainingen per week vast; de planner volgt die nog niet (KR4).
+- Leeg, terugval geen: Geen aanpassing. KRA-16 legt voor behoud van kracht vanaf 60 jaar 2 trainingen per week vast; strengthLibrary.strengthSessions volgt die, de planner nog niet (KR2).
 
 **M-LFT-04** (leeftijd: jeugd_u18) Welke grenzen gelden voor jeugdige atleten?
 
@@ -987,7 +987,7 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 
 - Populatie: Hybride atleten, per aantal jaren krachttraining. Ingreep: Volume en progressie per krachtniveau. Vergelijking: Eén set regels. Uitkomst: Kracht, spiermassa, herstel.
 - Verschuift: V-KRA-01, V-KRA-02, V-KRA-03, V-KRA-04, V-KRA-05, V-KRA-06, V-INT-01, V-INT-03, V-INT-04, V-BEL-05, V-HER-06, V-INT-02, V-ZON-09.
-- Leeg, terugval geen: Geen aanpassing in de code. KRA-12 bepaalt het krachtniveau, KRA-11 en KRA-17 progressie en frequentie per niveau, KRA-18 de beginnersstart, KRA-26 het setdoel van een beginner; de planner volgt die nog niet (KR2, KR4). Voor de interferentie geldt geen onderscheid: de meta-analyses spreken elkaar tegen (INT-01).
+- Leeg, terugval geen: Geen aanpassing in de code. KRA-12 bepaalt het krachtniveau, KRA-11 en KRA-17 progressie en frequentie per niveau, KRA-18 de beginnersstart, KRA-26 het setdoel van een beginner; strengthLibrary.js volgt die, de planner nog niet (KR2). Voor de interferentie geldt geen onderscheid: de meta-analyses spreken elkaar tegen (INT-01).
 
 **M-TRL-03** (trainingsleeftijd: 3_tot_10_jaar, boven_10_jaar) Vragen ervaren duursporters om een andere periodisering en verdeling?
 
@@ -1083,7 +1083,7 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 
 - Populatie: Hybride atleten die hervatten na twee weken of langer zonder training. Ingreep: Startbelasting en opbouwtempo afgestemd op de duur van de pauze en het niveau ervoor. Vergelijking: Doorrekenen op de gedaalde CTL met het gewone opbouwtempo. Uitkomst: Tijd tot het oude niveau, blessures bij hervatten.
 - Verschuift: V-PER-04, V-BEL-01, V-KRA-04, V-LOP-02, V-FIE-06.
-- Leeg, terugval engine: Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht hervat op de oude zwaarte. Lopen begint na 30 dagen op de helft (LOP-16, runPlan.planRunWeek). Voor fietsen legt FIE-11 de herstart vast; de planner volgt die nog niet (CAN13a). Voor kracht legt KRA-19 de herstart vast (KR4). Bron: engine.computeMacrocycle.
+- Leeg, terugval engine: Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht hervat op de oude zwaarte. Lopen begint na 30 dagen op de helft (LOP-16, runPlan.planRunWeek). Voor fietsen legt FIE-11 de herstart vast; de planner volgt die nog niet (CAN13a). Voor kracht volgt strengthLibrary.js de herstart uit KRA-19; de planner nog niet (KR2). Bron: engine.computeMacrocycle.
 
 **M-ZKT-01** (ziekte: klachten_boven_de_nek, klachten_onder_de_nek_of_koorts, herstellend_na_ziekte) Wanneer train je door bij ziekte, wanneer niet, en hoe hervat je daarna?
 
@@ -1101,7 +1101,7 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 
 - Populatie: Hybride atleten zonder sportschool, zonder zware gewichten of zonder indoor trainer. Ingreep: Vervangende sessies met het beschikbare materiaal (lichte gewichten tot dicht bij falen, eigen gewicht, buitenritten). Vergelijking: Het standaardplan dat volledig materiaal veronderstelt. Uitkomst: Krachtbehoud en krachtwinst, uitvoerbaarheid van intervalsessies.
 - Verschuift: V-PER-17, V-KRA-04, V-KRA-05.
-- Leeg, terugval geen: Geen invoer voor materiaal; het plan veronderstelt een volledige sportschool en vrije keuze tussen binnen en buiten fietsen. KRA-23 legt vast hoe kracht zonder zware gewichten gaat (KR4).
+- Leeg, terugval geen: Geen invoer voor materiaal; het plan veronderstelt een volledige sportschool en vrije keuze tussen binnen en buiten fietsen. Een krachtschema van PeakForm kent drie soorten materiaal en volgt KRA-23 (strengthLibrary.js); de planner nog niet (KR2).
 
 Niet van toepassing:
 

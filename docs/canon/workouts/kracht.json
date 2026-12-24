@@ -1,0 +1,1323 @@
+{
+  "sport": "kracht",
+  "toelichting": "Krachtbibliotheek (KR4). Bevat alleen oefeningen en de opbouw van trainingen; aantallen, sets, herhalingen, RPE en opbouw komen uit de KRA- en INT-regels en worden berekend in strengthLibrary.js. De plekken staan op voorrang: bij minder tijd vallen de laatste weg (KRA-24). De zesde oefening staat in wissel en wisselt per training van beweging (KRA-24); naast een duurdoel alleen duwen en trekken, zodat de beensets binnen INT-12 blijven. Per plek telt de eerste oefening die bij het krachtniveau past. Een beginner start zonder vrije stang. De oefeningkeuze is een productbesluit. titel is de Engelse naam zoals Hevy die gebruikt; hij bepaalt de oefeningsklasse in engine.computeLegLoad en is nog niet tegen de Hevy-lijst gecontroleerd (KR6). Schema: docs/canon/README.md, sectie Krachtbibliotheek.",
+  "laatste_beoordeling": "2026-12-24",
+  "regels": [
+    "KRA-08",
+    "KRA-13",
+    "KRA-14",
+    "KRA-18",
+    "KRA-23",
+    "KRA-24",
+    "KRA-27",
+    "INT-12"
+  ],
+  "oefeningen": [
+    {
+      "id": "K-SQUAT",
+      "status": "actief",
+      "naam": "Squat met stang",
+      "titel": "Squat (Barbell)",
+      "beweging": "knie",
+      "spier": "quadriceps",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "intermediate",
+      "uitvoering": "Stang op je rug, zak tot je bovenbenen ongeveer vlak zijn."
+    },
+    {
+      "id": "K-LEGPRESS",
+      "status": "actief",
+      "naam": "Legpress",
+      "titel": "Leg Press (Machine)",
+      "beweging": "knie",
+      "spier": "quadriceps",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Duw het plateau weg zonder je knieën op slot te zetten."
+    },
+    {
+      "id": "K-GOBLET",
+      "status": "actief",
+      "naam": "Goblet squat",
+      "titel": "Goblet Squat",
+      "beweging": "knie",
+      "spier": "quadriceps",
+      "materiaal": [
+        "sportschool",
+        "dumbbells"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Houd een dumbbell voor je borst en zak zo diep als het goed voelt."
+    },
+    {
+      "id": "K-BULG",
+      "status": "actief",
+      "naam": "Bulgaarse split squat",
+      "titel": "Bulgarian Split Squat",
+      "beweging": "knie",
+      "spier": "quadriceps",
+      "materiaal": [
+        "sportschool",
+        "dumbbells"
+      ],
+      "vanaf_niveau": "intermediate",
+      "uitvoering": "Achterste voet op een bank, zak recht naar beneden. Tel de herhalingen per been."
+    },
+    {
+      "id": "K-SPLIT",
+      "status": "actief",
+      "naam": "Split squat met dumbbells",
+      "titel": "Split Squat (Dumbbell)",
+      "beweging": "knie",
+      "spier": "quadriceps",
+      "materiaal": [
+        "sportschool",
+        "dumbbells"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Eén voet voor, zak recht naar beneden. Tel de herhalingen per been."
+    },
+    {
+      "id": "K-LEGEXT",
+      "status": "actief",
+      "naam": "Leg extension",
+      "titel": "Leg Extension (Machine)",
+      "beweging": "knie",
+      "spier": "quadriceps",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Strek je knieën rustig en laat het gewicht langzaam zakken."
+    },
+    {
+      "id": "K-SPLITBW",
+      "status": "actief",
+      "naam": "Split squat",
+      "titel": "Split Squat (Bodyweight)",
+      "beweging": "knie",
+      "spier": "quadriceps",
+      "materiaal": [
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Eén voet voor, zak recht naar beneden. Tel de herhalingen per been."
+    },
+    {
+      "id": "K-STEPUP",
+      "status": "actief",
+      "naam": "Step-up",
+      "titel": "Step Up",
+      "beweging": "knie",
+      "spier": "quadriceps",
+      "materiaal": [
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Stap op een stevige kruk of traptrede en ga rustig terug. Tel de herhalingen per been."
+    },
+    {
+      "id": "K-STEPUPDB",
+      "status": "actief",
+      "naam": "Step-up met dumbbells",
+      "titel": "Dumbbell Step Up",
+      "beweging": "knie",
+      "spier": "quadriceps",
+      "materiaal": [
+        "sportschool",
+        "dumbbells"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Stap met twee dumbbells op een stevige bank en ga rustig terug. Tel de herhalingen per been."
+    },
+    {
+      "id": "K-SQUATBW",
+      "status": "actief",
+      "naam": "Squat zonder gewicht",
+      "titel": "Squat (Bodyweight)",
+      "beweging": "knie",
+      "spier": "quadriceps",
+      "materiaal": [
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Voeten op schouderbreedte, zak langzaam en kom rustig omhoog."
+    },
+    {
+      "id": "K-BULGBW",
+      "status": "actief",
+      "naam": "Bulgaarse split squat zonder gewicht",
+      "titel": "Bulgarian Split Squat (Bodyweight)",
+      "beweging": "knie",
+      "spier": "quadriceps",
+      "materiaal": [
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "intermediate",
+      "uitvoering": "Achterste voet op een stoel of bank, zak recht naar beneden. Tel de herhalingen per been."
+    },
+    {
+      "id": "K-RDL",
+      "status": "actief",
+      "naam": "Romanian deadlift met stang",
+      "titel": "Romanian Deadlift (Barbell)",
+      "beweging": "heup",
+      "spier": "hamstrings",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "intermediate",
+      "uitvoering": "Lichte knieknik, duw je heupen naar achter en houd je rug recht."
+    },
+    {
+      "id": "K-RDLDB",
+      "status": "actief",
+      "naam": "Romanian deadlift met dumbbells",
+      "titel": "Romanian Deadlift (Dumbbell)",
+      "beweging": "heup",
+      "spier": "hamstrings",
+      "materiaal": [
+        "sportschool",
+        "dumbbells"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Dumbbells langs je benen, heupen naar achter, rug recht."
+    },
+    {
+      "id": "K-HIPT",
+      "status": "actief",
+      "naam": "Hip thrust met stang",
+      "titel": "Hip Thrust (Barbell)",
+      "beweging": "heup",
+      "spier": "glutes",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "intermediate",
+      "uitvoering": "Schouders op een bank, stang op je heupen, duw je heupen omhoog."
+    },
+    {
+      "id": "K-HIPTM",
+      "status": "actief",
+      "naam": "Hip thrust op de machine",
+      "titel": "Hip Thrust (Machine)",
+      "beweging": "heup",
+      "spier": "glutes",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Duw je heupen omhoog tot je lichaam een rechte lijn is."
+    },
+    {
+      "id": "K-HIPTDB",
+      "status": "actief",
+      "naam": "Hip thrust met dumbbell",
+      "titel": "Hip Thrust (Dumbbell)",
+      "beweging": "heup",
+      "spier": "glutes",
+      "materiaal": [
+        "dumbbells"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Schouders op een bank, dumbbell op je heupen, duw je heupen omhoog."
+    },
+    {
+      "id": "K-RDL1DB",
+      "status": "actief",
+      "naam": "Romanian deadlift op één been",
+      "titel": "Single Leg Romanian Deadlift (Dumbbell)",
+      "beweging": "heup",
+      "spier": "hamstrings",
+      "materiaal": [
+        "sportschool",
+        "dumbbells"
+      ],
+      "vanaf_niveau": "intermediate",
+      "uitvoering": "Leun naar voren, vrije been naar achter, rug recht. Tel de herhalingen per been."
+    },
+    {
+      "id": "K-LEGCURL",
+      "status": "actief",
+      "naam": "Leg curl",
+      "titel": "Seated Leg Curl (Machine)",
+      "beweging": "heup",
+      "spier": "hamstrings",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Trek je hielen naar je toe en laat het gewicht langzaam terug."
+    },
+    {
+      "id": "K-BRIDGE1",
+      "status": "actief",
+      "naam": "Bilbrug op één been",
+      "titel": "Single Leg Glute Bridge",
+      "beweging": "heup",
+      "spier": "glutes",
+      "materiaal": [
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Op je rug, één voet op de grond, duw je heupen omhoog. Tel de herhalingen per been."
+    },
+    {
+      "id": "K-RDL1BW",
+      "status": "actief",
+      "naam": "Hip hinge op één been",
+      "titel": "Single Leg Romanian Deadlift (Bodyweight)",
+      "beweging": "heup",
+      "spier": "hamstrings",
+      "materiaal": [
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Leun naar voren, vrije been naar achter, rug recht. Tel de herhalingen per been."
+    },
+    {
+      "id": "K-BRIDGE",
+      "status": "actief",
+      "naam": "Bilbrug",
+      "titel": "Glute Bridge",
+      "beweging": "heup",
+      "spier": "glutes",
+      "materiaal": [
+        "dumbbells",
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Op je rug, voeten plat op de grond, duw je heupen omhoog."
+    },
+    {
+      "id": "K-SLIDE",
+      "status": "actief",
+      "naam": "Leg curl met glijdende hielen",
+      "titel": "Sliding Leg Curl",
+      "beweging": "heup",
+      "spier": "hamstrings",
+      "materiaal": [
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "intermediate",
+      "uitvoering": "Op je rug met je hielen op een handdoek, heupen omhoog, schuif je hielen weg en terug."
+    },
+    {
+      "id": "K-BENCH",
+      "status": "actief",
+      "naam": "Bankdrukken met stang",
+      "titel": "Bench Press (Barbell)",
+      "beweging": "duwen",
+      "spier": "chest",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "intermediate",
+      "uitvoering": "Laat de stang zakken tot je borst en druk hem uit."
+    },
+    {
+      "id": "K-BENCHDB",
+      "status": "actief",
+      "naam": "Bankdrukken met dumbbells",
+      "titel": "Bench Press (Dumbbell)",
+      "beweging": "duwen",
+      "spier": "chest",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Laat de dumbbells zakken tot naast je borst en druk ze uit."
+    },
+    {
+      "id": "K-INCLDB",
+      "status": "actief",
+      "naam": "Schuin bankdrukken met dumbbells",
+      "titel": "Incline Bench Press (Dumbbell)",
+      "beweging": "duwen",
+      "spier": "chest",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Bank schuin omhoog, druk de dumbbells uit boven je borst."
+    },
+    {
+      "id": "K-CHESTM",
+      "status": "actief",
+      "naam": "Chest press",
+      "titel": "Chest Press (Machine)",
+      "beweging": "duwen",
+      "spier": "chest",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Handvatten op borsthoogte, duw naar voren zonder je ellebogen op slot te zetten."
+    },
+    {
+      "id": "K-OHP",
+      "status": "actief",
+      "naam": "Schouderpers met stang",
+      "titel": "Overhead Press (Barbell)",
+      "beweging": "duwen",
+      "spier": "shoulders",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "intermediate",
+      "uitvoering": "Druk de stang boven je hoofd, buik en billen aangespannen."
+    },
+    {
+      "id": "K-SHPDB",
+      "status": "actief",
+      "naam": "Schouderpers met dumbbells",
+      "titel": "Shoulder Press (Dumbbell)",
+      "beweging": "duwen",
+      "spier": "shoulders",
+      "materiaal": [
+        "sportschool",
+        "dumbbells"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Druk de dumbbells boven je hoofd, buik aangespannen."
+    },
+    {
+      "id": "K-LATR",
+      "status": "actief",
+      "naam": "Zijwaarts heffen",
+      "titel": "Lateral Raise (Dumbbell)",
+      "beweging": "duwen",
+      "spier": "shoulders",
+      "materiaal": [
+        "sportschool",
+        "dumbbells"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Til de dumbbells zijwaarts op tot schouderhoogte."
+    },
+    {
+      "id": "K-FLOORDB",
+      "status": "actief",
+      "naam": "Dumbbell press op de grond",
+      "titel": "Floor Press (Dumbbell)",
+      "beweging": "duwen",
+      "spier": "chest",
+      "materiaal": [
+        "dumbbells"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Op je rug, druk de dumbbells uit boven je borst."
+    },
+    {
+      "id": "K-PUSHUP",
+      "status": "actief",
+      "naam": "Push-up",
+      "titel": "Push Up",
+      "beweging": "duwen",
+      "spier": "chest",
+      "materiaal": [
+        "dumbbells",
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Lichaam in één lijn. Te zwaar? Zet je handen op een tafel."
+    },
+    {
+      "id": "K-PIKE",
+      "status": "actief",
+      "naam": "Pike push-up",
+      "titel": "Pike Pushup",
+      "beweging": "duwen",
+      "spier": "shoulders",
+      "materiaal": [
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Heupen hoog, zak met je hoofd richting de grond. Te zwaar? Zet je handen hoger."
+    },
+    {
+      "id": "K-PUSHCL",
+      "status": "actief",
+      "naam": "Push-up met smalle handen",
+      "titel": "Diamond Push Up",
+      "beweging": "duwen",
+      "spier": "chest",
+      "materiaal": [
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Handen dicht bij elkaar onder je borst. Te zwaar? Steun op je knieën."
+    },
+    {
+      "id": "K-ROWBB",
+      "status": "actief",
+      "naam": "Roeien met stang",
+      "titel": "Bent Over Row (Barbell)",
+      "beweging": "trekken",
+      "spier": "upper_back",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "intermediate",
+      "uitvoering": "Leun voorover met rechte rug en trek de stang naar je navel."
+    },
+    {
+      "id": "K-ROWCB",
+      "status": "actief",
+      "naam": "Roeien aan de kabel",
+      "titel": "Seated Cable Row - V Grip (Cable)",
+      "beweging": "trekken",
+      "spier": "upper_back",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Trek naar je navel, schouders laag."
+    },
+    {
+      "id": "K-PULLD",
+      "status": "actief",
+      "naam": "Lat pulldown",
+      "titel": "Lat Pulldown (Cable)",
+      "beweging": "trekken",
+      "spier": "lats",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Trek de stang naar je sleutelbeen, borst vooruit."
+    },
+    {
+      "id": "K-ROWDB",
+      "status": "actief",
+      "naam": "Roeien met één arm",
+      "titel": "Dumbbell Row",
+      "beweging": "trekken",
+      "spier": "upper_back",
+      "materiaal": [
+        "sportschool",
+        "dumbbells"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Steun op een bank of stoel en trek de dumbbell naar je heup. Tel de herhalingen per arm."
+    },
+    {
+      "id": "K-ROW2DB",
+      "status": "actief",
+      "naam": "Roeien met twee dumbbells",
+      "titel": "Bent Over Row (Dumbbell)",
+      "beweging": "trekken",
+      "spier": "upper_back",
+      "materiaal": [
+        "dumbbells"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Leun voorover met rechte rug en trek beide dumbbells naar je heupen."
+    },
+    {
+      "id": "K-PULLOV",
+      "status": "actief",
+      "naam": "Pull-over",
+      "titel": "Pullover (Dumbbell)",
+      "beweging": "trekken",
+      "spier": "lats",
+      "materiaal": [
+        "dumbbells"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Op je rug, laat de dumbbell achter je hoofd zakken en trek hem terug."
+    },
+    {
+      "id": "K-FACEP",
+      "status": "actief",
+      "naam": "Face pull",
+      "titel": "Face Pull",
+      "beweging": "trekken",
+      "spier": "upper_back",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Trek het touw naar je gezicht, ellebogen hoog."
+    },
+    {
+      "id": "K-REVFLY",
+      "status": "actief",
+      "naam": "Reverse fly",
+      "titel": "Rear Delt Reverse Fly (Dumbbell)",
+      "beweging": "trekken",
+      "spier": "upper_back",
+      "materiaal": [
+        "sportschool",
+        "dumbbells"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Leun voorover en breng je armen zijwaarts omhoog."
+    },
+    {
+      "id": "K-INVROW",
+      "status": "actief",
+      "naam": "Roeien onder een tafel",
+      "titel": "Inverted Row",
+      "beweging": "trekken",
+      "spier": "upper_back",
+      "materiaal": [
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Hang onder een stevige tafel en trek je borst naar de rand."
+    },
+    {
+      "id": "K-PACK",
+      "status": "actief",
+      "naam": "Roeien met een rugzak",
+      "titel": "Bent Over Row (Backpack)",
+      "beweging": "trekken",
+      "spier": "upper_back",
+      "materiaal": [
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Vul een rugzak, leun voorover en trek hem naar je heup."
+    },
+    {
+      "id": "K-ANGEL",
+      "status": "actief",
+      "naam": "Omgekeerde sneeuwengel",
+      "titel": "Reverse Snow Angel",
+      "beweging": "trekken",
+      "spier": "upper_back",
+      "materiaal": [
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Op je buik, beweeg je gestrekte armen in een boog van je heupen naar je hoofd."
+    },
+    {
+      "id": "K-DEADB",
+      "status": "actief",
+      "naam": "Dead bug",
+      "titel": "Dead Bug",
+      "beweging": "romp",
+      "spier": "abdominals",
+      "materiaal": [
+        "sportschool",
+        "dumbbells",
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Op je rug, strek arm en been om en om, onderrug op de grond. Tel de herhalingen per kant."
+    },
+    {
+      "id": "K-BIRDD",
+      "status": "actief",
+      "naam": "Bird dog",
+      "titel": "Bird Dog",
+      "beweging": "romp",
+      "spier": "abdominals",
+      "materiaal": [
+        "sportschool",
+        "dumbbells",
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Op handen en knieën, strek een arm en het andere been. Tel de herhalingen per kant."
+    },
+    {
+      "id": "K-LEGR",
+      "status": "actief",
+      "naam": "Benen heffen",
+      "titel": "Lying Leg Raise",
+      "beweging": "romp",
+      "spier": "abdominals",
+      "materiaal": [
+        "sportschool",
+        "dumbbells",
+        "lichaamsgewicht"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Op je rug, til je benen op en laat ze langzaam zakken."
+    },
+    {
+      "id": "K-CRUNCH",
+      "status": "actief",
+      "naam": "Crunch aan de kabel",
+      "titel": "Cable Crunch",
+      "beweging": "romp",
+      "spier": "abdominals",
+      "materiaal": [
+        "sportschool"
+      ],
+      "vanaf_niveau": "novice",
+      "uitvoering": "Kniel voor de kabel en rol je bovenlichaam naar je knieën."
+    }
+  ],
+  "trainingen": [
+    {
+      "id": "full-a",
+      "naam": "Hele lichaam A",
+      "split": "full",
+      "plekken": [
+        {
+          "beweging": "knie",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-SQUAT",
+              "K-LEGPRESS"
+            ],
+            "dumbbells": [
+              "K-GOBLET"
+            ],
+            "lichaamsgewicht": [
+              "K-BULGBW",
+              "K-SPLITBW"
+            ]
+          }
+        },
+        {
+          "beweging": "heup",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-RDL",
+              "K-RDLDB"
+            ],
+            "dumbbells": [
+              "K-RDLDB"
+            ],
+            "lichaamsgewicht": [
+              "K-BRIDGE1"
+            ]
+          }
+        },
+        {
+          "beweging": "duwen",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-BENCH",
+              "K-BENCHDB"
+            ],
+            "dumbbells": [
+              "K-FLOORDB"
+            ],
+            "lichaamsgewicht": [
+              "K-PUSHUP"
+            ]
+          }
+        },
+        {
+          "beweging": "trekken",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-ROWCB"
+            ],
+            "dumbbells": [
+              "K-ROWDB"
+            ],
+            "lichaamsgewicht": [
+              "K-INVROW"
+            ]
+          }
+        },
+        {
+          "beweging": "romp",
+          "rol": "bij",
+          "keuze": {
+            "sportschool": [
+              "K-DEADB"
+            ],
+            "dumbbells": [
+              "K-DEADB"
+            ],
+            "lichaamsgewicht": [
+              "K-DEADB"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "full-b",
+      "naam": "Hele lichaam B",
+      "split": "full",
+      "plekken": [
+        {
+          "beweging": "knie",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-LEGPRESS"
+            ],
+            "dumbbells": [
+              "K-BULG",
+              "K-SPLIT"
+            ],
+            "lichaamsgewicht": [
+              "K-STEPUP"
+            ]
+          }
+        },
+        {
+          "beweging": "heup",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-HIPT",
+              "K-HIPTM"
+            ],
+            "dumbbells": [
+              "K-HIPTDB"
+            ],
+            "lichaamsgewicht": [
+              "K-RDL1BW"
+            ]
+          }
+        },
+        {
+          "beweging": "duwen",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-OHP",
+              "K-SHPDB"
+            ],
+            "dumbbells": [
+              "K-SHPDB"
+            ],
+            "lichaamsgewicht": [
+              "K-PIKE"
+            ]
+          }
+        },
+        {
+          "beweging": "trekken",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-PULLD"
+            ],
+            "dumbbells": [
+              "K-ROW2DB"
+            ],
+            "lichaamsgewicht": [
+              "K-PACK"
+            ]
+          }
+        },
+        {
+          "beweging": "romp",
+          "rol": "bij",
+          "keuze": {
+            "sportschool": [
+              "K-CRUNCH"
+            ],
+            "dumbbells": [
+              "K-LEGR"
+            ],
+            "lichaamsgewicht": [
+              "K-LEGR"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "full-c",
+      "naam": "Hele lichaam C",
+      "split": "full",
+      "plekken": [
+        {
+          "beweging": "knie",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-BULG",
+              "K-GOBLET"
+            ],
+            "dumbbells": [
+              "K-SPLIT"
+            ],
+            "lichaamsgewicht": [
+              "K-SQUATBW"
+            ]
+          }
+        },
+        {
+          "beweging": "heup",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-RDLDB"
+            ],
+            "dumbbells": [
+              "K-RDL1DB",
+              "K-RDLDB"
+            ],
+            "lichaamsgewicht": [
+              "K-SLIDE",
+              "K-BRIDGE"
+            ]
+          }
+        },
+        {
+          "beweging": "duwen",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-INCLDB"
+            ],
+            "dumbbells": [
+              "K-FLOORDB"
+            ],
+            "lichaamsgewicht": [
+              "K-PUSHCL"
+            ]
+          }
+        },
+        {
+          "beweging": "trekken",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-ROWBB",
+              "K-ROWDB"
+            ],
+            "dumbbells": [
+              "K-ROWDB"
+            ],
+            "lichaamsgewicht": [
+              "K-INVROW"
+            ]
+          }
+        },
+        {
+          "beweging": "romp",
+          "rol": "bij",
+          "keuze": {
+            "sportschool": [
+              "K-BIRDD"
+            ],
+            "dumbbells": [
+              "K-BIRDD"
+            ],
+            "lichaamsgewicht": [
+              "K-BIRDD"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "upper-a",
+      "naam": "Bovenlichaam A",
+      "split": "upper",
+      "plekken": [
+        {
+          "beweging": "duwen",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-BENCH",
+              "K-BENCHDB"
+            ],
+            "dumbbells": [
+              "K-FLOORDB"
+            ],
+            "lichaamsgewicht": [
+              "K-PUSHUP"
+            ]
+          }
+        },
+        {
+          "beweging": "trekken",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-ROWCB"
+            ],
+            "dumbbells": [
+              "K-ROWDB"
+            ],
+            "lichaamsgewicht": [
+              "K-INVROW"
+            ]
+          }
+        },
+        {
+          "beweging": "duwen",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-SHPDB"
+            ],
+            "dumbbells": [
+              "K-SHPDB"
+            ],
+            "lichaamsgewicht": [
+              "K-PIKE"
+            ]
+          }
+        },
+        {
+          "beweging": "trekken",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-PULLD"
+            ],
+            "dumbbells": [
+              "K-ROW2DB"
+            ],
+            "lichaamsgewicht": [
+              "K-PACK"
+            ]
+          }
+        },
+        {
+          "beweging": "romp",
+          "rol": "bij",
+          "keuze": {
+            "sportschool": [
+              "K-DEADB"
+            ],
+            "dumbbells": [
+              "K-DEADB"
+            ],
+            "lichaamsgewicht": [
+              "K-DEADB"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "upper-b",
+      "naam": "Bovenlichaam B",
+      "split": "upper",
+      "plekken": [
+        {
+          "beweging": "duwen",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-OHP",
+              "K-SHPDB"
+            ],
+            "dumbbells": [
+              "K-SHPDB"
+            ],
+            "lichaamsgewicht": [
+              "K-PIKE"
+            ]
+          }
+        },
+        {
+          "beweging": "trekken",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-PULLD"
+            ],
+            "dumbbells": [
+              "K-ROW2DB"
+            ],
+            "lichaamsgewicht": [
+              "K-PACK"
+            ]
+          }
+        },
+        {
+          "beweging": "duwen",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-INCLDB"
+            ],
+            "dumbbells": [
+              "K-FLOORDB"
+            ],
+            "lichaamsgewicht": [
+              "K-PUSHUP"
+            ]
+          }
+        },
+        {
+          "beweging": "trekken",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-ROWBB",
+              "K-ROWDB"
+            ],
+            "dumbbells": [
+              "K-ROWDB"
+            ],
+            "lichaamsgewicht": [
+              "K-INVROW"
+            ]
+          }
+        },
+        {
+          "beweging": "romp",
+          "rol": "bij",
+          "keuze": {
+            "sportschool": [
+              "K-BIRDD"
+            ],
+            "dumbbells": [
+              "K-BIRDD"
+            ],
+            "lichaamsgewicht": [
+              "K-BIRDD"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "lower-a",
+      "naam": "Onderlichaam A",
+      "split": "lower",
+      "plekken": [
+        {
+          "beweging": "knie",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-SQUAT",
+              "K-LEGPRESS"
+            ],
+            "dumbbells": [
+              "K-GOBLET"
+            ],
+            "lichaamsgewicht": [
+              "K-BULGBW",
+              "K-SPLITBW"
+            ]
+          }
+        },
+        {
+          "beweging": "heup",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-RDL",
+              "K-RDLDB"
+            ],
+            "dumbbells": [
+              "K-RDLDB"
+            ],
+            "lichaamsgewicht": [
+              "K-BRIDGE1"
+            ]
+          }
+        },
+        {
+          "beweging": "knie",
+          "rol": "bij",
+          "keuze": {
+            "sportschool": [
+              "K-LEGEXT"
+            ],
+            "dumbbells": [
+              "K-SPLIT"
+            ],
+            "lichaamsgewicht": [
+              "K-SQUATBW"
+            ]
+          }
+        },
+        {
+          "beweging": "heup",
+          "rol": "bij",
+          "keuze": {
+            "sportschool": [
+              "K-LEGCURL"
+            ],
+            "dumbbells": [
+              "K-HIPTDB"
+            ],
+            "lichaamsgewicht": [
+              "K-RDL1BW"
+            ]
+          }
+        },
+        {
+          "beweging": "romp",
+          "rol": "bij",
+          "keuze": {
+            "sportschool": [
+              "K-CRUNCH"
+            ],
+            "dumbbells": [
+              "K-LEGR"
+            ],
+            "lichaamsgewicht": [
+              "K-LEGR"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "lower-b",
+      "naam": "Onderlichaam B",
+      "split": "lower",
+      "plekken": [
+        {
+          "beweging": "knie",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-LEGPRESS"
+            ],
+            "dumbbells": [
+              "K-BULG",
+              "K-SPLIT"
+            ],
+            "lichaamsgewicht": [
+              "K-STEPUP"
+            ]
+          }
+        },
+        {
+          "beweging": "heup",
+          "rol": "hoofd",
+          "keuze": {
+            "sportschool": [
+              "K-HIPT",
+              "K-HIPTM"
+            ],
+            "dumbbells": [
+              "K-HIPTDB"
+            ],
+            "lichaamsgewicht": [
+              "K-RDL1BW"
+            ]
+          }
+        },
+        {
+          "beweging": "knie",
+          "rol": "bij",
+          "keuze": {
+            "sportschool": [
+              "K-BULG",
+              "K-SPLIT"
+            ],
+            "dumbbells": [
+              "K-GOBLET"
+            ],
+            "lichaamsgewicht": [
+              "K-SPLITBW"
+            ]
+          }
+        },
+        {
+          "beweging": "heup",
+          "rol": "bij",
+          "keuze": {
+            "sportschool": [
+              "K-LEGCURL"
+            ],
+            "dumbbells": [
+              "K-RDL1DB",
+              "K-RDLDB"
+            ],
+            "lichaamsgewicht": [
+              "K-SLIDE",
+              "K-BRIDGE"
+            ]
+          }
+        },
+        {
+          "beweging": "romp",
+          "rol": "bij",
+          "keuze": {
+            "sportschool": [
+              "K-LEGR"
+            ],
+            "dumbbells": [
+              "K-DEADB"
+            ],
+            "lichaamsgewicht": [
+              "K-DEADB"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "wissel": {
+    "knie": {
+      "sportschool": [
+        "K-LEGEXT",
+        "K-LEGPRESS",
+        "K-GOBLET"
+      ],
+      "dumbbells": [
+        "K-SPLIT",
+        "K-STEPUPDB",
+        "K-GOBLET"
+      ],
+      "lichaamsgewicht": [
+        "K-SQUATBW",
+        "K-SPLITBW",
+        "K-STEPUP"
+      ]
+    },
+    "heup": {
+      "sportschool": [
+        "K-LEGCURL",
+        "K-HIPTM"
+      ],
+      "dumbbells": [
+        "K-BRIDGE",
+        "K-HIPTDB"
+      ],
+      "lichaamsgewicht": [
+        "K-BRIDGE",
+        "K-RDL1BW"
+      ]
+    },
+    "duwen": {
+      "sportschool": [
+        "K-INCLDB",
+        "K-CHESTM",
+        "K-LATR"
+      ],
+      "dumbbells": [
+        "K-PUSHUP",
+        "K-LATR"
+      ],
+      "lichaamsgewicht": [
+        "K-PUSHCL",
+        "K-PIKE",
+        "K-PUSHUP"
+      ]
+    },
+    "trekken": {
+      "sportschool": [
+        "K-PULLD",
+        "K-ROWCB",
+        "K-FACEP"
+      ],
+      "dumbbells": [
+        "K-PULLOV",
+        "K-REVFLY",
+        "K-ROW2DB"
+      ],
+      "lichaamsgewicht": [
+        "K-ANGEL",
+        "K-PACK",
+        "K-INVROW"
+      ]
+    }
+  }
+}

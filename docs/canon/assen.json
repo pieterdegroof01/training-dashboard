@@ -17,7 +17,7 @@
       "engine": ["planner.goalModalityOf", "planner.SESSION_TABLE"]
     },
     "niveau": {
-      "betekenis": "Het niveau van de atleet in de discipline van de cel. Fiets: CTL onder 40 novice, tot en met 70 intermediate, tot en met 100 advanced, daarboven elite. Lopen: loop-CTL 20, 40 en 60. Kracht: maanden regelmatige krachttraining, 6 en 24 (KRA-12); elite wordt daar niet afgeleid. De macrocyclus gebruikt nu voor elke discipline het fietsniveau, en de engine berekent het krachtniveau nog niet (KR4).",
+      "betekenis": "Het niveau van de atleet in de discipline van de cel. Fiets: CTL onder 40 novice, tot en met 70 intermediate, tot en met 100 advanced, daarboven elite. Lopen: loop-CTL 20, 40 en 60. Kracht: maanden regelmatige krachttraining, 6 en 24 (KRA-12); elite wordt daar niet afgeleid. De macrocyclus gebruikt nu voor elke discipline het fietsniveau, en het krachtniveau komt uit strengthLibrary.strengthLevel en de planner gebruikt het nog niet (KR2).",
       "engine": ["engine.LEVEL_CTL_BOUNDS", "engine.deriveLevel"]
     },
     "urenbudget": {
