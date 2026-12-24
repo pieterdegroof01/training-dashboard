@@ -1532,6 +1532,67 @@
       ],
       "toelichting": "Vier sets is genoeg voor meetbare spiergroei en ruim genoeg voor krachtwinst (Pelland et al.), en is ook het minimum voor een tijdzuinig schema bij Iversen et al. (2021). Twee trainingen van 30 minuten met de inhoud van KRA-24 halen het al. De regel geldt voor elk niveau: ook een gemiddelde sporter met 3 keer 45 minuten komt op 6 en niet op 10. De melding komt niet in de eerste 12 weken van een beginner, want dan is 4 het doel (KRA-26). In een lichtere week (KRA-21) en bij vasthouden (KRA-16) geldt de ondergrens niet.",
       "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "KRA-28",
+      "status": "actief",
+      "regel": "Kiest iemand in de basis of opbouw naast een duurdoel 1 krachttraining per week, dan volgt het plan die keuze met minstens 2 werksets per spiergroep per week. De app zegt dat een tweede training meer oplevert en voegt die niet zelf toe.",
+      "toepassing": {
+        "discipline": [
+          "kracht"
+        ],
+        "doeltype": [
+          "base",
+          "ftp",
+          "vo2max",
+          "fatloss",
+          "maintenance",
+          "short_steady",
+          "threshold_steady",
+          "variable",
+          "long_steady",
+          "run_short",
+          "run_threshold",
+          "run_long"
+        ]
+      },
+      "parameters": {
+        "muscleSetsWeekFloor": {
+          "waarde": 2,
+          "eenheid": "werksets per spiergroep per week",
+          "band": [
+            1,
+            4
+          ],
+          "constante": "MUSCLE_SETS_WEEK_SUPPORT_FLOOR"
+        }
+      },
+      "type": "bewijs",
+      "zekerheid": "laag",
+      "directheid": {
+        "oordeel": "matig",
+        "toelichting": "Eén kleine studie bij recreatieve hardloopsters; de rest komt van mensen zonder duurtraining en van onderhoud na een opbouw."
+      },
+      "sterkte": "standaard",
+      "atleetmelding": {
+        "niveau": "info",
+        "tekst": "Met één krachttraining per week houd je je kracht vast, en als beginner word je er ook sterker van. Past er een tweede bij, dan ga je sneller vooruit."
+      },
+      "bronnen": [
+        "stohanzl2018",
+        "pelland2026",
+        "steele2023",
+        "spiering2021"
+      ],
+      "engine": [
+        "strengthLibrary.buildStrengthPlan"
+      ],
+      "tests": [
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
+      ],
+      "toelichting": "Met de training uit KRA-24 geeft 1 keer 30 of 45 minuten 2 sets per spiergroep en 1 keer 60 er 3 tot 4,5, onder de 4 van KRA-05. Nutteloos is dat niet. In een studie van 10 weken bij 41 recreatieve hardloopsters verbeterde de looptest met 1 en met 2 keer 30 minuten kracht per week, al veranderden kracht en loopeconomie niet aantoonbaar (Stohanzl et al., 2018). Voor kracht geeft 1 set per week al meetbare winst en 2 sets het meeste per set (Pelland et al.), en mensen met 1 korte training per week werden in het eerste jaar 30 tot 50 procent sterker (Steele et al., 2023). Bij getrainden is 1 training vooral vasthouden (Spiering et al., 2021). Voor spiergroei is 2 sets te weinig om er iets van te verwachten. De melding hoort niet in de beginnersstart, bij een herstart, in een lichtere week of vanaf de piek, want daar is minder het plan zelf (KRA-16, KRA-18, KRA-19, KRA-20).",
+      "laatste_beoordeling": "2026-12-24"
     }
   ]
 }
