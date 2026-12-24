@@ -190,7 +190,7 @@
         '<p class="we-head">' + headline(d) + '</p>' +
         (suggested ? '<div class="we-sug"><p>Voorstel uit je laatste ' + d.suggestion.weeks + ' weken Strava en Hevy. Nog niet bewaard; pas aan wat niet klopt.</p><button type="button" class="we-btn we-btn--main" data-key="accept" data-act="accept">Gebruik deze week</button></div>' : '') +
         '<div class="we-days">' + DAYS.map((_, i) => row(d, i)).join('') + '</div>' +
-        '<div class="we-foot"><p>' + (every() ? 'Schuif hoeveel tijd je hoogstens hebt; helemaal links is rust. Met + train je nog een keer op die dag.'
+        '<div class="we-foot"><p>' + (every() ? 'Schuif hoeveel tijd je hoogstens hebt; helemaal links is rust.' + (sports.length > 1 ? ' Met + train je nog een keer op die dag.' : '')
           : d.pattern ? 'Wat je hier verandert, geldt alleen voor die week.' : 'Schuif hoeveel tijd je hoogstens hebt; helemaal links is rust.') + '</p>' +
         (st.tab === 'next' ? '<button type="button" class="pf-btn-text" data-act="same">Zelfde als deze week</button>' : '') +
         (busy ? '<button type="button" class="pf-btn-text" data-act="rest">Hele week rust</button>' : '') +

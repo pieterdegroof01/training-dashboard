@@ -30,6 +30,7 @@ const { toCsv } = require('./csv');
 const { suggestWeekPattern } = require('./weekSuggestion');
 const { weeklyEnduranceHours, mergeAvailabilityView, parseWeekPattern, hasWeekPattern, dayFollowsPattern, mirrorDay } = require('./availability');
 const { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan, planDiagnostics } = require('./planOverview');
+const planStart = require('./planStart');
 const { skeletonForWeek, storeSkeleton, mergeWeek, planWeek, forecastWeeks } = require('./planWeek');
 const { createAutoPlan, runRulesReady, isOwnerStrict } = require('./autoPlan');
 const strengthPlan = require('./strengthPlan');
@@ -376,7 +377,7 @@ app.post('/api/waitlist', async (req, res) => {
     res.json({ ok: true });
   }
 });
-const TAB_ROUTES = ['week', 'activiteiten', 'voeding', 'coach', 'coach/geheugen', 'doelen', 'voortgang', 'trends', 'instellingen', 'start'];
+const TAB_ROUTES = ['week', 'activiteiten', 'voeding', 'coach', 'coach/geheugen', 'doelen', 'voortgang', 'trends', 'instellingen', 'start', 'plan'];
 TAB_ROUTES.forEach(slug => {
   app.get('/' + slug, (req, res) => res.type('html').send(INDEX_HTML));
 });
@@ -4484,6 +4485,20 @@ app.post('/api/data', async (req, res) => {
       }
       body.settings[key] = n;
     }
+    // Hoofdsport volgens eigen opgave, uit "Maak je plan"; gesporte uren gaan voor (canon:PER-24).
+    if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'mainSport')) {
+      const v = body.settings.mainSport;
+      if (v === null || v === '') body.settings.mainSport = null;
+      else if (!['running', 'cycling'].includes(v)) {
+        return res.status(400).json({ error: "mainSport moet null, 'running' of 'cycling' zijn" });
+      }
+    }
+    // Gekozen intensiteit (canon:PER-31); null = het aantal harde sessies uit PER-23.
+    if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'intensity')) {
+      const v = body.settings.intensity;
+      if (v === null || v === '') body.settings.intensity = null;
+      else if (!planStart.INTENSITIES.includes(v)) return res.status(400).json({ error: `intensity moet null of een van ${planStart.INTENSITIES.join(', ')} zijn` });
+    }
     // Loopniveau en loopblessure volgens eigen opgave (canon:LOP-11, canon:LOP-21).
     if (body.settings && Object.prototype.hasOwnProperty.call(body.settings, 'runStart')) {
       const v = body.settings.runStart;
@@ -4537,9 +4552,10 @@ app.post('/api/data', async (req, res) => {
     }
     // Het vaste weekpatroon heeft een eigen route met validatie (PUT /api/week-pattern).
     // Formulieren sturen hun hele kopie van settings mee; een oude kopie mag het niet terugzetten.
-    // Voor het eigen krachtschema (PUT /api/strength-plan) en de routines die PeakForm
-    // in Hevy zette (POST /api/strength-plan/hevy) geldt hetzelfde.
-    if (body.settings) { delete body.settings.weekPattern; delete body.settings.strengthPlan; delete body.settings.strengthHevy; }
+    // Voor het eigen krachtschema (PUT /api/strength-plan), de routines die PeakForm
+    // in Hevy zette (POST /api/strength-plan/hevy) en de start van het plan
+    // (POST /api/plan/start) geldt hetzelfde.
+    if (body.settings) { for (const k of ['weekPattern', 'strengthPlan', 'strengthHevy', 'planStart']) delete body.settings[k]; }
     if (body.settings  !== undefined) fields.settings  = { ...(user.settings  || {}), ...body.settings };
     if (body.patterns  !== undefined) fields.patterns  = normalizeFixedSessions(body.patterns);
     if (body.weekPlan  !== undefined) {
@@ -5794,13 +5810,15 @@ app.get('/api/plan/overview', async (req, res) => {
 
   // Berekent het plan voor de week van weekStart (deze of een latere) zonder
   // iets op te slaan. Gedeeld door Plan opnieuw maken, het voorbeeldplan en de
-  // automatische run. draft (alleen voorbeeld): { weekPattern, goalEvent } die
-  // de gebruiker nog niet heeft opgeslagen.
+  // automatische run. draft (alleen voorbeeld): { weekPattern, goalEvent, settings,
+  // goals } die de gebruiker nog niet heeft opgeslagen.
   async function computeWeekPlan(userId, { weekStart, nowMs, draft = null }) {
     const todayISO = new Date(nowMs).toISOString().split('T')[0];
     const saved = await getUserById(userId);
-    const user  = draft?.weekPattern
-      ? { ...saved, settings: { ...(saved.settings || {}), weekPattern: draft.weekPattern } } : saved;
+    if (draft?.settings) draft = { ...draft, settings: { ...draft.settings, planStart: planStart.planStartFor(saved.settings, saved.week_plan, weekStart) } };
+    const user  = draft ? { ...saved,
+      settings: { ...(saved.settings || {}), ...(draft.settings || {}), ...(draft.weekPattern ? { weekPattern: draft.weekPattern } : {}) },
+      goals: { ...(saved.goals || {}), ...(draft.goals || {}) } } : saved;
     const [allActivities, hevyWorkouts, weight, nutrition, sleep, dbSlots] = await Promise.all([
       getActivities(user.id),
       getHevyWorkouts(user.id),
@@ -5940,25 +5958,37 @@ app.post('/api/weekplan/generate', async (req, res) => {
 
 // PM2: voorbeeldplan plus prognose van de weekminuten tot het doel. Slaat niets
 // op. Body { week, slots?, goal? }: slots (als PUT /api/week-pattern) en goal
-// (als POST /api/goal-events) zijn antwoorden die nog niet bewaard zijn.
+// (als POST /api/goal-events) zijn antwoorden die nog niet bewaard zijn, net als
+// answers uit "Maak je plan" (planStart.parsePlanAnswers).
+function parsePlanDraft(body, nowMs) {
+  const draft = {};
+  if (body.slots !== undefined) {
+    const { pattern, error } = parseWeekPattern(body.slots, planWeekStart('deze', nowMs));
+    if (error) return { error };
+    draft.weekPattern = pattern || { slots: [] };
+  }
+  if (body.goal) {
+    draft.goalEvent = parseGoalEvent(body.goal);
+    if (!draft.goalEvent) return { error: 'Kies een datum en een prioriteit A, B of C' };
+    const errors = goalEventProfileErrors(body.goal);
+    if (errors.length) return { error: 'Ongeldig eventprofiel: ' + errors.join('; ') };
+  }
+  if (body.answers) {
+    const { settings, goals, error } = planStart.parsePlanAnswers(body.answers, new Date(nowMs).toISOString().slice(0, 10));
+    if (error) return { error };
+    Object.assign(draft, { settings, goals });
+  }
+  return { draft };
+}
+
 app.post('/api/weekplan/preview', async (req, res) => {
   try {
     const nowMs = Date.now();
     const body = req.body || {};
     const monday = planWeekStart(body.week, nowMs);
     if (!monday) return res.status(400).json({ error: "week moet 'deze' of 'volgende' zijn" });
-    const draft = {};
-    if (body.slots !== undefined) {
-      const { pattern, error } = parseWeekPattern(body.slots, planWeekStart('deze', nowMs));
-      if (error) return res.status(400).json({ error });
-      draft.weekPattern = pattern || { slots: [] };
-    }
-    if (body.goal) {
-      draft.goalEvent = parseGoalEvent(body.goal);
-      if (!draft.goalEvent) return res.status(400).json({ error: 'Kies een datum en een prioriteit A, B of C' });
-      const errors = goalEventProfileErrors(body.goal);
-      if (errors.length) return res.status(400).json({ error: 'Ongeldig eventprofiel: ' + errors.join('; ') });
-    }
+    const { draft, error } = parsePlanDraft(body, nowMs);
+    if (error) return res.status(400).json({ error });
     const r = await computeWeekPlan(req.userId, { weekStart: monday, nowMs, draft });
     if (r.message) return res.json({ week_start: monday, days: {}, forecast: [], message: r.message });
 
@@ -5984,6 +6014,102 @@ app.post('/api/weekplan/preview', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// PM4, route "Maak je plan". Wat we al weten uit de activiteiten, zodat iemand
+// alleen bevestigt; niveau en duur komen uit dezelfde profielen als de planner.
+async function planStartProfiles(user, settings, nowMs) {
+  const today = new Date(nowMs).toISOString().slice(0, 10), monday = getMondayOf(today);
+  const activities = await getActivitiesLite(user.id);
+  const wp = user.week_plan || {};
+  const level = (p, types) => ({
+    known: activities.some(a => types.includes(a.type) && String(a.start_date).slice(0, 10) >= addDaysISO(today, -28)),
+    mode: p.mode, perWeek: p.referenceDays || 0, weekMin: Math.round(p.referenceMinutes || 0), usualMin: Math.round(p.usualMin || 0) || null, longestMin: Math.round(p.longestMin || 0) || null,
+  });
+  const raw = { running: engine.computeRunProfile(activities, wp, settings, monday, today), cycling: engine.computeRideProfile(activities, wp, settings, monday, today) };
+  return { activities, today, monday, raw,
+    running: level(raw.running, ['Run', 'TrailRun']), cycling: level(raw.cycling, ['Ride', 'VirtualRide']) };
+}
+
+app.get('/api/plan/start', async (req, res) => {
+  try {
+    const nowMs = Date.now(), user = await reqUser(req), settings = user.settings || {};
+    const p = await planStartProfiles(user, settings, nowMs);
+    const full = await getActivities(user.id); // drempelvoorstel en FTP lezen de piekwaarden
+    const pace = settings.thresholdPace || engine.suggestThresholds(full, settings, nowMs).thresholdPace?.value || null;
+    const ftp = engine.rollingFtp(full, settings, p.today);
+    // Zelf ingevulde dagen van deze en volgende week gaan voor het vaste patroon.
+    const end = addDaysISO(p.monday, 13);
+    const filled = mergeAvailabilityView(await getAvailabilitySlots(user.id, p.monday, end), user.week_availability || {}, p.monday, end).map(s => s.slot_date);
+    const empty = Object.entries(user.week_availability || {}).filter(([d, v]) => v?.leeg && d >= p.monday && d <= end).map(([d]) => d);
+    res.json({
+      today: p.today, monday: p.monday, activities: p.activities.length,
+      running: { ...p.running, ...planStart.thresholdNotes({ thresholdPace: pace }) },
+      cycling: { ...p.cycling, ftp: ftp?.ftp || null },
+      injuryDate: settings.runInjuryDate || null,
+      ownDays: [...new Set([...filled, ...empty])].sort(),
+      weekPattern: hasWeekPattern(settings.weekPattern) ? settings.weekPattern.slots : null,
+      goal: (await getGoalEvents(user.id)).filter(e => e.priority === 'A' && e.date >= p.today).sort((a, b) => a.date.localeCompare(b.date))[0] || null,
+      autoPlan: await autoPlansFor(user.id),
+      limits: planStart.LIMITS,
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Rekent mee tijdens het invullen: tempo bij de tijd, de weken die een doel vraagt
+// (target, zie planStart.goalTiming) en de eerste invulling van de week. Schrijft niets.
+app.post('/api/plan/check', async (req, res) => {
+  try {
+    const nowMs = Date.now(), body = req.body || {};
+    const { draft, error } = parsePlanDraft(body, nowMs);
+    if (error || !draft.settings) return res.status(400).json({ error: error || 'answers ontbreekt' });
+    const user = await reqUser(req);
+    const settings = { ...(user.settings || {}), ...draft.settings };
+    const p = await planStartProfiles(user, settings, nowMs);
+    const notes = planStart.thresholdNotes(settings);
+    const other = body.answers.second === true ? [settings.mainSport === 'running' ? 'cycling' : 'running'] : [];
+    const startMonday = planWeekStart(body.week || 'volgende', nowMs);
+    if (!startMonday) return res.status(400).json({ error: "week moet 'deze' of 'volgende' zijn" });
+    const target = body.target ? planStart.goalTiming({ ...body.target, sport: settings.mainSport }, p.raw, { thresholdPace: notes.thresholdPace, startMonday }) : null;
+    res.json({ ...notes, target: target && { ...target, startMonday }, slots: planStart.defaultWeek([settings.mainSport, ...other], p, draft.goalEvent || null, notes.easyPace) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Bewaart de antwoorden in één keer en plant de gekozen week. Alles is
+// gecontroleerd voordat er iets wordt geschreven; opnieuw versturen na een fout
+// zet het doel geen tweede keer neer.
+app.post('/api/plan/start', async (req, res) => {
+  try {
+    const nowMs = Date.now(), body = req.body || {};
+    const monday = planWeekStart(body.week, nowMs);
+    if (!monday) return res.status(400).json({ error: "week moet 'deze' of 'volgende' zijn" });
+    const { draft, error } = parsePlanDraft(body, nowMs);
+    if (error) return res.status(400).json({ error });
+    if (!draft.settings) return res.status(400).json({ error: 'answers ontbreekt' });
+    if (!hasWeekPattern(draft.weekPattern)) return res.status(400).json({ error: 'Kies minstens één dag' });
+    const user = await reqUser(req);
+    const goal = draft.goalEvent;
+    if (goal && !(await getGoalEvents(user.id)).some(e => e.date === goal.date && e.sport === goal.sport && e.priority === goal.priority && e.name === goal.name)) {
+      await insertGoalEvent(user.id, goal);
+    }
+    await saveUserFields(user.id, {
+      goals: { ...(user.goals || {}), ...draft.goals },
+      settings: { ...(user.settings || {}), ...draft.settings, weekPattern: draft.weekPattern,
+        planStart: planStart.planStartFor(user.settings, user.week_plan, monday),
+        onboardingDone: user.settings?.onboardingDone || new Date(nowMs).toISOString() },
+    });
+    const { sessions, message } = await runWeekplanGeneration(user.id, monday);
+    res.json({ week_start: monday, sessions: sessions.length, message: message || null, autoPlan: await autoPlansFor(user.id) });
+  } catch (err) {
+    console.error('/api/plan/start:', err.message, err.stack);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Zet de automatische run (hieronder) straks elke week klaar voor deze gebruiker?
+async function autoPlansFor(userId) {
+  if (autoPlan.blockedBy) return false;
+  try { return !(await isOwnerStrict(userId, getDefaultUser, AUTH_USERNAME)); } catch { return false; }
+}
 
 // PM2: elke zondagavond de volgende week klaar voor accounts met een vast
 // weekpatroon. De eigenaar plant zelf. Zie autoPlan.js voor de twee sloten.

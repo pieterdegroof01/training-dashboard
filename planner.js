@@ -21,7 +21,9 @@ const { MIN_HOURS_BETWEEN_HIT, MAINTENANCE_HIT_SESSIONS, HIT_SESSION_TSS,
         // Lopen op gevoel en het beginnersschema (canon:LOP-07, canon:LOP-12).
         RUN_EASY_RPE_MAX, RUN_WALK_PROGRAM, RUN_WALK_WARMUP_MIN,
         // Fietsen op gevoel, eerste intervallen en weinig ritten (canon:FIE-03, 07, 09).
-        RIDE_EASY_RPE_MAX, RIDE_FIRST_INTERVAL, RIDE_FIRST_INTERVAL_RPE, RIDE_FEW_DAYS_MAX, RIDE_FEW_DAYS_LONG_SHARE, RIDE_WEEK_GROWTH } = require('./canonConstants.generated');
+        RIDE_EASY_RPE_MAX, RIDE_FIRST_INTERVAL, RIDE_FIRST_INTERVAL_RPE, RIDE_FEW_DAYS_MAX, RIDE_FEW_DAYS_LONG_SHARE, RIDE_WEEK_GROWTH,
+        // Gekozen intensiteit (canon:PER-31).
+        INTENSITY_NORMAL_HIT_SESSIONS, INTENSITY_HARD_HIT_SESSIONS, INTENSITY_HARD_MIN_RIDES } = require('./canonConstants.generated');
 const CANON = require('./canonConstants.generated');
 // Sinds C5j zijn fase, blokweek, herstelweek, taper, weekdoel en verdeling
 // engine-uitvoer (computeTrainingPlan/computeMacrocycle). De planner verdeelt
@@ -2452,7 +2454,9 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const hitGapDays = (params.minHoursBetweenHit || MIN_HOURS_BETWEEN_HIT) / 24;
   // EP4: kwaliteitsloop van het profieltype bij een loopdoel. canon:PER-27:
   // een vaste harde loop is die kwaliteitsloop al.
-  const runHitWanted = epSport === 'running' && !mesocycle.is_deload && (ep.hit_types || []).find(t => RUN_HIT_TYPES.has(t));
+  // canon:PER-31: de atleet koos rustig, dus geen harde sessie en geen versnellingen.
+  const easyOnly = state.intensity === 'easy';
+  const runHitWanted = !easyOnly && epSport === 'running' && !mesocycle.is_deload && (ep.hit_types || []).find(t => RUN_HIT_TYPES.has(t));
   const runHitReplaced = !!(runHitWanted && fixedHardRuns.length);
   const rp = state.runProfile || null;
   // Al vaste lopen in deze week: nog open sessies, plus uitgevoerde waarvan de
@@ -2560,7 +2564,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       planned: plannedRuns, hasLong: !!fixedLongRun, longDate: fixedLongRun ? fixedLongRun.date : epRun && longAnchor ? longAnchor.date : null,
       // EP4: lengte uit het engine-aandeel van de loopminuten, binnen de eventrichtlijn.
       longWant: epRun && epLong ? (budget, slotMin) => longSessionMinutes(budget * epLong.share_of_week, longTarget, slotMin) : null,
-      maxRunMin, hit: paceKnown && runHitWanted ? runHitWanted : null, hasQuality: runHitReplaced || runQualityInWeek,
+      maxRunMin, hit: paceKnown && runHitWanted ? runHitWanted : null, hasQuality: runHitReplaced || runQualityInWeek, noQuality: easyOnly,
       // canon:LOP-09: minstens 2 dagen van de lange loop.
       qualityDay: (date, longDate) => (longDate == null || Math.abs(daysBetween(date, longDate)) >= RUN_QUALITY_LONG_GAP_DAYS)
         && !fixedHardRides.some(r => Math.abs(daysBetween(r.date, date)) < hitGapDays),
@@ -2784,7 +2788,8 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       if (ridePlan.budget === 0) cyclingDays = [];
     }
   }
-  const mayGoHard = !ridePlan || ridePlan.hard;
+  const mayGoHard = !easyOnly && (!ridePlan || ridePlan.hard);
+  const rideDatesInWeek = new Set([...cyclingDays, ...plannedRides, ...(state.rideProfile ? state.rideProfile.done : [])].map(d => d.date));
   diagnostics.budget.cycling.restTSS = restTSS;
 
   let hitCount = 0;
@@ -2793,6 +2798,13 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       hitCount = Math.min(2, params.maxHitSessionsPerWeek);
     } else if (hitType !== null) {
       hitCount = Math.min(Math.max(1, Math.round(restTSS * distribution.high / HIT_SESSION_TSS)), params.maxHitSessionsPerWeek);
+    }
+    // canon:PER-31: gekozen intensiteit; de kwaliteitsloop van deze week telt mee.
+    if (hitCount > 0 && state.intensity) {
+      const twice = state.intensity === 'hard' && rideDatesInWeek.size >= INTENSITY_HARD_MIN_RIDES;
+      hitCount = twice ? Math.min(INTENSITY_HARD_HIT_SESSIONS, params.maxHitSessionsPerWeek) : INTENSITY_NORMAL_HIT_SESSIONS;
+      if (state.intensity === 'hard' && !twice) diagnostics.constraints.push({ kind: 'intensity_few_rides', date: null });
+      hitCount = Math.max(0, hitCount - prescriptions.filter(p => p.modality === 'running' && RUN_HIT_TYPES.has(p.session_type)).length);
     }
     // C8: een wedstrijd is de harde sessie van die dag; hij vervangt er één.
     hitCount = Math.max(0, hitCount - raceDates.length);
@@ -2817,7 +2829,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   // canon:FIE-09: bij hoogstens drie ritten mag de lange rit tot de helft van de
   // fietsweek zijn en verdelen de andere wat overblijft, zodat er niets van het
   // weekdoel blijft liggen; één rit is de hele week. Daarboven geldt canon:PER-26.
-  const ridesInWeek = new Set([...cyclingDays, ...plannedRides, ...(state.rideProfile ? state.rideProfile.done : [])].map(d => d.date)).size;
+  const ridesInWeek = rideDatesInWeek.size;
   const fewRides = ridesInWeek <= RIDE_FEW_DAYS_MAX;
   const cyclingWeekTSS = restTSS + plannedRides.reduce((t, r) => t + enduranceTSSForMinutes(r.minutes, blockTSS), 0);
   const fewRidesLongTSS = ridesInWeek === 1 ? restTSS : Math.min(restTSS, Math.round(cyclingWeekTSS * RIDE_FEW_DAYS_LONG_SHARE));
@@ -2998,7 +3010,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
 
     // canon:FIE-07: het eerste blok in een rustige rit, liefst niet de lange.
     const rides = Object.entries(sessions).flatMap(([date, list]) => list.filter(s => s.type === 'cycling').map(s => ({ date, s })));
-    if (ridePlan.reps) {
+    if (ridePlan.reps && !easyOnly) {
       const isLong = r => rides.every(x => x.s.duration <= r.s.duration);
       const ok = rides.filter(r => r.s.sessionType === 'endurance' && r.s.duration >= FIRST_INTERVAL_MIN_RIDE
         && diagnostics.zoneCeilings[r.date] >= 3 && !nearFixedHard(r.date) && r.date !== b2bDate)

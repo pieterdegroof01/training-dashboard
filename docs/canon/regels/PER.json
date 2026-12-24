@@ -1424,6 +1424,77 @@
         "test/herstelnadoel.unit.test.js"
       ],
       "laatste_beoordeling": "2026-12-21"
+    },
+    {
+      "id": "PER-31",
+      "status": "actief",
+      "regel": "De atleet mag de intensiteit kiezen: rustig is geen enkele harde sessie en geen versnellingen, gewoon is hoogstens 1 harde sessie per week, stevig is er 2 op de fiets als er in de week minstens 4 ritten zijn; anders geldt gewoon. PER-22, PER-23, LOP-09 en de ingroei (LOP-18, LOP-19, FIE-07, FIE-08) blijven gelden. Zonder keuze volgt het aantal uit PER-23.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "parameters": {
+        "intensityNormalHitSessions": {
+          "waarde": 1,
+          "eenheid": "harde sessies per week",
+          "band": [
+            1,
+            1
+          ],
+          "constante": "INTENSITY_NORMAL_HIT_SESSIONS"
+        },
+        "intensityHardHitSessions": {
+          "waarde": 2,
+          "eenheid": "harde sessies per week",
+          "band": [
+            2,
+            3
+          ],
+          "constante": "INTENSITY_HARD_HIT_SESSIONS"
+        },
+        "intensityHardMinRides": {
+          "waarde": 4,
+          "eenheid": "ritten per week",
+          "band": [
+            3,
+            5
+          ],
+          "constante": "INTENSITY_HARD_MIN_RIDES"
+        }
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "engine": [
+        "planner.solveWeek"
+      ],
+      "toelichting": "Productkeuze: Pieter vroeg op 24 december 2026 om meer opties bij het doel, waaronder hoe intensief. De uitwerking wacht nog op zijn oordeel. Twee harde sessies is de best onderbouwde dosis van PER-23 en daarom de bovenkant van de keuze. De grens van vier ritten is een keuze zonder bron: zo blijft minstens de helft van de ritten rustig. Lopen kent geen stevig, want LOP-09 laat één kwaliteitsloop toe. Een vaste harde sessie, een wedstrijd en de kwaliteitsloop tellen mee in het aantal.",
+      "tests": [
+        "test/intensiteit.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-24"
+    },
+    {
+      "id": "PER-32",
+      "status": "actief",
+      "regel": "Een nieuw plan begint niet in een herstelweek: zonder A-doel is de startweek blokweek 1, met een A-doel is alleen de startweek zelf nooit herstel. De week na een A-doel blijft altijd herstel.",
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "type": "keuze",
+      "sterkte": "standaard",
+      "engine": [
+        "engine.computeMacrocycle"
+      ],
+      "toelichting": "Afgeleid van het doel van de herstelweek (PER-02): die laat opgebouwde vermoeidheid zakken en die is er bij een start niet. Zonder deze regel telde de blokweek vanaf een vaste maandag in 2024 en kon een nieuwe gebruiker met 60% van zijn week beginnen. Met een A-doel telt het blok terug vanaf de taper; dat ritme blijft staan.",
+      "tests": [
+        "test/intensiteit.unit.test.js"
+      ],
+      "laatste_beoordeling": "2026-12-24"
     }
   ]
 }

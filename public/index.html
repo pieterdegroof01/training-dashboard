@@ -332,6 +332,11 @@
       </div>
     </header>
 
+    <section class="pf-tile pm-cta hidden" id="pmWeekCta">
+      <div><h2 class="pf-tile__title">Nog geen plan</h2><p class="pl-note">Een paar vragen en je eerste week staat klaar.</p></div>
+      <button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="showTab('planmaken')">Maak mijn plan</button>
+    </section>
+
     <!-- Bento (G3): volgorde in de DOM is de telefoonvolgorde; op breed scherm zet de grid ze op hun plek -->
     <div class="wk-bento">
       <section class="pf-tile wk-b-days">
@@ -551,6 +556,7 @@
         <h1 class="pf-verdict" id="plTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="plChips"></div>
       </div>
+      <div class="vd-acts"><button type="button" class="pf-btn-soft" onclick="showTab('planmaken')">Maak je plan</button></div>
     </header>
 
     <!-- Bento (G7): kolom en rail vallen op smal scherm weg (display: contents), order bepaalt dan de volgorde -->
@@ -750,50 +756,9 @@
 
     <section class="pf-tile wl-stap" data-stap="koppelingen" aria-labelledby="wlH3">
       <h2 class="pf-tile__title" id="wlH3">Koppel je apps</h2>
-      <p class="pl-note">Strava levert je ritten en loopjes en is de belangrijkste bron: zonder Strava heeft PeakForm niets om mee te rekenen. Hevy (krachttraining, vereist Hevy Pro) en het kookboek zijn optioneel. Sleutels worden versleuteld bewaard en nooit meer getoond.</p>
+      <p class="pl-note">Strava levert je ritten en loopjes en is de belangrijkste bron: zonder Strava bouwt PeakForm je plan op wat je zelf invult. Hevy (krachttraining, vereist Hevy Pro) en het kookboek zijn optioneel. Sleutels worden versleuteld bewaard en nooit meer getoond.</p>
       <div id="wlKopMsg" class="hidden" role="status"></div>
       <div class="st-bron-cards" id="wlKopCards"></div>
-    </section>
-
-    <section class="pf-tile wl-stap" data-stap="drempels" aria-labelledby="wlH4">
-      <h2 class="pf-tile__title" id="wlH4">Je drempels</h2>
-      <p class="pl-note">Hiermee rekent PeakForm je zones en trainingsbelasting. Weet je ze niet, laat dan leeg: zodra er genoeg Strava-data is, stelt PeakForm ze voor in Instellingen en neem je ze met één klik over.</p>
-      <div class="st-acc-form wl-form wl-grid2">
-        <div class="fg"><label for="wlLthrRun">LTHR hardlopen (bpm)</label><input type="number" id="wlLthrRun" min="100" max="220" step="1" inputmode="numeric" placeholder="bijv. 178"><small>Gemiddelde hartslag over de laatste 20 minuten van een 30 minuten all-out loop.</small></div>
-        <div class="fg"><label for="wlPace">Drempeltempo (mm:ss per km)</label><input type="text" id="wlPace" inputmode="numeric" placeholder="bijv. 5:15"><small>Het tempo dat je ongeveer een uur volhoudt, zoals je 10 km-wedstrijdtempo plus een paar seconden.</small></div>
-        <div class="fg"><label for="wlLthr">LTHR fiets (bpm)</label><input type="number" id="wlLthr" min="100" max="220" step="1" inputmode="numeric" placeholder="bijv. 168"><small>Zelfde test op de fiets. Ligt meestal 5 tot 10 slagen lager dan lopend.</small></div>
-        <div class="fg"><label for="wlHrMax">Max hartslag (bpm)</label><input type="number" id="wlHrMax" min="120" max="230" step="1" inputmode="numeric"><small>Alleen als terugval zolang LTHR ontbreekt.</small></div>
-        <div class="fg"><label for="wlFtp">FTP (W)</label><input type="number" id="wlFtp" min="50" max="600" step="1" inputmode="numeric"><small>Alleen als je met een vermogensmeter rijdt. Met vermogensdata rekent PeakForm hem zelf uit.</small></div>
-      </div>
-    </section>
-
-    <section class="pf-tile wl-stap" data-stap="beschikbaarheid" aria-labelledby="wlH5">
-      <h2 class="pf-tile__title" id="wlH5">Hoeveel tijd heb je?</h2>
-      <p class="pl-note">De planner bouwt je week binnen dit budget. Per dag bijsturen kan later op de Week-tab.</p>
-      <div class="st-acc-form wl-form wl-grid2">
-        <div class="fg"><label for="wlHours">Trainingsuren per week</label><input type="number" id="wlHours" min="1" max="25" step="0.5" inputmode="decimal" placeholder="bijv. 6" required></div>
-        <div class="fg"><label for="wlStrength">Krachtsessies per week</label><input type="number" id="wlStrength" min="0" max="7" step="1" inputmode="numeric" placeholder="bijv. 2"></div>
-        <div class="fg wl-full"><span class="wl-lbl" id="wlDaysLbl">Dagen waarop je kunt trainen</span><div class="wl-days" role="group" aria-labelledby="wlDaysLbl"><button type="button" class="wl-day" data-day="monday" aria-pressed="false" onclick="wlToggleDay(this)">Ma</button><button type="button" class="wl-day" data-day="tuesday" aria-pressed="false" onclick="wlToggleDay(this)">Di</button><button type="button" class="wl-day" data-day="wednesday" aria-pressed="false" onclick="wlToggleDay(this)">Wo</button><button type="button" class="wl-day" data-day="thursday" aria-pressed="false" onclick="wlToggleDay(this)">Do</button><button type="button" class="wl-day" data-day="friday" aria-pressed="false" onclick="wlToggleDay(this)">Vr</button><button type="button" class="wl-day" data-day="saturday" aria-pressed="false" onclick="wlToggleDay(this)">Za</button><button type="button" class="wl-day" data-day="sunday" aria-pressed="false" onclick="wlToggleDay(this)">Zo</button></div></div>
-      </div>
-    </section>
-
-    <section class="pf-tile wl-stap" data-stap="doel" aria-labelledby="wlH6">
-      <h2 class="pf-tile__title" id="wlH6">Waar train je naartoe?</h2>
-      <p class="pl-note">Een wedstrijd of tocht op een datum is je A-doel: de planner bouwt er fases naartoe, met afbouw in de laatste weken. Zonder doel draait hij een doorlopend blok.</p>
-      <div class="pl-note wl-gedaan hidden" id="wlDoelGedaan"></div>
-      <div class="st-acc-form wl-form wl-grid2" id="wlDoelForm">
-        <div class="fg"><label for="wlEvSport">Sport</label><select id="wlEvSport" onchange="wlDoelSport()"><option value="running">Hardlopen</option><option value="cycling">Fietsen</option></select></div>
-        <div class="fg"><label for="wlEvPreset">Soort</label><select id="wlEvPreset"></select></div>
-        <div class="fg"><label for="wlEvName">Naam</label><input type="text" id="wlEvName" maxlength="80" placeholder="bijv. Halve van Egmond"></div>
-        <div class="fg"><label for="wlEvDate">Datum</label><input type="date" id="wlEvDate"></div>
-      </div>
-      <p class="pl-note">De planner neemt de sport van je doel als hoofdsport. Zonder doel telt de sport waaraan je de laatste twaalf weken de meeste uren besteedde; staan er nog geen trainingen in, dan is dat fietsen. Afstand, doeltijd en hoogtemeters stel je daarna fijn af op de Doelen-tab.</p>
-    </section>
-
-    <section class="pf-tile wl-stap" data-stap="klaar" aria-labelledby="wlH7">
-      <h2 class="pf-tile__title" id="wlH7">Wat staat er klaar</h2>
-      <div id="wlSamenvatting"></div>
-      <p class="pl-note">Alles wat je oversloeg vind je terug in Instellingen en op de Doelen-tab. Deze stappen kun je opnieuw doorlopen via Instellingen › Account.</p>
     </section>
 
     <div class="wl-nav">
@@ -805,6 +770,11 @@
     </div>
    </div>
   </div>
+  <!-- MAAK JE PLAN (PM4, route /plan): plan-maken.js tekent de stappen -->
+  <div id="tab-planmaken" class="section hidden">
+   <div class="pl pm" id="pmRoot"></div>
+  </div>
+
   <!-- INSTELLINGEN (G9: glasstijl, oordeelkop zonder AI; drempels als legenda bij hun zoneband) -->
   <div id="tab-instellingen" class="section hidden">
    <div class="pl st">
@@ -1182,6 +1152,7 @@
 <script src="/js/pf-charttip.js"></script>
 <script src="/js/memory-map.js"></script>
 <script src="/js/app.js"></script>
+<script src="/js/plan-maken.js"></script>
 <script src="/js/welkom.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 

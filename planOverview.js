@@ -3,7 +3,7 @@
 // Geen I/O en geen eigen klok: datum en nowMs komen van de aanroeper.
 
 const { deriveMode } = require('./planner');
-const { CANON_REGELS } = require('./canonConstants.generated');
+const { CANON_REGELS, INTENSITY_HARD_MIN_RIDES } = require('./canonConstants.generated');
 const canonText = id => CANON_REGELS[id].atleetmelding.tekst;
 
 function addDaysISO(iso, n) {
@@ -172,6 +172,9 @@ const PLAN_NOTES = {
   ride_ftp_stale: (c) => ({ tone: 'warn', title: 'Nieuwe FTP-test nodig voor intervallen',
     text: (c.known ? 'Je FTP is ouder dan 12 weken' : 'Van je ingevulde FTP is de testdatum niet bekend') +
       ' en er is geen gemeten rit van de laatste 60 dagen. Tot er een nieuwe waarde is plant PeakForm alleen rustige ritten.' }),
+  // canon:PER-31
+  intensity_few_rides: () => ({ tone: 'info', title: 'Eén harde rit in plaats van twee',
+    text: 'Twee harde ritten per week kan vanaf ' + INTENSITY_HARD_MIN_RIDES + ' ritten. Zo blijft minstens de helft rustig.' }),
   ride_quality_not_ready: () => ({ tone: 'info', title: 'Nog geen intervallen op vermogen',
     text: 'Sweetspot, drempel en VO2max komen in je plan als je vier weken gemiddeld minstens twee ritten en 120 minuten per week fietst.' }),
   ride_first_interval: () => ({ tone: 'info', title: 'Je eerste intervallen', text: canonText('FIE-07') }),

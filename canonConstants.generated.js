@@ -170,6 +170,9 @@ const CONSTANTEN = {
     12
   ],
   "HYPERTROPHY_TARGET_RPE": 8.5,
+  "INTENSITY_HARD_HIT_SESSIONS": 2,
+  "INTENSITY_HARD_MIN_RIDES": 4,
+  "INTENSITY_NORMAL_HIT_SESSIONS": 1,
   "LEGS_BEFORE_LONG_HOURS": 48,
   "LEGS_PRE_SEPARATION_HOURS": 6,
   "LEG_DEFAULT_RPE": 8,
@@ -4469,6 +4472,56 @@ const CANON_REGELS = {
       ]
     },
     "type": "afleiding"
+  },
+  "PER-31": {
+    "parameters": {
+      "intensityHardHitSessions": {
+        "band": [
+          2,
+          3
+        ],
+        "constante": "INTENSITY_HARD_HIT_SESSIONS",
+        "eenheid": "harde sessies per week",
+        "waarde": 2
+      },
+      "intensityHardMinRides": {
+        "band": [
+          3,
+          5
+        ],
+        "constante": "INTENSITY_HARD_MIN_RIDES",
+        "eenheid": "ritten per week",
+        "waarde": 4
+      },
+      "intensityNormalHitSessions": {
+        "band": [
+          1,
+          1
+        ],
+        "constante": "INTENSITY_NORMAL_HIT_SESSIONS",
+        "eenheid": "harde sessies per week",
+        "waarde": 1
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "PER-32": {
+    "parameters": {},
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "keuze"
   },
   "VOE-01": {
     "parameters": {
