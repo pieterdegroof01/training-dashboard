@@ -2140,6 +2140,35 @@ body.pf-welkom-on .bottom-nav { display: none; }
 @media (min-width: 1000px) { .pm-duo { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 @media (max-width: 400px) { .pm-opt { padding: 12px; } }
 
+/* Kracht (strength-plan.js): vragen in /plan, oefeningen in het voorbeeld en in het paneel op Week en Vandaag */
+.kr-zelf { display: grid; gap: 12px; margin-top: 16px; }
+.kr-zelf .fg { margin: 0; }
+.kr-zelf input { width: 100%; min-height: 48px; }
+.kr-zelf textarea { width: 100%; min-height: 104px; resize: vertical; line-height: 1.5; }
+.kr .pf-btn-text { padding-left: 0; }
+.kr-oef { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 12px 0; border-top: 1px solid color-mix(in srgb, var(--muted) 18%, transparent); }
+.kr-oef b { font: 600 15px/1.35 var(--font-body); color: var(--text); overflow-wrap: anywhere; }
+.kr-oef em { font: 600 15px/1.35 var(--font-tight); color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+.kr-oef span { grid-column: 1 / -1; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.kr-oef .pf-btn-text { grid-column: 1 / -1; justify-self: start; min-height: 36px; padding-left: 0; }
+.kr-alt { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 6px; }
+.kr-alt .pf-chip { min-height: 40px; padding: 0 14px; border: 1px solid var(--glass-border); cursor: pointer; font: 500 14px var(--font-body); }
+.kr-alt .pf-chip:disabled { opacity: .5; cursor: default; }
+@media (hover: hover) { .kr-alt .pf-chip:not(:disabled):hover { border-color: var(--accent); } }
+.pm-oefs { padding-left: 46px; }
+.pm-oefs[open] { padding-bottom: 16px; }
+.kr-spier { margin-top: 22px; }
+.pm-ses.is-zelfde { border-top: 0; padding-top: 0; }
+.kr-los { margin: 14px 0 0; }
+.kr-sheet .pl-note { margin: 12px 0 0; }
+.kr-sheet .pl-note b { color: var(--text); }
+.kr-hevy { margin-top: 14px; }
+.kr-los .pf-btn-text { padding-inline: 0; }
+.kr-sheet .pl-note + .kr-oef { margin-top: 10px; }
+.kr-sheet h2:focus { outline: none; }
+.kr-sheet .kr-acts { margin-top: 20px; align-items: center; }
+@media (max-width: 480px) { .pm-oefs { padding-left: 0; } }
+
 /* ── Weekinvoer met schuiven (week-editor.js): Doelen en Week ── */
 .we { container-type: inline-size; }
 .we-tabs { display: flex; gap: 4px; max-width: 460px; margin-bottom: 14px; padding: 4px; border: 1px solid var(--glass-border); border-radius: var(--radius-pill); background: var(--glass-inset); }

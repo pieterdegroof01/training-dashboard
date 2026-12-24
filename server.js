@@ -34,6 +34,9 @@ const planStart = require('./planStart');
 const { skeletonForWeek, storeSkeleton, mergeWeek, planWeek, forecastWeeks } = require('./planWeek');
 const { createAutoPlan, runRulesReady, isOwnerStrict } = require('./autoPlan');
 const strengthPlan = require('./strengthPlan');
+const strengthStart = require('./strengthStart');
+const strengthWeek = require('./strengthWeek');
+const { strengthLevel } = require('./strengthLibrary');
 const { createHevyRoutines } = require('./hevyRoutines');
 const coachReport = require('./coachReport');
 const aiBlock = require('./aiBlock');
@@ -2982,6 +2985,18 @@ async function fetchHevyRoutines(userId) {
   return routines;
 }
 
+// Routines voor "Maak je plan": elke tik op Verder leest ze opnieuw, dus tien minuten
+// onthouden. GET /api/hevy/routines haalt altijd vers op.
+const ROUTINES_TTL_MS = 10 * 60000;
+const routinesByUser = new Map();
+async function rememberedRoutines(userId, { fresh = false } = {}) {
+  const key = String(userId), hit = routinesByUser.get(key);
+  if (!fresh && hit && Date.now() - hit.at < ROUTINES_TTL_MS) return hit.routines;
+  const routines = await fetchHevyRoutines(userId);
+  if (routines) routinesByUser.set(key, { at: Date.now(), routines }); else routinesByUser.delete(key);
+  return routines;
+}
+
 // Wijzigingen in Hevy overnemen in het bewaarde schema, na een Hevy-sync. Doet
 // niets zonder schema met Hevy-routines. Leest het schema opnieuw na het ophalen,
 // zodat een wijziging van de gebruiker in de tussentijd blijft staan.
@@ -3002,7 +3017,7 @@ app.get('/api/hevy/routines', async (req, res) => {
   try {
     const user = await reqUser(req);
     let routines;
-    try { routines = await fetchHevyRoutines(user.id); }
+    try { routines = await rememberedRoutines(user.id, { fresh: true }); }
     catch (e) { return res.status(502).json({ error: e.message }); }
     res.json({ connected: routines !== null, routines: (routines || []).map(strengthPlan.trainingFromRoutine) });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -3013,6 +3028,83 @@ app.get('/api/strength-plan', async (req, res) => {
     const user = await reqUser(req);
     res.json({ strengthPlan: strengthPlan.strengthPlanView(user.settings?.strengthPlan, await getExerciseTemplates(user.id)) });
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Wat de krachtvragen al weten (KR5): koppeling, niveau uit Hevy en de bewaarde keuze.
+async function strengthContext(user, hevyWorkouts, today) {
+  const s = user.settings || {}, choice = strengthWeek.strengthChoice(s);
+  const level = strengthLevel(hevyWorkouts.map(w => w.start_time).filter(Boolean), today);
+  const synced = Object.values(s.strengthHevy?.routines || {}).map(l => l.syncedAt).filter(Boolean).sort().pop() || null;
+  return {
+    hevy: !!(await koppelingen.secret(user.id, 'hevy')), known: level !== null, level: level || choice.level, synced, limits: strengthStart.LIMITS,
+    choice: choice.source ? { source: choice.source, equipment: choice.equipment, swaps: choice.swaps } : null,
+    trainings: (s.strengthPlan?.trainings || []).map(({ id, name, hevyRoutineId, exercises }) => ({ id, name, hevyRoutineId: hevyRoutineId || null, exercises })),
+  };
+}
+
+// Leest de krachtvragen (strengthStart.parseStrengthAnswer), met routines uit Hevy als
+// het schema daaruit komt. → { settings, unknown } of { error, status }
+async function readStrengthAnswer(user, answer, { nowMs, withEndurance }) {
+  const hevyWorkouts = await getHevyWorkouts(user.id);
+  let routines = null, hevyError = null;
+  if (answer?.source === 'eigen' && Array.isArray(answer.trainings) && answer.trainings.some(t => t?.hevyRoutineId != null)) {
+    try { routines = await rememberedRoutines(user.id); } catch (e) { hevyError = e.message; }
+  }
+  const nowIso = new Date(nowMs).toISOString();
+  const { settings, error, missingRoutine } = strengthStart.parseStrengthAnswer(answer, { todayISO: nowIso.slice(0, 10), nowIso,
+    history: hevyWorkouts.some(w => w.start_time), withEndurance, routines: routines || [], current: user.settings?.strengthPlan });
+  if (missingRoutine && hevyError) return { error: hevyError, status: 502 };
+  if (error) return { error, status: 400 };
+  if (routines) await syncExerciseTemplates(user.id, strengthPlan.templateSource(settings.strengthPlan));
+  return { settings, unknown: strengthStart.unknownExercises(settings.strengthPlan, await getExerciseTemplates(user.id)) };
+}
+
+// Kracht na het plannen (KR5): wat de krachtvragen al weten, en de uitleg bij de
+// krachttrainingen in de week van ?date= (standaard vandaag).
+app.get('/api/strength-choice', async (req, res) => {
+  try {
+    const user = await reqUser(req);
+    const today = new Date().toISOString().slice(0, 10);
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : today;
+    const monday = getMondayOf(date), hevyWorkouts = await getHevyWorkouts(user.id);
+    const days = Object.fromEntries(Object.entries(user.week_plan || {}).filter(([d, l]) => d >= monday && d <= addDaysISO(monday, 6) && Array.isArray(l)));
+    res.json({
+      context: await strengthContext(user, hevyWorkouts, today),
+      details: strengthStart.strengthDetails({ days, settings: user.settings || {}, weekPlan: user.week_plan, hevyWorkouts, today,
+        asOf: monday > today ? monday : today, goal: strengthWeek.canonGoal({ dominant_type: user.goals?.mode }) }),
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Kracht aanpassen als het plan al loopt (KR5). Body { answer } = de krachtvragen
+// opnieuw; de weken die er al staan worden daarna opnieuw gepland. Of
+// { swap: { from, to } } = één oefening wisselen; de week zelf blijft staan.
+app.put('/api/strength-choice', async (req, res) => {
+  try {
+    const user = await reqUser(req), nowMs = Date.now(), today = new Date(nowMs).toISOString().slice(0, 10);
+    const { answer, swap } = req.body || {};
+    if (swap) {
+      const { state } = strengthWeek.strengthStand({ settings: user.settings, weekPlan: user.week_plan, hevyWorkouts: await getHevyWorkouts(user.id), today, asOf: today });
+      const r = strengthStart.swapExercise({ settings: user.settings, weekPlan: user.week_plan, from: swap.from, to: swap.to, today, level: state.level });
+      if (r.error) return res.status(400).json({ error: r.error });
+      await saveUserSetting(user.id, 'strengthChoice', r.strengthChoice);
+      if (r.changed) await saveUserFields(user.id, { week_plan: r.weekPlan });
+      return res.json({ changed: r.changed });
+    }
+    const withEndurance = user.settings?.strengthChoice?.enduranceSessions !== 0;
+    const { settings, unknown, error, status } = await readStrengthAnswer(user, answer, { nowMs, withEndurance });
+    if (error) return res.status(status).json({ error });
+    if (unknown.length) return res.status(400).json({ error: 'Kies nog een spiergroep', unknown });
+    for (const [key, value] of Object.entries(settings)) await saveUserSetting(user.id, key, value);
+    const monday = planWeekStart('deze', nowMs);
+    const weeks = [monday, addDaysISO(monday, 7)].filter(m => Object.entries(user.week_plan || {})
+      .some(([d, l]) => d >= m && d <= addDaysISO(m, 6) && (l || []).some(x => x.source === 'planner')));
+    for (const m of weeks) await runWeekplanGeneration(user.id, m);
+    res.json({ weeks });
+  } catch (err) {
+    console.error('/api/strength-choice:', err.message, err.stack);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // Hele schema opslaan, op volgorde A, B, C. Body { trainings: [{ hevyRoutineId } |
@@ -3040,7 +3132,8 @@ app.put('/api/strength-plan', async (req, res) => {
 });
 
 // KR6: het schema van PeakForm als routines in de Hevy van de gebruiker. Alleen op
-// een klik; niets anders in de app roept dit aan. Body: de keuzes van
+// een klik; niets anders in de app roept dit aan. Body leeg: de trainingen uit het
+// weekplan. Anders de keuzes van
 // strengthLibrary.buildStrengthPlan ({ goal, equipment, level?, sessions?, minutes?,
 // withEndurance?, phase?, age?, swaps? }) en overwrite: true om een routine die de
 // gebruiker in Hevy aanpaste toch te vervangen.
@@ -5960,7 +6053,7 @@ app.post('/api/weekplan/generate', async (req, res) => {
 // op. Body { week, slots?, goal? }: slots (als PUT /api/week-pattern) en goal
 // (als POST /api/goal-events) zijn antwoorden die nog niet bewaard zijn, net als
 // answers uit "Maak je plan" (planStart.parsePlanAnswers).
-function parsePlanDraft(body, nowMs) {
+async function parsePlanDraft(body, nowMs, user) {
   const draft = {};
   if (body.slots !== undefined) {
     const { pattern, error } = parseWeekPattern(body.slots, planWeekStart('deze', nowMs));
@@ -5976,7 +6069,14 @@ function parsePlanDraft(body, nowMs) {
   if (body.answers) {
     const { settings, goals, error } = planStart.parsePlanAnswers(body.answers, new Date(nowMs).toISOString().slice(0, 10));
     if (error) return { error };
-    Object.assign(draft, { settings, goals });
+    Object.assign(draft, { settings: { ...settings, strengthChoice: null }, goals });
+    const { mainSport, strength, endurance } = body.answers;
+    if (strength || mainSport === 'strength') {
+      const r = await readStrengthAnswer(user, strength, { nowMs, withEndurance: mainSport !== 'strength' || !!endurance?.length });
+      if (r.error) return r;
+      Object.assign(draft.settings, r.settings);
+      draft.unknownExercises = r.unknown;
+    }
   }
   return { draft };
 }
@@ -5987,8 +6087,8 @@ app.post('/api/weekplan/preview', async (req, res) => {
     const body = req.body || {};
     const monday = planWeekStart(body.week, nowMs);
     if (!monday) return res.status(400).json({ error: "week moet 'deze' of 'volgende' zijn" });
-    const { draft, error } = parsePlanDraft(body, nowMs);
-    if (error) return res.status(400).json({ error });
+    const { draft, error, status } = await parsePlanDraft(body, nowMs, await reqUser(req));
+    if (error) return res.status(status || 400).json({ error });
     const r = await computeWeekPlan(req.userId, { weekStart: monday, nowMs, draft });
     if (r.message) return res.json({ week_start: monday, days: {}, forecast: [], message: r.message });
 
@@ -6003,10 +6103,18 @@ app.post('/api/weekplan/preview', async (req, res) => {
     };
     const days = Object.fromEntries(Object.entries(r.weekPlan)
       .filter(([d, list]) => d >= monday && d <= addDaysISO(monday, 6) && list.length).sort());
+    // Wie in de route geen kracht koos, hoort ook niet dat er een krachtvak mist.
+    const noStrength = body.answers && !body.answers.strength;
+    const today = new Date(nowMs).toISOString().slice(0, 10), row = r.rows.find(x => x.week_start === monday);
+    const diagnostics = (planDiagnostics(r.skeleton, monday) || []).filter(n => !(noStrength && n.kind.startsWith('strength_')));
+    const strength = strengthStart.strengthDetails({ days, settings: r.user.settings || {}, weekPlan: r.weekPlan, hevyWorkouts: r.input.state.hevyWorkouts,
+      today, asOf: monday > today ? monday : today, goal: strengthWeek.canonGoal(row), phase: row.phase });
+    if (strength) strength.notices = strength.notices.filter(n => !diagnostics.some(d => d.text === n.text));
     res.json({
       week_start: monday,
       days,
-      diagnostics: planDiagnostics(r.skeleton, monday),
+      strength,
+      diagnostics,
       forecast: forecastWeeks({ ...r.input, rows: r.rows, from: monday, slotsFor, weekPlan: r.weekPlan }),
     });
   } catch (err) {
@@ -6050,6 +6158,7 @@ app.get('/api/plan/start', async (req, res) => {
       weekPattern: hasWeekPattern(settings.weekPattern) ? settings.weekPattern.slots : null,
       goal: (await getGoalEvents(user.id)).filter(e => e.priority === 'A' && e.date >= p.today).sort((a, b) => a.date.localeCompare(b.date))[0] || null,
       autoPlan: await autoPlansFor(user.id),
+      strength: await strengthContext(user, await getHevyWorkouts(user.id), p.today),
       limits: planStart.LIMITS,
     });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -6060,17 +6169,28 @@ app.get('/api/plan/start', async (req, res) => {
 app.post('/api/plan/check', async (req, res) => {
   try {
     const nowMs = Date.now(), body = req.body || {};
-    const { draft, error } = parsePlanDraft(body, nowMs);
-    if (error || !draft.settings) return res.status(400).json({ error: error || 'answers ontbreekt' });
     const user = await reqUser(req);
+    const { draft, error, status } = await parsePlanDraft(body, nowMs, user);
+    if (error || !draft.settings) return res.status(status || 400).json({ error: error || 'answers ontbreekt' });
     const settings = { ...(user.settings || {}), ...draft.settings };
     const p = await planStartProfiles(user, settings, nowMs);
     const notes = planStart.thresholdNotes(settings);
-    const other = body.answers.second === true ? [settings.mainSport === 'running' ? 'cycling' : 'running'] : [];
+    const { mainSport, second, goalType, strength } = body.answers;
+    const other = second === true ? [settings.mainSport === 'running' ? 'cycling' : 'running'] : [];
     const startMonday = planWeekStart(body.week || 'volgende', nowMs);
     if (!startMonday) return res.status(400).json({ error: "week moet 'deze' of 'volgende' zijn" });
-    const target = body.target ? planStart.goalTiming({ ...body.target, sport: settings.mainSport }, p.raw, { thresholdPace: notes.thresholdPace, startMonday }) : null;
-    res.json({ ...notes, target: target && { ...target, startMonday }, slots: planStart.defaultWeek([settings.mainSport, ...other], p, draft.goalEvent || null, notes.easyPace) });
+    const target = body.target ? planStart.goalTiming({ ...body.target, sport: mainSport }, p.raw, { thresholdPace: notes.thresholdPace, startMonday }) : null;
+    // Eerste invulling, of de meegestuurde week met krachtdagen erbij als die er nog niet in staan.
+    const strengthMain = mainSport === 'strength';
+    let slots = draft.weekPattern?.slots.length ? draft.weekPattern.slots : null;
+    if (strength || strengthMain) {
+      const level = strengthLevel((await getHevyWorkouts(user.id)).map(w => w.start_time).filter(Boolean), p.today) || settings.strengthChoice.level;
+      const count = strengthStart.strengthDays(strengthMain ? goalType : 'base', level);
+      if (!slots && strengthMain) slots = strengthStart.goalWeek(planStart.enduranceBeside(body.answers), count, sport => planStart.usualMinutes(sport, p[sport]));
+      slots = strengthStart.addStrengthDays(slots || planStart.defaultWeek([mainSport, ...other], p, draft.goalEvent || null, notes.easyPace), { count, goalFirst: strengthMain });
+    }
+    res.json({ ...notes, target: target && { ...target, startMonday }, unknownExercises: draft.unknownExercises || [],
+      slots: slots || planStart.defaultWeek([mainSport, ...other], p, draft.goalEvent || null, notes.easyPace) });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -6082,11 +6202,11 @@ app.post('/api/plan/start', async (req, res) => {
     const nowMs = Date.now(), body = req.body || {};
     const monday = planWeekStart(body.week, nowMs);
     if (!monday) return res.status(400).json({ error: "week moet 'deze' of 'volgende' zijn" });
-    const { draft, error } = parsePlanDraft(body, nowMs);
-    if (error) return res.status(400).json({ error });
+    const user = await reqUser(req);
+    const { draft, error, status } = await parsePlanDraft(body, nowMs, user);
+    if (error) return res.status(status || 400).json({ error });
     if (!draft.settings) return res.status(400).json({ error: 'answers ontbreekt' });
     if (!hasWeekPattern(draft.weekPattern)) return res.status(400).json({ error: 'Kies minstens één dag' });
-    const user = await reqUser(req);
     const goal = draft.goalEvent;
     if (goal && !(await getGoalEvents(user.id)).some(e => e.date === goal.date && e.sport === goal.sport && e.priority === goal.priority && e.name === goal.name)) {
       await insertGoalEvent(user.id, goal);

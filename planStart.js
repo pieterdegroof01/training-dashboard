@@ -17,6 +17,7 @@ const {
 
 const SPORTS = ['running', 'cycling'];
 const GOAL_TYPES = ['event', 'ftp', 'fit'];
+const STRENGTH_GOAL_TYPES = ['strength', 'hypertrophy']; // doeltypen van canon:KRA-17
 const INTENSITIES = ['easy', 'normal', 'hard']; // canon:PER-31
 const LEVELS = ['new', 'back', 'active'];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -29,15 +30,19 @@ const wholeIn = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 //   run:  { level, runsPerWeek, minutesPerRun }
 //   ride: { level, ridesPerWeek, minutesPerRide, longestRide, weeksOff }
 //   race: { distanceKm, timeSec }   thresholdPace: seconden per km (voorstel uit Strava)
+//   mainSport 'strength': kracht als hoofddoel; endurance = de duursporten ernaast
+//   (lijst, mag leeg). De krachtvragen zelf leest strengthStart.parseStrengthAnswer.
 //   intensity: easy | normal | hard (hard alleen met fietsen als hoofdsport)
 //   ftpTest: { kind, watts }        runInjuryDate: datum of null
 function parsePlanAnswers(answers, todayISO) {
-  const a = answers || {};
-  if (!SPORTS.includes(a.mainSport)) return { error: 'Kies hardlopen of fietsen als hoofdsport' };
-  if (!GOAL_TYPES.includes(a.goalType)) return { error: 'Kies een doel' };
+  const a = answers || {}, strengthMain = a.mainSport === 'strength';
+  if (!strengthMain && !SPORTS.includes(a.mainSport)) return { error: 'Kies hardlopen, fietsen of kracht als hoofdsport' };
+  if (!(strengthMain ? STRENGTH_GOAL_TYPES : GOAL_TYPES).includes(a.goalType)) return { error: 'Kies een doel' };
   if (a.goalType === 'ftp' && a.mainSport !== 'cycling') return { error: 'Een hogere FTP is een fietsdoel' };
-  const settings = { mainSport: a.mainSport };
-  if (a.intensity != null) {
+  if (strengthMain && !enduranceBeside(a)) return { error: 'Kies hardlopen of fietsen naast je kracht' };
+  // settings.mainSport is de duursport; alleen kracht laat hem zoals hij was.
+  const settings = strengthMain ? { ...(a.endurance?.length ? { mainSport: a.endurance[0] } : {}), intensity: null } : { mainSport: a.mainSport };
+  if (a.intensity != null && !strengthMain) {
     if (!INTENSITIES.includes(a.intensity) || (a.intensity === 'hard' && a.mainSport !== 'cycling')) return { error: 'Kies hoe intensief je wilt trainen' };
     settings.intensity = a.intensity;
   }
@@ -91,7 +96,13 @@ function parsePlanAnswers(answers, todayISO) {
     Object.assign(settings, { ftpTest: stored, ftp, ftpDate: test.date });
   }
 
-  return { settings, goals: { mode: a.goalType === 'ftp' ? 'ftp' : 'auto' } };
+  return { settings, goals: { mode: a.goalType === 'ftp' || strengthMain ? a.goalType : 'auto' } };
+}
+
+// Duursporten naast kracht als hoofddoel, of null bij een ongeldige lijst.
+function enduranceBeside(a) {
+  const list = a.endurance ?? [];
+  return Array.isArray(list) && list.length <= SPORTS.length && list.every(s => SPORTS.includes(s)) ? [...new Set(list)] : null;
 }
 
 // Maandag waarop dit plan begint (canon:PER-32). Wie al een lopend plan heeft,
@@ -143,6 +154,13 @@ function goalLongMinutes(sport, goal, easyPace) {
   return km ? km * (easyPace ? easyPace[1] : RUN_DEFAULT_EASY_PACE) / 60 : 0;
 }
 
+// Tijd voor een gewone loop of rit op het niveau van nu.
+function usualMinutes(sport, level) {
+  const l = level || {}, run = sport === 'running';
+  return roundUp(l.mode === 'beginner' ? (run ? runWalkMax : Math.max(...RIDE_NOVICE_PROGRAM.flatMap(w => w.slice(0, -1))))
+    : (l.usualMin || RUNNING_SESSION_MIN) * (run ? RUN_WEEK_GROWTH_CAP : RIDE_WEEK_GROWTH));
+}
+
 // Eerste invulling van stap 4 voor wie geen vaste dagen in zijn historie heeft.
 // sports: hoofdsport eerst. levels: { running, cycling } = { mode, usualMin, longestMin, perWeek }.
 function defaultWeek(sports, levels, goal, easyPace) {
@@ -150,8 +168,7 @@ function defaultWeek(sports, levels, goal, easyPace) {
   const slots = [];
   sports.forEach((sport, k) => {
     const l = levels[sport] || {}, run = sport === 'running', beginner = l.mode === 'beginner';
-    const usual = beginner ? (run ? runWalkMax : Math.max(...RIDE_NOVICE_PROGRAM.flatMap(w => w.slice(0, -1))))
-      : (l.usualMin || RUNNING_SESSION_MIN) * (run ? RUN_WEEK_GROWTH_CAP : RIDE_WEEK_GROWTH);
+    const usual = usualMinutes(sport, l);
     const long = beginner ? (run ? runWalkMax : Math.max(...RIDE_NOVICE_PROGRAM.map(w => w.at(-1)))) : (l.longestMin || l.usualMin || RUNNING_SESSION_MIN) * (run ? RUN_WEEK_GROWTH_CAP : RIDE_WEEK_GROWTH);
     const advised = run ? RUN_WALK_DAYS : RIDE_DAYS_ADVISED;
     const n = k ? 1 : beginner ? advised : Math.min(6, Math.max(advised, l.perWeek || 0));
@@ -169,4 +186,4 @@ const LIMITS = Object.freeze({
   hardMinRides: INTENSITY_HARD_MIN_RIDES, qualityWeekMin: RIDE_QUALITY_MIN_WEEK_MINUTES,
 });
 
-module.exports = { INTENSITIES, parsePlanAnswers, planStartFor, thresholdNotes, defaultWeek, goalLongMinutes, predictedRaceTime, goalTiming, LIMITS };
+module.exports = { INTENSITIES, parsePlanAnswers, planStartFor, thresholdNotes, enduranceBeside, usualMinutes, defaultWeek, goalLongMinutes, predictedRaceTime, goalTiming, LIMITS };

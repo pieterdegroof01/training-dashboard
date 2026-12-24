@@ -6,7 +6,8 @@
 // klok. planner.solveWeek zet de uitkomst in de week en plant de duur eromheen.
 //
 // settings.strengthChoice (KR5 schrijft hem):
-//   { source: 'eigen' | 'peakform', equipment, level, sessions, enduranceSessions, swaps }
+//   { source: 'eigen' | 'peakform', equipment, level, sessions, enduranceSessions, swaps, pause }
+//   pause { date, gapDays }: opgegeven pauze op die datum, telt alleen zonder krachttrainingen in Hevy.
 //   sessions en enduranceSessions leeg = voorstel van de canon. Zonder keuze maar
 //   mét settings.strengthPlan geldt het eigen schema; zonder beide alleen de indeling.
 
@@ -28,6 +29,8 @@ const LEGS_APART_HOURS = 48;        // keuze: voorkeur tussen twee niet-lichte b
 const STALL_LOOKBACK_DAYS = 14;     // keuze: hoofdoefeningen van de laatste twee weken
 const STALL_MIN_WEEKS = 3;          // keuze: stilstand vraagt drie trainingen, dus niet eerder dan drie weken
 const LEG_SPLITS = ['full', 'lower', 'legs'];
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const isStrengthGoal = type => STRENGTH_GOALS.includes(type);
 const dateMs = iso => Date.parse(iso + 'T00:00:00Z');
@@ -53,6 +56,7 @@ function strengthChoice(settings) {
     sessions: c ? wholeOrNull(c.sessions, 7) : null,
     enduranceSessions: c ? wholeOrNull(c.enduranceSessions, 7) : null,
     swaps: c && c.swaps && typeof c.swaps === 'object' ? c.swaps : {},
+    pause: c && c.pause && ISO_DATE.test(c.pause.date) && Number.isInteger(c.pause.gapDays) && c.pause.gapDays >= CANON.STRENGTH_RESTART_GAP_DAYS ? c.pause : null,
   };
 }
 
@@ -121,6 +125,22 @@ function trainingDates(weekPlan, hevyWorkouts, today, asOf) {
     .filter(([date, list]) => date < asOf && (date >= today || !done.length) && Array.isArray(list) && list.some(s => isStrength(s) && !s.missed))
     .map(([date]) => date);
   return [...done, ...planned];
+}
+
+// Krachtniveau en plek in het schema op asOf → { state, known }. Zonder schema en
+// zonder historie weet PeakForm niet of iemand begint: dan geen beginnersregels.
+// Een opgegeven pauze (canon:KRA-19) telt als een laatste training voor die pauze.
+function strengthStand({ settings, weekPlan, hevyWorkouts, today, asOf }) {
+  const choice = strengthChoice(settings);
+  const dates = trainingDates(weekPlan, hevyWorkouts, today, asOf);
+  const paused = !!choice.pause && !hevyDates(hevyWorkouts).length;
+  if (paused) {
+    const from = dates.filter(date => date >= choice.pause.date);
+    dates.splice(0, dates.length, addDays(choice.pause.date, -choice.pause.gapDays), ...from);
+  }
+  const state = library.strengthState(dates, asOf, choice.level || (paused ? 'intermediate' : null));
+  const known = !!(choice.source === 'peakform' || choice.level || state.blockStart);
+  return { state: known ? state : { ...state, level: 'intermediate' }, known };
 }
 
 // Hoofdoefeningen die stilstaan op dezelfde topset (canon:KRA-10), laatste twee weken.
@@ -205,10 +225,7 @@ function weekTrainings({ row, settings, weekPlan, hevyWorkouts, templatesById, t
   const choice = strengthChoice(settings);
   const asOf = row.week_start > today ? row.week_start : today;
   const goal = canonGoal(row);
-  const state = library.strengthState(trainingDates(weekPlan, hevyWorkouts, today, asOf), asOf, choice.level);
-  // Zonder schema en zonder historie weet PeakForm niet of iemand begint: dan geen beginnersregels.
-  const known = choice.source === 'peakform' || choice.level || state.blockStart;
-  const stand = known ? state : { ...state, level: 'intermediate' };
+  const { state: stand } = strengthStand({ settings, weekPlan, hevyWorkouts, today, asOf });
   const lighter = lighterWeek({ row, settings, weekPlan, hevyWorkouts, today, state: stand, withEndurance });
   const stage = library.strengthStage(stand);
   const legFactor = lighterLegFactor(lighter);
@@ -397,5 +414,5 @@ function placeTrainings({ trainings, candidates, endurance, long, legsEvents, st
   return { chosen: [], room: max };
 }
 
-module.exports = { isStrengthGoal, strengthChoice, requestedSessions, sessionsForWeek, lighterWeek, weekTrainings, placeTrainings,
+module.exports = { isStrengthGoal, strengthChoice, requestedSessions, sessionsForWeek, strengthStand, lighterWeek, weekTrainings, placeTrainings,
   enduranceCeiling, legsBeforeLong, canonGoal, isStrength, sessionSize };

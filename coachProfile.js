@@ -50,6 +50,7 @@ const PRESET_NL = {
 const MODE_NL = {
   base: 'aerobe basis opbouwen', ftp: 'FTP / drempel verbeteren', vo2max: 'VO2max verbeteren',
   fatloss: 'vetverlies met behoud vermogen', maintenance: 'onderhoud (weinig tijd)',
+  strength: 'sterker worden (kracht als hoofddoel)', hypertrophy: 'meer spiermassa (kracht als hoofddoel)',
 };
 const MEAL_NL = [['Breakfast', 'ontbijt'], ['Snack', 'tussendoor'], ['Lunch', 'lunch'], ['Dinner', 'diner'], ['Bedtime', 'voor het slapen']];
 

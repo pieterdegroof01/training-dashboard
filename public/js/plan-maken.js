@@ -4,10 +4,11 @@
 // (GET/POST /api/plan/start, POST /api/plan/check, POST /api/weekplan/preview),
 // die dezelfde engine en canon gebruikt als het echte plan.
 // Gebruikt uit app.js: api, S, showTab, _plEsc, formatSecToPace, loadUserData,
-// loadAvailabilitySlots; uit goal-form.js: PFGoalForm; uit week-editor.js: PFWeekEditor.
+// loadAvailabilitySlots; uit goal-form.js: PFGoalForm; uit week-editor.js: PFWeekEditor;
+// uit strength-plan.js: PFKracht (krachtvragen en oefeningen, KR5).
 (function () {
   const BEWAAR = 'pf-plan-concept';
-  const SPORT = { running: { naam: 'Hardlopen', doe: 'loop', keer: 'loopjes', een: 'loop' }, cycling: { naam: 'Fietsen', doe: 'fiets', keer: 'ritten', een: 'rit' } };
+  const SPORT = { running: { naam: 'Hardlopen', doe: 'loop', keer: 'loopjes', een: 'loop' }, cycling: { naam: 'Fietsen', doe: 'fiets', keer: 'ritten', een: 'rit' }, strength: { naam: 'Kracht', doe: 'train', keer: 'krachttrainingen', een: 'krachttraining' } };
   const DAG = ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'];
   const FASE = { base: 'Basis', build: 'Opbouw', peak: 'Piek', taper: 'Afbouw', race_week: 'Afbouw' };
   const el = () => document.getElementById('pmRoot');
@@ -24,14 +25,17 @@
     stap: 0, sport: {}, hoofd: null, doel: null, week: 'volgende', slots: null, slotsVan: null,
     running: { niveau: null, keer: 2, min: 30, tempo: null, afstand: 10, tijd: '', letsel: false, letselDatum: '' },
     cycling: { niveau: null, keer: 3, min: 60, lang: 90, pauze: 'kort', ftp: null, soort: '20min', watt: '' },
-    int: 'normal',
+    int: 'normal', kracht: PFKracht.leeg(),
     d: { soort: null, km: 0, duur: 0, hm: 0, rijd: 'steady', loop: 'uit', tijd: '', onder: 'vlak', wanneer: null, datum: '' },
   });
 
   const uur = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? h + ' uur' + (r ? ' ' + r : '') : r + ' min'; };
   const datum = d => new Date(d + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' });
-  const sporten = () => ['running', 'cycling'].filter(k => A.sport[k]).sort((a, b) => (b === hoofd()) - (a === hoofd()));
-  const hoofd = () => (A.sport.running && A.sport.cycling ? A.hoofd : A.sport.running ? 'running' : A.sport.cycling ? 'cycling' : null);
+  const gekozen = () => ['running', 'cycling', 'strength'].filter(k => A.sport[k]);
+  const hoofd = () => { const l = gekozen(); return l.length > 1 ? (l.includes(A.hoofd) ? A.hoofd : null) : l[0] || null; };
+  const sporten = () => gekozen().sort((a, b) => (b === hoofd()) - (a === hoofd()));
+  const duur = () => sporten().filter(k => k !== 'strength'); // duursporten, hoofdsport eerst
+  const kracht = () => !!A.sport.strength, krachtHoofd = () => hoofd() === 'strength';
   const bekend = k => W[k].known;
 
   // ── Stappen ────────────────────────────────────────────────────────────────
@@ -46,18 +50,23 @@
     const [n, min] = bekend('cycling') ? [w.perWeek, w.weekMin] : f.niveau === 'active' ? [f.keer, (f.keer - 1) * f.min + f.lang] : [0, 0];
     return n >= W.limits.hardMinRides && min >= W.limits.qualityWeekMin;
   }
-  const intensiteiten = () => (!A.doel ? [] : [
+  const intensiteiten = () => (!A.doel || krachtHoofd() ? [] : [
     ...(A.doel === 'ftp' ? [] : [['easy', 'Rustig', 'Alles op praattempo']]),
     ['normal', 'Gewoon', A.doel === 'fit' ? 'Vooral rustig, met af en toe een vlot stuk zodra je eraan toe bent' : 'Eén harde training per week, zodra je eraan toe bent'],
     ...(magStevig() ? [['hard', 'Stevig', 'Twee harde trainingen per week']] : [])]);
   const intensiteit = () => (intensiteiten().some(i => i[0] === A.int) ? A.int : 'normal');
 
   function antwoorden() {
-    const a = { mainSport: hoofd(), goalType: A.doel, second: sporten().length > 1, intensity: intensiteit() };
+    const a = { mainSport: hoofd(), goalType: A.doel, second: duur().length > 1, ...(krachtHoofd() ? { endurance: duur() } : { intensity: intensiteit() }) };
+    if (kracht()) {
+      const k = PFKracht.antwoord(A.kracht, W.strength);
+      if (k.error) throw new Error(k.error);
+      a.strength = k.answer;
+    }
     if (A.sport.running) {
       const r = A.running;
       if (!bekend('running')) a.run = r.niveau === 'new' ? { level: 'new' } : { level: r.niveau, runsPerWeek: r.keer, minutesPerRun: r.min };
-      if (bekend('running') || r.niveau === 'active') {
+      if (!krachtHoofd() && (bekend('running') || r.niveau === 'active')) {
         if (r.tempo === 'zelf') a.race = { distanceKm: Number(r.afstand), timeSec: PFGoalForm.parseClock(r.tijd) };
         else if (r.tempo === 'strava') a.thresholdPace = W.running.thresholdPace;
       }
@@ -67,7 +76,7 @@
       const f = A.cycling;
       if (!bekend('cycling')) a.ride = f.niveau === 'new' ? { level: 'new' }
         : { level: f.niveau, ridesPerWeek: f.keer, minutesPerRide: f.min, longestRide: f.lang, weeksOff: f.pauze === 'lang' ? W.limits.rideRestartLongWeeks : W.limits.rideRestartWeeks };
-      if ((bekend('cycling') || f.niveau === 'active') && f.ftp === 'zelf') a.ftpTest = { kind: f.soort, watts: Number(f.watt) };
+      if (!krachtHoofd() && (bekend('cycling') || f.niveau === 'active') && f.ftp === 'zelf') a.ftpTest = { kind: f.soort, watts: Number(f.watt) };
     }
     return a;
   }
@@ -76,16 +85,16 @@
     const x = A[k];
     if (!bekend(k) && !x.niveau) return false;
     if (k === 'running' && x.letsel && !x.letselDatum) return false;
-    if (!bekend(k) && x.niveau !== 'active') return true;
+    if (krachtHoofd() || (!bekend(k) && x.niveau !== 'active')) return true;
     if (k === 'running') return x.tempo === 'zelf' ? PFGoalForm.parseClock(x.tijd) > 0 : !!x.tempo;
     return x.ftp === 'zelf' ? Number(x.watt) > 0 : !!x.ftp;
   };
 
   const magVerder = () => ({
     sport: () => !!hoofd() && !!A.doel,
-    niveau: () => sporten().every(niveauKlaar),
+    niveau: () => duur().every(niveauKlaar) && (!kracht() || PFKracht.klaar(A.kracht, W.strength)),
     doel: () => A.doel !== 'event' || !!event(),
-    tijd: () => (A.slots || []).some(s => s.modalities.includes(hoofd())),
+    tijd: () => [hoofd(), ...(kracht() ? ['strength'] : [])].every(k => (A.slots || []).some(s => s.modalities.includes(k))),
     voorbeeld: () => !!V && !V.fout && Object.keys(V.days || {}).length > 0,
   })[stap()]();
 
@@ -102,17 +111,17 @@
   const feit = (w, l) => '<div><b>' + w + '</b><span>' + l + '</span></div>';
 
   function stapSport() {
-    const beide = A.sport.running && A.sport.cycling, h = hoofd();
+    const l = gekozen(), h = hoofd(), rest = k => l.filter(x => x !== k).map(x => SPORT[x].naam).join(' en ').replace(' en F', ' en f').replace(' en K', ' en k');
     return kop(teller(), 'Waar train je voor?', 'Kies wat het beste past.') +
-      tegel('Wat wil je trainen?', '<div class="pm-opts">' + ['running', 'cycling'].map(k => keuze('sport.' + k, 1, SPORT[k].naam, '', A.sport[k])).join('') + '</div>' + noot('Je kunt ze ook allebei kiezen.') +
-        (beide ? '<h2 class="pf-tile__title pm-tussen">Welke gaat voor?</h2>' + opties('hoofd', A.hoofd, [['running', 'Hardlopen', 'Fietsen komt ernaast'], ['cycling', 'Fietsen', 'Hardlopen komt ernaast']]) : '')) +
-      (h ? tegel('Je doel', opties('doel', A.doel, h === 'running'
+      tegel('Wat wil je trainen?', '<div class="pm-opts">' + ['running', 'cycling', 'strength'].map(k => keuze('sport.' + k, 1, SPORT[k].naam, '', A.sport[k])).join('') + '</div>' + noot('Je kunt er meer kiezen.') +
+        (l.length > 1 ? '<h2 class="pf-tile__title pm-tussen">Welke gaat voor?</h2>' + opties('hoofd', h, l.map(k => [k, SPORT[k].naam, rest(k) + (l.length > 2 ? ' komen' : ' komt') + ' ernaast']), l.length > 2 ? 'pm-een' : '') : '')) +
+      (h ? tegel('Je doel', opties('doel', A.doel, h === 'strength' ? [['strength', 'Sterker worden', 'Steeds meer gewicht aankunnen'], ['hypertrophy', 'Meer spiermassa', 'Grotere spieren, met meer sets en herhalingen']] : h === 'running'
         ? [['event', 'Een afstand halen', 'Van 5 km tot marathon'], ['fit', 'Fitter worden', 'Zonder einddatum, elke week rustig opbouwen']]
         : [['event', 'Een tocht of wedstrijd', 'Toertocht, granfondo, tijdrit of koers'], ['ftp', 'Sterker worden', 'Een hogere FTP, het vermogen dat je een uur volhoudt'], ['fit', 'Fitter worden', 'Zonder einddatum, elke week rustig opbouwen']], h === 'cycling' ? 'pm-een' : '')) : '');
   }
 
   function niveauTegel(k) {
-    const x = A[k], w = W[k], L = W.limits, run = k === 'running', twee = sporten().length > 1;
+    const x = A[k], w = W[k], L = W.limits, run = k === 'running', twee = duur().length > 1;
     const titel = twee ? SPORT[k].naam : 'Hoeveel ' + SPORT[k].doe + ' je nu?';
     let h;
     if (bekend(k)) {
@@ -138,7 +147,7 @@
       h += '<div class="pm-opts pm-een pm-los"><button type="button" class="pm-opt" data-doe="letsel" aria-pressed="' + x.letsel + '"><b>Loopblessure gehad?</b><span>Tik aan als dat het afgelopen jaar was. Je plan bouwt dan rustiger op.</span></button></div>' +
         (x.letsel ? '<div class="pm-velden">' + invoer('running.letselDatum', 'Wanneer ongeveer?', x.letselDatum, 'type="date" max="' + W.today + '"') + '</div>' : '');
     }
-    return tegel(titel, h) + (bekend(k) || x.niveau === 'active' ? drempelTegel(k) : '');
+    return tegel(titel, h) + (krachtHoofd() ? '' : bekend(k) || x.niveau === 'active' ? drempelTegel(k) : '');
   }
 
   function drempelTegel(k) {
@@ -292,7 +301,12 @@
     clearTimeout(wachtDoel); wachtDoel = setTimeout(haalDoel, 250);
   }
 
-  const stapNiveau = () => kop(teller(), sporten().every(bekend) ? 'Klopt dit?' : sporten().length > 1 ? 'Wat doe je nu?' : 'Hoe ' + SPORT[hoofd()].doe + ' je nu?', 'Je plan begint bij wat je al doet.') + sporten().map(niveauTegel).join('');
+  const krachtTegel = () => tegel('Welk krachtschema?', PFKracht.html(A.kracht, W.strength, { naast: duur().length ? (duur()[0] === 'running' ? 'lopen' : 'fietsen') : null, hoofd: krachtHoofd() }));
+  function stapNiveau() {
+    const d = duur(), tegels = d.map(niveauTegel);
+    if (kracht()) tegels[krachtHoofd() ? 'unshift' : 'push'](krachtTegel());
+    return kop(teller(), krachtHoofd() ? 'Hoe wil je trainen?' : d.every(bekend) ? 'Klopt dit?' : d.length > 1 ? 'Wat doe je nu?' : 'Hoe ' + SPORT[d[0]].doe + ' je nu?', krachtHoofd() ? 'Met je eigen schema of dat van ons.' : 'Je plan begint bij wat je al doet.') + tegels.join('');
+  }
 
   function weekSom() {
     const m = (A.slots || []).reduce((t, s) => t + s.minutes, 0), n = (A.slots || []).length;
@@ -300,9 +314,22 @@
   }
   function tijdNoot() {
     const h = hoofd(), n = (A.slots || []).filter(s => s.modalities.includes(h)).length, adv = h === 'running' ? W.limits.runDaysAdvised : W.limits.rideDaysAdvised;
+    if (kracht()) { const t = krachtNoot(); if (t || krachtHoofd()) return t || 'Dit is hoeveel tijd je hoogstens hebt. Kracht komt eerst, de rest schuift eromheen.'; }
     return !n ? '<b>Kies minstens één ' + (h === 'running' ? 'loopdag' : 'fietsdag') + '.</b>'
       : n < adv ? '<b>' + (n === 1 ? 'Eén keer' : n + ' keer') + ' per week kan.</b> ' + adv + ' keer is ons advies als je sneller vooruit wilt.'
         : 'Dit is je maximum per dag. Je eerste weken zijn korter; het plan groeit ernaartoe.';
+  }
+  // Wat er aan de krachtdagen te weinig, te kort of te veel is. Grenzen van de server.
+  function krachtNoot() {
+    const L = W.strength.limits, l = (A.slots || []).filter(s => s.modalities.includes('strength')), n = new Set(l.map(s => s.day)).size;
+    const [min, max] = krachtHoofd() ? L.goalRange : [L.supportAdvised, L.supportRange[1]];
+    const andere = (A.slots || []).filter(s => !s.modalities.includes('strength')).length;
+    if (!n) return '<b>Kies nog een krachtdag.</b> ' + (gekozen().length > 1 ? 'Tik op + bij een dag, of op de naam van een training, en kies Kracht.' : 'Schuif een dag open.');
+    if (l.some(s => s.minutes < L.sessionMin)) return '<b>Reken op minstens ' + L.sessionMin + ' minuten per krachttraining.</b> Een korter vak blijft leeg.';
+    if (n > max) return '<b>' + n + ' keer kracht is te veel' + (krachtHoofd() ? '' : ' naast je ' + (hoofd() === 'running' ? 'lopen' : 'fietsen')) + '.</b> Je plan gebruikt er ' + max + '.';
+    if (n < min) return krachtHoofd() ? '<b>Eén keer per week is weinig.</b> Kies er minstens ' + min + ' voor je doel.' : '<b>Eén keer kracht per week kan.</b> ' + min + ' keer is ons advies.';
+    if (krachtHoofd() && andere > L.enduranceSessions) return '<b>Je plan gebruikt ' + L.enduranceSessions + ' duurtrainingen per week.</b> Zo blijft er genoeg over voor je kracht.';
+    return '';
   }
   const stapTijd = () => kop(teller(), 'Hoeveel tijd heb je?', '<span id="pmSom">' + weekSom() + '</span>') +
     tegel('', (A.slotsVan === 'strava' ? '<span class="pf-chip pf-chip--ok pf-chip--sm">Ingevuld uit je laatste weken</span>' : '') + '<div id="pmWeek"></div>' + noot(tijdNoot(), 'pmTijd'));
@@ -347,23 +374,40 @@
     return noot('Voor ' + (l.length > 1 ? l.slice(0, -1).join(', ') + ' en ' : '') + l[l.length - 1] + ' had je op Week al iets ingevuld. Dat gaat deze ene week voor.');
   }
 
+  // Canonmeldingen bij kracht. Naast een duursport staat het verloop erbij, want de
+  // prognose ernaast gaat dan over de trainingstijd.
+  function krachtUitleg() {
+    const d = V.strength;
+    if (!d) return '';
+    const eigen = d.source === 'eigen' && Object.keys(d.trainings).length > 1 ? noot('Je trainingen wisselen elkaar af in de volgorde van je schema. Mis je er een, dan is die daarna als eerste aan de beurt.') : '';
+    return tegel('Je kracht', PFKracht.meldingen(d, true) + eigen + '<details class="pm-meer"><summary>Meer over je kracht</summary>' + PFKracht.meldingen(d, false) + (duur().length ? PFKracht.verloopHtml(d) : '') + '</details>');
+  }
+
   function stapVoorbeeld() {
     if (!V) return kop('Je eerste week', 'Je plan wordt gemaakt.', 'Een paar tellen.') + tegel('', '<span class="pf-skel" style="height:220px"></span>');
     if (V.fout) return kop('Je eerste week', 'Dat lukte niet.', esc(V.fout)) + tegel('', '<button type="button" class="pf-btn-soft" data-doe="opnieuw">Probeer opnieuw</button>');
-    const dagen = Object.entries(V.days).flatMap(([d, l]) => l.map(s => [d, s]));
-    const rij = ([d, s]) => '<div class="pm-ses"><b>' + DAG[new Date(d + 'T12:00:00').getDay()] + '</b><u style="background:var(' + kleur(s) + ')"></u><div><strong>' + esc(s.title || 'Training') + '</strong><span>' + esc(uitlegSessie(s)) + '</span></div><em>' + uur(s.duration || 0) + '</em></div>';
+    const dagen = Object.entries(V.days).flatMap(([d, l]) => [...l].sort((a, b) => (a.timeOfDay || '').localeCompare(b.timeOfDay || '')).map((s, i) => [d, s, i, l.length]));
+    const rij = ([d, s, i, n]) => {
+      const isKracht = s.type === 'strength' && !!s.strengthSource, open = isKracht && A.kracht.open === s.strengthTrainingId;
+      const uitleg = [n > 1 ? PFWeekEditor.partLabel(s.timeOfDay) : '', isKracht ? PFKracht.samenvatting(s, V.strength) : uitlegSessie(s)].filter(Boolean).join('. ');
+      const lijst = isKracht ? PFKracht.oefeningenHtml(s, V.strength, { open: A.kracht.wissel }) : '';
+      return '<div class="pm-ses' + (i ? ' is-zelfde' : '') + '"><b>' + (i ? '' : DAG[new Date(d + 'T12:00:00').getDay()]) + '</b><u style="background:var(' + kleur(s) + ')"></u><div><strong>' + esc((s.title || 'Training').replace(/^Kracht: /, '')) + '</strong><span>' + esc(uitleg) + '</span></div><em>' + uur(s.duration || 0) + '</em></div>' +
+        (lijst ? '<details class="pm-meer pm-oefs" data-training="' + esc(s.strengthTrainingId) + '"' + (open ? ' open' : '') + '><summary>Oefeningen bekijken</summary>' + lijst + '</details>' : '');
+    };
     const waarom = (V.diagnostics || []);
     const waarsch = waarom.filter(n => n.tone === 'warn'), info = waarom.filter(n => n.tone !== 'warn');
-    return kop(V.week_start === W.monday ? 'Deze week' : 'Week van ' + datum(V.week_start), 'Dit wordt je plan.', event() ? esc(event().name) + ' op ' + datum(event().date) + '.' : A.doel === 'ftp' ? 'Gericht op een hogere FTP.' : 'Elke week rustig opbouwen.') +
-      '<div class="pm-duo"><div>' + tegel('Je eerste week', (dagen.length ? dagen.map(rij).join('') : noot(V.week_start === W.monday ? 'Deze week is er geen dag meer over. Begin maandag, dan staat er een volle week.' : 'In deze week past nog geen training. Maak bij de vorige stap een dag langer.')) + eigenDagen()) +
+    return kop(V.week_start === W.monday ? 'Deze week' : 'Week van ' + datum(V.week_start), 'Dit wordt je plan.', event() ? esc(event().name) + ' op ' + datum(event().date) + '.' : A.doel === 'ftp' ? 'Gericht op een hogere FTP.' : A.doel === 'strength' ? 'Gericht op sterker worden.' : A.doel === 'hypertrophy' ? 'Gericht op meer spiermassa.' : 'Elke week rustig opbouwen.') +
+      '<div class="pm-duo"><div>' + tegel('Je eerste week', (dagen.length ? dagen.map(rij).join('') : noot(V.week_start === W.monday ? 'Deze week is er geen dag meer over. Begin maandag, dan staat er een volle week.' : 'In deze week past nog geen training. Maak bij de vorige stap een dag langer.')) + eigenDagen()) + krachtUitleg() +
       (krap() ? tegel('', noot('<b>Je datum is krap.</b> Rustig opbouwen duurt ' + G.weeks + ' weken. Zie dit als een begin en reken niet op de hele afstand.')) : '') +
       (waarsch.length || info.length ? tegel('', waarsch.map(n => '<p class="pl-note"><b>' + esc(n.title) + '.</b> ' + esc(n.text) + '</p>').join('') +
         (info.length ? '<details class="pm-meer"><summary>Waarom zo?</summary>' + info.map(n => '<p class="pl-note"><b>' + esc(n.title) + '.</b> ' + esc(n.text) + '</p>').join('') + '</details>' : '')) : '') +
-      '</div><div>' + prognose() + tegel('Wanneer begin je?', opties('week', A.week, [['volgende', 'Maandag', 'Een volle eerste week'], ['deze', 'Vandaag', 'De rest van deze week']])) + '</div></div>';
+      '</div><div>' + (duur().length ? prognose() : tegel('Hoe gaat het verder?', PFKracht.verloopHtml(V.strength))) + tegel('Wanneer begin je?', opties('week', A.week, [['volgende', 'Maandag', 'Een volle eerste week'], ['deze', 'Vandaag', 'De rest van deze week']])) + '</div></div>';
   }
 
+  const hevyTegel = () => '<h2 class="pf-tile__title">Je krachtschema in Hevy</h2>' + PFKracht.hevyHtml(W.strength);
   const stapKlaar = () => kop('Klaar', 'Je plan staat.', klaar.autoPlan ? 'Elke zondag staat de volgende week voor je klaar, aangepast aan wat je hebt gedaan.' : 'Een volgende week plan je op Week met Plan opnieuw maken.') +
     (klaar.message ? tegel('', noot('Er is nog geen week gepland: ' + esc(klaar.message))) : '') +
+    (kracht() && A.kracht.bron === 'peakform' ? '<section class="pf-tile" id="pmHevy">' + hevyTegel() + '</section>' : '') +
     tegel('Komt er iets tussen?', noot('Tik op Week een dag weg of maak hem korter en maak je plan opnieuw. De rest van de week schuift mee.')) +
     '<div class="wl-nav"><span></span><button type="button" class="pf-btn-soft pf-btn-soft--primary" data-doe="naarweek">Bekijk mijn week</button></div>';
 
@@ -383,7 +427,7 @@
         '<div class="wl-nav"><button type="button" class="pf-btn-text' + (A.stap ? '' : ' invisible') + '" data-doe="terug">Terug</button><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="pmVerder" data-doe="verder">' + (s === 'voorbeeld' ? 'Start dit plan' : stappen()[A.stap + 1] === 'voorbeeld' ? 'Bekijk mijn plan' : 'Verder') + '</button></div>';
       document.getElementById('pmVerder').disabled = !magVerder();
       if (s === 'tijd') zetWeek();
-      if (s === 'niveau') rekenMee();
+      if (s === 'niveau') { rekenMee(); if (kracht()) PFKracht.laadRoutines(A.kracht, W.strength, () => { if (stap() === 'niveau' && !klaar) hertekenZelfde(); }); }
       if (s === 'doel') { zetDoelTekst(); if (!G) haalDoel(); }
     }
     if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
@@ -443,24 +487,28 @@
   async function vulWeek() {
     const check = await post('/api/plan/check', { answers: antwoorden(), ...doelBody() });
     if (A.slotsVan === 'zelf' && (A.slots || []).every(s => s.modalities.every(m => A.sport[m]))) return;
+    // Een eigen patroon of historie zonder kracht krijgt van de server krachtdagen erbij.
+    const metKracht = async l => (kracht() ? (await post('/api/plan/check', { answers: antwoorden(), ...doelBody(), slots: l })).slots : l);
     const past = l => (l || []).map(s => ({ ...s, modalities: s.modalities.filter(m => A.sport[m]) })).filter(s => s.modalities.length);
     const bruikbaar = l => l.some(s => s.modalities.includes(hoofd()));
     const eigen = past(W.weekPattern);
-    if (bruikbaar(eigen)) { A.slots = eigen; A.slotsVan = 'patroon'; return; }
+    if (bruikbaar(eigen)) { A.slots = await metKracht(eigen); A.slotsVan = 'patroon'; return; }
     let uit = [];
-    if (sporten().some(bekend)) { try { uit = past((await api('/api/week-pattern/suggestion')).slots); } catch (e) { /* dan het voorstel */ } }
-    A.slots = bruikbaar(uit) ? uit : check.slots;
+    if (duur().some(bekend)) { try { uit = past((await api('/api/week-pattern/suggestion')).slots); } catch (e) { /* dan het voorstel */ } }
+    A.slots = bruikbaar(uit) ? await metKracht(uit) : check.slots;
     A.slotsVan = bruikbaar(uit) ? 'strava' : 'voorstel';
   }
 
-  async function haalVoorbeeld() {
+  // stil: na een andere oefening blijft de week staan tot de nieuwe er is.
+  async function haalVoorbeeld(stil) {
     const n = ++nr;
-    V = null; teken();
+    if (stil !== true) { V = null; teken(); }
     let uit;
     try { uit = await post('/api/weekplan/preview', { week: A.week, answers: antwoorden(), slots: A.slots, ...doelBody() }); if (uit.message) uit = { fout: uit.message }; }
     catch (e) { uit = { fout: e.message }; }
     if (n !== nr) return;
-    V = uit; teken();
+    V = uit;
+    if (stil === true) hertekenZelfde(); else teken();
   }
 
   async function verder() {
@@ -476,8 +524,12 @@
         // Het plan staat; verversen van de andere tabs mag dat niet laten mislukken.
         try { await loadUserData(); await loadAvailabilitySlots(); } catch (e) { console.warn('Verversen na plan:', e.message); }
       } else {
+        if (s === 'niveau') {
+          const { unknownExercises: u } = await post('/api/plan/check', { answers: antwoorden() });
+          // Een onbekende oefening: eerst de spiergroep, anders telt hij niet mee voor je benen.
+          if (kracht() && u.length) { A.kracht.vraag = u; teken('kr-spier-0'); document.getElementById('krSpier').scrollIntoView({ block: 'center' }); return; }
+        }
         if (stappen()[A.stap + 1] === 'tijd') await vulWeek();
-        else if (s === 'niveau') await post('/api/plan/check', { answers: antwoorden() });
         A.stap++;
         if (stap() === 'voorbeeld') { haalVoorbeeld(); window.scrollTo(0, 0); return; }
       }
@@ -493,10 +545,15 @@
   // Zet een antwoord en ruimt op wat er niet meer bij past.
   function zet(pad, waarde) {
     const [a, b] = pad.split('.');
-    if (a === 'sport') { A.sport[b] = !A.sport[b]; if (!A.sport.running || !A.sport.cycling) A.hoofd = null; }
+    const eerst = hoofd();
+    if (a === 'sport') { A.sport[b] = !A.sport[b]; if (!A.sport[A.hoofd]) A.hoofd = null; }
     else if (b) A[a][b] = typeof A[a][b] === 'number' ? Number(waarde) : waarde;
     else A[a] = waarde;
-    if ((a === 'sport' || a === 'hoofd')) { if (hoofd() !== 'cycling' && A.doel === 'ftp') A.doel = null; A.d.soort = null; if (A.slotsVan !== 'zelf') A.slots = null; }
+    if ((a === 'sport' || a === 'hoofd')) {
+      if (hoofd() !== eerst && (hoofd() !== 'cycling' && A.doel === 'ftp' || krachtHoofd() !== ['strength', 'hypertrophy'].includes(A.doel))) A.doel = null;
+      if (hoofd() !== eerst) A.d.soort = null;
+      if (A.slotsVan !== 'zelf') A.slots = null;
+    }
     if (a === 'cycling' && A.cycling.lang < A.cycling.min) A.cycling.lang = A.cycling.min;
     if (pad === 'd.soort') startDoel();
     if (a === 'd' && b === 'soort' || a === 'running' || a === 'cycling') G = null;
@@ -506,6 +563,8 @@
   function klik(e) {
     const b = e.target.closest('button');
     if (!b || !el().contains(b) || b.closest('#pmWeek')) return;
+    if (b.dataset.kr) { if (PFKracht.klik(A.kracht, b)) { V = null; if (A.slotsVan !== 'zelf') A.slots = null; hertekenZelfde(); } return; }
+    if (b.dataset.krdoe) { krachtDoe(b); return; }
     if (b.dataset.pad) { zet(b.dataset.pad, b.dataset.waarde); if (b.dataset.pad === 'week') haalVoorbeeld(); else hertekenZelfde(); return; }
     ({ verder, later,
       terug: () => { nr++; A.stap = Math.max(0, A.stap - 1); teken('pmTitle'); window.scrollTo(0, 0); },
@@ -516,7 +575,23 @@
     })[b.dataset.doe]?.();
   }
 
+  function krachtDoe(b) {
+    const doe = b.dataset.krdoe, k = A.kracht;
+    if (doe === 'hevy' || doe === 'vervang') { PFKracht.naarHevy(W.strength, doe === 'vervang', () => { const t = document.getElementById('pmHevy'); if (t) t.innerHTML = hevyTegel(); }); return; }
+    k.open = b.closest('[data-training]').dataset.training;
+    if (doe === 'wissel') { k.wissel = k.wissel === b.dataset.id ? null : b.dataset.id; hertekenZelfde(); return; }
+    k.swaps = PFKracht.wisselIn(k.swaps, V.strength, b.dataset.van, b.dataset.naar); k.wissel = null;
+    b.closest('.kr-alt').querySelectorAll('button').forEach(x => { x.disabled = true; });
+    haalVoorbeeld(true);
+  }
+
   function wijzig(e) {
+    if (e.target.dataset?.krveld) {
+      if ((e.type === 'input') !== (e.target.tagName !== 'SELECT')) return;
+      PFKracht.veld(A.kracht, e.target); V = null;
+      document.getElementById('pmVerder').disabled = !magVerder();
+      return;
+    }
     if (e.target.dataset?.schuif) { schuifDoel(e); return; }
     const v = e.target.dataset?.veld;
     if (!v || (e.type === 'input') !== (e.target.tagName === 'INPUT')) return;
@@ -533,8 +608,8 @@
     try { W = await api('/api/plan/start'); }
     catch (e) { el().innerHTML = '<section class="pf-tile"><p class="pl-note">Laden mislukt: ' + esc(e.message) + '</p><button type="button" class="pf-btn-soft" data-doe="herlaad">Probeer opnieuw</button></section>'; return; }
     if (!houd || !A) {
-      A = leeg();
-      try { const c = JSON.parse(sessionStorage.getItem(BEWAAR)); if (c && c.running && c.cycling) A = { ...A, ...c, d: { ...A.d, ...c.d }, stap: Math.min(c.stap || 0, 1) }; } catch (e) { /* opnieuw beginnen */ }
+      A = leeg(); PFKracht.vooraf(A.kracht, W.strength);
+      try { const c = JSON.parse(sessionStorage.getItem(BEWAAR)); if (c && c.running && c.cycling) A = { ...A, ...c, d: { ...A.d, ...c.d }, kracht: { ...A.kracht, ...c.kracht }, stap: Math.min(c.stap || 0, 1) }; } catch (e) { /* opnieuw beginnen */ }
       if (!A.running.tempo && W.running.thresholdPace) A.running.tempo = 'strava';
       if (!A.cycling.ftp && W.cycling.ftp) A.cycling.ftp = 'strava';
       if (W.injuryDate && !A.running.letselDatum) { A.running.letsel = true; A.running.letselDatum = W.injuryDate; }

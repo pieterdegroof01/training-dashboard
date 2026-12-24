@@ -130,6 +130,7 @@ const BOOT = `
     pool: {}, query: async (sql) => ({ rows: /from users/i.test(sql) ? [users[2]] : [] }),
     getUserById: async id => users[id], getDefaultUser: async () => users[1],
     saveUserFields: async (id, fields) => { out('saveUserFields', [id, fields]); Object.assign(users[id], fields); },
+    saveUserSetting: async (id, k, v) => { out('saveUserSetting', [id, k]); users[id].settings = { ...users[id].settings, [k]: v }; },
     getGoalEvents: async id => doelen.filter(d => d.user === id),
     insertGoalEvent: async (id, e) => { out('insertGoalEvent', [id, e]); doelen.push({ ...e, user: id, id: doelen.length + 1 }); return doelen.at(-1); },
     replaceActivePrescriptions: async (id, p) => { out('replaceActivePrescriptions', [id]); return { inserted: p.length, superseded: 0 }; },
@@ -236,6 +237,46 @@ describe('routes van Maak je plan voor een leeg account', () => {
     const twee = await vraag('POST', '/api/plan/start', body);
     assert.equal(twee.status, 200);
     assert.equal(twee.writes.filter(w => w.fn === 'insertGoalEvent').length, 0);
+  });
+
+  test('kracht: krachtdagen in de week, uitleg in het voorbeeld en een onbekende oefening wordt gevraagd', async () => {
+    const strength = { source: 'peakform', equipment: 'dumbbells', experience: 'new', pause: null };
+    const answers = { mainSport: 'running', goalType: 'fit', run: { level: 'new' }, strength };
+    const check = await vraag('POST', '/api/plan/check', { answers });
+    assert.equal(check.status, 200, JSON.stringify(check.json));
+    assert.equal(check.json.slots.filter(s => s.modalities.includes('strength')).length, CANON.STRENGTH_SUPPORT_SESSIONS.base);
+    const vb = await vraag('POST', '/api/weekplan/preview', { week: 'volgende', answers, slots: check.json.slots });
+    const sessies = Object.values(vb.json.days).flat().filter(s => s.type === 'strength');
+    assert.equal(sessies.length, 2, JSON.stringify(vb.json));
+    assert.ok(sessies.every(s => s.exercises.length && vb.json.strength.exercises[s.exercises[0].exerciseId]));
+    assert.ok(vb.json.strength.notices.some(n => n.rule === 'KRA-18'));
+    assert.deepEqual(vb.writes, []);
+    const eigen = { source: 'eigen', trainings: [{ name: 'A', exercises: [{ title: 'Zercher ding', sets: [{ reps: 8 }] }] }] };
+    assert.deepEqual((await vraag('POST', '/api/plan/check', { answers: { ...answers, strength: eigen } })).json.unknownExercises, ['Zercher ding']);
+    assert.equal((await vraag('POST', '/api/plan/check', { answers: { ...answers, strength: {} } })).status, 400);
+  });
+
+  test('zonder kracht geen melding over een ontbrekend krachtvak', async () => {
+    const answers = { mainSport: 'running', goalType: 'fit', run: { level: 'new' } };
+    const { json } = await vraag('POST', '/api/weekplan/preview', { week: 'volgende', answers, slots: dagen(60, 'running') });
+    assert.ok(!json.diagnostics.some(n => n.kind.startsWith('strength_'))); assert.equal(json.strength, null);
+  });
+
+  test('alleen kracht: opslaan, oefening wisselen en schema aanpassen', async () => {
+    const answers = { mainSport: 'strength', goalType: 'strength', endurance: [], strength: { source: 'peakform', equipment: 'sportschool', experience: 'mid' } };
+    const { json: { slots } } = await vraag('POST', '/api/plan/check', { answers });
+    assert.equal(slots.length, CANON.STRENGTH_GOAL_SESSIONS.intermediate);
+    const een = await vraag('POST', '/api/plan/start', { week: 'volgende', answers, slots });
+    assert.equal(een.status, 200, JSON.stringify(een.json)); assert.equal(een.json.sessions, slots.length);
+    const [, velden] = een.writes.find(w => w.fn === 'saveUserFields').args;
+    assert.equal(velden.goals.mode, 'strength'); assert.equal(velden.settings.strengthChoice.enduranceSessions, 0);
+    const na = await vraag('GET', '/api/strength-choice?date=' + volgende);
+    const [van, info] = Object.entries(na.json.details.exercises).find(([, e]) => e.opties.length);
+    assert.equal(na.json.context.choice.source, 'peakform');
+    assert.ok((await vraag('PUT', '/api/strength-choice', { swap: { from: van, to: info.opties.at(-1).id } })).json.changed >= 1);
+    assert.equal((await vraag('PUT', '/api/strength-choice', { swap: { from: van, to: 'K-ONZIN' } })).status, 400);
+    const aan = await vraag('PUT', '/api/strength-choice', { answer: { source: 'peakform', equipment: 'lichaamsgewicht', experience: 'mid' } });
+    assert.deepEqual([aan.status, aan.json.weeks], [200, [volgende]], JSON.stringify(aan.json));
   });
 
   test('POST /api/data weigert een onbekende hoofdsport', async () => {

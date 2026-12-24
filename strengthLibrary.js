@@ -226,6 +226,10 @@ function limitLegSets(training) {
 const setsPerMovement = trainings => Object.fromEntries(MAIN_MOVEMENTS.map(m => [m,
   trainings.flatMap(t => t.exercises).filter(e => e.movement === m).reduce((n, e) => n + e.sets.length, 0)]));
 
+// Dumbbells thuis: zijn ze te licht voor dit bereik, dan geldt dit. canon:KRA-23
+const lightLoad = (equipment, stage) => (equipment === 'dumbbells' && !isNoviceStart(stage)
+  ? { reps: CANON.LIGHT_LOAD_REP_RANGE[0], repsMax: CANON.LIGHT_LOAD_REP_RANGE[1], rpe: CANON.LIGHT_LOAD_RPE } : null);
+
 // buildStrengthPlan(keuze) → { plan, stage, sessions, loadFraction, weekSets, setTarget, shortfall, notices }
 //   goal          doeltype uit de canon (assen.json)
 //   equipment     'sportschool' | 'dumbbells' | 'lichaamsgewicht'
@@ -283,8 +287,7 @@ function buildStrengthPlan({ goal, equipment, level, sessions = null, minutes = 
     stage, maintain, lighter, sessions: count, sessionsWanted: wanted, sessionsPlanned: planned,
     tooShort: sessionContent(minutes).tooShort,
     loadFraction: restarting ? CANON.STRENGTH_RESTART[stage.slice(8)].loadFraction : 1,
-    // Dumbbells thuis: zijn ze te licht voor dit bereik, dan geldt dit. canon:KRA-23
-    lightLoad: equipment === 'dumbbells' && !early ? { reps: CANON.LIGHT_LOAD_REP_RANGE[0], repsMax: CANON.LIGHT_LOAD_REP_RANGE[1], rpe: CANON.LIGHT_LOAD_RPE } : null,
+    lightLoad: lightLoad(equipment, stage),
     weekSets, setTarget, shortfall,
     notices: rules.map(rule => ({ rule, text: CANON.CANON_REGELS[rule].atleetmelding.tekst })),
   };
@@ -348,4 +351,4 @@ function nextStrengthTarget(history, target, { level, stage = 'normal', gapDays 
 }
 
 module.exports = { EQUIPMENT, LEVELS, MAIN_MOVEMENTS, libraryExercise, alternativeExercises, strengthLevel, strengthState,
-  strengthStage, strengthSessions, splitPlan, repScheme, sessionContent, weeklySetTarget, buildStrengthPlan, nextStrengthTarget };
+  strengthStage, strengthSessions, splitPlan, repScheme, sessionContent, weeklySetTarget, lightLoad, buildStrengthPlan, nextStrengthTarget };

@@ -453,6 +453,7 @@ function vdRenderSession(s) {
     if (workMin) tiles.push(['Werk', workMin, 'min']);
     box.innerHTML = (blocks.length ? '<svg class="pl-chart" id="vdProf" role="img" aria-label="Opbouw van de sessie per blok"></svg>' : '') +
       (tiles.length ? '<div class="vd-tiles">' + tiles.map(([l, v, u]) => '<div class="vd-tile pf-inset"><span>' + l + '</span><b>' + v + (u ? '<small>' + u + '</small>' : '') + '</b></div>').join('') + '</div>' : '') +
+      (ses.strengthSource ? '<p class="kr-los"><button type="button" class="pf-btn-soft" onclick="openKracht(\'' + t + '\',0)">Oefeningen bekijken</button></p>' : '') +
       (vdIsStrength(ses) ? vdStrengthHtml(ses) : '');
     _vd.prof = { blocks, ftp: ses.type === 'cycling' ? ftp : null, running: ses.type === 'running' };
   }
@@ -1352,7 +1353,7 @@ function renderHistSummary(h) {
 // behalve opmaak.
 const PL_PHASE = { base: ['Basis', '--chart-speed'], build: ['Opbouw', '--accent2'], peak: ['Piek', '--chart-hr'], taper: ['Taper', '--chart-cad'], race_week: ['Raceweek', '--chart-cad'] };
 const PL_DIST = { pyramidal: 'Piramidaal', polarized: 'Gepolariseerd', sweetspot: 'Sweet spot', threshold: 'Drempel' };
-const PL_MODE = { event: 'Event', base: 'Aerobe basis', ftp: 'FTP / drempel', vo2max: 'VO2max', fatloss: 'Vetverlies', composition: 'Vetverlies', maintenance: 'Onderhoud' };
+const PL_MODE = { event: 'Event', base: 'Aerobe basis', ftp: 'FTP / drempel', vo2max: 'VO2max', fatloss: 'Vetverlies', composition: 'Vetverlies', maintenance: 'Onderhoud', strength: 'Sterker worden', hypertrophy: 'Meer spiermassa' };
 const PL_MON = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
 const PL_DAYS = [['monday','Ma'],['tuesday','Di'],['wednesday','Wo'],['thursday','Do'],['friday','Vr'],['saturday','Za'],['sunday','Zo']];
 let _plData = null;
@@ -2002,6 +2003,14 @@ function _wkSession(s, date, si) {
     '<span class="wk-ses-t">' + _esc(title) + '</span>' + (parts.length ? '<span class="wk-ses-d">' + _esc(parts.join(' · ')) + '</span>' : '') + '</button>';
 }
 
+// Paneel met de oefeningen, een andere oefening, Hevy en het krachtschema (KR5, strength-plan.js).
+window.PFKrachtSessie = (date, idx) => S.data?.weekPlan?.[date]?.[idx] || null;
+function openKracht(date, idx) {
+  const s = PFKrachtSessie(date, idx), hoofd = ['strength', 'hypertrophy'].includes(S.data?.goals?.mode);
+  const duur = (S.data?.settings?.strengthChoice || {}).enduranceSessions === 0 ? null : S.data?.settings?.mainSport === 'running' ? 'lopen' : 'fietsen';
+  PFKracht.open(date, idx, { naast: duur, hoofd, gedaan: !!s && (s.completionScore !== undefined || !!s.matchedWorkoutId || !!s.missed || date < today()) });
+}
+
 // Sessiemenu in plaats van een kruisje dat pas bij hover verschijnt.
 async function openWeekSession(date, idx) {
   const s = S.data.weekPlan?.[date]?.[idx];
@@ -2011,6 +2020,7 @@ async function openWeekSession(date, idx) {
   if (actId) actions.push({ label: 'Rit openen', value: 'open' });
   else if (s.matchedWorkoutId) actions.push({ label: 'Workout openen', value: 'workout' });
   if (s.aiGenerated && s.blokken && s.blokken.length && !s.unplanned && !actId) actions.push({ label: 'Blokken bekijken', value: 'blocks' });
+  if (s.type === 'strength') actions.push(s.strengthSource ? { label: 'Oefeningen bekijken', value: 'kracht' } : { label: 'Krachtschema kiezen', value: 'kracht' });
   // WB2a: optionele RPE-tik na een uitgevoerde fiets- of loopsessie.
   const mod = _wkModality(s);
   const canRpe = (mod === 'cycling' || mod === 'running') && !s.missed && (s.completionScore !== undefined || s.unplanned);
@@ -2034,6 +2044,7 @@ async function openWeekSession(date, idx) {
   const choice = await openConfirm({ title: desc, message: dayLabel + (dur ? ' · ' + dur + ' min' : '') + why + exText + (fixedOpen ? '. Overslaan geldt alleen voor deze dag; de vaste sessie blijft.' : ''), actions });
   if (choice === 'open') navigateToActivity(actId);
   else if (choice === 'workout') navigateToWorkout(s.matchedWorkoutId);
+  else if (choice === 'kracht') openKracht(date, idx);
   else if (choice === 'blocks') openAiSession(date, idx);
   else if (choice === 'rpe') setSessionRpe(date, idx);
   else if (choice === 'binnen' || choice === 'buiten') setSessionEnvironment(date, idx, choice);

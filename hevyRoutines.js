@@ -1,7 +1,9 @@
 'use strict';
 
 // KR6: krachtschema van PeakForm als routines in Hevy, alleen na een klik van de
-// gebruiker (POST /api/strength-plan/hevy). Per training één routine; de koppeling
+// gebruiker (POST /api/strength-plan/hevy). Zonder keuze in de aanroep (KR5) komen
+// de routines uit het weekplan, dus met dezelfde oefeningen en sets als op het
+// scherm, ook in een lichtere week. Per training één routine; de koppeling
 // staat in settings.strengthHevy.routines[training-id]:
 //   { routineId, title, fingerprint, syncedAt }, of { pending } zolang onbekend is
 //   of een aanmaak bij Hevy is aangekomen.
@@ -10,6 +12,7 @@
 // Officiële beschrijving: https://developers.hevy.com/openapi.json.
 
 const library = require('./strengthLibrary');
+const { strengthChoice, strengthStand } = require('./strengthWeek');
 
 const API = 'https://api.hevyapp.com/v1';
 const TIMEOUT = 15000;
@@ -94,6 +97,25 @@ function planForUser(choice, workouts, today) {
   return { trainings, stage: built.stage, state, lightLoad: built.lightLoad };
 }
 
+const ROTATES_FROM = 6; // vanaf zes oefeningen kan de laatste bijoefening per week wisselen (canon:KRA-24)
+const mondayOf = iso => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
+
+// De PeakForm-trainingen uit het weekplan: de eerste week met een training vanaf
+// vandaag, elke training één keer. null als er niets gepland staat.
+function planFromWeek({ settings, weekPlan, workouts, today }) {
+  const planned = Object.entries(weekPlan || {}).sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([date, list]) => (Array.isArray(list) ? list : []).filter(s => s?.strengthSource === 'peakform' && s.exercises?.length).map(s => ({ date, s })));
+  const next = planned.find(p => p.date >= today && !p.s.missed);
+  if (!next) return null;
+  const monday = mondayOf(next.date);
+  const week = planned.filter(p => mondayOf(p.date) === monday);
+  const { state } = strengthStand({ settings, weekPlan, hevyWorkouts: workouts, today, asOf: monday > today ? monday : today });
+  const stage = library.strengthStage(state), { equipment } = strengthChoice(settings);
+  const trainings = [...new Map(week.map(({ s }) => [s.strengthTrainingId, s])).values()].map(s => ({ id: s.strengthTrainingId,
+    name: String(s.title || 'Kracht').replace(/^Kracht: /, ''), exercises: s.exercises, lighter: !!s.strengthLighter, rotates: s.exercises.length >= ROTATES_FROM }));
+  return { trainings, stage, state, equipment, lightLoad: library.lightLoad(equipment, stage) };
+}
+
 // Eerdere trainingen van één Hevy-oefening, oudste eerst, voor nextStrengthTarget.
 function exerciseHistory(workouts, templateId) {
   return (workouts || []).map(w => ({ date: w.start_time,
@@ -130,9 +152,11 @@ function routineFor(training, { templatesById, workouts = [], equipment, stage, 
     if (!tpl) { missing.push({ ...item, reason: 'Deze oefening bestaat niet in Hevy.' }); continue; }
     if (/duration|distance/.test(tpl.type || '')) { missing.push({ ...item, reason: 'Hevy telt deze oefening niet in herhalingen.' }); continue; }
     if (hevy.variant) variants.push({ ...item, hevyTitle: tpl.title || hevy.title });
-    const weight = hevy.variant || equipment === 'lichaamsgewicht' ? null
+    const target = hevy.variant || equipment === 'lichaamsgewicht' ? null
       : library.nextStrengthTarget(exerciseHistory(workouts, hevy.id), ex.sets[0],
-        { level: state.level, stage, gapDays: state.gapDays, blockStart: state.blockStart }).weightKg;
+        { level: state.level, stage, gapDays: state.gapDays, blockStart: state.blockStart });
+    // Lichtere week: hetzelfde gewicht, dus nu geen stap erbij. canon:KRA-20, canon:KRA-21
+    const weight = !target ? null : training.lighter && target.weightKg != null ? target.previous.weightKg : target.weightKg;
     exercises.push({
       exercise_template_id: hevy.id,
       superset_id: null,
@@ -143,6 +167,8 @@ function routineFor(training, { templatesById, workouts = [], equipment, stage, 
     });
   }
   const notes = ['Schema van PeakForm.',
+    training.lighter && 'Lichtere week: minder sets op hetzelfde gewicht. Zet de routine volgende week opnieuw klaar vanuit PeakForm.',
+    training.rotates && !training.lighter && 'Eén oefening kan per week wisselen. Zet de routine opnieuw klaar als je nieuwe week er staat.',
     lightLoad && `Zijn je dumbbells te licht? Doe dan ${lightLoad.reps} tot ${lightLoad.repsMax} herhalingen, tot je nog ${repsLeft(lightLoad.rpe)} over hebt.`,
     missing.length && `Niet in Hevy, doe zelf: ${missing.map(m => m.name).join(', ')}.`].filter(Boolean).join(' ');
   return { routine: { title: `PeakForm: ${training.name}`, notes, exercises }, missing, variants };
@@ -212,15 +238,23 @@ function createHevyRoutines({ http, db, getSecret, listRoutines, now = () => new
     if (!secret) throw new HevyError('Hevy niet gekoppeld (Instellingen, Koppelingen)', 400);
     const headers = { 'api-key': secret };
     const workouts = await db.getHevyWorkouts(userId);
+    const today = now().toISOString().slice(0, 10);
     let plan;
-    try { plan = planForUser(choice || {}, workouts, now().toISOString().slice(0, 10)); }
+    try {
+      if (choice && Object.keys(choice).length) plan = { ...planForUser(choice, workouts, today), equipment: choice.equipment };
+      else {
+        const user = await db.getUserById(userId);
+        plan = planFromWeek({ settings: user.settings || {}, weekPlan: user.week_plan, workouts, today });
+        if (!plan) throw new HevyError('Er staat nog geen krachttraining van PeakForm in je week', 400);
+      }
+    }
     catch (e) {
       if (/^strengthLibrary: /.test(e.message)) throw new HevyError(e.message.replace('strengthLibrary: ', 'Schema: '), 400);
       throw e;
     }
     const wanted = plan.trainings.flatMap(t => t.exercises).map(ex => HEVY_EXERCISES[ex.exerciseId]?.id).filter(Boolean);
     const templatesById = await loadTemplates(userId, [...new Set(wanted)], headers);
-    const built = plan.trainings.map(t => ({ training: t, ...routineFor(t, { ...plan, templatesById, workouts, equipment: choice.equipment }) }));
+    const built = plan.trainings.map(t => ({ training: t, ...routineFor(t, { ...plan, templatesById, workouts }) }));
     if (built.some(b => !b.routine.exercises.length)) throw new HevyError('Hevy kent geen enkele oefening van een training uit dit schema');
 
     const links = { ...((await db.getUserById(userId)).settings?.strengthHevy?.routines || {}) };
@@ -303,4 +337,4 @@ function createHevyRoutines({ http, db, getSecret, listRoutines, now = () => new
   return { send };
 }
 
-module.exports = { HEVY_EXERCISES, HevyError, planForUser, routineFor, fingerprint, createHevyRoutines };
+module.exports = { HEVY_EXERCISES, HevyError, planForUser, planFromWeek, routineFor, fingerprint, createHevyRoutines };
