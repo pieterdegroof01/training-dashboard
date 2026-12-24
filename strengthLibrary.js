@@ -5,7 +5,7 @@
 // komt uit canonConstants (domeinen KRA en INT). De uitkomst heeft de vorm van
 // settings.strengthPlan (strengthPlan.js, KR3) met source 'peakform' en een RPE
 // per set, zodat strengthPlanView en trainingLegLoad er ongewijzigd op werken.
-// Puur: plaatsing in de week is KR2, vragen en opslag KR5, Hevy KR6.
+// Puur: plaatsing in de week is KR2, vragen en opslag KR5, Hevy in hevyRoutines.js.
 
 const CANON = require('./canonConstants.generated');
 const LIBRARY = require('./docs/canon/workouts/kracht.json');
