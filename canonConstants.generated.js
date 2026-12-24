@@ -586,6 +586,10 @@ const CONSTANTEN = {
   "SAME_DAY_MIN_HOURS": 6,
   "SECONDARY_WEIGHT": 0.5,
   "STALL_SESSIONS": 3,
+  "STRENGTH_ACCESSORY_REP_RANGE": [
+    8,
+    12
+  ],
   "STRENGTH_DEFAULT_RPE": 7.5,
   "STRENGTH_DELOAD_RPE_DROP": 1,
   "STRENGTH_DELOAD_SET_FRACTION": 0.5,
@@ -608,10 +612,12 @@ const CONSTANTEN = {
     "advanced": 24
   },
   "STRENGTH_LOAD_WEEKS": 5,
+  "STRENGTH_MAINTENANCE_AGE": 60,
   "STRENGTH_MAINTENANCE_MIN_SETS": 1,
   "STRENGTH_MAINTENANCE_SESSIONS_60": 2,
   "STRENGTH_MAINTENANCE_SET_FRACTION": 0.3333333333333333,
   "STRENGTH_MONTH_MIN_SESSIONS": 4,
+  "STRENGTH_NOVICE_BUILD_RPE": 7,
   "STRENGTH_NOVICE_BUILD_WEEKS": 2,
   "STRENGTH_NOVICE_NO_DELOAD_WEEKS": 12,
   "STRENGTH_NOVICE_RESET_MONTHS": 8,
@@ -1667,7 +1673,6 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "INT-12": {
-    "engine_volgt": "KR4",
     "parameters": {
       "supportLegSetsMax": {
         "band": [
@@ -1953,8 +1958,15 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "KRA-08": {
-    "engine_volgt": "KR4",
     "parameters": {
+      "accessoryRepRange": {
+        "constante": "STRENGTH_ACCESSORY_REP_RANGE",
+        "eenheid": "herhalingen per werkset, bijoefeningen",
+        "waarde": [
+          8,
+          12
+        ]
+      },
       "repRange": {
         "constante": "STRENGTH_REP_RANGE",
         "eenheid": "herhalingen per werkset, hoofdoefeningen",
@@ -1997,7 +2009,6 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "KRA-09": {
-    "engine_volgt": "KR4",
     "parameters": {
       "repRange": {
         "constante": "HYPERTROPHY_REP_RANGE",
@@ -2067,7 +2078,6 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "KRA-11": {
-    "engine_volgt": "KR4",
     "parameters": {
       "progressionConfirmSessions": {
         "constante": "PROGRESSION_CONFIRM_SESSIONS",
@@ -2089,7 +2099,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "KRA-12": {
-    "engine_volgt": "KR4",
     "parameters": {
       "strengthLevelMonths": {
         "constante": "STRENGTH_LEVEL_MONTHS",
@@ -2253,8 +2262,16 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "KRA-16": {
-    "engine_volgt": "KR4",
     "parameters": {
+      "maintenanceAge": {
+        "band": [
+          55,
+          70
+        ],
+        "constante": "STRENGTH_MAINTENANCE_AGE",
+        "eenheid": "jaar, vanaf deze leeftijd",
+        "waarde": 60
+      },
       "maintenanceMinSetsPerExercise": {
         "band": [
           1,
@@ -2334,8 +2351,16 @@ const CANON_REGELS = {
       "niveau": "info",
       "tekst": "Kies een gewicht waarmee je na 10 herhalingen nog 4 zou kunnen. De eerste weken voelen bewust licht: je leert de beweging en voorkomt dagen spierpijn."
     },
-    "engine_volgt": "KR4",
     "parameters": {
+      "noviceBuildRpe": {
+        "band": [
+          6,
+          8
+        ],
+        "constante": "STRENGTH_NOVICE_BUILD_RPE",
+        "eenheid": "RPE in de weken na de start",
+        "waarde": 7
+      },
       "noviceBuildWeeks": {
         "band": [
           1,
@@ -2413,7 +2438,6 @@ const CANON_REGELS = {
       "niveau": "info",
       "tekst": "Je bent een tijd weggeweest. We beginnen lichter; je oude kracht komt sneller terug dan je hem hebt opgebouwd."
     },
-    "engine_volgt": "KR4",
     "parameters": {
       "strengthRestart": {
         "constante": "STRENGTH_RESTART",
@@ -2601,7 +2625,6 @@ const CANON_REGELS = {
       "niveau": "info",
       "tekst": "Zonder zware gewichten win je minder maximale kracht. Voor spiermassa maakt het weinig uit, als je de laatste sets echt zwaar maakt."
     },
-    "engine_volgt": "KR4",
     "parameters": {
       "lightLoadRepRange": {
         "constante": "LIGHT_LOAD_REP_RANGE",
@@ -2630,7 +2653,7 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "KRA-24": {
-    "engine_volgt": "KR4",
+    "engine_volgt": "KR2",
     "parameters": {
       "strengthSessionContent": {
         "constante": "STRENGTH_SESSION_CONTENT",
@@ -2740,7 +2763,6 @@ const CANON_REGELS = {
       "niveau": "info",
       "tekst": "In deze tijd passen minder sets dan ideaal is voor je doel. Je gaat wel vooruit. Met een extra training of langere trainingen gaat het sneller."
     },
-    "engine_volgt": "KR4",
     "parameters": {
       "muscleSetsWeekFloor": {
         "band": [

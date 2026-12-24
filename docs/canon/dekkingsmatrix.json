@@ -3517,7 +3517,7 @@
         "regels": [],
         "leeg": {
           "soort": "geen",
-          "gedrag": "Geen aanpassing. KRA-16 legt voor behoud van kracht vanaf 60 jaar 2 trainingen per week vast; de planner volgt die nog niet (KR4)."
+          "gedrag": "Geen aanpassing. KRA-16 legt voor behoud van kracht vanaf 60 jaar 2 trainingen per week vast; strengthLibrary.strengthSessions volgt die, de planner nog niet (KR2)."
         }
       },
       {
@@ -3835,7 +3835,7 @@
         "regels": [],
         "leeg": {
           "soort": "geen",
-          "gedrag": "Geen aanpassing in de code. KRA-12 bepaalt het krachtniveau, KRA-11 en KRA-17 progressie en frequentie per niveau, KRA-18 de beginnersstart, KRA-26 het setdoel van een beginner; de planner volgt die nog niet (KR2, KR4). Voor de interferentie geldt geen onderscheid: de meta-analyses spreken elkaar tegen (INT-01)."
+          "gedrag": "Geen aanpassing in de code. KRA-12 bepaalt het krachtniveau, KRA-11 en KRA-17 progressie en frequentie per niveau, KRA-18 de beginnersstart, KRA-26 het setdoel van een beginner; strengthLibrary.js volgt die, de planner nog niet (KR2). Voor de interferentie geldt geen onderscheid: de meta-analyses spreken elkaar tegen (INT-01)."
         }
       },
       {
@@ -4403,7 +4403,7 @@
         "regels": [],
         "leeg": {
           "soort": "engine",
-          "gedrag": "Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht hervat op de oude zwaarte. Lopen begint na 30 dagen op de helft (LOP-16, runPlan.planRunWeek). Voor fietsen legt FIE-11 de herstart vast; de planner volgt die nog niet (CAN13a). Voor kracht legt KRA-19 de herstart vast (KR4).",
+          "gedrag": "Geen terugkeerregel: de macrocyclus rekent door op de gedaalde CTL met het gewone opbouwtempo; kracht hervat op de oude zwaarte. Lopen begint na 30 dagen op de helft (LOP-16, runPlan.planRunWeek). Voor fietsen legt FIE-11 de herstart vast; de planner volgt die nog niet (CAN13a). Voor kracht volgt strengthLibrary.js de herstart uit KRA-19; de planner nog niet (KR2).",
           "engine": [
             "engine.computeMacrocycle"
           ]
@@ -4493,7 +4493,7 @@
         "regels": [],
         "leeg": {
           "soort": "geen",
-          "gedrag": "Geen invoer voor materiaal; het plan veronderstelt een volledige sportschool en vrije keuze tussen binnen en buiten fietsen. KRA-23 legt vast hoe kracht zonder zware gewichten gaat (KR4)."
+          "gedrag": "Geen invoer voor materiaal; het plan veronderstelt een volledige sportschool en vrije keuze tussen binnen en buiten fietsen. Een krachtschema van PeakForm kent drie soorten materiaal en volgt KRA-23 (strengthLibrary.js); de planner nog niet (KR2)."
         }
       }
     ],

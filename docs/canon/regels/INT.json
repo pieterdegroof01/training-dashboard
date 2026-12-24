@@ -552,9 +552,12 @@
       "bronnen": [
         "llanoslagos2025"
       ],
-      "engine_volgt": "KR4",
+      "engine": [
+        "strengthLibrary.limitLegSets"
+      ],
       "tests": [
-        "test/canonint.unit.test.js"
+        "test/canonint.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
       ],
       "toelichting": "Volgt uit INT-06 en INT-07: 6 sets maal 1,5 op RPE 8 is 9,0, net onder de grens van 10 voor zwaar. Daarmee is de tweede dag na de training weer Z3 toegestaan. Studies bij fietsers gebruikten meestal 1 tot 4 beenoefeningen van 3 tot 4 sets, dus vaak meer; daar is niet gemeten wat dat met de harde sessies in dezelfde week deed. Alleen voor schema's van PeakForm; een eigen schema blijft zoals het is.",
       "laatste_beoordeling": "2026-12-24"

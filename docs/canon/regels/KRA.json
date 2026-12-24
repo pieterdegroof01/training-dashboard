@@ -357,6 +357,14 @@
             9
           ],
           "constante": "STRENGTH_TARGET_RPE"
+        },
+        "accessoryRepRange": {
+          "waarde": [
+            8,
+            12
+          ],
+          "eenheid": "herhalingen per werkset, bijoefeningen",
+          "constante": "STRENGTH_ACCESSORY_REP_RANGE"
         }
       },
       "type": "bewijs",
@@ -373,9 +381,12 @@
         "robinson2024",
         "moran2017"
       ],
-      "engine_volgt": "KR4",
+      "engine": [
+        "strengthLibrary.repScheme"
+      ],
       "tests": [
-        "test/canonkra.unit.test.js"
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
       ],
       "toelichting": "De ACSM adviseert voor kracht 80 procent van 1RM of zwaarder. Hoe dicht een set bij falen eindigt maakt voor kracht nauwelijks uit (Robinson et al., 2024), terwijl falen het herstel duidelijk verlengt (Morán-Navarro et al., 2017). Bijoefeningen mogen in 8 tot 12 herhalingen. Wie nieuw is volgt eerst KRA-18 en gaat pas daarna zo zwaar.",
       "laatste_beoordeling": "2026-12-24"
@@ -423,9 +434,12 @@
         "lopez2021",
         "robinson2024"
       ],
-      "engine_volgt": "KR4",
+      "engine": [
+        "strengthLibrary.repScheme"
+      ],
       "tests": [
-        "test/canonkra.unit.test.js"
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
       ],
       "toelichting": "Tussen 30 en 100 procent van 1RM is geen verschil in spiergroei gevonden (Currier et al., 2026; Lopez et al., 2021, 28 studies). Sets die dichter bij falen eindigen geven meer groei (Robinson et al., 2024, verkennende analyse). De 6 tot 12 is een praktische keuze: licht genoeg voor veel sets en zwaar genoeg om kort te blijven.",
       "laatste_beoordeling": "2026-12-24"
@@ -519,9 +533,12 @@
         "steele2023",
         "grgic2020"
       ],
-      "engine_volgt": "KR4",
+      "engine": [
+        "strengthLibrary.nextStrengthTarget"
+      ],
       "tests": [
-        "test/canonkra.unit.test.js"
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
       ],
       "toelichting": "De winst is het eerste jaar het grootst (Steele et al., 2023), dus een beginner kan sneller verhogen. De tweede bevestiging bij ervaren sporters filtert meetruis (KRA-02). Geen studie vergelijkt deze twee tempo's.",
       "laatste_beoordeling": "2026-12-24"
@@ -570,9 +587,12 @@
         "acsm2009",
         "steele2023"
       ],
-      "engine_volgt": "KR4",
+      "engine": [
+        "strengthLibrary.strengthLevel"
+      ],
       "tests": [
-        "test/canonkra.unit.test.js"
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
       ],
       "toelichting": "Er is geen gevalideerde grens. De ACSM (2009) noemt iemand gemiddeld na ongeveer 6 maanden, Santos Junior et al. (2021) al na 2 maanden en gevorderd na 1 jaar; de winst vlakt af tussen 1 en 2 jaar (Steele et al., 2023). Gekozen is de voorzichtige kant. De 8 maanden zonder training komen uit Santos Junior. Elite wordt niet uit de historie afgeleid, want dat vraagt krachtnormen naar lichaamsgewicht; de regels maken geen verschil tussen gevorderd en elite. Zonder Hevy-historie vraagt de route naar de ervaring. Krachtniveau en duurniveau staan los van elkaar: een gevorderde fietser kan een beginner in kracht zijn.",
       "herbeoordeling": "Of techniek of kracht naar lichaamsgewicht het niveau beter voorspelt.",
@@ -793,6 +813,15 @@
             3
           ],
           "constante": "STRENGTH_MAINTENANCE_SESSIONS_60"
+        },
+        "maintenanceAge": {
+          "waarde": 60,
+          "eenheid": "jaar, vanaf deze leeftijd",
+          "band": [
+            55,
+            70
+          ],
+          "constante": "STRENGTH_MAINTENANCE_AGE"
         }
       },
       "type": "bewijs",
@@ -807,9 +836,13 @@
         "bickel2011",
         "ronnestad2010"
       ],
-      "engine_volgt": "KR4",
+      "engine": [
+        "strengthLibrary.strengthSessions",
+        "strengthLibrary.buildStrengthPlan"
+      ],
       "tests": [
-        "test/canonkra.unit.test.js"
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
       ],
       "toelichting": "Bickel et al. (2011), 70 deelnemers: na 16 weken opbouw hield een derde of een negende van het volume 32 weken lang de spiervezels van 20- tot 35-jarigen in stand, bij 60- tot 75-jarigen niet; de kracht bleef in beide groepen grotendeels behouden. Spiering et al. (2021) vatten samen: 1 sessie en 1 set per oefening bij gelijk gewicht, voor ouderen 2 sessies en 2 tot 3 sets per oefening. Gebruikt vanaf de piek en in onderhoud. Het gewicht gaat niet omlaag.",
       "laatste_beoordeling": "2026-12-24"
@@ -944,6 +977,15 @@
             3
           ],
           "constante": "STRENGTH_NOVICE_SESSIONS"
+        },
+        "noviceBuildRpe": {
+          "waarde": 7,
+          "eenheid": "RPE in de weken na de start",
+          "band": [
+            6,
+            8
+          ],
+          "constante": "STRENGTH_NOVICE_BUILD_RPE"
         }
       },
       "type": "afleiding",
@@ -959,9 +1001,13 @@
         "doma2017",
         "acsm2009"
       ],
-      "engine_volgt": "KR4",
+      "engine": [
+        "strengthLibrary.strengthStage",
+        "strengthLibrary.repScheme"
+      ],
       "tests": [
-        "test/canonkra.unit.test.js"
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
       ],
       "toelichting": "Beginners worden al sterker met 1 training per week, minder dan 3 sets en minder dan de helft van hun maximum, minstens de eerste 12 weken (Behm et al., 2024). Licht beginnen kost dus weinig. Een lichte eerste prikkel beschermt tot ongeveer 2 weken tegen spierschade van een zware (Chen et al., 2012; armspieren), en zonder krachtervaring kostte een zware beensessie lopers dagenlang prestatie (Doma et al., 2017). De beenbelasting van zo'n training is 3,0 en dus licht: geen beperking voor lopen of fietsen. Het precieze schema is niet getest. Kiest een beginner 1 training per week, dan blijven de weken gelijk.",
       "laatste_beoordeling": "2026-12-24"
@@ -1023,9 +1069,13 @@
         "halonen2024",
         "chen2012"
       ],
-      "engine_volgt": "KR4",
+      "engine": [
+        "strengthLibrary.strengthStage",
+        "strengthLibrary.nextStrengthTarget"
+      ],
       "tests": [
-        "test/canonkra.unit.test.js"
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
       ],
       "toelichting": "Bosquet et al. (2013), 103 studies: stoppen kost kracht (SMD -0,46) en het verlies loopt op met de duur. Halonen et al. (2024): na 10 weken pauze gingen kracht en spiermaat in de eerste 5 weken van het hervatten snel omhoog, en na 20 trainingsweken was er geen verschil met doortrainen. De bescherming tegen spierschade is na 3 weken weg (Chen et al., 2012); daarom begint de regel daar. De percentages zijn eigen waarden. Na een blessure of ziekte gaat het advies van een behandelaar voor.",
       "laatste_beoordeling": "2026-12-24"
@@ -1262,9 +1312,12 @@
         "lopez2021",
         "currier2026"
       ],
-      "engine_volgt": "KR4",
+      "engine": [
+        "strengthLibrary.repScheme"
+      ],
       "tests": [
-        "test/canonkra.unit.test.js"
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
       ],
       "voorrang": [
         {
@@ -1325,13 +1378,16 @@
       ],
       "engine": [
         "planner.STRENGTH_SESSION_MIN",
-        "planner.buildStrengthSession"
+        "planner.buildStrengthSession",
+        "strengthLibrary.sessionContent",
+        "strengthLibrary.buildStrengthPlan"
       ],
-      "engine_volgt": "KR4",
+      "engine_volgt": "KR2",
       "tests": [
-        "test/canonkra.unit.test.js"
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
       ],
-      "toelichting": "Iversen et al. (2021): minstens een beenoefening, een duw- en een trekoefening, alle meergewrichts, met 2 minuten rust of meer voor getrainden. De ACSM (2026) zet de belangrijkste oefening vooraan. De aantallen volgen uit ongeveer 3 minuten per set met rust. De zesde oefening bij 60 minuten wisselt per training tussen de vier hoofdbewegingen, zodat elke spiergroep in de week ongeveer evenveel sets krijgt. Een tijdvak tussen twee waarden krijgt de kleinere training. Naast een duurdoel begrenst INT-12 de beensets, ook bij 60 minuten. De planner maakt nu elke training 60 minuten.",
+      "toelichting": "Iversen et al. (2021): minstens een beenoefening, een duw- en een trekoefening, alle meergewrichts, met 2 minuten rust of meer voor getrainden. De ACSM (2026) zet de belangrijkste oefening vooraan. De aantallen volgen uit ongeveer 3 minuten per set met rust. De zesde oefening bij 60 minuten wisselt per training tussen de vier hoofdbewegingen, zodat elke spiergroep in de week ongeveer evenveel sets krijgt. Een tijdvak tussen twee waarden krijgt de kleinere training. Naast een duurdoel begrenst INT-12 de beensets, ook bij 60 minuten. De schema's van PeakForm volgen de minuten; de planner maakt nu nog elke training 60 minuten (KR2).",
       "laatste_beoordeling": "2026-12-24"
     },
     {
@@ -1467,9 +1523,12 @@
         "iversen2021",
         "currier2026"
       ],
-      "engine_volgt": "KR4",
+      "engine": [
+        "strengthLibrary.buildStrengthPlan"
+      ],
       "tests": [
-        "test/canonkra.unit.test.js"
+        "test/canonkra.unit.test.js",
+        "test/krachtbibliotheek.unit.test.js"
       ],
       "toelichting": "Vier sets is genoeg voor meetbare spiergroei en ruim genoeg voor krachtwinst (Pelland et al.), en is ook het minimum voor een tijdzuinig schema bij Iversen et al. (2021). Twee trainingen van 30 minuten met de inhoud van KRA-24 halen het al. De regel geldt voor elk niveau: ook een gemiddelde sporter met 3 keer 45 minuten komt op 6 en niet op 10. De melding komt niet in de eerste 12 weken van een beginner, want dan is 4 het doel (KRA-26). In een lichtere week (KRA-21) en bij vasthouden (KRA-16) geldt de ondergrens niet.",
       "laatste_beoordeling": "2026-12-24"

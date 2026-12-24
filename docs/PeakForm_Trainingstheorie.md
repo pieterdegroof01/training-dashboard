@@ -462,7 +462,7 @@ Naast een duursport doet PeakForm twee krachttrainingen per week in de basis en 
 
 Bij weinig trainingen is elke training voor het hele lichaam (KRA-13, KRA-14). Een split is niet beter of slechter bij gelijk volume (Ramos-Campo et al., 2024), maar bij twee trainingen valt er een spiergroep weg. Een training bevat altijd een kniebuiging, een heupbuiging, duwen en trekken, en minder sets als er minder tijd is (KRA-24).
 
-Voor kracht zijn de sets zwaar en kort, met twee herhalingen over (KRA-08). Voor spiermassa maakt het gewicht weinig uit en telt hoe dicht de set bij falen eindigt (KRA-09). Zonder zware gewichten kan spiermassa dus even goed, maximale kracht minder (KRA-23).
+Voor kracht zijn de sets zwaar en kort, met twee herhalingen over (KRA-08). Voor spiermassa maakt het gewicht weinig uit en telt hoe dicht de set bij falen eindigt (KRA-09). Zonder zware gewichten kan spiermassa dus even goed, maximale kracht minder (KRA-23). De schema's van PeakForm volgen deze regels; de oefeningen staan in docs/canon/workouts/kracht.json.
 
 In een herstelweek van het duurplan halveren de krachtsets en blijft het gewicht gelijk (KRA-20). Zonder wedstrijd volgt na ongeveer vijf zware weken een lichtere (KRA-21). Dat laatste is wat krachtsporters doen, geen bewezen voordeel: een week helemaal stoppen gaf in een studie iets minder krachtwinst (Coleman et al., 2024). Vasthouden kost weinig: één training per week op hetzelfde gewicht met een derde van de sets, en vanaf 60 jaar twee (KRA-16).
 
