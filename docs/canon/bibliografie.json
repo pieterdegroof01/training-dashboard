@@ -1316,6 +1316,23 @@
       "bron": "Sports Med 52:377-390",
       "doi": "10.1007/s40279-021-01559-x",
       "doi_gecontroleerd": false
+    },
+    "radaelli2015": {
+      "soort": "rct",
+      "auteurs": "Radaelli R, Fleck SJ, Leite T, et al.",
+      "jaar": 2015,
+      "titel": "Dose-response of 1, 3, and 5 sets of resistance exercise on strength, local muscular endurance, and hypertrophy",
+      "bron": "J Strength Cond Res 29(5):1349-1358",
+      "doi": "10.1519/JSC.0000000000000758",
+      "doi_gecontroleerd": false
+    },
+    "ronnestad2007": {
+      "soort": "rct",
+      "auteurs": "Rønnestad BR, Egeland W, Kvamme NH, et al.",
+      "jaar": 2007,
+      "titel": "Dissimilar effects of one- and three-set strength training on strength and muscle mass gains in upper and lower body in untrained subjects",
+      "bron": "J Strength Cond Res 21(1):157-163",
+      "doi": "10.1519/00124278-200702000-00028"
     }
   }
 }

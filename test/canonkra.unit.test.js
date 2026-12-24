@@ -48,12 +48,37 @@ test('KRA-04: primair telt 1, secundair een half', () => {
   assert.equal(engine.SECONDARY_WEIGHT, par('KRA-04', 'secondaryWeight'));
 });
 
-test('KRA-05, KRA-06, KRA-07: elk doel heeft precies één setdoel, oplopend van steun naar spiermassa', () => {
-  const regels = ['KRA-05', 'KRA-06', 'KRA-07'];
-  for (const d of assen.doeltype) assert.equal(regels.filter(id => R[id].toepassing.doeltype.includes(d)).length, 1, d);
+test('KRA-05, KRA-06, KRA-07, KRA-26: elk doel en niveau heeft precies één setdoel', () => {
+  const regels = ['KRA-05', 'KRA-06', 'KRA-07', 'KRA-26'];
+  const geldt = (id, d, n) => R[id].toepassing.doeltype.includes(d) && (R[id].toepassing.niveau || assen.niveau).includes(n);
+  for (const d of assen.doeltype) for (const n of assen.niveau) assert.equal(regels.filter(id => geldt(id, d, n)).length, 1, `${d} ${n}`);
   const [steun, kracht, massa] = regels.map(id => par(id, 'muscleSetsWeek'));
   assert.ok(steun < kracht && kracht < massa);
   assert.equal(engine.MUSCLE_SETS_WEEK_TARGET, massa);
+});
+
+// Gemiddeld aantal directe sets per hoofdbeweging per week bij trainingen voor
+// het hele lichaam: zonder de rompoefening, die in 30 minuten vervalt (KRA-24).
+const setsPerWeek = (keer, min) => {
+  const c = par('KRA-24', 'strengthSessionContent')[min];
+  return keer * (c.exercises - (min > 30 ? 1 : 0)) * c.sets / 4;
+};
+
+test('KRA-26: het setdoel van een beginner past in 2 trainingen en groeit naar KRA-07', () => {
+  const eerst = par('KRA-26', 'muscleSetsWeekNoviceFirst'), later = par('KRA-26', 'muscleSetsWeek');
+  const keer = par('KRA-17', 'strengthGoalSessions');
+  assert.ok(eerst < later && later < par('KRA-07', 'muscleSetsWeek'));
+  assert.ok(setsPerWeek(keer.novice, 45) >= eerst);
+  assert.ok(setsPerWeek(keer.novice, 60) >= later);
+  assert.ok(setsPerWeek(3, 45) >= later);
+  assert.ok(setsPerWeek(keer.intermediate, 60) >= par('KRA-07', 'muscleSetsWeek'));
+  assert.ok(par('KRA-26', 'noviceGrowthWeek') > par('KRA-18', 'noviceStartWeeks') + par('KRA-18', 'noviceBuildWeeks'));
+});
+
+test('KRA-27: de ondergrens past in elke tijd bij het minimale aantal trainingen', () => {
+  const grens = par('KRA-27', 'muscleSetsWeekFloor');
+  for (const min of [30, 45, 60]) assert.ok(setsPerWeek(par('KRA-17', 'strengthGoalRange')[0], min) >= grens, `${min} minuten`);
+  assert.equal(grens, par('KRA-26', 'muscleSetsWeekNoviceFirst'));
 });
 
 test('KRA-08 en KRA-09: elk doel heeft precies één herhalingsbereik, kracht zwaarder dan massa', () => {

@@ -2180,7 +2180,9 @@
         "KRA-04",
         "KRA-05",
         "KRA-06",
-        "KRA-07"
+        "KRA-07",
+        "KRA-26",
+        "KRA-27"
       ],
       "leeg": []
     },
@@ -3833,7 +3835,7 @@
         "regels": [],
         "leeg": {
           "soort": "geen",
-          "gedrag": "Geen aanpassing in de code. KRA-12 bepaalt het krachtniveau, KRA-11 en KRA-17 progressie en frequentie per niveau, KRA-18 de beginnersstart; de planner volgt die nog niet (KR2, KR4). Voor de interferentie geldt geen onderscheid: de meta-analyses spreken elkaar tegen (INT-01)."
+          "gedrag": "Geen aanpassing in de code. KRA-12 bepaalt het krachtniveau, KRA-11 en KRA-17 progressie en frequentie per niveau, KRA-18 de beginnersstart, KRA-26 het setdoel van een beginner; de planner volgt die nog niet (KR2, KR4). Voor de interferentie geldt geen onderscheid: de meta-analyses spreken elkaar tegen (INT-01)."
         }
       },
       {

@@ -571,7 +571,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Populatie: Hybride atleten, per krachtniveau en hoofddoel. Ingreep: Volume per niveau en doel (behoud, kracht, spiergroei). Vergelijking: Tien sets voor iedereen. Uitkomst: Kracht, spiermassa, herstel naast duurtraining.
 - Cellen: discipline: kracht. Onderscheid: niveau, doeltype, urenbudget. Modifiers: leeftijd, geslacht_cyclus, trainingsleeftijd, energiebeschikbaarheid.
 - Beslissingen nu: B-KRA-03.
-- Regels: KRA-04, KRA-05, KRA-06, KRA-07.
+- Regels: KRA-04, KRA-05, KRA-06, KRA-07, KRA-26, KRA-27.
 
 **V-KRA-04** Hoe verhoog je de belasting van sessie tot sessie?
 
@@ -987,7 +987,7 @@ Een modifier verschuift een parameter binnen de band van een regel. Per factor e
 
 - Populatie: Hybride atleten, per aantal jaren krachttraining. Ingreep: Volume en progressie per krachtniveau. Vergelijking: Eén set regels. Uitkomst: Kracht, spiermassa, herstel.
 - Verschuift: V-KRA-01, V-KRA-02, V-KRA-03, V-KRA-04, V-KRA-05, V-KRA-06, V-INT-01, V-INT-03, V-INT-04, V-BEL-05, V-HER-06, V-INT-02, V-ZON-09.
-- Leeg, terugval geen: Geen aanpassing in de code. KRA-12 bepaalt het krachtniveau, KRA-11 en KRA-17 progressie en frequentie per niveau, KRA-18 de beginnersstart; de planner volgt die nog niet (KR2, KR4). Voor de interferentie geldt geen onderscheid: de meta-analyses spreken elkaar tegen (INT-01).
+- Leeg, terugval geen: Geen aanpassing in de code. KRA-12 bepaalt het krachtniveau, KRA-11 en KRA-17 progressie en frequentie per niveau, KRA-18 de beginnersstart, KRA-26 het setdoel van een beginner; de planner volgt die nog niet (KR2, KR4). Voor de interferentie geldt geen onderscheid: de meta-analyses spreken elkaar tegen (INT-01).
 
 **M-TRL-03** (trainingsleeftijd: 3_tot_10_jaar, boven_10_jaar) Vragen ervaren duursporters om een andere periodisering en verdeling?
 
