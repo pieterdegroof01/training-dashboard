@@ -458,7 +458,7 @@ Na drie weken of langer zonder kracht begint de atleet lichter (KRA-19). Oude kr
 
 ## Kracht in de week: frequentie, indeling en zwaarte
 
-Naast een duursport doet PeakForm twee krachttrainingen per week in de basis en de opbouw en één vanaf de piek (KRA-15). Dat is het patroon dat Rønnestad et al. (2010) bij getrainde fietsers gebruikten. Is kracht of spiermassa het hoofddoel, dan hangt het aantal van het niveau af, van twee tot vier (KRA-17). Vaker trainen helpt vooral omdat er dan meer sets in de week passen; bij gelijk volume maakt het aantal dagen voor kracht niets aantoonbaars uit (Ralston et al., 2018).
+Naast een duursport doet PeakForm twee krachttrainingen per week in de basis en de opbouw en één vanaf de piek (KRA-15). Dat is het patroon dat Rønnestad et al. (2010) bij getrainde fietsers gebruikten. Past er maar één, dan is dat genoeg om kracht vast te houden, en de app zegt dat een tweede meer oplevert (KRA-28). Is kracht of spiermassa het hoofddoel, dan hangt het aantal van het niveau af, van twee tot vier (KRA-17). Vaker trainen helpt vooral omdat er dan meer sets in de week passen; bij gelijk volume maakt het aantal dagen voor kracht niets aantoonbaars uit (Ralston et al., 2018).
 
 Bij weinig trainingen is elke training voor het hele lichaam (KRA-13, KRA-14). Een split is niet beter of slechter bij gelijk volume (Ramos-Campo et al., 2024), maar bij twee trainingen valt er een spiergroep weg. Een training bevat altijd een kniebuiging, een heupbuiging, duwen en trekken, en minder sets als er minder tijd is (KRA-24).
 

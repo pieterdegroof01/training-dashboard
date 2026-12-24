@@ -571,7 +571,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Populatie: Hybride atleten, per krachtniveau en hoofddoel. Ingreep: Volume per niveau en doel (behoud, kracht, spiergroei). Vergelijking: Tien sets voor iedereen. Uitkomst: Kracht, spiermassa, herstel naast duurtraining.
 - Cellen: discipline: kracht. Onderscheid: niveau, doeltype, urenbudget. Modifiers: leeftijd, geslacht_cyclus, trainingsleeftijd, energiebeschikbaarheid.
 - Beslissingen nu: B-KRA-03.
-- Regels: KRA-04, KRA-05, KRA-06, KRA-07, KRA-26, KRA-27.
+- Regels: KRA-04, KRA-05, KRA-06, KRA-07, KRA-26, KRA-27, KRA-28.
 
 **V-KRA-04** Hoe verhoog je de belasting van sessie tot sessie?
 
@@ -592,7 +592,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Populatie: Duursporters met kracht als ondersteuning. Ingreep: Twee sessies in de opbouw, één als onderhoud. Vergelijking: Geen kracht of het hele jaar dezelfde frequentie. Uitkomst: Duurprestatie, behoud van kracht.
 - Cellen: discipline: kracht; doeltype: base, ftp, vo2max, fatloss, maintenance, short_steady, threshold_steady, variable, long_steady, run_short, run_threshold, run_long. Onderscheid: doeltype, urenbudget, niveau. Modifiers: leeftijd, geslacht_cyclus, trainingsleeftijd.
 - Beslissingen nu: B-KRA-06.
-- Regels: KRA-15.
+- Regels: KRA-15, KRA-28.
 
 **V-KRA-07** Wat neem je aan als de zwaarte van een set niet gelogd is?
 

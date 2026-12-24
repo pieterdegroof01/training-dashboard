@@ -250,6 +250,7 @@ const CONSTANTEN = {
   "MUSCLE_SETS_WEEK_NOVICE_FIRST": 4,
   "MUSCLE_SETS_WEEK_STRENGTH": 6,
   "MUSCLE_SETS_WEEK_SUPPORT": 4,
+  "MUSCLE_SETS_WEEK_SUPPORT_FLOOR": 2,
   "MUSCLE_SETS_WEEK_TARGET": 10,
   "NOVICE_RAMP_CAP_CTL_PER_WEEK": 4,
   "OTHER_DAY_MAX_LOAD_SHARE": 0.2,
@@ -2771,6 +2772,44 @@ const CANON_REGELS = {
       ]
     },
     "type": "afleiding"
+  },
+  "KRA-28": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Met één krachttraining per week houd je je kracht vast, en als beginner word je er ook sterker van. Past er een tweede bij, dan ga je sneller vooruit."
+    },
+    "parameters": {
+      "muscleSetsWeekFloor": {
+        "band": [
+          1,
+          4
+        ],
+        "constante": "MUSCLE_SETS_WEEK_SUPPORT_FLOOR",
+        "eenheid": "werksets per spiergroep per week",
+        "waarde": 2
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "kracht"
+      ],
+      "doeltype": [
+        "base",
+        "ftp",
+        "vo2max",
+        "fatloss",
+        "maintenance",
+        "short_steady",
+        "threshold_steady",
+        "variable",
+        "long_steady",
+        "run_short",
+        "run_threshold",
+        "run_long"
+      ]
+    },
+    "type": "bewijs"
   },
   "LOP-01": {
     "parameters": {
