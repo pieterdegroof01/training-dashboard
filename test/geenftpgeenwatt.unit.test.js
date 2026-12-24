@@ -68,3 +68,22 @@ describe('server.js: geen FTP-terugval op 280 W bij wattdoelen', () => {
     assert.ok(!/ftp[^\n]*\|\| 280/i.test(SERVER_JS), 'nergens een aangenomen FTP (canon:FIE-03)');
   });
 });
+
+describe('frontend: geen FTP-terugval op 280 W', () => {
+  const lees = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+  const APP_JS = lees('public/js/app.js');
+  const suggestie = new Function(APP_JS.slice(APP_JS.indexOf('function ftpSuggestion('), APP_JS.indexOf('async function _saveFtpSuggestion')) + '\nreturn ftpSuggestion;')();
+
+  test('geen aangenomen FTP in app.js, index.html en de detailpagina', () => {
+    assert.ok(!/ftp[^\n]*(\|\||\?\?|:|=)\s*280\b/i.test(APP_JS));
+    assert.ok(!/id="sFtp"[^>]*280/.test(lees('public/index.html')));
+    assert.ok(!/ftp[^\n]*=\s*280\b/i.test(lees('activity-detail/src/dataTransform.js')));
+  });
+  test('FTP-suggestie: verschil met de ingevulde waarde, zonder waarde geen verschil', () => {
+    assert.deepEqual(suggestie({ ftp: 290 }, { ftp: 280 }), { ftp: 290, diff: 10 });
+    assert.equal(suggestie({ ftp: 270 }, { ftp: 280 }), null);
+    assert.deepEqual(suggestie({ ftp: 230 }, {}), { ftp: 230, diff: null });
+    assert.equal(suggestie({ ftp: 230 }, { ftpSuggestionDismissed: 230 }), null);
+    assert.equal(suggestie(null, {}), null);
+  });
+});

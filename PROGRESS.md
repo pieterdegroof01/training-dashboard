@@ -377,6 +377,7 @@ Regels voor wie dit bestand bijwerkt:
 - [ ] CAN12 Cijfercontrole: getallen in de Trainingstheorie getoetst tegen het register; productgedrag uit de uitleglaag naar productdocumentatie (Canon-herbouw) (na: CAN11)
 - [x] CAN13 Domein FIE fietsen: 14 regels (FIE-01 tot en met FIE-14) over beginnen, herstarten, groei in minuten, eerste intervallen, fietsen zonder FTP en weken tot een doel, constanten gegenereerd, canontekst met nieuwe sectie "Beginnen met fietsen" (Canon-herbouw) (na: CAN02) (2026-12-24)
 - [x] CAN13a Engine en planner volgen de fietsregels FIE-01 tot en met FIE-14, inclusief geen terugval op FTP 280 (Canon-herbouw) (na: CAN13) (2026-12-24)
+- [x] CAN13b Frontend zonder FTP-terugval op 280 W: lege staat op Instellingen en Voortgang met de weg naar het FTP-veld (Canon-herbouw) (na: CAN13a) (2026-12-24)
 
 ## Gearchiveerde handoffs
 
@@ -393,6 +394,7 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-24 | CAN13b | Nieuw item uit het open punt van CAN13a. app.js had zeven plekken met 280 W als aangenomen FTP (Instellingen, FTP-suggestie, de oude activiteitpagina), dataTransform.js een standaardwaarde en index.html een placeholder; welkom.js had er geen | zonder FTP geen getal, geen vermogenszones en geen FTP-lijn, met een knop naar het FTP-veld. Een gemeten FTP zonder ingevulde waarde geeft nu altijd een suggestie, niet pas boven 280 W
 - 2026-12-24 | CAN09c | Lost het open punt uit CAN09a op: 4 keer 45 = 180 loopminuten was een rekenwaarde zonder bron en werkte als plafond; het hield ook de lange loop van 25 km uit LOP-20 tegen. Literatuur kent geen bewezen bovengrens (Fredette 2022 tegenstrijdig; 64 km per week uit cohorten van 1989 in van Gent 2007) | nieuwe regel LOP-22, zekerheid laag; runPlan.runWeekLimits verruimt minuten en dagen alleen als lopen de hoofdsport is. Lopen als tweede sport blijft 1 keer 45 minuten, ook voor wie veel loopt (LOP-06, CAN02d). Nu ongewijzigd. Alleen staging, naar main na akkoord Pieter
 - 2026-12-24 | KR5 | Kracht staat in "Maak je plan" als ondersteuning of als hoofddoel. strengthStart.js (puur) zet antwoorden om naar settings.strengthPlan of settings.strengthChoice, verdeelt de krachtdagen (INT-05, INT-15) en levert de uitleg met canonmeldingen; public/js/strength-plan.js is de weergave. Nieuwe route GET/PUT /api/strength-choice | geen migratie; het krachtdeel van het voorbeeld is door Pieter nog niet goedgekeurd, dus alleen staging. Ontgrendelt niets, Nu ongewijzigd
 - 2026-12-24 | KR5 | Zonder krachttrainingen in Hevy kon niemand opgeven dat hij gestopt was geweest, dus KRA-19 bleef uit | strengthChoice.pause { date, gapDays }, telt alleen zonder krachttrainingen in Hevy; grenzen uit canonConstants
