@@ -560,12 +560,18 @@ details.ap-accordion-section > summary { display:none; }
 /* ── Splash (BR1): cold start, eenmaal per sessie; aangestuurd door pfRunSplash in app.js ── */
 .pf-splash { display: none; }
 html.pf-splash-on .pf-splash {
-  display: flex; position: fixed; inset: 0; z-index: 9999;
-  align-items: center; justify-content: center;
-  background: var(--bg);
+  display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
+  height: 100vh; height: 100lvh;
+  align-items: flex-end; justify-content: center;
+  /* Logo net boven de hoogste top: de bergen zijn een derde van hun breedte hoog */
+  padding-bottom: min(max(100vw, 1100px) / 3 + 40px, 100vh - 168px);
+  /* Zelfde lucht en bergen, op dezelfde plek, als body.pf-scene::before in
+     components.css: bij het wegvagen blijft de achtergrond stilstaan (G11) */
+  background: var(--scene-mountains) center bottom / max(100%, 1100px) auto no-repeat, var(--scene-sky);
   animation: pfSplashFailsafe 0s linear 8s forwards;
 }
-.pf-splash-inner { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+/* de top ligt op 700 van 1440 in de tekening, dus iets links van het midden */
+.pf-splash-inner { display: flex; flex-direction: column; align-items: center; gap: 18px; transform: translateX(calc(max(100vw, 1100px) * -20 / 1440)); }
 .pf-splash .pf-mark, .pf-splash .pf-splash-wm { opacity: 0; }
 .pf-splash.is-playing .pf-mark, .pf-splash.is-playing .pf-splash-wm { opacity: 1; }
 .pf-splash:not(.with-wm) .pf-splash-wm { display: none; }

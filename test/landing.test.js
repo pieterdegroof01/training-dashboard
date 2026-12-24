@@ -208,6 +208,16 @@ describe('aanmelden: sportkeuze als aanvinklijst', () => {
   });
 });
 
+describe('opstartscherm deelt de bergscène', () => {
+  test('achtergrond is gelijk aan body.pf-scene::before', () => {
+    const lees = f => fs.readFileSync(path.join(__dirname, '..', 'public', 'css', f), 'utf8');
+    const achtergrond = (css, kop) => css.slice(css.indexOf(kop)).match(/background: ([^;]+);/)[1];
+    assert.strictEqual(
+      achtergrond(lees('style.css'), 'html.pf-splash-on .pf-splash {'),
+      achtergrond(lees('components.css'), 'body.pf-scene::before {'));
+  });
+});
+
 describe('public/login.html deelt de glasstijl', () => {
   const LOGIN_HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'login.html'), 'utf8');
   test('bergscène, glaskaart en gedeelde stylesheets, geen eigen stijlblok', () => {

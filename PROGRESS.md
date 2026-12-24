@@ -279,7 +279,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] G9 Instellingen naar de glasstijl: oordeelkop, zonebanden en Wijzigen-sheet (.st-sheet) (na: G1) (2026-12-20)
 - [x] G10 Activity-detail (React) en krachtworkout naar de glasstijl: body.pf-scene of eigen scène in de subapp, kerncijfers en rail als glas; nu alleen glastegels op de dichte subapp-achtergrond (na: G1) (2026-12-20)
 - [x] G9a Kalibratie-kaart op Instellingen: lege staat zonder ritten met vermogensmeter, telling onder 3 ritten, geen "undefined ritten" meer (na: G9) (2026-12-20)
-- [~] G11 Losse pagina's en restklassen naar de glasstijl: login (klaar), 404, admin, oude .card/.stat/.modal/.insight-card die nog dicht --surface met rand gebruiken (na: G1) (2026-12-24)
+- [~] G11 Losse pagina's en restklassen naar de glasstijl: login en opstartscherm (klaar), 404, admin, oude .card/.stat/.modal/.insight-card die nog dicht --surface met rand gebruiken (na: G1) (2026-12-24)
 - [x] G12 Sync-knop in de kop vaste maat: 76×34 zoals de icoonknoppen (ook op telefoon, geen .btn-44px meer), laadstaat als draaiend icoon i.p.v. "↻ Laden..." (na: G1) (2026-12-20)
 - [x] G13 Echt glas op de telefoon: blur 12px met sterkere tint (--glass-bg-phone) voor kaarten en kerncijfers, onderbalk als glas, geen glas op glas, terugval zonder backdrop-filter en bij verminderde transparantie, contrast AA getoetst (Pieter, 2026-12-20) (na: G1) (2026-12-20)
 - [x] G14 Schermcontrole telefoon en desktop, licht en donker: overloop, afgekapte tekst, contrast, lege staten nieuwe gebruiker, Instellingen op telefoon (na: G13) (2026-12-21)
@@ -377,6 +377,7 @@ Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgor
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
 - 2026-12-24 | L2 | Pieter: sportkeuze op /aanmelden als aanvinklijst met Anders, namelijk, combinaties volgen uit de vinkjes. De succesmelding stond in het formulier dat verborgen moest worden, en display: flex hield het formulier zichtbaar | zelfde tekstkolom sport, geen migratie; waitlistStats groepeert vrije tekst onder anders en Alle drie bij de nieuwe schrijfwijze; formulier verdwijnt nu na aanmelden
+- 2026-12-24 | G11 | Pieter vroeg ook het opstartscherm (BR1) mee te nemen; dat stond nog op het dichte crème van --bg | zelfde bergscène op dezelfde plek als de app, zodat de overgang niet verspringt; animatie, duur en plafond ongewijzigd
 - 2026-12-24 | G11 | Pieter vroeg login.html mee te nemen; de pagina had een eigen stijlblok en ging via express.static zonder cachehash op de css de deur uit | deelt nu landing.css met /aanmelden, eigen route vóór express.static; inlogaanroep ongewijzigd; 404, admin en restklassen blijven open
 - 2026-12-24 | L8 | afstemming op de app: landing en aanmelden negeerden pf-theme en hadden een eigen coachkaart en kopstijl; de FAQ beloofde een export die niet bestaat | donker thema toegevoegd, .pf-verdict en .pf-card--ink hergebruikt, exportbelofte geschrapt; login.html is nog de oude stijl en blijft G11
 - 2026-12-24 | L8 | Nieuw item (Pieter: landing moet bij de app passen en niet als AI-ontwerp ogen). /welkom stond nog in de stijl van voor G1 | herbouwd op tokens.css en components.css; design-reference/SPEC.md vervalt als bron, LANDING_GLASSTIJL.md vervangt hem
