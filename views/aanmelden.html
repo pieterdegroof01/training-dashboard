@@ -8,8 +8,9 @@
 <link rel="canonical" href="https://peakform.me/aanmelden">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@700;800&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@700&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/components.css">
 <link rel="stylesheet" href="/css/landing.css">
 <style>
 .signup-form { display: flex; flex-direction: column; gap: 18px; margin-top: 4px; }
@@ -17,7 +18,7 @@
 .signup-field label { font-family: var(--font-body); font-size: 14px; font-weight: 600; color: var(--text); }
 .signup-field input, .signup-field select, .signup-field textarea {
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -37,14 +38,14 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
 }
-.signup-submit { height: 48px; border: none; font-size: 15px; margin-top: 4px; }
+.signup-submit { margin-top: 4px; }
 .signup-status { font-family: var(--font-body); font-size: 14px; min-height: 20px; }
 .signup-status.is-error { color: var(--red); }
 .signup-status.is-success { color: var(--green); font-weight: 600; }
 </style>
 <link rel="stylesheet" href="/css/select.css">
 </head>
-<body>
+<body class="pf-scene">
 
 <header class="site-header">
   <a class="wordmark" href="/welkom" aria-label="PeakForm">
@@ -54,7 +55,7 @@
 </header>
 
 <main class="signup-main">
-  <div class="signup-card">
+  <div class="signup-card pf-glass">
     <h1 class="signup-title">PeakForm is nog in besloten opbouw.</h1>
     <p class="signup-copy">Het systeem is af genoeg om te gebruiken en nog niet open voor iedereen. Laat je e-mailadres achter en je hoort het zodra er ruimte is.</p>
 

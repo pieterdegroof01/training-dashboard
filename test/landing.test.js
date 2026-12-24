@@ -11,7 +11,12 @@ const path = require('path');
 const LANDING_HTML = fs.readFileSync(path.join(__dirname, '..', 'views', 'landing.html'), 'utf8');
 const SIGNUP_HTML = fs.readFileSync(path.join(__dirname, '..', 'views', 'aanmelden.html'), 'utf8');
 
-const H1_COPY = 'Je krachttraining telt niet mee in je vormcurve. Bij PeakForm <em>wel</em>.';
+const LANDING_JS = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'landing.js'), 'utf8');
+const LANDING_CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'landing.css'), 'utf8');
+const SERVER_JS = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+const engine = require('../engine');
+
+const H1_COPY = 'Je deadlift telt mee. <span>PeakForm leest je ritten en je sets, en zegt wat je vandaag aankunt.</span>';
 
 function countH1(html) {
   const matches = html.match(/<h1[\s>]/g);
@@ -19,79 +24,41 @@ function countH1(html) {
 }
 
 describe('views/landing.html', () => {
-  test('precies één <h1>', () => {
+  test('precies één <h1>, met de vastgestelde copy', () => {
     assert.strictEqual(countH1(LANDING_HTML), 1);
+    assert.ok(LANDING_HTML.includes(H1_COPY));
   });
 
   test('lang="nl" aanwezig', () => {
     assert.match(LANDING_HTML, /<html[^>]*\blang="nl"/);
   });
 
-  test('de vier ankers zijn aanwezig', () => {
-    for (const id of ['hoe-het-werkt', 'de-wetenschap', 'integraties', 'vragen']) {
+  test('de drie secties hebben een anker', () => {
+    for (const id of ['duur-en-kracht', 'readiness', 'vragen']) {
       assert.match(LANDING_HTML, new RegExp(`id="${id}"`));
     }
-  });
-
-  test('exacte H1-copy uit SPEC.md § 5.2', () => {
-    assert.ok(LANDING_HTML.includes(H1_COPY));
-  });
-
-  test('echt minteken U+2212 aanwezig in de TSB-cel', () => {
-    const tsbMatch = LANDING_HTML.match(/<div class="stat-label">TSB<\/div>\s*<div class="stat-value">([^<]+)<\/div>/);
-    assert.ok(tsbMatch, 'TSB-cel niet gevonden');
-    assert.strictEqual(tsbMatch[1], '−4');
   });
 
   test('geen verwijzing naar css/style.css', () => {
     assert.ok(!LANDING_HTML.includes('css/style.css'));
   });
 
+  test('stylesheets in cascadevolgorde: tokens, components, landing', () => {
+    const [t, c, l] = ['tokens', 'components', 'landing'].map(n => LANDING_HTML.indexOf(`/css/${n}.css`));
+    assert.ok(t !== -1 && t < c && c < l);
+  });
+
   test('geen <script src="http', () => {
     assert.ok(!LANDING_HTML.includes('<script src="http'));
   });
 
-  test('koppenvolgorde: precies één h1, elke h3 staat na een h2', () => {
+  test('koppenvolgorde bevat geen overgeslagen niveau', () => {
     const headings = [...LANDING_HTML.matchAll(/<h([1-6])[\s>]/g)].map(m => Number(m[1]));
-    assert.strictEqual(headings.filter(level => level === 1).length, 1);
-    let seenH2 = false;
+    let maxSeen = 0;
     for (const level of headings) {
-      if (level === 2) seenH2 = true;
-      if (level === 3) assert.ok(seenH2, 'h3 komt voor de eerste h2 in de documentvolgorde');
+      assert.ok(level <= maxSeen + 1, `h${level} slaat een niveau over (hoogste tot dan: h${maxSeen})`);
+      if (level > maxSeen) maxSeen = level;
     }
-  });
-
-  test('#hoe-het-werkt en #de-wetenschap zijn geen lege stubs meer', () => {
-    assert.ok(!LANDING_HTML.includes('<span id="hoe-het-werkt" class="section-stub"></span>'));
-    assert.ok(!LANDING_HTML.includes('<span id="de-wetenschap" class="section-stub"></span>'));
-  });
-
-  test('beide diagram-viewBoxen komen exact één keer voor', () => {
-    for (const viewBox of ['0 0 620 470', '0 0 300 440']) {
-      const matches = LANDING_HTML.match(new RegExp(`viewBox="${viewBox}"`, 'g'));
-      assert.strictEqual(matches ? matches.length : 0, 1, `viewBox="${viewBox}" niet exact één keer gevonden`);
-    }
-  });
-
-  test('precies één van de twee diagram-figures draagt statisch aria-hidden="true", en dat is de desktopvariant (viewBox 620×470)', () => {
-    const figures = [...LANDING_HTML.matchAll(/<figure class="science-diagram[^>]*>[\s\S]*?<\/figure>/g)].map(m => m[0]);
-    assert.strictEqual(figures.length, 2, 'verwacht precies twee diagram-figures');
-    const hiddenFigures = figures.filter(fig => /^<figure[^>]*\baria-hidden="true"/.test(fig));
-    assert.strictEqual(hiddenFigures.length, 1, 'precies één figure moet statisch aria-hidden="true" dragen');
-    assert.ok(hiddenFigures[0].includes('viewBox="0 0 620 470"'), 'het verborgen figure-element moet de desktopvariant (620×470) zijn');
-  });
-
-  test('de zes metrieklabels komen elk exact één keer voor', () => {
-    for (const label of ['Readiness', 'ATL CTL TSB', 'ACWR', 'Monotonie', 'Sessie van vandaag', 'Voeding en slaap']) {
-      const matches = LANDING_HTML.match(new RegExp(`<div class="metric-label">${label}</div>`, 'g'));
-      assert.strictEqual(matches ? matches.length : 0, 1, `metric-label "${label}" niet exact één keer gevonden`);
-    }
-  });
-
-  test('echt minteken U+2212 in de ATL CTL TSB-metriekkaart', () => {
-    const match = LANDING_HTML.match(/<div class="metric-label">ATL CTL TSB<\/div>\s*<div class="metric-value">([^<]+)<\/div>/);
-    assert.ok(match, 'ATL CTL TSB-metriekkaart niet gevonden');
-    assert.strictEqual(match[1], '−4');
   });
 
   test('geen href="#" en geen lege href', () => {
@@ -108,22 +75,15 @@ describe('views/landing.html', () => {
     }
   });
 
-  test('precies vier FAQ-knoppen met aria-expanded, precies één op true', () => {
-    const buttons = [...LANDING_HTML.matchAll(/<button class="faq-question"[^>]*aria-expanded="(true|false)"[^>]*>/g)];
-    assert.strictEqual(buttons.length, 4);
-    const openCount = buttons.filter(m => m[1] === 'true').length;
-    assert.strictEqual(openCount, 1);
+  test('aanmelden en inloggen zijn bereikbaar', () => {
+    assert.strictEqual([...LANDING_HTML.matchAll(/href="\/aanmelden"/g)].length, 2);
+    assert.match(LANDING_HTML, /href="\/login\.html"/);
   });
 
-  test('elk role="region" heeft een aria-labelledby dat naar een bestaand id wijst', () => {
-    const ids = new Set([...LANDING_HTML.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
-    const regions = [...LANDING_HTML.matchAll(/<div[^>]*role="region"[^>]*>/g)];
-    assert.ok(regions.length > 0, 'geen enkele role="region" gevonden');
-    for (const [tag] of regions) {
-      const match = tag.match(/aria-labelledby="([^"]+)"/);
-      assert.ok(match, `role="region" zonder aria-labelledby: ${tag}`);
-      assert.ok(ids.has(match[1]), `aria-labelledby="${match[1]}" verwijst naar een niet-bestaand id`);
-    }
+  test('vier vragen, precies één open', () => {
+    const vragen = [...LANDING_HTML.matchAll(/<details( open)?>/g)];
+    assert.strictEqual(vragen.length, 4);
+    assert.strictEqual(vragen.filter(m => m[1]).length, 1);
   });
 
   test('robots-meta noindex, nofollow aanwezig', () => {
@@ -134,17 +94,53 @@ describe('views/landing.html', () => {
     assert.ok(!LANDING_HTML.includes('hallo@peakform.me'));
   });
 
-  test('hamburger heeft aria-expanded', () => {
-    assert.match(LANDING_HTML, /class="hamburger"[^>]*aria-expanded="(true|false)"/);
+  test('voorbeeldcijfers zijn als voorbeeld gemarkeerd', () => {
+    assert.ok(LANDING_HTML.includes('De cijfers op deze pagina zijn niet van een echte atleet.'));
   });
 
-  test('koppenvolgorde bevat geen overgeslagen niveau', () => {
-    const headings = [...LANDING_HTML.matchAll(/<h([1-6])[\s>]/g)].map(m => Number(m[1]));
-    let maxSeen = 0;
-    for (const level of headings) {
-      assert.ok(level <= maxSeen + 1, `h${level} overslaat een niveau (hoogste tot dan: h${maxSeen})`);
-      if (level > maxSeen) maxSeen = level;
+  test('geen claim dat kracht meetelt in de vormcurve (TSB rekent alleen met duur)', () => {
+    assert.doesNotMatch(LANDING_HTML, /vormcurve/i);
+  });
+});
+
+describe('landing: readiness-voorbeeld volgt engine.js', () => {
+  // De landing rekent in de browser met een kopie van de krachtpunten. Deze tests
+  // vallen om zodra readinessScore wijzigt en de landing niet meeverandert.
+  const KEYS = { Vorm: 'tsb', Slaap: 'sleep', ACWR: 'acwr', Monotonie: 'monotony', Opbouw: 'loadSlope', Voeding: 'nutrition', Kracht: 'strengthFatigue' };
+  const rijen = [...LANDING_HTML.matchAll(/<dt>([^<]+)<\/dt>.*?class="part-value">(\d+)\/(\d+)</g)]
+    .map(m => ({ naam: m[1], score: Number(m[2]), max: Number(m[3]) }));
+  const getal = re => Number(LANDING_JS.match(re)[1]);
+  const punten = Object.fromEntries([...LANDING_JS.match(/KRACHT_PUNTEN = \{([^}]+)\}/)[1].matchAll(/(\d+): (\d+)/g)].map(m => [m[1], Number(m[2])]));
+
+  test('zeven onderdelen met dezelfde maxima als READINESS_PART_MAX', () => {
+    assert.strictEqual(rijen.length, 7);
+    for (const r of rijen) assert.strictEqual(r.max, engine.READINESS_PART_MAX[KEYS[r.naam]], r.naam);
+  });
+
+  test('de statische stand telt op tot het getoonde totaal', () => {
+    const totaal = rijen.reduce((s, r) => s + r.score, 0);
+    assert.match(LANDING_HTML, new RegExp(`id="score-totaal">${totaal}<`));
+    assert.strictEqual(totaal - rijen.find(r => r.naam === 'Kracht').score, getal(/OVERIG = (\d+)/));
+    assert.strictEqual(getal(/KRACHT_MAX = (\d+)/), engine.READINESS_PART_MAX.strengthFatigue);
+  });
+
+  test('krachtpunten per dag sinds de laatste beensessie', () => {
+    for (const [dagen, verwacht] of Object.entries(punten)) {
+      const strength = { muscleGroups: { lower_body: { daysSinceLastSession: Number(dagen) } }, weeklyLoad: 0, avgSameDays3w: 0 };
+      const r = engine.readinessScore({ tsb: 0, acwr: 1, monotony: 1 }, strength, [], 80, null, {}, null);
+      assert.strictEqual(r.breakdown.strengthFatigue, verwacht, `${dagen} dagen`);
     }
+    const knoppen = [...LANDING_HTML.matchAll(/data-dagen="(\d+)"/g)].map(m => m[1]);
+    assert.deepStrictEqual(knoppen, Object.keys(punten));
+  });
+});
+
+describe('landing: cachebusting', () => {
+  test('server.js hasht alle lokale assets van de landing via bustLocalAssets', () => {
+    assert.match(SERVER_JS, /const LANDING_HTML = bustLocalAssets\(/);
+  });
+  test('landing.css gebruikt geen gespatieerde kapitalen', () => {
+    assert.doesNotMatch(LANDING_CSS, /text-transform:\s*uppercase/);
   });
 });
 
@@ -175,5 +171,13 @@ describe('views/aanmelden.html', () => {
 
   test('geen mailto-link', () => {
     assert.ok(!SIGNUP_HTML.includes('mailto:'));
+  });
+});
+
+describe('aanmelden.html deelt de glasstijl', () => {
+  test('bergscène en glaskaart uit components.css', () => {
+    assert.match(SIGNUP_HTML, /<body class="pf-scene">/);
+    assert.match(SIGNUP_HTML, /class="signup-card pf-glass"/);
+    assert.ok(SIGNUP_HTML.indexOf('/css/components.css') < SIGNUP_HTML.indexOf('/css/landing.css'));
   });
 });

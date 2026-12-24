@@ -65,12 +65,7 @@ const INDEX_HTML = bustLocalAssets(_fss.readFileSync(path.join(__dirname, 'publi
 const NOT_FOUND_HTML = _fss.readFileSync(path.join(__dirname, 'public', '404.html'), 'utf8')
   .replace(/\/css\/tokens\.css(\?[^"]*)?/g, `/css/tokens.css?v=${_tokensHash}`)
   .replace(/\/css\/style\.css(\?[^"]*)?/g, `/css/style.css?v=${_styleHash}`);
-const _landingCssHash = crypto.createHash('sha1').update(_fss.readFileSync(path.join(__dirname, 'public', 'css', 'landing.css'))).digest('hex').slice(0, 10);
-const _landingJsHash  = crypto.createHash('sha1').update(_fss.readFileSync(path.join(__dirname, 'public', 'js', 'landing.js'))).digest('hex').slice(0, 10);
-const LANDING_HTML = _fss.readFileSync(path.join(__dirname, 'views', 'landing.html'), 'utf8')
-  .replace(/\/css\/tokens\.css(\?[^"]*)?/g, `/css/tokens.css?v=${_tokensHash}`)
-  .replace(/\/css\/landing\.css(\?[^"]*)?/g, `/css/landing.css?v=${_landingCssHash}`)
-  .replace(/\/js\/landing\.js(\?[^"]*)?/g,   `/js/landing.js?v=${_landingJsHash}`);
+const LANDING_HTML = bustLocalAssets(_fss.readFileSync(path.join(__dirname, 'views', 'landing.html'), 'utf8'));
 const SIGNUP_HTML = bustLocalAssets(_fss.readFileSync(path.join(__dirname, 'views', 'aanmelden.html'), 'utf8'));
 
 const SCHEMA_VERSION = 1;
