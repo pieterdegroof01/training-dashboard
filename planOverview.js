@@ -173,6 +173,7 @@ const PLAN_NOTES = {
   run_injury: () => ({ tone: 'warn', title: 'Langzamer opbouwen na je blessure', text: canonText('LOP-21') }),
   run_days_advice: (c) => ({ tone: 'info', title: (c.dagen === 1 ? 'Eén loopdag' : c.dagen + ' loopdagen') + ' deze week',
     text: c.langDoel ? 'Voor een halve of hele marathon zijn minstens drie loopdagen per week het advies. Minder mag, maar reken op minder vooruitgang.' : canonText('LOP-14') }),
+  run_volume_high: () => ({ tone: 'info', title: 'Je loopvolume blijft gelijk', text: canonText('LOP-22') }),
   run_extra_day: (c) => ({ tone: 'info', title: c.dagen === 1 ? 'Een extra loopdag' : c.dagen + ' extra loopdagen',
     text: 'De nieuwe loop is rustig en kort, en je andere lopen blijven even lang. Daarna blijft het weektotaal twee weken gelijk.' }),
   run_quality_not_ready: () => ({ tone: 'info', title: 'Nog geen tempowerk',

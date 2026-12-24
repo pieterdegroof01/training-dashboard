@@ -15,6 +15,7 @@ const {
   RUN_QUALITY_MIN_RUNS, RUN_QUALITY_MIN_WEEK_MINUTES, RUN_QUALITY_WINDOW_WEEKS,
   RUN_GOAL_MIN_WEEKS, RUN_GOAL_LONG_RUN_KM, RUN_DEFAULT_EASY_PACE,
   RUN_INJURY_WEEK_GROWTH, RUN_INJURY_EASY_WEEKS, RUN_INJURY_WINDOW_DAYS,
+  RUN_GROWTH_STOP_KM, RUN_OWN_DAYS_MAX,
   EXEC_COMPLETE_FRAC, CANON_REGELS,
 } = require('./canonConstants.generated');
 
@@ -182,6 +183,12 @@ function computeRunProfile(activities, weekPlan, settings, weekStartISO, todayIS
     && dayDiff(s.runInjuryDate, asOf) <= RUN_INJURY_WINDOW_DAYS ? s.runInjuryDate : null;
   const firstAfter = injury ? before.find(r => r.date > injury) : null;
 
+  // canon:LOP-22. Structureel: wat in minstens twee van de vier weken gehaald is
+  // (plus de weekgroei), zodat één uitschieter het gewone niveau niet bepaalt.
+  const tweede = list => [...list].sort((a, b) => b - a)[1] || 0;
+  const minutes = recent.map(w => sum(w.durations));
+  const metAfstand = runs.filter(r => r.m > 0 && !r.wandel);
+
   const window30 = runs.filter(r => r.date < asOf && dayDiff(r.date, asOf) <= RUN_SPIKE_WINDOW_DAYS);
   return {
     weekStart: weekStartISO,
@@ -191,6 +198,9 @@ function computeRunProfile(activities, weekPlan, settings, weekStartISO, todayIS
     restart: restart || (inSchema || recent.some(w => w.days) ? null : { usualMin: median(runs.map(r => r.min)), runsPerWeek: 1 }),
     referenceMinutes: Math.round(Math.max(0, ...recent.map(w => sum(w.durations)))), // canon:LOP-03
     referenceDays: Math.max(0, ...recent.map(w => w.days)),
+    ownMinutes: Math.round(Math.min(Math.max(0, ...minutes), tweede(minutes) * RUN_WEEK_GROWTH_CAP)), // canon:LOP-22
+    ownDays: tweede(recent.map(w => w.days)),
+    paceSecPerKm: metAfstand.length ? sum(metAfstand.map(r => r.min)) * 60 / (sum(metAfstand.map(r => r.m)) / 1000) : RUN_DEFAULT_EASY_PACE,
     usualMin: median(recent.flatMap(w => w.durations)),
     longestMin: Math.max(0, ...window30.map(r => r.min)),
     runCount30: window30.length,
@@ -209,6 +219,20 @@ function runQualityReady(profile) {
   const w = profile.weeks.slice(0, RUN_QUALITY_WINDOW_WEEKS);
   return sum(w.map(x => x.durations.length)) / RUN_QUALITY_WINDOW_WEEKS >= RUN_QUALITY_MIN_RUNS
     && sum(w.map(x => sum(x.durations))) / RUN_QUALITY_WINDOW_WEEKS >= RUN_QUALITY_MIN_WEEK_MINUTES;
+}
+
+// Puur. Bovengrens van de loopweek als lopen de hoofdsport is (canon:LOP-22):
+// nooit minder dan de atleet structureel al loopt. Met een halve of hele
+// marathon als doel mag de week doorgroeien tot RUN_GROWTH_STOP_KM.
+//   sessions, minutes: wat de weekrij geeft; dayFactor: minder dagen in de taper
+function runWeekLimits(profile, { sessions, minutes, longGoal = false, dayFactor = 1 }) {
+  if (profile.mode !== 'loper' || !(sessions > 0)) return { sessions, minutes, high: false };
+  const stop = Math.round(RUN_GROWTH_STOP_KM * profile.paceSecPerKm / 60);
+  return {
+    sessions: Math.max(sessions, Math.round(Math.min(profile.ownDays, RUN_OWN_DAYS_MAX) * dayFactor)),
+    minutes: Math.max(minutes, profile.ownMinutes, longGoal ? stop : 0),
+    high: profile.ownMinutes >= stop,
+  };
 }
 
 // ─── Weekplan ────────────────────────────────────────────────────────────────
@@ -457,6 +481,6 @@ function runGoalWarnings(events, profile, easyPaceSec = null) {
 }
 
 module.exports = {
-  computeRunProfile, planRunWeek, parseRunStart, runQualityReady, splitRunMinutes, pickDays, firstIntervalFor,
+  computeRunProfile, planRunWeek, runWeekLimits, parseRunStart, runQualityReady, splitRunMinutes, pickDays, firstIntervalFor,
   runWalkMinutes, runWalkDuration, thresholdPaceFromRace, weeksToRunGoal, runGoalWarnings,
 };

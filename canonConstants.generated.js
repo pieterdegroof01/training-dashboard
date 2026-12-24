@@ -514,6 +514,7 @@ const CONSTANTEN = {
     "marathon": 16
   },
   "RUN_GROWTH_REFERENCE_WEEKS": 4,
+  "RUN_GROWTH_STOP_KM": 64,
   "RUN_INJURY_EASY_WEEKS": 4,
   "RUN_INJURY_WEEK_GROWTH": 1.05,
   "RUN_INJURY_WINDOW_DAYS": 365,
@@ -523,6 +524,7 @@ const CONSTANTEN = {
   "RUN_LOW_VOLUME_MINUTES": 60,
   "RUN_NOVICE_MAX_KM": 10,
   "RUN_NOVICE_WINDOW_DAYS": 365,
+  "RUN_OWN_DAYS_MAX": 6,
   "RUN_QUALITY_LONG_GAP_DAYS": 2,
   "RUN_QUALITY_MIN_RUNS": 3,
   "RUN_QUALITY_MIN_WEEK_MINUTES": 90,
@@ -3578,6 +3580,39 @@ const CANON_REGELS = {
       }
     },
     "sterkte": "advies",
+    "toepassing": {
+      "discipline": [
+        "loop"
+      ]
+    },
+    "type": "bewijs"
+  },
+  "LOP-22": {
+    "atleetmelding": {
+      "niveau": "info",
+      "tekst": "Je loopt al ongeveer 64 km per week of meer. Het plan houdt dat vast en laat het niet verder groeien, omdat blessures in oudere studies vaker voorkwamen bij lopers met zoveel kilometers. Een harde grens is het niet."
+    },
+    "parameters": {
+      "runGrowthStopKm": {
+        "band": [
+          50,
+          80
+        ],
+        "constante": "RUN_GROWTH_STOP_KM",
+        "eenheid": "km per week waarboven het plan niet meer laat groeien",
+        "waarde": 64
+      },
+      "runOwnDaysMax": {
+        "band": [
+          5,
+          7
+        ],
+        "constante": "RUN_OWN_DAYS_MAX",
+        "eenheid": "loopdagen per week",
+        "waarde": 6
+      }
+    },
+    "sterkte": "standaard",
     "toepassing": {
       "discipline": [
         "loop"

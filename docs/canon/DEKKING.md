@@ -678,7 +678,7 @@ Onderscheid: de assen waarop het antwoord naar verwachting verschilt. Modifiers:
 - Populatie: Lopers, per niveau en loophistorie. Ingreep: Stijging afgestemd op huidig volume en historie. Vergelijking: Tien procent per week. Uitkomst: Loopblessures.
 - Cellen: discipline: loop. Onderscheid: niveau, doeltype. Modifiers: leeftijd, geslacht_cyclus, trainingsleeftijd, blessurehistorie, energiebeschikbaarheid, terugkeer_na_onderbreking.
 - Beslissingen nu: B-LOP-02.
-- Regels: LOP-02, LOP-03, LOP-12, LOP-15, LOP-16, LOP-17, LOP-21.
+- Regels: LOP-02, LOP-03, LOP-12, LOP-15, LOP-16, LOP-17, LOP-21, LOP-22.
 
 **V-LOP-03** Hoeveel langer mag één loop zijn dan de langste van de afgelopen maand?
 

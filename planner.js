@@ -8,7 +8,7 @@ const { RUN_ZONE_IF, RUN_ZONE_BOUNDS, RUN_SPIKE_BAND, classifyRunSpike,
         phaseForWeeksToEvent, weekDistribution,
         isPlannedLegsSession, isChosenWorkout, ftpForDate, computeETLForActivity, legLoadHistory, legLoadEvents, estimatePlannedLegLoad,
         cyclingCeilingAt, EVENT_PROFILES, EVENT_DAY_TSS_FALLBACK, deriveFixedSessionRole,
-        planRideWeek, FIRST_INTERVAL_MIN_RIDE, planRunWeek, firstIntervalFor, runWalkMinutes, runWalkDuration, TAPER_LOAD_FACTOR, RACE_WEEK_LOAD_FACTOR } = require('./engine');
+        planRideWeek, FIRST_INTERVAL_MIN_RIDE, planRunWeek, runWeekLimits, firstIntervalFor, runWalkMinutes, runWalkDuration, TAPER_LOAD_FACTOR, RACE_WEEK_LOAD_FACTOR } = require('./engine');
 // Periodiseringsconstanten uit het regelregister (docs/canon/regels/PER.json):
 // harde sessies (canon:PER-23) en dagverdeling (canon:PER-26). Niet hier
 // wijzigen: pas het register aan en draai `npm run canon:gen`.
@@ -1662,6 +1662,9 @@ function resolveGoalPriority(goalSet, weekStartISO, nowMs) {
 // van de week zelf staat in runPlan.js. Niet hier wijzigen.
 const { RUNNING_SESSION_MIN, RUN_WEEK_GROWTH_CAP, RUN_QUALITY_LONG_GAP_DAYS, RUN_DAYS_ADVISED, RECOVERY_LOAD_FACTOR } = require('./canonConstants.generated');
 
+// Frequentie in taper en raceweek als deel van normaal.
+const TAPER_DAY_FACTOR = 0.8;
+
 // Puur. Neemt de weekrijen van de engine (trainingPlan.macrocycle) over en
 // voegt alleen toe wat de planner zelf beslist: de sessieverdeling over
 // modaliteiten. Fase, blokweek, herstelweek, taper, weekdoel en verdeling
@@ -1687,8 +1690,8 @@ function buildMacrocycle(goalSet, trainingPlan, nowMs, strength = {}) {
       // Frequentie hooguit 20% omlaag in de taper; intensiteit blijft ongemoeid.
       // Kracht staat vanaf de piek al op zijn eigen aantal (canon:KRA-15).
       // Is lopen de hoofdsport, dan verlaagt runVolumeFactor de minuten al.
-      if (runningSessions > 0) runningSessions = Math.max(1, Math.round(runningSessions * 0.8));
-      if (dominantModality !== 'running') runningMinutesCap = Math.round(runningMinutesCap * 0.8);
+      if (runningSessions > 0) runningSessions = Math.max(1, Math.round(runningSessions * TAPER_DAY_FACTOR));
+      if (dominantModality !== 'running') runningMinutesCap = Math.round(runningMinutesCap * TAPER_DAY_FACTOR);
     }
     // canon:INT-15: bij een krachtdoel begrenst endurance_sessions fietsen en
     // lopen samen; de solver verdeelt ze over de sporten met een tijdvak.
@@ -2560,7 +2563,13 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     }
     const longTarget = epRun && epLong ? longTargetFor(epLong, mesocycle) : null;
     const inTaper = mesocycle.phase === 'taper' || mesocycle.phase === 'race_week';
-    const week = { running_sessions: runSessions, running_minutes_cap: enduranceLeft ? runSessions * RUNNING_SESSION_MIN : mesocycle.running_minutes_cap,
+    const langDoel = !!epRun && epRun.key !== 'run_short';
+    // canon:LOP-22: 4 x 45 minuten is geen plafond voor wie structureel meer loopt.
+    // Alleen als lopen de hoofdsport is; bij een krachtdoel geldt canon:INT-15.
+    const limits = !strengthFirst && mesocycle.dominant_modality === 'running'
+      ? runWeekLimits(rp, { sessions: runSessions, minutes: mesocycle.running_minutes_cap, longGoal: langDoel, dayFactor: inTaper ? TAPER_DAY_FACTOR : 1 })
+      : { sessions: runSessions, minutes: enduranceLeft ? runSessions * RUNNING_SESSION_MIN : mesocycle.running_minutes_cap, high: false };
+    const week = { running_sessions: limits.sessions, running_minutes_cap: limits.minutes,
                    running_volume_factor: runVolumeFactor(mesocycle), is_deload: !!mesocycle.is_deload, loading: !inTaper && !strengthFirst };
     // canon:INT-08: tempo en intervallen pas als het plafond na de benen het toelaat;
     // de eerste versnellingen niet in de uren waarin alleen Z2 mag.
@@ -2608,13 +2617,13 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       diagnostics.constraints.push({ kind, date, ...extra, ...(kind === 'run_quality_no_slot'
         ? { detail: `Geen loopslot voor ${runHitWanted} op ${RUN_QUALITY_LONG_GAP_DAYS}+ dagen van de lange loop` } : {}) });
     }
+    if (runPlan.runs.length && limits.high && !inTaper) diagnostics.constraints.push({ kind: 'run_volume_high', date: null });
     if (runPlan.runs.length && rp.injury) diagnostics.constraints.push({ kind: 'run_injury', date: null });
     if (runPlan.runs.length && !paceKnown && runPlan.mode === 'loper') {
       diagnostics.constraints.push({ kind: 'no_threshold_pace', date: null, detail: 'Geen drempeltempo: lopen op gevoel' });
     }
     // canon:LOP-14: advies, nooit een blokkade.
     const loopdagen = new Set([...runPlan.runs, ...plannedRuns, ...rp.done].map(r => r.date)).size;
-    const langDoel = !!epRun && epRun.key !== 'run_short';
     if (mesocycle.dominant_modality === 'running' && !inTaper && loopdagen > 0 && loopdagen < (langDoel ? RUN_DAYS_ADVISED : 2)) {
       diagnostics.constraints.push({ kind: 'run_days_advice', date: null, dagen: loopdagen, langDoel });
     }
