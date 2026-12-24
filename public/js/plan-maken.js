@@ -50,10 +50,12 @@
     const [n, min] = bekend('cycling') ? [w.perWeek, w.weekMin] : f.niveau === 'active' ? [f.keer, (f.keer - 1) * f.min + f.lang] : [0, 0];
     return n >= W.limits.hardMinRides && min >= W.limits.qualityWeekMin;
   }
+  // Sweet spot is in de canon middelzwaar en telt niet als harde sessie (PER-31).
+  const matig = () => (hoofd() === 'cycling' ? ', soms met middelzware ritten erbij' : '');
   const intensiteiten = () => (!A.doel || krachtHoofd() ? [] : [
     ...(A.doel === 'ftp' ? [] : [['easy', 'Rustig', 'Alles op praattempo']]),
-    ['normal', 'Gewoon', A.doel === 'fit' ? 'Vooral rustig, met af en toe een vlot stuk zodra je eraan toe bent' : 'Eén harde training per week, zodra je eraan toe bent'],
-    ...(magStevig() ? [['hard', 'Stevig', 'Twee harde trainingen per week']] : [])]);
+    ['normal', 'Gewoon', A.doel === 'fit' ? 'Vooral rustig, met af en toe een vlot stuk zodra je eraan toe bent' : 'Eén harde training per week, zodra je eraan toe bent' + matig()],
+    ...(magStevig() ? [['hard', 'Stevig', 'Twee harde trainingen per week' + matig()]] : [])]);
   const intensiteit = () => (intensiteiten().some(i => i[0] === A.int) ? A.int : 'normal');
 
   function antwoorden() {
