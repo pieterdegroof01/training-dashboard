@@ -4734,35 +4734,107 @@ function _segmentStats(seg, tl, { ftp, lthr }) {
 
 // Werkblokken uit de timelines.
 // Canon: docs/PeakForm_Trainingstheorie.md, sectie "Hartslagzones op LTHR voor het fietsen".
-// Met gemeten vermogen en FTP: >= 88% FTP op 30s-gemiddelde, min. 20s, gaten <= 10s
-// samengevoegd (zelfde drempels als classifySession). Zonder vermogen en met LTHR:
-// >= 90% LTHR op 30s-gemiddelde, min. 120s, gaten <= 30s (hartslagvertraging).
+// Met gemeten vermogen en FTP hangt de ondergrens af van de blokduur (WORK_BOUT_FLOOR):
+// hoe korter het blok, hoe hoger het gemiddelde vermogen moet zijn. Zonder vermogen en
+// met LTHR: >= 90% LTHR op 30s-gemiddelde, min. 120s, gaten <= 30s (hartslagvertraging).
 // Retour { basis, thresholdLabel, bouts[] } of null als er niets te detecteren valt.
 // planFloorW: laagste wattMin van de geplande werkblokken. Ligt 95% daarvan onder
-// 88% FTP (tempo, sweetspot), dan wordt dat de drempel, zodat geplande tempoblokken
-// niet buiten de tabel vallen.
-function detectWorkIntervals(tl, { ftp = null, lthr = null, powerMeasured = false, planFloorW = null } = {}) {
-  let series = null, threshold, opts, basis, thresholdLabel;
-  if (powerMeasured && ftp > 0 && tl?.powerTimeline?.length >= 12) {
-    series = tl.powerTimeline.map(p => ({ t: p.t, v: p.w }));
-    threshold = ftp * 0.88;
-    thresholdLabel = `vanaf ${Math.round(threshold)} W (88% FTP)`;
-    if (planFloorW > 0 && planFloorW * 0.95 < threshold) {
-      threshold = planFloorW * 0.95;
-      thresholdLabel = `vanaf ${Math.round(threshold)} W (95% van de plan-ondergrens)`;
+// 88% FTP (tempo, sweetspot), dan wordt dat de ondergrens vanaf 3 minuten, zodat
+// geplande tempoblokken niet buiten de tabel vallen.
+
+// Ankers [duur in s, fractie FTP]; ertussen lineair op log(duur), zodat een blok niet
+// door een paar seconden verschil in of uit de tabel springt. 121% bij 30 s is de
+// ondergrens en kortste duur van Coggans anaerobe zone; 88% vanaf 3 min is de onderkant
+// van sweetspot; 200% bij 5 s en 150% bij 10 s zijn een keuze (Coggan geeft voor sprints geen
+// percentage).
+const WORK_BOUT_FLOOR = [[5, 2.00], [10, 1.50], [30, 1.21], [180, 0.88]];
+// Kandidaten op meerdere drempels: een lang blok vraagt een breed venster, een sprint
+// een smal venster, anders smeert het gemiddelde hem uit.
+const WORK_BOUT_LEVELS = [
+  { frac: null, win: 30, gapMerge: 10 }, // de ondergrens voor lange blokken
+  { frac: 0.95, win: 10, gapMerge: 5 },
+  { frac: 1.06, win: 10, gapMerge: 5 },
+  { frac: 1.21, win: 6, gapMerge: 4 },
+  { frac: 1.50, win: 6, gapMerge: 4 },
+];
+
+function workBoutFloor(durS, longFrac = 0.88) {
+  const a = WORK_BOUT_FLOOR.map(([d, f], i) => [d, i === WORK_BOUT_FLOOR.length - 1 ? longFrac : f]);
+  if (durS < a[0][0]) return Infinity;
+  for (let i = 1; i < a.length; i++) {
+    const [d0, f0] = a[i - 1], [d1, f1] = a[i];
+    if (durS < d1) return f0 + (f1 - f0) * Math.log(durS / d0) / Math.log(d1 / d0);
+  }
+  return longFrac;
+}
+
+// Aaneengesloten stukken boven de drempel op een gecentreerd gemiddelde. Een
+// terugkijkend gemiddelde schuift start en eind naar achteren, waardoor het getoonde
+// vermogen bij een ander stuk hoort. Een gat in de samples (pauze) breekt een blok af.
+function _centeredRuns(series, threshold, win, gapMerge) {
+  const MAX_GAP = 10, half = win / 2, runs = [];
+  let lo = 0, hi = 0, sum = 0, cur = null;
+  for (let i = 0; i < series.length; i++) {
+    const p = series[i];
+    while (hi < series.length && series[hi].t - p.t <= half) sum += series[hi++].v;
+    while (p.t - series[lo].t > half) sum -= series[lo++].v;
+    const next = i + 1 < series.length ? series[i + 1].t : p.t;
+    const end = next - p.t > MAX_GAP ? p.t + 1 : next;
+    if (sum / (hi - lo) >= threshold) {
+      if (cur && p.t - cur.end <= gapMerge) cur.end = end;
+      else { cur = { start: p.t, end }; runs.push(cur); }
     }
-    opts = { win: 30, minBout: 20, gapMerge: 10 };
+  }
+  // Randen op het punt waar het vermogen zelf de drempel passeert: het venster begint
+  // te vroeg te tellen bij een sprint en te laat bij een blok net boven de drempel.
+  const idx = new Map(series.map((p, i) => [p.t, i]));
+  const up = i => i >= 0 && i < series.length && series[i].v >= threshold;
+  return runs.map(r => {
+    let a = idx.get(r.start), b = a;
+    while (b + 1 < series.length && series[b + 1].t < r.end) b++;
+    const a0 = a, b0 = b;
+    while (a < b && !up(a)) a++;
+    while (b > a && !up(b)) b--;
+    if (a === a0) while (up(a - 1) && series[a].t - series[a - 1].t <= MAX_GAP && series[a0].t - series[a - 1].t <= half) a--;
+    if (b === b0) while (up(b + 1) && series[b + 1].t - series[b].t <= MAX_GAP && series[b + 1].t - series[b0].t <= half) b++;
+    const next = series[b + 1]?.t;
+    return { start: series[a].t, end: next == null ? series[b].t : next - series[b].t > MAX_GAP ? series[b].t + 1 : next };
+  });
+}
+
+function _powerBouts(powerTimeline, ftp, longFrac) {
+  const series = powerTimeline.map(p => ({ t: p.t, v: p.w }));
+  const cands = [];
+  for (const { frac, win, gapMerge } of WORK_BOUT_LEVELS) {
+    for (const r of _centeredRuns(series, ftp * (frac ?? longFrac), win, gapMerge)) {
+      const st = _rangeStats(powerTimeline, 'w', r.start, r.end);
+      if (st && st.avg >= ftp * workBoutFloor(r.end - r.start, longFrac)) cands.push(r);
+    }
+  }
+  // Langste blok eerst; een deelstuk van een al gekozen blok telt niet apart.
+  cands.sort((a, b) => (b.end - b.start) - (a.end - a.start));
+  const kept = [];
+  for (const c of cands) if (!kept.some(k => c.start < k.end && c.end > k.start)) kept.push(c);
+  return kept.sort((a, b) => a.start - b.start);
+}
+
+function detectWorkIntervals(tl, { ftp = null, lthr = null, powerMeasured = false, planFloorW = null } = {}) {
+  let runs, basis, thresholdLabel;
+  if (powerMeasured && ftp > 0 && tl?.powerTimeline?.length >= 12) {
+    const planFrac = planFloorW > 0 ? planFloorW * 0.95 / ftp : Infinity;
+    const longFrac = Math.min(0.88, planFrac);
+    runs = _powerBouts(tl.powerTimeline, ftp, longFrac);
     basis = 'power';
+const w = f => Math.round(ftp * f);
+    thresholdLabel = `vanaf ${w(longFrac)} W bij 3 min of langer (${longFrac < 0.88 ? '95% van de plan-ondergrens' : '88% FTP'}), ${w(workBoutFloor(60, longFrac))} W bij 1 min, ${w(1.21)} W bij 30 s en ${w(1.5)} W bij 10 s`;
   } else if (lthr > 0 && tl?.hrTimeline?.length >= 12) {
-    series = tl.hrTimeline.map(p => ({ t: p.t, v: p.hr }));
-    threshold = lthr * 0.90;
-    opts = { win: 30, minBout: 120, gapMerge: 30 };
+    const threshold = lthr * 0.90;
+    runs = _boutsAbove(tl.hrTimeline.map(p => ({ t: p.t, v: p.hr })), threshold, { win: 30, minBout: 120, gapMerge: 30 });
     basis = 'hr';
     thresholdLabel = `vanaf ${Math.round(threshold)} bpm (90% LTHR)`;
   }
-  if (!series) return null;
-  const bouts = _boutsAbove(series, threshold, opts)
-    .map((b, i) => ({ n: i + 1, ..._segmentStats(b, tl, { ftp, lthr }) }));
+  if (!runs) return null;
+  const bouts = runs.map((b, i) => ({ n: i + 1, ..._segmentStats(b, tl, { ftp, lthr }) }));
   return { basis, thresholdLabel, bouts };
 }
 
@@ -6007,7 +6079,7 @@ module.exports = {
   strengthContextForActivity,
   DEFAULT_HR_MAX, HR_ZONE_LTHR_BOUNDS, hrZoneBounds, hrZoneOf, computeRideHrZones,
   POWER_ZONE_FTP_BOUNDS, powerZoneOf, routeZoneTrack,
-  detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve, computeRideAnalysis,
+  detectWorkIntervals, workBoutFloor, computeDistanceSplits, computeMeanMaxCurve, computeRideAnalysis,
   activityTrendContext, weekLoadSoFar, adjacentActivities,
   similarActivities, activityPlacement, intensityBand, workBoutSummary, INTENSITY_BANDS, deriveFixedRideRole, deriveFixedSessionRole,
   plannedSessionKind, previousPlannedSessionOfKind, boutExecution, plannedRemainingLoads, todayPlacement,

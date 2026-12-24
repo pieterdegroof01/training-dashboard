@@ -61,6 +61,31 @@ describe('detectWorkIntervals', () => {
     assert.strictEqual(res.bouts.length, 1);
     assert.match(res.thresholdLabel, /plan-ondergrens/);
   });
+  test('ondergrens daalt met de blokduur', () => {
+    assert.strictEqual(engine.workBoutFloor(4), Infinity);
+    assert.strictEqual(engine.workBoutFloor(10), 1.5);
+    assert.ok(Math.abs(engine.workBoutFloor(30) - 1.21) < 1e-9);
+    assert.ok(Math.abs(engine.workBoutFloor(60) - 1.08) < 0.01);
+    assert.strictEqual(engine.workBoutFloor(180), 0.88);
+    assert.strictEqual(engine.workBoutFloor(1200), 0.88);
+  });
+  test('sprints van 9 s ver boven FTP tellen elk apart', () => {
+    const pw = series(900, t => ({ t, w: t >= 100 && t < 700 && t % 60 < 9 ? 800 : 130 }), 1);
+    const { bouts } = engine.detectWorkIntervals({ powerTimeline: pw }, { ftp: 250, powerMeasured: true });
+    assert.deepStrictEqual(bouts.map(b => b.durS), Array(10).fill(9));
+  });
+  test('korte stukken rond 90% FTP zijn geen interval, een sprint en een minuut hard wel', () => {
+    const at = (t, a, d) => t >= a && t < a + d;
+    const pw = series(1800, t => ({ t, w: at(t, 300, 40) ? 235 : at(t, 900, 14) ? 500 : at(t, 1500, 60) ? 300 : at(t, 2400, 240) ? 225 : 140 }), 2);
+    const { bouts } = engine.detectWorkIntervals({ powerTimeline: pw }, { ftp: 250, powerMeasured: true });
+    assert.strictEqual(bouts.length, 3);
+    // Start, duur en vermogen horen bij het stuk zelf, niet verschoven door het gemiddelde.
+    [[900, 14, 500], [1500, 60, 300], [2400, 240, 225]].forEach(([start, dur, w], i) => {
+      assert.ok(Math.abs(bouts[i].start - start) <= 8, `start ${bouts[i].start}`);
+      assert.ok(Math.abs(bouts[i].durS - dur) <= 12, `duur ${bouts[i].durS}`);
+      assert.ok(Math.abs(bouts[i].avgW - w) <= w * 0.12, `avgW ${bouts[i].avgW}`);
+    });
+  });
   test('geschat vermogen telt niet als vermogen', () => {
     const res = engine.detectWorkIntervals({ powerTimeline: series(100, t => ({ t, w: 300 })) }, { ftp: 250, powerMeasured: false });
     assert.strictEqual(res, null);
