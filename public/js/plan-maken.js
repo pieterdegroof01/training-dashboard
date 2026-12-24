@@ -191,6 +191,13 @@
       '<details class="pm-meer"><summary>Alle weken bekijken</summary>' + f.map((w, i) => '<div class="pl-row"><span>Week ' + (i + 1) + ', ' + naam(w).toLowerCase() + '</span><b>' + uur(w.minutes.total) + '</b></div>').join('') + '</details>');
   }
 
+  // Dagen die iemand op Week al los had ingevuld, gaan voor de vaste week.
+  function eigenDagen() {
+    const l = W.ownDays.filter(d => d >= (A.week === 'deze' ? W.today : V.week_start) && (Date.parse(d) - Date.parse(V.week_start)) / 864e5 < 7).map(d => DAG[new Date(d + 'T12:00:00').getDay()].toLowerCase());
+    if (!l.length) return '';
+    return noot('Voor ' + (l.length > 1 ? l.slice(0, -1).join(', ') + ' en ' : '') + l[l.length - 1] + ' had je op Week al iets ingevuld. Dat gaat deze ene week voor.');
+  }
+
   function stapVoorbeeld() {
     if (!V) return kop('Je eerste week', 'Je plan wordt gemaakt.', 'Een paar tellen.') + tegel('', '<span class="pf-skel" style="height:220px"></span>');
     if (V.fout) return kop('Je eerste week', 'Dat lukte niet.', esc(V.fout)) + tegel('', '<button type="button" class="pf-btn-soft" data-doe="opnieuw">Probeer opnieuw</button>');
@@ -199,7 +206,7 @@
     const waarom = (V.diagnostics || []);
     const waarsch = waarom.filter(n => n.tone === 'warn'), info = waarom.filter(n => n.tone !== 'warn');
     return kop(V.week_start === W.monday ? 'Deze week' : 'Week van ' + datum(V.week_start), 'Dit wordt je plan.', A.doel === 'event' && A.event ? esc(A.event.name) + ' op ' + datum(A.event.date) + '.' : A.doel === 'ftp' ? 'Gericht op een hogere FTP.' : 'Elke week rustig opbouwen.') +
-      '<div class="pm-duo"><div>' + tegel('Je eerste week', dagen.length ? dagen.map(rij).join('') : noot(V.week_start === W.monday ? 'Deze week is er geen dag meer over. Begin maandag, dan staat er een volle week.' : 'In deze week past nog geen training. Maak bij de vorige stap een dag langer.')) +
+      '<div class="pm-duo"><div>' + tegel('Je eerste week', (dagen.length ? dagen.map(rij).join('') : noot(V.week_start === W.monday ? 'Deze week is er geen dag meer over. Begin maandag, dan staat er een volle week.' : 'In deze week past nog geen training. Maak bij de vorige stap een dag langer.')) + eigenDagen()) +
       (waarsch.length || info.length ? tegel('', waarsch.map(n => '<p class="pl-note"><b>' + esc(n.title) + '.</b> ' + esc(n.text) + '</p>').join('') +
         (info.length ? '<details class="pm-meer"><summary>Waarom zo?</summary>' + info.map(n => '<p class="pl-note"><b>' + esc(n.title) + '.</b> ' + esc(n.text) + '</p>').join('') + '</details>' : '')) : '') +
       '</div><div>' + prognose() + tegel('Wanneer begin je?', opties('week', A.week, [['volgende', 'Maandag', 'Een volle eerste week'], ['deze', 'Vandaag', 'De rest van deze week']])) + '</div></div>';

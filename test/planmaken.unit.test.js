@@ -155,6 +155,7 @@ describe('routes van Maak je plan voor een leeg account', () => {
     assert.equal(json.running.known, false); assert.equal(json.cycling.known, false);
     assert.equal(json.limits.runNoviceMaxKm, CANON.RUN_NOVICE_MAX_KM);
     assert.equal(json.autoPlan, false);
+    assert.deepEqual(json.ownDays, []);
     assert.deepEqual(writes, []);
   });
 

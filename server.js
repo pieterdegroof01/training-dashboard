@@ -5975,11 +5975,16 @@ app.get('/api/plan/start', async (req, res) => {
     const full = await getActivities(user.id); // drempelvoorstel en FTP lezen de piekwaarden
     const pace = settings.thresholdPace || engine.suggestThresholds(full, settings, nowMs).thresholdPace?.value || null;
     const ftp = engine.rollingFtp(full, settings, p.today);
+    // Zelf ingevulde dagen van deze en volgende week gaan voor het vaste patroon.
+    const end = addDaysISO(p.monday, 13);
+    const filled = mergeAvailabilityView(await getAvailabilitySlots(user.id, p.monday, end), user.week_availability || {}, p.monday, end).map(s => s.slot_date);
+    const empty = Object.entries(user.week_availability || {}).filter(([d, v]) => v?.leeg && d >= p.monday && d <= end).map(([d]) => d);
     res.json({
       today: p.today, monday: p.monday, activities: p.activities.length,
       running: { ...p.running, ...planStart.thresholdNotes({ thresholdPace: pace }) },
       cycling: { ...p.cycling, ftp: ftp?.ftp || null },
       injuryDate: settings.runInjuryDate || null,
+      ownDays: [...new Set([...filled, ...empty])].sort(),
       weekPattern: hasWeekPattern(settings.weekPattern) ? settings.weekPattern.slots : null,
       goal: (await getGoalEvents(user.id)).filter(e => e.priority === 'A' && e.date >= p.today).sort((a, b) => a.date.localeCompare(b.date))[0] || null,
       autoPlan: await autoPlansFor(user.id),
