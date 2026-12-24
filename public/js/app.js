@@ -2911,7 +2911,7 @@ function nuRenderWhy() {
   const o = _nu.overview; if (!o) return;
   const s = o.summary, t = s.macroTargets;
   let p;
-  if (!s.daysLogged) p = 'Geen gelogde dagen in de laatste 7 dagen.';
+  if (!s.daysLogged) p = s.daysPartial ? 'Nog geen volledig gelogde dag in de laatste 7 dagen.' : 'Geen gelogde dagen in de laatste 7 dagen.';
   else if (t && t.proteinG != null && s.avgKcal != null) {
     const dk = t.kcal - s.avgKcal;
     p = dk > 0 ? 'Per dag ' + nuNl(dk) + ' kcal onder je doel' : dk < 0 ? 'Per dag ' + nuNl(-dk) + ' kcal boven je doel' : 'Precies op je kcal-doel';
@@ -2925,7 +2925,7 @@ function nuRenderWhy() {
       (!t ? 'Stel een kcal-doel in bij Doelen voor een oordeel.' : 'Zonder weging is er geen eiwitdoel.');
   }
   _nu.why = s.daysLogged ? 'Laatste 7 dagen: ' + p.charAt(0).toLowerCase() + p.slice(1) : p;
-  document.getElementById('nuLogged').textContent = s.daysLogged + ' van 7 dagen gelogd';
+  document.getElementById('nuLogged').textContent = s.daysLogged + ' van 7 dagen volledig gelogd';
   nuRenderTitle();
   const chips = [];
   if (t && t.feasible === false) chips.push('<span class="pf-chip pf-chip--warn">Eiwit en vet passen niet in je kcal-doel</span>');
@@ -3107,7 +3107,7 @@ function nuRenderSel() {
   const r = o.series.find(x => x.date === _nu.sel); if (!r) return;
   const t = nuDt(r.date);
   document.getElementById('nuSel').innerHTML = '<div class="nu-fix nu-selrow' + (r.kcal ? '' : ' nu-gap-row') + '"><span class="nu-d">' + t.wd + '<br>' + t.d + '</span><div>' +
-    (r.kcal ? '<b>' + nuNl(r.kcal) + ' kcal</b> · ' + nuNl(r.protein) + ' g eiwit<small>' + nuNl(r.carbs) + ' g koolhydraten · ' + nuNl(r.fat) + ' g vet' + (r.fromLog ? '' : ' · oude invoer') + '</small>'
+    (r.kcal ? '<b>' + nuNl(r.kcal) + ' kcal</b> · ' + nuNl(r.protein) + ' g eiwit<small>' + nuNl(r.carbs) + ' g koolhydraten · ' + nuNl(r.fat) + ' g vet' + (r.fromLog ? '' : ' · oude invoer') + (r.complete === false ? ' · niet volledig gelogd, telt niet mee' : '') + '</small>'
       : 'Niet gelogd<small>' + t.d + ' ' + t.m + '</small>') +
     '</div><button type="button" class="pf-btn-soft" onclick="nuSetDate(\'' + r.date + '\')">Dag openen</button></div>';
 }
@@ -3121,8 +3121,9 @@ function nuRenderScore() {
     th.proteinGPerKg.map(x => row(nuNl(x.min, 1) + ' g/kg of meer', x.points, !neutralDays && r.proteinPoints === x.points)).join('') +
     '<div class="nu-sub-h">Energie, gemiddeld per dag' + (s.avgKcal != null ? ' · jij ' + nuNl(s.avgKcal) : '') + '</div>' +
     th.kcal.map(x => row(nuNl(x.min) + ' kcal of meer', x.points, !neutralDays && r.kcalPoints === x.points)).join('');
-  if (neutralDays) h += '<p class="pl-note">Minder dan ' + th.minDays + ' gelogde dagen in het venster: de score blijft neutraal.</p>';
+  if (neutralDays) h += '<p class="pl-note">Minder dan ' + th.minDays + ' volledig gelogde dagen in het venster: de score blijft neutraal.</p>';
   else if (r.neutral === 'weight') h += '<p class="pl-note">Geen weging: het eiwitdeel telt neutraal mee.</p>';
+  if (s.daysPartial) h += '<p class="pl-note">' + (s.daysPartial === 1 ? '1 dag telt' : s.daysPartial + ' dagen tellen') + ' niet mee: minder dan ' + nuNl(th.kcal[th.kcal.length - 1].min) + ' kcal gelogd, dus waarschijnlijk niet volledig.</p>';
   const formula = neutralDays ? 'neutraal ' + nuNl(r.raw, 1) : nuNl(r.proteinPoints, 1) + ' + ' + nuNl(r.kcalPoints, 1);
   h += '<div class="nu-sum"><span>' + formula + ', keer ' + nuNl(th.factor, 1) + '</span><b>' + r.score + '</b></div>';
   document.getElementById('nuScoreBody').innerHTML = h;
@@ -3169,7 +3170,7 @@ function nuDrawChart(svg) {
         s += hit; return;
       }
       const yt = y(v), rr = Math.min(4, bw / 2, yb - yt);
-      s += '<path d="M' + x0 + ',' + yb + 'V' + (yt + rr) + 'Q' + x0 + ',' + yt + ' ' + (x0 + rr) + ',' + yt + 'H' + (x0 + bw - rr) + 'Q' + (x0 + bw) + ',' + yt + ' ' + (x0 + bw) + ',' + (yt + rr) + 'V' + yb + 'Z" style="fill:var(' + L.col + ')" opacity="' + (r.date >= winFrom ? 1 : 0.35) + '"><title>' + r.date + ': ' + L.fmt(v) + '</title></path>' + hit;
+      s += '<path d="M' + x0 + ',' + yb + 'V' + (yt + rr) + 'Q' + x0 + ',' + yt + ' ' + (x0 + rr) + ',' + yt + 'H' + (x0 + bw - rr) + 'Q' + (x0 + bw) + ',' + yt + ' ' + (x0 + bw) + ',' + (yt + rr) + 'V' + yb + 'Z" style="fill:var(' + L.col + ')" opacity="' + (r.date >= winFrom && r.complete !== false ? 1 : 0.35) + '"><title>' + r.date + ': ' + L.fmt(v) + (r.complete === false ? ' (niet volledig gelogd)' : '') + '</title></path>' + hit;
     });
   });
   const wi = DATA.findIndex(r => r.date >= winFrom);

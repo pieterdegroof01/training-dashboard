@@ -1232,6 +1232,16 @@ function computeSleepMetrics(sleepData) {
 // ────────────────────────────────────────────────────────────────────────────
 const NUTRITION_WINDOW_DAYS = 7;
 
+// Onder deze dagsom is een dag niet volledig gelogd en telt hij nergens als
+// inname (canon §Readiness Score: plausibiliteitsvloer, geen voedingsnorm).
+const NUTRITION_COMPLETE_DAY_KCAL = 1500;
+
+// Een oude dag met alleen eiwit heeft geen kcal om te toetsen en telt gewoon mee.
+function nutritionDayComplete(day) {
+  const kcal = _num(day?.kcal);
+  return kcal == null ? _num(day?.protein) != null : kcal >= NUTRITION_COMPLETE_DAY_KCAL;
+}
+
 function _num(v) {
   const n = parseFloat(v);
   return Number.isFinite(n) ? n : null;
@@ -1253,17 +1263,19 @@ function summarizeNutrition(entries, weightKg) {
 }
 
 // Laatste NUTRITION_WINDOW_DAYS kalenderdagen t/m vandaag (UTC-datumsleutels,
-// zoals de rest van engine.js), niet de laatste N invoeren.
+// zoals de rest van engine.js), niet de laatste N invoeren. entries bevat alleen
+// volledig gelogde dagen; partialDays telt de dagen die daarom afvallen.
 function nutritionWindow(nutrition, nowMs = Date.now()) {
   const end = new Date(nowMs).toISOString().split('T')[0];
   const startD = new Date(end + 'T00:00:00Z');
   startD.setUTCDate(startD.getUTCDate() - (NUTRITION_WINDOW_DAYS - 1));
   const start = startD.toISOString().split('T')[0];
-  const entries = Object.entries(nutrition || {})
+  const logged = Object.entries(nutrition || {})
     .filter(([d, v]) => d >= start && d <= end && v && (_num(v.kcal) != null || _num(v.protein) != null))
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([, v]) => v);
-  return { windowStart: start, windowEnd: end, entries };
+  const entries = logged.filter(nutritionDayComplete);
+  return { windowStart: start, windowEnd: end, entries, partialDays: logged.length - entries.length };
 }
 
 // PeakForm-macrodoelen per dag uit het zelf ingestelde kcal-doel en de laatste
@@ -1605,7 +1617,7 @@ function nutritionWithFoodLog(history, entries) {
 }
 
 function nutritionSummary(nutrition, weight, nowMs = Date.now(), targetKcal = null) {
-  const { windowStart, windowEnd, entries } = nutritionWindow(nutrition, nowMs);
+  const { windowStart, windowEnd, entries, partialDays } = nutritionWindow(nutrition, nowMs);
   const wEntries = Object.entries(weight || {})
     .filter(([, v]) => _num(v) != null)
     .sort((a, b) => b[0].localeCompare(a[0]));
@@ -1614,19 +1626,19 @@ function nutritionSummary(nutrition, weight, nowMs = Date.now(), targetKcal = nu
   return {
     ...summarizeNutrition(entries, weightUsed),
     weightUsed, weightDate,
-    daysLogged: entries.length,
+    daysLogged: entries.length, daysPartial: partialDays,
     windowStart, windowEnd,
     macroTargets: macroTargets(targetKcal, weightUsed)
   };
 }
 
 // Voedingsdeel van de readiness-score (×0.8 → max 8). Canon §Readiness Score:
-// <3 gelogde dagen of geen gewicht voor de eiwitdeelscore → neutraal, nooit
+// <3 volledig gelogde dagen of geen gewicht voor de eiwitdeelscore → neutraal, nooit
 // laag. Eén bron voor readinessScore en de uitleg op de Voeding-tab.
 const NUTRITION_READINESS = {
   minDays: 3,
   proteinGPerKg: [{ min: 2.0, points: 5 }, { min: 1.6, points: 3 }],
-  kcal: [{ min: 1800, points: 5 }, { min: 1500, points: 3 }],
+  kcal: [{ min: 1800, points: 5 }, { min: NUTRITION_COMPLETE_DAY_KCAL, points: 3 }],
   neutralPart: 2.5, neutralTotal: 5, factor: 0.8, max: 8,
 };
 function nutritionReadiness(recentNutrition, currentWeight) {
@@ -5969,7 +5981,7 @@ module.exports = {
   performanceTrends,
   detectPlateau, detectOverreaching, STRENGTH_PLATEAU_REL,
   readinessScore, READINESS_PART_MAX,
-  nutritionReadiness, NUTRITION_READINESS, nutritionWindow,
+  nutritionReadiness, NUTRITION_READINESS, nutritionWindow, nutritionDayComplete, NUTRITION_COMPLETE_DAY_KCAL,
   nutritionSummary, summarizeNutrition,
   macroTargets,
   sessionEnergyKcal, fuelClass, sessionFueling, dayFueling, FUEL_DAY_CARB_G_PER_KG, FUEL_DURING_BANDS,

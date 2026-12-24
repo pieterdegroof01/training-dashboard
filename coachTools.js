@@ -75,7 +75,8 @@ const READ_TOOLS = [
   },
   {
     name: 'haal_voeding',
-    description: 'Haal gelogde voeding per dag (kcal, eiwit, koolhydraten, vet) in een periode op, plus het gemiddelde per gelogde dag van de engine.',
+    description: 'Haal gelogde voeding per dag (kcal, eiwit, koolhydraten, vet) in een periode op, plus het gemiddelde per volledig gelogde dag van de engine. ' +
+      'Een dag met onvolledig: true is maar deels gelogd, telt niet mee in het gemiddelde en zegt niets over ondervoeding.',
     input_schema: {
       type: 'object',
       properties: { van: { type: 'string', description: 'YYYY-MM-DD' }, tot: { type: 'string', description: 'YYYY-MM-DD (tot en met)' } },
@@ -458,10 +459,11 @@ function toolVoeding(input, { nutrition, weightKg }) {
   const days = Object.entries(nutrition || {})
     .filter(([d, v]) => d >= van && d <= tot && v && (num(v.kcal) != null || num(v.protein) != null))
     .sort((a, b) => a[0].localeCompare(b[0]));
+  const volledig = days.map(([, v]) => v).filter(engine.nutritionDayComplete);
   return {
-    van, tot, dagen_gelogd: days.length,
-    gemiddeld_per_gelogde_dag: days.length ? engine.summarizeNutrition(days.map(([, v]) => v), weightKg) : null,
-    dagen: days.map(([d, v]) => ({ datum: d, kcal: num(v.kcal), eiwit_g: num(v.protein), kh_g: num(v.carbs), vet_g: num(v.fat) })),
+    van, tot, dagen_gelogd: days.length, dagen_volledig_gelogd: volledig.length,
+    gemiddeld_per_volledig_gelogde_dag: volledig.length ? engine.summarizeNutrition(volledig, weightKg) : null,
+    dagen: days.map(([d, v]) => ({ datum: d, kcal: num(v.kcal), eiwit_g: num(v.protein), kh_g: num(v.carbs), vet_g: num(v.fat), ...(engine.nutritionDayComplete(v) ? {} : { onvolledig: true }) })),
   };
 }
 

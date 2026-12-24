@@ -3371,7 +3371,8 @@ function buildCoachContext(ctx, note, prevReport) {
     voeding: {
       fase: phase ? { fase: phase.fase, sinds: phase.sinds, wekenSinds: phase.wekenSinds } : null,
       doelEngine: ns.macroTargets ? { kcal: ns.macroTargets.kcal, eiwitG: ns.macroTargets.proteinG, eiwitGPerKg: ns.macroTargets.proteinGPerKg, khG: ns.macroTargets.carbsG, vetG: ns.macroTargets.fatG } : null,
-      inname7d: ns.daysLogged ? { gemKcal: ns.avgKcal, gemEiwitG: ns.avgProtein, eiwitGPerKg: ns.proteinPerKg ?? null, dagenGelogd: ns.daysLogged } : null,
+      inname7d: ns.daysLogged ? { gemKcal: ns.avgKcal, gemEiwitG: ns.avgProtein, eiwitGPerKg: ns.proteinPerKg ?? null, dagenVolledigGelogd: ns.daysLogged } : null,
+      dagenOnvolledigGelogd: ns.daysPartial || 0, // tellen niet mee in inname7d en zeggen niets over ondervoeding
     },
     gewicht: { huidigKg: state.currentWeight ?? null, doelKg: goals.weightTarget || null, doeltempoKgPerWeek: review.doeltempoGewichtKgPerWeek },
     doelen: { primair: goals.primary || goals.primaryGoal || null, tijdlijn: goals.timeline || null, context: goals.context || null },
@@ -3587,7 +3588,7 @@ ${em.reliability && em.reliability !== 'ok' ? `- Let op: korte trainingshistorie
 - Kracht: ${sm ? `volume load week tot nu (ma t/m ${sm.weekToDate?.through}) ${sm.weeklyLoad} tegenover gem. ${sm.avgSameDays3w} op dezelfde dagen van de 3 vorige weken (${sm.trend}); vergelijk de lopende week nooit met volle weken. ${sm.daysSinceLastSession} dagen sinds laatste sessie` : 'geen Hevy-data'}
 - Voedingsfase: ${nutritionPhase.phaseLine(phase)}
 - Voedingsdoel (engine): ${macroTxt}
-- Voeding 7 dagen: ${ns.daysLogged ? `${ns.avgKcal} kcal/dag, ${ns.avgProtein} g eiwit (${ns.proteinPerKg ?? '–'} g/kg), ${ns.daysLogged} dagen gelogd` : 'niet gelogd'}
+- Voeding 7 dagen: ${ns.daysLogged ? `${ns.avgKcal} kcal/dag, ${ns.avgProtein} g eiwit (${ns.proteinPerKg ?? '–'} g/kg), ${ns.daysLogged} dagen volledig gelogd` : 'geen volledig gelogde dagen, inname onbekend'}${ns.daysPartial ? `; ${ns.daysPartial} dagen onvolledig gelogd, die tellen niet mee en zeggen niets over ondervoeding` : ''}
 - Gewicht: ${state.currentWeight ?? 'onbekend'} kg (doelen, streefgewicht en drempels staan in het coachprofiel); ${weightWeeksTxt}
 - Laatste uitvoeringen intervalworkouts (planner, 14 dagen; inhoud en uitvoering per herhaling: haal_sessie_inhoud, niveaus: haal_progressie): ${execCore.length ? JSON.stringify(execCore) : 'geen'}
 
@@ -4622,7 +4623,7 @@ app.get('/api/nutrition/overview', async (req, res) => {
       const date = d.toISOString().split('T')[0];
       const v = nutrition[date];
       const kcal = v ? num(v.kcal) : null;
-      series.push(kcal ? { date, kcal, protein: num(v.protein), carbs: num(v.carbs), fat: num(v.fat), fromLog: v.source === 'voedingsregels' }
+      series.push(kcal ? { date, kcal, protein: num(v.protein), carbs: num(v.carbs), fat: num(v.fat), fromLog: v.source === 'voedingsregels', complete: engine.nutritionDayComplete(v) }
                        : { date, kcal: null });
     }
     res.json({ today, summary, readiness, thresholds: engine.NUTRITION_READINESS, series, kookboek: kb.status });
@@ -5386,16 +5387,17 @@ app.post('/api/insights/:page', async (req, res) => {
 
     if (page === 'voeding') {
       if (!recentNutr.length) return res.json({ text: 'Log eerst voedingsdata om voedingsadvies te activeren.', cached: false, empty: true });
-      dataForHash = JSON.stringify({ nutr: recentNutr.slice(0,7).map(([d])=>d) });
-      const nutrLines = recentNutr.slice(0,7).map(([d,v])=>`${d}: ${v.kcal||'–'} kcal, ${v.protein||'–'}g eiwit, ${v.carbs||'–'}g koolhydraten, ${v.fat||'–'}g vet`).join('\n');
-      const n7 = recentNutr.slice(0,7);
-      const avgKcal = n7.length ? Math.round(n7.reduce((s,[,v])=>s+(v.kcal||0),0)/n7.length) : '–';
-      const avgProt = n7.length ? Math.round(n7.reduce((s,[,v])=>s+(v.protein||0),0)/n7.length) : '–';
-      context = `Voeding laatste 7 dagen:\n${nutrLines}\nGemiddeld: ${avgKcal} kcal/dag, ${avgProt}g eiwit/dag
+      dataForHash = JSON.stringify({ nutr: recentNutr.slice(0,7).map(([d,v])=>[d, engine.nutritionDayComplete(v)]) });
+      const nutrLines = recentNutr.slice(0,7).map(([d,v])=>`${d}: ${v.kcal||'–'} kcal, ${v.protein||'–'}g eiwit, ${v.carbs||'–'}g koolhydraten, ${v.fat||'–'}g vet${engine.nutritionDayComplete(v) ? '' : ' (onvolledig gelogd)'}`).join('\n');
+      const ns = engine.nutritionSummary(nutrition, weight, Date.now(), settings.targetKcalPerDay);
+      const avgTxt = ns.daysLogged
+        ? `${ns.avgKcal ?? '–'} kcal/dag, ${ns.avgProtein ?? '–'}g eiwit/dag over ${ns.daysLogged} volledig gelogde dagen van de laatste 7 kalenderdagen`
+        : 'onbekend, geen volledig gelogde dag in de laatste 7 kalenderdagen';
+      context = `Laatst gelogde dagen:\n${nutrLines}\nGemiddeld: ${avgTxt}
 Huidig gewicht: ${canonicalWeight||'–'} kg | Doel: ${canonicalWeightTarget} kg
 Maaltijdtijden: ontbijt ${mealTimings.weekday.breakfast}, lunch ${mealTimings.weekday.lunch}, diner ${mealTimings.weekday.dinner}
 CTL (activiteitenniveau): ${m.ctl||'–'}`;
-      systemPrompt += ' Analyseer de voeding van de afgelopen week: eiwitinname vs. lichaamsgewicht, caloriebalans tov het doel, en geef concrete aanbevelingen voor timing en macroverdeling. Antwoord in maximaal 80 woorden. Geen inleiding, geen afsluiting, direct to the point.';
+      systemPrompt += ' Analyseer de voeding van de afgelopen week: eiwitinname vs. lichaamsgewicht, caloriebalans tov het doel, en geef concrete aanbevelingen voor timing en macroverdeling. Antwoord in maximaal 80 woorden. Geen inleiding, geen afsluiting, direct to the point. Een dag met (onvolledig gelogd) is geen ondervoeding: trek daar geen conclusie over inname uit. Is het gemiddelde onbekend, zeg dat dan en beoordeel de inname niet.';
     }
     else {
       return res.status(400).json({ error: 'Onbekende pagina: ' + page });

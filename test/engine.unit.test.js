@@ -547,6 +547,26 @@ describe('nutritionReadiness', () => {
     const r = nutritionReadiness([day(1600, 150), day(1600, 150), day(1600, 150)], null);
     assert.equal(r.proteinPoints, NUTRITION_READINESS.neutralPart); assert.equal(r.neutral, 'weight');
   });
+  test('half gelogde dagen tellen niet als ondervoeding: computeFullState blijft neutraal', () => {
+    const NOW = Date.parse('2026-12-15T10:00:00Z');
+    const half = Object.fromEntries(['09', '10', '11', '12', '13', '14'].map(d => ['2026-12-' + d, day(140, 10)]));
+    const run = n => engine.computeFullState([], [], { '2026-12-14': '90' }, n, {}, {}, null, NOW);
+    const st = run(half);
+    assert.equal(st.readiness.breakdown.nutrition, 4);
+    assert.equal(st.readiness.total, run({}).readiness.total);
+    assert.equal(st.nutritionSummary.daysLogged, 0);
+    assert.equal(st.nutritionSummary.daysPartial, 6);
+    assert.equal(st.nutritionSummary.avgKcal, null);
+  });
+  test('half gelogde dagen verlagen het gemiddelde van volledige dagen niet', () => {
+    const NOW = Date.parse('2026-12-15T10:00:00Z');
+    const w = engine.nutritionWindow({ '2026-12-10': day(2400, 180), '2026-12-11': day(2400, 180), '2026-12-12': day(2400, 180), '2026-12-13': day(140, 10) }, NOW);
+    assert.equal(w.partialDays, 1);
+    assert.equal(nutritionReadiness(w.entries, 90).score, 8);
+  });
+  test('grens volledige dag: 1500 wel, 1499 niet; alleen eiwit telt mee, leeg niet', () => {
+    assert.deepEqual([day(1500, 100), day(1499, 100), day(null, 150), day(0, 0), {}, null].map(engine.nutritionDayComplete), [true, false, true, false, false, false]);
+  });
   test('readinessScore gebruikt dezelfde uitkomst', () => {
     const em = { tsb: 0, acwr: 1.0, monotony: 1.2 };
     const recent = [day(1600, 150), day(1600, 150), day(1600, 150)];

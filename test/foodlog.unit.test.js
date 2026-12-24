@@ -162,12 +162,13 @@ describe('engine.nutritionWithFoodLog: dagtotaal = som van de regels', () => {
     assert.deepEqual(history, copy);
   });
 
-  test('nutritionSummary leest de afgeleide dagtotalen ongewijzigd', () => {
+  test('nutritionSummary: een dag met alleen ontbijt en een reep telt niet als inname', () => {
     const now = Date.parse('2026-12-15T12:00:00Z');
     const nutrition = nutritionWithFoodLog({}, [entry({}), entry({ meal: 'lunch', product: reep, quantity: 1, unit: 'portie' })]);
     const s = nutritionSummary(nutrition, { '2026-12-10': 80 }, now, 2500);
-    assert.equal(s.daysLogged, 1);
-    assert.equal(s.avgKcal, 343);
+    assert.equal(s.daysLogged, 0);
+    assert.equal(s.daysPartial, 1);
+    assert.equal(s.avgKcal, null);
     assert.ok(s.macroTargets && s.macroTargets.kcal === 2500);
   });
 });

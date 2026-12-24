@@ -84,8 +84,16 @@ describe('slaap en voeding', () => {
     const nutrition = { '2026-12-15': { kcal: 2000, protein: 180 }, '2026-12-16': { kcal: 2200, protein: 200, fat: 60 }, '2026-12-01': { kcal: 3000 } };
     const r = toolVoeding({ van: '2026-12-14', tot: '2026-12-18' }, { nutrition, weightKg: 80 });
     assert.equal(r.dagen_gelogd, 2);
-    assert.equal(r.gemiddeld_per_gelogde_dag.avgKcal, 2100);
-    assert.equal(r.gemiddeld_per_gelogde_dag.avgFat, 60);
+    assert.equal(r.gemiddeld_per_volledig_gelogde_dag.avgKcal, 2100);
+    assert.equal(r.gemiddeld_per_volledig_gelogde_dag.avgFat, 60);
+  });
+  test('haal_voeding: een half gelogde dag is gemarkeerd en telt niet mee in het gemiddelde', () => {
+    const nutrition = { '2026-12-15': { kcal: 2000, protein: 180 }, '2026-12-16': { kcal: 140, protein: 10 } };
+    const r = toolVoeding({ van: '2026-12-14', tot: '2026-12-18' }, { nutrition, weightKg: 80 });
+    assert.equal(r.dagen_gelogd, 2);
+    assert.equal(r.dagen_volledig_gelogd, 1);
+    assert.equal(r.gemiddeld_per_volledig_gelogde_dag.avgKcal, 2000);
+    assert.deepEqual(r.dagen.map(d => d.onvolledig), [undefined, true]);
   });
 });
 
