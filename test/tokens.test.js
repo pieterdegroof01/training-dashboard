@@ -69,10 +69,11 @@ describe('landing.css herdefinieert geen enkel token dat al in tokens.css staat'
 
 describe('elke var(--x)-referentie is ergens gedefinieerd', () => {
   // --pill-color wordt per element runtime gezet via style="--pill-color:..."
-  // in app.js, nooit in CSS — geen tokenreferentie. --fg is een pre-existing
+  // in app.js, nooit in CSS — geen tokenreferentie; --we-fill idem in
+  // week-editor.js (vulling van de schuif). --fg is een pre-existing
   // dode referentie (public/css/style.css, .pf-info-tip), buiten scope van
   // de U2b-tokenextractie; gerapporteerd, niet hier stilzwijgend "opgelost".
-  const KNOWN_UNRESOLVED = new Set(['--pill-color', '--fg']);
+  const KNOWN_UNRESOLVED = new Set(['--pill-color', '--fg', '--we-fill']);
 
   function assertNoUndefinedVars(label, css) {
     const defined = new Set([...tokenNames(TOKENS_CSS), ...tokenNames(css)]);
