@@ -89,6 +89,7 @@ function rebuildEndurance(s, date, sessionType, targetTSS, maxDur, ctx, actie) {
   const mod = planner.sessionModality(s);
   if (s.runWalk) return null;
   if (sessionType === 'strides') sessionType = 'recovery';
+  if (s.sessionType === 'first_interval') sessionType = 'endurance'; // canon:FIE-07: past het blok niet, dan rustig
   const build = type => (mod === 'running'
     ? planner.buildRunSession(date, type, targetTSS, maxDur, ctx.thresholdPace)
     : planner.buildSession(date, type, targetTSS, maxDur, ctx.ftp));
@@ -241,7 +242,8 @@ function applyProposal(weekPlan, proposal, ctx) {
     if (w.actie === 'omgeving') {
       // WB5: zelfde sessie, format opnieuw gekozen; de keuze per dag gaat mee
       // naar users.workout_environment zodat een nieuwe planning hem houdt.
-      const rebuilt = planner.rebuildForEnvironment(s, w.omgeving, { ftp: ctx.ftp, progression: ctx.progression || null });
+      const rebuilt = planner.rebuildForEnvironment(s, w.omgeving, {
+        ftp: (w.omgeving === 'binnen' && ctx.ftpIndoor) || ctx.ftp, progression: ctx.progression || null });
       const neu = { ...coachMeta(s, ctx, w.actie), ...(rebuilt || {}), omgeving: w.omgeving };
       if (rebuilt && rebuilt.source !== undefined && REBUILD_SOURCES.has(s.source)) neu.source = COACH_SOURCE;
       replace(w.datum, s, neu);

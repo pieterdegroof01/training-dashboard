@@ -87,7 +87,7 @@ test('Lichaam en drempels: ingestelde waarden en laatste meting met datum (geen 
   assert.ok(t.includes('LTHR hardlopen (ingesteld): 174 bpm'));
   assert.ok(t.includes('Drempeltempo hardlopen (ingesteld): 4:35 per km'));
   assert.ok(t.includes('Maximale hartslag (ingesteld): 192 bpm'));
-  assert.ok(t.some(x => x.startsWith('FTP-terugval (ingesteld') && x.endsWith('280 W')));
+  assert.ok(t.some(x => x.startsWith('FTP ingesteld, testdatum onbekend') && x.endsWith('280 W')));
 });
 
 test('Beschikbaarheid: weekcapaciteit, voorkeursdagen, vaste sessies, slots binnen 14 dagen', () => {
@@ -165,7 +165,7 @@ test('geheugen: verlopen punten weg, gekoppelde punten gemarkeerd en vooraan in 
 
 test('promptblok bevat elke bron uit de tabel van het voorstel', () => {
   const txt = coachProfile.profileForPrompt(build());
-  for (const s of ['A-doel: Amstel Gold', 'Hoofddoel', 'Termijn', 'Streefgewicht', 'afvaltempo', 'Leeftijd', 'FTP-terugval', 'LTHR fiets', 'LTHR hardlopen', 'Drempeltempo', 'Maximale hartslag', 'Laatst gemeten gewicht',
+  for (const s of ['A-doel: Amstel Gold', 'Hoofddoel', 'Termijn', 'Streefgewicht', 'afvaltempo', 'Leeftijd', 'FTP ingesteld', 'LTHR fiets', 'LTHR hardlopen', 'Drempeltempo', 'Maximale hartslag', 'Laatst gemeten gewicht',
     'Weekcapaciteit', 'Opgegeven tijd', 'Vaste sessies', 'Maaltijdtijden', 'Gekoppelde bronnen', 'Zonder automatische koppeling', 'Vermogensmeter onbetrouwbaar', 'Eigen literatuur']) {
     assert.ok(txt.includes(s), s);
   }

@@ -141,6 +141,19 @@ describe('KR4: indeling en omvang', () => {
     for (const [r, k, naam] of combinaties(STEUN)) if (k.sessions >= 2) assert.deepEqual(r.shortfall, [], naam);
   });
 
+  test('KRA-28: één keer per week naast een duurdoel geeft minstens 2 sets en een melding, behalve waar minder het plan is', () => {
+    const melding = r => r.notices.some(n => n.rule === 'KRA-28');
+    for (const [r, k, naam] of combinaties(STEUN)) {
+      assert.equal(melding(r), k.sessions === 1, naam);
+      if (k.sessions === 1) for (const m of L.MAIN_MOVEMENTS) assert.ok(r.weekSets[m] >= CANON.MUSCLE_SETS_WEEK_SUPPORT_FLOOR, `${naam} ${m}`);
+    }
+    const een = extra => L.buildStrengthPlan({ goal: 'ftp', equipment: 'sportschool', level: 'novice', sessions: 1, weekIndex: NA_START, ...extra });
+    assert.ok(melding(een()));
+    assert.ok(!melding(een({ weekIndex: 0 })), 'beginnersstart');
+    assert.ok(!melding(een({ phase: 'peak' })), 'vanaf de piek');
+    assert.ok(!melding(een({ level: 'advanced', weekIndex: 0, gapDays: 30 })), 'herstart');
+  });
+
   test('INT-12: naast een duurdoel hoogstens 6 beensets en nooit een zware beenbelasting', () => {
     for (const phase of ['build', 'peak']) for (const [r, , naam] of combinaties(STEUN, { phase })) for (const t of r.plan.trainings) {
       assert.ok(beenSets(t) <= par('INT-12', 'supportLegSetsMax'), naam);

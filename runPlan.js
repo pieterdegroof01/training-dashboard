@@ -67,12 +67,11 @@ function parseRunStart(v) {
 //   niet nodig, wel runStart en runInjuryDate.
 // Open lopen in het weekplan tussen vandaag en de planweek tellen als gelopen
 // (zelfde aanname als planWeek.withOpenRuns). Een stap van het beginnersschema
-// telt pas als afgerond na een echte training; alleen verder dan volgende week
-// (prognose) nemen we aan dat het plan is uitgevoerd.
-function computeRunProfile(activities, weekPlan, settings, weekStartISO, todayISO) {
+// telt pas als afgerond na een echte training; de prognose
+// (assumeDone) neemt aan dat het plan is uitgevoerd.
+function computeRunProfile(activities, weekPlan, settings, weekStartISO, todayISO, assumeDone = false) {
   const s = settings || {};
   const asOf = weekStartISO > todayISO ? weekStartISO : todayISO;
-  const forecastFrom = addDays(mondayOf(todayISO), 7);
 
   // Schemasessies en kwaliteit uit het weekplan; loopminuten per activiteit.
   const schemeByActivity = new Map();
@@ -87,7 +86,7 @@ function computeRunProfile(activities, weekPlan, settings, weekStartISO, todayIS
         const ratio = done && x.duration > 0 ? (x.actualDuration || 0) / x.duration : 0;
         if (done) schemeByActivity.set(String(x.matchedActivityId), { ...x.runWalk, ratio: Math.min(1, ratio) });
         if (date < weekStartISO) scheme.push({ date, stap: x.runWalk.stap,
-          af: done ? ratio >= EXEC_COMPLETE_FRAC : isOpen && date >= forecastFrom });
+          af: done ? ratio >= EXEC_COMPLETE_FRAC : isOpen && assumeDone });
       }
       if (date < weekStartISO && (done || isOpen) && (x.runQuality || x.sessionType === 'strides')) {
         quality.push({ date, rang: x.sessionType === 'strides' ? 0 : (x.workout && x.workout.niveau) || 1 });
@@ -458,6 +457,6 @@ function runGoalWarnings(events, profile, easyPaceSec = null) {
 }
 
 module.exports = {
-  computeRunProfile, planRunWeek, parseRunStart, runQualityReady, splitRunMinutes, firstIntervalFor,
+  computeRunProfile, planRunWeek, parseRunStart, runQualityReady, splitRunMinutes, pickDays, firstIntervalFor,
   runWalkMinutes, runWalkDuration, thresholdPaceFromRace, weeksToRunGoal, runGoalWarnings,
 };

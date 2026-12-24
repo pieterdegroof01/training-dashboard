@@ -70,8 +70,9 @@ describe('tick en de twee sloten', () => {
 });
 
 test('het slot volgt het canonregister', () => {
-  assert.equal(runRulesReady({ 'LOP-01': {}, 'LOP-12': { engine_volgt: 'CAN09a' } }), false);
-  assert.equal(runRulesReady({ 'LOP-01': {}, 'PER-01': { engine_volgt: 'CAN02a' } }), true);
+  assert.equal(runRulesReady({ 'LOP-01': {}, 'LOP-12': { engine_volgt: 'CAN09a' }, 'FIE-01': {} }), false);
+  assert.equal(runRulesReady({ 'LOP-01': {}, 'FIE-02': { engine_volgt: 'CAN13a' } }), false);
+  assert.equal(runRulesReady({ 'LOP-01': {}, 'FIE-01': {}, 'PER-01': { engine_volgt: 'CAN02a' } }), true);
   assert.equal(runRulesReady({}), false);
 });
 

@@ -435,11 +435,11 @@ describe('classifyRiderType', () => {
 // ── rollingFtp — hoogste measured waarde, geschat vermogen genegeerd ────────
 
 describe('rollingFtp — hoogste measured waarde ipv mediaan', () => {
-  test('kiest hoogste NP, niet de mediaan, bij drie measured ritten', () => {
+  test('kiest hoogste 20 minuten, niet de mediaan, bij drie measured ritten', () => {
     const activities = [
-      makeRide({ date: '2026-06-01', durationSec: 1200, watts: 250, npWatts: 250 }),
-      makeRide({ date: '2026-06-05', durationSec: 1200, watts: 300, npWatts: 300 }),
-      makeRide({ date: '2026-06-10', durationSec: 1200, watts: 270, npWatts: 270 }),
+      makeRide({ date: '2026-06-01', durationSec: 1200, watts: 250, best20: 250 }),
+      makeRide({ date: '2026-06-05', durationSec: 1200, watts: 300, best20: 300 }),
+      makeRide({ date: '2026-06-10', durationSec: 1200, watts: 270, best20: 270 }),
     ];
     const r = engine.rollingFtp(activities, { ftp: 280 }, '2026-06-15');
     assert.strictEqual(r.ftp, Math.round(300 * 0.95));
@@ -447,8 +447,8 @@ describe('rollingFtp — hoogste measured waarde ipv mediaan', () => {
 
   test('bij twee measured ritten wordt de hoogste gepakt, niet de laagste', () => {
     const activities = [
-      makeRide({ date: '2026-06-01', durationSec: 1200, watts: 240, npWatts: 240 }),
-      makeRide({ date: '2026-06-10', durationSec: 1200, watts: 310, npWatts: 310 }),
+      makeRide({ date: '2026-06-01', durationSec: 1200, watts: 240, best20: 240 }),
+      makeRide({ date: '2026-06-10', durationSec: 1200, watts: 310, best20: 310 }),
     ];
     const r = engine.rollingFtp(activities, { ftp: 280 }, '2026-06-15');
     assert.strictEqual(r.ftp, Math.round(310 * 0.95));
@@ -456,16 +456,16 @@ describe('rollingFtp — hoogste measured waarde ipv mediaan', () => {
 
   test('Strava-geschat vermogen wordt volledig genegeerd, ook als het hoger is', () => {
     const activities = [
-      makeRide({ date: '2026-06-01', durationSec: 1200, watts: 260, npWatts: 260 }),
-      { ...makeRide({ date: '2026-06-10', durationSec: 1200, watts: 400, npWatts: 400 }), powerSource: 'estimated', device_watts: false },
+      makeRide({ date: '2026-06-01', durationSec: 1200, watts: 260, best20: 260 }),
+      { ...makeRide({ date: '2026-06-10', durationSec: 1200, watts: 400, best20: 400 }), powerSource: 'estimated', device_watts: false },
     ];
     const r = engine.rollingFtp(activities, { ftp: 280 }, '2026-06-15');
     assert.strictEqual(r.ftp, Math.round(260 * 0.95));
   });
 
-  test('geen measured/unknown ritten in venster → null, bestaande fallback blijft intact', () => {
+  test('geen gemeten rit in het venster → null', () => {
     const activities = [
-      { ...makeRide({ date: '2026-06-10', durationSec: 1200, watts: 400, npWatts: 400 }), powerSource: 'estimated', device_watts: false },
+      { ...makeRide({ date: '2026-06-10', durationSec: 1200, watts: 400, best20: 400 }), powerSource: 'estimated', device_watts: false },
     ];
     const r = engine.rollingFtp(activities, { ftp: 280 }, '2026-06-15');
     assert.strictEqual(r, null);

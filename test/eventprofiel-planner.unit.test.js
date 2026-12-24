@@ -118,14 +118,21 @@ describe('EP4 regressie: zonder event_profile', () => {
     // meldingen, budget). Krachtsessies bit-gelijk; fietssessies wijzigen alleen
     // in 213 weken waar ook de lopen wijzigen, want een loop deelt TSS en slot.
     // Vorige: 1c503341..., zonder workout dad2e062....
+    // Bewust bijgewerkt 2026-12-24 (CAN13a, verzoek Pieter: de canon ook voor
+    // fietsen). Het corpus heeft geen fietsprofiel, dus alleen wat altijd geldt:
+    // zonder FTP een omschrijving op gevoel (FIE-03), bij hoogstens drie ritten
+    // de lange rit tot de helft en het hele weekdoel verdeeld (FIE-09), en
+    // hoogstens een rit per dag. 500 van de 648 weken wijzigen, 349 daarvan in
+    // meer dan die omschrijving; geplande fiets-TSS +3,9%. Alle loop- en
+    // krachtsessies bit-gelijk. Vorige: d63a39f1..., zonder workout ab649e37....
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), 'd63a39f1d6ba8d86392f1ee02046c3a25425f8fe2bfa1f9e27b03a2fa2363ca5');
+    assert.equal(sha(out), '05ffcf6d50d7d2dda661f4cd50965639012387de52298fab7686e6bc90da9451');
     const withoutWorkout = JSON.parse(JSON.stringify(out, (k, v) => (k === 'workout' ? undefined : v)));
     for (const res of withoutWorkout) {
       if (res.diagnostics) res.diagnostics.constraints = res.diagnostics.constraints.filter(c => c.kind !== 'library_no_fit');
     }
-    assert.equal(sha(withoutWorkout), 'ab649e3780c0c8e8dffa5f09d3c3210013499c779247e6c14601a0457c565024');
+    assert.equal(sha(withoutWorkout), '755a55945566cb9d7e88c96129292e591aee945991809af99130bf2d6f9735b7');
     for (const res of out) {
       for (const p of res.prescriptions || []) {
         if (p.modality === 'strength') continue;
