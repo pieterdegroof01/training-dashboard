@@ -2109,6 +2109,11 @@ body.pf-welkom-on .bottom-nav { display: none; }
 .pm-velden { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 14px; }
 .pm-velden .fg { margin: 0; }
 .pm-velden :is(input, select) { width: 100%; min-height: 48px; }
+.pm-sch { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
+.pm-sch + .pm-sch { margin-top: 12px; }
+.pm-sch label { font: 600 15px var(--font-body); color: var(--text); }
+.pm-sch output { font: 700 17px var(--font-tight); color: var(--text); font-variant-numeric: tabular-nums; }
+.pm-tussen:first-child { margin-top: 0; }
 .pm-feit { display: flex; gap: 14px; margin: 16px 0 4px; }
 .pm-feit div { flex: 1; min-width: 0; }
 .pm-feit b { display: block; font: 700 22px/1.2 var(--font-tight); letter-spacing: -.4px; color: var(--text); font-variant-numeric: tabular-nums; }

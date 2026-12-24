@@ -11,7 +11,7 @@ const {
   RUN_RESTART_GAP_DAYS, RUN_WALK_PROGRAM, RUN_WALK_DAYS, RUN_NOVICE_MAX_KM, RUN_GOAL_LONG_RUN_KM, RUN_DEFAULT_EASY_PACE,
   RUN_WEEK_GROWTH_CAP, RUNNING_SESSION_MIN, RUN_RACE_MAX_AGE_DAYS,
   RIDE_NOVICE_PROGRAM, RIDE_NOVICE_MAX_RIDES, RIDE_DAYS_ADVISED, RIDE_GOAL_LONG_FRACTION, RIDE_WEEK_GROWTH,
-  RIDE_RESTART_GAP_DAYS, RIDE_RESTART_LONG_GAP_DAYS,
+  RIDE_RESTART_GAP_DAYS, RIDE_RESTART_LONG_GAP_DAYS, RIDE_DEFAULT_SPEED_KMH, RIEGEL_EXPONENT,
 } = require('./canonConstants.generated');
 
 const SPORTS = ['running', 'cycling'];
@@ -97,6 +97,24 @@ function thresholdNotes(settings) {
   };
 }
 
+// Doeltijd die bij het tempo van nu past (canon:LOP-08, zelfde Riegel als
+// thresholdPaceFromRace, andersom), alleen binnen het bereik van die regel.
+function predictedRaceTime(km, thresholdPace) {
+  if (!(thresholdPace > 0) || !engine.thresholdPaceFromRace({ distanceKm: km, timeSec: 3600 }).value) return null;
+  return Math.round(3600 * (km * thresholdPace / 3600) ** RIEGEL_EXPONENT);
+}
+
+// Weken die een doel vraagt vanaf het niveau van nu, en de eerste zondag die daarbij
+// past als de week van startMonday week 1 is (canon:LOP-20, canon:FIE-12).
+//   target: { sport, preset, distanceKm, durationMin }
+function goalTiming(target, profiles, { thresholdPace = null, startMonday }) {
+  const t = target || {}, run = t.sport === 'running';
+  const weeks = run ? engine.weeksToRunGoal(t.preset, profiles.running, thresholdPace > 0 ? thresholdPace / engine.RUN_ZONE_IF.Z2 : null)
+    : engine.weeksToRideGoal({ preset: t.preset, duration_min: t.durationMin || null, distance_km: t.distanceKm || null }, profiles.cycling);
+  return { weeks: weeks || null, date: weeks ? addDaysISO(startMonday, weeks * 7 - 1) : null,
+    predictedSec: run ? predictedRaceTime(t.distanceKm, thresholdPace) : null };
+}
+
 // Tijd per keer waar het vak voor open moet staan: wat iemand al doet met een week
 // groei erbij, en voor de lange dag wat het doel vraagt. Een maximum, geen duur.
 const roundUp = min => Math.min(360, Math.max(30, Math.ceil(min / 15) * 15));
@@ -131,6 +149,8 @@ function defaultWeek(sports, levels, goal, easyPace) {
 const LIMITS = Object.freeze({
   runNoviceMaxKm: RUN_NOVICE_MAX_KM, runRestartDays: RUN_RESTART_GAP_DAYS, runDaysAdvised: RUN_WALK_DAYS, raceMaxAgeWeeks: RUN_RACE_MAX_AGE_DAYS / 7,
   rideNoviceMaxRides: RIDE_NOVICE_MAX_RIDES, rideRestartWeeks: RIDE_RESTART_GAP_DAYS / 7, rideRestartLongWeeks: RIDE_RESTART_LONG_GAP_DAYS / 7, rideDaysAdvised: RIDE_DAYS_ADVISED,
+  rideSpeedKmh: RIDE_DEFAULT_SPEED_KMH, longRideMin: engine.EVENT_PROFILE_BOUNDS.longMinMin, longRideElevation: engine.EVENT_PROFILE_BOUNDS.longMinElevationM,
+  hillsElevation: engine.EVENT_PROFILE_BOUNDS.runHillsMinElevationM,
 });
 
-module.exports = { parsePlanAnswers, thresholdNotes, defaultWeek, goalLongMinutes, LIMITS };
+module.exports = { parsePlanAnswers, thresholdNotes, defaultWeek, goalLongMinutes, predictedRaceTime, goalTiming, LIMITS };

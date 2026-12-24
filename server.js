@@ -5963,9 +5963,9 @@ async function planStartProfiles(user, settings, nowMs) {
     known: activities.some(a => types.includes(a.type) && String(a.start_date).slice(0, 10) >= addDaysISO(today, -28)),
     mode: p.mode, perWeek: p.referenceDays || 0, usualMin: Math.round(p.usualMin || 0) || null, longestMin: Math.round(p.longestMin || 0) || null,
   });
-  return { activities, today, monday,
-    running: level(engine.computeRunProfile(activities, wp, settings, monday, today), ['Run', 'TrailRun']),
-    cycling: level(engine.computeRideProfile(activities, wp, settings, monday, today), ['Ride', 'VirtualRide']) };
+  const raw = { running: engine.computeRunProfile(activities, wp, settings, monday, today), cycling: engine.computeRideProfile(activities, wp, settings, monday, today) };
+  return { activities, today, monday, raw,
+    running: level(raw.running, ['Run', 'TrailRun']), cycling: level(raw.cycling, ['Ride', 'VirtualRide']) };
 }
 
 app.get('/api/plan/start', async (req, res) => {
@@ -5993,8 +5993,8 @@ app.get('/api/plan/start', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Rekent mee tijdens het invullen: tempo bij de tijd, en de eerste invulling van
-// de week. Schrijft niets.
+// Rekent mee tijdens het invullen: tempo bij de tijd, de weken die een doel vraagt
+// (target, zie planStart.goalTiming) en de eerste invulling van de week. Schrijft niets.
 app.post('/api/plan/check', async (req, res) => {
   try {
     const nowMs = Date.now(), body = req.body || {};
@@ -6005,7 +6005,10 @@ app.post('/api/plan/check', async (req, res) => {
     const p = await planStartProfiles(user, settings, nowMs);
     const notes = planStart.thresholdNotes(settings);
     const other = body.answers.second === true ? [settings.mainSport === 'running' ? 'cycling' : 'running'] : [];
-    res.json({ ...notes, slots: planStart.defaultWeek([settings.mainSport, ...other], p, draft.goalEvent || null, notes.easyPace) });
+    const startMonday = planWeekStart(body.week || 'volgende', nowMs);
+    if (!startMonday) return res.status(400).json({ error: "week moet 'deze' of 'volgende' zijn" });
+    const target = body.target ? planStart.goalTiming({ ...body.target, sport: settings.mainSport }, p.raw, { thresholdPace: notes.thresholdPace, startMonday }) : null;
+    res.json({ ...notes, target: target && { ...target, startMonday }, slots: planStart.defaultWeek([settings.mainSport, ...other], p, draft.goalEvent || null, notes.easyPace) });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

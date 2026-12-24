@@ -17,13 +17,14 @@
   let A = null;     // antwoorden
   let V = null;     // voorbeeld
   let klaar = null; // antwoord van opslaan
+  let G = null;     // wat het doel vraagt: weken, passende datum, verwachte tijd
   let nr = 0;       // laatste aanvraag; oudere antwoorden tellen niet
 
   const leeg = () => ({
     stap: 0, sport: {}, hoofd: null, doel: null, week: 'volgende', slots: null, slotsVan: null,
     running: { niveau: null, keer: 2, min: 30, tempo: null, afstand: 10, tijd: '', letsel: false, letselDatum: '' },
     cycling: { niveau: null, keer: 3, min: 60, lang: 90, pauze: 'kort', ftp: null, soort: '20min', watt: '' },
-    event: null,
+    d: { soort: null, km: 0, duur: 0, hm: 0, rijd: 'steady', loop: 'uit', tijd: '', onder: 'vlak', wanneer: null, datum: '' },
   });
 
   const uur = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? h + ' uur' + (r ? ' ' + r : '') : r + ' min'; };
@@ -68,7 +69,7 @@
   const magVerder = () => ({
     sport: () => !!hoofd() && !!A.doel,
     niveau: () => sporten().every(niveauKlaar),
-    doel: () => !!A.event,
+    doel: () => !!event(),
     tijd: () => (A.slots || []).some(s => s.modalities.includes(hoofd())),
     voorbeeld: () => !!V && !V.fout && Object.keys(V.days || {}).length > 0,
   })[stap()]();
@@ -141,7 +142,131 @@
       noot('', 'pmFtp'));
   }
 
-  const stapDoel = () => kop(teller(), 'Welk doel?', '') + tegel('', noot('TODO stap 3, wacht op akkoord Pieter')); // NIET NAAR STAGING
+  // ── Stap doel ──────────────────────────────────────────────────────────────
+  // Startwaarden komen uit de snelkeuzes van het doelformulier (goal-form.js);
+  // een toertocht is een granfondo met een eigen afstand.
+  const FIETS = [['tocht', 'Toertocht', 'Zelf de afstand kiezen', 'gran_fondo'], ['fondo', 'Granfondo', 'Lang, met beklimmingen', 'gran_fondo'], ['tt', 'Tijdrit', 'Alleen tegen de klok', 'time_trial'],
+    ['klim', 'Klimtijdrit', 'Eén berg op', 'hill_climb_tt'], ['crit', 'Criterium', 'Korte rondes in een groep', 'criterium'], ['weg', 'Wegwedstrijd', 'Koers op de weg', 'road_race']];
+  const LOOP = [['5k', '5 km'], ['10k', '10 km'], ['half_marathon', 'Halve marathon'], ['marathon', 'Marathon'], ['eigen', 'Andere afstand', 'Van 3 tot 42 km']];
+  const KM = { tocht: [30, 250, 5, 100], fondo: [30, 250, 5, 140], eigen: [3, 42, 1, 12] };
+  const fietst = () => hoofd() === 'cycling';
+  const metKm = () => A.d.soort in KM;
+  const loopKm = () => (A.d.soort === 'eigen' ? A.d.km : PFGoalForm.presetFor('running', A.d.soort).distance_km);
+  const loopPreset = () => (A.d.soort === 'eigen' ? PFGoalForm.runPresetForKm(A.d.km) : A.d.soort);
+  const fietsPreset = () => FIETS.find(f => f[0] === A.d.soort)[3];
+  const duurBijKm = km => Math.max(60, Math.min(720, Math.round(km / W.limits.rideSpeedKmh * 4) * 15));
+  // Boven deze grens rekent de engine altijd met een lange, gelijkmatige inspanning.
+  const patroonTelt = () => A.d.duur <= W.limits.longRideMin && A.d.hm < W.limits.longRideElevation;
+  const eigenDoel = () => (W.goal && W.goal.sport === hoofd() ? W.goal : null);
+  const streeftijd = () => (!fietst() && A.d.loop === 'tijd' && loopActief() ? PFGoalForm.parseClock(A.d.tijd) : null);
+  const loopActief = () => bekend('running') || A.running.niveau === 'active';
+
+  function startDoel() {
+    const d = A.d;
+    d.km = KM[d.soort]?.[3] || 0; d.loop = 'uit'; d.tijd = '';
+    if (!fietst() || d.soort === 'houd') return;
+    const p = PFGoalForm.presetFor('cycling', fietsPreset());
+    d.duur = d.soort === 'tocht' ? duurBijKm(d.km) : p.duration_min;
+    d.hm = d.soort === 'tocht' ? 500 : p.elevation_m;
+    d.rijd = p.effort_pattern;
+  }
+
+  function doelNaam() {
+    if (!fietst()) return A.d.soort === 'eigen' ? A.d.km + ' km' : LOOP.find(l => l[0] === A.d.soort)[1];
+    return FIETS.find(f => f[0] === A.d.soort)[1] + (metKm() ? ' ' + A.d.km + ' km' : '');
+  }
+  const doelDatum = () => (A.d.wanneer === 'kies' ? G?.date : A.d.wanneer === 'datum' ? A.d.datum : null);
+
+  // Het doel in de vorm van POST /api/goal-events, of null zolang er iets mist.
+  function event() {
+    const d = A.d;
+    if (A.doel !== 'event' || !d.soort || !hoofd()) return null;
+    if (d.soort === 'houd') return eigenDoel();
+    const date = doelDatum(), tijd = streeftijd();
+    if (!date || date < W.today || (!fietst() && d.loop === 'tijd' && loopActief() && !(tijd > 0))) return null;
+    const vast = { name: doelNaam(), date, priority: 'A', sport: hoofd(), days: 1 };
+    return fietst()
+      ? { ...vast, preset: fietsPreset(), duration_min: d.duur, elevation_m: d.hm, effort_pattern: patroonTelt() ? d.rijd : 'steady', surface: 'road' }
+      : { ...vast, preset: loopPreset(), duration_min: tijd ? Math.round(tijd / 60) : null, surface: d.onder === 'heuvel' ? 'trail' : 'road' };
+  }
+
+  const schuif = (pad, label, [min, max, stap], v, tekst) => '<div class="pm-sch"><label for="pm-' + pad + '">' + label + '</label><output id="pmUit-' + pad.split('.')[1] + '">' + tekst + '</output><input type="range" class="we-range" id="pm-' + pad + '" data-schuif="' + pad.split('.')[1] + '" min="' + min + '" max="' + max + '" step="' + stap + '" value="' + v + '" style="--we-fill:' + ((v - min) / (max - min) * 100) + '%" aria-valuetext="' + tekst + '"></div>';
+  const schuifTekst = (k, v) => (k === 'duur' ? uur(v) : k === 'hm' ? v + ' m' : v + ' km');
+
+  function doelDetails() {
+    const d = A.d;
+    if (fietst()) {
+      return tegel('Hoe lang en hoe zwaar?', (metKm() ? schuif('d.km', 'Afstand', KM[d.soort], d.km, schuifTekst('km', d.km)) : '') +
+        schuif('d.duur', metKm() ? 'Verwachte duur' : 'Duur', metKm() ? [60, 720, 15] : [10, 300, 5], d.duur, schuifTekst('duur', d.duur)) +
+        schuif('d.hm', 'Hoogtemeters', [0, 5000, 50], d.hm, schuifTekst('hm', d.hm)) +
+        (patroonTelt() ? '<h3 class="pm-tussen">Hoe rijd je hem?</h3>' + opties('d.rijd', d.rijd, [['steady', 'Gelijkmatig', 'Op je eigen tempo'], ['variable', 'Wisselend', 'In een groep, met versnellingen']]) : ''));
+    }
+    return tegel('', (d.soort === 'eigen' ? schuif('d.km', 'Afstand', KM.eigen, d.km, schuifTekst('km', d.km)) : '') +
+      (loopActief() ? '<h3 class="pm-tussen">Wat wil je bereiken?</h3>' + opties('d.loop', d.loop, [['uit', 'Uitlopen'], ['tijd', 'Een tijd lopen']]) +
+        (d.loop === 'tijd' ? '<div class="pm-velden">' + invoer('d.tijd', 'Streeftijd (mm:ss of u:mm:ss)', d.tijd, 'inputmode="text" autocomplete="off" placeholder="' + (loopKm() > 12 ? '1:55:00' : '55:00') + '"') + '</div>' + noot('', 'pmStreef') : '') : '') +
+      '<h3 class="pm-tussen">Hoe is het parcours?</h3>' + opties('d.onder', d.onder, [['vlak', 'Vooral vlak'], ['heuvel', 'Heuvels of trail']]));
+  }
+
+  const wekenTot = date => Math.floor((Date.parse(date) - Date.parse(G.startMonday)) / 6048e5) + 1;
+  const krap = () => { const e = event(); return !!(e && G?.weeks && wekenTot(e.date) < G.weeks); };
+  function wanneerTekst() {
+    const date = doelDatum();
+    if (!G || !date) return '';
+    if (date < W.today) return 'Kies een datum die nog komt.';
+    const n = wekenTot(date);
+    if (!krap()) return n + (n === 1 ? ' week.' : ' weken.') + (G.weeks ? ' Genoeg tijd om rustig op te bouwen.' : '');
+    return '<b>Dat is te kort om rustig naar dit doel op te bouwen.</b> Je hebt ' + n + (n === 1 ? ' week' : ' weken') + ' en daar zijn er ' + G.weeks + ' voor nodig. Je kunt door, maar reken er niet op dat je de hele afstand haalt. <button type="button" class="pf-btn-text" data-doe="neem">Kies ' + datum(G.date) + '</button>';
+  }
+  function streefTekst() {
+    const t = streeftijd(), km = loopKm();
+    if (!t) return 'Vul een tijd in, bijvoorbeeld ' + (km > 12 ? '1:55:00' : '55:00') + '.';
+    const k = G?.predictedSec, traag = k ? Math.round((k - t) / 60) : 0;
+    return 'Dat is ' + formatSecToPace(Math.round(t / km)) + ' per km. ' +
+      (k ? 'Met je tempo van nu kom je uit op ongeveer ' + PFGoalForm.formatClock(Math.round(k / 30) * 30) + (traag >= 1 ? ', ' + traag + ' min langzamer.' : '. Dit doel is haalbaar.')
+        : loopKm() > 21.1 ? 'Op de marathon is je tijd vooraf niet goed te voorspellen.' : 'Of dat haalbaar is, zie je na je eerste snelle loop.') + ' Je traint op je tempo van nu.';
+  }
+
+  function stapDoel() {
+    const d = A.d, w = eigenDoel();
+    return kop(teller(), fietst() ? 'Wat ga je rijden?' : 'Welke afstand?', 'Je plan past zich aan je doel aan.') +
+      tegel('Je doel', opties('d.soort', d.soort, [...(w ? [['houd', esc(w.name || 'Je huidige doel'), 'Je doel op ' + datum(w.date) + ' houden']] : []),
+        ...(fietst() ? FIETS.map(f => f.slice(0, 3)) : LOOP)])) +
+      (d.soort && d.soort !== 'houd' ? doelDetails() + tegel('Wanneer?', opties('d.wanneer', d.wanneer, [['datum', 'Ik heb een datum'], ['kies', 'Kies voor mij', G?.date ? '<span id="pmKies">' + datum(G.date) + '</span>' : '<span id="pmKies"></span>']]) +
+        (d.wanneer === 'datum' ? '<div class="pm-velden">' + invoer('d.datum', 'Datum', d.datum, 'type="date" min="' + W.today + '"') + '</div>' : '') + noot('', 'pmWanneer')) : '');
+  }
+
+  // Weken, datum en verwachte tijd bij het gekozen doel. Alleen de teksten
+  // veranderen, zodat een schuif onder de vinger blijft staan.
+  let nrDoel = 0, wachtDoel = null;
+  function zetDoelTekst() {
+    const zet = (id, t) => { const n = document.getElementById(id); if (n) n.innerHTML = t; };
+    zet('pmKies', G?.date ? datum(G.date) : ''); zet('pmWanneer', wanneerTekst());
+    if (document.getElementById('pmStreef')) zet('pmStreef', streefTekst());
+    if (stap() === 'doel' && !klaar) document.getElementById('pmVerder').disabled = !magVerder();
+  }
+  async function haalDoel() {
+    const d = A.d, n = ++nrDoel;
+    if (!d.soort || d.soort === 'houd') { G = null; return; }
+    const target = fietst() ? { preset: fietsPreset(), durationMin: d.duur, distanceKm: metKm() ? d.km : null } : { preset: loopPreset(), distanceKm: loopKm() };
+    try {
+      const r = await post('/api/plan/check', { week: A.week, answers: antwoorden(), target });
+      if (n !== nrDoel) return;
+      G = r.target; zetDoelTekst();
+    } catch (e) { if (n === nrDoel) fout(e.message); }
+  }
+  function schuifDoel(e) {
+    const k = e.target.dataset.schuif, v = Number(e.target.value), d = A.d;
+    const toon = (key, val) => {
+      const inp = document.getElementById('pm-d.' + key), t = schuifTekst(key, val);
+      if (!inp) return;
+      inp.value = val; inp.style.setProperty('--we-fill', ((val - inp.min) / (inp.max - inp.min) * 100) + '%'); inp.setAttribute('aria-valuetext', t);
+      document.getElementById('pmUit-' + key).textContent = t;
+    };
+    if (k === 'km' && fietst()) { d.duur = Math.max(60, Math.min(720, Math.round(d.duur * v / d.km / 15) * 15)); toon('duur', d.duur); }
+    d[k] = v; V = null; G = null; toon(k, v);
+    if (e.type === 'change') { hertekenZelfde(); return; }
+    clearTimeout(wachtDoel); wachtDoel = setTimeout(haalDoel, 250);
+  }
 
   const stapNiveau = () => kop(teller(), sporten().every(bekend) ? 'Klopt dit?' : sporten().length > 1 ? 'Wat doe je nu?' : 'Hoe ' + SPORT[hoofd()].doe + ' je nu?', 'Je plan begint bij wat je al doet.') + sporten().map(niveauTegel).join('');
 
@@ -205,8 +330,9 @@
     const rij = ([d, s]) => '<div class="pm-ses"><b>' + DAG[new Date(d + 'T12:00:00').getDay()] + '</b><u style="background:var(' + kleur(s) + ')"></u><div><strong>' + esc(s.title || 'Training') + '</strong><span>' + esc(uitlegSessie(s)) + '</span></div><em>' + uur(s.duration || 0) + '</em></div>';
     const waarom = (V.diagnostics || []);
     const waarsch = waarom.filter(n => n.tone === 'warn'), info = waarom.filter(n => n.tone !== 'warn');
-    return kop(V.week_start === W.monday ? 'Deze week' : 'Week van ' + datum(V.week_start), 'Dit wordt je plan.', A.doel === 'event' && A.event ? esc(A.event.name) + ' op ' + datum(A.event.date) + '.' : A.doel === 'ftp' ? 'Gericht op een hogere FTP.' : 'Elke week rustig opbouwen.') +
+    return kop(V.week_start === W.monday ? 'Deze week' : 'Week van ' + datum(V.week_start), 'Dit wordt je plan.', event() ? esc(event().name) + ' op ' + datum(event().date) + '.' : A.doel === 'ftp' ? 'Gericht op een hogere FTP.' : 'Elke week rustig opbouwen.') +
       '<div class="pm-duo"><div>' + tegel('Je eerste week', (dagen.length ? dagen.map(rij).join('') : noot(V.week_start === W.monday ? 'Deze week is er geen dag meer over. Begin maandag, dan staat er een volle week.' : 'In deze week past nog geen training. Maak bij de vorige stap een dag langer.')) + eigenDagen()) +
+      (krap() ? tegel('', noot('<b>Je datum is krap.</b> Rustig opbouwen duurt ' + G.weeks + ' weken. Zie dit als een begin en reken niet op de hele afstand.')) : '') +
       (waarsch.length || info.length ? tegel('', waarsch.map(n => '<p class="pl-note"><b>' + esc(n.title) + '.</b> ' + esc(n.text) + '</p>').join('') +
         (info.length ? '<details class="pm-meer"><summary>Waarom zo?</summary>' + info.map(n => '<p class="pl-note"><b>' + esc(n.title) + '.</b> ' + esc(n.text) + '</p>').join('') + '</details>' : '')) : '') +
       '</div><div>' + prognose() + tegel('Wanneer begin je?', opties('week', A.week, [['volgende', 'Maandag', 'Een volle eerste week'], ['deze', 'Vandaag', 'De rest van deze week']])) + '</div></div>';
@@ -234,6 +360,7 @@
       document.getElementById('pmVerder').disabled = !magVerder();
       if (s === 'tijd') zetWeek();
       if (s === 'niveau') rekenMee();
+      if (s === 'doel') { zetDoelTekst(); if (!G) haalDoel(); }
     }
     if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
   }
@@ -254,7 +381,7 @@
   }
 
   const post = (pad, body) => api(pad, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const doelBody = () => (A.doel === 'event' && A.event ? { goal: A.event } : {});
+  const doelBody = () => (event() ? { goal: event() } : {});
 
   // Tempo onder stap 2, zodra het antwoord compleet is.
   let wacht = null;
@@ -345,8 +472,10 @@
     if (a === 'sport') { A.sport[b] = !A.sport[b]; if (!A.sport.running || !A.sport.cycling) A.hoofd = null; }
     else if (b) A[a][b] = typeof A[a][b] === 'number' ? Number(waarde) : waarde;
     else A[a] = waarde;
-    if ((a === 'sport' || a === 'hoofd')) { if (hoofd() !== 'cycling' && A.doel === 'ftp') A.doel = null; A.event = null; if (A.slotsVan !== 'zelf') A.slots = null; }
+    if ((a === 'sport' || a === 'hoofd')) { if (hoofd() !== 'cycling' && A.doel === 'ftp') A.doel = null; A.d.soort = null; if (A.slotsVan !== 'zelf') A.slots = null; }
     if (a === 'cycling' && A.cycling.lang < A.cycling.min) A.cycling.lang = A.cycling.min;
+    if (pad === 'd.soort') startDoel();
+    if (a === 'd' && b === 'soort' || a === 'running' || a === 'cycling') G = null;
     if (a !== 'week') V = null;
   }
 
@@ -356,6 +485,7 @@
     if (b.dataset.pad) { zet(b.dataset.pad, b.dataset.waarde); if (b.dataset.pad === 'week') haalVoorbeeld(); else hertekenZelfde(); return; }
     ({ verder, later,
       terug: () => { nr++; A.stap = Math.max(0, A.stap - 1); teken('pmTitle'); window.scrollTo(0, 0); },
+      neem: () => { A.d.wanneer = 'kies'; V = null; hertekenZelfde(); },
       letsel: () => { A.running.letsel = !A.running.letsel; hertekenZelfde(); },
       opnieuw: haalVoorbeeld, herlaad: () => laad(true),
       naarweek: () => { const vooruit = klaar.week_start > W.monday; open.vers = true; showTab('week'); if (typeof changeWeek === 'function') { changeWeek(0); if (vooruit) changeWeek(1); } },
@@ -363,6 +493,7 @@
   }
 
   function wijzig(e) {
+    if (e.target.dataset?.schuif) { schuifDoel(e); return; }
     const v = e.target.dataset?.veld;
     if (!v || (e.type === 'input') !== (e.target.tagName === 'INPUT')) return;
     zet(v, e.target.value);
@@ -370,6 +501,7 @@
     // Typen tekent niet opnieuw, anders gaat een klik op Verder verloren.
     document.getElementById('pmVerder').disabled = !magVerder();
     if (v === 'running.tijd') rekenMee();
+    if (v.startsWith('d.')) zetDoelTekst();
   }
 
   async function laad(houd) {
@@ -378,7 +510,7 @@
     catch (e) { el().innerHTML = '<section class="pf-tile"><p class="pl-note">Laden mislukt: ' + esc(e.message) + '</p><button type="button" class="pf-btn-soft" data-doe="herlaad">Probeer opnieuw</button></section>'; return; }
     if (!houd || !A) {
       A = leeg();
-      try { const c = JSON.parse(sessionStorage.getItem(BEWAAR)); if (c && c.running && c.cycling) A = { ...A, ...c, stap: Math.min(c.stap || 0, 1) }; } catch (e) { /* opnieuw beginnen */ }
+      try { const c = JSON.parse(sessionStorage.getItem(BEWAAR)); if (c && c.running && c.cycling) A = { ...A, ...c, d: { ...A.d, ...c.d }, stap: Math.min(c.stap || 0, 1) }; } catch (e) { /* opnieuw beginnen */ }
       if (!A.running.tempo && W.running.thresholdPace) A.running.tempo = 'strava';
       if (!A.cycling.ftp && W.cycling.ftp) A.cycling.ftp = 'strava';
       if (W.injuryDate && !A.running.letselDatum) { A.running.letsel = true; A.running.letselDatum = W.injuryDate; }
