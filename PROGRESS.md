@@ -16,7 +16,8 @@ secties zijn statusinventaris.
 3. C7 Reviewcadans (na: C2b, klaar). Ontgrendelt C9, dat aanlooptijd nodig heeft
    omdat het op voldoende session_outcomes wacht.
 
-Eerstvolgende in de afleiding, met één ontgrendeling: CAN03, daarna CAN10 en R10.
+Eerstvolgende in de afleiding: PLA2 (ontgrendelt PLA3 en de rest van CAN02a), daarna
+met één ontgrendeling CAN03, CAN10 en R10.
 
 ## Legenda
 
@@ -122,6 +123,10 @@ Regels voor wie dit bestand bijwerkt:
 - [x] EP7 Eventprofielvlaggen in de planner: klimblokken op 60-70 rpm (klimtijdrit/hoogtemeters), back-to-back-dag naast de lange rit (meerdaagse fietskoers), heuvelwerk en per fase opgebouwd afdalen (trail); zonder vlag bit-gelijk (besluit Pieter 2026-12-18) (na: EP4) (2026-12-18)
 - [x] C8b Doelgaten: wedstrijdbelasting uit duur x IF-band (A-doel 0), meerdaagse doelen blokkeren alle dagen, B-reductie volgt de mini-taperdagen, opener de dag vóór een A- of B-doel (akkoord Pieter 2026-12-20) (na: C8, EP3) (2026-12-20)
 - [x] C8c Herstel na A/B/C-doel naar sport en duur (canon:PER-30): Z2-dagen en dagen zonder lopen, ook C en binnen de herstelweek na A, waarschuwing marathon als B/C (akkoord Pieter 2026-12-21) (na: C8b, EP3) (2026-12-21)
+- [x] PLA1 Canonregels voor één plan tot het doel: PER-02, 04, 05, 22, 26, 28 en LOP-09, 12, 20 gewijzigd, domein PLA met 9 regels (PLA-01 tot en met PLA-09), canonsectie "Eén plan tot het doel" (Voorstel één plan tot het doel, akkoord Pieter 2026-12-26) (na: CAN02, CAN09a) (2026-12-26)
+- [ ] PLA2 Planner volgt de ruggengraat over alle doelen en vult de dagen: PER-02, 04, 05, 22, 26, 28, LOP-09, LOP-20, PLA-01 tot en met PLA-03; engine_volgt weg zodra het klopt (Voorstel één plan tot het doel) (na: PLA1)
+- [ ] PLA3 Bijsturen en bewaren: gemist, week weg, slecht herstel, nieuwe drempel, terugzetten en voorstellen (PLA-04 tot en met PLA-09); daarna de automatische run voor de eigenaar (Voorstel één plan tot het doel) (na: PLA2)
+- [ ] PLA4 Schermen: hele plan bij Doelen, wijzigingskaart op Vandaag en Week, keuzes bij een krappe datum (Voorstel één plan tot het doel) (na: PLA3)
 
 ## Sync en uitkomsten: Strava, Hevy, matching, session_outcomes
 
@@ -352,7 +357,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] WB4 Workoutbibliotheek lopen: docs/canon/workouts/lopen.json (44 formats: WB1-pariteit plus families drempel/cruise, VO2max met 4x4 Helgerud, critical speed, tempoblokken, racesimulatie), solveWeek kiest loopformats met de TSS+10%-regel op de slotbelasting, loopsessies dragen een workout, progressie per sport (Trainingsbibliotheek-voorstel §7) (na: WB3) (2026-12-20)
 - [x] WB5 Workoutbibliotheek: binnen of buiten per geplande fietssessie (standaard buiten), keuze per dag in users.workout_environment, format direct opnieuw gekozen via planner.rebuildForEnvironment, knop in het Week-sessiemenu en coachactie omgeving (Trainingsbibliotheek-voorstel, besluit Pieter 2026-12-20) (na: WB3) (2026-12-20)
 - [x] WB4b Loopvolume na de loopbibliotheek: minuten die een kwaliteitsloopformat in zijn slot overlaat komen als Z2-blok direct na de herhalingen, vóór de uitloop (besluit Pieter 2026-12-21) (na: WB4) (2026-12-21)
-- [!] CAN02a Herstelweek: korte intensiteitsprikkel behouden in plaats van alleen lage band (PER-04, PER-05); het krachtdeel is vastgelegd in KRA-20 en gebouwd in KR2 (Canon-herbouw) (na: CAN02) (2026-12-24)
+- [~] CAN02a Herstelweek: korte intensiteitsprikkel behouden in plaats van alleen lage band (PER-04, PER-05); het krachtdeel is vastgelegd in KRA-20 en gebouwd in KR2 (Canon-herbouw) (na: CAN02, PLA2) (2026-12-26)
 - [!] CAN02b Opbouwtabel: build staat op 7 CTL-punten maar het plafond is 6; tabel naar 6 of plafond naar 7 (PER-06) (Canon-herbouw) (na: CAN02) (2026-12-18)
 - [!] CAN02c Doel zonder event: doorlopend blok heet altijd build, zonder basisfase of wissel van nadruk per blok (PER-10) (Canon-herbouw) (na: CAN02) (2026-12-18)
 - [!] CAN02d Urenbudget voor de hybride atleet: plafond telt het hele budget als fietsuren en de sessietabel verandert niet met het budget; tweede duursport op één sessie houdt volgens het bewijs niet vast (PER-11, PER-14, PER-24) (Canon-herbouw) (na: CAN02) (2026-12-18)
@@ -396,6 +401,10 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-26 | PLA1 | Nieuwe items PLA1 tot en met PLA4 (akkoord Pieter 2026-12-26, voorstel één plan tot het doel; bouwen op staging, main na apart akkoord). De planner rekent nog precies als voorheen: bestaande constanten zijn ongewijzigd, nieuwe worden nog nergens gelezen. LOP-09 en LOP-20 dragen engine_volgt PLA2, dus op staging staat de automatische weekrun stil (autoPlan.runRulesReady) | NIET naar main vóór PLA2: op productie zou de automatische weekrun ook stoppen
+- 2026-12-26 | PLA1 | Bronnen nagelezen. Het voorstel noemde het bewijs dat lange ritten je langer sterk houden redelijk; dat klopt niet: bij Matomäki 2023 werkten weinig zware uren ongeveer even goed, bij Barsumyan 2025 voorspelde volume het niet | PER-26 blijft staan als keuze op specificiteit en beschikbaarheid. LONGEST_DAY_LOAD_SHARE en OTHER_DAY_MAX_LOAD_SHARE blijven tot PLA2, omdat de planner ermee rekent
+- 2026-12-26 | PLA1 | Eigen getallen zonder bron, in het voorstel niet genoemd: korte prikkel hoogstens de helft van de tijd in de doelzone (PER-05), rustige loop hoogstens 80 procent van de lange (LOP-09), gemiste week vanaf 7 dagen (PLA-05). Voor PLA2: de canon heeft geen groeigrens voor de lange rit boven niveau novice (FIE-06 geldt alleen voor novice) | staan als keuze in het register
+- 2026-12-26 | CAN02a | Besloten met het voorstel: één korte harde sessie in de herstelweek (PER-05) en hoogstens tweederde van de minuten (PER-04) | gebouwd in PLA2, dus (na: CAN02, PLA2)
 - 2026-12-26 | CAN13c | De hint onder het FTP-veld zei dat de ingevulde waarde alleen telt zonder rit met vermogensmeter; de planner neemt de hoogste geldige (FIE-04) | tekst gelijkgezet aan de engine, met 60 en 84 dagen
 - 2026-12-26 | CAN13c | Nieuw item, gevonden bij de release naar main: een gelijke FTP opnieuw opslaan gaf geen nieuwe ftpDate, dus een verouderde waarde bleef verouderd. Elk formulier stuurt de hele settings mee, dus een gelijke waarde alleen is geen bevestiging | vinkje bij het FTP-veld, als ftpConfirmed naast settings in POST /api/data. De route geeft ftp, ftpDate en ftpTest terug: een oude ftpTest in de kopie van de pagina zette anders na een handmatige wijziging bij de volgende opslag de oude FTP terug
 - 2026-12-26 | PM4, L8 | Pieter: "Akkoord op alles" op het statusbericht met Maak je plan, landing, kracht, krachtplanner, readiness, intervallen, grafiek en Hevy-workouts | staging 6816ed3 naar main, geen migratie; AUTO_WEEKPLAN blijft op productie uit. L8 maakt L4 vrij, dat zelf niets ontgrendelt; Nu ongewijzigd

@@ -65,6 +65,11 @@ test('LOP-09: afstand tussen kwaliteitsloop en lange loop is gelijk aan die tuss
   assert.equal(CANON.RUN_QUALITY_LONG_GAP_DAYS * 24, par('PER-23', 'minHoursBetweenHit'));
 });
 
+test('LOP-09: de rustige lopen blijven duidelijk korter dan de lange loop', () => {
+  const deel = par('LOP-09', 'runEasyMaxShareOfLong');
+  assert.ok(deel * (1 + par('LOP-04', 'runSpikeBand').small) < 1, 'ook na een groeistap van de rustige loop blijft de lange de langste');
+});
+
 test('LOP-10: ontkoppeling vanaf de minimale duur en met de registergrens', () => {
   const min = par('LOP-10', 'runDecouplingMinS'), grens = par('LOP-10', 'runDecouplingGood');
   const loop = (sec, verlies) => {
@@ -269,6 +274,14 @@ test('LOP-12: schema met rustdagen, en pas door na twee afgeronde trainingen', (
     return engine.computeRunProfile(acts, plan, {}, dag(7), dag(7)).stap;
   };
   assert.deepEqual([1, 2, 3].map(stapNa), [3, 4, 4]);
+});
+
+test('LOP-12: binnen het schema verandert een herstelweek de training niet', () => {
+  const p = engine.computeRunProfile([], {}, {}, MA, MA);
+  const dagen = [0, 2, 5].map(i => ({ date: dag(i), minutes: 60 }));
+  const plan = o => engine.planRunWeek(p, { running_sessions: 3, running_minutes_cap: 180, ...o }, dagen).runs;
+  assert.equal(plan({}).length, 3);
+  assert.deepEqual(plan({ is_deload: true, running_volume_factor: par('PER-04', 'recoveryLoadFactor') }), plan({}));
 });
 
 test('LOP-12: is geen tijdvak lang genoeg, dan een melding en geen ingekorte training', () => {

@@ -385,7 +385,7 @@
     {
       "id": "LOP-09",
       "status": "actief",
-      "regel": "Een week heeft hoogstens 1 kwaliteitsloop, minstens 2 dagen van de lange loop; de andere lopen zijn rustig.",
+      "regel": "Een week heeft hoogstens 1 kwaliteitsloop, minstens 2 dagen van de lange loop, en één duidelijk langste loop: de andere lopen zijn rustig en hoogstens 80 procent daarvan.",
       "toepassing": {
         "discipline": [
           "loop"
@@ -408,6 +408,15 @@
             1,
             2
           ]
+        },
+        "runEasyMaxShareOfLong": {
+          "waarde": 0.8,
+          "eenheid": "fractie van de lange loop, als bovengrens voor de rustige lopen",
+          "band": [
+            0.6,
+            0.95
+          ],
+          "constante": "RUN_EASY_MAX_SHARE_OF_LONG"
         }
       },
       "type": "keuze",
@@ -420,11 +429,12 @@
         "planner.solveWeek",
         "planner.RUN_QUALITY_LONG_GAP_DAYS"
       ],
+      "engine_volgt": "PLA2",
       "tests": [
         "test/canonlop.unit.test.js"
       ],
-      "toelichting": "Geen studie vergelijkt volgordes binnen een loopweek. De twee dagen volgen dezelfde 48 uur als PER-23 en sluiten aan bij het herstel van het autonome zenuwstelsel, dat na zware training tot ongeveer 48 uur duurt (Stanley et al. 2013). Wereldtoppers lopen twee tot drie keer hard per week op elf tot veertien sessies (Haugen et al. 2022); bij twee tot vier loopdagen naast fietsen of kracht is één keer daarmee in verhouding.",
-      "laatste_beoordeling": "2026-12-24"
+      "toelichting": "Geen studie vergelijkt volgordes binnen een loopweek. De twee dagen volgen dezelfde 48 uur als PER-23 en sluiten aan bij het herstel van het autonome zenuwstelsel, dat na zware training tot ongeveer 48 uur duurt (Stanley et al. 2013). Wereldtoppers lopen twee tot drie keer hard per week op elf tot veertien sessies (Haugen et al. 2022); bij twee tot vier loopdagen naast fietsen of kracht is één keer daarmee in verhouding. Eén duidelijk langste loop is een keuze (Pieter, 26 december 2026): in de huidige planner zijn drie loopjes soms bijna even lang, waardoor geen enkele loop naar het doel groeit. De 80 procent is een eigen getal zonder bron. De lange loop groeit hoogstens met de sprongregel (LOP-04). Wie nu drie even lange lopen doet, houdt zijn minuten: de rustige lopen groeien dan niet mee tot de lange loop er duidelijk bovenuit steekt. De regel geldt niet binnen het beginnersschema (LOP-12), in de herstartweken (LOP-16) en bij één loop per week. De korte prikkel in een herstelweek (PER-05) telt als de kwaliteitsloop.",
+      "laatste_beoordeling": "2026-12-26"
     },
     {
       "id": "LOP-10",
@@ -535,7 +545,7 @@
     {
       "id": "LOP-12",
       "status": "actief",
-      "regel": "Een beginnende loper volgt een schema van 10 stappen, van 8 keer 1 minuut lopen met wandelen ertussen naar 30 minuten aaneengesloten: 3 keer per week dezelfde training, minstens 1 rustdag ertussen, 5 minuten wandelen vooraf en na afloop, alles op praattempo. Hoogstens 1 stap per week, en pas door na 2 afgeronde trainingen van een stap; anders herhaal je hem.",
+      "regel": "Een beginnende loper volgt een schema van 10 stappen, van 8 keer 1 minuut lopen met wandelen ertussen naar 30 minuten aaneengesloten: 3 keer per week dezelfde training, minstens 1 rustdag ertussen, 5 minuten wandelen vooraf en na afloop, alles op praattempo. Hoogstens 1 stap per week, en pas door na 2 afgeronde trainingen van een stap; anders herhaal je hem. Binnen het schema is er geen herstelweek.",
       "toepassing": {
         "discipline": [
           "loop"
@@ -669,11 +679,19 @@
         {
           "boven": "PER-04",
           "reden": "Het schema heeft geen herstelweken; herhalen vervangt ze."
+        },
+        {
+          "boven": "PER-02",
+          "reden": "Het schema kent geen herstelweek; elke week is een stap of een herhaling."
+        },
+        {
+          "boven": "LOP-09",
+          "reden": "Binnen een week van het schema zijn alle lopen gelijk; er is geen langste loop."
         }
       ],
-      "toelichting": "Het schema volgt Couch to 5K van de NHS, met één wijziging: daar springt week 5 binnen drie trainingen van 5 naar 8 naar 20 minuten aaneengesloten. Bij Relph et al. (2023) rondde 27 procent van 110 deelnemers het programma af, en afhakers noemden juist die week te snel; de auteurs adviseren een geleidelijker en langer schema. Daarom een extra stap en binnen een week steeds dezelfde training. De loopminuten gaan van 24 naar 90 per week in 10 weken. Dat ligt tussen de twee schema's van Buist et al. (30 naar 95 minuten in 7 weken en 30 naar 90 in 12 weken), die evenveel blessures gaven, ongeveer 1 op 5. Dit schema zelf is niet getest. De eerste week is ongeveer 3 km lopen; meer dan dat gaf in het Deense cohort bij een BMI boven 30 meer blessures. Bij 1 of 2 dagen per week duurt het langer: met 1 dag 2 weken per stap. Binnen het schema geen herstelweken. Wie het schema niet afmaakt en er 30 dagen of langer uit ligt, begint weer bij stap 1; de herstartregel (LOP-16) geldt pas voor wie het schema heeft afgerond.",
+      "toelichting": "Het schema volgt Couch to 5K van de NHS, met één wijziging: daar springt week 5 binnen drie trainingen van 5 naar 8 naar 20 minuten aaneengesloten. Bij Relph et al. (2023) rondde 27 procent van 110 deelnemers het programma af, en afhakers noemden juist die week te snel; de auteurs adviseren een geleidelijker en langer schema. Daarom een extra stap en binnen een week steeds dezelfde training. De loopminuten gaan van 24 naar 90 per week in 10 weken. Dat ligt tussen de twee schema's van Buist et al. (30 naar 95 minuten in 7 weken en 30 naar 90 in 12 weken), die evenveel blessures gaven, ongeveer 1 op 5. Dit schema zelf is niet getest. De eerste week is ongeveer 3 km lopen; meer dan dat gaf in het Deense cohort bij een BMI boven 30 meer blessures. Bij 1 of 2 dagen per week duurt het langer: met 1 dag 2 weken per stap. Geen herstelweek binnen het schema is een keuze: de stappen zijn klein en een week herhalen doet hetzelfde. Wie het schema niet afmaakt en er 30 dagen of langer uit ligt, begint weer bij stap 1; de herstartregel (LOP-16) geldt pas voor wie het schema heeft afgerond.",
       "herbeoordeling": "Een vergelijkende studie van startschema's, of eigen gegevens over welke stap mensen herhalen.",
-      "laatste_beoordeling": "2026-12-24"
+      "laatste_beoordeling": "2026-12-26"
     },
     {
       "id": "LOP-13",
@@ -1038,7 +1056,7 @@
     {
       "id": "LOP-20",
       "status": "actief",
-      "regel": "Laat de atleet de datum aan de app, dan duurt het plan minstens 8 weken voor 5 km, 8 voor 10 km, 12 voor een halve en 16 voor een hele marathon, en zo veel langer als nodig is om de lange loop met LOP-04 en een herstelweek na elke 3 weken naar 5, 8, 15 of 25 km te brengen, plus 2 weken taper. Een beginnende loper doet eerst LOP-12. Een eigen, krappere datum mag, met een melding.",
+      "regel": "Laat de atleet de datum aan de app, dan duurt het plan minstens 8 weken voor 5 km, 8 voor 10 km, 12 voor een halve en 16 voor een hele marathon, en zo veel langer als nodig is om de lange loop met LOP-04 en een herstelweek na elke 3 weken naar 5, 8, 15 of 25 km te brengen, plus 2 weken taper. Een beginnende loper doet eerst LOP-12. Een eigen, krappere datum mag, met een melding en met haalbare keuzes: een latere datum, een kortere afstand die op die datum wel past, of toch doorgaan.",
       "toepassing": {
         "discipline": [
           "loop"
@@ -1091,11 +1109,12 @@
         "runPlan.weeksToRunGoal",
         "runPlan.runGoalWarnings"
       ],
+      "engine_volgt": "PLA2",
       "tests": [
         "test/canonlop.unit.test.js"
       ],
-      "toelichting": "Rekenwijze: opbouwweken n = naar boven afgerond ln(doelafstand / langste loop) / ln(1,1); daarbij een herstelweek na elke 3 opbouwweken die nog wordt gevolgd door opbouw; plus 2 weken taper; nooit minder dan het minimum. De minimumduren volgen gangbare beginnersschema's (Higdon: 8, 8, 12 en 18 weken; de 92 marathonschema's bij Knopp et al. 2024 duurden 12 tot 30 weken). Marathonlopers met een langste loop onder 25 km waren ruim 13 minuten trager (Fokkema et al. 2020); de andere afstanden zijn een keuze die binnen 60 tot 75 procent van de wedstrijdduur blijft, op de 5 km na. Voorbeelden bij 7:30 per km: 1 keer 20 minuten naar 10 km is 17 weken, een beginner naar 5 km 15 en naar 10 km 22 weken, een loper met een langste loop van 60 minuten naar de marathon 17 weken. Dit vervangt vaste toeslagen voor beginners of voor weinig loopdagen.",
-      "laatste_beoordeling": "2026-12-24"
+      "toelichting": "Rekenwijze: opbouwweken n = naar boven afgerond ln(doelafstand / langste loop) / ln(1,1); daarbij een herstelweek na elke 3 opbouwweken die nog wordt gevolgd door opbouw; plus 2 weken taper; nooit minder dan het minimum. De minimumduren volgen gangbare beginnersschema's (Higdon: 8, 8, 12 en 18 weken; de 92 marathonschema's bij Knopp et al. 2024 duurden 12 tot 30 weken). Marathonlopers met een langste loop onder 25 km waren ruim 13 minuten trager (Fokkema et al. 2020); de andere afstanden zijn een keuze die binnen 60 tot 75 procent van de wedstrijdduur blijft, op de 5 km na. Voorbeelden bij 7:30 per km: 1 keer 20 minuten naar 10 km is 17 weken, een beginner naar 5 km 15 en naar 10 km 22 weken, een loper met een langste loop van 60 minuten naar de marathon 17 weken. Dit vervangt vaste toeslagen voor beginners of voor weinig loopdagen. De keuzes bij een krappe datum zijn een productkeuze (Pieter, 26 december 2026). De app rekent ze uit met dezelfde formule: de eerste datum die past, en de langste van de vier afstanden waarvoor de weken tot de eigen datum genoeg zijn. Wie doorgaat houdt zijn datum en afstand; de groeiregels gelden dan onverkort.",
+      "laatste_beoordeling": "2026-12-26"
     },
     {
       "id": "LOP-21",

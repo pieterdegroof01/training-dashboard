@@ -470,15 +470,6 @@
         "discipline": [
           "fiets",
           "loop"
-        ],
-        "doeltype": [
-          "base",
-          "ftp",
-          "vo2max",
-          "fatloss",
-          "maintenance",
-          "strength",
-          "hypertrophy"
         ]
       },
       "onderscheid": [
@@ -3341,6 +3332,130 @@
         "FIE-12"
       ],
       "leeg": []
+    },
+    {
+      "id": "V-PLA-01",
+      "domein": "PLA",
+      "vraag": "Hoe loopt één opbouw over meerdere doelen, en waaruit volgt de invulling?",
+      "pico": {
+        "p": "Hybride atleten met een plan tot een doel en één of meer wedstrijden",
+        "i": "Eén doorlopende opbouw, afgeleid uit de situatie van de atleet",
+        "c": "Losse weken of een vast sjabloon",
+        "o": "Prestatie op de doeldagen, volhouden"
+      },
+      "onderscheid": [
+        "doeltype",
+        "niveau"
+      ],
+      "regels": [
+        "PLA-01",
+        "PLA-02"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-PLA-02",
+      "domein": "PLA",
+      "vraag": "Hoe snel wordt de harde sessie zwaarder binnen een blok?",
+      "pico": {
+        "p": "Duursporters met één tot drie harde sessies per week",
+        "i": "Hoogstens één stap per week",
+        "c": "Sprongen, of dezelfde sessie herhalen",
+        "o": "Voltooide sessies, drempel, VO2max"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "onderscheid": [
+        "niveau"
+      ],
+      "regels": [
+        "PLA-03"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-PLA-03",
+      "domein": "PLA",
+      "vraag": "Wat doet het plan met een gemiste of extra training?",
+      "pico": {
+        "p": "Duursporters die een geplande training missen of er een toevoegen",
+        "i": "Laten vervallen of ruilen met een rustige training",
+        "c": "Inhalen en stapelen",
+        "o": "Belasting per week, blessures, prestatie"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "onderscheid": [],
+      "regels": [
+        "PLA-04"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-PLA-04",
+      "domein": "PLA",
+      "vraag": "Hoe ga je verder na een week zonder training?",
+      "pico": {
+        "p": "Duursporters met 7 tot 28 dagen onderbreking",
+        "i": "Hervatten op een lagere stap",
+        "c": "Doorgaan waar het plan stond",
+        "o": "Prestatie, klachten, volhouden"
+      },
+      "toepassing": {
+        "discipline": [
+          "fiets",
+          "loop"
+        ]
+      },
+      "onderscheid": [
+        "niveau"
+      ],
+      "regels": [
+        "PLA-05"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-PLA-05",
+      "domein": "PLA",
+      "vraag": "Wanneer verandert slecht herstel het plan?",
+      "pico": {
+        "p": "Atleten met dagelijkse herstelgegevens",
+        "i": "Bijsturen op herhaald slecht herstel",
+        "c": "Vast plan",
+        "o": "VO2max, prestatie, overbelasting"
+      },
+      "onderscheid": [],
+      "regels": [
+        "PLA-06"
+      ],
+      "leeg": []
+    },
+    {
+      "id": "V-PLA-06",
+      "domein": "PLA",
+      "vraag": "Hoe stabiel is het plan, en welke wijziging vraagt akkoord?",
+      "pico": {
+        "p": "Gebruikers van een plan dat zichzelf aanpast",
+        "i": "Wijzigen op vaste regels, met uitleg, terugzetten en akkoord bij grote wijzigingen",
+        "c": "Doorlopend of ongevraagd herplannen",
+        "o": "Vertrouwen, volhouden"
+      },
+      "onderscheid": [],
+      "regels": [
+        "PLA-07",
+        "PLA-08",
+        "PLA-09"
+      ],
+      "leeg": []
     }
   ],
   "niet_van_toepassing": [
@@ -4064,7 +4179,8 @@
         "domeinen": [
           "HER",
           "PER",
-          "BEL"
+          "BEL",
+          "PLA"
         ],
         "doel_vragen": [
           "V-HER-01",
@@ -4074,7 +4190,8 @@
           "V-PER-03",
           "V-PER-16",
           "V-PER-19",
-          "V-BEL-09"
+          "V-BEL-09",
+          "V-PLA-05"
         ],
         "regels": [],
         "leeg": {
@@ -4356,13 +4473,15 @@
         },
         "domeinen": [
           "HER",
-          "VOE"
+          "VOE",
+          "PLA"
         ],
         "doel_vragen": [
           "V-HER-01",
           "V-HER-03",
           "V-HER-08",
-          "V-VOE-05"
+          "V-VOE-05",
+          "V-PLA-05"
         ],
         "regels": [],
         "leeg": {
@@ -4394,14 +4513,16 @@
           "BEL",
           "KRA",
           "LOP",
-          "FIE"
+          "FIE",
+          "PLA"
         ],
         "doel_vragen": [
           "V-PER-04",
           "V-BEL-01",
           "V-KRA-04",
           "V-LOP-02",
-          "V-FIE-06"
+          "V-FIE-06",
+          "V-PLA-04"
         ],
         "regels": [],
         "leeg": {
@@ -4429,11 +4550,13 @@
         },
         "domeinen": [
           "PER",
-          "HER"
+          "HER",
+          "PLA"
         ],
         "doel_vragen": [
           "V-PER-03",
-          "V-HER-05"
+          "V-HER-05",
+          "V-PLA-04"
         ],
         "regels": [],
         "leeg": {
@@ -4800,6 +4923,46 @@
         "factor": "materiaal_en_faciliteiten",
         "domein": "FIE",
         "reden": "Binnen of buiten staat in FIE-13; de keuze van het format hoort bij de workoutbibliotheek."
+      },
+      {
+        "factor": "leeftijd",
+        "domein": "PLA",
+        "reden": "Leeftijd werkt via de blokweek (PER-03) en het opbouwplafond (PER-08); de regels voor bijsturen veranderen er niet door."
+      },
+      {
+        "factor": "geslacht_cyclus",
+        "domein": "PLA",
+        "reden": "Geen aanwijzing gevonden dat bijsturen per geslacht of cyclusfase verschilt; klachten werken via het dagelijkse herstel (PLA-06)."
+      },
+      {
+        "factor": "trainingsleeftijd",
+        "domein": "PLA",
+        "reden": "Ervaring werkt via het niveau en de startstap (PER-12, PER-28), niet via de regels voor bijsturen."
+      },
+      {
+        "factor": "blessurehistorie",
+        "domein": "PLA",
+        "reden": "Een blessure werkt via de groeiregels (LOP-21, FIE-14) en de sessieverdeling (M-BLS-02)."
+      },
+      {
+        "factor": "energiebeschikbaarheid",
+        "domein": "PLA",
+        "reden": "Een energietekort werkt via het opbouwtempo in PER en de voeding in VOE."
+      },
+      {
+        "factor": "omgeving",
+        "domein": "PLA",
+        "reden": "De omgeving bepaalt het format en de doelwaarden (FIE-13, M-OMG-01), niet wanneer het plan wijzigt."
+      },
+      {
+        "factor": "medicatie",
+        "domein": "PLA",
+        "reden": "Medicatie raakt de meting van intensiteit en belasting (ZON, BEL); dit domein rekent met de uitkomst daarvan."
+      },
+      {
+        "factor": "materiaal_en_faciliteiten",
+        "domein": "PLA",
+        "reden": "Materiaal bepaalt welke sessies uitvoerbaar zijn (sessieverdeling en kracht), niet wanneer het plan wijzigt."
       }
     ]
   },

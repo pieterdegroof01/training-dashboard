@@ -8,6 +8,15 @@
 // leerlaag), toepassingsgebied, modifier en atleetmelding.
 
 const CONSTANTEN = {
+  "BASE_ACCENTS": {
+    "fiets": [
+      "sweetspot",
+      "threshold"
+    ],
+    "loop": [
+      "threshold"
+    ]
+  },
   "BUILD_MAX_WEEKS_TO_EVENT": 8,
   "CYCLING_KCAL_PER_KJ": 1,
   "DEFAULT_BUDGET_MARGIN": 1.1,
@@ -123,6 +132,20 @@ const CONSTANTEN = {
   "FUEL_REFUEL_G_PER_KG_PER_H": 1,
   "FUEL_REFUEL_HOURS": 4,
   "FUEL_REFUEL_WINDOW_H": 8,
+  "GOAL_ACCENTS": {
+    "base": [],
+    "ftp": [
+      "sweetspot",
+      "threshold"
+    ],
+    "vo2max": [
+      "vo2max"
+    ],
+    "maintenance": [
+      "sweetspot"
+    ],
+    "fatloss": []
+  },
   "GOAL_DIST_SHIFT": {
     "event": {
       "low": 0,
@@ -259,6 +282,11 @@ const CONSTANTEN = {
   "MAX_HIT_SESSIONS_PER_WEEK": 3,
   "MIN_HOURS_BETWEEN_HIT": 48,
   "MIN_HOURS_RUN_TO_LEGS": 6,
+  "MIN_LOAD_WEEKS_BETWEEN_RECOVERY": 2,
+  "MISSED_SESSION_MAX_DAYS_CHANGED": 2,
+  "MISSED_WEEK_LONG_FACTOR": 0.75,
+  "MISSED_WEEK_MIN_DAYS": 7,
+  "MISSED_WEEK_STEPS_BACK": 1,
   "MUSCLE_SETS_NOVICE_GROWTH_WEEK": 13,
   "MUSCLE_SETS_WEEK_FLOOR": 4,
   "MUSCLE_SETS_WEEK_NOVICE": 6,
@@ -279,6 +307,11 @@ const CONSTANTEN = {
     "legs": 14,
     "full": 7
   },
+  "PLAN_FIXED_WEEKS": 2,
+  "PLAN_RESTART_STEPS_BACK": 1,
+  "PLAN_STEP_MAX_PER_WEEK": 1,
+  "POOR_RECOVERY_DAYS": 3,
+  "POOR_RECOVERY_WINDOW_DAYS": 7,
   "PREFERRED_HOURS_RUN_TO_LEGS": 24,
   "PRIMARY_WEIGHT": 1,
   "PROGRESSION_CONFIRM_SESSIONS": {
@@ -353,7 +386,10 @@ const CONSTANTEN = {
       "trail": 180
     }
   },
+  "RECOVERY_HIT_SESSIONS": 1,
+  "RECOVERY_HIT_WORK_MAX_SHARE": 0.5,
   "RECOVERY_LOAD_FACTOR": 0.6,
+  "RECOVERY_MINUTES_MAX_SHARE": 0.67,
   "REP_CEILING_FOR_LOAD_STEP": 12,
   "RIDE_DAYS_ADVISED": 3,
   "RIDE_DEFAULT_SPEED_KMH": 22,
@@ -470,6 +506,7 @@ const CONSTANTEN = {
   "RUN_DECOUPLING_GOOD": 0.05,
   "RUN_DECOUPLING_MIN_S": 1800,
   "RUN_DEFAULT_EASY_PACE": 450,
+  "RUN_EASY_MAX_SHARE_OF_LONG": 0.8,
   "RUN_EASY_RPE_MAX": 4,
   "RUN_EF_TREND": {
     "windowDays": 180,
@@ -3047,7 +3084,17 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "LOP-09": {
+    "engine_volgt": "PLA2",
     "parameters": {
+      "runEasyMaxShareOfLong": {
+        "band": [
+          0.6,
+          0.95
+        ],
+        "constante": "RUN_EASY_MAX_SHARE_OF_LONG",
+        "eenheid": "fractie van de lange loop, als bovengrens voor de rustige lopen",
+        "waarde": 0.8
+      },
       "runQualityLongGapDays": {
         "band": [
           1,
@@ -3506,6 +3553,7 @@ const CANON_REGELS = {
       "niveau": "waarschuwing",
       "tekst": "Deze datum is krap voor je huidige langste loop. Je kunt meedoen, maar reken op een rustig tempo of kies een latere datum."
     },
+    "engine_volgt": "PLA2",
     "parameters": {
       "runDefaultEasyPace": {
         "band": [
@@ -3660,6 +3708,7 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "PER-02": {
+    "engine_volgt": "PLA2",
     "parameters": {
       "loadWeeksBeforeRecovery": {
         "band": [
@@ -3669,6 +3718,15 @@ const CANON_REGELS = {
         "constante": "LOAD_WEEKS_BEFORE_RECOVERY",
         "eenheid": "belastingsweken",
         "waarde": 3
+      },
+      "minLoadWeeksBetweenRecovery": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "MIN_LOAD_WEEKS_BETWEEN_RECOVERY",
+        "eenheid": "belastingsweken tussen twee herstelweken",
+        "waarde": 2
       }
     },
     "sterkte": "standaard",
@@ -3693,6 +3751,7 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "PER-04": {
+    "engine_volgt": "PLA2",
     "parameters": {
       "recoveryLoadFactor": {
         "band": [
@@ -3702,15 +3761,44 @@ const CANON_REGELS = {
         "constante": "RECOVERY_LOAD_FACTOR",
         "eenheid": "fractie van CTL maal 7",
         "waarde": 0.6
+      },
+      "recoveryMinutesMaxShare": {
+        "band": [
+          0.5,
+          0.75
+        ],
+        "constante": "RECOVERY_MINUTES_MAX_SHARE",
+        "eenheid": "fractie van de duurminuten van de laatste belastingsweek",
+        "waarde": 0.67
       }
     },
     "sterkte": "standaard",
     "type": "afleiding"
   },
   "PER-05": {
-    "parameters": {},
+    "engine_volgt": "PLA2",
+    "parameters": {
+      "recoveryHitSessions": {
+        "band": [
+          0,
+          1
+        ],
+        "constante": "RECOVERY_HIT_SESSIONS",
+        "eenheid": "korte harde sessies in een herstelweek",
+        "waarde": 1
+      },
+      "recoveryHitWorkMaxShare": {
+        "band": [
+          0.3,
+          0.6
+        ],
+        "constante": "RECOVERY_HIT_WORK_MAX_SHARE",
+        "eenheid": "fractie van de tijd in de doelzone van de laatste harde sessie uit het blok",
+        "waarde": 0.5
+      }
+    },
     "sterkte": "standaard",
-    "type": "keuze"
+    "type": "afleiding"
   },
   "PER-06": {
     "atleetmelding": {
@@ -4144,7 +4232,40 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "PER-22": {
-    "parameters": {},
+    "engine_volgt": "PLA2",
+    "parameters": {
+      "baseAccents": {
+        "constante": "BASE_ACCENTS",
+        "eenheid": "accent per opeenvolgend blok in de basisfase van een wedstrijddoel; het laatste blijft tot de opbouwfase",
+        "waarde": {
+          "fiets": [
+            "sweetspot",
+            "threshold"
+          ],
+          "loop": [
+            "threshold"
+          ]
+        }
+      },
+      "goalAccents": {
+        "constante": "GOAL_ACCENTS",
+        "eenheid": "accent per opeenvolgend blok bij een doel zonder wedstrijd; na het laatste begint de reeks opnieuw",
+        "waarde": {
+          "base": [],
+          "ftp": [
+            "sweetspot",
+            "threshold"
+          ],
+          "vo2max": [
+            "vo2max"
+          ],
+          "maintenance": [
+            "sweetspot"
+          ],
+          "fatloss": []
+        }
+      }
+    },
     "sterkte": "standaard",
     "toepassing": {
       "discipline": [
@@ -4156,7 +4277,14 @@ const CANON_REGELS = {
         "ftp",
         "vo2max",
         "fatloss",
-        "maintenance"
+        "maintenance",
+        "short_steady",
+        "threshold_steady",
+        "variable",
+        "long_steady",
+        "run_short",
+        "run_threshold",
+        "run_long"
       ]
     },
     "type": "keuze"
@@ -4240,6 +4368,7 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "PER-26": {
+    "engine_volgt": "PLA2",
     "parameters": {
       "longestDayLoadShare": {
         "band": [
@@ -4345,6 +4474,7 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "PER-28": {
+    "engine_volgt": "PLA2",
     "parameters": {
       "execCompleteFrac": {
         "band": [
@@ -4567,6 +4697,167 @@ const CANON_REGELS = {
         "loop"
       ]
     },
+    "type": "keuze"
+  },
+  "PLA-01": {
+    "engine_volgt": "PLA2",
+    "parameters": {},
+    "sterkte": "standaard",
+    "type": "keuze"
+  },
+  "PLA-02": {
+    "engine_volgt": "PLA2",
+    "parameters": {
+      "planRestartStepsBack": {
+        "band": [
+          0,
+          2
+        ],
+        "constante": "PLAN_RESTART_STEPS_BACK",
+        "eenheid": "stappen onder de laatst gehaalde stap",
+        "waarde": 1
+      }
+    },
+    "sterkte": "standaard",
+    "type": "keuze"
+  },
+  "PLA-03": {
+    "engine_volgt": "PLA2",
+    "parameters": {
+      "planStepMaxPerWeek": {
+        "constante": "PLAN_STEP_MAX_PER_WEEK",
+        "eenheid": "stappen per belastingsweek",
+        "waarde": 1
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "PLA-04": {
+    "engine_volgt": "PLA3",
+    "parameters": {
+      "missedSessionMaxDaysChanged": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "MISSED_SESSION_MAX_DAYS_CHANGED",
+        "eenheid": "dagen die door één gemiste training veranderen",
+        "waarde": 2
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "PLA-05": {
+    "engine_volgt": "PLA3",
+    "parameters": {
+      "missedWeekLongFactor": {
+        "band": [
+          0.6,
+          0.9
+        ],
+        "constante": "MISSED_WEEK_LONG_FACTOR",
+        "eenheid": "fractie van de laatste lange sessie",
+        "waarde": 0.75
+      },
+      "missedWeekMinDays": {
+        "band": [
+          5,
+          10
+        ],
+        "constante": "MISSED_WEEK_MIN_DAYS",
+        "eenheid": "dagen zonder training",
+        "waarde": 7
+      },
+      "missedWeekStepsBack": {
+        "band": [
+          1,
+          2
+        ],
+        "constante": "MISSED_WEEK_STEPS_BACK",
+        "eenheid": "stappen terug",
+        "waarde": 1
+      }
+    },
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "afleiding"
+  },
+  "PLA-06": {
+    "engine_volgt": "PLA3",
+    "parameters": {
+      "poorRecoveryDays": {
+        "band": [
+          2,
+          5
+        ],
+        "constante": "POOR_RECOVERY_DAYS",
+        "eenheid": "dagen met slecht herstel",
+        "waarde": 3
+      },
+      "poorRecoveryWindowDays": {
+        "band": [
+          5,
+          10
+        ],
+        "constante": "POOR_RECOVERY_WINDOW_DAYS",
+        "eenheid": "dagen terug",
+        "waarde": 7
+      }
+    },
+    "sterkte": "standaard",
+    "type": "afleiding"
+  },
+  "PLA-07": {
+    "engine_volgt": "PLA3",
+    "parameters": {
+      "planFixedWeeks": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "PLAN_FIXED_WEEKS",
+        "eenheid": "weken, inclusief de lopende",
+        "waarde": 2
+      }
+    },
+    "sterkte": "standaard",
+    "type": "keuze"
+  },
+  "PLA-08": {
+    "engine_volgt": "PLA3",
+    "parameters": {},
+    "sterkte": "standaard",
+    "toepassing": {
+      "discipline": [
+        "fiets",
+        "loop"
+      ]
+    },
+    "type": "keuze"
+  },
+  "PLA-09": {
+    "engine_volgt": "PLA3",
+    "parameters": {},
+    "sterkte": "standaard",
     "type": "keuze"
   },
   "VOE-01": {

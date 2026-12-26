@@ -1357,6 +1357,62 @@
       "titel": "The training intensity distribution of marathon runners across performance levels",
       "bron": "Sports Med",
       "doi": "10.1007/s40279-024-02137-7"
+    },
+    "matomaki2023": {
+      "soort": "rct",
+      "auteurs": "Matomäki P, Heinonen OJ, Nummela A, Laukkanen J, Auvinen EP, Pirkola L, Kyröläinen H",
+      "jaar": 2023,
+      "titel": "Durability is improved by both low and high intensity endurance training",
+      "bron": "Front Physiol 14:1128111",
+      "doi": "10.3389/fphys.2023.1128111"
+    },
+    "barsumyan2025": {
+      "soort": "observationeel",
+      "auteurs": "Barsumyan A, Soost C, Burchard R",
+      "jaar": 2025,
+      "titel": "Enhanced durability predicts success in amateur road cycling: evidence of power output declines",
+      "bron": "Front Sports Act Living 7:1530162",
+      "doi": "10.3389/fspor.2025.1530162"
+    },
+    "sylta2016": {
+      "soort": "rct",
+      "auteurs": "Sylta Ø, Tønnessen E, Hammarström D, Danielsen J, Skovereng K, Ravn T, Rønnestad BR, Sandbakk Ø, Seiler S",
+      "jaar": 2016,
+      "titel": "The effect of different high-intensity periodization models on endurance adaptations",
+      "bron": "Med Sci Sports Exerc 48(11):2165-2174",
+      "doi": "10.1249/MSS.0000000000001007"
+    },
+    "feely2023": {
+      "soort": "observationeel",
+      "auteurs": "Feely C, Smyth B, Caulfield B, Lawlor A",
+      "jaar": 2023,
+      "titel": "Estimating the cost of training disruptions on marathon performance",
+      "bron": "Front Sports Act Living 4:1096124",
+      "doi": "10.3389/fspor.2022.1096124"
+    },
+    "granerogallegos2020": {
+      "soort": "meta_analyse",
+      "auteurs": "Granero-Gallegos A, González-Quílez A, Plews D, Carrasco-Poyatos M",
+      "jaar": 2020,
+      "titel": "HRV-based training for improving VO2max in endurance athletes. A systematic review with meta-analysis",
+      "bron": "Int J Environ Res Public Health 17(21):7999",
+      "doi": "10.3390/ijerph17217999"
+    },
+    "dietvorst2018": {
+      "soort": "rct",
+      "auteurs": "Dietvorst BJ, Simmons JP, Massey C",
+      "jaar": 2018,
+      "titel": "Overcoming algorithm aversion: people will use imperfect algorithms if they can (even slightly) modify them",
+      "bron": "Manage Sci 64(3):1155-1170",
+      "doi": "10.1287/mnsc.2016.2643"
+    },
+    "runna_missed": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "Runna",
+      "jaar": 2026,
+      "titel": "How and when to skip a run: managing missed sessions in your training plan",
+      "bron": "Runna Support",
+      "url": "https://support.runna.com/en/articles/15012850-how-and-when-to-skip-a-run-managing-missed-sessions-in-your-training-plan"
     }
   }
 }

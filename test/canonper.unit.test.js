@@ -30,7 +30,8 @@ test('PER-02 en PER-03: blokweek 3 om 1, vanaf 50 jaar 2 om 1', () => {
   assert.equal(macro({ masters: true }).cadence, par('PER-03', 'loadWeeksBeforeRecovery') + 1);
 });
 
-test('PER-04 en PER-05: herstelweek op de registerfractie en volledig in de lage band', () => {
+// Het huidige gedrag tot PLA2; de nieuwe vorm van PER-05 staat onderaan getoetst.
+test('PER-04 en PER-05: herstelweek op de registerfractie, en tot PLA2 volledig in de lage band', () => {
   assert.equal(engine.RECOVERY_LOAD_FACTOR, par('PER-04', 'recoveryLoadFactor'));
   assert.deepEqual(engine.weekDistribution('polarized', 'build', 'base', true), { low: 1, mid: 0, high: 0 });
   const rows = macro().rows;
@@ -182,4 +183,33 @@ test('PER-26: dagaandelen liggen in het register en laten ruimte voor de rest va
 test('PER-21 is een advies met een melding aan de atleet, geen planregel', () => {
   assert.equal(R['PER-21'].sterkte, 'advies');
   assert.ok(R['PER-21'].atleetmelding.tekst.length > 0);
+});
+
+// ── Regels die de planner pas met PLA2 volgt: samenhang binnen het register ──
+test('PER-02 en PER-03: minstens twee belastingsweken tussen herstelweken past in elk blokritme', () => {
+  const min = par('PER-02', 'minLoadWeeksBetweenRecovery');
+  assert.ok(min <= par('PER-02', 'loadWeeksBeforeRecovery'));
+  assert.ok(min <= par('PER-03', 'loadWeeksBeforeRecovery'));
+});
+
+test('PER-04 en PER-05: herstelweek is korter, met hoogstens één korte prikkel', () => {
+  assert.ok(par('PER-04', 'recoveryMinutesMaxShare') < 1);
+  assert.ok(par('PER-04', 'recoveryMinutesMaxShare') >= par('PER-04', 'recoveryLoadFactor'), 'rustiger werk mag relatief iets langer duren');
+  assert.equal(par('PER-05', 'recoveryHitSessions'), 1);
+  assert.ok(par('PER-05', 'recoveryHitWorkMaxShare') <= 0.6);
+});
+
+test('PER-22: accenten zijn sessietypes die de bibliotheek voor die sport heeft', () => {
+  const types = sport => new Set(require(`../docs/canon/workouts/${sport}.json`).workouts.map(w => w.sessietype));
+  const base = par('PER-22', 'baseAccents'), goal = par('PER-22', 'goalAccents');
+  for (const sport of ['fiets', 'loop']) {
+    const t = types(sport === 'loop' ? 'lopen' : sport);
+    assert.ok(base[sport].length > 0);
+    for (const a of base[sport]) assert.ok(t.has(a), `${sport}: ${a}`);
+  }
+  for (const [doel, accenten] of Object.entries(goal)) {
+    for (const a of accenten) assert.ok(types('fiets').has(a), `${doel}: ${a}`);
+    // Het laatste accent is de sessie die de planner nu altijd kiest.
+    assert.equal(accenten.at(-1) ?? null, planner.resolveHitType(doel, 'build'), doel);
+  }
 });
