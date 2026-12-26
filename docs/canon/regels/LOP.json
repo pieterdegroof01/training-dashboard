@@ -427,13 +427,13 @@
       ],
       "engine": [
         "planner.solveWeek",
-        "planner.RUN_QUALITY_LONG_GAP_DAYS"
+        "planner.RUN_QUALITY_LONG_GAP_DAYS",
+        "runPlan.planRunWeek"
       ],
-      "engine_volgt": "PLA2",
       "tests": [
         "test/canonlop.unit.test.js"
       ],
-      "toelichting": "Geen studie vergelijkt volgordes binnen een loopweek. De twee dagen volgen dezelfde 48 uur als PER-23 en sluiten aan bij het herstel van het autonome zenuwstelsel, dat na zware training tot ongeveer 48 uur duurt (Stanley et al. 2013). Wereldtoppers lopen twee tot drie keer hard per week op elf tot veertien sessies (Haugen et al. 2022); bij twee tot vier loopdagen naast fietsen of kracht is één keer daarmee in verhouding. Eén duidelijk langste loop is een keuze (Pieter, 26 december 2026): in de huidige planner zijn drie loopjes soms bijna even lang, waardoor geen enkele loop naar het doel groeit. De 80 procent is een eigen getal zonder bron. De lange loop groeit hoogstens met de sprongregel (LOP-04). Wie nu drie even lange lopen doet, houdt zijn minuten: de rustige lopen groeien dan niet mee tot de lange loop er duidelijk bovenuit steekt. De regel geldt niet binnen het beginnersschema (LOP-12), in de herstartweken (LOP-16) en bij één loop per week. De korte prikkel in een herstelweek (PER-05) telt als de kwaliteitsloop.",
+      "toelichting": "Geen studie vergelijkt volgordes binnen een loopweek. De twee dagen volgen dezelfde 48 uur als PER-23 en sluiten aan bij het herstel van het autonome zenuwstelsel, dat na zware training tot ongeveer 48 uur duurt (Stanley et al. 2013). Wereldtoppers lopen twee tot drie keer hard per week op elf tot veertien sessies (Haugen et al. 2022); bij twee tot vier loopdagen naast fietsen of kracht is één keer daarmee in verhouding. Eén duidelijk langste loop is een keuze (Pieter, 26 december 2026): zonder die regel worden drie loopjes bijna even lang en groeit geen enkele loop naar het doel. De 80 procent is een eigen getal zonder bron. De lange loop groeit hoogstens met de sprongregel (LOP-04). Wie nu drie even lange lopen doet, houdt zijn minuten: de rustige lopen groeien dan niet mee tot de lange loop er duidelijk bovenuit steekt. De regel geldt niet binnen het beginnersschema (LOP-12), in de herstartweken (LOP-16) en bij één loop per week. De korte prikkel in een herstelweek (PER-05) telt als de kwaliteitsloop.",
       "laatste_beoordeling": "2026-12-26"
     },
     {
@@ -1004,7 +1004,7 @@
     {
       "id": "LOP-19",
       "status": "actief",
-      "regel": "Tempo-, drempel- en VO2max-lopen komen pas in het plan bij een bekend drempeltempo en gemiddeld minstens 3 lopen en 90 loopminuten per week over de laatste 4 weken; dan mag het ook in week 1.",
+      "regel": "Tempo-, drempel- en VO2max-lopen komen pas in het plan bij een bekend drempeltempo en gemiddeld minstens 3 lopen en 90 loopminuten per week over de laatste 4 weken; dan mag het ook in week 1; wie in die weken al zulke lopen deed, houdt ze zolang de 2 zwaarste van die 4 weken eraan voldoen.",
       "toepassing": {
         "discipline": [
           "loop"
@@ -1037,6 +1037,15 @@
             8
           ],
           "constante": "RUN_QUALITY_WINDOW_WEEKS"
+        },
+        "runQualityKeepWeeks": {
+          "waarde": 2,
+          "eenheid": "zwaarste weken",
+          "band": [
+            1,
+            3
+          ],
+          "constante": "RUN_QUALITY_KEEP_WEEKS"
         }
       },
       "type": "keuze",
@@ -1045,13 +1054,14 @@
         "kluitenberg2016"
       ],
       "engine": [
+        "runPlan.runQualityReady",
         "runPlan.planRunWeek"
       ],
       "tests": [
         "test/canonlop.unit.test.js"
       ],
-      "toelichting": "Bij 90 minuten eindigt het beginnersschema (3 keer 30), en het kleinste drempelformat uit de bibliotheek (4 keer 6 minuten) is dan ongeveer een kwart van de week, wat past bij de pyramidale verdeling van PER-16. Beginners hadden meer blessures na een week met hogere ervaren zwaarte (Kluitenberg et al. 2016). De grens zelf is een eigen keuze. Wie eronder zit krijgt de versnellingen van LOP-18.",
-      "laatste_beoordeling": "2026-12-24"
+      "toelichting": "Bij 90 minuten eindigt het beginnersschema (3 keer 30), en het kleinste drempelformat uit de bibliotheek (4 keer 6 minuten) is dan ongeveer een kwart van de week, wat past bij de pyramidale verdeling van PER-16. Beginners hadden meer blessures na een week met hogere ervaren zwaarte (Kluitenberg et al. 2016). De grens zelf is een eigen keuze. Wie eronder zit krijgt de versnellingen van LOP-18. De 2 zwaarste weken (eigen keuze, PLA2): anders haalt de eigen herstelweek van het plan het gemiddelde onder de grens en verdwijnt het harde werk van wie precies op de grens traint.",
+      "laatste_beoordeling": "2026-12-26"
     },
     {
       "id": "LOP-20",
@@ -1109,7 +1119,6 @@
         "runPlan.weeksToRunGoal",
         "runPlan.runGoalWarnings"
       ],
-      "engine_volgt": "PLA2",
       "tests": [
         "test/canonlop.unit.test.js"
       ],

@@ -105,7 +105,10 @@ describe('forecastWeeks', () => {
     assert.equal(f[0].week_start, VOLGENDE);
     assert.equal(f.at(-1).week_start, getMondayOf('2026-09-27'));
     assert.equal(f.at(-1).events[0].name, 'Tien');
-    assert.deepEqual(f.map(w => [w.phase, w.is_deload]), s.rows.slice(1).map(r => [r.phase, r.is_deload]));
+    assert.deepEqual(f.map(w => w.phase), s.rows.slice(1).map(r => r.phase));
+    // Een beginnende loper heeft binnen het schema geen herstelweek (canon:LOP-12), daarna wel.
+    assert.equal(f[0].is_deload, false);
+    assert.ok(f.every((w, i) => !w.is_deload || s.rows[i + 1].is_deload));
   });
   test('week 1 is exact het getoonde plan', () => {
     assert.equal(f[0].minutes.running, minuten(Object.values(eerste.plan.sessions).flat()));

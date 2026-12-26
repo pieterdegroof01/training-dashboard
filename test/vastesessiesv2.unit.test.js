@@ -114,7 +114,7 @@ describe('PER-27: solveWeek telt de vaste rit mee', () => {
 
   test('lange vaste rit: de planner plant geen tweede lange rit', () => {
     const r = solveWeek(meso(), slots, state(), applyFixedSessions({}, club({ hard: false }), MONDAY, MONDAY), planParams(), NOW_MS);
-    const share = CANON.LONGEST_DAY_LOAD_SHARE;
+    const share = 0.35; // aandeel van de lange rit zonder fietsprofiel (planner.js)
     const big = r.prescriptions.filter(p => p.modality === 'cycling' && p.target_tss >= Math.round(r.diagnostics.budget.cycling.restTSS * share));
     assert.equal(big.length, 0, 'geen dag krijgt het lange-ritaandeel');
   });

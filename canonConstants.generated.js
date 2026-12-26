@@ -199,6 +199,7 @@ const CONSTANTEN = {
     "strength": 0,
     "hypertrophy": 0
   },
+  "HARD_SESSIONS_MAX_WEEK_SHARE": 0.5,
   "HIT_SESSION_TSS": 70,
   "HYPERTROPHY_REP_RANGE": [
     6,
@@ -274,7 +275,8 @@ const CONSTANTEN = {
     "heavyFromKg": 20
   },
   "LOAD_WEEKS_BEFORE_RECOVERY": 3,
-  "LONGEST_DAY_LOAD_SHARE": 0.35,
+  "LONG_RIDE_GROWTH": 0.1,
+  "LONG_RIDE_GROWTH_MIN_MINUTES": 10,
   "MAINTENANCE_HIT_SESSIONS": 2,
   "MAINTENANCE_MAX_SESSIONS": 3,
   "MAINTENANCE_MIN_SESSIONS": 2,
@@ -296,7 +298,6 @@ const CONSTANTEN = {
   "MUSCLE_SETS_WEEK_SUPPORT_FLOOR": 2,
   "MUSCLE_SETS_WEEK_TARGET": 10,
   "NOVICE_RAMP_CAP_CTL_PER_WEEK": 4,
-  "OTHER_DAY_MAX_LOAD_SHARE": 0.2,
   "PEAK_MAX_WEEKS_TO_EVENT": 4,
   "PHASE_RAMP_CTL": {
     "base": 6,
@@ -478,6 +479,8 @@ const CONSTANTEN = {
     ]
   ],
   "RIDE_NOVICE_WINDOW_DAYS": 365,
+  "RIDE_QUALITY_KEEP_WEEKS": 2,
+  "RIDE_QUALITY_KEEP_WEEK_MINUTES": 90,
   "RIDE_QUALITY_MIN_RIDES": 2,
   "RIDE_QUALITY_MIN_WEEK_MINUTES": 120,
   "RIDE_QUALITY_WINDOW_WEEKS": 4,
@@ -562,6 +565,7 @@ const CONSTANTEN = {
   "RUN_NOVICE_MAX_KM": 10,
   "RUN_NOVICE_WINDOW_DAYS": 365,
   "RUN_OWN_DAYS_MAX": 6,
+  "RUN_QUALITY_KEEP_WEEKS": 2,
   "RUN_QUALITY_LONG_GAP_DAYS": 2,
   "RUN_QUALITY_MIN_RUNS": 3,
   "RUN_QUALITY_MIN_WEEK_MINUTES": 90,
@@ -1101,6 +1105,24 @@ const CANON_REGELS = {
   },
   "FIE-08": {
     "parameters": {
+      "rideQualityKeepWeekMinutes": {
+        "band": [
+          60,
+          120
+        ],
+        "constante": "RIDE_QUALITY_KEEP_WEEK_MINUTES",
+        "eenheid": "fietsminuten per week",
+        "waarde": 90
+      },
+      "rideQualityKeepWeeks": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "RIDE_QUALITY_KEEP_WEEKS",
+        "eenheid": "zwaarste weken",
+        "waarde": 2
+      },
       "rideQualityMinRides": {
         "band": [
           1,
@@ -3084,7 +3106,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "LOP-09": {
-    "engine_volgt": "PLA2",
     "parameters": {
       "runEasyMaxShareOfLong": {
         "band": [
@@ -3512,6 +3533,15 @@ const CANON_REGELS = {
   },
   "LOP-19": {
     "parameters": {
+      "runQualityKeepWeeks": {
+        "band": [
+          1,
+          3
+        ],
+        "constante": "RUN_QUALITY_KEEP_WEEKS",
+        "eenheid": "zwaarste weken",
+        "waarde": 2
+      },
       "runQualityMinRuns": {
         "band": [
           2,
@@ -3553,7 +3583,6 @@ const CANON_REGELS = {
       "niveau": "waarschuwing",
       "tekst": "Deze datum is krap voor je huidige langste loop. Je kunt meedoen, maar reken op een rustig tempo of kies een latere datum."
     },
-    "engine_volgt": "PLA2",
     "parameters": {
       "runDefaultEasyPace": {
         "band": [
@@ -3708,7 +3737,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "PER-02": {
-    "engine_volgt": "PLA2",
     "parameters": {
       "loadWeeksBeforeRecovery": {
         "band": [
@@ -3751,7 +3779,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "PER-04": {
-    "engine_volgt": "PLA2",
     "parameters": {
       "recoveryLoadFactor": {
         "band": [
@@ -3776,7 +3803,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "PER-05": {
-    "engine_volgt": "PLA2",
     "parameters": {
       "recoveryHitSessions": {
         "band": [
@@ -4232,11 +4258,10 @@ const CANON_REGELS = {
     "type": "bewijs"
   },
   "PER-22": {
-    "engine_volgt": "PLA2",
     "parameters": {
       "baseAccents": {
         "constante": "BASE_ACCENTS",
-        "eenheid": "accent per opeenvolgend blok in de basisfase van een wedstrijddoel; het laatste blijft tot de opbouwfase",
+        "eenheid": "accent per blok in de basisfase van een wedstrijddoel, teruggeteld vanaf de opbouwfase; eerdere blokken houden het eerste accent",
         "waarde": {
           "fiets": [
             "sweetspot",
@@ -4368,25 +4393,24 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "PER-26": {
-    "engine_volgt": "PLA2",
     "parameters": {
-      "longestDayLoadShare": {
+      "longRideGrowth": {
         "band": [
-          0.25,
-          0.45
+          0.05,
+          0.2
         ],
-        "constante": "LONGEST_DAY_LOAD_SHARE",
-        "eenheid": "fractie van het weekdoel",
-        "waarde": 0.35
+        "constante": "LONG_RIDE_GROWTH",
+        "eenheid": "fractie per belastingsweek boven de langste rit van de laatste 30 dagen, boven niveau novice",
+        "waarde": 0.1
       },
-      "otherDayMaxLoadShare": {
+      "longRideGrowthMinMinutes": {
         "band": [
-          0.15,
-          0.3
+          5,
+          20
         ],
-        "constante": "OTHER_DAY_MAX_LOAD_SHARE",
-        "eenheid": "fractie van het weekdoel",
-        "waarde": 0.2
+        "constante": "LONG_RIDE_GROWTH_MIN_MINUTES",
+        "eenheid": "minuten per belastingsweek die de lange rit minstens mag groeien",
+        "waarde": 10
       }
     },
     "sterkte": "standaard",
@@ -4474,7 +4498,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "PER-28": {
-    "engine_volgt": "PLA2",
     "parameters": {
       "execCompleteFrac": {
         "band": [
@@ -4700,13 +4723,11 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "PLA-01": {
-    "engine_volgt": "PLA2",
     "parameters": {},
     "sterkte": "standaard",
     "type": "keuze"
   },
   "PLA-02": {
-    "engine_volgt": "PLA2",
     "parameters": {
       "planRestartStepsBack": {
         "band": [
@@ -4722,8 +4743,16 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "PLA-03": {
-    "engine_volgt": "PLA2",
     "parameters": {
+      "hardSessionsMaxWeekShare": {
+        "band": [
+          0.4,
+          0.6
+        ],
+        "constante": "HARD_SESSIONS_MAX_WEEK_SHARE",
+        "eenheid": "fractie van het fietsweekdoel dat de harde ritten samen hoogstens innemen, bij twee of meer ritten",
+        "waarde": 0.5
+      },
       "planStepMaxPerWeek": {
         "constante": "PLAN_STEP_MAX_PER_WEEK",
         "eenheid": "stappen per belastingsweek",

@@ -99,6 +99,8 @@ function rebuildEndurance(s, date, sessionType, targetTSS, maxDur, ctx, actie) {
   // De bouwer zet source 'planner' en aiGenerated; de herkomst blijft herkenbaar.
   const out = { ...coachMeta(s, ctx, actie), ...built, date };
   if (built.sessionType !== s.sessionType) delete out.runQuality;
+  // Het format is opnieuw gebouwd: de stap van het plan hoort er niet meer bij.
+  delete out.planStep; delete out.recoveryHit;
   if (REBUILD_SOURCES.has(s.source)) out.source = COACH_SOURCE;
   else if (s.source === undefined) delete out.source;
   else out.source = s.source;

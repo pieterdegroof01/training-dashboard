@@ -1911,6 +1911,7 @@ const {
   WEEK_TARGET_FLOOR_TSS, RECOVERY_LOAD_FACTOR, PYRAMIDAL_PHASE_DIST,
   BUILD_MAX_WEEKS_TO_EVENT, PEAK_MAX_WEEKS_TO_EVENT, FATLOSS_TRIGGER_KG,
   MAINTENANCE_MIN_SESSIONS, MAINTENANCE_MAX_SESSIONS, DEFAULT_BUDGET_WEEKS, DEFAULT_BUDGET_MARGIN, MAIN_SPORT_WEEKS, CANON_REGELS,
+  MIN_LOAD_WEEKS_BETWEEN_RECOVERY, BASE_ACCENTS, GOAL_ACCENTS,
 } = CANON;
 // Modifiers leveren geen eigen constante: masters (vanaf 50 jaar) lezen hun
 // waarde uit de regel zelf. canon:PER-03 canon:PER-08
@@ -2305,12 +2306,14 @@ function normalizeGoalEvents(list) {
 // tempo_blocks (3x20, 2x30 tempo/sweetspot), race_sim (racesimulatie met
 // klimblokken en fueling), critical_speed (lopen, 5-10 km), race_pace
 // (blokken op tijdritvermogen), vo2max_30_15 (series 30 s hard / 15 s rustig).
+// Basisfase: het accent van het laatste basisblok (canon:PER-22).
+const LAST_BASE_ACCENT = Object.freeze({ fiets: BASE_ACCENTS.fiets.slice(-1), loop: BASE_ACCENTS.loop.slice(-1) });
 const EVENT_PROFILES = Object.freeze({
   // Fiets, korter dan 8 min (proloog).
   short_steady: Object.freeze({
     sport: 'cycling', label: 'Kort en constant',
     distShift: Object.freeze({ low: -0.05, mid: 0, high: +0.05 }),
-    hit: Object.freeze({ base: ['threshold'], build: ['threshold', 'vo2max'], peak: ['anaerobic', 'vo2max'], taper: ['threshold', 'vo2max'], race_week: ['anaerobic'] }),
+    hit: Object.freeze({ base: LAST_BASE_ACCENT.fiets, build: ['threshold', 'vo2max'], peak: ['anaerobic', 'vo2max'], taper: ['threshold', 'vo2max'], race_week: ['anaerobic'] }),
     longShare: 0.35, longGrowsToEvent: false,
   }),
   // Fiets, 8-90 min constant (tijdrit, klimtijdrit). Ook het plan voor een
@@ -2322,42 +2325,42 @@ const EVENT_PROFILES = Object.freeze({
   threshold_steady: Object.freeze({
     sport: 'cycling', label: 'Drempel en constant',
     distShift: Object.freeze({ low: 0, mid: 0, high: 0 }),
-    hit: Object.freeze({ base: ['threshold'], build: ['threshold'], peak: ['race_pace', 'vo2max_30_15'], taper: ['threshold'], race_week: ['race_pace'] }),
+    hit: Object.freeze({ base: LAST_BASE_ACCENT.fiets, build: ['threshold'], peak: ['race_pace', 'vo2max_30_15'], taper: ['threshold'], race_week: ['race_pace'] }),
     longShare: 0.35, longGrowsToEvent: false,
   }),
   // Fiets, wisselend (criterium, wegwedstrijd). Lange rit blijft Z2-basis.
   variable: Object.freeze({
     sport: 'cycling', label: 'Wisselend',
     distShift: Object.freeze({ low: -0.05, mid: 0, high: +0.05 }),
-    hit: Object.freeze({ base: ['threshold'], build: ['over_under', 'vo2max'], peak: ['surges', 'vo2max'], taper: ['over_under'], race_week: ['surges'] }),
+    hit: Object.freeze({ base: LAST_BASE_ACCENT.fiets, build: ['over_under', 'vo2max'], peak: ['surges', 'vo2max'], taper: ['over_under'], race_week: ['surges'] }),
     longShare: 0.35, longGrowsToEvent: false,
   }),
   // Fiets, > 3 u of veel hoogtemeters (granfondo, klimtocht). Minder VO2max.
   long_steady: Object.freeze({
     sport: 'cycling', label: 'Lang',
     distShift: Object.freeze({ low: 0, mid: +0.05, high: -0.05 }),
-    hit: Object.freeze({ base: ['threshold'], build: ['tempo_blocks', 'sweetspot'], peak: ['race_sim', 'tempo_blocks'], taper: ['tempo_blocks'], race_week: ['race_sim'] }),
+    hit: Object.freeze({ base: LAST_BASE_ACCENT.fiets, build: ['tempo_blocks', 'sweetspot'], peak: ['race_sim', 'tempo_blocks'], taper: ['tempo_blocks'], race_week: ['race_sim'] }),
     longShare: 0.50, longGrowsToEvent: true, strength: true,
   }),
   // Lopen, tot 60 min (5-10 km): VO2max en critical speed in de piek.
   run_short: Object.freeze({
     sport: 'running', label: '5-10 km',
     distShift: Object.freeze({ low: -0.05, mid: 0, high: +0.05 }),
-    hit: Object.freeze({ base: ['threshold'], build: ['threshold', 'vo2max'], peak: ['critical_speed', 'vo2max'], taper: ['threshold'], race_week: ['critical_speed'] }),
+    hit: Object.freeze({ base: LAST_BASE_ACCENT.loop, build: ['threshold', 'vo2max'], peak: ['critical_speed', 'vo2max'], taper: ['threshold'], race_week: ['critical_speed'] }),
     longShare: 0.35, longGrowsToEvent: false,
   }),
   // Lopen, 60-150 min (halve marathon): drempel en tempo als kern.
   run_threshold: Object.freeze({
     sport: 'running', label: 'Halve marathon',
     distShift: Object.freeze({ low: -0.05, mid: +0.05, high: 0 }),
-    hit: Object.freeze({ base: ['threshold'], build: ['threshold', 'tempo_blocks'], peak: ['threshold', 'vo2max'], taper: ['threshold'], race_week: ['threshold'] }),
+    hit: Object.freeze({ base: LAST_BASE_ACCENT.loop, build: ['threshold', 'tempo_blocks'], peak: ['threshold', 'vo2max'], taper: ['threshold'], race_week: ['threshold'] }),
     longShare: 0.35, longGrowsToEvent: false,
   }),
   // Lopen, > 150 min (marathon, trail): lange duurloop met fueling als kern.
   run_long: Object.freeze({
     sport: 'running', label: 'Marathon en trail',
     distShift: Object.freeze({ low: +0.03, mid: 0, high: -0.03 }),
-    hit: Object.freeze({ base: ['threshold'], build: ['tempo_blocks', 'threshold'], peak: ['race_sim', 'threshold'], taper: ['tempo_blocks'], race_week: ['race_sim'] }),
+    hit: Object.freeze({ base: LAST_BASE_ACCENT.loop, build: ['tempo_blocks', 'threshold'], peak: ['race_sim', 'threshold'], taper: ['tempo_blocks'], race_week: ['race_sim'] }),
     longShare: 0.50, longGrowsToEvent: true, strength: true,
   }),
 });
@@ -2616,6 +2619,118 @@ function hoursTSSCap(weeklyHours, distribution) {
 // A-doel is altijd herstel. Zonder volgend A-doel telt de teller vooruit vanaf
 // de week na die herstelweek, anders vanaf PLAN_ORIGIN_MONDAY. De teller loopt
 // in de tijd altijd 1, 2, 3, herstel.
+//
+// Tussen twee herstelweken liggen minstens MIN_LOAD_WEEKS_BETWEEN_RECOVERY
+// belastingsweken (canon:PER-02): valt de terugtelling eerder, dan schuift de
+// herstelweek op, of vervalt hij als hij op de laatste week voor de taper komt.
+
+// Puur. Fase, blokweek en herstelweek per week, van `from` tot en met `until`
+// (maandagen). Het rekent vanaf de week na het vorige A-doel, of anders ruim een
+// blok terug, zodat dezelfde week elke keer dezelfde uitkomst krijgt en ook een
+// lopend blok zijn eerste weken kent.
+function weekSchedule({ from, until, aDates, cadence, planStart }) {
+  const aMondays = aDates.map(_mondayOfISO);
+  const past = aMondays.filter(m => m < from).pop() || null;
+  const backstop = _addDaysISO(from, -7 * (cadence + MIN_LOAD_WEEKS_BETWEEN_RECOVERY));
+  const start = past ? _addDaysISO(past, 7) : backstop;
+  const weeks = [];
+  let loadSince = Infinity, pending = false, shifted = false;
+  let lastLoadWeek = null, block = null;
+  for (let weekStart = start; weekStart <= until; weekStart = _addDaysISO(weekStart, 7)) {
+    // Anker: het eerstvolgende A-doel waarvan de week nog niet voorbij is.
+    const nextIdx = aMondays.findIndex(m => m >= weekStart);
+    const prevIdx = (nextIdx === -1 ? aMondays.length : nextIdx) - 1;
+    const prevMonday = prevIdx >= 0 ? aMondays[prevIdx] : null;
+    const postEvent = !!prevMonday && _addDaysISO(prevMonday, 7) === weekStart;
+
+    let phase, weekIndex, weeksToEvent = null, anchorDate = null, blockNo = null;
+    let lastBeforeTaper = false;
+    if (nextIdx !== -1) {
+      anchorDate = aDates[nextIdx];
+      weeksToEvent = _daysBetweenISO(weekStart, aMondays[nextIdx]) / 7 + 1;
+      phase = phaseForWeeksToEvent(weeksToEvent);
+      const j = weeksToEvent - TAPER_WEEKS; // 1 = laatste week vóór de taper
+      weekIndex = j >= 1 ? cadence - (j % cadence) : null;
+      lastBeforeTaper = j === 1;
+    } else {
+      phase = 'build';
+      // Zonder volgend A-doel: blokweek 1 in de week na de herstelweek die op
+      // het laatste A-doel volgt, anders vanaf PLAN_ORIGIN_MONDAY.
+      // Een later begonnen plan telt vanaf zijn eigen startweek (canon:PER-32).
+      const eventAnchor = prevMonday ? _addDaysISO(prevMonday, 14) : PLAN_ORIGIN_MONDAY;
+      const rollingAnchor = planStart && planStart > eventAnchor && weekStart >= planStart ? planStart : eventAnchor;
+      const n = Math.floor(_daysBetweenISO(rollingAnchor, weekStart) / 7);
+      weekIndex = ((n % cadence) + cadence) % cadence + 1;
+      blockNo = Math.floor(n / cadence);
+    }
+    const inTaper = phase === 'taper' || phase === 'race_week';
+    let isDeload = false;
+    if (inTaper) pending = false;
+    else if (postEvent) { isDeload = true; pending = false; }
+    else if (weekIndex === cadence || pending) {
+      // canon:PER-32: de startweek van een plan is nooit een herstelweek.
+      if (weekStart === planStart) { weekIndex = null; pending = false; }
+      else if (loadSince < MIN_LOAD_WEEKS_BETWEEN_RECOVERY) { pending = true; shifted = true; weekIndex = null; }
+      else if (pending && lastBeforeTaper) { pending = false; weekIndex = cadence - 1; }
+      else { isDeload = true; pending = false; }
+    }
+    if (isDeload) weekIndex = cadence;
+    else if (shifted && weekIndex != null) weekIndex = Math.min(loadSince + 1, cadence - 1);
+
+    // Een blok is een reeks belastingsweken tot en met de herstelweek (canon:PER-22).
+    if (inTaper || postEvent) block = null;
+    else if (!block) block = { start: weekStart, phases: [], no: blockNo };
+    const row = { weekStart, phase, weekIndex, isDeload, weeksToEvent, anchorDate, prevMonday,
+      prevEventDate: prevIdx >= 0 ? aDates[prevIdx] : null, postEvent, inTaper, block, lastLoadWeek };
+    weeks.push(row);
+    if (isDeload) { loadSince = 0; shifted = false; block = null; }
+    else if (!inTaper) {
+      loadSince += 1;
+      lastLoadWeek = weekStart;
+      block.phases.push(phase);
+    }
+  }
+  // Fase van het blok: waar de meeste belastingsweken in vallen, bij gelijke
+  // aantallen de latere, zodat het accent met het doel meebeweegt.
+  for (const b of new Set(weeks.map(w => w.block).filter(Boolean))) {
+    const count = ph => b.phases.filter(x => x === ph).length;
+    b.phase = [...b.phases].reverse().reduce((best, ph) => (best && count(best) >= count(ph) ? best : ph), null) || 'build';
+  }
+  // Blokken voor een A-doel tellen terug vanaf de taper: 0 is het laatste blok.
+  // Ook het aantal blokken tot het eind van de basisfase telt zo.
+  const byAnchor = new Map();
+  for (const b of new Set(weeks.filter(w => w.anchorDate && w.block).map(w => w.block))) {
+    const anchor = weeks.find(w => w.block === b).anchorDate;
+    byAnchor.set(anchor, [...(byAnchor.get(anchor) || []), b]);
+  }
+  for (const blocks of byAnchor.values()) {
+    let base = 0;
+    blocks.reverse().forEach((b, i) => { b.fromEnd = i; if (b.phase === 'base') b.baseFromEnd = base++; });
+  }
+  return weeks.filter(w => w.weekStart >= from);
+}
+
+// Puur. Harde sessietypes van een week (canon:PER-22): één accent per blok. In
+// taper en raceweek geldt het eventtype van die fase.
+//   hit: sessies per fase van het eventprofiel, of null zonder wedstrijddoel
+function accentForWeek(week, { goalType, sport, hit }) {
+  const b = week.block;
+  if (goalType === 'event') {
+    if (!hit) return [];
+    if (!b) return week.inTaper ? [...hit[week.phase]] : [];
+    if (b.phase !== 'base') return [...hit[b.phase]];
+    // Teruggeteld vanaf de opbouw: het laatste basisblok krijgt het laatste
+    // accent, alles van voor de reeks het eerste.
+    const list = BASE_ACCENTS[sport === 'running' ? 'loop' : 'fiets'];
+    return [list[Math.max(0, list.length - 1 - (b.baseFromEnd || 0))]];
+  }
+  const list = GOAL_ACCENTS[goalType] || (GOAL_PROFILES[goalType]?.hit === 'hold' ? GOAL_ACCENTS.maintenance : []);
+  if (!list.length || (!b && !week.inTaper)) return [];
+  if (!b) return [list[list.length - 1]];
+  if (b.fromEnd != null) return [list[list.length - 1 - (b.fromEnd % list.length)]];
+  return [list[((b.no || 0) % list.length + list.length) % list.length]];
+}
+
 function computeMacrocycle(input) {
   const {
     eventDate = null, nowMs = Date.now(), ctl = 0, historyDays = null, runningCtl = null,
@@ -2641,7 +2756,6 @@ function computeMacrocycle(input) {
     ...(eventDate && eventDate >= todayISO ? [eventDate] : []),
     ...(lastEventDate && lastEventDate < todayISO ? [lastEventDate] : []),
   ])].sort();
-  const aMondays = aDates.map(_mondayOfISO);
   const futureA = aDates.filter(d => d >= todayISO);
   const lastFutureMonday = [...futureA, ...events.filter(e => e.date >= todayISO).map(e => e.date)]
     .map(_mondayOfISO).sort().pop() || null;
@@ -2652,39 +2766,12 @@ function computeMacrocycle(input) {
   let ctlProj = ctl;
   let lastLoadTarget = null;
   const rows = [];
+  const schedule = weekSchedule({ from: monday0, until: _addDaysISO(monday0, (nWeeks - 1) * 7), aDates, cadence, planStart });
   for (let i = 0; i < nWeeks; i++) {
     const weekStart = _addDaysISO(monday0, i * 7);
     const weekEnd = _addDaysISO(weekStart, 6);
-    // Anker: het eerstvolgende A-doel waarvan de week nog niet voorbij is.
-    const nextIdx = aMondays.findIndex(m => m >= weekStart);
-    const prevMonday = (nextIdx === -1 ? aMondays : aMondays.slice(0, nextIdx)).slice(-1)[0] || null;
-    const postEventRecovery = !!prevMonday && _addDaysISO(prevMonday, 7) === weekStart;
-    const prevWeekWasPostEvent = !!prevMonday && _addDaysISO(prevMonday, 14) === weekStart;
-
-    let phase, weekIndex, weeksToEvent = null, anchorDate = null;
-    if (nextIdx !== -1) {
-      anchorDate = aDates[nextIdx];
-      weeksToEvent = _daysBetweenISO(weekStart, aMondays[nextIdx]) / 7 + 1;
-      phase = phaseForWeeksToEvent(weeksToEvent);
-      const j = weeksToEvent - TAPER_WEEKS; // 1 = laatste week vóór de taper
-      weekIndex = j >= 1 ? cadence - (j % cadence) : null;
-    } else {
-      phase = 'build';
-      // Zonder volgend A-doel: blokweek 1 in de week na de herstelweek die op
-      // het laatste A-doel volgt, anders vanaf PLAN_ORIGIN_MONDAY.
-      // Een later begonnen plan telt vanaf zijn eigen startweek (canon:PER-32).
-      const eventAnchor = prevMonday ? _addDaysISO(prevMonday, 14) : PLAN_ORIGIN_MONDAY;
-      const rollingAnchor = planStart && planStart > eventAnchor && weekStart >= planStart ? planStart : eventAnchor;
-      const n = Math.floor(_daysBetweenISO(rollingAnchor, weekStart) / 7);
-      weekIndex = ((n % cadence) + cadence) % cadence + 1;
-    }
-    const inTaper = phase === 'taper' || phase === 'race_week';
-    let isDeload = weekIndex === cadence;
-    if (postEventRecovery && !inTaper) { isDeload = true; weekIndex = cadence; }
-    // Nooit twee herstelweken op rij: na de verplichte herstelweek volgt een
-    // belastingsweek, ook als de terugtelling vanaf de taper daar herstel zet.
-    // canon:PER-32: de startweek van een plan ook niet.
-    else if (isDeload && (prevWeekWasPostEvent || weekStart === planStart)) { isDeload = false; weekIndex = null; }
+    const week = schedule[i];
+    const { phase, weekIndex, weeksToEvent, anchorDate, isDeload, inTaper } = week;
 
     const weekEvents = events.filter(e => e.date >= weekStart && e.date <= weekEnd);
     const bShare = bTaperShareForWeek(events, weekStart, weekEnd);
@@ -2712,6 +2799,9 @@ function computeMacrocycle(input) {
       { weeklyHours: weeklyHours || 0, level, discipline, phase }, params);
     const derived = deriveEventProfile(anchorEvent);
     const evProfile = derived ? EVENT_PROFILES[derived.key] : null;
+    // Een fietsdoel zonder profielvelden volgt het tijdritplan.
+    const hit = evProfile ? evProfile.hit : discipline === 'cycling' ? EVENT_PROFILES.threshold_steady.hit : null;
+    const accent = { types: accentForWeek(week, { goalType, sport: discipline, hit }), block_start: week.block ? week.block.start : null };
     const distribution = weekDistribution(prof.distributionModel, phase, goalType, isDeload,
       evProfile ? evProfile.distShift : null);
 
@@ -2762,7 +2852,14 @@ function computeMacrocycle(input) {
       is_deload: isDeload,
       weeks_to_event: weeksToEvent,
       anchor_date: anchorDate,
-      post_event_recovery: postEventRecovery && !inTaper,
+      post_event_recovery: week.postEvent && !inTaper,
+      // Laatste belastingsweek en vorige A-doel: maat voor de herstelweek
+      // (canon:PER-04) en voor de stap terug na een doel (canon:PLA-02).
+      last_load_week: week.lastLoadWeek,
+      prev_event_date: week.prevEventDate,
+      anchor_event: anchorEvent ? { date: anchorEvent.date, sport: anchorEvent.sport === 'running' ? 'running' : 'cycling', preset: anchorEvent.preset || null, duration_min: anchorEvent.duration_min || null } : null,
+      goal_type: goalType,
+      accent,
       events: weekEvents,
       event_days: eventDays,
       b_event_reduced: bReduced,
@@ -2779,7 +2876,7 @@ function computeMacrocycle(input) {
       cycling_level: deriveLevel({ ctl: ctlProj, historyDays }, 'cycling'),
       discipline,
       rationale: prof.rationale,
-      ...(derived ? { event_profile: eventProfileForWeek(derived, phase, isDeload, prof.timeBudget) } : {}),
+      ...(derived ? { event_profile: { ...eventProfileForWeek(derived, phase, isDeload, prof.timeBudget), ...(isDeload ? {} : { hit_types: [...accent.types] }) } } : {}),
     });
 
     // CTL-projectie voor de volgende rij met het echte PMC-model (EWMA):
@@ -6131,7 +6228,7 @@ module.exports = {
   LEG_LOAD_CLASSES, NO_CYCLING_CEILING, isLegsSession, isPlannedLegsSession, isChosenWorkout, hevyWorkoutOptions, computeLegLoad, legLoadClass,
   legExerciseClass, legRpeFactor, legLoadHistory, estimatePlannedLegLoad, legLoadEvents,
   cyclingCeilingFromEvent, cyclingCeilingAt, cyclingCeilingForDate, cyclingCeilingsForPlan,
-  computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
+  computeTrainingPlan, computeMacrocycle, weekSchedule, accentForWeek, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
   EVENT_PRIORITIES, B_EVENT_WEEK_FACTOR, A_EVENT_MIN_SPACING_WEEKS, NO_EVENT_CONSTRAINT,
   normalizeGoalEvents, validateEventProfile, deriveEventProfile, eventProfileForWeek, eventWorkForWeek, EVENT_PROFILES, EVENT_PROFILE_BOUNDS, EVENT_PROFILE_FIELDS, EVENT_PROFILE_PRESETS, EVENT_PROFILE_SURFACES, EVENT_EFFORT_PATTERNS, eventDayConstraintForDate, postEventRecovery, mergeDayConstraint, goalEventWarnings, raceDayTSS, bTaperShareForWeek, RACE_IF_BANDS, EVENT_DAY_TSS_FALLBACK,
   goalEventsFrom, effectiveGoals,

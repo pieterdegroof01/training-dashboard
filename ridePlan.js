@@ -11,7 +11,7 @@ const {
   RIDE_GROWTH_REFERENCE_WEEKS, RIDE_WEEK_GROWTH, RIDE_WEEK_GROWTH_MIN_MINUTES,
   RIDE_LONG_MAX_STEP_FRACTION, RIDE_LONG_MAX_STEP_MINUTES, RIDE_LONG_WINDOW_DAYS,
   RIDE_FIRST_INTERVAL, RIDE_FIRST_INTERVAL_AFTER_WEEKS, RIDE_FIRST_INTERVAL_STEP_WEEKS,
-  RIDE_QUALITY_MIN_RIDES, RIDE_QUALITY_MIN_WEEK_MINUTES, RIDE_QUALITY_WINDOW_WEEKS,
+  RIDE_QUALITY_MIN_RIDES, RIDE_QUALITY_MIN_WEEK_MINUTES, RIDE_QUALITY_WINDOW_WEEKS, RIDE_QUALITY_KEEP_WEEKS, RIDE_QUALITY_KEEP_WEEK_MINUTES,
   RIDE_DAYS_ADVISED,
   RIDE_EXTRA_DAY_FRACTION, RIDE_EXTRA_DAY_MIN_MINUTES, RIDE_EXTRA_DAY_HOLD_WEEKS, RIDE_LOW_VOLUME_MINUTES, RIDE_EXTRA_DAYS_LOW_VOLUME,
   RIDE_RESTART_GAP_DAYS, RIDE_RESTART_LONG_GAP_DAYS, RIDE_RESTART_FRACTION, RIDE_RESTART_LONG_FRACTION,
@@ -218,8 +218,10 @@ function computeRideProfile(activities, weekPlan, settings, weekStartISO, todayI
 // canon:FIE-08: genoeg ritten en minuten over de laatste weken.
 function rideQualityReady(profile) {
   const w = profile.weeks.slice(0, RIDE_QUALITY_WINDOW_WEEKS);
-  return sum(w.map(x => x.durations.length)) / RIDE_QUALITY_WINDOW_WEEKS >= RIDE_QUALITY_MIN_RIDES
-    && sum(w.map(x => sum(x.durations))) / RIDE_QUALITY_WINDOW_WEEKS >= RIDE_QUALITY_MIN_WEEK_MINUTES;
+  const enough = (values, min, n) => sum([...values].sort((a, b) => b - a).slice(0, n)) / n >= min;
+  const n = profile.recentHard ? RIDE_QUALITY_KEEP_WEEKS : RIDE_QUALITY_WINDOW_WEEKS;
+  return enough(w.map(x => x.durations.length), RIDE_QUALITY_MIN_RIDES, n)
+    && enough(w.map(x => sum(x.durations)), profile.recentHard ? RIDE_QUALITY_KEEP_WEEK_MINUTES : RIDE_QUALITY_MIN_WEEK_MINUTES, n);
 }
 
 // canon:FIE-07: herhalingen van het eerste blok, of 0 als het nog niet mag.

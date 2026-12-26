@@ -53,6 +53,11 @@ describe('regressie: doelen zonder profielvelden', () => {
     // elk doel. Hier zonder duur dus één Z2-dag, nu ook na A en C, en de dag
     // na een B-doel heet after_event met een dagteller in het label. Draai je
     // dat terug, dan is de uitvoer bit-gelijk aan de vorige twee hashes.
+    // Bewust bijgewerkt 2026-12-26 (PLA2, akkoord Pieter): herstelweken volgen
+    // canon:PER-02 (minstens twee belastingsweken ertussen, geen startweek en
+    // geen week vlak voor de taper), een week draagt het accent van zijn blok
+    // (canon:PLA-02), en rijen dragen last_load_week, prev_event_date,
+    // anchor_event, goal_type en accent. Vorige: 26dee333... en d70b2f4d....
     const prePer30 = JSON.parse(JSON.stringify(out, (k, v) => {
       if (k === 'event_days' && v) {
         const o = {};
@@ -65,9 +70,9 @@ describe('regressie: doelen zonder profielvelden', () => {
       return v;
     }));
     assert.strictEqual(sha(JSON.parse(JSON.stringify(out, noDisc))), 
-      '26dee333b77a107b22184a33188cc758dc76f34222a85bd799dabee221c236ae');
+      '7a88be39596d0487d77a2f6f0a645e361c0a382853874cad3a538176981fe91b');
     assert.strictEqual(sha(JSON.parse(JSON.stringify(prePer30, noDisc))),
-      'd70b2f4d8c4f8e142baef4bcc80a6d249e9b66a43d8e1451ba61157bf17557b3');
+      'dd52534613dd5492ccfc731b987631fc3546252a4d2d24e33dd4da25554fe389');
     const preC8b = JSON.parse(JSON.stringify(prePer30, (k, v) => {
       if (k === 'discipline' || k === 'cycling_level' || k === 'b_event_factor' || k === 'race_tss' || k === 'opener') return undefined;
       if (k === 'event_days' && v) {
@@ -80,7 +85,7 @@ describe('regressie: doelen zonder profielvelden', () => {
       }
       return v;
     }));
-    assert.strictEqual(sha(preC8b), '5e2c908db47737ebf2e9639f102fd5b456d8fb287913c206ee73dcd90a315a48');
+    assert.strictEqual(sha(preC8b), '050c99e05050be0b8f9432de70460e5802bb1e762b3fd6a498eda6c85994e93c');
   });
 
   test('lege profielvelden (null, "") geven hetzelfde als geen velden en geen event_profile', () => {

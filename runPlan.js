@@ -12,10 +12,10 @@ const {
   RUN_EXTRA_DAY_FRACTION, RUN_EXTRA_DAY_MIN_MINUTES, RUN_EXTRA_DAY_HOLD_WEEKS, RUN_LOW_VOLUME_MINUTES,
   RUN_RESTART_GAP_DAYS, RUN_RESTART_FRACTION, RUN_RESTART_MAX_MINUTES, RUN_RESTART_HOLD_WEEKS,
   RUN_FIRST_INTERVAL_AFTER_WEEKS, RUN_FIRST_INTERVAL_MIN_DAYS, RUN_FIRST_INTERVAL,
-  RUN_QUALITY_MIN_RUNS, RUN_QUALITY_MIN_WEEK_MINUTES, RUN_QUALITY_WINDOW_WEEKS,
+  RUN_QUALITY_MIN_RUNS, RUN_QUALITY_MIN_WEEK_MINUTES, RUN_QUALITY_WINDOW_WEEKS, RUN_QUALITY_KEEP_WEEKS,
   RUN_GOAL_MIN_WEEKS, RUN_GOAL_LONG_RUN_KM, RUN_DEFAULT_EASY_PACE,
   RUN_INJURY_WEEK_GROWTH, RUN_INJURY_EASY_WEEKS, RUN_INJURY_WINDOW_DAYS,
-  RUN_GROWTH_STOP_KM, RUN_OWN_DAYS_MAX,
+  RUN_GROWTH_STOP_KM, RUN_OWN_DAYS_MAX, RUN_EASY_MAX_SHARE_OF_LONG,
   EXEC_COMPLETE_FRAC, CANON_REGELS,
 } = require('./canonConstants.generated');
 
@@ -217,8 +217,10 @@ function computeRunProfile(activities, weekPlan, settings, weekStartISO, todayIS
 // canon:LOP-19: genoeg lopen en minuten over de laatste weken.
 function runQualityReady(profile) {
   const w = profile.weeks.slice(0, RUN_QUALITY_WINDOW_WEEKS);
-  return sum(w.map(x => x.durations.length)) / RUN_QUALITY_WINDOW_WEEKS >= RUN_QUALITY_MIN_RUNS
-    && sum(w.map(x => sum(x.durations))) / RUN_QUALITY_WINDOW_WEEKS >= RUN_QUALITY_MIN_WEEK_MINUTES;
+  const enough = (values, min, n) => sum([...values].sort((a, b) => b - a).slice(0, n)) / n >= min;
+  const n = (profile.quality && profile.quality.last) ? RUN_QUALITY_KEEP_WEEKS : RUN_QUALITY_WINDOW_WEEKS;
+  return enough(w.map(x => x.durations.length), RUN_QUALITY_MIN_RUNS, n)
+    && enough(w.map(x => sum(x.durations)), RUN_QUALITY_MIN_WEEK_MINUTES, n);
 }
 
 // Puur. Bovengrens van de loopweek als lopen de hoofdsport is (canon:LOP-22):
@@ -285,7 +287,9 @@ function restartMinutes(profile) {
 //   opts: { planned: [{ date, minutes }] al vaste lopen deze week,
 //           longDate (dag die de lange loop moet krijgen), hasLong (de week heeft al een lange loop),
 //           longWant(budget, slotMinuten) lengte volgens het eventprofiel, maxRunMin (sprongregel in afstand),
-//           hit (sessietype gewenst en tempo bekend), noQuality, qualityDay(date, longDate) -> bool, hold (LOP-17) }
+//           longGoalMin (minuten waar de lange loop naartoe groeit), maxTotal (plafond van een herstelweek),
+//           hit (sessietype gewenst en tempo bekend), qualityMin (duur van de stap, canon:PLA-03),
+//           recoveryHitMin (duur van de korte prikkel in een herstelweek, canon:PER-05), noQuality, qualityDay(date, longDate) -> bool, hold (LOP-17) }
 // → { mode, stap, budget, runs: [{ date, minutes, kind }], notes: [{ kind, ... }] }
 //   kind: runwalk | long | easy | quality | strides
 function planRunWeek(profile, week, days, opts = {}) {
@@ -362,13 +366,15 @@ function planRunWeek(profile, week, days, opts = {}) {
     else if (!ready && loading && profile.streak >= RUN_FIRST_INTERVAL_AFTER_WEEKS && nTotal >= RUN_FIRST_INTERVAL_MIN_DAYS) quality = 'strides';
     if (opts.hit && !ready) notes.push({ kind: 'run_quality_not_ready' });
   }
+  const recoveryHit = !!(week.is_deload && opts.recoveryHitMin && ready && !opts.hasQuality && !opts.noQuality);
+  if (recoveryHit) quality = 'quality';
   // canon:LOP-17: nieuwe intensiteit niet in een week met een extra loopdag, en
   // anders de loopminuten gelijk.
   // Is er geen dag voor de kwaliteitsloop, dan geldt de week zonder: de minuten
   // mogen dan gewoon groeien.
   const withoutQuality = () => {
     const r = planRunWeek(profile, week, days, { ...opts, noQuality: true });
-    if (quality === 'quality') r.notes.push({ kind: 'run_quality_no_slot' });
+    if (quality === 'quality' && !recoveryHit) r.notes.push({ kind: 'run_quality_no_slot' });
     return r;
   };
   const isNew = quality && (profile.quality.last == null || (quality === 'quality' && profile.quality.last === 0));
@@ -379,7 +385,7 @@ function planRunWeek(profile, week, days, opts = {}) {
   if (factor < 1) total = Math.round(Math.min(ref, cap) * factor);
   else if (extraDays) total = ref + extraDays * perExtra;
   else total = hold || !loading ? ref : Math.floor(ref * growth);
-  total = Math.min(total, cap);
+  total = Math.min(total, cap, opts.maxTotal ?? Infinity);
   const budget = Math.max(0, total - usedMinutes);
   let n = Math.min(nTotal - usedDates.length, Math.floor(budget / RUN_EXTRA_DAY_MIN_MINUTES));
   const usable = free.filter(d => d.minutes >= RUN_EXTRA_DAY_MIN_MINUTES);
@@ -398,17 +404,23 @@ function planRunWeek(profile, week, days, opts = {}) {
     || longDays.reduce((b, d) => (!b || d.minutes > b.minutes ? d : b), null);
 
   const runs = [];
-  let rest = budget, maxOther = Math.min(scaled, spike);
+  let rest = budget, maxOther = Math.min(scaled, spike), maxEasy = maxOther;
   if (longDay) {
-    const even = Math.ceil(budget / n);
+    // canon:LOP-09: zo lang dat de andere lopen er duidelijk onder blijven.
+    const even = Math.ceil(budget / (1 + RUN_EASY_MAX_SHARE_OF_LONG * (n - 1)));
+    // Naar het doel toe (canon:LOP-20), een stap van LOP-04 per belastingsweek.
+    const toGoal = opts.longGoalMin && loading && !extraDays
+      ? Math.min(opts.longGoalMin, Math.floor(longest * (1 + RUN_SPIKE_BAND.small))) : 0;
     // Het aandeel uit het eventprofiel mag hem langer maken, nooit korter dan wat
     // de atleet al loopt: de lange loop moet naar het doel groeien (canon:LOP-20).
-    const want = Math.max(scaled, even, opts.longWant ? opts.longWant(budget, longDay.minutes) : 0);
+    const want = Math.max(scaled, even, toGoal, opts.longWant ? opts.longWant(budget, longDay.minutes) : 0);
     const long = Math.min(longDay.minutes, budget - (n - 1) * RUN_EXTRA_DAY_MIN_MINUTES, spike, want);
     if (Math.min(longDay.minutes, budget, want) > spike) notes.push({ kind: 'run_spike_capped', date: longDay.date });
     runs.push({ date: longDay.date, minutes: long, kind: 'long' });
     rest -= long; n -= 1;
     maxOther = long; // geen loop is langer dan de lange loop
+    // Een rustige loop is hoogstens 80 procent van de lange, of wat hij al was.
+    maxEasy = Math.min(long, Math.max(Math.floor(long * RUN_EASY_MAX_SHARE_OF_LONG), loading ? usual : 0));
   }
   const longDate = longDay ? longDay.date : opts.longDate || null;
   const others = usable.filter(d => d !== longDay);
@@ -416,17 +428,20 @@ function planRunWeek(profile, week, days, opts = {}) {
     const okQuality = quality ? d => d.long !== false && (!opts.qualityDay || opts.qualityDay(d.date, longDate)) : null;
     const fixed = [...usedDates, ...(longDay ? [longDay.date] : [])];
     const chosen = (okQuality && pickDays(others, n, fixed, okQuality)) || pickDays(others, n, fixed);
-    const qDay = okQuality ? chosen.find(okQuality) : null;
+    // Liefst een dag waar de hele stap in past.
+    const qDays = okQuality ? chosen.filter(okQuality) : [];
+    const qDay = qDays.find(d => d.minutes >= (opts.qualityMin || 0)) || qDays.reduce((b, d) => (!b || d.minutes > b.minutes ? d : b), null);
     if (quality && !qDay) return withoutQuality();
     // Een hard format heeft een minimumduur: die loop krijgt eerst zijn gewone
     // duur, de rustige lopen verdelen wat overblijft.
     if (quality === 'quality') {
-      const min = Math.min(qDay.minutes, maxOther, Math.max(usual, Math.floor(rest / chosen.length)), rest - (chosen.length - 1) * RUN_EXTRA_DAY_MIN_MINUTES);
+      const min = Math.min(qDay.minutes, maxOther, recoveryHit ? opts.recoveryHitMin : Math.max(Math.round(usual * factor), Math.floor(rest / chosen.length), opts.qualityMin || 0), rest - (chosen.length - 1) * RUN_EXTRA_DAY_MIN_MINUTES);
+      if (recoveryHit && min < opts.recoveryHitMin) return withoutQuality();
       runs.push({ date: qDay.date, minutes: min, kind: quality });
       rest -= min;
     }
     const easy = quality === 'quality' ? chosen.filter(d => d !== qDay) : chosen;
-    const dur = splitRunMinutes(rest, easy.map(d => d.minutes), maxOther);
+    const dur = splitRunMinutes(rest, easy.map(d => d.minutes), maxEasy);
     easy.forEach((d, i) => { if (dur[i] > 0) runs.push({ date: d.date, minutes: dur[i], kind: d === qDay ? quality : 'easy' }); });
   } else if (quality) return withoutQuality();
   if (extraDays) notes.push({ kind: 'run_extra_day', dagen: extraDays });
@@ -476,7 +491,17 @@ function runGoalWarnings(events, profile, easyPaceSec = null) {
     const have = Math.floor(dayDiff(profile.weekStart, e.date) / 7) + 1;
     // In de laatste twee weken valt er niets meer op te bouwen.
     if (!need || have >= need || have <= GOAL_TAPER_WEEKS) return [];
-    return [{ kind: 'run_goal_tight', date: e.date, name: e.name || null, weeksNeeded: need, weeksLeft: have, text: CANON_REGELS['LOP-20'].atleetmelding.tekst }];
+    // De keuzes van canon:LOP-20: later, de langste kortere afstand die op deze
+    // datum wel past, of toch doorgaan.
+    const km = RUN_GOAL_LONG_RUN_KM;
+    const shorter = Object.keys(km).filter(p => km[p] < km[e.preset] && weeksToBuildRunGoal(p, profile, easyPaceSec) <= have)
+      .sort((a, b) => km[b] - km[a])[0];
+    const options = [
+      { kind: 'later', date: addDays(e.date, 7 * (need - have)) },
+      ...(shorter ? [{ kind: 'shorter', preset: shorter, date: e.date }] : []),
+      { kind: 'continue' },
+    ];
+    return [{ kind: 'run_goal_tight', date: e.date, name: e.name || null, weeksNeeded: need, weeksLeft: have, options, text: CANON_REGELS['LOP-20'].atleetmelding.tekst }];
   });
 }
 

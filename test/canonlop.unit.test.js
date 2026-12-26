@@ -377,6 +377,9 @@ test('LOP-20: weken tot het doel uit het profiel, en een melding bij een krappe 
   assert.equal(engine.weeksToRunGoal('5k', profiel([60, 60, 60])), 8);
   const ev = weken => [{ name: 'Tien', sport: 'running', preset: '10k', priority: 'A', date: dag(7 * weken - 1) }];
   assert.deepEqual(engine.runGoalWarnings(ev(10), begin).map(w => [w.kind, w.weeksNeeded, w.weeksLeft]), [['run_goal_tight', 22, 10]]);
+  // De keuzes: 12 weken later, een kortere afstand alleen als die wel past, of doorgaan.
+  assert.deepEqual(engine.runGoalWarnings(ev(10), begin)[0].options, [{ kind: 'later', date: dag(7 * 22 - 1) }, { kind: 'continue' }]);
+  assert.deepEqual(engine.runGoalWarnings(ev(16), begin)[0].options, [{ kind: 'later', date: dag(7 * 22 - 1) }, { kind: 'shorter', preset: '5k', date: dag(7 * 16 - 1) }, { kind: 'continue' }]);
   assert.deepEqual(engine.runGoalWarnings(ev(22), begin), []);
   assert.deepEqual(engine.runGoalWarnings([{ ...ev(10)[0], sport: 'cycling' }], begin), []);
 });

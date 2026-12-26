@@ -8,9 +8,11 @@
 const engine = require('./engine');
 const { addDaysISO } = require('./planOverview');
 const {
-  applyFixedSessions, fixedSkipNotes, isReplaceableSession, plannedRunDistanceM,
+  applyFixedSessions, fixedSkipNotes, isHardSession, isReplaceableSession, plannedRunDistanceM,
   sessionModality, solveWeek, summarizeWeek,
 } = require('./planner');
+
+const { RECOVERY_MINUTES_MAX_SHARE } = require('./canonConstants.generated');
 
 const isoDay = nowMs => new Date(nowMs).toISOString().slice(0, 10);
 
@@ -60,14 +62,41 @@ function mergeWeek(weekPlan, fixedSessions, planSessions, monday, todayISO, fixe
   return out;
 }
 
+// canon:LOP-12 en canon:FIE-02: het beginnersschema kent geen herstelweken; wie erin zit gaat door of
+// herhaalt zijn stap. Alleen als dat de enige duursport is, en niet in de week
+// na een doel (canon:PER-30).
+function withoutSchemeRecovery(row, runProfile, rideProfile) {
+  if (!row.is_deload || row.post_event_recovery) return row;
+  const inScheme = row.dominant_modality === 'running' ? runProfile.mode === 'beginner' && !(rideProfile.referenceMinutes > 0)
+    : row.dominant_modality === 'cycling' && rideProfile.mode === 'beginner' && !(runProfile.referenceMinutes > 0);
+  if (!inScheme) return row;
+  return { ...row, is_deload: false };
+}
+
+// canon:PER-04: hoeveel minuten fietsen en lopen een herstelweek hoogstens heeft,
+// uit de laatste belastingsweek waarin echt getraind is. Null zonder zo'n week.
+function recoveryMinutes(row, runProfile, rideProfile, today) {
+  if (!row.is_deload || !row.last_load_week) return null;
+  const minutes = profile => new Map(profile.weeks.map(w => [w.from, w.durations.reduce((t, m) => t + m, 0)]));
+  const run = minutes(runProfile), ride = minutes(rideProfile);
+  const trained = runProfile.weeks.map((_, i) => addDaysISO(row.last_load_week, -7 * i))
+    .map(week => ({ week, running: run.get(week) || 0, total: (run.get(week) || 0) + (ride.get(week) || 0) })).filter(w => w.total > 0);
+  let [last, before] = trained;
+  if (!last) return null;
+  // Een lopende week is nog niet af: dan telt de week ervoor als die groter was.
+  if (before && addDaysISO(last.week, 6) >= today && before.total > last.total) last = before;
+  return { total: Math.floor(last.total * RECOVERY_MINUTES_MAX_SHARE), running: Math.floor(last.running * RECOVERY_MINUTES_MAX_SHARE) };
+}
+
 // input: { meso, slots, weekPlan, fixedSessions, derivedRoles, state, params, nowMs }
 //   meso:  weekrij uit planner.buildMacrocycle, van deze of een latere week
 //   state: { thresholdPace, settings (runStart, runInjuryDate, rideStart, ftp, ftpDate, rideComplaintSince), activities, runningDailyETL, historyStartISO,
-//            hevyWorkouts, templatesById, progression, lighterToday, workoutEnvironment }
+//            hevyWorkouts, templatesById, progression, lighterToday, workoutEnvironment,
+//            poorRecovery (canon:PLA-06, nu nog door niemand gezet) }
 //   assumeDone: prognose; het plan van eerdere weken geldt als uitgevoerd
-// → { plan, weekPlan, skeleton, fixedCtx }
-function planWeek({ meso, slots, weekPlan, fixedSessions, derivedRoles, state, params, nowMs, assumeDone = false }) {
-  const monday = meso.week_start;
+// → { plan, weekPlan, skeleton, fixedCtx, meso (de weekrij zoals gepland) }
+function planWeek({ meso: row, slots, weekPlan, fixedSessions, derivedRoles, state, params, nowMs, assumeDone = false }) {
+  const monday = row.week_start;
   const today = isoDay(nowMs);
   const asOf = monday > today ? monday : today;
   const rideProfile = engine.computeRideProfile(state.activities, weekPlan, state.settings, monday, today, assumeDone);
@@ -76,6 +105,8 @@ function planWeek({ meso, slots, weekPlan, fixedSessions, derivedRoles, state, p
   const ftpStatus = engine.ftpStatus(state.activities, state.settings, today,
     { beginner: rideProfile.mode === 'beginner', pauseBefore: rideProfile.pauseBefore });
   const runs = withOpenRuns(state, weekPlan, today, asOf);
+  const runProfile = engine.computeRunProfile(state.activities, weekPlan, state.settings, monday, today, assumeDone);
+  const meso = withoutSchemeRecovery(row, runProfile, rideProfile);
   const solverState = {
     ftp: ftpStatus.ftp,
     ftpStatus,
@@ -89,7 +120,10 @@ function planWeek({ meso, slots, weekPlan, fixedSessions, derivedRoles, state, p
     runAcwr: engine.computeRunAcwr(runs.runningDailyETL, asOf, { historyStartISO: state.historyStartISO || null }),
     // Loophistorie voor de canonregels LOP. Leest open lopen zelf uit weekPlan,
     // dus de oorspronkelijke activiteiten meegeven.
-    runProfile: engine.computeRunProfile(state.activities, weekPlan, state.settings, monday, today, assumeDone),
+    runProfile,
+    recoveryMinutes: recoveryMinutes(meso, runProfile, rideProfile, today),
+    // canon:PLA-06: bij slecht herstel vervalt de korte prikkel van canon:PER-05.
+    poorRecovery: !!state.poorRecovery,
     // C5m: beenbelasting uit Hevy voor het fietsplafond.
     hevyWorkouts: state.hevyWorkouts,
     templatesById: state.templatesById,
@@ -127,7 +161,7 @@ function planWeek({ meso, slots, weekPlan, fixedSessions, derivedRoles, state, p
     diagnostics: plan.diagnostics,
     weekContext: { weeks: fixedCtx.weeks },
   };
-  return { plan, skeleton, fixedCtx, weekPlan: mergeWeek(weekPlan, fixedSessions, plan.sessions, monday, today, fixedCtx) };
+  return { plan, skeleton, fixedCtx, meso, weekPlan: mergeWeek(weekPlan, fixedSessions, plan.sessions, monday, today, fixedCtx) };
 }
 
 function weekMinutes(weekPlan, monday) {
@@ -141,27 +175,63 @@ function weekMinutes(weekPlan, monday) {
   return { ...out, total: out.cycling + out.running + out.strength };
 }
 
-// Weekminuten van week `from` tot en met de week van het laatste doel (zonder
-// A-doel minstens ROLLING_BLOCK_WEEKS, zie engine.computeMacrocycle). Elke week
-// wordt echt gepland op de tijdvakken van slotsFor(maandag), met de vorige
-// weken als gedaan. Geeft slotsFor null (geen tijdvakken bekend), dan is minutes
-// null in plaats van een te lage schatting. weekPlan bevat week `from` al. Een wedstrijd telt niet mee
-// in de minuten: de planner plant op die dag niets.
-function forecastWeeks({ rows, from, slotsFor, weekPlan, ...input }) {
-  let wp = weekPlan;
-  return rows.filter(r => r.week_start >= from).map(meso => {
-    const slots = meso.week_start === from ? [] : slotsFor(meso.week_start);
-    if (slots && meso.week_start !== from) wp = planWeek({ ...input, meso, slots, weekPlan: wp, assumeDone: true }).weekPlan;
-    return {
-      week_start: meso.week_start,
-      phase: meso.phase,
-      is_deload: !!meso.is_deload,
-      weeks_to_event: meso.weeks_to_event ?? null,
-      events: (meso.events || []).map(e => ({ name: e.name || '', date: e.date, priority: e.priority, sport: e.sport })),
-      endurance_tss_target: meso.endurance_tss_target,
-      minutes: slots ? weekMinutes(wp, meso.week_start) : null,
-    };
+// canon:PLA-01 en canon:PLA-02: het hele plan, van week `from` tot en met de week van
+// het laatste doel (zonder A-doel minstens ROLLING_BLOCK_WEEKS, zie
+// engine.computeMacrocycle). Elke week wordt echt gepland op de tijdvakken van
+// slotsFor(maandag), met de vorige weken als gedaan, zodat de lange sessie en de
+// harde sessie van week tot week groeien.
+//   weekPlan: het weekplan zoals het nu is
+//   planned: week `from` staat al in weekPlan en wordt niet opnieuw gepland
+// → { weekPlan, weeks: [{ meso, skeleton, minutes }] }. Geeft slotsFor null (geen
+// tijdvakken bekend), dan zijn skeleton en minutes null.
+function planToGoal({ rows, from, slotsFor, weekPlan, planned = false, ...input }) {
+  let wp = weekPlan || {};
+  const weeks = rows.filter(r => r.week_start >= from).map(row => {
+    if (planned && row.week_start === from) {
+      const { state } = input, today = isoDay(input.nowMs);
+      const profiles = [engine.computeRunProfile, engine.computeRideProfile].map(f => f(state.activities, wp, state.settings, from, today, true));
+      return { meso: withoutSchemeRecovery(row, ...profiles), skeleton: null, minutes: weekMinutes(wp, from) };
+    }
+    const slots = slotsFor(row.week_start);
+    if (!slots) return { meso: row, skeleton: null, minutes: null };
+    const out = planWeek({ ...input, meso: row, slots, weekPlan: wp, assumeDone: true });
+    wp = out.weekPlan;
+    return { meso: out.meso, skeleton: out.skeleton, minutes: weekMinutes(wp, row.week_start) };
   });
+  return { weekPlan: wp, weeks };
 }
 
-module.exports = { skeletonForWeek, storeSkeleton, withOpenRuns, mergeWeek, planWeek, weekMinutes, forecastWeeks };
+// Korte vorm van de trainingen van een week voor het voorbeeldplan.
+function weekSessions(weekPlan, monday) {
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    const date = addDaysISO(monday, i);
+    for (const s of weekPlan[date] || []) {
+      if (s.missed) continue;
+      out.push({ date, type: sessionModality(s), title: s.title || '', duration: Number(s.duration) || 0, session_type: s.sessionType || s.split || null,
+        hard: isHardSession(s), ...(s.planStep ? { step: s.planStep } : {}), ...(s.recoveryHit ? { short: true } : {}) });
+    }
+  }
+  return out;
+}
+
+// Prognose bij een net geplande week `from`: per week de fase, de doelen, de minuten
+// en de trainingen per dag. minutes en sessions zijn null zonder tijdvakken, in
+// plaats van een te lage schatting. Een wedstrijd telt niet mee in de minuten: de
+// planner plant op die dag niets.
+function forecastWeeks(input) {
+  const { weekPlan, weeks } = planToGoal({ ...input, planned: true });
+  return weeks.map(({ meso, minutes }) => ({
+    week_start: meso.week_start,
+    phase: meso.phase,
+    is_deload: !!meso.is_deload,
+    weeks_to_event: meso.weeks_to_event ?? null,
+    events: (meso.events || []).map(e => ({ name: e.name || '', date: e.date, priority: e.priority, sport: e.sport })),
+    endurance_tss_target: meso.endurance_tss_target,
+    accent: (meso.accent || {}).types || [],
+    minutes,
+    sessions: minutes ? weekSessions(weekPlan, meso.week_start) : null,
+  }));
+}
+
+module.exports = { skeletonForWeek, storeSkeleton, withOpenRuns, mergeWeek, planWeek, weekMinutes, planToGoal, forecastWeeks, recoveryMinutes };

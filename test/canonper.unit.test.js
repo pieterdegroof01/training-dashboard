@@ -30,8 +30,8 @@ test('PER-02 en PER-03: blokweek 3 om 1, vanaf 50 jaar 2 om 1', () => {
   assert.equal(macro({ masters: true }).cadence, par('PER-03', 'loadWeeksBeforeRecovery') + 1);
 });
 
-// Het huidige gedrag tot PLA2; de nieuwe vorm van PER-05 staat onderaan getoetst.
-test('PER-04 en PER-05: herstelweek op de registerfractie, en tot PLA2 volledig in de lage band', () => {
+// De korte harde prikkel van PER-05 staat in plantotdoel.unit.test.js.
+test('PER-04 en PER-05: herstelweek op de registerfractie, de verdeling volledig in de lage band', () => {
   assert.equal(engine.RECOVERY_LOAD_FACTOR, par('PER-04', 'recoveryLoadFactor'));
   assert.deepEqual(engine.weekDistribution('polarized', 'build', 'base', true), { low: 1, mid: 0, high: 0 });
   const rows = macro().rows;
@@ -173,11 +173,14 @@ test('PER-25: doel binnen het venster wint, ook met lager gewicht', () => {
   assert.equal(planner.resolveGoalPriority(goals(days + 1), week, NOW).dominant.type, 'strength');
 });
 
-test('PER-26: dagaandelen liggen in het register en laten ruimte voor de rest van de week', () => {
-  const lang = par('PER-26', 'longestDayLoadShare'), ander = par('PER-26', 'otherDayMaxLoadShare');
-  assert.equal(CANON.LONGEST_DAY_LOAD_SHARE, lang);
-  assert.equal(CANON.OTHER_DAY_MAX_LOAD_SHARE, ander);
-  assert.ok(lang > ander && lang < 0.5);
+test('PER-26: de lange rit groeit per belastingsweek met een kleine, eigen gekozen stap', () => {
+  const deel = par('PER-26', 'longRideGrowth'), minuten = par('PER-26', 'longRideGrowthMinMinutes');
+  assert.equal(CANON.LONG_RIDE_GROWTH, deel);
+  assert.equal(CANON.LONG_RIDE_GROWTH_MIN_MINUTES, minuten);
+  // Voorzichtiger dan de stap van een novice (FIE-06).
+  assert.ok(deel < CANON.RIDE_LONG_MAX_STEP_FRACTION && minuten < CANON.RIDE_LONG_MAX_STEP_MINUTES);
+  assert.equal(CANON.LONGEST_DAY_LOAD_SHARE, undefined);
+  assert.equal(CANON.OTHER_DAY_MAX_LOAD_SHARE, undefined);
 });
 
 test('PER-21 is een advies met een melding aan de atleet, geen planregel', () => {
@@ -185,7 +188,7 @@ test('PER-21 is een advies met een melding aan de atleet, geen planregel', () =>
   assert.ok(R['PER-21'].atleetmelding.tekst.length > 0);
 });
 
-// ── Regels die de planner pas met PLA2 volgt: samenhang binnen het register ──
+// ── Samenhang binnen het register; het gedrag staat in plantotdoel.unit.test.js ──
 test('PER-02 en PER-03: minstens twee belastingsweken tussen herstelweken past in elk blokritme', () => {
   const min = par('PER-02', 'minLoadWeeksBetweenRecovery');
   assert.ok(min <= par('PER-02', 'loadWeeksBeforeRecovery'));

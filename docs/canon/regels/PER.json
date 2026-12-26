@@ -92,10 +92,10 @@
       ],
       "engine": [
         "athleteParams.POPULATION_PRIORS",
-        "engine.computeMacrocycle"
+        "engine.computeMacrocycle",
+        "engine.weekSchedule"
       ],
-      "engine_volgt": "PLA2",
-      "toelichting": "Er is geen direct bewijs bij duursporters voor 3 om 1 tegenover 2 om 1 of een andere verhouding. De overtrainingsconsensus (Meeusen 2013) vraagt om afwisseling van belasting en herstel zonder een verhouding te noemen; in krachtsport ligt de praktijk op een deload om de 4 tot 6 weken (Bell 2023, Rogerson 2024). De monitoringliteratuur steunt individuele signalen boven een kalenderregel; daarom is de waarde een prior die de leerlaag binnen 2 tot 4 weken mag verschuiven. Niveau en urenbudget veranderen de verhouding nu niet. Het minimum van twee belastingsweken is een keuze (Pieter, 26 december 2026): na een A-doel is de eerste week altijd herstel, en de terugtelling vanaf de volgende taper kan kort daarna nog een herstelweek zetten. Die tweede schuift dan op of vervalt. De engine voorkomt nu alleen twee herstelweken direct na elkaar. Slecht herstel kan een herstelweek wel eerder laten beginnen (PLA-06).",
+      "toelichting": "Er is geen direct bewijs bij duursporters voor 3 om 1 tegenover 2 om 1 of een andere verhouding. De overtrainingsconsensus (Meeusen 2013) vraagt om afwisseling van belasting en herstel zonder een verhouding te noemen; in krachtsport ligt de praktijk op een deload om de 4 tot 6 weken (Bell 2023, Rogerson 2024). De monitoringliteratuur steunt individuele signalen boven een kalenderregel; daarom is de waarde een prior die de leerlaag binnen 2 tot 4 weken mag verschuiven. Niveau en urenbudget veranderen de verhouding nu niet. Het minimum van twee belastingsweken is een keuze (Pieter, 26 december 2026): na een A-doel is de eerste week altijd herstel, en de terugtelling vanaf de volgende taper kan kort daarna nog een herstelweek zetten. Die tweede schuift dan op tot er twee belastingsweken tussen zitten, en vervalt als hij daardoor op de laatste week voor de taper zou komen. Slecht herstel kan een herstelweek wel eerder laten beginnen (PLA-06).",
       "herbeoordeling": "Een gecontroleerde studie naar herstelweekfrequentie bij duursporters.",
       "tests": [
         "test/canonper.unit.test.js"
@@ -170,10 +170,10 @@
       ],
       "engine": [
         "engine.RECOVERY_LOAD_FACTOR",
-        "engine.computeMacrocycle"
+        "engine.computeMacrocycle",
+        "planWeek.recoveryMinutes"
       ],
-      "engine_volgt": "PLA2",
-      "toelichting": "Afgeleid uit de taperliteratuur, niet uit studies naar herstelweken: een volumereductie van 41 tot 60 procent bij behouden intensiteit geeft het grootste effect (Bosquet 2007, Wang 2023), en de deload-consensus in krachtsport verlaagt eveneens het volume (Bell 2023). 60 procent resterend ligt aan de milde kant van die band. De reductie geldt voor de duurbelasting; kracht volgt KRA-20. De grens in minuten is een keuze binnen dezelfde band (Pieter, 26 december 2026). Zonder die grens kan een herstelweek met alleen rustig werk langer duren dan een belastingsweek met intervallen: in een doorrekening met de huidige planner was dat 370 tegen 328 minuten. De laagste van de twee grenzen telt.",
+      "toelichting": "Afgeleid uit de taperliteratuur, niet uit studies naar herstelweken: een volumereductie van 41 tot 60 procent bij behouden intensiteit geeft het grootste effect (Bosquet 2007, Wang 2023), en de deload-consensus in krachtsport verlaagt eveneens het volume (Bell 2023). 60 procent resterend ligt aan de milde kant van die band. De reductie geldt voor de duurbelasting; kracht volgt KRA-20. De grens in minuten is een keuze binnen dezelfde band (Pieter, 26 december 2026). Zonder die grens kan een herstelweek met alleen rustig werk langer duren dan een belastingsweek met intervallen: in een doorrekening van 26 december 2026 was dat 370 tegen 328 minuten. De laagste van de twee grenzen telt.",
       "herbeoordeling": "Een studie die herstelweken zelf vergelijkt.",
       "tests": [
         "test/canonper.unit.test.js"
@@ -215,10 +215,10 @@
         "spiering2021"
       ],
       "engine": [
-        "engine.weekDistribution"
+        "engine.weekDistribution",
+        "planner.shortHardSession"
       ],
-      "engine_volgt": "PLA2",
-      "toelichting": "Afgeleid uit onderzoek naar tapers en onderhoud, niet naar herstelweken. De taper-meta-analyse (Bosquet 2007), de onderhoudsstudies (Hickson 1985, Spiering 2021) en de deload-consensus (Bell 2023) wijzen op volume verlagen en intensiteit behouden. Eén week zonder intensiteit kost waarschijnlijk weinig (Mujika 2000), dus overslaan bij slecht herstel is geen verlies. De helft van de tijd in de doelzone volgt de volumereductie van 41 tot 60 procent bij Bosquet; toepassing op één sessie is onze keuze. Heeft het blok geen harde sessie (PER-22, PER-31, of een atleet die nog niet aan intensiteit toe is), dan heeft de herstelweek er ook geen. De dagen na een wedstrijd volgen PER-30. Besluit Pieter, 26 december 2026; daarvoor was een herstelweek altijd volledig rustig, en zo plant de engine nog.",
+      "toelichting": "Afgeleid uit onderzoek naar tapers en onderhoud, niet naar herstelweken. De taper-meta-analyse (Bosquet 2007), de onderhoudsstudies (Hickson 1985, Spiering 2021) en de deload-consensus (Bell 2023) wijzen op volume verlagen en intensiteit behouden. Eén week zonder intensiteit kost waarschijnlijk weinig (Mujika 2000), dus overslaan bij slecht herstel is geen verlies. De helft van de tijd in de doelzone volgt de volumereductie van 41 tot 60 procent bij Bosquet; toepassing op één sessie is onze keuze. Heeft het blok geen harde sessie (PER-22, PER-31, of een atleet die nog niet aan intensiteit toe is), dan heeft de herstelweek er ook geen. De dagen na een wedstrijd volgen PER-30. Besluit Pieter, 26 december 2026; daarvoor was een herstelweek altijd volledig rustig.",
       "herbeoordeling": "Een studie die herstelweken met en zonder intensiteit vergelijkt bij duursporters.",
       "tests": [
         "test/canonper.unit.test.js"
@@ -997,7 +997,7 @@
               "threshold"
             ]
           },
-          "eenheid": "accent per opeenvolgend blok in de basisfase van een wedstrijddoel; het laatste blijft tot de opbouwfase",
+          "eenheid": "accent per blok in de basisfase van een wedstrijddoel, teruggeteld vanaf de opbouwfase; eerdere blokken houden het eerste accent",
           "constante": "BASE_ACCENTS"
         }
       },
@@ -1013,10 +1013,10 @@
       ],
       "engine": [
         "planner.resolveHitType",
-        "engine.GOAL_PROFILES"
+        "engine.GOAL_PROFILES",
+        "engine.accentForWeek"
       ],
-      "engine_volgt": "PLA2",
-      "toelichting": "Een blok is een reeks belastingsweken tot en met de herstelweek (PER-02). Eén accent per blok geeft elk blok een eigen lijn waarop de stap groeit (PLA-03); de volgorde is een keuze. Bij 63 goed getrainde fietsers gaven drie volgordes van intervalblokken over 12 weken evenveel vooruitgang (Sylta 2016). Drempelwerk voor ftp en VO2max-intervallen voor vo2max volgen uit specificiteit; voor VO2max is er steun (Wen 2019; bij fietsers 30/15 boven lange intervallen, Rønnestad 2015), voor drempelvermogen niet (Oliveira 2024). De sessies per eventtype in opbouw en piek staan in de canonsectie Specificiteit per eventtype en verhuizen naar het domein EVT. Is de voorbereiding korter dan een hele basisfase, dan vervallen de eerste accenten. Fatloss en base krijgen nog geen harde sessie, terwijl bij minder volume juist intensiteit het behoud draagt (Spiering 2021, Hickson 1985); dat open punt staat als CAN02g in PROGRESS.md. De engine kiest nu per doeltype één soort harde sessie en in de basisfase altijd drempel.",
+      "toelichting": "Een blok is een reeks belastingsweken tot en met de herstelweek (PER-02). Eén accent per blok geeft elk blok een eigen lijn waarop de stap groeit (PLA-03); de volgorde is een keuze. Bij 63 goed getrainde fietsers gaven drie volgordes van intervalblokken over 12 weken evenveel vooruitgang (Sylta 2016). Drempelwerk voor ftp en VO2max-intervallen voor vo2max volgen uit specificiteit; voor VO2max is er steun (Wen 2019; bij fietsers 30/15 boven lange intervallen, Rønnestad 2015), voor drempelvermogen niet (Oliveira 2024). De sessies per eventtype in opbouw en piek staan in de canonsectie Specificiteit per eventtype en verhuizen naar het domein EVT. Is de voorbereiding korter dan een hele basisfase, dan vervallen de eerste accenten. Fatloss en base krijgen nog geen harde sessie, terwijl bij minder volume juist intensiteit het behoud draagt (Spiering 2021, Hickson 1985); dat open punt staat als CAN02g in PROGRESS.md. Een blok hoort bij de fase waarin de meeste belastingsweken vallen, bij gelijke aantallen de latere. De basisblokken tellen terug vanaf de opbouw: het laatste krijgt de drempel, elk blok daarvoor het eerste accent. Zo verandert het accent van een week niet als het plan later opnieuw wordt gemaakt.",
       "herbeoordeling": "Besluit over een harde sessie bij base en fatloss (CAN02g), en de omzetting van het domein EVT.",
       "tests": [
         "test/canonper.unit.test.js"
@@ -1175,23 +1175,23 @@
         ]
       },
       "parameters": {
-        "longestDayLoadShare": {
-          "waarde": 0.35,
-          "eenheid": "fractie van het weekdoel",
+        "longRideGrowth": {
+          "waarde": 0.1,
+          "eenheid": "fractie per belastingsweek boven de langste rit van de laatste 30 dagen, boven niveau novice",
           "band": [
-            0.25,
-            0.45
+            0.05,
+            0.2
           ],
-          "constante": "LONGEST_DAY_LOAD_SHARE"
+          "constante": "LONG_RIDE_GROWTH"
         },
-        "otherDayMaxLoadShare": {
-          "waarde": 0.2,
-          "eenheid": "fractie van het weekdoel",
+        "longRideGrowthMinMinutes": {
+          "waarde": 10,
+          "eenheid": "minuten per belastingsweek die de lange rit minstens mag groeien",
           "band": [
-            0.15,
-            0.3
+            5,
+            20
           ],
-          "constante": "OTHER_DAY_MAX_LOAD_SHARE"
+          "constante": "LONG_RIDE_GROWTH_MIN_MINUTES"
         }
       },
       "type": "keuze",
@@ -1205,8 +1205,7 @@
       "engine": [
         "planner.solveWeek"
       ],
-      "engine_volgt": "PLA2",
-      "toelichting": "Besluit Pieter, 26 december 2026: dag en lengte blijken uit de beschikbaarheid, ook als die per week verschilt, en zijn nooit een vaste dag of een vast aantal minuten. Vraagt het doel meer dan de ruimste dag toelaat, dan zegt het plan dat. De groei blijft binnen LOP-04 voor lopers en FIE-06 voor fietsers op niveau novice; voor andere fietsers kent de canon geen groeigrens en begrenst het weekdoel. In herstelweek, taper en wedstrijdweek is de sessie korter. Een vaste sessie (PER-27) en een wedstrijd met zijn hersteldagen (PER-30) gaan voor. Wie een lange sessie mist haalt hem niet in; de volgende begint bij wat wel gedaan is. Dat lange sessies horen bij een lang doel is specificiteit. Direct bewijs dat juist lange ritten je langer sterk houden is er nauwelijks: bij 35 ongetrainde en recreatieve volwassenen verbeterde dat na 10 weken met veel rustige uren en met weinig zware uren ongeveer evenveel (Matomäki 2023), en bij 14 amateurwielrenners hield de sterkere groep meer vermogen over maar voorspelde trainingsvolume dat niet (Barsumyan 2025). Het principe van zware en lichte dagen heeft beperkte steun (Foster 1998, Schwellnus 2016). De twee aandelen in de parameters horen bij de oude verdeling, 35 procent van het resterende weekdoel op de langste dag en hoogstens 20 procent op een andere. De planner rekent er nog mee; ze vervallen als norm zodra PLA2 klaar is.",
+      "toelichting": "Besluit Pieter, 26 december 2026: dag en lengte blijken uit de beschikbaarheid, ook als die per week verschilt, en zijn nooit een vaste dag of een vast aantal minuten. Vraagt het doel meer dan de ruimste dag toelaat, dan zegt het plan dat. De groei blijft binnen LOP-04 voor lopers en FIE-06 voor fietsers op niveau novice; voor andere fietsers geldt de voorzichtige groei hieronder en begrenst het weekdoel. In herstelweek, taper en wedstrijdweek is de sessie korter. Een vaste sessie (PER-27) en een wedstrijd met zijn hersteldagen (PER-30) gaan voor. Wie een lange sessie mist haalt hem niet in; de volgende begint bij wat wel gedaan is. Dat lange sessies horen bij een lang doel is specificiteit. Direct bewijs dat juist lange ritten je langer sterk houden is er nauwelijks: bij 35 ongetrainde en recreatieve volwassenen verbeterde dat na 10 weken met veel rustige uren en met weinig zware uren ongeveer evenveel (Matomäki 2023), en bij 14 amateurwielrenners hield de sterkere groep meer vermogen over maar voorspelde trainingsvolume dat niet (Barsumyan 2025). Het principe van zware en lichte dagen heeft beperkte steun (Foster 1998, Schwellnus 2016). De groei boven niveau novice is een eigen, voorzichtige keuze zonder bron: per belastingsweek 10 procent, minstens 10 minuten, gerekend vanaf de langste rit van de laatste 30 dagen. Bij een lang doel stopt de groei op 75 procent van de verwachte duur, tenzij de atleet al langer rijdt. De lange rit is hoogstens de helft van de fietsweek, dezelfde grens als FIE-09, tenzij de andere ritdagen al vol zitten. Andere ritten zijn nooit langer dan de lange. De oude vaste aandelen van 35 en 20 procent van het weekdoel zijn vervallen. Bij kracht als hoofddoel groeit de lange sessie niet (INT-15).",
       "tests": [
         "test/canonper.unit.test.js"
       ],
@@ -1387,9 +1386,9 @@
       "engine": [
         "planner.scoreWorkoutExecution",
         "planner.computeProgressionLevels",
-        "planner.selectWorkout"
+        "planner.selectWorkout",
+        "planner.stepWorkout"
       ],
-      "engine_volgt": "PLA2",
       "toelichting": "Productkeuze (Pieter, 20 december 2026: progressie vooral op uitvoering, flexibel, met een optionele RPE-tik), naar het model van TrainerRoad (Progression Levels per zone) en Xert (bij vermoeidheid een lichtere workout). Uitvoering wordt per herhaling gemeten op de vermogensstream (lopen: snelheid), niet op het rittotaal, omdat warming-up en rust een ritgemiddelde verdunnen. Bij samengestelde blokken (30/15, 40/20, maximale inspanningen met variabele duur) geldt de ondergrens van de belastingszone van het blok, want het blokgemiddelde ligt per definitie onder het doel van het harde deel. Een herhaling boven het bereik telt als gehaald. De drempels (90%, 50%, 3%), de verwachte RPE per energiesysteem, de detrainingsstap en de readinessgrens zijn eigen keuzes zonder bron; de readinessgrens is dezelfde 50 waaronder de engine al een herstelrit voorstelt, de TSB-drempel is de waarschuwingsdrempel uit de instellingen. Dat bijsturen op de atleet minstens zo goed werkt als een vast plan is onderzocht met HRV-gestuurde duurtraining en RPE-autoregulatie bij kracht (gelijk of iets beter); die studies staan nog niet in de bibliografie, dus deze regel blijft keuze. Een gemiste sessie verandert het niveau niet. De vooruitblik met geplande stappen is een keuze (Pieter, 26 december 2026): zonder die aanname blijft de zware training in elke toekomstige week op het niveau van vandaag staan. Een geplande stap verandert het gemeten niveau niet; zodra er een uitvoering is, telt die.",
       "herbeoordeling": "Uitkomsten over meerdere blokken (stijgt het niveau sneller dan FTP of drempeltempo), of een vergelijkende studie naar autoregulatie bij duurtraining.",
       "tests": [

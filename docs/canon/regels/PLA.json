@@ -7,7 +7,10 @@
       "regel": "Het plan volgt uit doel, fase, beschikbaarheid, niveau, uitvoering en herstel. Het kent geen vaste dagen, minuten of aantallen; getallen in de canon zijn grenzen of startwaarden.",
       "type": "keuze",
       "sterkte": "standaard",
-      "engine_volgt": "PLA2",
+      "engine": [
+        "planWeek.planToGoal",
+        "planner.solveWeek"
+      ],
       "tests": [
         "test/canonpla.unit.test.js"
       ],
@@ -31,7 +34,11 @@
       },
       "type": "keuze",
       "sterkte": "standaard",
-      "engine_volgt": "PLA2",
+      "engine": [
+        "engine.weekSchedule",
+        "planWeek.planToGoal",
+        "planner.stepWorkout"
+      ],
       "tests": [
         "test/canonpla.unit.test.js"
       ],
@@ -53,15 +60,26 @@
           "waarde": 1,
           "eenheid": "stappen per belastingsweek",
           "constante": "PLAN_STEP_MAX_PER_WEEK"
+        },
+        "hardSessionsMaxWeekShare": {
+          "waarde": 0.5,
+          "eenheid": "fractie van het fietsweekdoel dat de harde ritten samen hoogstens innemen, bij twee of meer ritten",
+          "band": [
+            0.4,
+            0.6
+          ],
+          "constante": "HARD_SESSIONS_MAX_WEEK_SHARE"
         }
       },
       "type": "keuze",
       "sterkte": "standaard",
-      "engine_volgt": "PLA2",
+      "engine": [
+        "planner.stepWorkout"
+      ],
       "tests": [
         "test/canonpla.unit.test.js"
       ],
-      "toelichting": "Een stap is het eerstvolgende zwaardere format in dezelfde lijn: een hoger workoutniveau (PER-28) of meer tijd in de doelzone. Keuze zonder bron: het voorkomt sprongen en stilstand. Haalt de atleet een zwaardere workout dan gepland, dan tilt PER-28 het gemeten niveau en gaat het plan van daaruit met één stap per week verder. De eerste belastingsweek na een herstelweek neemt de eerstvolgende stap, tenzij de laatste niet gehaald is. Past het zwaardere format niet in de beschikbare tijd, dan blijft de stap staan. Bij lopen geldt daarnaast LOP-17.",
+      "toelichting": "Een stap is het eerstvolgende zwaardere format in dezelfde lijn: een hoger workoutniveau (PER-28) of meer tijd in de doelzone. Keuze zonder bron: het voorkomt sprongen en stilstand. Haalt de atleet een zwaardere workout dan gepland, dan tilt PER-28 het gemeten niveau en gaat het plan van daaruit met één stap per week verder. De eerste belastingsweek na een herstelweek neemt de eerstvolgende stap, tenzij de laatste niet gehaald is. Past het zwaardere format niet in de beschikbare tijd, dan blijft de stap staan. Bij lopen geldt daarnaast LOP-17. Een geplande stap wordt altijd met al zijn herhalingen gepland: de duur en de belasting volgen de stap, en de rustige ritten verdelen wat overblijft. Neemt het zware werk daardoor meer dan de helft van het fietsweekdoel in, dan blijft de stap ook staan. Die helft is een eigen keuze en sluit aan op FIE-09.",
       "laatste_beoordeling": "2026-12-26"
     },
     {

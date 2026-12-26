@@ -483,7 +483,7 @@
     {
       "id": "FIE-08",
       "status": "actief",
-      "regel": "Sessies met wattdoel uit de bibliotheek (sweetspot, drempel, VO2max en zwaarder) komen pas in het plan met een geldige FTP (FIE-04) en gemiddeld minstens 2 ritten en 120 fietsminuten per week over de laatste 4 weken; dan mag het ook in week 1.",
+      "regel": "Sessies met wattdoel uit de bibliotheek (sweetspot, drempel, VO2max en zwaarder) komen pas in het plan met een geldige FTP (FIE-04) en gemiddeld minstens 2 ritten en 120 fietsminuten per week over de laatste 4 weken; dan mag het ook in week 1; wie in die weken al sessies met wattdoel deed, houdt ze zolang de 2 zwaarste van die 4 weken gemiddeld 2 ritten en 90 fietsminuten halen.",
       "toepassing": {
         "discipline": [
           "fiets"
@@ -516,6 +516,24 @@
             8
           ],
           "constante": "RIDE_QUALITY_WINDOW_WEEKS"
+        },
+        "rideQualityKeepWeeks": {
+          "waarde": 2,
+          "eenheid": "zwaarste weken",
+          "band": [
+            1,
+            3
+          ],
+          "constante": "RIDE_QUALITY_KEEP_WEEKS"
+        },
+        "rideQualityKeepWeekMinutes": {
+          "waarde": 90,
+          "eenheid": "fietsminuten per week",
+          "band": [
+            60,
+            120
+          ],
+          "constante": "RIDE_QUALITY_KEEP_WEEK_MINUTES"
         }
       },
       "type": "keuze",
@@ -527,8 +545,8 @@
       "tests": [
         "test/canonfie.unit.test.js"
       ],
-      "toelichting": "Het lichtste sweetspotformat (2 keer 10 minuten) is bij 120 minuten een zesde van de week, wat past bij de pyramidale verdeling van een beginner (PER-15, PER-16). Lager dan de grens bij lopen (3 lopen, 90 minuten, LOP-19), want 2 ritten per week is een normale fietsweek en fietsen geeft geen schokbelasting. De grens zelf is een keuze. Wie eronder zit krijgt FIE-07. Het aantal harde sessies en de rust ertussen staan in PER-23.",
-      "laatste_beoordeling": "2026-12-24"
+      "toelichting": "Het lichtste sweetspotformat (2 keer 10 minuten) is bij 120 minuten een zesde van de week, wat past bij de pyramidale verdeling van een beginner (PER-15, PER-16). Lager dan de grens bij lopen (3 lopen, 90 minuten, LOP-19), want 2 ritten per week is een normale fietsweek en fietsen geeft geen schokbelasting. De grens zelf is een keuze. Wie eronder zit krijgt FIE-07. Het aantal harde sessies en de rust ertussen staan in PER-23. De 2 zwaarste weken en 90 minuten (eigen keuze, PLA2): anders haalt de eigen herstelweek van het plan het gemiddelde onder de grens en verdwijnt het harde werk van wie precies op de grens traint. Een week met een harde rit telt bij gelijke belasting ook minder minuten dan een rustige.",
+      "laatste_beoordeling": "2026-12-26"
     },
     {
       "id": "FIE-09",

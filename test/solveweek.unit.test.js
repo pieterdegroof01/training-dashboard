@@ -165,7 +165,7 @@ describe('solveWeek — C5a', () => {
     assert.ok(result.diagnostics.constraints.some(c => c.kind === 'acwr_warn'));
   });
 
-  test('g. referentieweek van 100 min begrenst het loopvolume op 110 min ondanks hogere running_minutes_cap', () => {
+  test('g. referentieweek van 100 min begrenst het loopvolume op hoogstens 110 min ondanks hogere running_minutes_cap', () => {
     const meso = mesoRow({
       phase: 'build', dominant_type: 'base', dominant_modality: 'cycling',
       strength_sessions: 0, running_minutes_cap: 300, endurance_tss_target: 100,
@@ -181,7 +181,8 @@ describe('solveWeek — C5a', () => {
     const totalMin = Object.values(result.sessions).flat()
       .filter(s => s.type === 'running')
       .reduce((s, x) => s + x.duration, 0);
-    assert.ok(Math.abs(totalMin - 110) < 1e-6, `totalMin=${totalMin}`);
+    // De lange loop groeit naar 55 (LOP-04), de rustige loop houdt zijn 50.
+    assert.equal(totalMin, 105);
   });
 
   test('h. krachtsessies hebben targetTSS null; endurance-TSS (fiets+loop) overschrijdt endurance_tss_target niet', () => {

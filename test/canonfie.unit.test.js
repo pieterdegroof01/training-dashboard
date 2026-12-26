@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const CANON = require('../canonConstants.generated');
 const engine = require('../engine');
 const planner = require('../planner');
+const { rideQualityReady } = require('../ridePlan');
 const { planWeek, forecastWeeks } = require('../planWeek');
 const { mainEnduranceSport } = require('../athleteProfile');
 const { slot, mesoRow, planParams, makeRide, makeRun, rideHistory, rideProfile } = require('./helpers');
@@ -252,7 +253,7 @@ test('FIE-04: op een verouderde FTP geen hard werk, op een verse wel', () => {
   const oud = week(p, DRIE, { ftp: { ...VERS, fresh: false } });
   assert.ok(oud.types.every(t => RUSTIG.includes(t)), String(oud.types));
   assert.ok(oud.kinds.includes('ride_ftp_stale'));
-  const vers = week(p, DRIE, { ftp: VERS });
+  const vers = week(p, DRIE, { ftp: VERS, meso: { dominant_type: 'ftp' } });
   assert.ok(vers.types.some(t => !RUSTIG.includes(t)), String(vers.types));
 });
 
@@ -286,11 +287,18 @@ test('FIE-07: na vier weken een blok van 3 x 5 minuten, met dezelfde ritduur', (
 });
 
 test('FIE-08: wattsessies pas bij twee ritten en 120 minuten per week, dan ook meteen', () => {
-  const hard = hist => week(profiel(hist, { weeks: 12 }), DRIE, { ftp: VERS }).types.some(t => !RUSTIG.includes(t));
+  const hard = (hist, o) => week({ ...profiel(hist, { weeks: 12 }), ...o }, DRIE, { ftp: VERS, meso: { dominant_type: 'ftp' } }).types.some(t => !RUSTIG.includes(t));
   assert.equal(hard([60, 60]), true);
   assert.equal(hard([120]), false, 'een rit');
   assert.equal(hard([50, 50]), false, '100 minuten');
   assert.ok(week(profiel([50, 50]), DRIE.slice(0, 2), { ftp: VERS }).kinds.includes('ride_quality_not_ready'));
+  // Wie al op watts trainde, houdt het bij 90 minuten in de 2 zwaarste weken.
+  assert.equal(hard([50, 50], { recentHard: true }), true);
+  assert.equal(hard([40, 40], { recentHard: true }), false);
+  const naHerstel = profiel([60, 60], { weeks: 12 });
+  naHerstel.weeks[0] = { ...naHerstel.weeks[0], durations: [30, 30] };
+  assert.equal(rideQualityReady(naHerstel), false);
+  assert.equal(rideQualityReady({ ...naHerstel, recentHard: true }), true, 'na de eigen herstelweek');
 });
 
 test('FIE-09: bij drie ritten wordt het weekdoel verdeeld en is de lange rit hoogstens de helft', () => {

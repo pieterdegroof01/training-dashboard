@@ -106,6 +106,8 @@ const PLAN_NOTES = {
                 (m[1] === '1' ? ' en is' : ' en zijn') + ' niet gebruikt, zodat je benen fris zijn.'
               : 'Een krachtslot vlak vóór de lange sessie is niet gebruikt, zodat je benen fris zijn.' };
   },
+  ride_no_budget: () => ({ tone: 'info', title: 'Een rit minder deze week',
+    text: 'De belasting van deze week is klein. Verdeeld over al je fietsvakken worden de ritten te kort, daarom blijft er een vak leeg.' }),
   // Kracht in de week (domeinen INT en KRA).
   strength_lighter: (c) => ({ tone: 'info', title: 'Lichtere krachtweek',
     text: 'De helft van de sets op hetzelfde gewicht, en stop een herhaling eerder dan anders. ' +

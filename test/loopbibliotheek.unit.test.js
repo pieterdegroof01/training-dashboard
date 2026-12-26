@@ -147,14 +147,14 @@ describe('WB4 loopsessie draagt een workout', () => {
       {}, planParams(), Date.UTC(2026, 6, 13));
     const q = Object.values(res.sessions).flat().find(s => s.type === 'running' && s.sessionType === 'threshold');
     assert.ok(q && q.workout, 'geen drempelloop uit de bibliotheek');
-    // Het slot (60 min) is wat het budget gaf; het format alleen is korter.
-    assert.strictEqual(q.duration, 60);
+    // De harde loop krijgt de ruimere van de twee dagen (75 min); het format alleen is korter.
+    assert.strictEqual(q.duration, 75);
     const i = q.blokken.findIndex(b => b.type === 'work' && b.zone === 'Z2');
     assert.ok(i > 0, 'geen Z2-blok');
     assert.strictEqual(q.blokken[i + 1].type, 'cooldown');
     assert.ok(q.blokken[i - 1].herhalingen > 0, 'Z2 staat niet direct na de herhalingen');
     assert.strictEqual(q.workout.familie, 'drempel_cruise');
-    assert.ok(res.diagnostics.constraints.some(c => c.kind === 'run_z2_tail' && c.date === '2026-07-13'));
+    assert.ok(res.diagnostics.constraints.some(c => c.kind === 'run_z2_tail' && c.date === '2026-07-15'));
   });
 
   test('lichter format vandaag krijgt geen Z2 erbij', () => {

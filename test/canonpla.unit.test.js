@@ -1,8 +1,8 @@
 'use strict';
 // Domein PLA van het regelregister (docs/canon/regels/PLA.json): één plan tot
-// het doel. De planner volgt deze regels nog niet (engine_volgt PLA2 en PLA3);
-// tot die tijd toetst dit bestand de samenhang met de regels eromheen. Wie een
-// regel bouwt, zet hier een gedragstest bij.
+// het doel. Hier de samenhang met de regels eromheen; het gedrag van PLA-01 tot
+// en met PLA-03 staat in plantotdoel.unit.test.js. PLA-04 tot en met PLA-09
+// volgt de planner nog niet (engine_volgt PLA3).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const CANON = require('../canonConstants.generated');
@@ -26,6 +26,8 @@ test('PLA-01, PLA-07, PLA-08 en PLA-09: principes zonder eigen dagen of minuten'
 
 test('PLA-02 en PLA-03: na een doel is de terugval in één belastingsweek ingehaald', () => {
   assert.ok(par('PLA-02', 'planRestartStepsBack') <= par('PLA-03', 'planStepMaxPerWeek'));
+  // Hard werk blijft hoogstens de helft van de fietsweek, net als de lange rit (FIE-09).
+  assert.ok(par('PLA-03', 'hardSessionsMaxWeekShare') <= par('FIE-09', 'rideFewDaysLongShare'));
 });
 
 test('PLA-04: een ruil raakt hoogstens twee dagen', () => {
