@@ -10,15 +10,16 @@ const { mainEnduranceSport } = require('./athleteProfile');
 
 const ATL_TAU = 7;
 const CTL_TAU = 42;
-const DEFAULT_FTP = 280;
 const DEFAULT_HR_MAX = 197;
 
 const ENDURANCE_TYPES = new Set(['Ride','VirtualRide','Run','TrailRun','Swim','Hike','Walk']);
 const RUN_TYPES = new Set(['Run','TrailRun']);
+const runPlan = require('./runPlan');
+const ridePlan = require('./ridePlan');
 const STRENGTH_TYPES  = new Set(['WeightTraining','Workout']);
 
-const PRIMARY_WEIGHT   = 1.0;
-const SECONDARY_WEIGHT = 0.5;
+// Setwaarde per rol van de spier (canon:KRA-04); aangenomen RPE zonder logging (canon:KRA-22).
+const { PRIMARY_WEIGHT, SECONDARY_WEIGHT, STRENGTH_DEFAULT_RPE, LEG_DEFAULT_RPE, LEG_RPE_COVERAGE_MIN } = CANON;
 
 // ────────────────────────────────────────────────────────────────────────────
 // HULPFUNCTIES
@@ -83,7 +84,8 @@ function computeCalibrationFactor(activities, settings) {
     const date = a.start_date?.split('T')[0] || '';
     if (!date || isUnreliablePower(date, settings)) return;
     if (!a.average_watts || a.moving_time < 600) return;
-    const ftp = (ftpMemo[date] ??= ftpForDate(activities, settings, date, 60));
+    const ftp = (ftpMemo[date] ??= ftpForDate(activities, settings, date));
+    if (!ftp) return;
     const durH = a.moving_time / 3600;
     const np = a.weighted_average_watts || a.average_watts;
     const IF = np / ftp;
@@ -100,24 +102,23 @@ function computeCalibrationFactor(activities, settings) {
 // ────────────────────────────────────────────────────────────────────────────
 // ROLLING FTP ESTIMATE
 // ────────────────────────────────────────────────────────────────────────────
-// FTP wordt uitsluitend afgeleid van measured/unknown vermogen (echte powermeter,
-// Pieter rijdt alleen zijn TT-fiets met meter). powerSource === 'estimated'
-// (Strava device_watts:false, snelheid-afgeleide schatting) wordt hier bewust
-// nooit meegenomen: dat model kent geen wind/drafting en is geen betrouwbare
-// FTP-bron. Aggregatie is de hoogste NP in het venster, niet een mediaan: bij
-// een sporadisch gebruikte powermeter (vaak maar 1-2 ritten per venster) gaf
-// mediaan-van-top-3 bij precies 2 ritten de LAAGSTE van de twee terug
-// (top3[Math.floor(2/2)] = index 1), wat de FTP structureel onderschatte.
+// canon:FIE-04. Een FTP uit ritten is 95 procent van het beste gemiddelde over
+// 20 minuten uit gemeten vermogen (secondedata, mmpArray[1199]). Geschat of
+// ongeverifieerd vermogen en het genormaliseerde ritvermogen tellen nooit.
+// Aggregatie is de hoogste waarde in het venster, geen mediaan: bij een
+// sporadisch gebruikte powermeter gaf een mediaan de laagste van twee ritten.
 //
 // _ftpRides: de ritten die los van de datum in aanmerking komen. Wie per
 // activiteit een FTP opvraagt, geeft deze korte lijst door in plaats van de
 // hele historie; de uitkomst is dezelfde.
+const FTP_EFFORT_SEC = 1200;
+const _best20 = a => (a.mmp?.powerSource === 'measured' && Array.isArray(a.mmp.mmpArray)
+  && a.mmp.mmpArray.length >= FTP_EFFORT_SEC && a.mmp.mmpArray[FTP_EFFORT_SEC - 1]) || 0;
 function _ftpRides(activities) {
-  return (activities || []).filter(a => (a.type === 'Ride' || a.type === 'VirtualRide')
-    && (a.powerSource === 'measured' || a.powerSource === 'unknown') && a.average_watts && !(a.moving_time < 1200));
+  return (activities || []).filter(a => (a.type === 'Ride' || a.type === 'VirtualRide') && a.powerSource === 'measured' && _best20(a) > 0);
 }
 
-function rollingFtp(activities, settings, asOfDate = null, windowDays = 60) {
+function rollingFtp(activities, settings, asOfDate = null, windowDays = CANON.RIDE_FTP_WINDOW_DAYS) {
   const cutoffEnd = asOfDate ? new Date(asOfDate) : new Date();
   const cutoffStart = new Date(cutoffEnd); cutoffStart.setDate(cutoffStart.getDate() - windowDays);
 
@@ -126,51 +127,95 @@ function rollingFtp(activities, settings, asOfDate = null, windowDays = 60) {
   const toISO = cutoffEnd.toISOString().slice(0, 10);
   const fromISO = new Date(Math.ceil(cutoffStart.getTime() / 86400000) * 86400000).toISOString().slice(0, 10);
 
-  const candidates = activities.filter(a => {
-    if (a.type !== 'Ride' && a.type !== 'VirtualRide') return false;
-    if (a.powerSource !== 'measured' && a.powerSource !== 'unknown') return false;
-    const d = a.start_date?.split('T')[0] || '';
-    if (!d || isUnreliablePower(d, settings)) return false;
-    if (d < fromISO || d > toISO) return false;
-    if (!a.average_watts || a.moving_time < 1200) return false;
-    return true;
-  });
+  const top3 = _ftpRides(activities)
+    .filter(a => {
+      const d = a.start_date?.split('T')[0] || '';
+      return d && d >= fromISO && d <= toISO && !isUnreliablePower(d, settings);
+    })
+    .map(a => ({ id: a.id, date: a.start_date.split('T')[0], np: _best20(a), name: a.name, powerSource: a.powerSource,
+                 effortSource: 'mmp20', indoor: a.type === 'VirtualRide' || a.trainer === true }))
+    .sort((a, b) => b.np - a.np).slice(0, 3);
+  if (!top3.length) return null;
 
-  if (!candidates.length) return null;
-
-  const efforts = candidates.map(a => {
-    const arr = a.mmp?.mmpArray;
-    const has20 = a.mmp?.powerSource === 'measured'
-      && Array.isArray(arr) && arr.length >= 1200 && arr[1199] > 0;
-    // Echte beste aaneengesloten 20 minuten uit de per-seconde MMP-array.
-    // Valt terug op rit-NP voor ritten zonder measured mmpArray (oude historie,
-    // unknown-source), zodat de vroege tijdlijn niet leegvalt.
-    const effort = has20 ? arr[1199] : (a.weighted_average_watts || a.average_watts);
-    return {
-      id: a.id,
-      date: a.start_date.split('T')[0],
-      np: effort,
-      name: a.name,
-      powerSource: a.powerSource,
-      effortSource: has20 ? 'mmp20' : 'ride-np'
-    };
-  });
-  const sorted = efforts.sort((a, b) => b.np - a.np);
-  const top3 = sorted.slice(0, 3);
-  const best = sorted[0];
-  const uncertainCount = top3.filter(r => r.powerSource === 'unknown').length;
-
-  return { ftp: Math.round(best.np * 0.95), basedOn: top3, best, uncertainCount, method: 'best measured 20min (mmp[1199]) × 0.95, ride-NP fallback' };
+  return { ftp: Math.round(top3[0].np * CANON.RIDE_FTP_20MIN_FACTOR), basedOn: top3, best: top3[0], uncertainCount: 0, method: 'best measured 20min (mmp[1199]) × 0.95' };
 }
 
-// Gemeten of ingestelde FTP op een datum; null als geen van beide er is.
-function knownFtpForDate(activities, settings, date, windowDays = 60) {
-  return rollingFtp(activities, settings, date, windowDays)?.ftp || settings?.ftp || null;
+// Een zelf gedane test: { date, kind: '20min' | 'ramp' | 'ftp', watts }, met
+// watts het gemeten getal, of bij 'ftp' de FTP zelf. Geeft de test met de
+// omgerekende ftp, of null bij ongeldige invoer. canon:FIE-04.
+const FTP_TEST_FACTORS = { '20min': CANON.RIDE_FTP_20MIN_FACTOR, ramp: CANON.RIDE_FTP_RAMP_FACTOR, ftp: 1 };
+function parseFtpTest(v) {
+  const factor = v && typeof v === 'object' ? FTP_TEST_FACTORS[v.kind] : null;
+  const watts = Math.round(Number(v?.watts));
+  if (!factor || !/^\d{4}-\d{2}-\d{2}$/.test(String(v.date || '')) || isNaN(Date.parse(v.date))) return null;
+  const ftp = Math.round(watts * factor);
+  return ftp >= 50 && ftp <= 600 ? { date: v.date, kind: v.kind, watts, ftp } : null;
 }
 
-function ftpForDate(activities, settings, date, windowDays = 60) {
-  return knownFtpForDate(activities, settings, date, windowDays) || DEFAULT_FTP;
+// Puur. Bepaalt ftp, ftpDate en ftpTest voor een wijziging van de instellingen;
+// een datum uit de invoer telt nooit. Een nieuwe ftpTest zet de FTP op zijn
+// testdatum; een andere ftp is vandaag ingevuld. Een ramptest wijkt voor een
+// 20-minutentest die nog geldt (canon:FIE-04).
+// → { patch } of { error }; ongewijzigde velden vallen uit de patch.
+function resolveFtpSettings(before, patch, todayISO) {
+  const cur = before || {};
+  const { ftp, ftpDate, ftpTest, ...rest } = patch || {};
+  const same = (a, b) => (a || null) === (b || null);
+  if (ftpTest && JSON.stringify(ftpTest) !== JSON.stringify(cur.ftpTest || null)) {
+    const test = parseFtpTest(ftpTest);
+    if (!test || test.date > todayISO) return { error: "ftpTest moet { date, kind: '20min' | 'ramp' | 'ftp', watts } zijn, met een datum tot en met vandaag en een FTP van 50 tot 600 watt" };
+    const prev = cur.ftpTest;
+    if (test.kind === 'ramp' && prev && prev.kind === '20min' && Math.abs(_daysBetweenISO(prev.date, test.date)) <= CANON.RIDE_FTP_MAX_AGE_DAYS) return { patch: rest };
+    const { ftp: value, ...stored } = test;
+    return { patch: { ...rest, ftp: value, ftpDate: test.date, ftpTest: stored } };
+  }
+  if (ftp === undefined || same(Number(ftp), Number(cur.ftp))) return { patch: rest };
+  return { patch: { ...rest, ftp, ftpDate: Number(ftp) > 0 ? todayISO : null, ftpTest: null } };
 }
+
+// canon:FIE-04 en canon:FIE-11. De FTP die op een datum geldt, met de reden.
+//   settings.ftp met settings.ftpDate: de ingevulde of geteste waarde.
+//   opts.beginner: tijdens het beginschema geldt nog geen FTP.
+//   opts.pauseBefore: laatste rit vóór een pauze van 28 dagen of langer; een
+//   waarde van toen telt voor 90 procent, tot er een nieuwe is.
+// Geldige waarden: gemeten ritten van 60 dagen en een test van hoogstens 84
+// dagen; de hoogste telt, want een rustige rit laat de FTP niet zien.
+// → { ftp, source: 'ride' | 'test' | null, date, fresh, reason, indoor }
+//   fresh false: wel te gebruiken voor rustige ritten, niet voor hard werk.
+function ftpStatus(activities, settings, dateISO, { beginner = false, pauseBefore = null } = {}) {
+  if (beginner) return { ftp: null, source: null, date: null, fresh: false, reason: 'beginner', indoor: null };
+  const old = d => pauseBefore != null && (!d || d <= pauseBefore);
+  const scale = (ftp, d) => (old(d) ? Math.round(ftp * CANON.RIDE_RESTART_FTP_FACTOR) : ftp);
+  const rides = _ftpRides(activities);
+  const sets = pauseBefore == null ? [rides] : [rides.filter(a => !old(a.start_date.slice(0, 10))), rides.filter(a => old(a.start_date.slice(0, 10)))];
+  const valid = sets.map(list => rollingFtp(list, settings, dateISO)).filter(Boolean)
+    .map(r => ({ ftp: scale(r.ftp, r.best.date), source: 'ride', date: r.best.date, indoor: r.best.indoor }));
+
+  const own = Number(settings?.ftp) > 0 ? Number(settings.ftp) : null;
+  const ownDate = settings?.ftpDate && settings.ftpDate <= dateISO ? settings.ftpDate : null;
+  const test = own ? { ftp: scale(own, ownDate), source: 'test', date: ownDate, indoor: null } : null;
+  if (test && ownDate && _daysBetweenISO(ownDate, dateISO) <= CANON.RIDE_FTP_MAX_AGE_DAYS) valid.push(test);
+
+  const best = valid.sort((a, b) => b.ftp - a.ftp)[0];
+  if (best) return { ...best, fresh: true, reason: null };
+  if (test) return { ...test, fresh: false, reason: ownDate ? 'verouderd' : 'datum onbekend' };
+  return { ftp: null, source: null, date: null, fresh: false, reason: 'onbekend', indoor: null };
+}
+
+// canon:FIE-13. Lagere FTP voor een rit binnen, of null als de gewone geldt:
+// alleen als de waarde van een rit buiten komt en de laatste sessie binnen
+// zwaarder voelde dan bedoeld.
+function indoorFtp(status, rideProfile) {
+  return status.ftp && status.source === 'ride' && !status.indoor && rideProfile.indoorHeavy
+    ? Math.round(status.ftp * (1 - CANON.RIDE_INDOOR_FTP_REDUCTION)) : null;
+}
+
+// FTP op een datum voor belasting en zones; null als er geen is. Er wordt
+// nooit met een aangenomen FTP gerekend (canon:FIE-03).
+function knownFtpForDate(activities, settings, date) {
+  return ftpStatus(activities, settings, date).ftp;
+}
+const ftpForDate = knownFtpForDate;
 
 // ────────────────────────────────────────────────────────────────────────────
 // ZONE-CLASSIFICATIE
@@ -263,7 +308,7 @@ function computeETLForActivity(activity, settings, ftpOverride = null) {
   const date = activity.start_date?.split('T')[0] || '';
   const inUnreliable = isUnreliablePower(date, settings);
   const durH = (activity.moving_time || 0) / 3600;
-  const ftp = ftpOverride ?? (settings?.ftp || DEFAULT_FTP);
+  const ftp = ftpOverride ?? (settings?.ftp || null);
   const hrMax = settings?.hrMax || DEFAULT_HR_MAX;
   const sufferFactor = settings?.sufferToTSSFactor || 1.0;
   const lthr = settings?.lthr || null;
@@ -275,8 +320,9 @@ function computeETLForActivity(activity, settings, ftpOverride = null) {
       if (activity.suffer_score > 0) return { etl: Math.round(activity.suffer_score * sufferFactor), tssSource: 'fallback' };
       return { etl: Math.round(durH * 50), tssSource: 'fallback' };
     }
-    // Prioriteit 2: gemeten of onbekend-bron vermogen
-    if ((activity.powerSource === 'measured' || activity.powerSource === 'unknown') && activity.average_watts && durH > 0) {
+    // Prioriteit 2: gemeten of onbekend-bron vermogen, alleen met een bekende
+    // FTP (canon:FIE-03); anders hartslag, Relative Effort of duur.
+    if (ftp > 0 && (activity.powerSource === 'measured' || activity.powerSource === 'unknown') && activity.average_watts && durH > 0) {
       const np = activity.weighted_average_watts || activity.average_watts;
       const IF = np / ftp;
       const tssSource = activity.powerSource === 'measured' ? 'power' : 'power_unverified';
@@ -350,7 +396,7 @@ function computeETLForHevyWorkout(workout, opts = {}) {
 
   if (totalSets === 0) return 0;
 
-  const defaultRPE = opts.defaultRPE ?? 7.5;
+  const defaultRPE = opts.defaultRPE ?? STRENGTH_DEFAULT_RPE;
   let avgRPE = defaultRPE;
   if (highRPESets.length) {
     avgRPE = highRPESets.reduce((a, b) => a + b, 0) / highRPESets.length;
@@ -385,7 +431,7 @@ function buildDailyETLSeries(activities, hevyWorkouts, settings) {
 
   const _ftpMemo = {};
   const ftpRides = _ftpRides(activities);
-  const ftpAsOf = (d) => (_ftpMemo[d] ??= ftpForDate(ftpRides, settings, d, 60));
+  const ftpAsOf = (d) => (_ftpMemo[d] ??= ftpForDate(ftpRides, settings, d));
 
   activities.forEach(a => {
     const d = a.start_date?.split('T')[0];
@@ -557,6 +603,12 @@ function computeStrengthMetrics(hevyWorkouts, nowMs = Date.now()) {
   };
 }
 
+// Multi-joint bewegingen waarop een 1RM-schatting fysiologisch betekenis heeft.
+// Stuurt de frontend-default van de krachttrend (de harde gate blijft repbereik)
+// en telt in de planner als hoofdoefening bij stilstand (canon:KRA-21).
+const MULTIJOINT_KWS = ['squat','deadlift','rdl','bench','chest press','shoulder press','overhead','incline','row','pulldown','pull-up','pullup','chin-up','chinup','leg press','hip thrust','lunge','dip'];
+const isMultiJointLift = title => { const lc = String(title || '').toLowerCase(); return MULTIJOINT_KWS.some(k => lc.includes(k)); };
+
 // ────────────────────────────────────────────────────────────────────────────
 // KRACHT TRENDS — wekelijkse spiergroep-tonnage + e1RM-reeks per main lift
 // Tijdreeks-variant van computeStrengthMetrics. Bewust NIET die functie herhaald
@@ -651,18 +703,13 @@ function computeStrengthTrends(hevyWorkouts, opts = {}) {
     return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
   }
 
-  // Multi-joint bewegingen waarop een 1RM-schatting fysiologisch betekenis heeft.
-  // Alleen gebruikt om de frontend-default te sturen; de harde gate blijft repbereik.
-  const MULTIJOINT_KWS = ['squat','deadlift','rdl','bench','chest press','shoulder press','overhead','incline','row','pulldown','pull-up','pullup','chin-up','chinup','leg press','hip thrust','lunge','dip'];
-
   const e1rmSeries = Object.entries(e1rmByExercise)
     .filter(([, rec]) => _median(rec.reps) <= repCeiling)
     .map(([exercise, rec]) => {
       const sessions = [...rec.sessions.entries()]
         .sort((a, b) => a[0].localeCompare(b[0]))
         .map(([date, e1rm]) => ({ date, e1rm: Math.round(e1rm) }));
-      const lc = exercise.toLowerCase();
-      const compound = MULTIJOINT_KWS.some(k => lc.includes(k));
+      const compound = isMultiJointLift(exercise);
       return { exercise, sessions, enough: sessions.length >= minSessions, compound };
     })
     .sort((a, b) => (b.sessions.length - a.sessions.length) || a.exercise.localeCompare(b.exercise));
@@ -1108,8 +1155,8 @@ function performanceTrends(activities, hevyWorkouts, settings) {
 // Krachtplateau: e1RM-verandering over 3 maanden kleiner dan de meetruis van een
 // 1RM-test (mediane test-hertest-CV 4,2%, Grgic e.a. 2020). Relatief, zodat een
 // stap van 2 kg bij een lichte isolatieoefening telt als progressie en 2,5 kg bij
-// een zware squat niet. Canon: "e1RM en krachtprogressie".
-const STRENGTH_PLATEAU_REL = 0.042;
+// een zware squat niet. canon:KRA-02 canon:KRA-03
+const STRENGTH_PLATEAU_REL = CANON.E1RM_NOISE_FRACTION;
 
 // Een plateau vraagt drie maanden met data die samen hooguit vier
 // kalendermaanden beslaan en waarvan de laatste deze of vorige maand is.
@@ -1232,6 +1279,16 @@ function computeSleepMetrics(sleepData) {
 // ────────────────────────────────────────────────────────────────────────────
 const NUTRITION_WINDOW_DAYS = 7;
 
+// Onder deze dagsom is een dag niet volledig gelogd en telt hij nergens als
+// inname (canon §Readiness Score: plausibiliteitsvloer, geen voedingsnorm).
+const NUTRITION_COMPLETE_DAY_KCAL = 1500;
+
+// Een oude dag met alleen eiwit heeft geen kcal om te toetsen en telt gewoon mee.
+function nutritionDayComplete(day) {
+  const kcal = _num(day?.kcal);
+  return kcal == null ? _num(day?.protein) != null : kcal >= NUTRITION_COMPLETE_DAY_KCAL;
+}
+
 function _num(v) {
   const n = parseFloat(v);
   return Number.isFinite(n) ? n : null;
@@ -1253,17 +1310,19 @@ function summarizeNutrition(entries, weightKg) {
 }
 
 // Laatste NUTRITION_WINDOW_DAYS kalenderdagen t/m vandaag (UTC-datumsleutels,
-// zoals de rest van engine.js), niet de laatste N invoeren.
+// zoals de rest van engine.js), niet de laatste N invoeren. entries bevat alleen
+// volledig gelogde dagen; partialDays telt de dagen die daarom afvallen.
 function nutritionWindow(nutrition, nowMs = Date.now()) {
   const end = new Date(nowMs).toISOString().split('T')[0];
   const startD = new Date(end + 'T00:00:00Z');
   startD.setUTCDate(startD.getUTCDate() - (NUTRITION_WINDOW_DAYS - 1));
   const start = startD.toISOString().split('T')[0];
-  const entries = Object.entries(nutrition || {})
+  const logged = Object.entries(nutrition || {})
     .filter(([d, v]) => d >= start && d <= end && v && (_num(v.kcal) != null || _num(v.protein) != null))
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([, v]) => v);
-  return { windowStart: start, windowEnd: end, entries };
+  const entries = logged.filter(nutritionDayComplete);
+  return { windowStart: start, windowEnd: end, entries, partialDays: logged.length - entries.length };
 }
 
 // PeakForm-macrodoelen per dag uit het zelf ingestelde kcal-doel en de laatste
@@ -1605,7 +1664,7 @@ function nutritionWithFoodLog(history, entries) {
 }
 
 function nutritionSummary(nutrition, weight, nowMs = Date.now(), targetKcal = null) {
-  const { windowStart, windowEnd, entries } = nutritionWindow(nutrition, nowMs);
+  const { windowStart, windowEnd, entries, partialDays } = nutritionWindow(nutrition, nowMs);
   const wEntries = Object.entries(weight || {})
     .filter(([, v]) => _num(v) != null)
     .sort((a, b) => b[0].localeCompare(a[0]));
@@ -1614,19 +1673,19 @@ function nutritionSummary(nutrition, weight, nowMs = Date.now(), targetKcal = nu
   return {
     ...summarizeNutrition(entries, weightUsed),
     weightUsed, weightDate,
-    daysLogged: entries.length,
+    daysLogged: entries.length, daysPartial: partialDays,
     windowStart, windowEnd,
     macroTargets: macroTargets(targetKcal, weightUsed)
   };
 }
 
 // Voedingsdeel van de readiness-score (×0.8 → max 8). Canon §Readiness Score:
-// <3 gelogde dagen of geen gewicht voor de eiwitdeelscore → neutraal, nooit
+// <3 volledig gelogde dagen of geen gewicht voor de eiwitdeelscore → neutraal, nooit
 // laag. Eén bron voor readinessScore en de uitleg op de Voeding-tab.
 const NUTRITION_READINESS = {
   minDays: 3,
   proteinGPerKg: [{ min: 2.0, points: 5 }, { min: 1.6, points: 3 }],
-  kcal: [{ min: 1800, points: 5 }, { min: 1500, points: 3 }],
+  kcal: [{ min: 1800, points: 5 }, { min: NUTRITION_COMPLETE_DAY_KCAL, points: 3 }],
   neutralPart: 2.5, neutralTotal: 5, factor: 0.8, max: 8,
 };
 function nutritionReadiness(recentNutrition, currentWeight) {
@@ -1776,7 +1835,7 @@ function buildPersonalResponseModel(activities, history, settings) {
 // ────────────────────────────────────────────────────────────────────────────
 // ADAPTIVE PLANNING
 // ────────────────────────────────────────────────────────────────────────────
-function adaptiveWeekAdjustments(weekPlan, readiness, overreaching, plateaus, currentZoneModel) {
+function adaptiveWeekAdjustments(weekPlan, readiness, overreaching, plateaus, currentZoneModel, legHistory = []) {
   const suggestions = {};
   Object.entries(weekPlan || {}).forEach(([date, sessions]) => {
     const adjusted = sessions.map(s => ({ ...s, suggestion: null, reason: null }));
@@ -1797,7 +1856,7 @@ function adaptiveWeekAdjustments(weekPlan, readiness, overreaching, plateaus, cu
           s.suggestion = 'recovery ride <45min Z1';
           reasons.push(`Overreaching ${overreaching.level} — vervang door pure recovery`);
         }
-        if (s.type === 'gym' && s.split === 'Legs') {
+        if (s.type === 'gym' && (s.split === 'Legs' || (_isHevyChoice(s) && isPlannedLegsSession(s, legHistory)))) {
           s.suggestion = 'skip or move to next week';
           reasons.push(`Overreaching ${overreaching.level} — lower body sessie blokkeren`);
         }
@@ -1872,6 +1931,9 @@ const GOAL_PROFILES = {
   vo2max:      _goal('vo2max',      { hit: 'vo2max' }),
   fatloss:     _goal('fatloss',     { hit: 'low', deficitVolumeFactor: 0.85, protectIntensity: true }),
   maintenance: _goal('maintenance', { hit: 'hold', minSessions: MAINTENANCE_MIN_SESSIONS, maxSessions: MAINTENANCE_MAX_SESSIONS }),
+  // Kracht of spiermassa als hoofddoel: duur blijft op behoud en groeit niet (canon:INT-15).
+  strength:    _goal('strength',    { hit: 'hold' }),
+  hypertrophy: _goal('hypertrophy', { hit: 'hold' }),
 };
 // DIST_BASE (streefverdeling per model) komt uit het register. canon:PER-16
 
@@ -2312,7 +2374,8 @@ const EVENT_PROFILE_BOUNDS = Object.freeze({
 // Lange rit/loop: zachte richtlijn 60-75% van de eventduur (coachingpraktijk).
 const LONG_SESSION_EVENT_FRACTION = Object.freeze([0.60, 0.75]);
 // Lopen: lange duurloop hoogstens ~10% langer dan de langste loop in 30 dagen.
-const RUN_LONG_MAX_GROWTH = 0.10;
+// Eén getal met de sprongregel. canon:LOP-04
+const RUN_LONG_MAX_GROWTH = CANON.RUN_SPIKE_BAND.small;
 const LONG_GOAL_LEGS_FREE_HOURS = 48;
 // Vlaggen (canon "Specificiteit per eventtype"). Alle getallen hieronder zijn
 // schattingen uit de coachingpraktijk, geen literatuurwaarden, en daarmee knoppen.
@@ -2554,7 +2617,7 @@ function computeMacrocycle(input) {
   const {
     eventDate = null, nowMs = Date.now(), ctl = 0, historyDays = null, runningCtl = null,
     weeklyHours = null, masters = false, goalType = 'base', lastEventDate = null,
-    mainSport = 'cycling',
+    mainSport = 'cycling', planStart = null,
     events: eventsIn = [], params: paramsIn = {},
   } = input || {};
   // Populatie-priors als vangnet; geleerde of meegegeven waarden winnen.
@@ -2606,7 +2669,9 @@ function computeMacrocycle(input) {
       phase = 'build';
       // Zonder volgend A-doel: blokweek 1 in de week na de herstelweek die op
       // het laatste A-doel volgt, anders vanaf PLAN_ORIGIN_MONDAY.
-      const rollingAnchor = prevMonday ? _addDaysISO(prevMonday, 14) : PLAN_ORIGIN_MONDAY;
+      // Een later begonnen plan telt vanaf zijn eigen startweek (canon:PER-32).
+      const eventAnchor = prevMonday ? _addDaysISO(prevMonday, 14) : PLAN_ORIGIN_MONDAY;
+      const rollingAnchor = planStart && planStart > eventAnchor && weekStart >= planStart ? planStart : eventAnchor;
       const n = Math.floor(_daysBetweenISO(rollingAnchor, weekStart) / 7);
       weekIndex = ((n % cadence) + cadence) % cadence + 1;
     }
@@ -2615,7 +2680,8 @@ function computeMacrocycle(input) {
     if (postEventRecovery && !inTaper) { isDeload = true; weekIndex = cadence; }
     // Nooit twee herstelweken op rij: na de verplichte herstelweek volgt een
     // belastingsweek, ook als de terugtelling vanaf de taper daar herstel zet.
-    else if (isDeload && prevWeekWasPostEvent) { isDeload = false; weekIndex = null; }
+    // canon:PER-32: de startweek van een plan ook niet.
+    else if (isDeload && (prevWeekWasPostEvent || weekStart === planStart)) { isDeload = false; weekIndex = null; }
 
     const weekEvents = events.filter(e => e.date >= weekStart && e.date <= weekEnd);
     const bShare = bTaperShareForWeek(events, weekStart, weekEnd);
@@ -2705,6 +2771,9 @@ function computeMacrocycle(input) {
       distribution,
       time_budget: prof.timeBudget,
       level,
+      // Fietsniveau voor de opbouwregels van het fietsen (canon:FIE-05, canon:FIE-06),
+      // ook als het plan om een loopdoel draait.
+      cycling_level: deriveLevel({ ctl: ctlProj, historyDays }, 'cycling'),
       discipline,
       rationale: prof.rationale,
       ...(derived ? { event_profile: eventProfileForWeek(derived, phase, isDeload, prof.timeBudget) } : {}),
@@ -2745,18 +2814,14 @@ function computeMacrocycle(input) {
 const LEGS_TIMEZONE = 'Europe/Amsterdam';
 const HOUR_MS = 3600000;
 
-// Ondergrens score per klasse; z2Hours: tot dan alleen Z2; freeHours: tot dan max Z3.
-const LEG_LOAD_CLASSES = Object.freeze([
-  Object.freeze({ key: 'light',      label: 'lichte beensessie',     minScore: 0,  z2Hours: 0,  freeHours: 0 }),
-  Object.freeze({ key: 'moderate',   label: 'matige beensessie',     minScore: 4,  z2Hours: 24, freeHours: 48 }),
-  Object.freeze({ key: 'heavy',      label: 'zware beensessie',      minScore: 10, z2Hours: 48, freeHours: 72 }),
-  Object.freeze({ key: 'very_heavy', label: 'zeer zware beensessie', minScore: 18, z2Hours: 48, freeHours: 96 }),
-]);
-// Canon "Concurrent training": zes uur ondergrens tussen een beensessie en
-// duurwerk, ook als de rit ervóór valt.
-const LEGS_PRE_SEPARATION_HOURS = 6;
-// Representatieve score voor een geplande sessie zonder eigen historie.
-const PLANNED_LEGS_DEFAULT_SCORE = Object.freeze({ legs: 14, full: 7 });
+// Ondergrens score per klasse; z2Hours: tot dan alleen Z2; freeHours: tot dan max Z3 (canon:INT-07).
+const LEG_LOAD_LABELS = { light: 'lichte beensessie', moderate: 'matige beensessie', heavy: 'zware beensessie', very_heavy: 'zeer zware beensessie' };
+const LEG_LOAD_CLASSES = Object.freeze(['light', 'moderate', 'heavy', 'very_heavy']
+  .map(key => Object.freeze({ key, label: LEG_LOAD_LABELS[key], ...CANON.LEG_LOAD_LIMITS[key] })));
+// Een rit binnen zes uur vóór een beensessie (canon:INT-04).
+const { LEGS_PRE_SEPARATION_HOURS } = CANON;
+// Representatieve score voor een geplande sessie zonder eigen historie (canon:INT-06).
+const PLANNED_LEGS_DEFAULT_SCORE = Object.freeze(CANON.PLANNED_LEGS_DEFAULT_SCORE);
 const PLANNED_ESTIMATE_LOOKBACK_DAYS = 42;
 const PLANNED_ESTIMATE_SAMPLES = 3;
 // Uitgevoerde workouts die nog een plafond kunnen geven (zeer zwaar = 96 u).
@@ -2764,21 +2829,18 @@ const EXECUTED_LOOKBACK_DAYS = 5;
 
 const NO_CYCLING_CEILING = Object.freeze({ maxZone: 5, reason: 'no_restriction' });
 
-// Spiergewicht per Hevy-spiergroep als primaire spier; secundair telt de helft.
-const LEG_MUSCLE_WEIGHT = Object.freeze({
-  quadriceps: 1.0, hamstrings: 1.0, glutes: 1.0,
-  adductors: 0.5, abductors: 0.5, calves: 0.5,
-});
+// Spiergewicht per Hevy-spiergroep als primaire spier; secundair telt de helft (canon:INT-06).
+const LEG_MUSCLE_WEIGHT = Object.freeze(CANON.LEG_MUSCLE_WEIGHT);
 
 // Oefeningsklasse op templatetitel. Volgorde telt: specifieke machines (B)
 // vóór de brede squatregel (A), Nordic (A) vóór curls (C).
 const LEG_EXERCISE_CLASSES = Object.freeze([
-  Object.freeze({ key: 'D', factor: 0.4, re: /calf/i }),
-  Object.freeze({ key: 'B', factor: 1.0, re: /leg press|hack squat|belt squat|pendulum|hip thrust|glute bridge|step[ -]?up/i }),
-  Object.freeze({ key: 'A', factor: 1.5, re: /squat|deadlift|\brdl\b|romanian|stiff[ -]?leg|good ?morning|lunge|split squat|bulgarian|nordic/i }),
-  Object.freeze({ key: 'C', factor: 0.6, re: /leg extension|leg curl|hamstring curl|lying curl|seated curl|adduct|abduct/i }),
+  Object.freeze({ key: 'D', factor: CANON.LEG_EXERCISE_FACTOR.D, re: /calf/i }),
+  Object.freeze({ key: 'B', factor: CANON.LEG_EXERCISE_FACTOR.B, re: /leg press|hack squat|belt squat|pendulum|hip thrust|glute bridge|step[ -]?up/i }),
+  Object.freeze({ key: 'A', factor: CANON.LEG_EXERCISE_FACTOR.A, re: /squat|deadlift|\brdl\b|romanian|stiff[ -]?leg|good ?morning|lunge|split squat|bulgarian|nordic/i }),
+  Object.freeze({ key: 'C', factor: CANON.LEG_EXERCISE_FACTOR.C, re: /leg extension|leg curl|hamstring curl|lying curl|seated curl|adduct|abduct/i }),
 ]);
-const LEG_EXERCISE_DEFAULT = Object.freeze({ key: 'B', factor: 1.0 });
+const LEG_EXERCISE_DEFAULT = Object.freeze({ key: 'B', factor: CANON.LEG_EXERCISE_FACTOR.B });
 
 function legMuscleWeight(template) {
   if (!template) return 0;
@@ -2793,7 +2855,7 @@ function legExerciseClass(title) {
   return LEG_EXERCISE_CLASSES.find(c => c.re.test(t)) || LEG_EXERCISE_DEFAULT;
 }
 
-// Lineair tussen de ankers RPE 6 → 0,5, 7 → 0,8, 8 → 1,0, 9 → 1,2, 10 → 1,4.
+// Lineair tussen de ankers RPE 6 → 0,5, 7 → 0,8, 8 → 1,0, 9 → 1,2, 10 → 1,4 (canon:INT-06).
 function legRpeFactor(rpe) {
   const r = Math.max(6, Math.min(10, Number(rpe)));
   if (r <= 7) return 0.5 + (r - 6) * 0.3;
@@ -2827,14 +2889,14 @@ function computeLegLoad(workout, templatesById = {}) {
   }
   const withRpe = legSets.filter(s => s.rpe != null || s.failure).length;
   const rpeCoverage = legSets.length ? withRpe / legSets.length : 0;
-  const lowRpeCoverage = legSets.length > 0 && rpeCoverage < 0.5;
+  const lowRpeCoverage = legSets.length > 0 && rpeCoverage < LEG_RPE_COVERAGE_MIN;
 
   let score = 0, countedSets = 0, hardLegSets = 0;
   for (const s of legSets) {
     let f;
     if (s.failure) f = legRpeFactor(10);
     else if (s.rpe != null) f = legRpeFactor(s.rpe);
-    else if (lowRpeCoverage) f = legRpeFactor(8);
+    else if (lowRpeCoverage) f = legRpeFactor(LEG_DEFAULT_RPE);
     else continue;
     score += s.weight * s.factor * f;
     countedSets++;
@@ -2903,14 +2965,55 @@ function legLoadHistory(hevyWorkouts, templatesById = {}, timeZone = LEGS_TIMEZO
   return out.sort((a, b) => a.startMs - b.startMs);
 }
 
+const _hevyName = t => String(t || '').trim().toLowerCase();
+const _isHevyChoice = s => !!(s && (s.hevyRoutineId || s.hevyTitle));
+// Gekozen workout (hevyRoutineId, hevyTitle) tegen een legLoadHistory-regel.
+// Beide tellen: een hernoemde routine houdt zijn id, een kopie zijn naam.
+const _matchesHevyChoice = (s, h) => (!!s.hevyRoutineId && h.routineId === s.hevyRoutineId)
+  || (!!s.hevyTitle && _hevyName(h.title) === _hevyName(s.hevyTitle));
+
+// Is dit de Hevy-workout (raw record) die de atleet voor deze sessie koos?
+const isChosenWorkout = (s, w) => _isHevyChoice(s) && _matchesHevyChoice(s, { routineId: w.routine_id, title: w.title });
+
+// Telt deze geplande sessie als beensessie? Een gekozen Hevy-workout telt op de
+// echte beenbelasting, nooit op naam; de rest zoals isLegsSession.
+function isPlannedLegsSession(s, history, atMs = Infinity) {
+  if (_isStrengthLike(s) && Number.isFinite(s.legScore)) return legLoadClass(s.legScore).key !== 'light';
+  if (!_isHevyChoice(s) || !_isStrengthLike(s)) return isLegsSession(s);
+  return estimatePlannedLegLoad(s, history, atMs).loadClass !== 'light';
+}
+
+// Keuzelijst voor een krachtsessie: de eigen Hevy-workouts van het laatste half
+// jaar, per naam één, laatst gedane eerst, met de geschatte beenbelasting.
+const HEVY_OPTIONS_LOOKBACK_DAYS = 183;
+function hevyWorkoutOptions(history, nowMs) {
+  const byName = new Map();
+  for (const h of (history || [])) { // oplopend in tijd: de laatste keer wint
+    const key = _hevyName(h.title);
+    if (!key || h.startMs < nowMs - HEVY_OPTIONS_LOOKBACK_DAYS * 86400000) continue;
+    byName.set(key, { title: h.title.trim(), routineId: h.routineId, lastDate: h.date, count: (byName.get(key)?.count || 0) + 1 });
+  }
+  return [...byName.values()].reverse().sort((a, b) => b.lastDate.localeCompare(a.lastDate)).map(o => ({
+    ...o, legLoadClass: estimatePlannedLegLoad({ type: 'strength', hevyTitle: o.title, hevyRoutineId: o.routineId }, history, Infinity).loadClass,
+  }));
+}
+
 // Score voor een geplande krachtsessie: mediaan van de laatste drie uitgevoerde
-// workouts met dezelfde Hevy-routine, anders dezelfde split, uit de laatste
-// zes weken vóór de sessie. Zonder historie: legs zwaar, full body matig, rest licht.
+// workouts met dezelfde Hevy-routine of workoutnaam, anders dezelfde split, uit
+// de laatste zes weken vóór de sessie. Een gekozen Hevy-workout die langer
+// geleden is, telt op zijn laatste keren: de naam (Posterior) zegt niets over
+// beenwerk. Zonder historie: legs zwaar, full body matig, rest licht.
+// Een sessie uit een krachtschema draagt zijn eigen score (legScore, strengthWeek.js).
 function estimatePlannedLegLoad(session, history, atMs) {
+  if (Number.isFinite(session?.legScore)) {
+    return { score: session.legScore, loadClass: legLoadClass(session.legScore).key, source: 'plan_scheme', samples: 0 };
+  }
   const split = _splitKey(session?.split) || _splitKey(session?.title) || (isLegsSession(session) ? 'legs' : null);
   const from = Number.isFinite(atMs) ? atMs - PLANNED_ESTIMATE_LOOKBACK_DAYS * 86400000 : -Infinity;
   const pool = (history || []).filter(h => h.startMs < atMs && h.startMs >= from);
-  let matches = session?.hevyRoutineId ? pool.filter(h => h.routineId === session.hevyRoutineId) : [];
+  const own = _isHevyChoice(session) ? h => _matchesHevyChoice(session, h) : null;
+  let matches = own ? pool.filter(own) : [];
+  if (own && !matches.length) matches = (history || []).filter(h => h.startMs < atMs && own(h));
   if (!matches.length && split) matches = pool.filter(h => h.split === split);
   if (matches.length) {
     const scores = matches.slice(-PLANNED_ESTIMATE_SAMPLES).map(h => h.score).sort((a, b) => a - b);
@@ -3061,7 +3164,10 @@ function computeTrainingPlan(data, state) {
   const goalType = (goals.mode && goals.mode !== 'auto')
     ? goals.mode
     : deriveMode(effGoals, state?.currentWeight, nowMs);
-  const capHours = Number(settings.weekCapacity?.hours) > 0 ? Number(settings.weekCapacity.hours) : null;
+  // Met een vast weekpatroon komen de uren uit dat patroon (planWeeklyHours); het
+  // oude losse veld telt dan niet meer mee.
+  const hasPattern = !!settings.weekPattern?.slots?.length;
+  const capHours = !hasPattern && Number(settings.weekCapacity?.hours) > 0 ? Number(settings.weekCapacity.hours) : null;
   const availHours = typeof data?.planWeeklyHours === 'number' && data.planWeeklyHours > 0 ? data.planWeeklyHours : null;
   // C5n (canon:PER-29): zonder weekcapaciteit en beschikbaarheid geldt het
   // gemiddelde aan fiets- en loopuren van de laatste weken plus marge, zodat
@@ -3074,6 +3180,7 @@ function computeTrainingPlan(data, state) {
     nowMs, ctl, historyDays: historyDaysOf(metrics.history),
     runningCtl: typeof state?.runningCtl === 'number' ? state.runningCtl : null,
     weeklyHours, masters, goalType, params, mainSport: state?.mainSport,
+    planStart: settings.planStart || null,
   });
   const now = macro.rows[0];
   const pcts = now.distribution;
@@ -3099,7 +3206,7 @@ function computeTrainingPlan(data, state) {
     events: macro.events,
     goalWarnings: macro.warnings,
     weeklyHours,
-    budgetSource: capHours ? 'weekCapacity' : (availHours != null ? 'availability' : (recentHours != null ? 'recent' : null)),
+    budgetSource: capHours ? 'weekCapacity' : (availHours != null ? (hasPattern ? 'weekPattern' : 'availability') : (recentHours != null ? 'recent' : null)),
     cadence: macro.cadence,
     macrocycle: macro.rows,
   };
@@ -3264,7 +3371,8 @@ function computeCriticalPower(mmpEntries, ftp, opts = {}) {
   }
 
   const n = points.length;
-  const cpPrior = 0.94 * ftp;
+  // Zonder FTP is er geen prior: dan telt alleen een geldige fit.
+  const cpPrior = ftp > 0 ? 0.94 * ftp : null;
   const wPrimePrior = 21000;
 
   let cpFit = null, wPrimeFit = null, wPrimeSE = null, fitQuality = null;
@@ -3300,12 +3408,13 @@ function computeCriticalPower(mmpEntries, ftp, opts = {}) {
 
   const validFit = n >= 3 && cpFit !== null && minT > 0 &&
     (maxT / minT) >= 3 && cpFit > 0 && wPrimeFit > 0 &&
-    cpFit >= 0.70 * ftp && cpFit <= 1.10 * ftp;
+    (cpPrior == null || (cpFit >= 0.70 * ftp && cpFit <= 1.10 * ftp));
+  if (!validFit && cpPrior == null) return null;
 
   let cp, wPrime, wPrimeSEOut, source;
   if (validFit) {
-    const w = n / (n + 6);
-    cp = cpPrior + (cpFit - cpPrior) * w;
+    const w = cpPrior == null ? 1 : n / (n + 6);
+    cp = cpFit * w + (cpPrior ?? 0) * (1 - w);
     wPrime = wPrimePrior + (wPrimeFit - wPrimePrior) * w;
     wPrimeSEOut = wPrimeSE;
     source = w < 1 ? 'blended' : 'fitted';
@@ -3453,10 +3562,8 @@ function computeAerobicEfficiencyTrend(activities, settings) {
 // Rollend gemiddelde en richting zijn gelijk aan de fietsreeks (28 dagen; richting
 // over 56 dagen bij minstens vijf lopen).
 // ────────────────────────────────────────────────────────────────────────────
-const RUN_EF_TREND = Object.freeze({
-  windowDays: 180, minMovingS: 1200, maxClimbMPerKm: 15,
-  maxLthrFrac: 0.90, maxHrMaxFrac: 0.83, rollingDays: 28, trendDays: 56, trendMinN: 5, minN: 3,
-});
+// canon:LOP-10
+const { RUN_EF_TREND } = CANON;
 
 function computeRunningEfficiencyTrend(activities, settings, nowMs = Date.now()) {
   const C = RUN_EF_TREND;
@@ -3786,6 +3893,15 @@ function suggestThresholds(activities, settings, nowMs = Date.now()) {
     if (!paceBest || p.paceSecPerKm < paceBest.value) paceBest = { value: p.paceSecPerKm, a, p, isRace };
   }
 
+  // canon:LOP-08. Een wedstrijd van 5 km tot en met de halve marathon geeft ook
+  // onder de 45 minuten een drempeltempo. Zelfde drempels als hierboven.
+  const todayISO = end.toISOString().slice(0, 10);
+  for (const a of activities || []) {
+    if (!inWindow(a) || !_isRoadRun(a) || Number(a.workout_type) !== 1) continue;
+    const { value } = runPlan.thresholdPaceFromRace({ distanceKm: a.distance / 1000, timeSec: a.moving_time, date: a.start_date.slice(0, 10) }, todayISO);
+    if (value && (!paceBest || value < paceBest.value)) paceBest = { value, a, p: { gainPerKm: Math.round((a.total_elevation_gain || 0) / (a.distance / 1000)) }, isRace: true, basis: 'race' };
+  }
+
   const lthrOut = (best, current, dismissed) => {
     if (!best) return null;
     const value = Math.round(best.value);
@@ -3800,7 +3916,7 @@ function suggestThresholds(activities, settings, nowMs = Date.now()) {
     const v = paceBest.value;
     const dis = s.thresholdPaceSuggestionDismissed;
     if ((!cur || v <= cur - THR.paceDeadBand) && !(Number.isFinite(dis) && v >= dis)) {
-      thresholdPace = { value: v, current: cur, basis: 'pace45', gainPerKm: paceBest.p.gainPerKm, race: !!paceBest.isRace, ...src(paceBest.a) };
+      thresholdPace = { value: v, current: cur, basis: paceBest.basis || 'pace45', gainPerKm: paceBest.p.gainPerKm, race: !!paceBest.isRace, ...src(paceBest.a) };
     }
   }
 
@@ -3850,11 +3966,12 @@ function computeFullState(activities, hevyWorkouts, weight, nutrition, weekPlan,
     metrics: enduranceMetrics, currentWeight, settings, nowMs,
     runningCtl: computeLoadMetrics(runningDailyETL).ctl,
     recentEnduranceHours: defaultWeeklyHours(activities, nowMs),
-    mainSport: mainEnduranceSport(activities, new Date(nowMs).toISOString().slice(0, 10), MAIN_SPORT_WEEKS),
+    mainSport: mainEnduranceSport(activities, new Date(nowMs).toISOString().slice(0, 10), MAIN_SPORT_WEEKS, settings?.mainSport),
   });
 
   const readiness = readinessScore(enduranceMetrics, strengthMetrics, recentNutrition, currentWeight, personalModel, settings, sleepMetrics);
-  const adaptivePlan = adaptiveWeekAdjustments(weekPlan, readiness, overreaching, plateaus, currentZoneModel);
+  const adaptivePlan = adaptiveWeekAdjustments(weekPlan, readiness, overreaching, plateaus, currentZoneModel,
+    legLoadHistory(hevyWorkouts, data?.templatesById || {}));
 
   return {
     enduranceDailyETL, strengthDailyETL, runningDailyETL, sources,
@@ -4187,13 +4304,11 @@ function workoutMuscleRegionVolume(workout, templatesById = {}) {
 // 0,5), e1RM-verschil kleiner dan de test-hertest-CV van 4,2% is meetruis,
 // drie keer dezelfde topset is stilstand, en progressie per sessie loopt via
 // één herhaling meer of, vanaf 12 herhalingen, de kleinste gewichtsstap.
-const MUSCLE_SETS_WEEK_TARGET = 10;
-const E1RM_NOISE_FRACTION = 0.042;
-const STALL_SESSIONS = 3;
-const REP_CEILING_FOR_LOAD_STEP = 12;
+// canon:KRA-02 canon:KRA-07 canon:KRA-10
+const { MUSCLE_SETS_WEEK_TARGET, E1RM_NOISE_FRACTION, STALL_SESSIONS, REP_CEILING_FOR_LOAD_STEP, LOAD_STEP_KG } = CANON;
 const PLAN_LOOKAHEAD_DAYS = 7;
 
-function _loadStep(weight) { return weight >= 20 ? 2.5 : 1; }
+function _loadStep(weight) { return weight >= LOAD_STEP_KG.heavyFromKg ? LOAD_STEP_KG.heavy : LOAD_STEP_KG.light; }
 
 // Beste werkset van een oefening op e1RM (Epley, zelfde als computeWorkoutStrengthSummary).
 function _topSet(ex) {
@@ -4287,7 +4402,7 @@ function workoutCoachContext(workout, allWorkouts = [], templatesById = {}, { we
         if (hoursAfter > PLAN_LOOKAHEAD_DAYS * 24) continue;
         const title = s.title || s.split || 'Krachtsessie';
         const same = (s.hevyRoutineId && workout.routine_id) ? s.hevyRoutineId === workout.routine_id
-          : String(title).trim().toLowerCase() === String(workout.title || '').trim().toLowerCase();
+          : _hevyName(s.hevyTitle || title) === _hevyName(workout.title);
         cands.push({ date, title, hoursAfter, sameRoutine: same });
       }
     }
@@ -4390,8 +4505,9 @@ function computeNGP(samples) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// HARDLOOP-LOAD — rTSS (bij drempeltempo) of hrTSS/TRIMP-fallback
+// HARDLOOP-LOAD — rTSS (bij drempeltempo) of hrTSS/TRIMP-fallback. canon:LOP-01
 // ────────────────────────────────────────────────────────────────────────────
+const { RUN_TRIMP_FACTOR, RUN_FALLBACK_LOAD_PER_HOUR, RUN_DECOUPLING_GOOD, RUN_DECOUPLING_MIN_S } = CANON;
 function computeRunningLoad(durationSec, ngpSpeed, activity, settings) {
   const lthr  = lthrFor(settings, 'run');
   const hrMax = settings?.hrMax || DEFAULT_HR_MAX;
@@ -4412,10 +4528,10 @@ function computeRunningLoad(durationSec, ngpSpeed, activity, settings) {
   if (activity.average_heartrate) {
     const hrR  = (activity.average_heartrate - 60) / (hrMax - 60);
     const trimp = durH * 60 * hrR * (0.64 * Math.exp(1.92 * hrR));
-    return { load: Math.min(Math.round(trimp * 1.2), 400), source: 'fallback', IF: null };
+    return { load: Math.min(Math.round(trimp * RUN_TRIMP_FACTOR), 400), source: 'fallback', IF: null };
   }
 
-  return { load: Math.round(durH * 75 * 1.2), source: 'fallback', IF: null };
+  return { load: Math.round(durH * RUN_FALLBACK_LOAD_PER_HOUR * RUN_TRIMP_FACTOR), source: 'fallback', IF: null };
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -4427,13 +4543,13 @@ function computeRunningEF(ngpSpeed, avgHR) {
   return Math.round((ngpSpeed * 60) / avgHR * 100) / 100;
 }
 
-// Aerobe koppeling op basis van grade-adjusted snelheid vs hartslag.
+// Aerobe koppeling op basis van grade-adjusted snelheid vs hartslag. canon:LOP-10
 // samples: [{t, v, g}] op 1s resolutie; hrSamples: HR-waarden per index.
 function computeRunningDecoupling(samples, hrSamples) {
   if (!samples || !hrSamples || samples.length < 2) return null;
   const n = samples.length;
   const totalDuration = samples[n - 1].t - samples[0].t;
-  if (totalDuration < 1800) return null;
+  if (totalDuration < RUN_DECOUPLING_MIN_S) return null;
 
   const halfTime = samples[0].t + totalDuration / 2;
   let sumVAdj1 = 0, sumHR1 = 0, cnt1 = 0;
@@ -4460,7 +4576,7 @@ function computeRunningDecoupling(samples, hrSamples) {
     ef1: Math.round(ef1 * 10000) / 10000,
     ef2: Math.round(ef2 * 10000) / 10000,
     decoupling: Math.round(decoupling * 10000) / 10000,
-    status: Math.abs(decoupling) < 0.05 ? 'goed' : 'drift'
+    status: Math.abs(decoupling) < RUN_DECOUPLING_GOOD ? 'goed' : 'drift'
   };
 }
 
@@ -4685,35 +4801,107 @@ function _segmentStats(seg, tl, { ftp, lthr }) {
 
 // Werkblokken uit de timelines.
 // Canon: docs/PeakForm_Trainingstheorie.md, sectie "Hartslagzones op LTHR voor het fietsen".
-// Met gemeten vermogen en FTP: >= 88% FTP op 30s-gemiddelde, min. 20s, gaten <= 10s
-// samengevoegd (zelfde drempels als classifySession). Zonder vermogen en met LTHR:
-// >= 90% LTHR op 30s-gemiddelde, min. 120s, gaten <= 30s (hartslagvertraging).
+// Met gemeten vermogen en FTP hangt de ondergrens af van de blokduur (WORK_BOUT_FLOOR):
+// hoe korter het blok, hoe hoger het gemiddelde vermogen moet zijn. Zonder vermogen en
+// met LTHR: >= 90% LTHR op 30s-gemiddelde, min. 120s, gaten <= 30s (hartslagvertraging).
 // Retour { basis, thresholdLabel, bouts[] } of null als er niets te detecteren valt.
 // planFloorW: laagste wattMin van de geplande werkblokken. Ligt 95% daarvan onder
-// 88% FTP (tempo, sweetspot), dan wordt dat de drempel, zodat geplande tempoblokken
-// niet buiten de tabel vallen.
-function detectWorkIntervals(tl, { ftp = null, lthr = null, powerMeasured = false, planFloorW = null } = {}) {
-  let series = null, threshold, opts, basis, thresholdLabel;
-  if (powerMeasured && ftp > 0 && tl?.powerTimeline?.length >= 12) {
-    series = tl.powerTimeline.map(p => ({ t: p.t, v: p.w }));
-    threshold = ftp * 0.88;
-    thresholdLabel = `vanaf ${Math.round(threshold)} W (88% FTP)`;
-    if (planFloorW > 0 && planFloorW * 0.95 < threshold) {
-      threshold = planFloorW * 0.95;
-      thresholdLabel = `vanaf ${Math.round(threshold)} W (95% van de plan-ondergrens)`;
+// 88% FTP (tempo, sweetspot), dan wordt dat de ondergrens vanaf 3 minuten, zodat
+// geplande tempoblokken niet buiten de tabel vallen.
+
+// Ankers [duur in s, fractie FTP]; ertussen lineair op log(duur), zodat een blok niet
+// door een paar seconden verschil in of uit de tabel springt. 121% bij 30 s is de
+// ondergrens en kortste duur van Coggans anaerobe zone; 88% vanaf 3 min is de onderkant
+// van sweetspot; 200% bij 5 s en 150% bij 10 s zijn een keuze (Coggan geeft voor sprints geen
+// percentage).
+const WORK_BOUT_FLOOR = [[5, 2.00], [10, 1.50], [30, 1.21], [180, 0.88]];
+// Kandidaten op meerdere drempels: een lang blok vraagt een breed venster, een sprint
+// een smal venster, anders smeert het gemiddelde hem uit.
+const WORK_BOUT_LEVELS = [
+  { frac: null, win: 30, gapMerge: 10 }, // de ondergrens voor lange blokken
+  { frac: 0.95, win: 10, gapMerge: 5 },
+  { frac: 1.06, win: 10, gapMerge: 5 },
+  { frac: 1.21, win: 6, gapMerge: 4 },
+  { frac: 1.50, win: 6, gapMerge: 4 },
+];
+
+function workBoutFloor(durS, longFrac = 0.88) {
+  const a = WORK_BOUT_FLOOR.map(([d, f], i) => [d, i === WORK_BOUT_FLOOR.length - 1 ? longFrac : f]);
+  if (durS < a[0][0]) return Infinity;
+  for (let i = 1; i < a.length; i++) {
+    const [d0, f0] = a[i - 1], [d1, f1] = a[i];
+    if (durS < d1) return f0 + (f1 - f0) * Math.log(durS / d0) / Math.log(d1 / d0);
+  }
+  return longFrac;
+}
+
+// Aaneengesloten stukken boven de drempel op een gecentreerd gemiddelde. Een
+// terugkijkend gemiddelde schuift start en eind naar achteren, waardoor het getoonde
+// vermogen bij een ander stuk hoort. Een gat in de samples (pauze) breekt een blok af.
+function _centeredRuns(series, threshold, win, gapMerge) {
+  const MAX_GAP = 10, half = win / 2, runs = [];
+  let lo = 0, hi = 0, sum = 0, cur = null;
+  for (let i = 0; i < series.length; i++) {
+    const p = series[i];
+    while (hi < series.length && series[hi].t - p.t <= half) sum += series[hi++].v;
+    while (p.t - series[lo].t > half) sum -= series[lo++].v;
+    const next = i + 1 < series.length ? series[i + 1].t : p.t;
+    const end = next - p.t > MAX_GAP ? p.t + 1 : next;
+    if (sum / (hi - lo) >= threshold) {
+      if (cur && p.t - cur.end <= gapMerge) cur.end = end;
+      else { cur = { start: p.t, end }; runs.push(cur); }
     }
-    opts = { win: 30, minBout: 20, gapMerge: 10 };
+  }
+  // Randen op het punt waar het vermogen zelf de drempel passeert: het venster begint
+  // te vroeg te tellen bij een sprint en te laat bij een blok net boven de drempel.
+  const idx = new Map(series.map((p, i) => [p.t, i]));
+  const up = i => i >= 0 && i < series.length && series[i].v >= threshold;
+  return runs.map(r => {
+    let a = idx.get(r.start), b = a;
+    while (b + 1 < series.length && series[b + 1].t < r.end) b++;
+    const a0 = a, b0 = b;
+    while (a < b && !up(a)) a++;
+    while (b > a && !up(b)) b--;
+    if (a === a0) while (up(a - 1) && series[a].t - series[a - 1].t <= MAX_GAP && series[a0].t - series[a - 1].t <= half) a--;
+    if (b === b0) while (up(b + 1) && series[b + 1].t - series[b].t <= MAX_GAP && series[b + 1].t - series[b0].t <= half) b++;
+    const next = series[b + 1]?.t;
+    return { start: series[a].t, end: next == null ? series[b].t : next - series[b].t > MAX_GAP ? series[b].t + 1 : next };
+  });
+}
+
+function _powerBouts(powerTimeline, ftp, longFrac) {
+  const series = powerTimeline.map(p => ({ t: p.t, v: p.w }));
+  const cands = [];
+  for (const { frac, win, gapMerge } of WORK_BOUT_LEVELS) {
+    for (const r of _centeredRuns(series, ftp * (frac ?? longFrac), win, gapMerge)) {
+      const st = _rangeStats(powerTimeline, 'w', r.start, r.end);
+      if (st && st.avg >= ftp * workBoutFloor(r.end - r.start, longFrac)) cands.push(r);
+    }
+  }
+  // Langste blok eerst; een deelstuk van een al gekozen blok telt niet apart.
+  cands.sort((a, b) => (b.end - b.start) - (a.end - a.start));
+  const kept = [];
+  for (const c of cands) if (!kept.some(k => c.start < k.end && c.end > k.start)) kept.push(c);
+  return kept.sort((a, b) => a.start - b.start);
+}
+
+function detectWorkIntervals(tl, { ftp = null, lthr = null, powerMeasured = false, planFloorW = null } = {}) {
+  let runs, basis, thresholdLabel;
+  if (powerMeasured && ftp > 0 && tl?.powerTimeline?.length >= 12) {
+    const planFrac = planFloorW > 0 ? planFloorW * 0.95 / ftp : Infinity;
+    const longFrac = Math.min(0.88, planFrac);
+    runs = _powerBouts(tl.powerTimeline, ftp, longFrac);
     basis = 'power';
+const w = f => Math.round(ftp * f);
+    thresholdLabel = `vanaf ${w(longFrac)} W bij 3 min of langer (${longFrac < 0.88 ? '95% van de plan-ondergrens' : '88% FTP'}), ${w(workBoutFloor(60, longFrac))} W bij 1 min, ${w(1.21)} W bij 30 s en ${w(1.5)} W bij 10 s`;
   } else if (lthr > 0 && tl?.hrTimeline?.length >= 12) {
-    series = tl.hrTimeline.map(p => ({ t: p.t, v: p.hr }));
-    threshold = lthr * 0.90;
-    opts = { win: 30, minBout: 120, gapMerge: 30 };
+    const threshold = lthr * 0.90;
+    runs = _boutsAbove(tl.hrTimeline.map(p => ({ t: p.t, v: p.hr })), threshold, { win: 30, minBout: 120, gapMerge: 30 });
     basis = 'hr';
     thresholdLabel = `vanaf ${Math.round(threshold)} bpm (90% LTHR)`;
   }
-  if (!series) return null;
-  const bouts = _boutsAbove(series, threshold, opts)
-    .map((b, i) => ({ n: i + 1, ..._segmentStats(b, tl, { ftp, lthr }) }));
+  if (!runs) return null;
+  const bouts = runs.map((b, i) => ({ n: i + 1, ..._segmentStats(b, tl, { ftp, lthr }) }));
   return { basis, thresholdLabel, bouts };
 }
 
@@ -4965,7 +5153,7 @@ function deriveFixedSessionRole(fixed, activities, settings, todayISO) {
     const { etl, tssSource } = running
       ? computeETLForActivity(a, settings)
       : computeETLForActivity({ ...a, _unreliablePower: isUnreliablePower(d, settings) }, settings,
-                              (ftpMemo[d] ??= ftpForDate(activities, settings, d, 60)));
+                              (ftpMemo[d] ??= ftpForDate(activities, settings, d)));
     if (tssSource === 'fallback' || !(etl > 0)) continue;
     const durH = a.moving_time / 3600;
     rides.push({ date: d, min: Math.round(a.moving_time / 60), tss: etl, IF: Math.sqrt(etl / durH / 100) });
@@ -5068,7 +5256,7 @@ function similarActivities(activity, activities, settings, { boutsById = {}, cur
 // dagen erna (met beendag-markering) en wat er van de geplande duurbelasting
 // van die week resteert. Alleen voor activiteiten van de afgelopen week; voor
 // oudere ritten zegt het huidige plan niets.
-function activityPlacement(activity, weekPlan = {}, { enduranceDailyETL = {}, activities = [], nowMs = Date.now() } = {}) {
+function activityPlacement(activity, weekPlan = {}, { enduranceDailyETL = {}, activities = [], legHistory = [], nowMs = Date.now() } = {}) {
   if (!activity?.start_date) return null;
   const t0 = new Date(activity.start_date).getTime();
   if (nowMs - t0 > PLAN_LOOKAHEAD_DAYS * 864e5) return { recent: false };
@@ -5098,7 +5286,7 @@ function activityPlacement(activity, weekPlan = {}, { enduranceDailyETL = {}, ac
           date, dayOffset: date === addDays(day, 1) ? 1 : 2,
           type: s.type, title: s.title || s.split || null, timeOfDay: s.timeOfDay || null,
           targetTSS: isEndurance(s) ? (Number(s.targetTSS) || null) : null,
-          durationMin: Number(s.duration) || null, legs: isLegsSession(s),
+          durationMin: Number(s.duration) || null, legs: isPlannedLegsSession(s, legHistory),
         });
       }
     }
@@ -5126,8 +5314,8 @@ const _KIND_LABEL = { Z1: 'herstel', Z2: 'duur', Z3: 'tempo', SS: 'sweetspot', Z
 function plannedSessionKind(s) {
   if (!s || s.unplanned || s.type === 'rest') return null;
   if (_isStrengthLike(s)) {
-    const k = s.hevyRoutineId || s.split || s.title;
-    return k ? { key: 'kracht:' + k, sport: 'kracht', label: 'kracht' + (s.split ? ' ' + s.split : ''), rank: null, plannedReps: null } : null;
+    const k = s.hevyRoutineId || s.hevyTitle || s.split || s.title;
+    return k ? { key: 'kracht:' + k, sport: 'kracht', label: 'kracht' + (s.hevyTitle || s.split ? ' ' + (s.hevyTitle || s.split) : ''), rank: null, plannedReps: null } : null;
   }
   if (s.type !== 'cycling' && s.type !== 'running') return null;
   const work = (s.blokken || []).filter(b => b && b.type === 'work');
@@ -5249,7 +5437,7 @@ function todayPlacement(weekPlan, todayISO, { enduranceDailyETL = {}, legEvents 
     const k = ride ? plannedSessionKind(ride.s) : null;
     legs = {
       date: legsEv.date, dayOffset: Math.round((new Date(legsEv.date + 'T12:00:00Z') - t) / 864e5),
-      loadClass: legsEv.loadClass, executed: legsEv.source !== 'plan_estimate' && legsEv.source !== 'plan_default',
+      loadClass: legsEv.loadClass, executed: legsEv.source === 'hevy',
       nextRide: ride ? {
         date: ride.date, dayOffset: ride.dayOffset, kind: k?.label || null,
         maxZone: c.maxZone < 5 ? c.maxZone : null,
@@ -5349,8 +5537,10 @@ function computeRunPaceZones(gapTimeline, settings) {
 
 // ────────────────────────────────────────────────────────────────────────────
 // ECCENTRISCHE BELASTING — interferentie-flag voor krachttraining
-// Bron: Wilson 2012 — hardlopen (niet fietsen) drijft lower-body interferentie.
+// canon:INT-10. Bron: Bontemps e.a. 2020; de twee grenzen zijn eigen schattingen.
 // ────────────────────────────────────────────────────────────────────────────
+const { ECCENTRIC_DESCENT_M, ECCENTRIC_HIGH_FRACTION } = CANON;
+
 // altitudeTimeline: [{t, alt}, ...] op 5s-resolutie
 function computeEccentricLoad(altitudeTimeline, runHrZones) {
   let descentM = 0;
@@ -5364,7 +5554,7 @@ function computeEccentricLoad(altitudeTimeline, runHrZones) {
   let eccentricFlag = false;
   let reason = 'Geen verhoogde eccentrische belasting';
 
-  if (descentM > 250) {
+  if (descentM > ECCENTRIC_DESCENT_M) {
     eccentricFlag = true;
     reason = `Substantiële afdaling (${Math.round(descentM)}m dalingsmeters)`;
   } else if (runHrZones) {
@@ -5372,7 +5562,7 @@ function computeEccentricLoad(altitudeTimeline, runHrZones) {
                   (runHrZones.z3Min || 0) + (runHrZones.z4Min || 0) + (runHrZones.z5Min || 0);
     if (total > 0) {
       const highFrac = ((runHrZones.z4Min || 0) + (runHrZones.z5Min || 0)) / total;
-      if (highFrac > 0.25) {
+      if (highFrac > ECCENTRIC_HIGH_FRACTION) {
         eccentricFlag = true;
         reason = `Hoge intensiteit: ${Math.round(highFrac * 100)}% tijd in Z4/Z5`;
       }
@@ -5383,13 +5573,9 @@ function computeEccentricLoad(altitudeTimeline, runHrZones) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// BLESSURE-GUARDRAILS HARDLOPEN — Gabbett 2016 (ACWR) + Frandsen 2025 (spike)
+// BLESSURE-GUARDRAILS HARDLOPEN — sprong per loop (canon:LOP-04) en ACWR (canon:LOP-05)
 // ────────────────────────────────────────────────────────────────────────────
-const RUN_ACWR_BAND  = { low: 0.80, high: 1.30, crit: 1.50 };
-const RUN_SPIKE_BAND = { small: 0.10, moderate: 0.30, large: 1.00 };
-const RUN_SPIKE_WINDOW_DAYS = 30;
-const RUN_SPIKE_MIN_RUNS    = 3;
-const RUN_ACWR_MIN_CTL      = 5;
+const { RUN_ACWR_BAND, RUN_SPIKE_BAND, RUN_SPIKE_WINDOW_DAYS, RUN_SPIKE_MIN_RUNS, RUN_ACWR_MIN_CTL } = CANON;
 
 // ACWR op de hardloop-only ETL-reeks (Gabbett 2016). asOfISO wordt door de
 // aanroeper meegegeven: deze functie erft geen klok en mag nooit "vandaag" raden.
@@ -5926,20 +6112,20 @@ module.exports = {
   computeStrengthMetrics,
   computeStrengthTrends,
   computeCalibrationFactor,
-  rollingFtp, ftpForDate,
+  rollingFtp, ftpForDate, ftpStatus, parseFtpTest, resolveFtpSettings, indoorFtp,
   activityZoneClassification, zoneToCategory,
   weeklyZoneBreakdown, classifyTrainingModel,
   performanceTrends,
   detectPlateau, detectOverreaching, STRENGTH_PLATEAU_REL,
   readinessScore, READINESS_PART_MAX,
-  nutritionReadiness, NUTRITION_READINESS, nutritionWindow,
+  nutritionReadiness, NUTRITION_READINESS, nutritionWindow, nutritionDayComplete, NUTRITION_COMPLETE_DAY_KCAL,
   nutritionSummary, summarizeNutrition,
   macroTargets,
   sessionEnergyKcal, fuelClass, sessionFueling, dayFueling, FUEL_DAY_CARB_G_PER_KG, FUEL_DURING_BANDS,
   foodEntryNutrients, foodLogDayTotals, nutritionWithFoodLog,
   buildPersonalResponseModel,
   adaptiveWeekAdjustments,
-  LEG_LOAD_CLASSES, NO_CYCLING_CEILING, isLegsSession, computeLegLoad, legLoadClass,
+  LEG_LOAD_CLASSES, NO_CYCLING_CEILING, isLegsSession, isPlannedLegsSession, isChosenWorkout, hevyWorkoutOptions, computeLegLoad, legLoadClass,
   legExerciseClass, legRpeFactor, legLoadHistory, estimatePlannedLegLoad, legLoadEvents,
   cyclingCeilingFromEvent, cyclingCeilingAt, cyclingCeilingForDate, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
@@ -5958,7 +6144,7 @@ module.exports = {
   strengthContextForActivity,
   DEFAULT_HR_MAX, HR_ZONE_LTHR_BOUNDS, hrZoneBounds, hrZoneOf, computeRideHrZones,
   POWER_ZONE_FTP_BOUNDS, powerZoneOf, routeZoneTrack,
-  detectWorkIntervals, computeDistanceSplits, computeMeanMaxCurve, computeRideAnalysis,
+  detectWorkIntervals, workBoutFloor, computeDistanceSplits, computeMeanMaxCurve, computeRideAnalysis,
   activityTrendContext, weekLoadSoFar, adjacentActivities,
   similarActivities, activityPlacement, intensityBand, workBoutSummary, INTENSITY_BANDS, deriveFixedRideRole, deriveFixedSessionRole,
   plannedSessionKind, previousPlannedSessionOfKind, boutExecution, plannedRemainingLoads, todayPlacement,
@@ -5973,7 +6159,7 @@ module.exports = {
   powerProfileLevel, POWER_PROFILE_MALE, POWER_PROFILE_CATEGORIES, classifyRiderType,
   ENDURANCE_TYPES, STRENGTH_TYPES,
   computeWorkoutMuscleVolume, PRIMARY_WEIGHT, SECONDARY_WEIGHT, weeklyMuscleRegionVolume, workoutMuscleRegionVolume, MUSCLE_REGIONS,
-  workoutCoachContext, MUSCLE_SETS_WEEK_TARGET, muscleRegionVolumeByWeek, e1rmChange, weightByWeek,
+  workoutCoachContext, isMultiJointLift, MUSCLE_SETS_WEEK_TARGET, muscleRegionVolumeByWeek, e1rmChange, weightByWeek,
   computeWorkoutStrengthSummary,
   gradeAdjustFactor, computeNGP,
   computeRunningLoad, computeRunningEF, computeRunningDecoupling,
@@ -5984,4 +6170,8 @@ module.exports = {
   RUN_TYPES, RUN_ACWR_BAND, RUN_SPIKE_BAND,
   computeRunAcwr, longestRunDistance, classifyRunSpike,
   runMinutesInWeek,
+  // Loopweek volgens de hardloopcanon (runPlan.js).
+  ...runPlan,
+  ...ridePlan,
+  TAPER_LOAD_FACTOR, RACE_WEEK_LOAD_FACTOR,
 };

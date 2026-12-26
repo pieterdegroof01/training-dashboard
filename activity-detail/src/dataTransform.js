@@ -279,7 +279,7 @@ export function transformApiResponse(api) {
   if (a.type === 'Run' || a.type === 'TrailRun') return transformRunResponse(api)
 
   const {
-    ftp: FTP = 280,
+    ftp: FTP = null,
     zoneBreakdown, powerTimeline, hrTimeline,
     cadenceTimeline, velocityTimeline, altitudeTimeline, gradientTimeline, distanceTimeline, gpsTrack,
     hrSummary, avgCadence, aerobicDecoupling, vi, ef,

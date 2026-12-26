@@ -3,6 +3,9 @@
 Ontwerpbundel voor de publieke landingspagina (`/welkom`). Dit is **referentiemateriaal**,
 geen productiecode en geen build-input. Niets in deze map wordt door de server gelezen.
 
+> Sinds L8 (2026-12-24) is `LANDING_GLASSTIJL.md` de bron van waarheid. Alles hieronder
+> beschrijft de eerste versie en staat er alleen nog als geschiedenis.
+
 ## Bron van waarheid
 
 `SPEC.md` is de specificatie: exacte maten, kleuren, typografie, copy, states en

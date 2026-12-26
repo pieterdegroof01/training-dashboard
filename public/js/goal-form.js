@@ -41,6 +41,13 @@
     return (PRESETS[sport === 'running' ? 'running' : 'cycling'] || []).find(p => p.key === key) || null;
   }
 
+  // Een loopafstand zonder eigen snelkeuze volgt de eerstvolgende langere uit de
+  // canon (LOP-20 kent vier afstanden); dat is een keuze, geen canonregel.
+  function runPresetForKm(km) {
+    const list = PRESETS.running.filter(p => p.surface === 'road');
+    return (list.find(p => km <= p.distance_km) || list[list.length - 1]).key;
+  }
+
   // "1:55:00" (u:mm:ss), "52:30" (mm:ss, zoals een loophorloge) of "52"
   // (minuten). Geeft seconden of null.
   function parseClock(str) {
@@ -207,7 +214,7 @@
   }
 
   const api = {
-    PROFILE_FIELDS, PRESETS, SURFACES, EFFORTS, presetFor, parseClock, formatClock, runDurationMin,
+    PROFILE_FIELDS, PRESETS, SURFACES, EFFORTS, presetFor, runPresetForKm, parseClock, formatClock, runDurationMin,
     paceFromTime, timeFromPace, buildGoalBody, formFromGoal, applyPreset, profileSummary,
     submitGoal, deleteGoal, stillExists,
   };

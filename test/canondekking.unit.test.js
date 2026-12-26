@@ -22,7 +22,7 @@ describe('echte matrix', () => {
     const { errors, stats } = validateMatrix(reg, matrix);
     assert.deepStrictEqual(errors, []);
     const cellen = allCells(reg.assen).length;
-    assert.strictEqual(cellen, 3 * 4 * 3 * 12);
+    assert.strictEqual(cellen, 3 * 4 * 3 * 14);
     assert.strictEqual(stats.cellen, cellen);
     assert.strictEqual(stats.gevuld + stats.leeg + stats.nvt, cellen * reg.domeinen.length);
   });

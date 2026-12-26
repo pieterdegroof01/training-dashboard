@@ -634,6 +634,729 @@
       "bron": "J Appl Physiol 18:367-370",
       "doi": "10.1152/jappl.1963.18.2.367",
       "doi_gecontroleerd": false
+    },
+    "wallace2014": {
+      "soort": "observationeel",
+      "auteurs": "Wallace LK, Slattery KM, Coutts AJ",
+      "jaar": 2014,
+      "titel": "A comparison of methods for quantifying training load: relationships between modelled and actual training responses",
+      "bron": "Eur J Appl Physiol 114(1):11-20",
+      "doi": "10.1007/s00421-013-2745-1"
+    },
+    "minetti2002": {
+      "soort": "observationeel",
+      "auteurs": "Minetti AE, Moia C, Roi GS, Susta D, Ferretti G",
+      "jaar": 2002,
+      "titel": "Energy cost of walking and running at extreme uphill and downhill slopes",
+      "bron": "J Appl Physiol 93:1039-1046",
+      "doi": "10.1152/japplphysiol.01177.2001"
+    },
+    "buist2008": {
+      "soort": "rct",
+      "auteurs": "Buist I et al.",
+      "jaar": 2008,
+      "titel": "No effect of a graded training program on the number of running-related injuries in novice runners: a randomized controlled trial",
+      "bron": "Am J Sports Med 36(1):33-39",
+      "doi": "10.1177/0363546507307505"
+    },
+    "buist2007": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "Buist I et al.",
+      "jaar": 2007,
+      "titel": "The GRONORUN study: is a graded training program for novice runners effective in preventing running related injuries? Design of a randomized controlled trial",
+      "bron": "BMC Musculoskelet Disord 8:24 (studieprotocol met beide weekschema's)",
+      "doi": "10.1186/1471-2474-8-24"
+    },
+    "nielsen2014": {
+      "soort": "observationeel",
+      "auteurs": "Nielsen RO et al.",
+      "jaar": 2014,
+      "titel": "Excessive progression in weekly running distance and risk of running-related injuries: an association which varies according to type of injury",
+      "bron": "J Orthop Sports Phys Ther 44(10):739-747",
+      "doi": "10.2519/jospt.2014.5164"
+    },
+    "damsted2018": {
+      "soort": "systematische_review",
+      "auteurs": "Damsted C, Glad S, Nielsen RO, Sørensen H, Malisoux L",
+      "jaar": 2018,
+      "titel": "Is there evidence for an association between changes in training load and running-related injuries? A systematic review",
+      "bron": "Int J Sports Phys Ther 13(6):931-942",
+      "doi": "10.26603/ijspt20180931"
+    },
+    "fredette2022": {
+      "soort": "systematische_review",
+      "auteurs": "Fredette A et al.",
+      "jaar": 2022,
+      "titel": "The association between running injuries and training parameters: a systematic review",
+      "bron": "J Athl Train 57(7):650-671",
+      "doi": "10.4085/1062-6050-0195.21"
+    },
+    "impellizzeri2020": {
+      "soort": "narratieve_review",
+      "auteurs": "Impellizzeri FM et al.",
+      "jaar": 2020,
+      "titel": "Acute:chronic workload ratio: conceptual issues and fundamental pitfalls",
+      "bron": "Int J Sports Physiol Perform",
+      "doi": "10.1123/ijspp.2019-0864"
+    },
+    "ramskov2018": {
+      "soort": "rct",
+      "auteurs": "Ramskov D et al.",
+      "jaar": 2018,
+      "titel": "Run Clever: no difference in risk of injury when comparing progression in running volume and running intensity in recreational runners: a randomised trial",
+      "bron": "BMJ Open Sport Exerc Med 4(1):e000333",
+      "doi": "10.1136/bmjsem-2017-000333"
+    },
+    "kluitenberg2016": {
+      "soort": "observationeel",
+      "auteurs": "Kluitenberg B et al.",
+      "jaar": 2016,
+      "titel": "The NLstart2run study: training-related factors associated with running-related injuries in novice runners",
+      "bron": "J Sci Med Sport 19(8):642-646",
+      "doi": "10.1016/j.jsams.2015.09.006"
+    },
+    "relph2023": {
+      "soort": "observationeel",
+      "auteurs": "Relph N, Taylor SL, Christian DL, Dey P, Owen MB",
+      "jaar": 2023,
+      "titel": "\"Couch-to-5k or Couch to Ouch to Couch!?\" Who takes part in beginner runner programmes in the UK and is non-completion linked to musculoskeletal injury?",
+      "bron": "Int J Environ Res Public Health 20(17):6682",
+      "doi": "10.3390/ijerph20176682"
+    },
+    "nhs_c25k": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "NHS",
+      "jaar": 2026,
+      "titel": "Couch to 5K running plan",
+      "bron": "nhs.uk, gelezen in december 2026",
+      "url": "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan"
+    },
+    "porcari2018": {
+      "soort": "rct",
+      "auteurs": "Porcari JP et al.",
+      "jaar": 2018,
+      "titel": "Comparison of the talk test and percent heart rate reserve for exercise prescription",
+      "bron": "Kinesiology 50(1)",
+      "doi": "10.26582/k.50.1.8"
+    },
+    "foster2020": {
+      "soort": "narratieve_review",
+      "auteurs": "Foster C et al.",
+      "jaar": 2020,
+      "titel": "Generalized approach to translating exercise tests and prescribing exercise",
+      "bron": "J Funct Morphol Kinesiol 5(3):63",
+      "doi": "10.3390/jfmk5030063"
+    },
+    "vickers2016": {
+      "soort": "observationeel",
+      "auteurs": "Vickers AJ, Vertosick EA",
+      "jaar": 2016,
+      "titel": "An empirical study of race times in recreational endurance runners",
+      "bron": "BMC Sports Sci Med Rehabil 8:26",
+      "doi": "10.1186/s13102-016-0052-y"
+    },
+    "fokkema2020": {
+      "soort": "observationeel",
+      "auteurs": "Fokkema T et al.",
+      "jaar": 2020,
+      "titel": "Training for a (half-)marathon: training volume and longest endurance run related to performance and running injuries",
+      "bron": "Scand J Med Sci Sports",
+      "doi": "10.1111/sms.13725"
+    },
+    "knopp2024": {
+      "soort": "observationeel",
+      "auteurs": "Knopp M et al.",
+      "jaar": 2024,
+      "titel": "Quantitative analysis of 92 12-week sub-elite marathon training plans",
+      "bron": "Sports Med Open",
+      "doi": "10.1186/s40798-024-00717-5"
+    },
+    "haugen2022": {
+      "soort": "narratieve_review",
+      "auteurs": "Haugen T, Sandbakk Ø, Seiler S, Tønnessen E",
+      "jaar": 2022,
+      "titel": "The training characteristics of world-class distance runners: an integration of scientific literature and results-proven practice",
+      "bron": "Sports Med Open 8:46",
+      "doi": "10.1186/s40798-022-00438-7"
+    },
+    "bangsbo2024": {
+      "soort": "narratieve_review",
+      "auteurs": "Bangsbo J",
+      "jaar": 2024,
+      "titel": "10-20-30 exercise training improves fitness and health",
+      "bron": "Eur J Sport Sci 24(8):1162-1175",
+      "doi": "10.1002/ejsc.12163"
+    },
+    "wenger1986": {
+      "soort": "narratieve_review",
+      "auteurs": "Wenger HA, Bell GJ",
+      "jaar": 1986,
+      "titel": "The interactions of intensity, frequency and duration of exercise training in altering cardiorespiratory fitness",
+      "bron": "Sports Med 3(5):346-356",
+      "doi": "10.2165/00007256-198603050-00004"
+    },
+    "hickson1981": {
+      "soort": "observationeel",
+      "auteurs": "Hickson RC, Rosenkoetter MA",
+      "jaar": 1981,
+      "titel": "Reduced training frequencies and maintenance of increased aerobic power",
+      "bron": "Med Sci Sports Exerc 13(1)",
+      "doi": "10.1249/00005768-198101000-00011"
+    },
+    "vanpoppel2021": {
+      "soort": "systematische_review",
+      "auteurs": "van Poppel D et al.",
+      "jaar": 2021,
+      "titel": "Risk factors for overuse injuries in short- and long-distance running: a systematic review",
+      "bron": "J Sport Health Sci",
+      "doi": "10.1016/j.jshs.2020.06.006"
+    },
+    "smyth2022": {
+      "soort": "observationeel",
+      "auteurs": "Smyth B et al.",
+      "jaar": 2022,
+      "titel": "Decoupling of internal and external workload during a marathon: an analysis of durability in 82,303 recreational runners",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-022-01680-5"
+    },
+    "friel2008": {
+      "soort": "coachingpraktijk",
+      "auteurs": "Friel J",
+      "jaar": 2008,
+      "titel": "Aerobic endurance and decoupling",
+      "bron": "TrainingPeaks blog",
+      "url": "https://trainingpeaks.com/blog/aerobic-endurance-and-decoupling"
+    },
+    "higdon_plans": {
+      "soort": "coachingpraktijk",
+      "auteurs": "Higdon H",
+      "jaar": 2026,
+      "titel": "Novice-schema's 5 km (8 weken), 10 km (8 weken), halve marathon (12 weken) en marathon (18 weken)",
+      "bron": "TrainingPeaks, gelezen in december 2026",
+      "url": "https://www.trainingpeaks.com/training-plans/running/marathon/tp-139218/hal-higdon-marathon-novice-1"
+    },
+    "montero2017": {
+      "soort": "observationeel",
+      "auteurs": "Montero D, Lundby C",
+      "jaar": 2017,
+      "titel": "Refuting the myth of non-response to exercise training: 'non-responders' do respond to higher dose of training",
+      "bron": "J Physiol 595(11):3377-3387",
+      "doi": "10.1113/JP273480"
+    },
+    "sarzynski2022": {
+      "soort": "narratieve_review",
+      "auteurs": "Sarzynski MA, Rice TK, Després JP, et al.",
+      "jaar": 2022,
+      "titel": "The HERITAGE Family Study: a review of the effects of exercise training on cardiometabolic health, with insights into molecular transducers",
+      "bron": "Med Sci Sports Exerc 54(5 Suppl):S1-S43",
+      "doi": "10.1249/MSS.0000000000002859"
+    },
+    "church2007": {
+      "soort": "rct",
+      "auteurs": "Church TS, Earnest CP, Skinner JS, Blair SN",
+      "jaar": 2007,
+      "titel": "Effects of different doses of physical activity on cardiorespiratory fitness among sedentary, overweight or obese postmenopausal women with elevated blood pressure: a randomized controlled trial",
+      "bron": "JAMA 297(19):2081-2091",
+      "doi": "10.1001/jama.297.19.2081"
+    },
+    "gillen2016": {
+      "soort": "observationeel",
+      "auteurs": "Gillen JB, Martin BJ, MacInnis MJ, Skelly LE, Tarnopolsky MA, Gibala MJ",
+      "jaar": 2016,
+      "titel": "Twelve weeks of sprint interval training improves indices of cardiometabolic health similar to traditional endurance training despite a five-fold lower exercise volume and time commitment",
+      "bron": "PLoS ONE 11(4):e0154075",
+      "doi": "10.1371/journal.pone.0154075"
+    },
+    "santos2023": {
+      "soort": "meta_analyse",
+      "auteurs": "Santos A, Braaten K, MacPherson M, Vasconcellos D, Vis-Dunbar M, Lonsdale C, Lubans D, Jung ME",
+      "jaar": 2023,
+      "titel": "Rates of compliance and adherence to high-intensity interval training: a systematic review and meta-analyses",
+      "bron": "Int J Behav Nutr Phys Act 20:134",
+      "doi": "10.1186/s12966-023-01535-w"
+    },
+    "masuda2022": {
+      "soort": "systematische_review",
+      "auteurs": "Masuda Y, Wam R, Paik B, Ngoh C, Choong AMTL, Ng JJ",
+      "jaar": 2022,
+      "titel": "Clinical characteristics and outcomes of exertional rhabdomyolysis after indoor spinning: a systematic review",
+      "bron": "Phys Sportsmed",
+      "doi": "10.1080/00913847.2022.2049645"
+    },
+    "riebe2015": {
+      "soort": "position_stand",
+      "auteurs": "Riebe D, Franklin BA, Thompson PD, Garber CE, Whitfield GP, Magal M, Pescatello LS",
+      "jaar": 2015,
+      "titel": "Updating ACSM's recommendations for exercise preparticipation health screening",
+      "bron": "Med Sci Sports Exerc 47(11):2473-2479",
+      "doi": "10.1249/MSS.0000000000000664"
+    },
+    "valenzuela2018": {
+      "soort": "observationeel",
+      "auteurs": "Valenzuela PL, Morales JS, Foster C, Lucia A",
+      "jaar": 2018,
+      "titel": "Is the functional threshold power a valid surrogate of the lactate threshold?",
+      "bron": "Int J Sports Physiol Perform 13(10):1293-1298",
+      "doi": "10.1123/ijspp.2018-0008"
+    },
+    "borszcz2019": {
+      "soort": "observationeel",
+      "auteurs": "Borszcz FK et al.",
+      "jaar": 2019,
+      "titel": "Is the functional threshold power interchangeable with the maximal lactate steady state in trained cyclists?",
+      "bron": "Int J Sports Physiol Perform 14(8):1029-1035",
+      "doi": "10.1123/ijspp.2018-0572"
+    },
+    "vinetti2023": {
+      "soort": "observationeel",
+      "auteurs": "Vinetti G, Rossi H, Bruseghini P, Corti M, Ferretti G, Piva S, Taboni A, Fagoni N",
+      "jaar": 2023,
+      "titel": "Functional threshold power field test exceeds laboratory performance in junior road cyclists",
+      "bron": "J Strength Cond Res 37(9):1815-1820",
+      "doi": "10.1519/JSC.0000000000004471"
+    },
+    "dutoit2020": {
+      "soort": "observationeel",
+      "auteurs": "du Toit F, Schwellnus M, Wood P, Swanevelder S, Killops J, Jordaan E",
+      "jaar": 2020,
+      "titel": "History of chronic disease is a novel intrinsic risk factor associated with gradual onset injuries in recreational road cyclists: a cross-sectional study in 21,824 cyclists - SAFER XIV",
+      "bron": "Phys Ther Sport 46:137-144",
+      "doi": "10.1016/j.ptsp.2020.08.008"
+    },
+    "wilber1995": {
+      "soort": "observationeel",
+      "auteurs": "Wilber CA et al.",
+      "jaar": 1995,
+      "titel": "An epidemiological analysis of overuse injuries among recreational cyclists",
+      "bron": "Int J Sports Med 16(3):201-206",
+      "doi": "10.1055/s-2007-972992"
+    },
+    "bini2018": {
+      "soort": "systematische_review",
+      "auteurs": "Bini RR, Flores Bini A",
+      "jaar": 2018,
+      "titel": "Potential factors associated with knee pain in cyclists: a systematic review",
+      "bron": "Open Access J Sports Med 9:99-106",
+      "doi": "10.2147/OAJSM.S136653"
+    },
+    "lepers2024": {
+      "soort": "observationeel",
+      "auteurs": "Lepers R, Mater A, Assadi H, Zanou N, Gremeaux V, Place N",
+      "jaar": 2024,
+      "titel": "Effect of 12 weeks of detraining and retraining on the cardiorespiratory fitness in a competitive master athlete: a case study",
+      "bron": "Front Physiol 15:1508642",
+      "doi": "10.3389/fphys.2024.1508642"
+    },
+    "cyclinguk_100km": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "Cycling UK",
+      "jaar": 2026,
+      "titel": "10-week training plan for a 100km ride",
+      "bron": "cyclinguk.org, gelezen in december 2026",
+      "url": "https://www.cyclinguk.org/article/10-week-training-plan-100km-ride"
+    },
+    "cyclinguk_100mijl": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "Cycling UK",
+      "jaar": 2026,
+      "titel": "How to train for a 100-mile cycle ride",
+      "bron": "cyclinguk.org, gelezen in december 2026",
+      "url": "https://www.cyclinguk.org/cycle/training-100-mile-ride"
+    },
+    "britishcycling_longest": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "British Cycling",
+      "jaar": 2016,
+      "titel": "Supporting document: Why don't I ride my event distance in training?",
+      "bron": "britishcycling.org.uk, gelezen in december 2026",
+      "url": "https://www.britishcycling.org.uk/knowledge/training-plans/supporting-documents/article/izn20160404-Supporting-documents-Supporting-Document--Why-don%E2%80%99t-I-ride-my-event-distance-in-training--0"
+    },
+    "macmillan_50km": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "Macmillan Cancer Support",
+      "jaar": 2026,
+      "titel": "8-week sofa to 50 km",
+      "bron": "macmillan.org.uk, gelezen in december 2026",
+      "url": "https://www.macmillan.org.uk/assets/8-week-sofa-to-50km.pdf"
+    },
+    "trainerroad_ramp": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "TrainerRoad",
+      "jaar": 2026,
+      "titel": "Ramp test FAQs",
+      "bron": "support.trainerroad.com, gelezen in december 2026",
+      "url": "https://support.trainerroad.com/hc/en-us/articles/360006903031-Ramp-Test-FAQs"
+    },
+    "zwift_ftp": {
+      "soort": "praktijkbeschrijving",
+      "auteurs": "Zwift Insider",
+      "jaar": 2026,
+      "titel": "How (and why) to take an FTP test on Zwift",
+      "bron": "zwiftinsider.com, gelezen in december 2026",
+      "url": "https://zwiftinsider.com/zwift-ftp-tests"
+    },
+    "wilson2012": {
+      "soort": "meta_analyse",
+      "auteurs": "Wilson JM, Marin PJ, Rhea MR, et al.",
+      "jaar": 2012,
+      "titel": "Concurrent training: a meta-analysis examining interference of aerobic and resistance exercises",
+      "bron": "J Strength Cond Res 26(8):2293-2307",
+      "doi": "10.1519/JSC.0b013e31823a3e2d",
+      "doi_gecontroleerd": false
+    },
+    "huiberts2024": {
+      "soort": "meta_analyse",
+      "auteurs": "Huiberts RO, Wüst RCI, van der Zwaard S",
+      "jaar": 2024,
+      "titel": "Concurrent strength and endurance training: a systematic review and meta-analysis on the impact of sex and training status",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-023-01943-9"
+    },
+    "lundberg2022": {
+      "soort": "meta_analyse",
+      "auteurs": "Lundberg TR, Feuerbacher JF, Sünkeler M, Schumann M",
+      "jaar": 2022,
+      "titel": "The effects of concurrent aerobic and strength training on muscle fiber hypertrophy: a systematic review and meta-analysis",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-022-01688-x"
+    },
+    "robineau2016": {
+      "soort": "rct",
+      "auteurs": "Robineau J, Babault N, Piscione J, Lacome M, Bigard AX",
+      "jaar": 2016,
+      "titel": "Specific training effects of concurrent aerobic and strength exercises depend on recovery duration",
+      "bron": "J Strength Cond Res 30(3):672-683",
+      "doi": "10.1519/JSC.0000000000000798"
+    },
+    "eddens2018": {
+      "soort": "meta_analyse",
+      "auteurs": "Eddens L, van Someren K, Howatson G",
+      "jaar": 2018,
+      "titel": "The role of intra-session exercise sequence in the interference effect: a systematic review with meta-analysis",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-017-0784-1"
+    },
+    "doma2014": {
+      "soort": "observationeel",
+      "auteurs": "Doma K, Deakin GB",
+      "jaar": 2014,
+      "titel": "The acute effects intensity and volume of strength training on running performance",
+      "bron": "Eur J Sport Sci 14(2):107-115",
+      "doi": "10.1080/17461391.2012.726653",
+      "doi_gecontroleerd": false
+    },
+    "doma2017": {
+      "soort": "observationeel",
+      "auteurs": "Doma K, Schumann M, Leicht AS, Heilbronn B, Damas F, Burt D",
+      "jaar": 2017,
+      "titel": "The repeated bout effect of traditional resistance exercises on running performance across three bouts",
+      "bron": "Appl Physiol Nutr Metab 42(9):978-985",
+      "doi": "10.1139/apnm-2017-0214"
+    },
+    "doma2019": {
+      "soort": "narratieve_review",
+      "auteurs": "Doma K, Deakin GB, Schumann M, Bentley DJ",
+      "jaar": 2019,
+      "titel": "Training considerations for optimising endurance development: an alternate concurrent training perspective",
+      "bron": "Sports Med 49(5):669-682",
+      "doi": "10.1007/s40279-019-01072-2",
+      "doi_gecontroleerd": false
+    },
+    "devantier2024": {
+      "soort": "observationeel",
+      "auteurs": "Devantier-Thomas B, Deakin GB, Crowther F, Schumann M, Doma K",
+      "jaar": 2024,
+      "titel": "The repeated bout effect of traditional resistance training on cycling efficiency and performance",
+      "bron": "Eur J Appl Physiol",
+      "doi": "10.1007/s00421-024-05422-5"
+    },
+    "decarvalho2022": {
+      "soort": "meta_analyse",
+      "auteurs": "de Carvalho e Silva GI, Brandão LHA, dos Santos Silva D, et al.",
+      "jaar": 2022,
+      "titel": "Acute neuromuscular, physiological and performance responses after strength training in runners: a systematic review and meta-analysis",
+      "bron": "Sports Med Open 8:105",
+      "doi": "10.1186/s40798-022-00497-w"
+    },
+    "moran2017": {
+      "soort": "observationeel",
+      "auteurs": "Morán-Navarro R, Pérez CE, Mora-Rodríguez R, et al.",
+      "jaar": 2017,
+      "titel": "Time course of recovery following resistance training leading or not to failure",
+      "bron": "Eur J Appl Physiol 117(12):2387-2399",
+      "doi": "10.1007/s00421-017-3725-7"
+    },
+    "bontemps2020": {
+      "soort": "narratieve_review",
+      "auteurs": "Bontemps B, Vercruyssen F, Gruet M, Louis J",
+      "jaar": 2020,
+      "titel": "Downhill running: what are the effects and how can we adapt? A narrative review",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-020-01355-z"
+    },
+    "llanoslagos2025": {
+      "soort": "meta_analyse",
+      "auteurs": "Llanos-Lagos C, Ramirez-Campillo R, Sáez de Villarreal E",
+      "jaar": 2025,
+      "titel": "Heavy strength training effects on physiological determinants of endurance cyclist performance: a systematic review with meta-analysis",
+      "bron": "Eur J Appl Physiol 126(1):193-222",
+      "doi": "10.1007/s00421-025-05883-2"
+    },
+    "llanoslagos2024": {
+      "soort": "meta_analyse",
+      "auteurs": "Llanos-Lagos C, Ramirez-Campillo R, Moran J, Sáez de Villarreal E",
+      "jaar": 2024,
+      "titel": "The effect of strength training methods on middle-distance and long-distance runners' athletic performance: a systematic review with meta-analysis",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-024-02018-z"
+    },
+    "wu2024": {
+      "soort": "meta_analyse",
+      "auteurs": "Wu H, Brooke-Wavell K, Fong DTP, et al.",
+      "jaar": 2024,
+      "titel": "Do exercise-based prevention programs reduce injury in endurance runners? A systematic review and meta-analysis",
+      "bron": "Sports Med 54(5):1249-1267",
+      "doi": "10.1007/s40279-024-01993-7"
+    },
+    "currier2026": {
+      "soort": "position_stand",
+      "auteurs": "Currier BS, D'Souza AC, Fiatarone Singh MA, et al.",
+      "jaar": 2026,
+      "titel": "American College of Sports Medicine position stand. Resistance training prescription for muscle function, hypertrophy, and physical performance in healthy adults: an overview of reviews",
+      "bron": "Med Sci Sports Exerc 58(4):851-872",
+      "doi": "10.1249/MSS.0000000000003897"
+    },
+    "acsm2009": {
+      "soort": "position_stand",
+      "auteurs": "American College of Sports Medicine",
+      "jaar": 2009,
+      "titel": "Progression models in resistance training for healthy adults",
+      "bron": "Med Sci Sports Exerc 41(3):687-708",
+      "doi": "10.1249/MSS.0b013e3181915670"
+    },
+    "reynolds2006": {
+      "soort": "observationeel",
+      "auteurs": "Reynolds JM, Gordon TJ, Robergs RA",
+      "jaar": 2006,
+      "titel": "Prediction of 1 repetition maximum strength from multiple repetition maximum testing and anthropometry",
+      "bron": "J Strength Cond Res 20(3):584-592",
+      "doi": "10.1519/R-15304.1",
+      "doi_gecontroleerd": false
+    },
+    "mayhew2008": {
+      "soort": "observationeel",
+      "auteurs": "Mayhew JL, Johnson BD, LaMonte MJ, Lauber D, Kemmler W",
+      "jaar": 2008,
+      "titel": "Accuracy of prediction equations for determining one repetition maximum bench press in women before and after resistance training",
+      "bron": "J Strength Cond Res 22(5):1570-1577",
+      "doi": "10.1519/JSC.0b013e31817b02ad",
+      "doi_gecontroleerd": false
+    },
+    "nuzzo2024": {
+      "soort": "meta_analyse",
+      "auteurs": "Nuzzo JL, Pinto MD, Nosaka K, Steele J",
+      "jaar": 2024,
+      "titel": "Maximal number of repetitions at percentages of the one repetition maximum: a meta-regression and moderator analysis of sex, age, training status, and exercise",
+      "bron": "Sports Med 54(2):303-321",
+      "doi": "10.1007/s40279-023-01937-7"
+    },
+    "grgic2020": {
+      "soort": "systematische_review",
+      "auteurs": "Grgic J, Lazinica B, Schoenfeld BJ, Pedisic Z",
+      "jaar": 2020,
+      "titel": "Test-retest reliability of the one-repetition maximum (1RM) strength assessment: a systematic review",
+      "bron": "Sports Med Open",
+      "doi": "10.1186/s40798-020-00260-z"
+    },
+    "steele2023": {
+      "soort": "observationeel",
+      "auteurs": "Steele J, Fisher JP, Giessing J, et al.",
+      "jaar": 2023,
+      "titel": "Long-term time-course of strength adaptation to minimal dose resistance training",
+      "bron": "Res Q Exerc Sport 94(4):913-930",
+      "doi": "10.1080/02701367.2022.2070592"
+    },
+    "pelland2026": {
+      "soort": "meta_analyse",
+      "auteurs": "Pelland JC, Remmert JF, Robinson ZP, Hinson SR, Zourdos MC",
+      "jaar": 2026,
+      "titel": "The resistance training dose response: meta-regressions exploring the effects of weekly volume and frequency on muscle hypertrophy and strength gains",
+      "bron": "Sports Med; gelezen als preprint, sportrxiv.org/index.php/server/preprint/view/460",
+      "doi": "10.1007/s40279-025-02344-w",
+      "doi_gecontroleerd": false
+    },
+    "iversen2021": {
+      "soort": "narratieve_review",
+      "auteurs": "Iversen VM, Norum M, Schoenfeld BJ, Fimland MS",
+      "jaar": 2021,
+      "titel": "No time to lift? Designing time-efficient training programs for strength and hypertrophy: a narrative review",
+      "bron": "Sports Med 51(10):2079-2095",
+      "doi": "10.1007/s40279-021-01490-1"
+    },
+    "ralston2017": {
+      "soort": "meta_analyse",
+      "auteurs": "Ralston GW, Kilgore L, Wyatt FB, Baker JS",
+      "jaar": 2017,
+      "titel": "The effect of weekly set volume on strength gain: a meta-analysis",
+      "bron": "Sports Med 47(12):2585-2601",
+      "doi": "10.1007/s40279-017-0762-7"
+    },
+    "ralston2018": {
+      "soort": "meta_analyse",
+      "auteurs": "Ralston GW, Kilgore L, Wyatt FB, Buchan D, Baker JS",
+      "jaar": 2018,
+      "titel": "Weekly training frequency effects on strength gain: a meta-analysis",
+      "bron": "Sports Med Open 4:36",
+      "doi": "10.1186/s40798-018-0149-9"
+    },
+    "schoenfeld2017": {
+      "soort": "meta_analyse",
+      "auteurs": "Schoenfeld BJ, Ogborn D, Krieger JW",
+      "jaar": 2017,
+      "titel": "Dose-response relationship between weekly resistance training volume and increases in muscle mass: a systematic review and meta-analysis",
+      "bron": "J Sports Sci 35(11):1073-1082",
+      "doi": "10.1080/02640414.2016.1210197",
+      "doi_gecontroleerd": false
+    },
+    "robinson2024": {
+      "soort": "meta_analyse",
+      "auteurs": "Robinson ZP, Pelland JC, Remmert JF, et al.",
+      "jaar": 2024,
+      "titel": "Exploring the dose-response relationship between estimated resistance training proximity to failure, strength gain, and muscle hypertrophy: a series of meta-regressions",
+      "bron": "Sports Med 54(9):2209-2231",
+      "doi": "10.1007/s40279-024-02069-2",
+      "doi_gecontroleerd": false
+    },
+    "lopez2021": {
+      "soort": "meta_analyse",
+      "auteurs": "Lopez P, Radaelli R, Taaffe DR, et al.",
+      "jaar": 2021,
+      "titel": "Resistance training load effects on muscle hypertrophy and strength gain: systematic review and network meta-analysis",
+      "bron": "Med Sci Sports Exerc 53(6):1206-1216",
+      "doi": "10.1249/MSS.0000000000002585"
+    },
+    "plotkin2022": {
+      "soort": "rct",
+      "auteurs": "Plotkin D, Coleman M, Van Every D, et al.",
+      "jaar": 2022,
+      "titel": "Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations",
+      "bron": "PeerJ 10:e14142",
+      "doi": "10.7717/peerj.14142"
+    },
+    "santosjunior2021": {
+      "soort": "coachingpraktijk",
+      "auteurs": "Santos Junior ER, de Salles BF, Dias I, et al.",
+      "jaar": 2021,
+      "titel": "Classification and determination model of resistance training status",
+      "bron": "Strength Cond J",
+      "doi": "10.1519/SSC.0000000000000627",
+      "doi_gecontroleerd": false
+    },
+    "ramoscampo2024": {
+      "soort": "meta_analyse",
+      "auteurs": "Ramos-Campo DJ, Benito-Peinado PJ, Caravaca LA, et al.",
+      "jaar": 2024,
+      "titel": "Efficacy of split versus full-body resistance training on strength and muscle growth: a systematic review with meta-analysis",
+      "bron": "J Strength Cond Res 38(7):1330-1340",
+      "doi": "10.1519/JSC.0000000000004774"
+    },
+    "bickel2011": {
+      "soort": "rct",
+      "auteurs": "Bickel CS, Cross JM, Bamman MM",
+      "jaar": 2011,
+      "titel": "Exercise dosing to retain resistance training adaptations in young and older adults",
+      "bron": "Med Sci Sports Exerc 43(7):1177-1187",
+      "doi": "10.1249/MSS.0b013e318207c15d"
+    },
+    "behm2024": {
+      "soort": "narratieve_review",
+      "auteurs": "Behm DG, Granacher U, Warneke K, et al.",
+      "jaar": 2024,
+      "titel": "Minimalist training: is lower dosage or intensity resistance training effective to improve physical fitness? A narrative review",
+      "bron": "Sports Med 54(2):289-302",
+      "doi": "10.1007/s40279-023-01949-3"
+    },
+    "chen2012": {
+      "soort": "rct",
+      "auteurs": "Chen HL, Nosaka K, Chen TC",
+      "jaar": 2012,
+      "titel": "Muscle damage protection by low-intensity eccentric contractions remains for 2 weeks but not 3 weeks",
+      "bron": "Eur J Appl Physiol 112(2):555-565",
+      "doi": "10.1007/s00421-011-1999-8"
+    },
+    "bosquet2013": {
+      "soort": "meta_analyse",
+      "auteurs": "Bosquet L, Berryman N, Dupuy O, et al.",
+      "jaar": 2013,
+      "titel": "Effect of training cessation on muscular performance: a meta-analysis",
+      "bron": "Scand J Med Sci Sports 23(3):e140-e149",
+      "doi": "10.1111/sms.12047"
+    },
+    "halonen2024": {
+      "soort": "rct",
+      "auteurs": "Halonen EJ, Gabriel I, Kelahaara MM, et al.",
+      "jaar": 2024,
+      "titel": "Does taking a break matter: adaptations in muscle strength and size between continuous and periodic resistance training",
+      "bron": "Scand J Med Sci Sports 34(10):e14739",
+      "doi": "10.1111/sms.14739"
+    },
+    "coleman2024": {
+      "soort": "rct",
+      "auteurs": "Coleman M, Burke R, Augustin F, et al.",
+      "jaar": 2024,
+      "titel": "Gaining more from doing less? The effects of a one-week deload period during supervised resistance training on muscular adaptations",
+      "bron": "PeerJ 12:e16777",
+      "doi": "10.7717/peerj.16777"
+    },
+    "halperin2022": {
+      "soort": "meta_analyse",
+      "auteurs": "Halperin I, Malleron T, Har-Nir I, et al.",
+      "jaar": 2022,
+      "titel": "Accuracy in predicting repetitions to task failure in resistance exercise: a scoping review and exploratory meta-analysis",
+      "bron": "Sports Med 52:377-390",
+      "doi": "10.1007/s40279-021-01559-x",
+      "doi_gecontroleerd": false
+    },
+    "radaelli2015": {
+      "soort": "rct",
+      "auteurs": "Radaelli R, Fleck SJ, Leite T, et al.",
+      "jaar": 2015,
+      "titel": "Dose-response of 1, 3, and 5 sets of resistance exercise on strength, local muscular endurance, and hypertrophy",
+      "bron": "J Strength Cond Res 29(5):1349-1358",
+      "doi": "10.1519/JSC.0000000000000758",
+      "doi_gecontroleerd": false
+    },
+    "ronnestad2007": {
+      "soort": "rct",
+      "auteurs": "Rønnestad BR, Egeland W, Kvamme NH, et al.",
+      "jaar": 2007,
+      "titel": "Dissimilar effects of one- and three-set strength training on strength and muscle mass gains in upper and lower body in untrained subjects",
+      "bron": "J Strength Cond Res 21(1):157-163",
+      "doi": "10.1519/00124278-200702000-00028"
+    },
+    "stohanzl2018": {
+      "soort": "rct",
+      "auteurs": "Stohanzl M, Baláš J, Draper N",
+      "jaar": 2018,
+      "titel": "Effects of minimal dose of strength training on running performance in female recreational runners",
+      "bron": "J Sports Med Phys Fitness 58(9):1211-1217",
+      "doi": "10.23736/S0022-4707.17.07124-9"
+    },
+    "vangent2007": {
+      "soort": "systematische_review",
+      "auteurs": "van Gent RN, Siem D, van Middelkoop M, van Os AG, Bierma-Zeinstra SMA, Koes BW",
+      "jaar": 2007,
+      "titel": "Incidence and determinants of lower extremity running injuries in long distance runners: a systematic review",
+      "bron": "Br J Sports Med 41(8):469-480",
+      "doi": "10.1136/bjsm.2006.033548"
+    },
+    "munizpumares2024": {
+      "soort": "observationeel",
+      "auteurs": "Muniz-Pumares D, Hunter B, Meyler S, Maunder E, Smyth B",
+      "jaar": 2024,
+      "titel": "The training intensity distribution of marathon runners across performance levels",
+      "bron": "Sports Med",
+      "doi": "10.1007/s40279-024-02137-7"
     }
   }
 }

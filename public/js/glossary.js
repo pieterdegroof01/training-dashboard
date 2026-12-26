@@ -188,7 +188,7 @@
     },
     weekly_patterns: {
       term: 'Vaste sessies', name: 'Elke week terugkerend',
-      body: 'Afspraken die elke week terugkomen, zoals een clubrit of vaste krachtdag. De planner plant de rest eromheen; ze tellen mee voor het weekdoel, het aantal krachtsessies en het fietsplafond na een beendag. "Botst" betekent dat een vaste rit harder is dan dat plafond toelaat.',
+      body: 'Afspraken die elke week terugkomen, zoals een clubrit of vaste krachtdag. Bij kracht kies je een workout uit Hevy; hoe zwaar die voor je benen telt, volgt uit je laatste keren. De planner plant de rest eromheen; ze tellen mee voor het weekdoel, het aantal krachtsessies en het fietsplafond na een beendag. "Botst" betekent dat een vaste rit harder is dan dat plafond toelaat.',
       canon: 'Concurrent training: fietsen en krachttraining combineren',
     },
     working_sets: {

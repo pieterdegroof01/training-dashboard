@@ -20,7 +20,7 @@ const WEEK = [
 const ep = eventProfileForWeek(deriveEventProfile({ sport: 'cycling', preset: 'criterium', duration_min: 60 }), 'build', false, 'moderate');
 const meso = mesoRow({ phase: 'build', dominant_type: 'event', dominant_modality: 'cycling', strength_sessions: 0,
   running_minutes_cap: 0, endurance_tss_target: 900, event_profile: ep });
-const state = (o = {}) => ({ ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0, ...o });
+const state = (o = {}) => ({ ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, ...o });
 const ouOf = res => Object.values(res.sessions).flat().find(s => s.sessionType === 'over_under');
 
 describe('planner', () => {

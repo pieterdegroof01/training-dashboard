@@ -283,7 +283,7 @@ test('app.js: loadRecentActs (Strava-sync) en loadHevy lopen vóór loadFullStat
   assert.match(call, /first: \[[^\]]*loadHevy[^\]]*\]/);
   assert.match(call, /first: \[[^\]]*loadRecentActs[^\]]*\]/);
   assert.doesNotMatch(call.match(/others: \[[^\]]*\]/)[0], /loadRecentActs|loadHevy/);
-  assert.match(call, /state: loadFullState/);
+  assert.match(call, /state: [\s\S]*weekplan\/koppelen[\s\S]*return loadFullState\(\)/, 'eerst koppelen, dan de staat rekenen');
 });
 
 // ── Paginalading LT4: eerst uit de database, sync op de achtergrond ────────

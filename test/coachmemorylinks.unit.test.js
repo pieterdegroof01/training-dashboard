@@ -69,11 +69,15 @@ test('sessietypen bestaan echt in de planner', () => {
     const [mod, type] = key.split(':');
     assert.ok(['cycling', 'running', 'strength'].includes(mod), key);
     assert.ok(Object.prototype.hasOwnProperty.call(coachMemory.SPORTS, mod), key);
-    if (mod === 'cycling') {
+    if (key === 'cycling:first_interval') {
+      assert.ok(planner.applyFirstIntervals(planner.buildSession('2026-12-21', 'endurance', 30, 60, null), 3, null), key);
+    } else if (mod === 'cycling') {
       const s = planner.buildSession('2026-12-21', type, 60, 90, 250);
       assert.doesNotMatch(s.title, /^Training /, `${key}: planner valt terug op de standaardsessie`);
     } else if (mod === 'running' && type !== 'endurance') {
-      const s = planner.buildRunSession('2026-12-21', type, 60, 90, 270);
+      const s = type === 'run_walk' ? planner.buildRunWalkSession('2026-12-21', 1)
+        : type === 'strides' ? planner.buildStridesSession('2026-12-21', 40)
+        : planner.buildRunSession('2026-12-21', type, 60, 90, 270);
       assert.doesNotMatch(s.title, /^Duur Z2/, `${key}: planner valt terug op de duurloop`);
     } else if (mod === 'strength') {
       // Titel valt bij een onbekende split terug op "Kracht <split>", dus toets de bron.

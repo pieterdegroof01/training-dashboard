@@ -43,9 +43,11 @@ export function fmtKm(km) {
 
 // ── Berekening ────────────────────────────────────────────────────────────────
 
+// Einde exclusief, gelijk aan engine._rangeStats: zo tonen grafiek en intervaltabel hetzelfde
+// gemiddelde, ook bij een sprint van enkele seconden.
 function inWindow(pts, tStart, tEnd) {
   if (!Array.isArray(pts)) return []
-  return pts.filter(p => p.t >= tStart && p.t <= tEnd)
+  return pts.filter(p => p.t >= tStart && p.t < tEnd)
 }
 
 // Rekenkundig gemiddelde van key over de vensterpunten die door keep komen.

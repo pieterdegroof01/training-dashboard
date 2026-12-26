@@ -1442,7 +1442,7 @@ async function upsertExerciseTemplate(userId, tpl) {
 
 async function getExerciseTemplates(userId) {
   const { rows } = await query(
-    `SELECT template_id, title, primary_muscle_group, secondary_muscle_groups, is_custom
+    `SELECT template_id, title, primary_muscle_group, secondary_muscle_groups, is_custom, type
      FROM exercise_templates WHERE user_id = $1`,
     [userId]
   );
@@ -1453,6 +1453,7 @@ async function getExerciseTemplates(userId) {
       secondary: row.secondary_muscle_groups || [],
       title:     row.title,
       isCustom:  row.is_custom,
+      type:      row.type,
     };
   }
   return map;
@@ -2061,8 +2062,12 @@ async function waitlistStats() {
     []
   );
   const { rows: perSportRows } = await query(
-    `SELECT COALESCE(sport, 'onbekend') AS sport, COUNT(*) AS count
-     FROM waitlist GROUP BY COALESCE(sport, 'onbekend')`,
+    // Vrije tekst achter "anders:" telt als één groep; "Alle drie" is de keuze van vóór de aanvinklijst
+    `SELECT CASE WHEN sport IS NULL THEN 'onbekend'
+                 WHEN sport = 'Alle drie' THEN 'Fietsen, hardlopen en kracht'
+                 ELSE regexp_replace(sport, '([Aa]nders): .*$', '\\1') END AS sport,
+            COUNT(*) AS count
+     FROM waitlist GROUP BY 1`,
     []
   );
   const perSport = {};
@@ -2203,6 +2208,14 @@ async function getInputFingerprint(userId) {
   return rows[0]?.v || null;
 }
 
+// Eén sleutel in users.settings zetten of weghalen (value null) zonder de rest te
+// herschrijven, zodat een gelijktijdige wijziging van een andere instelling blijft staan.
+async function saveUserSetting(userId, key, value) {
+  if (value == null) await query(`UPDATE users SET settings = COALESCE(settings, '{}'::jsonb) - $1::text WHERE id = $2`, [key, userId]);
+  else await query(`UPDATE users SET settings = COALESCE(settings, '{}'::jsonb) || jsonb_build_object($1::text, $2::jsonb) WHERE id = $3`, [key, JSON.stringify(value), userId]);
+  _resetUserCache();
+}
+
 async function getIntegrationToken(provider) {
   const { rows } = await query(`SELECT refresh_token FROM integration_tokens WHERE provider = $1`, [provider]);
   return rows[0]?.refresh_token || null;
@@ -2271,6 +2284,12 @@ async function listUserIdsWithIntegration(provider) {
   return rows.map(r => r.user_id);
 }
 
+// PM2: gebruikers met een vast weekpatroon, voor de automatische plannerrun.
+async function listUserIdsWithWeekPattern() {
+  const { rows } = await query(`SELECT id FROM users WHERE settings ? 'weekPattern' ORDER BY id`);
+  return rows.map(r => r.id);
+}
+
 // Gecachete leesfuncties (LT3). Alleen tabellen die in INPUT_FINGERPRINT_PARTS
 // staan, zodat ook een schrijfactie van buiten dit proces opvalt. Binnen db.js
 // roepen functies de ongecachete versie aan.
@@ -2289,7 +2308,7 @@ const cachedReaders = {
 module.exports = {
   migrateFixedSessions,
   pool, query, initSchema,
-  getUser, saveUserFields,
+  getUser, saveUserFields, saveUserSetting,
   getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks,
   getWeights, upsertWeight, deleteWeight, getWeightOn, getSleepOn, deleteSleep,
   updateCoachDataLog, updateCoachSettingsProposal, COACH_DATA_SQL,
@@ -2316,7 +2335,7 @@ module.exports = {
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
   recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken,
   getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration,
-  findUserIdByStravaAthlete, listUserIdsWithIntegration, USER_INTEGRATIONS_SQL,
+  findUserIdByStravaAthlete, listUserIdsWithIntegration, listUserIdsWithWeekPattern, USER_INTEGRATIONS_SQL,
   SOURCE_EVENTS_SQL, SOURCE_EVENTS_MIGRATE_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS, GARMIN_SQL,
   applyGarminSync, getGarminDaily,
   ...cachedReaders, dataCache, INPUT_TABLES,

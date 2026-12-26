@@ -12,7 +12,7 @@ function activityLoads(activities, settings) {
   for (const a of activities || []) {
     const d = a.start_date?.split('T')[0];
     if (!d) continue;
-    const ftp = (memo[d] ??= engine.ftpForDate(activities, s, d, 60));
+    const ftp = (memo[d] ??= engine.ftpForDate(activities, s, d));
     const r = engine.computeETLForActivity(a, s, ftp);
     out.set(a.id, { etl: r.etl, tssSource: r.tssSource || null });
   }

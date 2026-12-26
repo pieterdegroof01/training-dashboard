@@ -1,6 +1,7 @@
-import { useRef, useEffect, useState } from 'react'
+import { useRef, useEffect, useState, useId } from 'react'
 import s from './AdRunChart.module.css'
-import { computeSelectionStats, buildSelectionLines, lerpLookup, secToPace } from './selectionStats.js'
+import { distanceTickStep, pointsInView } from './chartZoom.js'
+import { computeSelectionStats, buildSelectionLines, lerpLookup, secToPace, fmtClock } from './selectionStats.js'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -22,6 +23,7 @@ function nearest(pts, key, t) {
 }
 
 function fmtTime(sec, range) {
+  if (range <= 600) return fmtClock(sec)
   const h = Math.floor(sec / 3600)
   const m = Math.floor((sec % 3600) / 60)
   const ss = Math.round(sec % 60)
@@ -30,7 +32,8 @@ function fmtTime(sec, range) {
   return `${m}m${String(ss).padStart(2, '0')}s`
 }
 
-function fmtDist(km) {
+function fmtDist(km, fine = false) {
+  if (fine) return `${km.toFixed(1).replace('.', ',')}km`
   if (km >= 10) return `${Math.round(km)}km`
   return `${km % 1 === 0 ? km : km.toFixed(1).replace('.', ',')}km`
 }
@@ -55,8 +58,9 @@ const SELECTION_COLORS = { tempo: 'var(--accent)', gap: 'var(--accent2)', hr: 'v
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hoverT, selection, preview, onHover, onSelect, w = 640 }) {
+export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hoverT, selection, preview, onHover, onSelect, showInfo = true, resetLabel = 'Toon alles', w = 640 }) {
   const svgRef = useRef(null)
+  const clipId = `clip${useId().replace(/:/g, '')}`
   const overlayRef = useRef(null)
   const crosshairRef = useRef(null)
   const selRectRef = useRef(null)
@@ -91,11 +95,11 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
   const axisRange = (axisMax - axisMin) || 1
   const xS = t => PAD.left + ((dAt(t) - axisMin) / axisRange) * drawW
 
-  const inView = pts => pts ? pts.filter(p => p.t >= tMin - 1 && p.t <= tMax + 1) : []
+  const inView = pts => pointsInView(pts, tMin, tMax)
   const pathOf = (pts, yOf) => pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xS(p.t)},${yOf(p)}`).join(' ')
 
-  // Gemiddelden over het kijkvenster voor de lane-labels; zelfde berekening als tooltip en infobalk.
-  const viewStats = computeSelectionStats({ tStart: tMin, tEnd: tMax, distance, speed, hr, cadence })
+  // Gemiddelden over de selectie voor de lane-labels; zelfde berekening als tooltip en infobalk.
+  const viewStats = computeSelectionStats({ tStart: peakStart, tEnd: peakEnd, distance, speed, hr, cadence })
 
   // ── Lane-stapel opbouwen ────────────────────────────────────────────────────
 
@@ -187,10 +191,10 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
   const axisTicks = []
   if (useDistance) {
     const span = axisMax - axisMin
-    const interval = span > 100 ? 20 : span > 50 ? 10 : span > 20 ? 5 : span > 8 ? 2 : span > 3 ? 1 : 0.5
+    const interval = distanceTickStep(span)
     const firstTick = Math.ceil(axisMin / interval) * interval
     for (let dk = firstTick; dk <= axisMax + 1e-6; dk += interval) {
-      axisTicks.push({ key: dk, label: fmtDist(dk), x: PAD.left + ((dk - axisMin) / axisRange) * drawW })
+      axisTicks.push({ key: dk, label: fmtDist(dk, interval < 1), x: PAD.left + ((dk - axisMin) / axisRange) * drawW })
     }
   } else {
     const interval = tRange > 7200 ? 1800 : tRange > 3600 ? 900 : tRange > 1800 ? 600 : tRange > 600 ? 300 : tRange > 300 ? 60 : 30
@@ -489,14 +493,14 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
         ))}
       </div>
 
-      {selection && (
+      {selection && showInfo && (
         <div className={s.selectionInfo}>
           {selectionLinesFor(peakStart, peakEnd).map(line => {
             if (line.key === 'time') return <strong key={line.key}>{line.value}</strong>
             if (line.key === 'distance') return <span key={line.key}> · <span className={s.selectionDistance}>{line.value}</span></span>
             return <span key={line.key}> · <span style={{ color: line.color }}>{line.value} gem.</span></span>
           })}
-          <span className={s.resetHint}> · dubbelklik om te resetten</span>
+          {onSelect && <button type="button" className={s.reset} onClick={() => onSelect(null)}>{resetLabel}</button>}
         </div>
       )}
 
@@ -532,6 +536,8 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
           />
         )}
 
+        <clipPath id={clipId}><rect x={PAD.left} y={0} width={drawW} height={H} /></clipPath>
+
         {/* Lanes */}
         {lanes.map(L => (
           <g key={L.key}>
@@ -560,6 +566,7 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
             <line x1={PAD.left} y1={L.bottom} x2={PAD.left + drawW} y2={L.bottom} stroke="var(--divider)" strokeWidth="1" />
 
             {/* Vlakvulling + lijn */}
+            <g clipPath={`url(#${clipId})`}>
             {L.fill && (<><defs>
               <linearGradient id={`rc-${L.key}`} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" stopColor={L.color} stopOpacity="0.26" />
@@ -569,6 +576,7 @@ export function AdRunChart({ speed, gap, hr, cadence, distance, durationMin, hov
             <path d={L.fill} fill={`url(#rc-${L.key})`} /></>)}
             {L.gapLine && <path d={L.gapLine} fill="none" stroke="var(--accent2)" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" opacity="0.75" />}
             {L.line && <path d={L.line} fill="none" stroke={L.color} strokeWidth={L.kind === 'tempo' ? 1.8 : 1.7} strokeLinecap="round" strokeLinejoin="round" />}
+            </g>
           </g>
         ))}
 

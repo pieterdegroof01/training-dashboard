@@ -116,6 +116,17 @@ describe('fixture: dummyregel en generator', () => {
   });
 });
 
+describe('fixture: engine_volgt', () => {
+  test('een standaardregel mag zonder engine als een PROGRESS-item hem oplost', () => {
+    ok(reg(dummy({ engine: undefined, engine_volgt: 'CAN09a' })));
+    fails(reg(dummy({ engine: undefined })), /vereist een engine-verwijzing/);
+    fails(reg(dummy({ engine: undefined, engine_volgt: 'ooit' })), /moet een PROGRESS-item zijn/);
+  });
+
+  test('een harde regel moet afgedwongen zijn', () =>
+    fails(reg(dummy({ sterkte: 'hard', engine_volgt: 'CAN09a' })), /hard kan niet met engine_volgt/));
+});
+
 describe('fixture: één plek per parameter', () => {
   const tweede = over => dummy({ id: 'TST-02', parameters: { tstFactor: { waarde: 0.5, eenheid: 'fractie', band: [0.4, 0.6] } }, ...over });
 

@@ -281,7 +281,7 @@
           <div class="pl-tile-h"><h2 class="pf-label">Verloop</h2>
             <div class="nu-seg" role="group" aria-label="Periode"><button type="button" data-r="14" aria-pressed="true">14 dagen</button><button type="button" data-r="30" aria-pressed="false">30 dagen</button><button type="button" data-r="60" aria-pressed="false">60 dagen</button></div></div>
           <svg class="pl-chart" id="nuChart" role="img" aria-label="Staafgrafiek: calorieën en eiwit per dag, met doellijnen en niet-gelogde dagen"></svg>
-          <div class="pl-legend"><span><i class="nu-lg-dim"></i>Buiten het venster van 7 dagen</span><span><i class="nu-lg-gap"></i>Niet gelogd</span><span class="nu-logged" id="nuLogged"></span></div>
+          <div class="pl-legend"><span><i class="nu-lg-dim"></i>Telt niet mee: ouder dan 7 dagen of niet volledig gelogd</span><span><i class="nu-lg-gap"></i>Niet gelogd</span><span class="nu-logged" id="nuLogged"></span></div>
           <div id="nuSel"></div>
           <p class="pl-note">Gestippeld: je doel en de ondergrens uit de readiness-score. Tik op een dag om hem te openen.</p>
         </section>
@@ -332,6 +332,11 @@
       </div>
     </header>
 
+    <section class="pf-tile pm-cta hidden" id="pmWeekCta">
+      <div><h2 class="pf-tile__title">Nog geen plan</h2><p class="pl-note">Een paar vragen en je eerste week staat klaar.</p></div>
+      <button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="showTab('planmaken')">Maak mijn plan</button>
+    </section>
+
     <!-- Bento (G3): volgorde in de DOM is de telefoonvolgorde; op breed scherm zet de grid ze op hun plek -->
     <div class="wk-bento">
       <section class="pf-tile wk-b-days">
@@ -371,10 +376,10 @@
 
       <section class="pf-tile wk-b-avail" id="wkAvailTile">
         <div class="pl-tile-h"><h2 class="pf-label">Beschikbaarheid</h2><button type="button" class="pf-btn-soft" onclick="togglePlEdit('wkAvailEdit', this)" aria-expanded="false" aria-controls="wkAvailEdit">Wijzigen</button></div>
-        <p class="pl-note" style="margin:0">Per dag, vanaf vandaag. De planner plant de rest van de week rond je beschikbaarheid en vaste sessies.</p>
+        <p class="pl-note" style="margin:0">Hoeveel tijd je hebt in de week die je bekijkt. Je vaste week vul je in op Doelen.</p>
         <div class="pl-edit hidden" id="wkAvailEdit">
           <div id="wkAvail"></div>
-          <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnGenCycling" onclick="generateCyclingPlan()">Plan opnieuw maken</button></div>
+          <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" id="btnGenCycling" onclick="replanWeek()">Plan opnieuw maken</button></div>
           <p class="pl-note" id="wkGenMsg">De planner plant de rest van deze week opnieuw rond je beschikbaarheid en vaste sessies.</p>
         </div>
       </section>
@@ -551,6 +556,7 @@
         <h1 class="pf-verdict" id="plTitle"><span class="pf-skel" style="height:44px;width:80%"></span></h1>
         <div class="pl-chips" id="plChips"></div>
       </div>
+      <div class="vd-acts"><button type="button" class="pf-btn-soft" onclick="showTab('planmaken')">Maak je plan</button></div>
     </header>
 
     <!-- Bento (G7): kolom en rail vallen op smal scherm weg (display: contents), order bepaalt dan de volgorde -->
@@ -574,30 +580,8 @@
         </section>
 
         <section class="pf-tile pn-b-cap">
-          <div class="pl-tile-h"><h2 class="pf-label">Beschikbaarheid</h2><button type="button" class="pf-btn-soft" onclick="togglePlEdit('plEditCap', this)" aria-expanded="false" aria-controls="plEditCap">Wijzigen</button></div>
-          <div class="pl-row"><span>Trainingsuren per week</span><b id="plCapHours">–</b></div>
-          <div class="pl-row"><span>Krachtsessies per week</span><b id="plCapStrength">–</b></div>
-          <div class="pl-days" id="plCapDays"></div>
-          <div class="pl-legend"><span><i style="background:var(--accent2)"></i>Fiets</span><span><i style="background:var(--chart-hr)"></i>Loop</span><span><i style="background:var(--chart-cad)"></i>Kracht</span><span>Per dag invullen kan op de Week-tab</span></div>
-          <div class="pl-edit pn-form hidden" id="plEditCap">
-            <div class="form-grid">
-              <div class="fg"><label for="wcHours">Trainingsuren per week</label><input type="number" id="wcHours" min="1" max="25" step="0.5" placeholder="10"></div>
-              <div class="fg"><label for="wcStrength">Krachtsessies per week</label><input type="number" id="wcStrength" min="0" max="7" placeholder="3"></div>
-              <div class="fg full">
-                <label>Voorkeursdagen</label>
-                <div class="pn-daypick">
-                  <button type="button" class="pf-day-toggle" data-day="monday" onclick="toggleWcDay(this)">Ma</button>
-                  <button type="button" class="pf-day-toggle" data-day="tuesday" onclick="toggleWcDay(this)">Di</button>
-                  <button type="button" class="pf-day-toggle" data-day="wednesday" onclick="toggleWcDay(this)">Wo</button>
-                  <button type="button" class="pf-day-toggle" data-day="thursday" onclick="toggleWcDay(this)">Do</button>
-                  <button type="button" class="pf-day-toggle" data-day="friday" onclick="toggleWcDay(this)">Vr</button>
-                  <button type="button" class="pf-day-toggle" data-day="saturday" onclick="toggleWcDay(this)">Za</button>
-                  <button type="button" class="pf-day-toggle" data-day="sunday" onclick="toggleWcDay(this)">Zo</button>
-                </div>
-              </div>
-            </div>
-            <div class="pl-acts"><button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="saveWeekCapacity()" id="btnWc">Weekcapaciteit opslaan</button></div>
-          </div>
+          <div class="pl-tile-h"><h2 class="pf-label">Hoeveel tijd heb je per dag?</h2></div>
+          <div id="plWeek"></div>
         </section>
       </div>
 
@@ -655,6 +639,8 @@
                   <option value="vo2max">VO2max verbeteren</option>
                   <option value="fatloss">Vetverlies met behoud vermogen</option>
                   <option value="maintenance">Onderhoud (weinig tijd)</option>
+                  <option value="strength">Sterker worden (kracht)</option>
+                  <option value="hypertrophy">Meer spiermassa (kracht)</option>
                 </select>
               </div>
               <div class="fg"><label for="gWeight">Doelgewicht (kg)</label><input type="text" id="gWeight" placeholder="Bijv. 91"></div>
@@ -687,8 +673,9 @@
               <div class="fg"><label for="fxModality">Sport</label>
                 <select id="fxModality" onchange="syncFixedForm()"><option value="cycling">Fietsen</option><option value="running">Hardlopen</option><option value="strength">Kracht</option></select>
               </div>
-              <div class="fg" id="fxSplitWrap"><label for="fxSplit">Split</label>
-                <select id="fxSplit"><option value="push">Push</option><option value="pull">Pull</option><option value="legs">Legs</option><option value="full">Full body</option></select>
+              <div class="fg" id="fxSplitWrap"><label for="fxSplit">Workout</label>
+                <select id="fxSplit" onchange="syncWorkoutNote('fxSplit')"></select>
+                <small class="pl-note" id="fxSplitNote" aria-live="polite"></small>
               </div>
               <div class="fg" id="fxZoneWrap"><label for="fxZone">Gemiddelde intensiteit</label>
                 <select id="fxZone"><option value="Z1">Z1 herstel</option><option value="Z2" selected>Z2 duur</option><option value="Z3">Z3 tempo</option><option value="Z4">Z4 drempel</option><option value="Z5">Z5 VO2max</option></select>
@@ -771,50 +758,9 @@
 
     <section class="pf-tile wl-stap" data-stap="koppelingen" aria-labelledby="wlH3">
       <h2 class="pf-tile__title" id="wlH3">Koppel je apps</h2>
-      <p class="pl-note">Strava levert je ritten en loopjes en is de belangrijkste bron: zonder Strava heeft PeakForm niets om mee te rekenen. Hevy (krachttraining, vereist Hevy Pro) en het kookboek zijn optioneel. Sleutels worden versleuteld bewaard en nooit meer getoond.</p>
+      <p class="pl-note">Strava levert je ritten en loopjes en is de belangrijkste bron: zonder Strava bouwt PeakForm je plan op wat je zelf invult. Hevy (krachttraining, vereist Hevy Pro) en het kookboek zijn optioneel. Sleutels worden versleuteld bewaard en nooit meer getoond.</p>
       <div id="wlKopMsg" class="hidden" role="status"></div>
       <div class="st-bron-cards" id="wlKopCards"></div>
-    </section>
-
-    <section class="pf-tile wl-stap" data-stap="drempels" aria-labelledby="wlH4">
-      <h2 class="pf-tile__title" id="wlH4">Je drempels</h2>
-      <p class="pl-note">Hiermee rekent PeakForm je zones en trainingsbelasting. Weet je ze niet, laat dan leeg: zodra er genoeg Strava-data is, stelt PeakForm ze voor in Instellingen en neem je ze met één klik over.</p>
-      <div class="st-acc-form wl-form wl-grid2">
-        <div class="fg"><label for="wlLthrRun">LTHR hardlopen (bpm)</label><input type="number" id="wlLthrRun" min="100" max="220" step="1" inputmode="numeric" placeholder="bijv. 178"><small>Gemiddelde hartslag over de laatste 20 minuten van een 30 minuten all-out loop.</small></div>
-        <div class="fg"><label for="wlPace">Drempeltempo (mm:ss per km)</label><input type="text" id="wlPace" inputmode="numeric" placeholder="bijv. 5:15"><small>Het tempo dat je ongeveer een uur volhoudt, zoals je 10 km-wedstrijdtempo plus een paar seconden.</small></div>
-        <div class="fg"><label for="wlLthr">LTHR fiets (bpm)</label><input type="number" id="wlLthr" min="100" max="220" step="1" inputmode="numeric" placeholder="bijv. 168"><small>Zelfde test op de fiets. Ligt meestal 5 tot 10 slagen lager dan lopend.</small></div>
-        <div class="fg"><label for="wlHrMax">Max hartslag (bpm)</label><input type="number" id="wlHrMax" min="120" max="230" step="1" inputmode="numeric"><small>Alleen als terugval zolang LTHR ontbreekt.</small></div>
-        <div class="fg"><label for="wlFtp">FTP (W)</label><input type="number" id="wlFtp" min="50" max="600" step="1" inputmode="numeric"><small>Alleen als je met een vermogensmeter rijdt. Met vermogensdata rekent PeakForm hem zelf uit.</small></div>
-      </div>
-    </section>
-
-    <section class="pf-tile wl-stap" data-stap="beschikbaarheid" aria-labelledby="wlH5">
-      <h2 class="pf-tile__title" id="wlH5">Hoeveel tijd heb je?</h2>
-      <p class="pl-note">De planner bouwt je week binnen dit budget. Per dag bijsturen kan later op de Week-tab.</p>
-      <div class="st-acc-form wl-form wl-grid2">
-        <div class="fg"><label for="wlHours">Trainingsuren per week</label><input type="number" id="wlHours" min="1" max="25" step="0.5" inputmode="decimal" placeholder="bijv. 6" required></div>
-        <div class="fg"><label for="wlStrength">Krachtsessies per week</label><input type="number" id="wlStrength" min="0" max="7" step="1" inputmode="numeric" placeholder="bijv. 2"></div>
-        <div class="fg wl-full"><span class="wl-lbl" id="wlDaysLbl">Dagen waarop je kunt trainen</span><div class="wl-days" role="group" aria-labelledby="wlDaysLbl"><button type="button" class="wl-day" data-day="monday" aria-pressed="false" onclick="wlToggleDay(this)">Ma</button><button type="button" class="wl-day" data-day="tuesday" aria-pressed="false" onclick="wlToggleDay(this)">Di</button><button type="button" class="wl-day" data-day="wednesday" aria-pressed="false" onclick="wlToggleDay(this)">Wo</button><button type="button" class="wl-day" data-day="thursday" aria-pressed="false" onclick="wlToggleDay(this)">Do</button><button type="button" class="wl-day" data-day="friday" aria-pressed="false" onclick="wlToggleDay(this)">Vr</button><button type="button" class="wl-day" data-day="saturday" aria-pressed="false" onclick="wlToggleDay(this)">Za</button><button type="button" class="wl-day" data-day="sunday" aria-pressed="false" onclick="wlToggleDay(this)">Zo</button></div></div>
-      </div>
-    </section>
-
-    <section class="pf-tile wl-stap" data-stap="doel" aria-labelledby="wlH6">
-      <h2 class="pf-tile__title" id="wlH6">Waar train je naartoe?</h2>
-      <p class="pl-note">Een wedstrijd of tocht op een datum is je A-doel: de planner bouwt er fases naartoe, met afbouw in de laatste weken. Zonder doel draait hij een doorlopend blok.</p>
-      <div class="pl-note wl-gedaan hidden" id="wlDoelGedaan"></div>
-      <div class="st-acc-form wl-form wl-grid2" id="wlDoelForm">
-        <div class="fg"><label for="wlEvSport">Sport</label><select id="wlEvSport" onchange="wlDoelSport()"><option value="running">Hardlopen</option><option value="cycling">Fietsen</option></select></div>
-        <div class="fg"><label for="wlEvPreset">Soort</label><select id="wlEvPreset"></select></div>
-        <div class="fg"><label for="wlEvName">Naam</label><input type="text" id="wlEvName" maxlength="80" placeholder="bijv. Halve van Egmond"></div>
-        <div class="fg"><label for="wlEvDate">Datum</label><input type="date" id="wlEvDate"></div>
-      </div>
-      <p class="pl-note">De planner neemt de sport van je doel als hoofdsport. Zonder doel telt de sport waaraan je de laatste twaalf weken de meeste uren besteedde; staan er nog geen trainingen in, dan is dat fietsen. Afstand, doeltijd en hoogtemeters stel je daarna fijn af op de Doelen-tab.</p>
-    </section>
-
-    <section class="pf-tile wl-stap" data-stap="klaar" aria-labelledby="wlH7">
-      <h2 class="pf-tile__title" id="wlH7">Wat staat er klaar</h2>
-      <div id="wlSamenvatting"></div>
-      <p class="pl-note">Alles wat je oversloeg vind je terug in Instellingen en op de Doelen-tab. Deze stappen kun je opnieuw doorlopen via Instellingen › Account.</p>
     </section>
 
     <div class="wl-nav">
@@ -826,6 +772,11 @@
     </div>
    </div>
   </div>
+  <!-- MAAK JE PLAN (PM4, route /plan): plan-maken.js tekent de stappen -->
+  <div id="tab-planmaken" class="section hidden">
+   <div class="pl pm" id="pmRoot"></div>
+  </div>
+
   <!-- INSTELLINGEN (G9: glasstijl, oordeelkop zonder AI; drempels als legenda bij hun zoneband) -->
   <div id="tab-instellingen" class="section hidden">
    <div class="pl st">
@@ -947,7 +898,7 @@
         <div class="fg"><label for="setting-lthr">LTHR fiets (bpm)</label><input type="number" id="setting-lthr" min="100" max="220" step="1" placeholder="bijv. 168"><small>Gemiddelde hartslag over de laatste 20 min van een solo tijdrit van 30 min op de fiets. Nodig voor fietshartslagzones en hrTSS.</small></div>
         <div class="fg"><label for="setting-lthr-run">LTHR hardlopen (bpm)</label><input type="number" id="setting-lthr-run" min="100" max="220" step="1" placeholder="bijv. 174"><small>Zelfde test, lopend. Ligt meestal enkele slagen hoger dan op de fiets; de twee zijn niet uitwisselbaar.</small></div>
         <div class="fg"><label for="sThresholdPace">Drempeltempo (mm:ss per km)</label><input type="text" id="sThresholdPace" placeholder="bijv. 4:45"><small>Leeg laten wist de waarde. Bereik 2:30 tot 10:00 per km.</small></div>
-        <div class="fg"><label for="sFtp">FTP-terugval (W)</label><input type="number" id="sFtp" placeholder="280"><small id="stFtpHint">Alleen gebruikt zonder rit met vermogensmeter in de afgelopen 60 dagen.</small></div>
+        <div class="fg"><label for="sFtp">FTP-terugval (W)</label><input type="number" id="sFtp" placeholder="bijv. 250"><small id="stFtpHint">Alleen gebruikt zonder rit met vermogensmeter in de afgelopen 60 dagen.</small></div>
         <div class="fg"><label for="sHrMax">Max hartslag (bpm)</label><input type="number" id="sHrMax" placeholder=""><small id="stHrMaxHint">Terugval voor zoneclassificatie als vermogen en LTHR ontbreken.</small></div>
         <div class="fg"><label>Vermogenszones, bovengrens Z1 tot Z4 (% FTP)</label>
           <div class="st-zin">
@@ -1197,11 +1148,14 @@
 <script src="/js/last-activity.js"></script>
 <script src="/js/strength-session.js"></script>
 <script src="/js/goal-form.js"></script>
+<script src="/js/week-editor.js"></script>
+<script src="/js/strength-plan.js"></script>
 <script src="/js/load-order.js"></script>
 <script src="/js/bronnen-view.js"></script>
 <script src="/js/pf-charttip.js"></script>
 <script src="/js/memory-map.js"></script>
 <script src="/js/app.js"></script>
+<script src="/js/plan-maken.js"></script>
 <script src="/js/welkom.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 

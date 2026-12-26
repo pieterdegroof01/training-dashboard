@@ -38,7 +38,8 @@ describe('regressie: doelen zonder profielvelden', () => {
     // bit-gelijk blijven, en in deze fietsscenario's is het altijd fiets.
     out.forEach(m => m.rows.forEach(r => assert.strictEqual(r.discipline, 'cycling')));
     const sha = x => crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
-    const noDisc = (k, v) => (k === 'discipline' ? undefined : v);
+    // CAN13a voegt per rij cycling_level toe; ook dat veld telt hier niet mee.
+    const noDisc = (k, v) => (k === 'discipline' || k === 'cycling_level' ? undefined : v);
     // Bewust bijgewerkt 2026-12-20 (C8b, akkoord Pieter): per rij
     // b_event_factor, race_tss op wedstrijddagen, een openerdag (-1) vóór
     // elk A-doel uit events en dag -1 van een B-doel heet opener_b_event.
@@ -68,7 +69,7 @@ describe('regressie: doelen zonder profielvelden', () => {
     assert.strictEqual(sha(JSON.parse(JSON.stringify(prePer30, noDisc))),
       'd70b2f4d8c4f8e142baef4bcc80a6d249e9b66a43d8e1451ba61157bf17557b3');
     const preC8b = JSON.parse(JSON.stringify(prePer30, (k, v) => {
-      if (k === 'discipline' || k === 'b_event_factor' || k === 'race_tss' || k === 'opener') return undefined;
+      if (k === 'discipline' || k === 'cycling_level' || k === 'b_event_factor' || k === 'race_tss' || k === 'opener') return undefined;
       if (k === 'event_days' && v) {
         const o = {};
         for (const [d, c] of Object.entries(v)) {

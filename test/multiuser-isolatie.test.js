@@ -230,6 +230,17 @@ describe('MU2 integratie: twee gebruikers, geen lek', { skip: runIntegration ? f
     assert.ok(f.some(e => (e.product?.name || e.product_name) === M.food && Number(e.quantity) === 100), 'voedingsregel van A gewijzigd of weg');
   });
 
+  test('KR3: saveUserSetting raakt alleen die ene instelling van die ene gebruiker', async () => {
+    const settings = async id => (await db.query('SELECT settings FROM users WHERE id = $1', [id])).rows[0].settings;
+    const [a, b] = [await settings(ids.a), await settings(ids.b)];
+    const plan = { updatedAt: 'x', trainings: [{ id: 'eigen-1', name: 'MARKER_A_SCHEMA', exercises: [] }] };
+    await db.saveUserSetting(ids.a, 'strengthPlan', plan);
+    assert.deepEqual(await settings(ids.a), { ...a, strengthPlan: plan });
+    assert.deepEqual(await settings(ids.b), b);
+    await db.saveUserSetting(ids.a, 'strengthPlan', null);
+    assert.deepEqual(await settings(ids.a), a);
+  });
+
   test('/api/admin is alleen voor de eigenaar', async () => {
     for (const url of ['/api/admin/waitlist', '/api/admin/integraties', '/api/admin/waitlist.csv']) {
       assert.equal((await req('GET', url, cookieB)).status, 403, url + ' voor B');

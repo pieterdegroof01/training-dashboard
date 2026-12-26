@@ -3,6 +3,8 @@
 // Geen I/O en geen eigen klok: datum en nowMs komen van de aanroeper.
 
 const { deriveMode } = require('./planner');
+const { CANON_REGELS, INTENSITY_HARD_MIN_RIDES } = require('./canonConstants.generated');
+const canonText = id => CANON_REGELS[id].atleetmelding.tekst;
 
 function addDaysISO(iso, n) {
   return new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
@@ -95,11 +97,30 @@ const PLAN_NOTES = {
   },
   strength_kept_from_long: (c) => {
     const m = /(\d+) krachtslot\(s\) niet gebruikt: binnen (\d+) u/.exec(c.detail || '');
+    const light = /(\d+) krachtslot\(s\) zonder zware benen: binnen (\d+) u/.exec(c.detail || '');
+    if (light) return { tone: 'info', title: 'Geen zware benen vlak voor de lange sessie',
+      text: (light[1] === '1' ? 'Eén krachtvak valt' : light[1] + ' krachtvakken vallen') + ' op de dag van de lange sessie of binnen ' + light[2] +
+            ' uur ervoor. Daar plant PeakForm geen zware benen, zodat je fris aan de lange sessie begint.' };
     return { tone: 'info', title: 'Kracht weggehouden van de lange sessie',
       text: m ? m[1] + (m[1] === '1' ? ' krachtslot valt' : ' krachtsloten vallen') + (m[2] === '0' ? ' op de dag van de lange sessie' : ' binnen ' + m[2] + ' uur vóór de lange sessie') +
                 (m[1] === '1' ? ' en is' : ' en zijn') + ' niet gebruikt, zodat je benen fris zijn.'
               : 'Een krachtslot vlak vóór de lange sessie is niet gebruikt, zodat je benen fris zijn.' };
   },
+  // Kracht in de week (domeinen INT en KRA).
+  strength_lighter: (c) => ({ tone: 'info', title: 'Lichtere krachtweek',
+    text: 'De helft van de sets op hetzelfde gewicht, en stop een herhaling eerder dan anders. ' +
+      (c.rule === 'KRA-21' ? 'Zo herstel je van de zware weken ervoor.' : 'Zo herstelt je kracht mee met de herstelweek van je duurplan.') }),
+  strength_reduced: (c) => ({ tone: 'warn', title: c.placed ? c.placed + ' van ' + c.wanted + ' krachttrainingen deze week' : 'Geen krachttraining deze week',
+    text: c.placed === 1 ? canonText('INT-13')
+      : c.placed ? 'De andere past niet naast je lange en je harde duursessie.'
+      : 'Kracht past deze week niet naast je lange en je harde duursessie. Maak een krachtvak vrij op minstens twee dagen voor je lange sessie.' }),
+  strength_no_slot: (c) => (c.wanted ? { tone: 'info', title: c.placed + ' van ' + c.wanted + ' krachttrainingen gepland',
+    text: 'Er zijn deze week niet genoeg dagen met een vrij krachtvak van minstens 30 minuten.' } : null),
+  strength_slot_too_short: (c) => ({ tone: 'info', title: 'Krachtvak te kort',
+    text: 'Een krachttraining duurt minstens ' + c.need + ' minuten; een vak van ' + c.minutes + ' minuten blijft daarom leeg.' }),
+  strength_plan_long: (c) => ({ tone: 'info', title: (c.title || 'Je krachttraining') + ' past niet helemaal',
+    text: 'Je schema heeft meer sets dan er in ' + c.minutes + ' minuten passen. Doe de belangrijkste oefeningen eerst of maak het vak langer.' }),
+  strength_once: () => ({ tone: 'info', title: 'Eén krachttraining per week', text: canonText('KRA-28') }),
   run_quality_no_slot: () => ({ tone: 'warn', title: 'Geen ruimte voor de kwaliteitsloop',
     text: 'Er is geen loopslot op twee of meer dagen afstand van de lange loop. Zonder die afstand plant de planner alleen duurlopen.' }),
   back_to_back_no_slot: () => ({ tone: 'warn', title: 'Geen back-to-back naast de lange rit',
@@ -139,10 +160,51 @@ const PLAN_NOTES = {
     const m = /(Fiets|Loop)slot (\d+) min, opener vraagt (\d+)/.exec(c.detail || '');
     return { tone: 'info', title: 'Geen opener vóór je doel',
       text: m ? 'De dag vóór je doel heb je een ' + m[1].toLowerCase() + 'slot van ' + m[2] + ' min; een opener vraagt minstens ' + m[3] + ' min.'
-        : c.detail === 'geen drempeltempo' ? 'Zonder drempeltempo kan de planner geen loopopener voorschrijven.'
         : c.detail === 'herstel na vorig doel' ? 'De dag vóór je doel valt nog in het herstel na je vorige wedstrijd, zonder lopen.'
         : 'De dag vóór je doel is er geen slot in de sport van je doel voor een korte opener.' };
   },
+  // Loopregels (domein LOP). Teksten met een atleetmelding komen uit het register.
+  run_walk: (c) => ({ tone: 'info', title: 'Beginnersschema, stap ' + c.stap + ' van ' + c.stappen, text: canonText('LOP-12') }),
+  run_walk_no_slot: (c) => ({ tone: 'warn', title: 'Geen tijdvak lang genoeg voor je looptraining',
+    text: 'Deze stap van het beginnersschema duurt ' + String(c.need).replace('.', ',') + ' min, inclusief wandelen vooraf en na afloop. Maak een loopdag zo lang vrij.' }),
+  run_walk_skipped: () => ({ tone: 'info', title: 'Geen looptraining met wandelen deze week',
+    text: 'Je liep deze week al een stuk van 20 minuten of langer aaneen. Lopen met wandelpauzes hoort niet in dezelfde week.' }),
+  run_restart: () => ({ tone: 'info', title: 'Rustig terug na een looppauze', text: canonText('LOP-16') }),
+  run_injury: () => ({ tone: 'warn', title: 'Langzamer opbouwen na je blessure', text: canonText('LOP-21') }),
+  run_days_advice: (c) => ({ tone: 'info', title: (c.dagen === 1 ? 'Eén loopdag' : c.dagen + ' loopdagen') + ' deze week',
+    text: c.langDoel ? 'Voor een halve of hele marathon zijn minstens drie loopdagen per week het advies. Minder mag, maar reken op minder vooruitgang.' : canonText('LOP-14') }),
+  run_volume_high: () => ({ tone: 'info', title: 'Je loopvolume blijft gelijk', text: canonText('LOP-22') }),
+  run_extra_day: (c) => ({ tone: 'info', title: c.dagen === 1 ? 'Een extra loopdag' : c.dagen + ' extra loopdagen',
+    text: 'De nieuwe loop is rustig en kort, en je andere lopen blijven even lang. Daarna blijft het weektotaal twee weken gelijk.' }),
+  run_quality_not_ready: () => ({ tone: 'info', title: 'Nog geen tempowerk',
+    text: 'Tempo- en drempellopen komen erbij als je vier weken gemiddeld minstens drie keer en 90 minuten per week loopt.' }),
+  run_spike_capped: () => ({ tone: 'info', title: 'Lange loop korter dan gepland',
+    text: 'Hij is hoogstens 10 procent langer dan je langste loop van de afgelopen 30 dagen.' }),
+  no_threshold_pace: () => ({ tone: 'info', title: 'Lopen op gevoel',
+    text: 'Je drempeltempo is niet bekend, dus alle lopen zijn rustig: je kunt hele zinnen praten. Loop een wedstrijd van 5 of 10 km of vul je tempo in onder Instellingen voor tempo per zone.' }),
+  // Fietsregels (domein FIE).
+  ride_novice: (c) => ({ tone: 'info', title: 'Beginschema fietsen, week ' + c.week + ' van ' + c.weken, text: canonText('FIE-02') }),
+  ride_novice_no_slot: (c) => ({ tone: 'warn', title: 'Geen fietsvak lang genoeg voor je lange rit',
+    text: 'De lange rit van deze week van het beginschema duurt ' + c.need + ' min. Maak één fietsdag zo lang vrij; zonder die rit blijft het schema op deze week staan.' }),
+  ride_restart: () => ({ tone: 'info', title: 'Rustig terug na een fietspauze', text: canonText('FIE-11') }),
+  ride_no_ftp: () => ({ tone: 'info', title: 'Fietsen op gevoel',
+    text: 'Je FTP is niet bekend, dus er staan geen watts in je plan en alle ritten zijn rustig: je kunt hele zinnen praten. Doe een test van 20 minuten of een ramptest voor intervallen met wattdoelen.' }),
+  ride_ftp_stale: (c) => ({ tone: 'warn', title: 'Nieuwe FTP-test nodig voor intervallen',
+    text: (c.known ? 'Je FTP is ouder dan 12 weken' : 'Van je ingevulde FTP is de testdatum niet bekend') +
+      ' en er is geen gemeten rit van de laatste 60 dagen. Tot er een nieuwe waarde is plant PeakForm alleen rustige ritten.' }),
+  // canon:PER-31
+  intensity_few_rides: () => ({ tone: 'info', title: 'Eén harde rit in plaats van twee',
+    text: 'Twee harde ritten per week kan vanaf ' + INTENSITY_HARD_MIN_RIDES + ' ritten. Zo blijft minstens de helft rustig.' }),
+  ride_quality_not_ready: () => ({ tone: 'info', title: 'Nog geen intervallen op vermogen',
+    text: 'Sweetspot, drempel en VO2max komen in je plan als je vier weken gemiddeld minstens twee ritten en 120 minuten per week fietst.' }),
+  ride_first_interval: () => ({ tone: 'info', title: 'Je eerste intervallen', text: canonText('FIE-07') }),
+  ride_extra_day: (c) => ({ tone: 'info', title: c.dagen === 1 ? 'Een extra ritdag' : c.dagen + ' extra ritdagen',
+    text: 'De nieuwe rit is rustig en kort, en je andere ritten blijven even lang. Daarna blijft het weektotaal een week gelijk.' }),
+  ride_days_advice: () => ({ tone: 'info', title: 'Eén rit deze week', text: canonText('FIE-09') }),
+  ride_week_growth: () => ({ tone: 'info', title: 'Meer fietsen dan je gewend bent', text: canonText('FIE-05') }),
+  ride_complaint: () => ({ tone: 'warn', title: 'Niet opbouwen met klachten', text: canonText('FIE-14') }),
+  ride_indoor: () => ({ tone: 'info', title: 'Lager wattdoel binnen', text: canonText('FIE-13') }),
+  acwr_warn: () => ({ tone: 'info', title: 'Meer lopen dan je gewend bent', text: canonText('LOP-05') }),
 };
 function planDiagnostics(skeleton, mondayISO) {
   if (!skeleton || skeleton.weekStart !== mondayISO || !skeleton.diagnostics) return null;
@@ -150,7 +212,8 @@ function planDiagnostics(skeleton, mondayISO) {
   return (skeleton.diagnostics.constraints || [])
     .filter(c => PLAN_NOTES[c.kind])
     .filter(c => { const k = c.kind + '|' + (c.date || ''); if (seen.has(k)) return false; seen.add(k); return true; })
-    .map(c => Object.assign({ kind: c.kind, date: c.date || null }, PLAN_NOTES[c.kind](c)));
+    .map(c => [c, PLAN_NOTES[c.kind](c)]).filter(([, n]) => n)
+    .map(([c, n]) => Object.assign({ kind: c.kind, date: c.date || null }, n));
 }
 
 module.exports = { addDaysISO, weeklyLoadTotals, resolveModeInfo, weightGoalInfo, ceilingDatesForPlan, planDiagnostics };

@@ -15,7 +15,7 @@ const NOW_MS = Date.UTC(2026, 6, 13); // maandag 2026-07-13
 const MONDAY = '2026-07-13';
 const SUNDAY = '2026-07-19';
 const club = (extra = {}) => normalizeFixedSessions([{ id: 'fx-club', day: 'sunday', modality: 'cycling', zone: 'Z3', duration: 150, timeOfDay: '09:00', hard: true, ...extra }]);
-const state = () => ({ ftp: 250, thresholdPace: null, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0 });
+const state = () => ({ ftp: 250, thresholdPace: null, runBaseline: null, runAcwr: null });
 
 describe('PER-27: rol', () => {
   test('drempel lange rit uit het register, Z4+ is hard zonder veld, eigen veld wint', () => {

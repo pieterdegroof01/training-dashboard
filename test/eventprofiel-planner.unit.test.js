@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const crypto = require('crypto');
 const { deriveEventProfile, eventProfileForWeek } = require('../engine');
 const { solveWeek, zoneWatts } = require('../planner');
-const { slot, mesoRow, planParams } = require('./helpers');
+const { slot, mesoRow, planParams, runProfile } = require('./helpers');
 const { corpus } = require('./eventprofiel-planner.corpus');
 
 const NOW_MS = Date.UTC(2026, 6, 13); // maandag 2026-07-13
@@ -22,7 +22,7 @@ function meso(event_profile, overrides = {}) {
     strength_sessions: 2, running_minutes_cap: 0, endurance_tss_target: 600, event_profile, ...overrides });
 }
 function state(o = {}) {
-  return { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0, ...o };
+  return { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, runProfile: runProfile('2026-07-13', [130, 60, 60, 45]), ...o };
 }
 const bike = (res, type) => res.prescriptions.filter(p => p.modality === 'cycling' && (!type || p.session_type === type));
 const sessionOn = (res, date, type) => (res.sessions[date] || []).find(s => s.type === type);
@@ -112,14 +112,41 @@ describe('EP4 regressie: zonder event_profile', () => {
     // min). 285 van de 648 weken wijzigen, uitsluitend weken met zo'n dubbele
     // dag; alle loop- en krachtsessies bit-gelijk, geplande fiets-TSS -5,2%.
     // Vorige: 2907779a..., zonder workout 7801a374....
+    // Bewust bijgewerkt 2026-12-24 (CAN09a, besluit Pieter: het plan volgt altijd
+    // de canon): de loopweek komt uit runPlan.js volgens domein LOP en het corpus
+    // kreeg een loophistorie per toestand. Alle 648 weken wijzigen (minuten,
+    // meldingen, budget). Krachtsessies bit-gelijk; fietssessies wijzigen alleen
+    // in 213 weken waar ook de lopen wijzigen, want een loop deelt TSS en slot.
+    // Vorige: 1c503341..., zonder workout dad2e062....
+    // Bewust bijgewerkt 2026-12-24 (CAN13a, verzoek Pieter: de canon ook voor
+    // fietsen). Het corpus heeft geen fietsprofiel, dus alleen wat altijd geldt:
+    // zonder FTP een omschrijving op gevoel (FIE-03), bij hoogstens drie ritten
+    // de lange rit tot de helft en het hele weekdoel verdeeld (FIE-09), en
+    // hoogstens een rit per dag. 500 van de 648 weken wijzigen, 349 daarvan in
+    // meer dan die omschrijving; geplande fiets-TSS +3,9%. Alle loop- en
+    // krachtsessies bit-gelijk. Vorige: d63a39f1..., zonder workout ab649e37....
+    // Bewust bijgewerkt 2026-12-24 (KR2, het plan volgt de krachtcanon INT en
+    // KRA): 636 van de 648 weken wijzigen. Krachtsessies: 552 push en 540 benen
+    // worden 770 hele lichaam en 254 bovenlichaam (KRA-13), in 68 weken 1 in
+    // plaats van 2 omdat anders de lange of de harde sessie wegviel (INT-13).
+    // Harde sessies 760 naar 570, weken met minstens een harde 504 naar 496:
+    // tweede harde sessies vallen vaker in de uren na de benen. Geplande
+    // fiets-TSS -1,3%, loopminuten +17% (een loop mag nu op een krachtdag).
+    // Vorige: 05ffcf6d..., zonder workout 755a5594....
+    // Bewust bijgewerkt 2026-12-24 (CAN09c, canon:LOP-22): 4 x 45 minuten is geen
+    // plafond meer voor wie structureel meer loopt. 124 van de 648 weken
+    // wijzigen, allemaal loop-A-doel met de loper van 215 min per week; geen week
+    // boven 215. Loopminuten daar +16%, aantal lopen gelijk, geplande fiets-TSS
+    // -12% (lopen en fietsen delen het weekdoel), krachtsessies bit-gelijk.
+    // Vorige: de03230e..., zonder workout 7240e510....
     const out = corpus().map(x => x.res);
     assert.equal(out.length, 648);
-    assert.equal(sha(out), '1c5033411ae2b9ea5be80414161494e8b0bd498e9f2e0ddc14000fffbc83eb3d');
+    assert.equal(sha(out), 'a943e540d62111020afea3fd9837ee7bb9aef6bdcbe58eea6aa81678ab1831d2');
     const withoutWorkout = JSON.parse(JSON.stringify(out, (k, v) => (k === 'workout' ? undefined : v)));
     for (const res of withoutWorkout) {
       if (res.diagnostics) res.diagnostics.constraints = res.diagnostics.constraints.filter(c => c.kind !== 'library_no_fit');
     }
-    assert.equal(sha(withoutWorkout), 'dad2e062546bf36a2e5276de7a9bef2b44fc7480d20fd512b92d63b6bec950d7');
+    assert.equal(sha(withoutWorkout), '8eac8abce97920455009f3bca4a7e8879a51e26b89d1d4b96422a90840c7bdfb');
     for (const res of out) {
       for (const p of res.prescriptions || []) {
         if (p.modality === 'strength') continue;
@@ -259,31 +286,34 @@ describe('EP4 kracht bij een lang doel', () => {
       slot({ date: '2026-07-17', modalities: ['strength'], minutes: 60, hour: '07:00' })];
     const res = solveWeek(meso(ep, { phase: 'build' }), week, state(), {}, planParams(), NOW_MS);
     const longMs = Date.UTC(2026, 6, 18, 9);
-    for (const p of res.prescriptions.filter(x => x.modality === 'strength')) {
+    const str = res.prescriptions.filter(x => x.modality === 'strength');
+    for (const p of str.filter(x => x.session_type !== 'upper')) {
       const s = sessionOn(res, p.prescribed_date, 'strength');
       const ms = Date.UTC(...p.prescribed_date.split('-').map((v, i) => i === 1 ? v - 1 : +v), +s.timeOfDay.slice(0, 2));
       assert.ok(ms > longMs || longMs - ms >= 48 * 3600000, `${p.prescribed_date} ${s.timeOfDay}`);
     }
-    // Do 18:00 (39 u) en vr 07:00 (26 u) vallen af; ma blijft over.
-    assert.deepEqual(res.prescriptions.filter(x => x.modality === 'strength').map(p => p.prescribed_date), ['2026-07-13']);
+    // Do 18:00 (39 u) en vr 07:00 (26 u) vallen af voor benen; sinds KR2 staat
+    // daar bovenlichaam in plaats van niets (canon:INT-09, canon:KRA-13).
+    assert.deepEqual(str.map(p => [p.prescribed_date, p.session_type]), [['2026-07-13', 'full'], ['2026-07-17', 'upper']]);
     assert.ok(res.diagnostics.constraints.some(c => c.kind === 'strength_kept_from_long'));
   });
 
-  test('geen bruikbaar krachtslot: melding dat het minimum niet gehaald is', () => {
+  test('alleen een krachtslot vlak voor de lange rit: bovenlichaam, en melding dat het minimum niet gehaald is', () => {
     const ep = profile({ preset: 'gran_fondo', duration_min: 330 }, 'build');
     const week = WEEK.filter(s => !s.modalities.includes('strength') || s.slot_date === '2026-07-16')
       .map(s => s.slot_date === '2026-07-16' ? { ...s, modalities: ['strength'] } : s);
     const res = solveWeek(meso(ep, { phase: 'build' }), week, state(), {}, planParams(), NOW_MS);
-    assert.equal(res.prescriptions.filter(p => p.modality === 'strength').length, 0);
+    assert.deepEqual(res.prescriptions.filter(p => p.modality === 'strength').map(p => p.session_type), ['upper']);
     assert.ok(res.diagnostics.constraints.some(c => c.kind === 'strength_min_not_met'));
   });
 
-  test('kort/wisselend doel: krachtschema ongewijzigd (splits)', () => {
+  test('kort/wisselend doel: indeling van de canon (KRA-13), niet het full-body-doel van het profiel', () => {
     const ep = profile({ preset: 'criterium' }, 'build');
     const res = solveWeek(meso(ep, { phase: 'build' }), WEEK, state(), {}, planParams(), NOW_MS);
     const splits = res.prescriptions.filter(p => p.modality === 'strength').map(p => p.session_type);
-    assert.ok(splits.includes('legs'));
-    assert.ok(!splits.includes('full'));
+    // Donderdag 18:00 ligt binnen 48 uur voor de lange rit (canon:INT-09).
+    assert.deepEqual(splits, ['full', 'upper']);
+    assert.ok(Object.values(res.sessions).flat().every(s => !s.strengthTarget));
   });
 });
 

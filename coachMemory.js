@@ -289,11 +289,13 @@ const SESSION_TYPES = {
   'cycling:threshold': 'Drempelintervallen (fiets)', 'cycling:over_under': 'Over-unders',
   'cycling:race_pace': 'Racetempo (fiets)', 'cycling:race_sim': 'Racesimulatie (fiets)', 'cycling:surges': 'Surges',
   'cycling:vo2max': 'VO2max-intervallen (fiets)', 'cycling:vo2max_30_15': 'VO2max 30/15', 'cycling:anaerobic': 'Anaerobe intervallen',
-  'cycling:opener': 'Opener (fiets)', 'running:opener': 'Opener (loop)',
+  'cycling:first_interval': 'Rustige rit met eerste intervallen', 'cycling:opener': 'Opener (fiets)', 'running:opener': 'Opener (loop)',
   'running:recovery': 'Herstelloop', 'running:endurance': 'Duurloop', 'running:tempo': 'Tempoloop',
   'running:tempo_blocks': 'Tempoblokken (loop)', 'running:threshold': 'Drempelloop', 'running:critical_speed': 'Critical speed',
   'running:race_sim': 'Racesimulatie (loop)', 'running:vo2max': 'VO2max-intervallen (loop)', 'running:repetition': 'Herhalingen',
+  'running:run_walk': 'Lopen en wandelen', 'running:strides': 'Rustige loop met versnellingen',
   'strength:push': 'Kracht push', 'strength:pull': 'Kracht pull', 'strength:legs': 'Kracht benen', 'strength:full': 'Kracht full body',
+  'strength:upper': 'Kracht bovenlichaam', 'strength:lower': 'Kracht onderlichaam',
 };
 
 const WEEKDAYS = { ma: 'Maandag', di: 'Dinsdag', wo: 'Woensdag', do: 'Donderdag', vr: 'Vrijdag', za: 'Zaterdag', zo: 'Zondag' };

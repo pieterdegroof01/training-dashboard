@@ -6,7 +6,7 @@
 // de planner vóór EP4.
 const { computeMacrocycle } = require('../engine');
 const { buildMacrocycle, goalsToGoalSet, solveWeek } = require('../planner');
-const { planParams } = require('./helpers');
+const { planParams, runProfile } = require('./helpers');
 
 const NOW = Date.parse('2026-12-21T06:00:00Z'); // maandag
 const PARAMS = { rampCapCtlPerWeek: 6, loadWeeksBeforeRecovery: 3, timeBudgetHighMinHours: 12, timeBudgetModerateMinHours: 6 };
@@ -38,9 +38,12 @@ function slotsFor(weekStart, tpl) {
     ({ slot_date: addDays(weekStart, d), minutes, modalities, time_of_day: h }));
 }
 
+// Loophistorie per toestand (canon:LOP-03): een geoefende loper en iemand met
+// één loop per week.
+const RUN_WEEKS = [[90, 45, 45, 35], [45]];
 const STATES = [
-  { ftp: 260, thresholdPace: 290, runBaseline: { longestM: 14000, reliability: 'ok', runsInWindow: 6 }, runAcwr: null, lastWeekRunMinutes: 120 },
-  { ftp: null, thresholdPace: 300, runBaseline: null, runAcwr: { status: 'warn', acwr: 1.4 }, lastWeekRunMinutes: 0 },
+  { ftp: 260, thresholdPace: 290, runBaseline: { longestM: 14000, reliability: 'ok', runsInWindow: 6 }, runAcwr: null },
+  { ftp: null, thresholdPace: 300, runBaseline: null, runAcwr: { status: 'warn', acwr: 1.4 } },
 ];
 
 function corpus(profileFields = null, sports = ['cycling', 'running', null]) {
@@ -63,7 +66,7 @@ function corpus(profileFields = null, sports = ['cycling', 'running', null]) {
             const existing = tpl === 'mixed' && si === 0
               ? { [addDays(row.week_start, 2)]: [{ type: 'strength', split: 'legs', title: 'Kracht benen', timeOfDay: '18:00', source: 'fixed' }] }
               : {};
-            const res = solveWeek(row, slotsFor(row.week_start, tpl), STATES[si], existing, planParams(), nowMs);
+            const res = solveWeek(row, slotsFor(row.week_start, tpl), { ...STATES[si], runProfile: runProfile(row.week_start, RUN_WEEKS[si]) }, existing, planParams(), nowMs);
             out.push({ sport, hours, week: row.week_start, tpl, si, row, res });
           }
         }

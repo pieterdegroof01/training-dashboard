@@ -37,6 +37,7 @@ vorm `{ "domein": "TAP", "regels": [ ... ] }`.
 | `atleetmelding` | bij advies | `{ niveau: info/waarschuwing, tekst }`. Mag ook bij standaard en hard; zo wordt een veiligheidsgrens met zwak bewijs een duidelijke waarschuwing zonder harde regel te zijn. |
 | `bronnen` | bij bewijs, afleiding, definitie | Sleutels uit bibliografie.json. |
 | `engine` | bij hard en standaard | `module.identifier`, bijvoorbeeld `engine.TAPER_LOAD_FACTOR`. Moet als declaratie bestaan in `<module>.js`, of gedestructureerd uit de gegenereerde module. |
+| `engine_volgt` | nee | PROGRESS-item (bijvoorbeeld `CAN09a`) dat de regel in de engine of planner uitvoert. Staat het veld er, dan volgt de code de regel nog niet of niet helemaal en mag `engine` ontbreken. Het item haalt het veld weg zodra de code klopt. Niet toegestaan bij `hard`. |
 | `tests` | bij hard en standaard | Pad vanaf de repo-root. De test moet het regel-ID noemen. |
 | `voorrang` | nee | `[{ boven: "ID", reden }]`, nodig als twee regels met overlappend toepassingsgebied dezelfde parameter zetten. |
 | `modifier` | nee | `{ factor, waarden, doel: "ID.parameter" }`. De regel zet dan die parameter voor die factorwaarden, binnen de band van het doel. Een modifier levert geen eigen constante. |
@@ -67,7 +68,7 @@ geen uitzondering: met zwak bewijs worden ze `standaard` of `advies`, met een
 
 `dekkingsmatrix.json` vertaalt het ontwerpprincipe dat elk type hybride atleet een
 onderbouwde aanpak krijgt. Een cel is een combinatie van discipline, niveau,
-urenbudget en doeltype: 432 cellen. De prioriteit van een discipline (primair,
+urenbudget en doeltype: 504 cellen. De prioriteit van een discipline (primair,
 secundair, ondersteunend) is geen vijfde as maar volgt uit het doeltype en staat
 onder `rollen`. `DEKKING.md` is de leesversie; de generator schrijft hem.
 
@@ -163,6 +164,24 @@ onder het doelniveau waarvan de TSS binnen doel-TSS + `WORKOUT_TSS_TOLERANCE`
 (10%) blijft; past niets, dan bouwt de switch de sessie met `library_no_fit`
 reden `doel-TSS`. Buitenalternatieven voor binnenformats: over-unders lang 2/6
 naast de korte wissels, 40/20 naast 30/15.
+
+## Krachtbibliotheek
+
+`workouts/kracht.json` (sport `kracht`) heeft een eigen vorm, want kracht kent geen
+zones of duur. `oefeningen` bevat per oefening `id` (`K-`), `status`, `naam`
+(Nederlands), `titel` (de Engelse naam, waaraan `engine.computeLegLoad` de
+oefeningsklasse herkent), `beweging` (`knie`, `heup`, `duwen`, `trekken`, `romp`),
+`spier` (sleutel van Hevy), `materiaal`, `vanaf_niveau` en `uitvoering`.
+`trainingen` bevat per `split` (`full`, `upper`, `lower`) de plekken op voorrang, met
+`rol` (`hoofd` of `bij`) en per materiaal de oefeningen op voorkeur; de eerste die bij
+het krachtniveau past, telt. `wissel` bevat per beweging de keuze voor de zesde
+oefening van 60 minuten (KRA-24).
+
+Sets, herhalingen, RPE en aantallen staan er bewust niet in: `strengthLibrary.js`
+haalt ze uit de KRA- en INT-regels. De toetsing faalt bij een onbekend veld, een
+oefening die niet bij de beweging of het materiaal past, en een plek zonder oefening
+voor een beginner. test/krachtbibliotheek.unit.test.js toetst elke combinatie van
+doel, materiaal, niveau, aantal en minuten tegen de regels.
 
 ## Generator en controles
 

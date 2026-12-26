@@ -56,14 +56,14 @@ describe('computeSelectionStats', () => {
   test('c. vermogen middelt inclusief nullen', async () => {
     const { computeSelectionStats } = await load();
     const power = [200, 0, 200, 0].map((w, t) => ({ t, w }));
-    const st = computeSelectionStats({ tStart: 0, tEnd: 3, power });
+    const st = computeSelectionStats({ tStart: 0, tEnd: 4, power });
     assert.strictEqual(st.power, 100);
   });
 
   test('d. cadans middelt alleen punten boven nul', async () => {
     const { computeSelectionStats } = await load();
     const cadence = [90, 0, 90, 0].map((c, t) => ({ t, c }));
-    const st = computeSelectionStats({ tStart: 0, tEnd: 3, cadence });
+    const st = computeSelectionStats({ tStart: 0, tEnd: 4, cadence });
     assert.strictEqual(st.cadence, 90);
   });
 
@@ -71,7 +71,7 @@ describe('computeSelectionStats', () => {
     const { computeSelectionStats } = await load();
     const hr = [140, 0, 160].map((v, t) => ({ t, hr: v }));
     const gradient = [4, -2, 1].map((g, t) => ({ t, g }));
-    const st = computeSelectionStats({ tStart: 0, tEnd: 2, hr, gradient });
+    const st = computeSelectionStats({ tStart: 0, tEnd: 3, hr, gradient });
     assert.strictEqual(st.hr, 150);
     assert.strictEqual(st.gradient, 1);
   });

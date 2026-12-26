@@ -50,6 +50,7 @@ const PRESET_NL = {
 const MODE_NL = {
   base: 'aerobe basis opbouwen', ftp: 'FTP / drempel verbeteren', vo2max: 'VO2max verbeteren',
   fatloss: 'vetverlies met behoud vermogen', maintenance: 'onderhoud (weinig tijd)',
+  strength: 'sterker worden (kracht als hoofddoel)', hypertrophy: 'meer spiermassa (kracht als hoofddoel)',
 };
 const MEAL_NL = [['Breakfast', 'ontbijt'], ['Snack', 'tussendoor'], ['Lunch', 'lunch'], ['Dinner', 'diner'], ['Bedtime', 'voor het slapen']];
 
@@ -151,14 +152,21 @@ function lichaamLines({ settings = {}, weight = {}, today }) {
   const hrMax = pos(settings.hrMax);
   if (hrMax) out.push(site('lichaam', 'settings.hrMax', I, `Maximale hartslag (ingesteld): ${Math.round(hrMax)} bpm`));
   const ftp = pos(settings.ftp);
-  if (ftp) out.push(site('lichaam', 'settings.ftp', I, `FTP-terugval (ingesteld, alleen gebruikt zonder rit met vermogensmeter in de afgelopen 60 dagen): ${Math.round(ftp)} W`));
+  if (ftp) out.push(site('lichaam', 'settings.ftp', I, `FTP ingesteld${settings.ftpDate ? ' op ' + settings.ftpDate : ', testdatum onbekend'} (geldt 84 dagen; een hogere waarde uit een gemeten rit van de afgelopen 60 dagen gaat voor): ${Math.round(ftp)} W`));
   return out;
 }
 
 // ── Beschikbaarheid ─────────────────────────────────────────────────────────
 function beschikbaarheidLines({ settings = {}, patterns = [], availabilitySlots = [], today }) {
   const out = [];
-  const wc = settings.weekCapacity || {};
+  // Met een vast weekpatroon vervallen de losse velden uit weekCapacity.
+  const pattern = settings.weekPattern && settings.weekPattern.slots || [];
+  const wc = pattern.length ? {} : settings.weekCapacity || {};
+  if (pattern.length) {
+    const sport = { cycling: 'fietsen', running: 'lopen', strength: 'kracht' };
+    out.push(site('beschikbaarheid', 'settings.weekPattern', HREF.doelen, 'Vaste week (tijd per dag is een maximum): ' + pattern.map(s =>
+      `${DAY_NL[s.day]}${s.time_of_day ? ' ' + s.time_of_day : ''} ${s.minutes} min ${s.modalities.map(m => sport[m]).join(' of ')}${s.biweekly_from ? ' (om de week)' : ''}`).join('; ')));
+  }
   const hours = pos(wc.hours);
   if (hours) out.push(site('beschikbaarheid', 'settings.weekCapacity.hours', HREF.doelen, `Weekcapaciteit: ${nlNum(hours)} uur training per week`));
   const ss = Number(wc.strengthSessions);

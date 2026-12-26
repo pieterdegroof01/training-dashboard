@@ -10,7 +10,7 @@ const {
   bTaperShareForWeek, EVENT_DAY_TSS_FALLBACK, B_EVENT_WEEK_FACTOR,
 } = require('../engine');
 const { solveWeek } = require('../planner');
-const { slot, mesoRow, planParams } = require('./helpers');
+const { slot, mesoRow, planParams, runProfile } = require('./helpers');
 
 const at = iso => Date.parse(iso + 'T10:00:00Z');
 const PARAMS = { rampCapCtlPerWeek: 6, loadWeeksBeforeRecovery: 3, timeBudgetHighMinHours: 12, timeBudgetModerateMinHours: 6 };
@@ -99,7 +99,7 @@ describe('opener', () => {
   };
   const meso = (eventDays, extra = {}) => mesoRow({ phase: 'race_week', dominant_type: 'ftp', dominant_modality: 'cycling',
     strength_sessions: 1, running_minutes_cap: 120, endurance_tss_target: 250, event_days: eventDays, ...extra });
-  const state = { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 120 };
+  const state = { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, runProfile: runProfile('2026-07-13', [60, 60]) };
   const NOW = Date.UTC(2026, 6, 13);
 
   test('engine: dag -1 van A en B draagt een opener, C niet', () => {

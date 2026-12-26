@@ -1,6 +1,7 @@
-import { useRef, useEffect, useState } from 'react'
+import { useRef, useEffect, useState, useId } from 'react'
 import s from './AdDualChart.module.css'
-import { computeSelectionStats, buildSelectionLines } from './selectionStats.js'
+import { computeSelectionStats, buildSelectionLines, fmtClock } from './selectionStats.js'
+import { zoomSmoothingSec, smoothByTime, distanceTickStep, pointsInView } from './chartZoom.js'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -34,6 +35,7 @@ function nearest(pts, key, t) {
 }
 
 function fmtTime(sec, range) {
+  if (range <= 600) return fmtClock(sec)
   const h = Math.floor(sec / 3600)
   const m = Math.floor((sec % 3600) / 60)
   const ss = Math.round(sec % 60)
@@ -71,7 +73,8 @@ function lerpLookup(arr, fromKey, toKey, x) {
   return a[toKey] + ((x - a[fromKey]) / span) * (b[toKey] - a[toKey])
 }
 
-function fmtDist(km) {
+function fmtDist(km, fine = false) {
+  if (fine) return `${km.toFixed(1).replace('.', ',')}km`
   if (km >= 10) return `${Math.round(km)}km`
   return `${km % 1 === 0 ? km : km.toFixed(1).replace('.', ',')}km`
 }
@@ -94,8 +97,9 @@ const SELECTION_COLORS = { speed: 'var(--chart-speed)', power: 'var(--accent)', 
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gradient, ftp, durationMin, hoverT, selection, preview, onHover, onSelect, w = 640 }) {
+export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gradient, ftp, durationMin, hoverT, selection, preview, onHover, onSelect, showInfo = true, resetLabel = 'Toon alles', w = 640 }) {
   const svgRef = useRef(null)
+  const clipId = `clip${useId().replace(/:/g, '')}`
   const overlayRef = useRef(null)
   const crosshairRef = useRef(null)
   const selRectRef = useRef(null)
@@ -144,11 +148,15 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
   function buildLane(def, top) {
     const raw = dataOf[def.key]
     if (!raw) return null
-    const windowed = raw.filter(p => p.t >= tMin - 1 && p.t <= tMax + 1)
+    const windowed = pointsInView(raw, tMin, tMax)
     if (windowed.length < 2) return null
 
-    let display = downsample(windowed, Math.max(drawW, 300))
-    if (def.kind === 'power') display = smoothPower(display) // huidige smoothing behouden
+    // Ingezoomd: eerst licht gladstrijken op de volle reeks, dan pas uitdunnen, zodat
+    // korte pieken zichtbaar blijven. Hele rit: het rustige overzicht met breed venster.
+    const maxPts = Math.max(drawW, 300)
+    const display = def.kind !== 'power' ? downsample(windowed, maxPts)
+      : selection ? downsample(smoothByTime(windowed, def.vKey, zoomSmoothingSec(tRange)), maxPts)
+      : smoothPower(downsample(windowed, maxPts))
 
     let vMin, vMax
     if (def.kind === 'power') {
@@ -170,7 +178,9 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
     const line = display.map((p, i) => `${i === 0 ? 'M' : 'L'}${xS(p.t)},${yFn(p[def.vKey])}`).join(' ')
     const fill = `${line} L${xS(display[display.length - 1].t)},${bottom} L${xS(display[0].t)},${bottom} Z`
 
-    const mv = mean(windowed, def.vKey)
+    // Gemiddelde over de selectie zelf, niet over de aanloop en uitloop eromheen.
+    const picked = windowed.filter(p => p.t >= peakStart && p.t < peakEnd)
+    const mv = mean(picked.length > 1 ? picked : windowed, def.vKey)
     const gemStr = mv == null ? '' : (def.decimals ? mv.toFixed(def.decimals).replace('.', ',') : String(Math.round(mv)))
 
     return {
@@ -196,10 +206,10 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
   const axisTicks = []
   if (useDistance) {
     const span = axisMax - axisMin
-    const interval = span > 100 ? 20 : span > 50 ? 10 : span > 20 ? 5 : span > 8 ? 2 : span > 3 ? 1 : 0.5
+    const interval = distanceTickStep(span)
     const firstTick = Math.ceil(axisMin / interval) * interval
     for (let dk = firstTick; dk <= axisMax + 1e-6; dk += interval) {
-      axisTicks.push({ key: dk, label: fmtDist(dk), x: PAD.left + ((dk - axisMin) / axisRange) * drawW })
+      axisTicks.push({ key: dk, label: fmtDist(dk, interval < 1), x: PAD.left + ((dk - axisMin) / axisRange) * drawW })
     }
   } else {
     const interval = tRange > 7200 ? 1800 : tRange > 3600 ? 900 : tRange > 1800 ? 600 : tRange > 600 ? 300 : tRange > 300 ? 60 : 30
@@ -412,7 +422,7 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
     const gradeVal = (showGradient && gradient) ? nearest(gradient, 'g', tCurrent) : null
     const spdVal = (showSpeed && speed) ? nearest(speed, 'v', tCurrent) : null
     const cadVal = (showCadence && cadence) ? nearest(cadence, 'c', tCurrent) : null
-    const timeStr = useDistance ? `${fmtDist(axisCur)} · ${fmtTime(tCurrent, tRange)}` : fmtTime(tCurrent, tRange)
+    const timeStr = useDistance ? `${fmtDist(axisCur, axisRange <= 3)} · ${fmtTime(tCurrent, tRange)}` : fmtTime(tCurrent, tRange)
     const tip = tooltipRef.current
     if (tip) {
       const rows = [
@@ -500,14 +510,14 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
         ))}
       </div>
 
-      {selection && (
+      {selection && showInfo && (
         <div className={s.selectionInfo}>
           {selectionLinesFor(peakStart, peakEnd).map(line => {
             if (line.key === 'time') return <strong key={line.key}>{line.value}</strong>
             if (line.key === 'distance') return <span key={line.key}> · <span className={s.selectionDistance}>{line.value}</span></span>
             return <span key={line.key}> · <span style={{ color: line.color }}>{line.value} gem.</span></span>
           })}
-          <span className={s.resetHint}> · dubbelklik om te resetten</span>
+          {onSelect && <button type="button" className={s.reset} onClick={() => onSelect(null)}>{resetLabel}</button>}
         </div>
       )}
 
@@ -543,10 +553,12 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
           />
         )}
 
+        <clipPath id={clipId}><rect x={PAD.left} y={0} width={drawW} height={H} /></clipPath>
+
         {/* Lanes */}
         {lanes.map(L => (
           <g key={L.key}>
-            {/* Lane-label: gekleurde stip + NAAM + gemiddelde over het kijkvenster */}
+            {/* Lane-label: gekleurde stip + NAAM + gemiddelde over de selectie of hele rit */}
             <circle cx={PAD.left + 3} cy={L.top - 11} r="3" fill={L.color} />
             <text
               x={PAD.left + 12} y={L.top - 8}
@@ -571,8 +583,10 @@ export function AdDualChart({ power, hr, distance, speed, cadence, altitude, gra
                 <stop offset="1" stopColor={L.color} stopOpacity="0.02" />
               </linearGradient>
             </defs>
+            <g clipPath={`url(#${clipId})`}>
             <path d={L.fill} fill={`url(#dc-${L.key})`} />
             <path d={L.line} fill="none" stroke={L.color} strokeWidth={L.key === 'altitude' ? 1.2 : 1.6} strokeLinecap="round" strokeLinejoin="round" />
+            </g>
 
             {/* FTP-referentielijn in de vermogen-lane */}
             {L.ftpY != null && (

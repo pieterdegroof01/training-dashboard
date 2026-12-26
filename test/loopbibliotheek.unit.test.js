@@ -10,7 +10,7 @@ const {
   selectWorkout, solveWeek, progressionEntry, computeProgressionLevels,
 } = require('../planner');
 const { deriveEventProfile, eventProfileForWeek } = require('../engine');
-const { slot, mesoRow, planParams } = require('./helpers');
+const { slot, mesoRow, planParams, runProfile } = require('./helpers');
 
 const loop = loadRegister().workouts.filter(w => w._sport === 'loop' && w.status === 'actief');
 const byId = id => loop.find(w => w.id === id);
@@ -124,7 +124,7 @@ describe('WB4 loopsessie draagt een workout', () => {
       slot({ date: '2026-07-17', modalities: ['running'], minutes: 45, hour: '07:00' }),
       slot({ date: '2026-07-19', modalities: ['running'], minutes: 120, hour: '08:00' }),
     ];
-    const res = solveWeek(meso, slots, { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0 },
+    const res = solveWeek(meso, slots, { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, runProfile: runProfile('2026-07-13', [120, 75, 60, 45]) },
       {}, planParams(), Date.UTC(2026, 6, 13));
     const runs = Object.values(res.sessions).flat().filter(s => s.type === 'running');
     const q = runs.find(s => s.sessionType === 'threshold');
@@ -143,7 +143,7 @@ describe('WB4 loopsessie draagt een workout', () => {
       slot({ date: '2026-07-15', modalities: ['running'], minutes: 75, hour: '07:00' }),
       slot({ date: '2026-07-19', modalities: ['running'], minutes: 120, hour: '08:00' }),
     ];
-    const res = solveWeek(meso, slots, { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0 },
+    const res = solveWeek(meso, slots, { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, runProfile: runProfile('2026-07-13', [120, 75, 60, 45]) },
       {}, planParams(), Date.UTC(2026, 6, 13));
     const q = Object.values(res.sessions).flat().find(s => s.type === 'running' && s.sessionType === 'threshold');
     assert.ok(q && q.workout, 'geen drempelloop uit de bibliotheek');
@@ -166,7 +166,7 @@ describe('WB4 loopsessie draagt een workout', () => {
       slot({ date: '2026-07-13', modalities: ['running'], minutes: 60, hour: '07:00' }),
       slot({ date: '2026-07-19', modalities: ['running'], minutes: 120, hour: '08:00' }),
     ];
-    const res = solveWeek(meso, slots, { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0,
+    const res = solveWeek(meso, slots, { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, runProfile: runProfile('2026-07-13', [120, 75, 60, 45]),
       lighterToday: { reden: 'readiness 40' } }, {}, planParams(), Date.UTC(2026, 6, 13));
     const q = Object.values(res.sessions).flat().find(s => s.type === 'running' && s.sessionType === 'threshold');
     assert.ok(q, 'geen drempelloop');

@@ -54,14 +54,15 @@ describe('applyProposal', () => {
     assert.ok(s.blokken.every(b => ['Z1', 'Z2'].includes(b.zone)));
   });
 
-  test('herstel bij lopen gebruikt het drempeltempo; zonder anker weigert Toepassen', () => {
+  test('herstel bij lopen gebruikt het drempeltempo; zonder drempeltempo een rustige loop op gevoel', () => {
     const wp = plan();
     const p = propose(wp, [{ actie: 'intensiteit_verlagen', datum: '2026-12-21', sessie: 0, intensiteit: 'herstel', reden: 'r' }]);
     const s = applyProposal(wp, p, ctxBase).weekPlan['2026-12-21'][0];
     assert.equal(s.type, 'running');
     assert.ok(s.blokken.every(b => b.zone === 'Z1' && b.paceMinSec > 0));
     const r = applyProposal(wp, p, { ...ctxBase, thresholdPace: null });
-    assert.ok(r.conflicts && /drempeltempo/.test(r.conflicts[0].reden));
+    const g = r.weekPlan['2026-12-21'][0];
+    assert.ok(g.blokken.every(b => b.opGevoel && b.paceMinSec === undefined)); // canon:LOP-07
   });
 
   test('verplaatsen naar de dag na benen: fietsplafond uit de engine maakt er Z2 van', () => {

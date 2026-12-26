@@ -43,8 +43,10 @@ function sportHours(activities, hevyWorkouts, todayISO, weeks = 12) {
 
 // Hoofdsport van de duurtraining voor de planner (canon:PER-24): de sport met
 // de meeste uren in het venster. Te weinig loopuren of gelijke stand: fietsen.
-function mainEnduranceSport(activities, todayISO, weeks) {
+// ownChoice (settings.mainSport): eigen opgave, telt alleen zonder gesporte uren.
+function mainEnduranceSport(activities, todayISO, weeks, ownChoice = null) {
   const { ride, run } = sportHours(activities, [], todayISO, weeks);
+  if (!(ride > 0) && !(run > 0)) return ownChoice === 'running' ? 'running' : 'cycling';
   return run >= 0.5 && run > ride ? 'running' : 'cycling';
 }
 

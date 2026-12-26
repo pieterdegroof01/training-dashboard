@@ -13,7 +13,7 @@ const { deriveEventProfile, eventProfileForWeek } = engine;
 const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedInstanceFor, solveWeek, buildFixedSession } = planner;
 const { validateProposal } = require('../coachChat');
 const { applyProposal } = require('../coachApply');
-const { slot, mesoRow, planParams } = require('./helpers');
+const { slot, mesoRow, planParams, runProfile } = require('./helpers');
 
 describe('PER-27 lopen: afleiding uit de loopjes', () => {
   const TODAY = '2026-12-21'; // maandag
@@ -87,7 +87,7 @@ describe('PER-27 lopen: weektype en instantie', () => {
 describe('PER-27 lopen: solveWeek telt de vaste loop mee', () => {
   const NOW_MS = Date.UTC(2026, 6, 13); // maandag 2026-07-13
   const MONDAY = '2026-07-13';
-  const state = () => ({ ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 0 });
+  const state = () => ({ ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, runProfile: runProfile('2026-07-13', [130, 60, 60, 45]) });
   const RUN_WEEK = [
     slot({ date: '2026-07-13', modalities: ['running'], minutes: 60, hour: '07:00' }),
     slot({ date: '2026-07-15', modalities: ['running'], minutes: 60, hour: '07:00' }),

@@ -8,7 +8,7 @@ const CANON = require('../canonConstants.generated');
 const { normalizeGoalEvents, eventDayConstraintForDate, postEventRecovery, computeMacrocycle } = require('../engine');
 const planner = require('../planner');
 const { solveWeek, normalizeFixedSessions, applyFixedSessions, fixedSkipNotes } = planner;
-const { slot, mesoRow, planParams } = require('./helpers');
+const { slot, mesoRow, planParams, runProfile } = require('./helpers');
 
 const run = (extra) => ({ sport: 'running', priority: 'B', ...extra });
 const ride = (extra) => ({ sport: 'cycling', priority: 'B', ...extra });
@@ -91,7 +91,7 @@ describe('PER-30: planner', () => {
   };
   // Halve marathon zondag 12 juli: ma 13 en di 14 zonder lopen, wo 15 en do 16 Z2.
   const half = [{ name: 'Halve', date: '2026-07-12', priority: 'B', sport: 'running', preset: 'half_marathon' }];
-  const state = { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, lastWeekRunMinutes: 300 };
+  const state = { ftp: 250, thresholdPace: 300, runBaseline: null, runAcwr: null, runProfile: runProfile('2026-07-13', [60, 60, 60, 60]) };
   const meso = ed => mesoRow({ phase: 'build', dominant_type: 'ftp', dominant_modality: 'cycling',
     strength_sessions: 0, running_minutes_cap: 240, endurance_tss_target: 400, event_days: ed });
 
