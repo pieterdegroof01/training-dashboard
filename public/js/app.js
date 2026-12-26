@@ -8472,7 +8472,7 @@ function renderInstellingenTab() {
   document.getElementById('stRpe').textContent = nl(cfg.defaultRPE || 7.5, 1);
 
   // Paneelhints
-  document.getElementById('stFtpHint').textContent = 'Alleen gebruikt zonder rit met vermogensmeter in de afgelopen 60 dagen. ' + (ftpInfo ? 'Nu niet in gebruik.' : ftpVal ? 'Nu in gebruik.' : 'Nog leeg: zonder FTP geen wattdoelen.');
+  document.getElementById('stFtpHint').textContent = ftpVal ? '' : 'Nog leeg: zonder FTP geen wattdoelen. ';
   document.getElementById('stHrMaxHint').textContent = 'Terugval voor zoneclassificatie als vermogen en LTHR ontbreken.' + (th.hrMax && th.hrMaxIsDefault ? ' Leeg: engine-standaard ' + th.hrMax + '.' : '');
   if (th.hrMax) document.getElementById('sHrMax').placeholder = th.hrMax;
   document.getElementById('stZoneHint').textContent = 'Engine-standaard ' + PF_POWER_ZONE_DEFAULTS.join(' · ') + '.';
