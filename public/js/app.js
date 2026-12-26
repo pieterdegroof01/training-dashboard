@@ -51,6 +51,7 @@ async function syncAll() {
     renderGreeting();
     renderWeekGrid(); // re-render now that availabilitySlots is guaranteed loaded
     renderActivitiesTab();
+    PFPlanDoel.load(); // na de sync kan het plan zijn bijgestuurd
   } finally {
     btns.forEach(b => { b.classList.remove('is-syncing'); b.removeAttribute('aria-busy'); b.disabled = false; });
     if (brandMark && window.PFMark) PFMark.stop(brandMark);
@@ -90,6 +91,7 @@ async function syncSourcesInBackground() {
     const r = await api('/api/bronnen/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     S.bronnen = { bronnen: r.bronnen, gebeurtenissen: r.gebeurtenissen, berekendOp: r.berekendOp };
     applyLinkedPlan(r.weekPlan);
+    PFPlanDoel.load(); // de sync kan het plan hebben bijgestuurd
     renderBronnen();
     renderVdBron();
     return Object.values(r.resultaat || {}).reduce((n, v) => n + (v.ok ? (v.nieuw || 0) : 0), 0);
@@ -1281,6 +1283,7 @@ async function putFixedSessions(list) {
   const res = await api('/api/fixed-sessions', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ fixedSessions: list }) });
   if (!res || res.error) throw new Error(res?.error || 'Opslaan mislukt');
   _fxApply(res);
+  PFPlanDoel.load(); // een gewijzigde vaste sessie is een voorstel
 }
 
 async function saveFixedForm() {
@@ -1524,6 +1527,8 @@ async function removeGoalEvent() {
 
 async function renderPlanningTab() {
   loadGoalEventList();
+  PFPlanDoel.renderGoals(); // het plan zelf hoeft niet op het overzicht te wachten
+  PFPlanDoel.load();
   const ovStamp = ++_evSeq;
   try {
     [_plData] = await Promise.all([api('/api/plan/overview'), _planInputsReady]);
@@ -1564,13 +1569,14 @@ async function renderPlanningTab() {
   (d.goalWarnings || []).forEach(w => {
     if (w.kind === 'a_events_close') chips.push('<span class="pf-chip pf-chip--warn">Twee A-doelen ' + w.weeks + ' weken uit elkaar: de tweede piek is beperkt</span>');
     if (w.kind === 'event_recovery_breaks_block') chips.push('<span class="pf-chip pf-chip--warn">' + _plEsc((w.name || 'Je ' + w.priority + '-doel') + ': ' + w.easyDays + ' rustige dagen erna, dat onderbreekt in de praktijk je blok') + '</span>');
-    if (w.kind === 'run_goal_tight') chips.push('<span class="pf-chip pf-chip--warn">' + _plEsc((w.name || 'Je loopdoel') + ' is krap voor je langste loop: ' + w.weeksLeft + ' weken, opbouwen vraagt er ' + w.weeksNeeded) + '</span>');
-    if (w.kind === 'ride_goal_tight') chips.push('<span class="pf-chip pf-chip--warn">' + _plEsc((w.name || 'Je fietsdoel') + ' is krap voor je langste rit: ' + w.weeksLeft + ' weken, opbouwen vraagt er ' + w.weeksNeeded) + '</span>');
+    if (w.kind === 'run_goal_tight') chips.push('<span class="pf-chip pf-chip--warn" data-krap-chip>' + _plEsc((w.name || 'Je loopdoel') + ' is krap voor je langste loop: ' + w.weeksLeft + ' weken, opbouwen vraagt er ' + w.weeksNeeded) + '</span>');
+    if (w.kind === 'ride_goal_tight') chips.push('<span class="pf-chip pf-chip--warn" data-krap-chip>' + _plEsc((w.name || 'Je fietsdoel') + ' is krap voor je langste rit: ' + w.weeksLeft + ' weken, opbouwen vraagt er ' + w.weeksNeeded) + '</span>');
   });
   document.getElementById('plChips').innerHTML = chips.join('');
 
-  // Doelkop met bloktijdlijn
+  // Doelkop met bloktijdlijn; met een plan tot het doel neemt dat de kop en de tijdlijn over (PLA4)
   renderPlanningGoalHead(d, ev, modeLbl);
+  PFPlanDoel.renderGoals(d);
 
   // Knelpunten uit de planner (G7): tekst komt van de server, hier alleen opmaak.
   const diagTile = document.getElementById('plDiagTile');
@@ -1642,6 +1648,27 @@ async function renderPlanningTab() {
   if (!_plChartObs) { _plChartObs = new ResizeObserver(() => drawPlanningChart(svg)); _plChartObs.observe(svg); }
 }
 
+// PLA4: het plan tot het doel (plan-goal.js). Stuurde de server intussen bij, dan loopt
+// het weekplan op deze pagina achter: opnieuw laden.
+let _planChangeId = null;
+PFPlanDoel.init({
+  api, today: _todayISO, tab: () => currentTab, isDone: PFCompliance.isDone,
+  goals: () => _evList || (_plData && _plData.goalEvents) || [],
+  presets: Object.fromEntries(Object.values(PFGoalForm.PRESETS).flat().map(p => [p.key, /\d/.test(p.label) ? p.label : p.label.toLowerCase()])),
+  setWeekPlan(weekPlan) { if (S.data) S.data.weekPlan = weekPlan; },
+  // Na terugzetten of een besluit: doelen, belasting en advies horen bij het nieuwe plan.
+  changed() { renderVandaag(); renderWeekGrid(); loadFullState(); if (currentTab === 'planning') renderPlanningTab(); },
+  onView() {
+    const view = PFPlanDoel.view(), id = ((view && view.changes) || [])[0]?.id || '';
+    const news = _planChangeId !== null && id !== _planChangeId;
+    _planChangeId = id;
+    if (news) loadUserData().then(renderVandaag);
+    else if (currentTab === 'week' && S.data) renderWeekGrid();
+    document.getElementById('plNoPlan').classList.toggle('hidden', !view || !!view.plan || !!S.data?.settings?.weekPattern);
+  },
+  openGoals() { showTab('planning'); window.scrollTo(0, 0); },
+});
+
 // G7: doelkop (A-doel of doorlopend blok) met de bloktijdlijn uit
 // engine.computeMacrocycle: één cel per week, kleur per fase, herstelweken
 // licht, een blokgrens na elke herstelweek, doelen als markering. Geen eigen
@@ -1664,6 +1691,7 @@ function renderPlanningGoalHead(d, ev, modeLbl) {
       ' Met een A-doel bouwt de planner basis, opbouw, piek en taper naar die datum.</div></div>' +
       '<div class="pn-gcount"><b>' + rows.length + '</b><small>weken vooruit gepland</small></div></div>';
   }
+  if (PFPlanDoel.hasPlan()) return;
   const tl = document.getElementById('plTimeline');
   if (!rows.length) { tl.innerHTML = ''; document.getElementById('plTlLegend').innerHTML = ''; return; }
   // Fasebalk: aaneengesloten weken met dezelfde fase.
@@ -1817,11 +1845,27 @@ function _wkExtraGym(date) {
   return (S.hevyWorkouts || []).filter(w => _hevyDay(w) === date && !matched.has(w.id));
 }
 
+// Weken die nog niet vaststaan komen uit het plan tot het doel (PLA4). Alleen om te
+// tonen: ze gaan nooit in S.data.weekPlan, want dat wordt bewaard.
+let _wkFc = null; // { monday, days, view }
+function _wkForecast(dates) {
+  const w = PFPlanDoel.forecastWeek(dates[0]);
+  if (!w) return null;
+  const view = PFPlanDoel.view();
+  if (!_wkFc || _wkFc.monday !== dates[0] || _wkFc.view !== view) {
+    const fc = _wkFc = { monday: dates[0], view, days: null };
+    PFPlanDoel.week(dates[0]).then(days => { if (_wkFc === fc) { fc.days = days; renderWeekGrid(); } }).catch(() => { if (_wkFc === fc) _wkFc = null; });
+  }
+  return { ...w, days: _wkFc.days || {}, loading: !_wkFc.days };
+}
+function _wkPlan(dates) { const f = _wkForecast(dates); return f ? { ...f.days, ...(S.data.weekPlan || {}) } : S.data.weekPlan || {}; }
+
 function renderWeekGrid() {
   if (!document.getElementById('weekGrid')) return;
   const dates = getWeekDates(S.currentWeekOffset);
   const t = today();
-  const wp = S.data.weekPlan || {};
+  const fc = _wkForecast(dates);
+  const wp = _wkPlan(dates);
   document.getElementById('pmWeekCta')?.classList.toggle('hidden', !!S.data.settings?.weekPattern || Object.values(wp).some(l => (l || []).some(s => s.source === 'planner')));
   const row = _wkRow(dates[0]);
   const off = S.currentWeekOffset;
@@ -1852,13 +1896,18 @@ function renderWeekGrid() {
     : ' · ' + PL_PHASE[row.phase][0].toLowerCase() + (row.is_deload ? ', herstelweek' : row.week_index ? ', blokweek ' + row.week_index + ' van ' + (S.fullState.trainingPlan.cadence || '–') : '');
   document.getElementById('wkDate').textContent = 'Week ' + _isoWeekNum(start) + ' · ' + _plDate(dates[0]) + ' – ' + _plDate(dates[6], true) + phaseTxt;
   document.getElementById('wkNow').disabled = off === 0;
-  document.getElementById('wkDaysTitle').textContent = off === 0 ? 'Deze week' : off < 0 ? 'Die week' : 'Geplande week';
+  document.getElementById('wkDaysTitle').textContent = off === 0 ? 'Deze week' : off < 0 ? 'Die week' : fc ? 'Verwachting' : 'Geplande week';
 
   // Oordeelkop (G3): één zin, zwaar het oordeel over plan tegen gedaan, licht
   // de toelichting. Alles deterministisch uit de compliance per sessie.
   const past = off < 0;
   let heavy, light;
-  if (!total) {
+  if (fc && total) {
+    heavy = 'Verwachting voor deze week.';
+    light = total + (total === 1 ? ' training' : ' trainingen') + ', beweegt mee met wat je doet. Een week vooraf staat de week vast.';
+  } else if (fc && fc.loading) {
+    heavy = 'Verwachting voor deze week.'; light = '';
+  } else if (!total) {
     heavy = past ? 'In deze week stond niets in het plan.' : 'Er staat nog niets in het plan.';
     light = past ? '' : 'Vul je beschikbaarheid in en laat de planner de week maken.';
   } else if (!executed && !cnt.missed) {
@@ -1911,7 +1960,7 @@ function renderWeekGrid() {
     kp.push(k(PFTip.term('strength_trend', 'Kracht', nl1(sm.weeklyLoad || 0) + ' t', sm.trend || 'stabiel'), nl1(sm.weeklyLoad || 0), '--chart-cad', 't' + (split.length ? ' · ' + split.join(' · ') : '')));
   }
   document.getElementById('wkKpis').innerHTML = kp.join('');
-  document.getElementById('wkDaysSub').textContent = 'tik op een sessie voor details';
+  document.getElementById('wkDaysSub').textContent = fc ? 'staat nog niet vast' : 'tik op een sessie voor details';
   // Verdeling: doel van de planner, of zoals gereden als er geen plan is
   const model = row ? (PL_DIST[row.distribution_model] || row.distribution_model) : zb ? (WK_MODEL_LBL[zb.model] || 'Gemengd') : null;
   document.getElementById('wkIntSub').innerHTML = model ? PFTip.term('week_model', model) + (row ? ', doel' : ', gereden') : 'laag / midden / hoog';
@@ -1919,7 +1968,7 @@ function renderWeekGrid() {
   // De week
   document.getElementById('weekGrid').innerHTML = dates.map((date, i) => {
     const sessions = wp[date] || [];
-    const html = sessions.map((s, si) => _wkSession(s, date, si)).join('') + _wkExtraGym(date).map(_wkGymDone).join('');
+    const html = sessions.map((s, si) => _wkSession(s, date, si, !!fc)).join('') + _wkExtraGym(date).map(_wkGymDone).join('');
     return '<div class="wk-day' + (date === t ? ' is-today' : '') + (date < t ? ' is-past' : '') + '"><div class="wk-day-h">' + WK_DAYS[i] +
       '<b>' + new Date(date + 'T12:00:00').getDate() + '</b></div><div class="wk-day-s">' + (html || '<div class="wk-rest">Rust</div>') + '</div></div>';
   }).join('');
@@ -1963,7 +2012,7 @@ function _wkGymDone(w) {
     (min ? '<span class="wk-ses-d">' + min + ' min</span>' : '') + '</a>';
 }
 
-function _wkSession(s, date, si) {
+function _wkSession(s, date, si, forecast = false) {
   const mod = _wkModality(s);
   const c = PFCompliance.sessionCompliance(s);
   if (c.tone === 'rest') return '<div class="wk-rest">' + _esc(s.title || s.titel || 'Rust') + '</div>';
@@ -1998,6 +2047,8 @@ function _wkSession(s, date, si) {
   const chipHtml = '<span class="pf-chip pf-chip--sm ' + WK_TONE_CHIP[c.tone] + '">' + chip + '</span>' +
     (conflict && c.tone === 'plan' ? '<span class="pf-chip pf-chip--sm pf-chip--warn">boven Z' + conflict.cap + '-plafond</span>' : '');
   const label = WK_DAYS[(new Date(date + 'T12:00:00').getDay() + 6) % 7] + ': ' + title + ', ' + chip;
+  if (forecast) return '<div class="wk-ses wk-ses--fc"><span class="wk-ses-top"><i class="wk-mod" style="background:var(' + WK_MOD_COL[mod] + ')"></i>' + chipHtml + '</span>' +
+    '<span class="wk-ses-t">' + _esc(title) + '</span>' + (parts.length ? '<span class="wk-ses-d">' + _esc(parts.join(' · ')) + '</span>' : '') + '</div>';
   return '<button type="button" class="wk-ses" onclick="openWeekSession(\'' + date + '\',' + si + ')" aria-label="' + _plEsc(label) + '">' +
     '<span class="wk-ses-top"><i class="wk-mod" style="background:var(' + WK_MOD_COL[mod] + ')"></i>' + chipHtml + '</span>' +
     '<span class="wk-ses-t">' + _esc(title) + '</span>' + (parts.length ? '<span class="wk-ses-d">' + _esc(parts.join(' · ')) + '</span>' : '') + '</button>';
@@ -2076,7 +2127,7 @@ async function setSessionRpe(date, idx) {
 function _wkDrawChart(svg) {
   if (!svg || !svg.clientWidth) return;
   const dates = getWeekDates(S.currentWeekOffset);
-  const wp = S.data.weekPlan || {};
+  const wp = _wkPlan(dates);
   const strDaily = (S.fullState && S.fullState.strengthDailyETL) || {};
   const t = today();
   const days = dates.map(d => {
@@ -2227,7 +2278,7 @@ function _wkPlannable() { return { 0: 'deze', 1: 'volgende' }[S.currentWeekOffse
 
 function computeWeekZoneMix(dates) {
 
-  const wp = S.data.weekPlan || {};
+  const wp = _wkPlan(dates);
   let low = 0, mid = 0, high = 0;
   const bucketOf = (zoneKey) => {
     if (zoneKey === 'SS') return 'mid';            // sweetspot = Z3/mid (76-90% FTP)
@@ -2311,6 +2362,7 @@ async function generateWeekPlan(week) {
   const result = await api('/api/weekplan/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ week }) });
   if (result.error) throw new Error(result.error);
   await loadUserData();
+  PFPlanDoel.load();
   const n = (result.sessions || []).length;
   return n ? n + (n === 1 ? ' sessie' : ' sessies') + ' gepland.' : result.message || 'Geen nieuwe sessies: er is geen vrije tijd meer in deze week.';
 }
@@ -4712,6 +4764,7 @@ function tabFromPath(pathname) {
 let _suppressUrlPush = false;
 
 function showTab(name, btn) {
+  if (name !== currentTab) PFPlanDoel.leave();
   document.querySelectorAll('[id^="tab-"]').forEach(el=>el.classList.add('hidden'));
   document.querySelectorAll('.nav-item, .nav-item-small, .nav-sm, .bn-item').forEach(el=>el.classList.remove('active'));
   document.getElementById('tab-'+name).classList.remove('hidden');
@@ -4724,6 +4777,7 @@ function showTab(name, btn) {
   if (name === 'activiteiten') renderActivitiesTab();
   if (name === 'instellingen') renderInstellingenTab();
   if (name === 'week') renderWeekGrid();
+  if (name === 'week' || name === 'overview') PFPlanDoel.load();
   if (name === 'planning') renderPlanningTab();
   if (name === 'analyse') renderCoachTab();
   if (name === 'nutrition') renderNutritionTab();
@@ -8340,6 +8394,7 @@ async function syncBronnen(bron, btn) {
     msg.className = fouten.length ? 'alert alert-error' : 'alert alert-success';
     msg.textContent = fouten.length ? 'Mislukt. ' + fouten.join(' · ') : (nieuw ? nieuw + ' nieuw binnengehaald.' : 'Gesynchroniseerd, niets nieuws.');
     applyLinkedPlan(r.weekPlan);
+    PFPlanDoel.load(); // de sync kan het plan hebben bijgestuurd
     renderBronnen();
     renderVdBron();
     if (nieuw) await syncAll();

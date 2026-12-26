@@ -100,6 +100,9 @@
       </div>
     </header>
 
+    <!-- Wat er in het plan wijzigde of een voorstel (PLA4, plan-goal.js); leeg is onzichtbaar -->
+    <section class="pf-tile gp-card" id="vdPlan" aria-label="Wijziging in je plan" hidden></section>
+
     <!-- Bento (G2): volgorde in de DOM is de telefoonvolgorde; op breed scherm zet de grid ze op hun plek -->
     <div class="vd-bento">
       <section class="pf-tile vd-b-ses">
@@ -337,6 +340,8 @@
       <button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="showTab('planmaken')">Maak mijn plan</button>
     </section>
 
+    <section class="pf-tile gp-card" id="wkPlan" aria-label="Wijziging in je plan" hidden></section>
+
     <!-- Bento (G3): volgorde in de DOM is de telefoonvolgorde; op breed scherm zet de grid ze op hun plek -->
     <div class="wk-bento">
       <section class="pf-tile wk-b-days">
@@ -559,14 +564,24 @@
       <div class="vd-acts"><button type="button" class="pf-btn-soft" onclick="showTab('planmaken')">Maak je plan</button></div>
     </header>
 
+    <section class="pf-tile pm-cta hidden" id="plNoPlan">
+      <div><h2 class="pf-tile__title">Nog geen plan tot je doel</h2><p class="pl-note">Een paar vragen en elke training staat klaar, tot en met de dag zelf.</p></div>
+      <button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="showTab('planmaken')">Maak mijn plan</button>
+    </section>
+
     <!-- Bento (G7): kolom en rail vallen op smal scherm weg (display: contents), order bepaalt dan de volgorde -->
     <div class="pn-bento">
       <div class="pn-col">
         <section class="pf-tile pn-goal pn-b-goal" id="plGoalTile" aria-labelledby="plGoalLbl">
           <div id="plGoalTop"><span class="pf-skel" style="height:64px"></span></div>
+          <div id="plTight"></div>
           <div class="pn-tl" id="plTimeline"></div>
           <div class="pl-legend" id="plTlLegend"></div>
         </section>
+
+        <!-- Het hele plan (PLA4, plan-goal.js): de gekozen week en alle trainingen per dag -->
+        <section class="pf-tile gp-week pn-b-week hidden" id="plWeekDetail" aria-label="Gekozen week"></section>
+        <section class="pf-tile gp-all pn-b-all hidden" id="plAll" aria-label="Alle trainingen"></section>
 
         <section class="pf-tile pn-diag pn-b-diag hidden" id="plDiagTile">
           <div class="pl-tile-h"><h2 class="pf-label">Knelpunten deze week</h2><span>uit de laatste plannerrun</span></div>
@@ -586,6 +601,7 @@
       </div>
 
       <aside class="pn-rail">
+        <section class="pf-tile pf-card--ink gp-card pn-b-change hidden" id="plChange" aria-label="Wijzigingen in je plan"></section>
         <section class="pf-tile pf-card--ink pn-why pn-b-why" id="plWhy">
           <div class="pl-tile-h"><h2 class="pf-label">Deze week</h2></div>
           <p><span class="pf-skel" style="height:18px;width:90%"></span></p>
@@ -1155,6 +1171,7 @@
 <script src="/js/bronnen-view.js"></script>
 <script src="/js/pf-charttip.js"></script>
 <script src="/js/memory-map.js"></script>
+<script src="/js/plan-goal.js"></script>
 <script src="/js/app.js"></script>
 <script src="/js/plan-maken.js"></script>
 <script src="/js/welkom.js"></script>

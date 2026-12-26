@@ -126,7 +126,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] PLA1 Canonregels voor één plan tot het doel: PER-02, 04, 05, 22, 26, 28 en LOP-09, 12, 20 gewijzigd, domein PLA met 9 regels (PLA-01 tot en met PLA-09), canonsectie "Eén plan tot het doel" (Voorstel één plan tot het doel, akkoord Pieter 2026-12-26) (na: CAN02, CAN09a) (2026-12-26)
 - [x] PLA2 Planner volgt de ruggengraat over alle doelen en vult de dagen: PER-02, 04, 05, 22, 26, 28, LOP-09, LOP-20, PLA-01 tot en met PLA-03; engine_volgt weg zodra het klopt (Voorstel één plan tot het doel) (na: PLA1) (2026-12-26)
 - [x] PLA3 Bijsturen en bewaren: gemist, week weg, slecht herstel, nieuwe drempel, terugzetten en voorstellen (PLA-04 tot en met PLA-09); daarna de automatische run voor de eigenaar (Voorstel één plan tot het doel) (na: PLA2) (2026-12-26)
-- [ ] PLA4 Schermen: hele plan bij Doelen, wijzigingskaart op Vandaag en Week, keuzes bij een krappe datum (Voorstel één plan tot het doel) (na: PLA3)
+- [x] PLA4 Schermen: hele plan bij Doelen, wijzigingskaart op Vandaag en Week, keuzes bij een krappe datum (Voorstel één plan tot het doel) (na: PLA3) (2026-12-26)
 
 ## Sync en uitkomsten: Strava, Hevy, matching, session_outcomes
 
@@ -401,6 +401,9 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-26 | PLA4 | Schermen gebouwd in public/js/plan-goal.js op de API van PLA3, die is niet gewijzigd. Doelen toont het hele plan per week en dag, Vandaag en Week een kaart met de wijziging of het voorstel; de tab Week toont verre weken als verwachting | een verwachte week komt nooit in weekPlan; de oude tegel "Deze week" en de fasetijdlijn op Doelen verschijnen alleen nog zonder plan
+- 2026-12-26 | PLA4 | Een krappe datum die bij het maken van het plan al bekend was, geeft geen voorstel maar alleen goalWarnings | de keuzes staan dan bij het doel zelf; het scherm wijzigt het doel en past meteen het voorstel toe dat daaruit volgt
+- 2026-12-26 | PLA4 | Na "korter" houdt het doel zijn oude naam ("10 km" met afstand 5 km), omdat de server alleen preset en datum wijzigt | het scherm zegt dat de naam bij Doelen te wijzigen is; meenemen van de naam is een kleine serverwijziging, nog niet ingepland
 - 2026-12-26 | PLA3 | Het plan tot het doel wordt bewaard (goal_plans) en stuurt zichzelf bij: planAdjust.js (regels, puur) en goalPlan.js (opslag, slot per gebruiker, terugzetten, voorstellen). engine_volgt weg bij PLA-04 tot en met PLA-09. API voor PLA4: GET /api/plan/goal, GET /api/plan/goal/week/:maandag, POST /api/plan/goal/changes/:id/undo, POST /api/plan/goal/proposals/:id { keuze } | MIGRATIE: nieuwe tabel goal_plans, additief, via initSchema bij het opstarten. Vóór main een verse back-up van productie
 - 2026-12-26 | PLA3 | Slot voor de eigenaar: AUTO_WEEKPLAN_OWNER=1, alleen op staging. Zonder die variabele verandert er bij de eigenaar niets vanzelf; dat is op een nagespeelde server getoetst, net als dat bewerkte, verschoven, weggehaalde, eigen en vaste trainingen blijven staan | op productie pas na akkoord van Pieter
 - 2026-12-26 | PLA3 | Eigen keuzes zonder bron, in het register als keuze gemarkeerd: een ongeplande training telt als hard vanaf 20 minuten en de grens van PER-27, de vervroegde herstelweek begint de eerstvolgende maandag, wat na een week weg van de lange sessie af gaat komt niet bij de andere trainingen, en een teruggezette training staat daarna vast | De weekrun zet op maandag ook de week daarna vast (PLA-07). Een coach die een harde training alleen inkort, laat de stap staan (planStep.ingekort) en die komt terug. Nu herberekend: C7 blijft derde, PLA4 ontgrendelt niets
