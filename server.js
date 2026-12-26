@@ -1716,47 +1716,10 @@ app.get('/api/state/mmp-curve', async (req, res) => {
       });
     }
 
-    // All-time PR-lijst: beste gemeten vermogen per standaardduur over de volledige historie.
-    const _DAY = 86400000, _WTOL = 120 * _DAY;
-    const _wEntries = Object.entries(weightMap).sort((a, b) => a[0].localeCompare(b[0]));
-    const weightAt = (dateStr) => {
-      if (!_wEntries.length || !dateStr) return null;
-      const t = new Date(dateStr).getTime();
-      let best = null, bestDiff = Infinity;
-      for (const [d, kg] of _wEntries) {
-        const diff = Math.abs(new Date(d).getTime() - t);
-        if (diff < bestDiff) { bestDiff = diff; best = kg; }
-      }
-      return bestDiff <= _WTOL ? best : null;
-    };
-    const PR_DURATIONS = [
-      { key: '5s', idx: 4 }, { key: '15s', idx: 14 }, { key: '30s', idx: 29 },
-      { key: '1min', idx: 59 }, { key: '5min', idx: 299 }, { key: '20min', idx: 1199 },
-      { key: '60min', idx: 3599 },
-    ];
-    const allTimePRs = PR_DURATIONS.map(({ key, idx }) => {
-      let best = null;
-      for (const [id, entry] of Object.entries(cache)) {
-        if (entry.v !== 2 || entry.powerSource !== 'measured' || !Array.isArray(entry.mmpArray)) continue;
-        if (entry.mmpArray.length <= idx) continue;
-        const w = entry.mmpArray[idx];
-        if (!(w > 0)) continue;
-        if (best === null || w > best.watts) {
-          best = { watts: Math.round(w), activityId: id, name: entry.name || null, date: entry.date || null };
-        }
-      }
-      if (best) {
-        const kg = weightAt(best.date);
-        best.wkg = kg ? +(best.watts / kg).toFixed(2) : null;
-      }
-      return { key, best };
-    });
-
     const _payload = {
       recent:   buildSampled(rCurve, rAttr, rDur),
       previous: buildSampled(pCurve, pAttr, pDur),
       recentCount, previousCount,
-      allTimePRs,
       totalActivities: Object.keys(cache).length
     };
     memoSet(req.userId, _fp, 'mmp-curve', _payload);
@@ -1804,7 +1767,6 @@ app.get('/api/state/power-profile', async (req, res) => {
     ];
 
     const now = Date.now();
-    const cut90  = now - 90 * DAY;
     const cut365 = now - 365 * DAY;
 
     // Beste W/kg-inspanning in een venster, met gewicht-op-datum. Rangschikt op W/kg,
@@ -1826,8 +1788,10 @@ app.get('/api/state/power-profile', async (req, res) => {
         if (best === null || wkg > best.wkg) {
           best = {
             wkg,
-            watts: raw,
+            watts: Math.round(raw),
+            wattsPerKg: +(raw / w).toFixed(2),
             ftpWatts: factor < 1 ? Math.round(raw * factor) : null,
+            activityId: a.id != null ? String(a.id) : null,
             date: d,
             name: a.mmp.name || null,
             weight: w,
@@ -1842,20 +1806,13 @@ app.get('/api/state/power-profile', async (req, res) => {
       return best;
     }
 
-    const durations = DURATIONS.map(({ key, idx, factor }) => {
-      const recent   = bestInWindow(idx, factor, key, cut90, now);
-      const previous = bestInWindow(idx, factor, key, cut365, cut90);
-      return { key, recent, previous };
-    });
+    // G20: watt, W/kg, datum en niveau komen uit dezelfde inspanning van de laatste
+    // 12 maanden, dus het scherm kan ze naast elkaar zetten.
+    const durations = DURATIONS.map(({ key, idx, factor }) => ({
+      key, best: bestInWindow(idx, factor, key, cut365, now),
+    }));
 
-    // Envelope (beste van beide vensters per duur) voor de typebepaling.
-    const envelopeLevels = {};
-    for (const dur of durations) {
-      const r = dur.recent?.level, p = dur.previous?.level;
-      envelopeLevels[dur.key] = (r != null || p != null)
-        ? Math.max(r ?? -Infinity, p ?? -Infinity)
-        : null;
-    }
+    const envelopeLevels = Object.fromEntries(durations.map(d => [d.key, d.best?.level ?? null]));
     const riderType = engine.classifyRiderType(envelopeLevels);
 
     const _payload = {
@@ -5513,7 +5470,7 @@ async function activiteitenCoachCard(req, res) {
 // FTP-verandering van de laatste 90 dagen staat in kop en kerncijfers en gaat
 // alleen als richting (sneller, trager, gelijk tegenover de periode ervoor) mee.
 // Geen doelplaatsing zolang de engine geen CTL-prognose levert.
-const VOORTGANG_SHOWN_TEXT = 'de huidige FTP in watt en W/kg en de FTP-verandering van de laatste 90 dagen, critical power en W′, CTL en de verandering in zes weken, TSB, het vermogensprofiel met de beste watt en W/kg per duur en het Coggan-niveau, de vermogenscurve van de laatste 30 dagen tegen 31 tot 90 dagen geleden, de aerobe efficiëntie als 28-daags gemiddelde, het actuele gewicht en de gewichtsverandering in 90 dagen, de e1RM-grafiek per hoofdlift en de plateaus';
+const VOORTGANG_SHOWN_TEXT = 'de huidige FTP in watt en W/kg en de FTP-verandering van de laatste 90 dagen, critical power en W′, CTL en de verandering in zes weken, TSB, het vermogensprofiel met de beste watt en W/kg per duur van de laatste 12 maanden en het Coggan-niveau, de vermogenscurve van de laatste 30 dagen tegen 31 tot 90 dagen geleden, de aerobe efficiëntie als 28-daags gemiddelde, het actuele gewicht en de gewichtsverandering in 90 dagen, de e1RM-grafiek per hoofdlift en de plateaus';
 
 const VOORTGANG_SECTIONS = Object.freeze([
   Object.freeze({ key: 'vergelijking', label: 'Tegenover het kwartaal ervoor' }),
