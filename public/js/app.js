@@ -5931,19 +5931,15 @@ async function _vgFiets() {
   document.getElementById('vgEfTrend').innerHTML = ps.length >= 3
     ? '<b>' + _vgNl(ps[ps.length - 1].rollingEI, 2) + '</b><span>W/bpm, 28-daags gemiddelde, ' + dir + '</span>' : '';
 
-  // Vermogensprofiel: all-time beste W per duur met Coggan-niveau
+  // Vermogensprofiel: beste inspanning per duur van de laatste 12 maanden, watt en Coggan-niveau uit dezelfde rit
   const box = document.getElementById('vgProfile');
-  const prs = Object.fromEntries((mmp?.allTimePRs || []).map(p => [p.key, p.best]));
-  const lv = Object.fromEntries((prof?.durations || []).map(d => {
-    const r = d.recent, p = d.previous;
-    const best = [r, p].filter(x => x && x.level != null).sort((a, b) => b.level - a.level)[0];
-    return [d.key, best || null];
-  }));
+  const bests = Object.fromEntries((prof?.durations || []).map(d => [d.key, d.best]));
+  const leeg = !prof ? 'niet geladen' : prof.weightDataFrom ? 'geen bruikbare meting in 12 maanden' : 'geen gewicht bekend';
   const rows = [['5s', '5 s'], ['1min', '1 min'], ['5min', '5 min'], ['20min', '20 min']].map(([k, l]) => {
-    const pr = prs[k], lvl = lv[k];
-    const meta = [lvl ? 'niveau ' + _vgNl(lvl.level, 1) + ' van 8' : null, pr?.date ? 'rit ' + _plDate(pr.date.slice(0, 10)) : null].filter(Boolean).join(' · ') || 'geen meting';
-    const inner = '<span class="vg-prof-d">' + l + '</span><div><div class="vg-lvl"><i style="width:' + (lvl ? lvl.level / 8 * 100 : 0) + '%"></i></div><small>' + meta + '</small></div>' +
-      '<b>' + (pr ? pr.watts + ' W' : '–') + '<small>' + (pr?.wkg != null ? _vgNl(pr.wkg, 1) + ' W/kg' : '') + '</small></b>';
+    const pr = bests[k];
+    const meta = pr ? 'niveau ' + _vgNl(pr.level, 1) + ' van 8 · rit ' + _plDate(pr.date.slice(0, 10)) : leeg;
+    const inner = '<span class="vg-prof-d">' + l + '</span><div><div class="vg-lvl"><i style="width:' + (pr ? pr.level / 8 * 100 : 0) + '%"></i></div><small>' + meta + '</small></div>' +
+      '<b>' + (pr ? pr.watts + ' W' : '–') + '<small>' + (pr ? _vgNl(pr.wattsPerKg, 1) + ' W/kg' : '') + '</small></b>';
     return pr?.activityId
       ? '<button type="button" class="vg-prof" onclick="navigateToActivity(\'' + _plEsc(pr.activityId) + '\')" title="' + _plEsc(pr.name || '') + '">' + inner + '</button>'
       : '<div class="vg-prof">' + inner + '</div>';
@@ -5952,7 +5948,7 @@ async function _vgFiets() {
   box.innerHTML = prof && prof.measuredCount === 0
     ? '<p class="pl-note">Geen ritten met vermogensmeter. Het profiel vergelijkt alleen gemeten vermogen.</p>'
     : rows + '<div class="pl-row" style="margin-top:4px"><span>Rennertype</span><b' + (rt?.description ? ' title="' + _plEsc(rt.description) + '"' : '') + '>' + _plEsc(rt?.type || 'nog onbekend') + '</b></div>' +
-      '<p class="pl-note">Niveau 0 tot 8 volgens Coggan, op je beste W/kg van de laatste 12 maanden.</p>';
+      '<p class="pl-note">Niveau 0 tot 8 volgens Coggan, op je beste W/kg. Bij 20 min telt 95% van je vermogen, als maat voor je FTP.</p>';
 
 }
 
