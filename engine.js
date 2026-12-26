@@ -155,9 +155,11 @@ function parseFtpTest(v) {
 // Puur. Bepaalt ftp, ftpDate en ftpTest voor een wijziging van de instellingen;
 // een datum uit de invoer telt nooit. Een nieuwe ftpTest zet de FTP op zijn
 // testdatum; een andere ftp is vandaag ingevuld. Een ramptest wijkt voor een
-// 20-minutentest die nog geldt (canon:FIE-04).
+// 20-minutentest die nog geldt (canon:FIE-04). Dezelfde ftp krijgt alleen een
+// nieuwe datum met confirmed: formulieren sturen hun hele kopie mee, en dat is
+// geen bevestiging.
 // → { patch } of { error }; ongewijzigde velden vallen uit de patch.
-function resolveFtpSettings(before, patch, todayISO) {
+function resolveFtpSettings(before, patch, todayISO, { confirmed = false } = {}) {
   const cur = before || {};
   const { ftp, ftpDate, ftpTest, ...rest } = patch || {};
   const same = (a, b) => (a || null) === (b || null);
@@ -169,7 +171,8 @@ function resolveFtpSettings(before, patch, todayISO) {
     const { ftp: value, ...stored } = test;
     return { patch: { ...rest, ftp: value, ftpDate: test.date, ftpTest: stored } };
   }
-  if (ftp === undefined || same(Number(ftp), Number(cur.ftp))) return { patch: rest };
+  if (ftp === undefined) return { patch: rest };
+  if (same(Number(ftp), Number(cur.ftp))) return { patch: confirmed && Number(ftp) > 0 ? { ...rest, ftpDate: todayISO } : rest };
   return { patch: { ...rest, ftp, ftpDate: Number(ftp) > 0 ? todayISO : null, ftpTest: null } };
 }
 

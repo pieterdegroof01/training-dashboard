@@ -2622,6 +2622,7 @@ function closeModal(e) {
 async function saveDataPartial(partial) {
   const res = await api('/api/data', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(partial) });
   S.data = { ...S.data, ...partial };
+  if (res && res.ftpSettings) Object.assign(S.data.settings, res.ftpSettings);
   if (res && res.cyclingCeilings) S.data.cyclingCeilings = res.cyclingCeilings;
   return res;
 }
@@ -2701,7 +2702,7 @@ async function saveStDrempels() {
   const btn = document.getElementById('btnSaveDrempels');
   btn.disabled = true;
   try {
-    await saveDataPartial({ settings });
+    await saveDataPartial({ settings, ftpConfirmed: document.getElementById('sFtpConfirm').checked });
     window._admSettings = settings;
     closeStSheet();
     await loadFullState();
@@ -8661,9 +8662,23 @@ function openStSheet(sec, opener) {
   sheet.querySelectorAll('.st-sec').forEach(el => el.classList.toggle('is-active', el.dataset.sec === sec));
   document.getElementById('stSheetTitle').textContent = ST_SHEET_TITLES[sec] || 'Wijzigen';
   document.getElementById('runSettingsMsg')?.classList.add('hidden');
+  if (sec === 'drempels') renderFtpConfirm();
   sheet.classList.add('is-open');
   document.getElementById('stScrim').classList.add('is-open');
   sheet.querySelector('.st-sec.is-active input')?.focus({ preventScroll: true });
+}
+// Dezelfde FTP opnieuw laten gelden (canon:FIE-04) vraagt een vinkje: dit paneel
+// slaat ook andere drempels op. Hetzelfde getal opnieuw intypen zet het vinkje.
+function renderFtpConfirm() {
+  const { ftp, ftpDate } = S.data?.settings || {};
+  document.getElementById('sFtpConfirm').checked = false;
+  document.getElementById('sFtpConfirmRow').classList.toggle('hidden', !ftp);
+  document.getElementById('sFtpConfirmText').textContent = `Deze FTP klopt vandaag nog (${ftpDate
+    ? 'laatst bevestigd op ' + new Date(ftpDate).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })
+    : 'datum onbekend'})`;
+}
+function onFtpInput(el) {
+  document.getElementById('sFtpConfirm').checked = Number(el.value) > 0 && Number(el.value) === Number(S.data?.settings?.ftp);
 }
 // Naar het FTP-veld, ook vanaf een andere tab (lege staat zonder FTP).
 function openFtpInstelling(opener) {

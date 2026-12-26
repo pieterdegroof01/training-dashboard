@@ -231,9 +231,15 @@ test('FIE-04: alleen de beste 20 minuten uit gemeten vermogen of een test telt',
 });
 
 test('FIE-04: de server bepaalt de testdatum, en een ramptest wijkt voor een geldige 20-minutentest', () => {
-  const zet = (voor, patch) => engine.resolveFtpSettings(voor, patch, MA);
+  const zet = (voor, patch, o) => engine.resolveFtpSettings(voor, patch, MA, o);
   assert.deepEqual(zet({}, { ftp: 250, ftpDate: '2030-01-01' }).patch, { ftp: 250, ftpDate: MA, ftpTest: null });
-  assert.deepEqual(zet({ ftp: 250, ftpDate: dag(-90) }, { ftp: 250, naam: 'x' }).patch, { naam: 'x' }, 'opnieuw opslaan ververst niets');
+  assert.deepEqual(zet({ ftp: 250, ftpDate: dag(-90) }, { ftp: 250, naam: 'x' }).patch, { naam: 'x' }, 'een formulier dat de FTP alleen meestuurt ververst niets');
+  const oud = { ftp: 250, ftpDate: dag(-90) }, ja = { confirmed: true };
+  const na = { ...oud, ...zet(oud, { ftp: 250, naam: 'x' }, ja).patch };
+  assert.deepEqual(na, { ftp: 250, ftpDate: MA, naam: 'x' }, 'dezelfde FTP bevestigd');
+  assert.deepEqual([engine.ftpStatus([], oud, MA).fresh, engine.ftpStatus([], na, MA).fresh], [false, true]);
+  assert.deepEqual(zet(oud, { naam: 'x' }, ja).patch, { naam: 'x' }, 'zonder FTP valt er niets te bevestigen');
+  assert.deepEqual(zet({}, { ftp: null }, ja).patch, {}, 'een lege FTP krijgt geen datum');
   const twintig = { date: dag(-20), kind: '20min', watts: 260 };
   assert.deepEqual(zet({}, { ftpTest: twintig }).patch, { ftp: 247, ftpDate: dag(-20), ftpTest: twintig });
   assert.deepEqual(zet({ ftp: 247, ftpTest: twintig }, { ftpTest: { date: dag(-2), kind: 'ramp', watts: 380 } }).patch, {});

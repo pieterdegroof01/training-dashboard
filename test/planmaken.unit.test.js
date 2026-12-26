@@ -284,4 +284,23 @@ describe('routes van Maak je plan voor een leeg account', () => {
     assert.equal(r.status, 400); assert.deepEqual(r.writes, []);
     assert.equal((await vraag('POST', '/api/data', { settings: { intensity: 'veel' } })).status, 400);
   });
+
+  test('POST /api/data: alleen een bevestigde FTP krijgt een nieuwe datum (canon:FIE-04)', async () => {
+    const vandaag = new Date().toISOString().slice(0, 10), oud = addDaysISO(vandaag, -100);
+    const bewaar = async body => {
+      const r = await vraag('POST', '/api/data', body);
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      const { settings } = r.writes.find(w => w.fn === 'saveUserFields').args[1];
+      assert.ok(!('ftpConfirmed' in settings));
+      assert.equal(r.json.ftpSettings.ftpDate, settings.ftpDate, 'de pagina krijgt de datum terug');
+      return settings;
+    };
+    const kopie = await bewaar({ settings: { ftpTest: { date: oud, kind: 'ftp', watts: 250 } } });
+    assert.deepEqual([kopie.ftp, kopie.ftpDate], [250, oud]);
+    assert.equal((await bewaar({ settings: { ...kopie, lthr: 170 } })).ftpDate, oud, 'andere drempel opslaan');
+    assert.equal((await bewaar({ settings: { ...kopie, defaultRPE: 8 }, ftpConfirmed: false })).ftpDate, oud);
+    const na = await bewaar({ settings: kopie, ftpConfirmed: true });
+    assert.deepEqual([na.ftp, na.ftpDate], [250, vandaag]);
+    assert.equal((await bewaar({ settings: { ...kopie, defaultRPE: 7 } })).ftpDate, vandaag, 'een oude kopie zet de datum niet terug');
+  });
 });

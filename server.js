@@ -4580,8 +4580,10 @@ app.post('/api/data', async (req, res) => {
       }
     }
     // FTP met datum (canon:FIE-04): de server zet de datum, nooit het formulier.
+    // ftpConfirmed staat los van settings, zodat het niet bewaard en later opnieuw meegestuurd wordt.
     if (body.settings) {
-      const { patch, error } = engine.resolveFtpSettings(user.settings, body.settings, new Date().toISOString().slice(0, 10));
+      const { patch, error } = engine.resolveFtpSettings(user.settings, body.settings, new Date().toISOString().slice(0, 10),
+        { confirmed: body.ftpConfirmed === true });
       if (error) return res.status(400).json({ error });
       body.settings = patch;
     }
@@ -4637,6 +4639,12 @@ app.post('/api/data', async (req, res) => {
     }
 
     const out = { ok: true };
+    // Terug naar de pagina: haar kopie van settings kent de nieuwe datum niet en
+    // zou een oude ftpTest bij de volgende keer opslaan weer terugzetten.
+    if (fields.settings) {
+      const { ftp = null, ftpDate = null, ftpTest = null } = fields.settings;
+      out.ftpSettings = { ftp, ftpDate, ftpTest };
+    }
     if (fields.week_plan) {
       out.weekPlan = fields.week_plan;
       out.cyclingCeilings = (await legCeilingOutputs(user.id, fields.week_plan, user.patterns)).cyclingCeilings;
