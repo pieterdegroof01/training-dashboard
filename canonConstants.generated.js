@@ -4769,7 +4769,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "PLA-04": {
-    "engine_volgt": "PLA3",
     "parameters": {
       "missedSessionMaxDaysChanged": {
         "band": [
@@ -4791,7 +4790,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "PLA-05": {
-    "engine_volgt": "PLA3",
     "parameters": {
       "missedWeekLongFactor": {
         "band": [
@@ -4831,7 +4829,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "PLA-06": {
-    "engine_volgt": "PLA3",
     "parameters": {
       "poorRecoveryDays": {
         "band": [
@@ -4856,7 +4853,6 @@ const CANON_REGELS = {
     "type": "afleiding"
   },
   "PLA-07": {
-    "engine_volgt": "PLA3",
     "parameters": {
       "planFixedWeeks": {
         "band": [
@@ -4872,7 +4868,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "PLA-08": {
-    "engine_volgt": "PLA3",
     "parameters": {},
     "sterkte": "standaard",
     "toepassing": {
@@ -4884,7 +4879,6 @@ const CANON_REGELS = {
     "type": "keuze"
   },
   "PLA-09": {
-    "engine_volgt": "PLA3",
     "parameters": {},
     "sterkte": "standaard",
     "type": "keuze"

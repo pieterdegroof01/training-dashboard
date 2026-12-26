@@ -16,8 +16,8 @@ secties zijn statusinventaris.
 3. C7 Reviewcadans (na: C2b, klaar). Ontgrendelt C9, dat aanlooptijd nodig heeft
    omdat het op voldoende session_outcomes wacht.
 
-Eerstvolgende in de afleiding, elk met één ontgrendeling: CAN03, CAN10, PLA3
-(ontgrendelt PLA4) en R10.
+Eerstvolgende in de afleiding, elk met één ontgrendeling: CAN03, CAN10
+en R10.
 
 ## Legenda
 
@@ -125,7 +125,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] C8c Herstel na A/B/C-doel naar sport en duur (canon:PER-30): Z2-dagen en dagen zonder lopen, ook C en binnen de herstelweek na A, waarschuwing marathon als B/C (akkoord Pieter 2026-12-21) (na: C8b, EP3) (2026-12-21)
 - [x] PLA1 Canonregels voor één plan tot het doel: PER-02, 04, 05, 22, 26, 28 en LOP-09, 12, 20 gewijzigd, domein PLA met 9 regels (PLA-01 tot en met PLA-09), canonsectie "Eén plan tot het doel" (Voorstel één plan tot het doel, akkoord Pieter 2026-12-26) (na: CAN02, CAN09a) (2026-12-26)
 - [x] PLA2 Planner volgt de ruggengraat over alle doelen en vult de dagen: PER-02, 04, 05, 22, 26, 28, LOP-09, LOP-20, PLA-01 tot en met PLA-03; engine_volgt weg zodra het klopt (Voorstel één plan tot het doel) (na: PLA1) (2026-12-26)
-- [ ] PLA3 Bijsturen en bewaren: gemist, week weg, slecht herstel, nieuwe drempel, terugzetten en voorstellen (PLA-04 tot en met PLA-09); daarna de automatische run voor de eigenaar (Voorstel één plan tot het doel) (na: PLA2)
+- [x] PLA3 Bijsturen en bewaren: gemist, week weg, slecht herstel, nieuwe drempel, terugzetten en voorstellen (PLA-04 tot en met PLA-09); daarna de automatische run voor de eigenaar (Voorstel één plan tot het doel) (na: PLA2) (2026-12-26)
 - [ ] PLA4 Schermen: hele plan bij Doelen, wijzigingskaart op Vandaag en Week, keuzes bij een krappe datum (Voorstel één plan tot het doel) (na: PLA3)
 
 ## Sync en uitkomsten: Strava, Hevy, matching, session_outcomes
@@ -401,6 +401,9 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-26 | PLA3 | Het plan tot het doel wordt bewaard (goal_plans) en stuurt zichzelf bij: planAdjust.js (regels, puur) en goalPlan.js (opslag, slot per gebruiker, terugzetten, voorstellen). engine_volgt weg bij PLA-04 tot en met PLA-09. API voor PLA4: GET /api/plan/goal, GET /api/plan/goal/week/:maandag, POST /api/plan/goal/changes/:id/undo, POST /api/plan/goal/proposals/:id { keuze } | MIGRATIE: nieuwe tabel goal_plans, additief, via initSchema bij het opstarten. Vóór main een verse back-up van productie
+- 2026-12-26 | PLA3 | Slot voor de eigenaar: AUTO_WEEKPLAN_OWNER=1, alleen op staging. Zonder die variabele verandert er bij de eigenaar niets vanzelf; dat is op een nagespeelde server getoetst, net als dat bewerkte, verschoven, weggehaalde, eigen en vaste trainingen blijven staan | op productie pas na akkoord van Pieter
+- 2026-12-26 | PLA3 | Eigen keuzes zonder bron, in het register als keuze gemarkeerd: een ongeplande training telt als hard vanaf 20 minuten en de grens van PER-27, de vervroegde herstelweek begint de eerstvolgende maandag, wat na een week weg van de lange sessie af gaat komt niet bij de andere trainingen, en een teruggezette training staat daarna vast | De weekrun zet op maandag ook de week daarna vast (PLA-07). Een coach die een harde training alleen inkort, laat de stap staan (planStep.ingekort) en die komt terug. Nu herberekend: C7 blijft derde, PLA4 ontgrendelt niets
 - 2026-12-26 | PLA2 | Hele plan gebouwd (planWeek.planToGoal): elke week tot en met het laatste doel, met de vorige weken als gedaan. De vier fouten uit het voorstel zijn weg: de lange rit staat elke belastingsweek op de ruimste dag en groeit, een herstelweek is hoogstens tweederde van de minuten, de harde sessie gaat per belastingsweek een stap verder (ook in de prognose), en het beginnersschema (lopen en fietsen) kent geen herstelweek | engine_volgt weg bij PER-02, 04, 05, 22, 26, 28, LOP-09, LOP-20 en PLA-01 tot en met PLA-03. De automatische weekrun gaat op staging weer open. Getest op 12 situaties in test/plantotdoel.unit.test.js
 - 2026-12-26 | PLA2 | Eigen keuzes zonder bron, in het register als keuze gemarkeerd: lange rit boven novice groeit 10 procent of 10 minuten per belastingsweek (PER-26), harde ritten samen hoogstens de helft van de fietsweek (PLA-03), en wie al op watts of drempeltempo traint houdt dat op de 2 zwaarste van de laatste 4 weken, bij fietsen vanaf 90 minuten (FIE-08, LOP-19); anders haalde de eigen herstelweek het harde werk uit het plan. In de code: een blok volgt de fase waarin de meeste weken vallen, en het laatste basisblok is drempel | LONGEST_DAY_LOAD_SHARE en OTHER_DAY_MAX_LOAD_SHARE zijn geen canonconstanten meer; ze gelden nog alleen in solveWeek zonder fietsprofiel, een pad dat planWeek niet gebruikt
 - 2026-12-26 | PLA2 | Voor PLA3: sessies dragen planStep { systeem, niveau, vorige, reden } en recoveryHit; een gemiste of te zware stap herhaalt al vanzelf bij het opnieuw plannen; state.poorRecovery laat de korte prikkel vervallen maar niemand zet hem nog; planToGoal geeft het hele weekplan terug maar niets bewaart het. LOP-20-keuzes staan in goalWarnings[].options, nog zonder scherm (PLA4) | Ontgrendelt PLA3; CAN02a is hiermee klaar. Nu herberekend: C7 blijft derde (gelijkstand op een ontgrendeling, cluster-ID)

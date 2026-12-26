@@ -108,11 +108,16 @@
       "bronnen": [
         "runna_missed"
       ],
-      "engine_volgt": "PLA3",
-      "tests": [
-        "test/canonpla.unit.test.js"
+      "engine": [
+        "planAdjust.adjustEvents",
+        "planner.lowerStep"
       ],
-      "toelichting": "Runna raadt aan een gemiste training over te slaan en de week niet vol te proppen; dat is een praktijkbeschrijving, geen onderzoek. De twee dagen zijn de dag van de ruil en de dag waar de rustige training verdwijnt of verhuist. Ook de rust rond de lange sessie (PER-26, LOP-09), beensessies (INT-13) en wedstrijden (PER-30) moet bij een ruil blijven. Een gemiste lange sessie valt onder PER-26.",
+      "tests": [
+        "test/canonpla.unit.test.js",
+        "test/planbijsturen.unit.test.js",
+        "test/goalplan.unit.test.js"
+      ],
+      "toelichting": "Runna raadt aan een gemiste training over te slaan en de week niet vol te proppen; dat is een praktijkbeschrijving, geen onderzoek. De twee dagen zijn de dag van de ruil en de dag waar de rustige training verdwijnt of verhuist. Ook de rust rond de lange sessie (PER-26, LOP-09), beensessies (INT-13) en wedstrijden (PER-30) moet bij een ruil blijven. Een gemiste lange sessie valt onder PER-26. Een ongeplande training telt als hard vanaf 20 minuten en vanaf de grens van een vaste sessie (PER-27); die 20 minuten zijn een eigen keuze. Dezelfde stap komt ook terug als de training te zwaar voelde of maar voor een deel lukte (PER-28).",
       "laatste_beoordeling": "2026-12-26"
     },
     {
@@ -160,11 +165,17 @@
       "bronnen": [
         "feely2023"
       ],
-      "engine_volgt": "PLA3",
-      "tests": [
-        "test/canonpla.unit.test.js"
+      "engine": [
+        "planWeek.trainingGap",
+        "planner.stepWorkout",
+        "goalPlan.createGoalPlan"
       ],
-      "toelichting": "Bij marathonlopers ging een onderbreking van 7 tot 13 dagen samen met een ongeveer 4 procent langzamere eindtijd dan in hun eigen marathons zonder onderbreking (Feely 2023, 292.323 lopers). Dat is een verband uit trainingsdata; de reden van de onderbreking is onbekend. Hoeveel je daarna moet verlagen is niet onderzocht: één stap en een kwart zijn keuzes. De verlaging telt niet op bij het zakken van het workoutniveau na 14 dagen (PER-28); de grootste van de twee geldt. In het beginnersschema herhaalt de atleet zijn stap (LOP-12). Een geplande herstelweek of vakantie zonder training valt er ook onder. Komt het doel in gevaar, dan geldt PLA-09.",
+      "tests": [
+        "test/canonpla.unit.test.js",
+        "test/planbijsturen.unit.test.js",
+        "test/goalplan.unit.test.js"
+      ],
+      "toelichting": "Bij marathonlopers ging een onderbreking van 7 tot 13 dagen samen met een ongeveer 4 procent langzamere eindtijd dan in hun eigen marathons zonder onderbreking (Feely 2023, 292.323 lopers). Dat is een verband uit trainingsdata; de reden van de onderbreking is onbekend. Hoeveel je daarna moet verlagen is niet onderzocht: één stap en een kwart zijn keuzes. De verlaging telt niet op bij het zakken van het workoutniveau na 14 dagen (PER-28); de grootste van de twee geldt. In het beginnersschema herhaalt de atleet zijn stap (LOP-12). Een geplande herstelweek of vakantie zonder training valt er ook onder. Komt het doel in gevaar, dan geldt PLA-09. Wat er van de lange sessie af gaat, komt niet bij de andere trainingen. Daarna groeit de lange sessie weer gewoon.",
       "herbeoordeling": "Een studie die manieren van hervatten na 1 tot 4 weken vergelijkt.",
       "laatste_beoordeling": "2026-12-26"
     },
@@ -198,9 +209,15 @@
       "bronnen": [
         "granerogallegos2020"
       ],
-      "engine_volgt": "PLA3",
+      "engine": [
+        "planAdjust.adjustEvents",
+        "planAdjust.earlyRecovery",
+        "engine.weekSchedule"
+      ],
       "tests": [
-        "test/canonpla.unit.test.js"
+        "test/canonpla.unit.test.js",
+        "test/planbijsturen.unit.test.js",
+        "test/goalplan.unit.test.js"
       ],
       "voorrang": [
         {
@@ -208,7 +225,7 @@
           "reden": "Aantoonbaar slecht herstel gaat voor het ritme van de blokweek."
         }
       ],
-      "toelichting": "Slecht herstel is de grens van PER-28: readiness onder 50 of TSB onder de waarschuwingsdrempel. In een meta-analyse van 6 kleine studies gaf training gestuurd op hartslagvariabiliteit iets meer VO2max-winst dan een vast plan (effect 0,40 tegen 0,22), met veel verschil tussen de studies en meestal een hoog of onduidelijk risico op vertekening (Granero-Gallegos 2020). PeakForm gebruikt een andere maat, dus dat is alleen steun voor het idee. Drie dagen en het venster zijn keuzes. Na een vervroegde herstelweek telt het blok opnieuw en blijven de doeldata staan. In een herstelweek, taper of wedstrijdweek verandert de regel de weekindeling niet; wel vervalt dan de korte prikkel van PER-05.",
+      "toelichting": "Slecht herstel is de grens van PER-28: readiness onder 50 of TSB onder de waarschuwingsdrempel. In een meta-analyse van 6 kleine studies gaf training gestuurd op hartslagvariabiliteit iets meer VO2max-winst dan een vast plan (effect 0,40 tegen 0,22), met veel verschil tussen de studies en meestal een hoog of onduidelijk risico op vertekening (Granero-Gallegos 2020). PeakForm gebruikt een andere maat, dus dat is alleen steun voor het idee. Drie dagen en het venster zijn keuzes. Na een vervroegde herstelweek telt het blok opnieuw en blijven de doeldata staan. In een herstelweek, taper of wedstrijdweek verandert de regel de weekindeling niet; wel vervalt dan de korte prikkel van PER-05. De vervroegde herstelweek begint op de eerstvolgende maandag; dat is een eigen keuze.",
       "herbeoordeling": "Eigen gegevens over hoe vaak de regel afgaat en of de weken erna beter gaan.",
       "laatste_beoordeling": "2026-12-26"
     },
@@ -229,11 +246,17 @@
       },
       "type": "keuze",
       "sterkte": "standaard",
-      "engine_volgt": "PLA3",
-      "tests": [
-        "test/canonpla.unit.test.js"
+      "engine": [
+        "planAdjust.ownChoices",
+        "planner.isReplaceableSession",
+        "goalPlan.createGoalPlan"
       ],
-      "toelichting": "Keuze op grond van klachten bij andere apps over plannen die zonder reden of toestemming wijzigen (TrainerRoad, Athletica). Bij elke wijziging horen de oude en de nieuwe training, de reden en de regel. Een training die de atleet zelf heeft verplaatst of gekozen is een vast gegeven waar het plan omheen plant.",
+      "tests": [
+        "test/canonpla.unit.test.js",
+        "test/planbijsturen.unit.test.js",
+        "test/goalplan.unit.test.js"
+      ],
+      "toelichting": "Keuze op grond van klachten bij andere apps over plannen die zonder reden of toestemming wijzigen (TrainerRoad, Athletica). Bij elke wijziging horen de oude en de nieuwe training, de reden en de regel. Een training die de atleet zelf heeft verplaatst of gekozen is een vast gegeven waar het plan omheen plant. Een geplande training die de atleet bewerkt of terugzet, wordt vastgezet; een training die hij weghaalt, komt op die dag niet terug.",
       "laatste_beoordeling": "2026-12-26"
     },
     {
@@ -248,9 +271,13 @@
       },
       "type": "keuze",
       "sterkte": "standaard",
-      "engine_volgt": "PLA3",
+      "engine": [
+        "planAdjust.retargetPlan"
+      ],
       "tests": [
-        "test/canonpla.unit.test.js"
+        "test/canonpla.unit.test.js",
+        "test/planbijsturen.unit.test.js",
+        "test/goalplan.unit.test.js"
       ],
       "toelichting": "Keuze. Zo gooit een kleine wijziging van de drempel het plan niet om. De belasting van een sessie in TSS blijft bij gelijke duur en relatieve intensiteit gelijk. Verandert daardoor ook het niveau van de atleet, dan werkt dat pas door in weken na de vaste weken van PLA-07.",
       "laatste_beoordeling": "2026-12-26"
@@ -264,11 +291,17 @@
       "bronnen": [
         "dietvorst2018"
       ],
-      "engine_volgt": "PLA3",
-      "tests": [
-        "test/canonpla.unit.test.js"
+      "engine": [
+        "planAdjust.wantedProposals",
+        "planAdjust.undoChange",
+        "goalPlan.createGoalPlan"
       ],
-      "toelichting": "Besluit Pieter, 26 december 2026. Mensen gebruiken een onvolmaakt algoritme eerder als ze de uitkomst een beetje mogen aanpassen (Dietvorst 2018, drie experimenten met voorspellingen, niet met training); waar de grens tussen klein en groot ligt is een keuze. Bij een doel in gevaar biedt het voorstel keuzes zoals in LOP-20: een andere datum, een kortere afstand of toch doorgaan. Tot het akkoord blijft het oude plan staan, maar gelden herstel- en groeiregels gewoon. Bij een gewijzigde vaste week verschuiven de dagen en blijven de stappen.",
+      "tests": [
+        "test/canonpla.unit.test.js",
+        "test/planbijsturen.unit.test.js",
+        "test/goalplan.unit.test.js"
+      ],
+      "toelichting": "Besluit Pieter, 26 december 2026. Mensen gebruiken een onvolmaakt algoritme eerder als ze de uitkomst een beetje mogen aanpassen (Dietvorst 2018, drie experimenten met voorspellingen, niet met training); waar de grens tussen klein en groot ligt is een keuze. Bij een doel in gevaar biedt het voorstel keuzes zoals in LOP-20: een andere datum, een kortere afstand of toch doorgaan. Tot het akkoord blijft het oude plan staan, maar gelden herstel- en groeiregels gewoon. Bij een gewijzigde vaste week verschuiven de dagen en blijven de stappen. Terugzetten kan zolang de dagen nog komen en er daarna niets aan veranderd is.",
       "laatste_beoordeling": "2026-12-26"
     }
   ]

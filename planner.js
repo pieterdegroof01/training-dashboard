@@ -25,7 +25,7 @@ const { MIN_HOURS_BETWEEN_HIT, MAINTENANCE_HIT_SESSIONS, HIT_SESSION_TSS,
         // Gekozen intensiteit (canon:PER-31).
         INTENSITY_NORMAL_HIT_SESSIONS, INTENSITY_HARD_HIT_SESSIONS, INTENSITY_HARD_MIN_RIDES,
         // Lange sessie, stap en korte prikkel in de herstelweek (canon:PER-05, canon:PER-26, canon:PLA-02, canon:PLA-03).
-        LONG_RIDE_GROWTH, LONG_RIDE_GROWTH_MIN_MINUTES, HARD_SESSIONS_MAX_WEEK_SHARE, PLAN_RESTART_STEPS_BACK, PLAN_STEP_MAX_PER_WEEK,
+        LONG_RIDE_GROWTH, LONG_RIDE_GROWTH_MIN_MINUTES, HARD_SESSIONS_MAX_WEEK_SHARE, PLAN_RESTART_STEPS_BACK, PLAN_STEP_MAX_PER_WEEK, MISSED_WEEK_STEPS_BACK, MISSED_WEEK_LONG_FACTOR,
         RECOVERY_HIT_SESSIONS, RECOVERY_HIT_WORK_MAX_SHARE, RUN_GOAL_LONG_RUN_KM } = require('./canonConstants.generated');
 const CANON = require('./canonConstants.generated');
 // Verdeling zonder rithistorie (buildPlan, en solveWeek zonder rideProfile): er is
@@ -2093,7 +2093,8 @@ function hardSessionHistory(weekPlan, before, today) {
         sessionType: s.sessionType, id: w.id, familie: w.familie, niveau: w.niveau,
         // Houdt alleen vast wat er was: geen stap om op verder te bouwen.
         hold: !!s.recoveryHit || isTaperFormat(w.id),
-        status: s.missed ? 'gemist' : tooHard ? 'zwaar' : entry ? entry.uitkomst : done ? 'deels' : date >= today ? 'open' : 'gemist' });
+        // Door de coach ingekort: de stap is hoogstens voor een deel gedaan (canon:PLA-04).
+        status: s.missed ? 'gemist' : (s.planStep || {}).ingekort ? 'deels' : tooHard ? 'zwaar' : entry ? entry.uitkomst : done ? 'deels' : date >= today ? 'open' : 'gemist' });
     }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
@@ -2101,10 +2102,11 @@ function hardSessionHistory(weekPlan, before, today) {
 
 // Puur. Format van een harde sessie in een belastingsweek.
 //   ctx: { history (hardSessionHistory), progression, level, phase, profile, environment, zones, maxZone,
-//          maxDur, maxTSS, weekStart, prevEventDate, lighter, holdStep (canon:LOP-17) }
+//          maxDur, maxTSS, weekStart, prevEventDate, lighter, holdStep (canon:LOP-17),
+//          gap: { from, until } week of langer zonder training (canon:PLA-05) }
 // → { workout, doelniveau, tss, step: { systeem, niveau, vorige, reden } } of null als
 // de bibliotheek geen vast format heeft dat past.
-//   reden: null (een stap verder), 'start', 'herhaal', 'na_doel', 'pauze', 'top', 'past_niet', 'houd' of 'lichter'
+//   reden: null (een stap verder), 'start', 'herhaal', 'na_doel', 'pauze', 'week_weg', 'top', 'past_niet', 'houd' of 'lichter'
 // Een format dat al in het plan stond mag in een iets lichtere week blijven staan:
 // de ruimte in de week remt de groei, niet wat iemand al aankan (keuze).
 const HELD_STEP_TSS_MARGIN = 4 / 3;
@@ -2119,7 +2121,9 @@ function stepWorkout(sport, sessionType, ctx) {
   const open = cands.filter(w => !(prog && prog.mijdFamilie === w.familie));
   if (open.length) cands = open;
 
-  const inSystem = (ctx.history || []).filter(e => e.key === key);
+  // canon:PLA-05: wat in de weg gevallen week gemist is, telt als één onderbreking.
+  const gapWeek = ctx.gap || null;
+  const inSystem = (ctx.history || []).filter(e => e.key === key && !(gapWeek && e.status === 'gemist' && e.date > gapWeek.from && e.date <= gapWeek.until));
   const steps = inSystem.filter(e => !e.hold);
   const lastAny = steps[steps.length - 1] || null;
   const lastSame = steps.filter(e => e.sessionType === sessionType).pop() || null;
@@ -2158,6 +2162,10 @@ function stepWorkout(sport, sessionType, ctx) {
       const ok = steps.filter(e => ['open', 'gehaald', 'zwaar'].includes(e.status)).pop() || last;
       at = Math.max(0, indexFor(ladder, ok.niveau) - PLAN_RESTART_STEPS_BACK);
       reden = 'na_doel';
+    } else if (gapWeek && last.date <= gapWeek.from) {
+      // De grootste van de twee verlagingen geldt, ze tellen niet op (canon:PER-28).
+      at = Math.max(0, Math.min(current - MISSED_WEEK_STEPS_BACK, indexFor(ladder, level)));
+      reden = 'week_weg';
     } else if (last.status === 'niet') { at = indexFor(ladder, Math.min(last.niveau - 1, level)); reden = 'herhaal'; }
     else if (!made) { at = current; reden = 'herhaal'; }
     else if (level <= last.niveau) { at = indexFor(ladder, level); reden = 'pauze'; }
@@ -2182,6 +2190,53 @@ function stepWorkout(sport, sessionType, ctx) {
       step: { systeem: key, niveau: w.niveau, vorige: last ? last.niveau : null, reden: i < at ? 'past_niet' : reden } };
   }
   return null;
+}
+
+// Puur. Past een al geplande harde sessie aan op wat er sindsdien echt gedaan is
+// (canon:PLA-04, canon:PLA-06): dezelfde of een lagere stap in dezelfde lijn, nooit
+// een hogere. lighter: precies een stap lager, voor vandaag.
+//   ctx: { history (hardSessionHistory tot de week van deze sessie), lighter, ftp, thresholdPace }
+// → { session, reden: 'gemist' | 'zwaar' | 'deels' | 'niet' | 'overgeslagen' | 'lichter' } of
+// null als er niets hoeft te zakken of er geen lichter format is.
+function lowerStep(session, date, { history = [], lighter = false, ftp = null, thresholdPace = null }) {
+  const sport = session.type === 'running' ? 'loop' : 'fiets';
+  const cur = WORKOUT_LIBRARY[sport].find(w => w.id === (session.workout || {}).id);
+  if (!cur || !session.planStep) return null;
+  const ladder = WORKOUT_LIBRARY[sport].filter(w => w.sessietype === cur.sessietype && w.familie === cur.familie && w.schaal && w.schaal.max != null
+    && w.omgeving.includes(session.omgeving || DEFAULT_WORKOUT_ENVIRONMENT)).sort((a, b) => a.niveau - b.niveau || a.id.localeCompare(b.id));
+  const below = max => ladder.filter(w => w.niveau <= max).pop() || null;
+  let target, reden = 'lichter', last = null;
+  if (lighter) target = below(cur.niveau - 1);
+  else {
+    const line = history.filter(e => !e.hold && e.key === session.planStep.systeem);
+    last = line.filter(e => e.sessionType === session.sessionType).pop() || null;
+    // Een lijn die al even stilligt, is geen maat meer (zie stepWorkout).
+    if (!last || daysBetween(last.date, line[line.length - 1].date) > PROGRESSION_DETRAIN_DAYS) return null;
+    // Niet gemeld als gemist en niet gekoppeld: we weten het nog niet.
+    if ( (last.status === 'gemist' && !last.session.missed)) return null;
+    if (last.status === 'deels' && !last.session.execution && !(last.session.planStep || {}).ingekort) return null;
+    if (last.status === 'open' || last.status === 'gehaald') {
+      // Alleen als de stap waar deze op verder bouwde er niet meer is.
+      if (!(session.planStep.vorige > last.niveau)) return null;
+      const next = ladder.find(w => w.niveau > last.niveau);
+      target = next || below(last.niveau);
+      reden = 'overgeslagen';
+    } else {
+      target = (last.status === 'niet' && below(last.niveau - 1)) || below(last.niveau);
+      reden = last.status;
+    }
+  }
+  if (!target || target.niveau >= cur.niveau) return null;
+  const built = sport === 'loop' ? buildRunSession(date, session.sessionType, 1e6, 1e6, thresholdPace, target, target.niveau)
+    : buildSession(date, session.sessionType, 1e6, 1e6, ftp, target, target.niveau);
+  if (!built || built.duration > session.duration) return null;
+  // De loop houdt zijn minuten: wat vrijkomt wordt rustig (niet als het vandaag lichter moet).
+  if (sport === 'loop' && !lighter) addRunZ2Tail(built, session.duration - built.duration, thresholdPace);
+  const work = list => (list || []).find(b => b.type === 'work' && b.herhalingen);
+  const hill = (work(session.blokken) || {}).structuur;
+  if (hill && /^Klimblok|bergop/i.test(hill) && work(built.blokken)) work(built.blokken).structuur = hill;
+  return { reden, session: { ...session, ...built, planStep: { systeem: session.planStep.systeem, niveau: target.niveau,
+    vorige: last ? last.niveau : cur.niveau, reden: reden === 'lichter' ? 'lichter' : 'herhaal' } } };
 }
 
 // Puur. Korte versie van een harde sessie voor de herstelweek (canon:PER-05):
@@ -2457,7 +2512,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   // canon:PLA-03: de stap volgt uit de harde sessies van de weken hiervoor.
   const hardHistory = state.rideProfile || state.runProfile ? hardSessionHistory(existingSessions, weekStart, today) : [];
   const stepBase = { history: hardHistory, progression: state.progression || null, level: mesocycle.level, phase: mesocycle.phase,
-                     weekStart, prevEventDate: mesocycle.prev_event_date || null };
+                     weekStart, prevEventDate: mesocycle.prev_event_date || null, gap: state.gap || null };
   const inTaperWeek = mesocycle.phase === 'taper' || mesocycle.phase === 'race_week';
   // canon:PER-05: de korte prikkel van een herstelweek is de laatste harde sessie
   // van dit blok. Niet na een A-doel, in een week met een wedstrijd, bij gekozen
@@ -2753,6 +2808,9 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       const capM = (1 + RUN_SPIKE_BAND.small) * base.longestM;
       maxRunMin = Math.floor(capM <= 10 * perMin('Z1') ? capM / perMin('Z1') : 10 + (capM - 10 * perMin('Z1')) / perMin('Z2'));
     }
+    // canon:PLA-05: na een week zonder training is de lange loop een kwart korter.
+    const gapRun = state.gap && state.gap.running;
+    if (gapRun) maxRunMin = Math.min(maxRunMin ?? Infinity, gapRun.grow ? Math.floor(gapRun.longest * (1 + RUN_SPIKE_BAND.small)) : gapRun.longest);
     const longTarget = epRun && epLong ? longTargetFor(epLong, mesocycle) : null;
     const inTaper = mesocycle.phase === 'taper' || mesocycle.phase === 'race_week';
     const langDoel = !!epRun && epRun.key !== 'run_short';
@@ -2775,9 +2833,11 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       qualityDay: (date, longDate) => candByDate.get(date).maxZone >= runQualityZone && (longDate == null || Math.abs(daysBetween(date, longDate)) >= RUN_QUALITY_LONG_GAP_DAYS)
         && !fixedHardRides.some(r => Math.abs(daysBetween(r.date, date)) < hitGapDays) && !nearHard(date),
       // canon:LOP-20: de lange loop groeit naar de afstand die het doel vraagt.
-      longGoalMin: !inTaper && !strengthFirst ? runGoalLongMinutes(mesocycle.anchor_event, rp, longTarget) : null,
+      longGoalMin: !inTaper && !strengthFirst && !gapRun ? runGoalLongMinutes(mesocycle.anchor_event, rp, longTarget) : null,
       // canon:PER-04: hoogstens tweederde van de laatste belastingsweek.
-      maxTotal: mesocycle.is_deload && state.recoveryMinutes ? state.recoveryMinutes.running : null,
+      // canon:PLA-05: wat er van de lange loop af gaat, komt niet bij de andere lopen.
+      maxTotal: mesocycle.is_deload && state.recoveryMinutes ? state.recoveryMinutes.running
+        : gapRun && !gapRun.grow && rp.referenceMinutes ? Math.max(gapRun.longest, Math.round(rp.referenceMinutes - gapRun.longest * (1 / MISSED_WEEK_LONG_FACTOR - 1))) : null,
     };
     const shortRun = shortHit && shortHit.sport === 'loop' && paceKnown ? shortHardSession(shortHit.session, weekStart, { thresholdPace: state.thresholdPace }) : null;
     if (shortRun) {
@@ -3294,14 +3354,18 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     const loose = hitDays.filter(d => !dayPick.has(d));
 
     // ── Lengte van de lange rit ──
-    const longest = profile.longestMin || Math.round(profile.usualMin || 0);
+    // canon:PLA-05: na een week zonder training is de lange rit een kwart korter en
+    // groeit hij van daaruit weer.
+    const gapRide = state.gap && state.gap.cycling;
+    const longest = gapRide ? gapRide.longest : profile.longestMin || Math.round(profile.usualMin || 0);
+    const longDaySlotMin = longDay ? longDay.maxDuration : 0;
     let longMin = 0;
     if (longDay) {
       const target = epBike && epLong ? epLong.target_min : null;
       const factor = isDeload ? RECOVERY_LOAD_FACTOR : mesocycle.phase === 'race_week' ? RACE_WEEK_LOAD_FACTOR
         : mesocycle.phase === 'taper' ? TAPER_LOAD_FACTOR : raceDates.length ? B_EVENT_WEEK_FACTOR : 1;
       let want = longest * factor;
-      if (factor === 1 && !strengthFirst) want = Math.max(longest * (1 + LONG_RIDE_GROWTH), longest + LONG_RIDE_GROWTH_MIN_MINUTES);
+      if (factor === 1 && !strengthFirst && !(gapRide && !gapRide.grow)) want = Math.max(longest * (1 + LONG_RIDE_GROWTH), longest + LONG_RIDE_GROWTH_MIN_MINUTES);
       if (target) want = Math.min(want, Math.max(longest, target[1]));
       // Ruimte in het weekdoel: hoogstens de helft van de fietsweek, en de
       // andere ritten houden een zinvolle duur. Zitten de andere dagen al vol,
@@ -3324,7 +3388,11 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       capMin -= longMin;
     }
     const longLimit = longDay ? longMin : fixedLong ? fixedLong.s.duration || Infinity : Infinity;
-    let left = Math.max(0, restTSS - hardTSS - (longDay ? rideTSS(longMin) : 0));
+    // canon:PLA-05: wat er van de lange rit af gaat, komt niet bij de andere ritten.
+    const cut = longDay && gapRide && !gapRide.grow
+      ? Math.max(0, Math.round(Math.min(longDaySlotMin, longMin / MISSED_WEEK_LONG_FACTOR * (1 + LONG_RIDE_GROWTH))) - longMin) : 0;
+    capMin -= cut;
+    let left = Math.max(0, restTSS - hardTSS - (longDay ? rideTSS(longMin + cut) : 0));
 
     // Back-to-back: tweede lange dag, een vast deel van de eerste.
     b2b = b2bDay && ((longDay && longDay.date === longBikeDate) || fixedLongIsAnchor) ? b2bDay : null;
@@ -3741,8 +3809,10 @@ function buildFixedSession(date, f) {
 // Ook vervangbaar: fietssessies die de vroegere AI-weekbijsturing na een
 // Strava-sync stil schreef (adjustedAt, geen source). Die schrijfweg bestaat
 // niet meer; zo ruimt Plan opnieuw maken de restanten in de huidige week op.
+// Een sessie die de atleet zelf verplaatste, aanpaste of terugzette draagt
+// pinned (canon:PLA-07) en blijft staan.
 function isReplaceableSession(s, date, monday, sunday, todayISO) {
-  if (!s) return false;
+  if (!s || s.pinned) return false;
   const byPlanner  = s.source === 'planner' && !!s.aiGenerated;
   const legacyAiAdjusted = s.source === undefined && !!s.aiGenerated && !!s.adjustedAt && s.type === 'cycling';
   return (byPlanner || legacyAiAdjusted) && s.completionScore === undefined &&
@@ -3952,7 +4022,8 @@ module.exports = {
   requiredSeparationHours, separationLevel,
   deriveLevel, selectPeriodizationProfile, clampProfileParams,
   LEVEL_CTL_BOUNDS, LEVEL_MIN_HISTORY_DAYS,
-  solveWeek, stepWorkout, shortHardSession, hardSessionHistory, isHardSession, buildStrengthSession, slotStartMs, sessionModality,
+  HIT_MIN_ZONE, runSessionTitle, fixedRoleOfSession: _fixedRoleOfSession,
+  solveWeek, stepWorkout, lowerStep, shortHardSession, hardSessionHistory, isHardSession, buildStrengthSession, slotStartMs, sessionModality,
   stravaModality, scoreEnduranceSession, scoreStrengthSession, matchSourceForSession, linkSessionsToActual,
   plannedRunDistanceM, summarizeWeek, isReplaceableSession,
   DEFAULT_SLOT_HOUR,

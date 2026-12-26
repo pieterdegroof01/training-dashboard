@@ -99,8 +99,12 @@ function rebuildEndurance(s, date, sessionType, targetTSS, maxDur, ctx, actie) {
   // De bouwer zet source 'planner' en aiGenerated; de herkomst blijft herkenbaar.
   const out = { ...coachMeta(s, ctx, actie), ...built, date };
   if (built.sessionType !== s.sessionType) delete out.runQuality;
-  // Het format is opnieuw gebouwd: de stap van het plan hoort er niet meer bij.
-  delete out.planStep; delete out.recoveryHit;
+  // canon:PLA-04: een ingekorte harde sessie telt als deels gedaan, zodat de volgende
+  // keer dezelfde stap terugkomt. Wordt hij rustig, dan is de stap niet gemaakt.
+  if (out.planStep && built.sessionType === s.sessionType && !s.recoveryHit) out.planStep = { ...s.planStep, ingekort: true };
+  else delete out.planStep;
+  if (built.sessionType !== s.sessionType) { delete out.workout; delete out.selectie; }
+  delete out.recoveryHit;
   if (REBUILD_SOURCES.has(s.source)) out.source = COACH_SOURCE;
   else if (s.source === undefined) delete out.source;
   else out.source = s.source;

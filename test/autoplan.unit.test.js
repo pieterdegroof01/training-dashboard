@@ -3,7 +3,7 @@
 
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { isOwnerStrict, runRulesReady, autoPlanTarget, weekToAutoPlan, createAutoPlan } = require('../autoPlan');
+const { isOwnerStrict, runRulesReady, autoPlanTarget, weeksToAutoPlan, createAutoPlan } = require('../autoPlan');
 const { solveWeek } = require('../planner');
 const { POPULATION_PRIORS, computeRunProfile } = require('../engine');
 
@@ -20,18 +20,26 @@ describe('wanneer en voor wie', () => {
     assert.equal(autoPlanTarget(ZO_OCHTEND), null);
     assert.equal(autoPlanTarget(WOENSDAG), null);
   });
-  test('alleen accounts met een weekpatroon, nooit de eigenaar', () => {
-    assert.equal(weekToAutoPlan(user(), false, ZO_AVOND), VOLGENDE);
-    assert.equal(weekToAutoPlan(user(), true, ZO_AVOND), null);
-    assert.equal(weekToAutoPlan(user({ settings: {} }), false, ZO_AVOND), null);
-    assert.equal(weekToAutoPlan(user({ settings: { weekPattern: { ...patroon, from: '2026-07-27' } } }), false, ZO_AVOND), null);
+  test('alleen accounts met een weekpatroon, de eigenaar alleen als hij is toegelaten', () => {
+    assert.deepEqual(weeksToAutoPlan(user(), false, ZO_AVOND), [VOLGENDE]);
+    assert.deepEqual(weeksToAutoPlan(user(), true, ZO_AVOND), []);
+    assert.deepEqual(weeksToAutoPlan(user({ settings: {} }), false, ZO_AVOND), []);
+    assert.deepEqual(weeksToAutoPlan(user({ settings: { weekPattern: { ...patroon, from: '2026-07-27' } } }), false, ZO_AVOND), []);
   });
   test('een week die al gepland is blijft staan', () => {
-    assert.equal(weekToAutoPlan(user({ plan_skeleton: { weekStart: MA, next: { weekStart: VOLGENDE } } }), false, ZO_AVOND), null);
-    assert.equal(weekToAutoPlan(user({ plan_skeleton: { weekStart: MA } }), false, ZO_AVOND), VOLGENDE);
+    assert.deepEqual(weeksToAutoPlan(user({ plan_skeleton: { weekStart: MA, next: { weekStart: VOLGENDE } } }), false, ZO_AVOND), []);
+    assert.deepEqual(weeksToAutoPlan(user({ plan_skeleton: { weekStart: MA } }), false, ZO_AVOND), [VOLGENDE]);
     // Begint bewust pas volgende maandag: de lopende week blijft leeg.
-    assert.equal(weekToAutoPlan(user({ plan_skeleton: { next: { weekStart: '2026-07-27' } } }), false, MAANDAG), null);
+    assert.deepEqual(weeksToAutoPlan(user({ plan_skeleton: { next: { weekStart: '2026-07-27' } } }), false, MAANDAG), []);
   });
+});
+
+// canon:PLA-07: de lopende en de volgende week staan vast.
+test('op maandag komen er twee vaste weken, of alleen de week die ontbreekt', () => {
+  const daarna = '2026-07-27';
+  assert.deepEqual(weeksToAutoPlan(user(), false, MAANDAG), [VOLGENDE, daarna]);
+  assert.deepEqual(weeksToAutoPlan(user({ plan_skeleton: { weekStart: VOLGENDE } }), false, MAANDAG), [daarna]);
+  assert.deepEqual(weeksToAutoPlan(user({ settings: { weekPattern: { ...patroon, from: daarna } } }), false, MAANDAG), [daarna]);
 });
 
 describe('tick en de twee sloten', () => {
@@ -47,6 +55,16 @@ describe('tick en de twee sloten', () => {
     const { auto, calls } = maak();
     assert.deepEqual(await auto.tick(ZO_AVOND), [{ id: '3', monday: VOLGENDE }]);
     assert.deepEqual(calls, [['2', VOLGENDE], ['3', VOLGENDE]]);
+  });
+  test('de eigenaar doet alleen mee met zijn eigen schakelaar', async () => {
+    const [dicht, open] = [maak(), maak({ ownerEnabled: true })];
+    assert.equal(await dicht.auto.allowed('1'), false);
+    assert.equal(await dicht.auto.allowed('3'), true);
+    assert.equal(await open.auto.allowed('1'), true);
+    await open.auto.tick(ZO_AVOND);
+    assert.deepEqual(open.calls.map(c => c[0]), ['1', '2', '3']);
+    // De hoofdschakelaar gaat voor.
+    assert.equal(await maak({ ownerEnabled: true, enabled: false }).auto.allowed('1'), false);
   });
   test('zonder zekere eigenaar wordt niemand gepland', async () => {
     const eigenaar = async () => ({ id: 1, username: 'pieter' });

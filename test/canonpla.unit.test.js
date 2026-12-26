@@ -1,8 +1,8 @@
 'use strict';
 // Domein PLA van het regelregister (docs/canon/regels/PLA.json): één plan tot
 // het doel. Hier de samenhang met de regels eromheen; het gedrag van PLA-01 tot
-// en met PLA-03 staat in plantotdoel.unit.test.js. PLA-04 tot en met PLA-09
-// volgt de planner nog niet (engine_volgt PLA3).
+// en met PLA-03 staat in plantotdoel.unit.test.js, dat van PLA-04 tot en met PLA-09
+// in planbijsturen.unit.test.js en goalplan.unit.test.js.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const CANON = require('../canonConstants.generated');
@@ -15,6 +15,7 @@ test('PLA: geen enkele regel is hard, elk getal heeft een constante', () => {
   assert.equal(ids.length, 9);
   for (const id of ids) {
     assert.equal(R[id].sterkte, 'standaard', id);
+    assert.equal(R[id].engine_volgt, undefined, id);
     for (const p of Object.values(R[id].parameters)) assert.deepEqual(CANON[p.constante], p.waarde, id);
   }
 });

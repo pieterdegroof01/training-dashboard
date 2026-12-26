@@ -9,10 +9,12 @@ const engine = require('./engine');
 const { addDaysISO } = require('./planOverview');
 const {
   applyFixedSessions, fixedSkipNotes, isHardSession, isReplaceableSession, plannedRunDistanceM,
-  sessionModality, solveWeek, summarizeWeek,
+  sessionModality, solveWeek, stravaModality, summarizeWeek,
 } = require('./planner');
 
-const { RECOVERY_MINUTES_MAX_SHARE } = require('./canonConstants.generated');
+const {
+  MISSED_WEEK_LONG_FACTOR, MISSED_WEEK_MIN_DAYS, RECOVERY_MINUTES_MAX_SHARE, RIDE_RESTART_GAP_DAYS,
+} = require('./canonConstants.generated');
 
 const isoDay = nowMs => new Date(nowMs).toISOString().slice(0, 10);
 
@@ -88,11 +90,57 @@ function recoveryMinutes(row, runProfile, rideProfile, today) {
   return { total: Math.floor(last.total * RECOVERY_MINUTES_MAX_SHARE), running: Math.floor(last.running * RECOVERY_MINUTES_MAX_SHARE) };
 }
 
+// canon:PLA-05: de laatste onderbreking van MISSED_WEEK_MIN_DAYS dagen of langer
+// zonder fietsen en lopen, nog bezig of kort geleden voorbij.
+// → { from: laatste trainingsdag ervoor, until: laatste dag zonder training, days, open } of
+// null. Vanaf RIDE_RESTART_GAP_DAYS geldt de opbouw na een lange pauze (canon:FIE-11,
+// canon:LOP-16), die planner en profielen zelf al volgen; dan staat long op true.
+const dayDiff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+const actDate = a => String(a.start_date || '').slice(0, 10);
+const isEndurance = a => ['cycling', 'running'].includes(stravaModality(a.type));
+function trainingGap(activities, today) {
+  const since = addDaysISO(today, -120);
+  const dates = [...new Set((activities || []).filter(isEndurance).map(actDate).filter(d => d >= since && d <= today))].sort();
+  if (!dates.length) return null;
+  const make = (from, next, open) => {
+    const days = dayDiff(from, next) - 1;
+    return days >= MISSED_WEEK_MIN_DAYS ? { from, until: addDaysISO(next, -1), days, open, long: days >= RIDE_RESTART_GAP_DAYS } : null;
+  };
+  const running = make(dates[dates.length - 1], today, true);
+  if (running) return running;
+  for (let i = dates.length - 1; i > 0 && dates[i] > addDaysISO(today, -RIDE_RESTART_GAP_DAYS); i--) {
+    const g = make(dates[i - 1], dates[i], false);
+    if (g) return g;
+  }
+  return null;
+}
+
+// canon:PLA-05: invoer voor de planner. Per sport de lange sessie om van uit te gaan:
+// een kwart korter dan voor de onderbreking (grow false), en zodra die er een keer is
+// weer de gewone groei vanaf wat sindsdien het langst was.
+function gapInput(activities, weekPlan, monday, today) {
+  const gap = trainingGap(activities, today);
+  if (!gap || gap.long) return null;
+  const longest = (sport, from, until) => Math.max(0, ...(activities || [])
+    .filter(a => stravaModality(a.type) === sport && actDate(a) >= from && actDate(a) <= until).map(a => (a.moving_time || 0) / 60));
+  const planned = sport => Math.max(0, ...Object.entries(weekPlan || {}).filter(([d]) => d >= today && d < monday)
+    .flatMap(([, list]) => (list || []).filter(s => s && !s.missed && sessionModality(s) === sport).map(s => Number(s.duration) || 0)));
+  const long = sport => {
+    const before = longest(sport, addDaysISO(gap.from, -28), gap.from);
+    if (!before) return null;
+    const back = Math.round(before * MISSED_WEEK_LONG_FACTOR);
+    const since = Math.round(Math.max(longest(sport, addDaysISO(gap.from, 1), today), planned(sport)));
+    if (since >= before) return null;
+    return since >= back * 0.9 ? { longest: since, grow: true } : { longest: back, grow: false };
+  };
+  return { from: gap.from, until: gap.until, cycling: long('cycling'), running: long('running') };
+}
+
 // input: { meso, slots, weekPlan, fixedSessions, derivedRoles, state, params, nowMs }
 //   meso:  weekrij uit planner.buildMacrocycle, van deze of een latere week
 //   state: { thresholdPace, settings (runStart, runInjuryDate, rideStart, ftp, ftpDate, rideComplaintSince), activities, runningDailyETL, historyStartISO,
 //            hevyWorkouts, templatesById, progression, lighterToday, workoutEnvironment,
-//            poorRecovery (canon:PLA-06, nu nog door niemand gezet) }
+//            poorRecovery (canon:PLA-06) }
 //   assumeDone: prognose; het plan van eerdere weken geldt als uitgevoerd
 // → { plan, weekPlan, skeleton, fixedCtx, meso (de weekrij zoals gepland) }
 function planWeek({ meso: row, slots, weekPlan, fixedSessions, derivedRoles, state, params, nowMs, assumeDone = false }) {
@@ -124,6 +172,8 @@ function planWeek({ meso: row, slots, weekPlan, fixedSessions, derivedRoles, sta
     recoveryMinutes: recoveryMinutes(meso, runProfile, rideProfile, today),
     // canon:PLA-06: bij slecht herstel vervalt de korte prikkel van canon:PER-05.
     poorRecovery: !!state.poorRecovery,
+    // canon:PLA-05: een week of langer zonder training.
+    gap: gapInput(state.activities, weekPlan, monday, today),
     // C5m: beenbelasting uit Hevy voor het fietsplafond.
     hevyWorkouts: state.hevyWorkouts,
     templatesById: state.templatesById,
@@ -234,4 +284,4 @@ function forecastWeeks(input) {
   }));
 }
 
-module.exports = { skeletonForWeek, storeSkeleton, withOpenRuns, mergeWeek, planWeek, weekMinutes, planToGoal, forecastWeeks, recoveryMinutes };
+module.exports = { skeletonForWeek, storeSkeleton, withOpenRuns, mergeWeek, planWeek, weekMinutes, weekSessions, planToGoal, forecastWeeks, recoveryMinutes, trainingGap };

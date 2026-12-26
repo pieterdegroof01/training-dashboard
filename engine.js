@@ -2628,7 +2628,9 @@ function hoursTSSCap(weeklyHours, distribution) {
 // (maandagen). Het rekent vanaf de week na het vorige A-doel, of anders ruim een
 // blok terug, zodat dezelfde week elke keer dezelfde uitkomst krijgt en ook een
 // lopend blok zijn eerste weken kent.
-function weekSchedule({ from, until, aDates, cadence, planStart }) {
+// recoveryWeeks (canon:PLA-06): maandagen waarop de herstelweek eerder begint door
+// slecht herstel; het blok telt daarna opnieuw, de doeldata blijven staan.
+function weekSchedule({ from, until, aDates, cadence, planStart, recoveryWeeks = [] }) {
   const aMondays = aDates.map(_mondayOfISO);
   const past = aMondays.filter(m => m < from).pop() || null;
   const backstop = _addDaysISO(from, -7 * (cadence + MIN_LOAD_WEEKS_BETWEEN_RECOVERY));
@@ -2674,6 +2676,7 @@ function weekSchedule({ from, until, aDates, cadence, planStart }) {
       else if (pending && lastBeforeTaper) { pending = false; weekIndex = cadence - 1; }
       else { isDeload = true; pending = false; }
     }
+    if (!inTaper && recoveryWeeks.includes(weekStart)) { isDeload = true; pending = false; }
     if (isDeload) weekIndex = cadence;
     else if (shifted && weekIndex != null) weekIndex = Math.min(loadSince + 1, cadence - 1);
 
@@ -2735,7 +2738,7 @@ function computeMacrocycle(input) {
   const {
     eventDate = null, nowMs = Date.now(), ctl = 0, historyDays = null, runningCtl = null,
     weeklyHours = null, masters = false, goalType = 'base', lastEventDate = null,
-    mainSport = 'cycling', planStart = null,
+    mainSport = 'cycling', planStart = null, recoveryWeeks = [],
     events: eventsIn = [], params: paramsIn = {},
   } = input || {};
   // Populatie-priors als vangnet; geleerde of meegegeven waarden winnen.
@@ -2766,7 +2769,7 @@ function computeMacrocycle(input) {
   let ctlProj = ctl;
   let lastLoadTarget = null;
   const rows = [];
-  const schedule = weekSchedule({ from: monday0, until: _addDaysISO(monday0, (nWeeks - 1) * 7), aDates, cadence, planStart });
+  const schedule = weekSchedule({ from: monday0, until: _addDaysISO(monday0, (nWeeks - 1) * 7), aDates, cadence, planStart, recoveryWeeks });
   for (let i = 0; i < nWeeks; i++) {
     const weekStart = _addDaysISO(monday0, i * 7);
     const weekEnd = _addDaysISO(weekStart, 6);
@@ -3281,6 +3284,7 @@ function computeTrainingPlan(data, state) {
     runningCtl: typeof state?.runningCtl === 'number' ? state.runningCtl : null,
     weeklyHours, masters, goalType, params, mainSport: state?.mainSport,
     planStart: settings.planStart || null,
+    recoveryWeeks: Array.isArray(settings.planRecoveryWeeks) ? settings.planRecoveryWeeks : [],
   });
   const now = macro.rows[0];
   const pcts = now.distribution;

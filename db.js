@@ -248,6 +248,14 @@ const GARMIN_SQL = `
 `;
 const SOURCE_EVENTS_RETENTION_DAYS = 180;
 
+// Het bewaarde plan tot het doel (PLA3, canon:PLA-07).
+const GOAL_PLANS_SQL = `
+    CREATE TABLE IF NOT EXISTS goal_plans (
+      user_id    BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      plan       JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );`;
+
 async function initSchema() {
   if (!pool) {
     console.warn('DB: geen DATABASE_URL geconfigureerd — schema-initialisatie overgeslagen');
@@ -581,6 +589,7 @@ ${SOURCE_EVENTS_SQL}
 ${SOURCE_EVENTS_MIGRATE_SQL}
 ${GARMIN_SQL}
 ${USER_INTEGRATIONS_SQL}
+${GOAL_PLANS_SQL}
   `);
 }
 
@@ -2290,6 +2299,17 @@ async function listUserIdsWithWeekPattern() {
   return rows.map(r => r.id);
 }
 
+// PLA3: het plan tot het doel, een rij per gebruiker (vorm: zie goalPlan.js). Een eigen
+// tabel, geen kolom op users: het is groot en niet nodig bij elk verzoek.
+async function getGoalPlan(userId) {
+  const { rows } = await query('SELECT plan FROM goal_plans WHERE user_id = $1', [userId]);
+  return rows[0] ? rows[0].plan : null;
+}
+async function saveGoalPlan(userId, plan) {
+  await query(`INSERT INTO goal_plans (user_id, plan) VALUES ($1, $2)
+    ON CONFLICT (user_id) DO UPDATE SET plan = EXCLUDED.plan, updated_at = now()`, [userId, JSON.stringify(plan)]);
+}
+
 // Gecachete leesfuncties (LT3). Alleen tabellen die in INPUT_FINGERPRINT_PARTS
 // staan, zodat ook een schrijfactie van buiten dit proces opvalt. Binnen db.js
 // roepen functies de ongecachete versie aan.
@@ -2335,7 +2355,7 @@ module.exports = {
   addToWaitlist, countWaitlist, listWaitlist, waitlistStats, integrationStats,
   recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken,
   getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration,
-  findUserIdByStravaAthlete, listUserIdsWithIntegration, listUserIdsWithWeekPattern, USER_INTEGRATIONS_SQL,
+  findUserIdByStravaAthlete, listUserIdsWithIntegration, listUserIdsWithWeekPattern, getGoalPlan, saveGoalPlan, USER_INTEGRATIONS_SQL,
   SOURCE_EVENTS_SQL, SOURCE_EVENTS_MIGRATE_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS, GARMIN_SQL,
   applyGarminSync, getGarminDaily,
   ...cachedReaders, dataCache, INPUT_TABLES,

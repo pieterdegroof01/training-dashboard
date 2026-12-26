@@ -172,7 +172,7 @@ Een gewichtsdoel heeft een eigen datum, los van de prestatiedoelen. PeakForm rek
 
 ## Eén plan tot het doel
 
-Deze sectie legt uit; de regels staan in het regelregister (docs/canon/regels/PLA.json). Het plan staat vanaf dag één ingevuld tot en met het laatste doel. De meeste grenzen hieronder zijn keuzes: er is weinig onderzoek naar hoe je een lopend plan het best bijstuurt. Stand 26 december 2026: de planner rekent het hele plan door volgens PLA-01, PLA-02 en PLA-03. Vanzelf bijsturen (PLA-04 tot en met PLA-09) volgt nog.
+Deze sectie legt uit; de regels staan in het regelregister (docs/canon/regels/PLA.json). Het plan staat vanaf dag één ingevuld tot en met het laatste doel. De meeste grenzen hieronder zijn keuzes: er is weinig onderzoek naar hoe je een lopend plan het best bijstuurt. Stand 26 december 2026: de planner rekent het hele plan door (PLA-01 tot en met PLA-03) en stuurt het vanzelf bij (PLA-04 tot en met PLA-09).
 
 Alles volgt uit de atleet (PLA-01): doel, fase, beschikbaarheid, niveau, hoe trainingen gingen en herstel. Vaste dagen, minuten of aantallen kent het plan niet; een getal in de canon is een grens of een startwaarde. Dat geldt ook voor de beensessies, waarvan het aantal uit doel en fase komt (sectie "Kracht in de week: frequentie, indeling en zwaarte").
 

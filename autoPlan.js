@@ -31,16 +31,19 @@ function autoPlanTarget(nowMs) {
   return now.getUTCDay() === 1 ? monday : null;
 }
 
-// Maandag van de week die voor deze gebruiker nog gepland moet worden, of null.
-// De eigenaar plant altijd zelf. Een week die al gepland is (met de hand of
+// Maandagen van de weken die voor deze gebruiker nog vast moeten komen te staan
+// (canon:PLA-07: de lopende en de volgende week). Op zondag alleen de volgende; op
+// maandag ook de week daarna. skipOwner: de eigenaar doet nog niet mee (AUTO_WEEKPLAN_OWNER). Een week die al gepland is (met de hand of
 // automatisch) blijft staan; wie bewust volgende maandag begint, krijgt de
 // lopende week er niet bij.
-function weekToAutoPlan(user, isOwner, nowMs) {
+function weeksToAutoPlan(user, skipOwner, nowMs) {
   const monday = autoPlanTarget(nowMs);
   const pattern = user && user.settings && user.settings.weekPattern;
-  if (!monday || isOwner || !hasWeekPattern(pattern) || (pattern.from && pattern.from > monday)) return null;
-  if ([monday, addDaysISO(monday, 7)].some(m => skeletonForWeek(user.plan_skeleton, m))) return null;
-  return monday;
+  if (!monday || skipOwner || !hasWeekPattern(pattern)) return [];
+  const next = addDaysISO(monday, 7);
+  const planned = m => !!skeletonForWeek(user.plan_skeleton, m);
+  const weeks = planned(next) ? [] : [...(planned(monday) ? [] : [monday]), ...(new Date(nowMs).getUTCDay() === 1 ? [next] : [])];
+  return weeks.filter(m => !(pattern.from && pattern.from > m));
 }
 
 // Is dit account de eigenaar? Gooit een fout als de eigenaar niet zeker vaststaat
@@ -53,7 +56,8 @@ async function isOwnerStrict(userId, getDefaultUser, ownerUsername) {
   return String(owner.id) === String(userId);
 }
 
-// deps: { enabled, runRulesReady, listUserIds, getUser, isOwnerId, generate, log }
+// deps: { enabled, runRulesReady, ownerEnabled, listUserIds, getUser, isOwnerId, generate, log }
+// ownerEnabled (AUTO_WEEKPLAN_OWNER=1): ook het account van de eigenaar doet mee.
 // Twee sloten, allebei nodig: enabled is de schakelaar per omgeving
 // (AUTO_WEEKPLAN=1), runRulesReady volgt uit het canonregister en is met geen
 // enkele instelling te omzeilen.
@@ -70,14 +74,15 @@ function createAutoPlan(deps) {
     try {
       for (const id of await deps.listUserIds()) {
         try {
-          const monday = weekToAutoPlan(await deps.getUser(id), await deps.isOwnerId(id), nowMs);
-          if (!monday) continue;
-          const r = await deps.generate(id, monday);
-          if (r && r.skeleton) planned.push({ id, monday });
+          const skip = await deps.isOwnerId(id) && !deps.ownerEnabled;
+          for (const monday of weeksToAutoPlan(await deps.getUser(id), skip, nowMs)) {
+            const r = await deps.generate(id, monday);
+            if (r && r.skeleton) planned.push({ id, monday });
+          }
         } catch (e) { log.warn(`Automatisch weekplan gebruiker ${id}:`, e.message); }
       }
     } finally { busy = false; }
-    if (planned.length) log.info(`Automatisch weekplan: ${planned.length} gebruiker(s) gepland`);
+    if (planned.length) log.info(`Automatisch weekplan: ${planned.length} week/weken gepland`);
     return planned;
   }
   // Eén regel voor het log bij het opstarten: wie de run zou overslaan of plannen.
@@ -85,13 +90,20 @@ function createAutoPlan(deps) {
     const parts = [];
     for (const id of await deps.listUserIds()) {
       let who;
-      try { who = await deps.isOwnerId(id) ? 'eigenaar, overgeslagen' : 'doet mee'; }
+      try { who = await deps.isOwnerId(id) ? (deps.ownerEnabled ? 'eigenaar, doet mee' : 'eigenaar, overgeslagen') : 'doet mee'; }
       catch (e) { who = `overgeslagen: ${e.message}`; }
       parts.push(`gebruiker ${id} ${who}`);
     }
     return `Automatisch weekplan ${blockedBy ? `uit (${blockedBy})` : 'aan'}; accounts met weekpatroon: ${parts.join(', ') || 'geen'}`;
   }
-  return { tick, describe, blockedBy };
+  // Mag het plan van dit account vanzelf veranderen (weekrun en bijsturen)?
+  async function allowed(id) {
+    if (blockedBy) return false;
+    const user = await deps.getUser(id);
+    if (!hasWeekPattern(user && user.settings && user.settings.weekPattern)) return false;
+    try { return !(await deps.isOwnerId(id)) || !!deps.ownerEnabled; } catch { return false; }
+  }
+  return { tick, describe, allowed, blockedBy };
 }
 
-module.exports = { runRulesReady, isOwnerStrict, autoPlanTarget, weekToAutoPlan, createAutoPlan, SUNDAY_HOUR_UTC };
+module.exports = { runRulesReady, isOwnerStrict, autoPlanTarget, weeksToAutoPlan, createAutoPlan, SUNDAY_HOUR_UTC };
