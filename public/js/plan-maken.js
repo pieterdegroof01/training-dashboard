@@ -393,7 +393,7 @@
       const isKracht = s.type === 'strength' && !!s.strengthSource, open = isKracht && A.kracht.open === s.strengthTrainingId;
       const uitleg = [n > 1 ? PFWeekEditor.partLabel(s.timeOfDay) : '', isKracht ? PFKracht.samenvatting(s, V.strength) : uitlegSessie(s)].filter(Boolean).join('. ');
       const lijst = isKracht ? PFKracht.oefeningenHtml(s, V.strength, { open: A.kracht.wissel }) : '';
-      return '<div class="pm-ses' + (i ? ' is-zelfde' : '') + '"><b>' + (i ? '' : DAG[new Date(d + 'T12:00:00').getDay()]) + '</b><u style="background:var(' + kleur(s) + ')"></u><div><strong>' + esc((s.title || 'Training').replace(/^Kracht: /, '')) + '</strong><span>' + esc(uitleg) + '</span></div><em>' + uur(s.duration || 0) + '</em></div>' +
+      return '<div class="pm-ses' + (i ? ' is-zelfde' : '') + '"><b>' + (i ? '' : DAG[new Date(d + 'T12:00:00').getDay()]) + '</b><u style="background:var(' + kleur(s) + ')"></u><div><strong>' + PFSessionName.glue(esc(PFSessionName.name(s).replace(/^Kracht: /, ''))) + '</strong><span>' + esc(uitleg) + '</span></div><em>' + uur(s.duration || 0) + '</em></div>' +
         (lijst ? '<details class="pm-meer pm-oefs" data-training="' + esc(s.strengthTrainingId) + '"' + (open ? ' open' : '') + '><summary>Oefeningen bekijken</summary>' + lijst + '</details>' : '');
     };
     const waarom = (V.diagnostics || []);

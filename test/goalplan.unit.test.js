@@ -203,6 +203,17 @@ describe('canon:PLA-09: grote wijzigingen wachten op akkoord', () => {
     assert.equal((await h.state()).goals[2][0].date, later.date);
     assert.ok(r.body.plan.weeks.some(w => w.events.some(e => e.date === later.date)));
   });
+  test('doel in gevaar: korter kiezen wijzigt afstand en naam, in het doel en in het plan', async () => {
+    const h = await maak('beginnendeLoper');
+    await h.hour(NOW + 7 * DAG);
+    const [p] = (await h.get()).proposals;
+    assert.equal(p.options.find(o => o.id === 'korter').preset, '5k');
+    const r = await h.api(2, 'POST', '/api/plan/goal/proposals/' + p.id, { keuze: 'korter' });
+    const [doel] = (await h.state()).goals[2];
+    assert.deepEqual([doel.name, doel.preset, doel.date], ['5 km', '5k', p.doel.date]);
+    assert.deepEqual(r.body.plan.weeks.flatMap(w => w.events.map(e => e.name)), ['5 km']);
+    assert.deepEqual(r.body.proposals, []);
+  });
 });
 
 describe('canon:PLA-07: eigen keuzes blijven staan', () => {

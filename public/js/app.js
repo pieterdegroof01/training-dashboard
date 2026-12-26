@@ -273,10 +273,6 @@ function _todayISO() {
   return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 }
 
-function _sessionTypeLabel(t) {
-  return { Ride:'Wielrennen', VirtualRide:'Indoor rit', Run:'Hardlopen', WeightTraining:'Krachttraining', Gym:'Krachttraining', Rest:'Rust', rust:'Rust' }[t] || t || 'Sessie';
-}
-
 // Lucide bike-icoon (stroke 1.9, currentColor) + varianten voor run/strength/rest
 function _sessionIconSvg(type) {
   const a = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
@@ -325,11 +321,10 @@ const vdSesTSS = ses => Number(ses.targetTSS ?? ses.tss) || 0;
 const vdSesDur = ses => Number(ses.duration ?? ses.duur_min) || 0;
 const vdDayLbl = iso => { const d = new Date(iso + 'T12:00:00'); return VD_WD[d.getDay()] + ' ' + d.getDate() + ' ' + PL_MON[d.getMonth()]; };
 
-function vdSesTitle(ses) {
-  if (ses.title) return ses.title;
-  if (vdIsStrength(ses)) return 'Kracht' + (ses.split ? ' · ' + ses.split : '');
-  return ses.type === 'running' ? 'Hardlopen' : 'Fietsen';
-}
+// Naam van een training op elk scherm: session-name.js. sesNameHtml is al ge-escaped.
+const sesName = ses => PFSessionName.name(ses);
+const sesNameHtml = ses => PFSessionName.glue(_plEsc(sesName(ses)));
+const vdSesLower = ses => PFSessionName.glue(_plEsc(PFSessionName.lower(sesName(ses))));
 function vdSesKind(ses) { return vdIsStrength(ses) ? 'kracht' : ses.type === 'running' ? 'loop' : 'fiets'; }
 
 function renderVandaag() {
@@ -373,8 +368,8 @@ function vdRenderHead(s) {
          vermoeid: 'Je bent vermoeid.', overbelast: 'Je bent overbelast.' })[r.interpretation] || 'Vandaag.';
   let light = PFTip.term('readiness', 'Readiness', r.total, r.interpretation) + ' is ' + _plEsc(r.interpretation || 'nog niet berekend');
   if (!ses) light += ' en er staat geen sessie gepland.';
-  else if (adj && adj.suggestion) light += '. De engine adviseert voor ' + _plEsc(vdSesTitle(ses).toLowerCase()) + ': <span title="' + _plEsc(adj.reason || '') + '">' + _plEsc(VD_SUGG[adj.suggestion] || adj.suggestion) + '</span>.';
-  else light += ' en ' + _plEsc(vdSesTitle(ses).toLowerCase()) + ' gaat ongewijzigd door.';
+  else if (adj && adj.suggestion) light += '. De engine adviseert voor je ' + vdSesLower(ses) + ': <span title="' + _plEsc(adj.reason || '') + '">' + _plEsc(VD_SUGG[adj.suggestion] || adj.suggestion) + '</span>.';
+  else light += ' en je ' + vdSesLower(ses) + ' gaat ongewijzigd door.';
   if (vdNoHistory(s)) {
     document.getElementById('vdTitle').innerHTML = 'Nog geen trainingen. <span class="pf-verdict__light">Koppel Strava of Hevy, dan verschijnt hier na de eerste sync je oordeel van de dag.</span>';
     document.getElementById('vdChips').innerHTML = '<button type="button" class="pf-btn-soft pf-btn-soft--primary" onclick="showTab(\'instellingen\')">Koppelen in Instellingen</button>';
@@ -383,7 +378,7 @@ function vdRenderHead(s) {
   // Onder 28 dagen historie vult de engine vorm en ACWR neutraal in: "uitgerust" is dan
   // geen meting. Een lagere uitkomst (slaap, voeding) blijft wel gewoon staan.
   const pril = PFLoadVerdict.tooShort(s.enduranceMetrics) && ['uitgerust', 'goed'].includes(r.interpretation);
-  if (pril) light = 'Na 28 dagen training kan PeakForm je vorm beoordelen.' + (ses ? ' Vandaag: ' + _plEsc(vdSesTitle(ses).toLowerCase()) + '.' : ' Er staat vandaag geen sessie gepland.');
+  if (pril) light = 'Na 28 dagen training kan PeakForm je vorm beoordelen.' + (ses ? ' Vandaag: ' + vdSesLower(ses) + '.' : ' Er staat vandaag geen sessie gepland.');
   document.getElementById('vdTitle').innerHTML = _plEsc(pril ? 'Je bent net begonnen.' : heavy) + ' <span class="pf-verdict__light">' + pfGlueTerm(light) + '</span>';
 
   // Chips alleen bij een waarschuwing
@@ -444,8 +439,8 @@ function vdRenderSession(s) {
     box.innerHTML = '<div class="pl-empty">' + (done.length ? _plEsc(done.join(' en ')) + (done.length === 1 ? ' is' : ' zijn') + ' gedaan. Er is vandaag niets meer gepland.'
       : 'Geen sessie gepland. Herstel telt ook als training.') + '</div>';
   } else {
-    const meta = [vdSesKind(ses), ses.time || null, vdSesDur(ses) ? vdSesDur(ses) + ' min' : null].filter(Boolean).join(' · ');
-    nameEl.innerHTML = _plEsc(vdSesTitle(ses)) + ' <span>· ' + _plEsc(meta) + '</span>';
+    const meta = [vdSesKind(ses), ses.time || null, vdSesDur(ses) ? vdSesDur(ses) + ' min' : null, PFSessionName.effort(ses)].filter(Boolean).join(' · ');
+    nameEl.innerHTML = sesNameHtml(ses) + ' <span>· ' + _plEsc(meta) + '</span>';
     const blocks = vdExpandBlocks(ses);
     const tiles = [];
     const main = (ses.blokken || []).find(b => b.type === 'work' && b.wattMin && _zoneIdx(b.zone) >= 2) || null;
@@ -468,9 +463,9 @@ function vdRenderSession(s) {
   document.getElementById('vdNext').innerHTML = (next.length ? '<h3 class="vd-ses-sub">Hierna</h3>' : '') + next.map(({ date, ses: x }) => {
     const diff = Math.round((Date.parse(date + 'T12:00:00') - Date.parse(t + 'T12:00:00')) / 86400000);
     const when = diff === 0 ? 'vandaag' : diff === 1 ? 'morgen' : 'over ' + diff + ' d';
-    const meta = [vdSesDur(x) ? vdSesDur(x) + ' min' : null, vdSesTSS(x) ? 'TSS ' + vdSesTSS(x) : null, vdIsStrength(x) ? 'Hevy' : null].filter(Boolean).join(' · ');
+    const meta = [vdSesDur(x) ? vdSesDur(x) + ' min' : null, PFSessionName.effort(x), vdSesTSS(x) ? 'TSS ' + vdSesTSS(x) : null, vdIsStrength(x) ? 'Hevy' : null].filter(Boolean).join(' · ');
     const wd = VD_WD[new Date(date + 'T12:00:00').getDay()];
-    return '<div class="pl-fix"><span class="pl-fix-d">' + wd.charAt(0).toUpperCase() + wd.slice(1) + '</span><div><b>' + _plEsc(vdSesTitle(x)) + '</b><small>' + meta + '</small></div><span class="pf-chip pf-chip--sm">' + when + '</span></div>';
+    return '<div class="pl-fix"><span class="pl-fix-d">' + wd.charAt(0).toUpperCase() + wd.slice(1) + '</span><div><b>' + sesNameHtml(x) + '</b><small>' + meta + '</small></div><span class="pf-chip pf-chip--sm">' + when + '</span></div>';
   }).join('');
   vdDrawProf();
 }
@@ -1463,7 +1458,7 @@ function onEvSportChange() {
 function onEvPresetChange() {
   const f = _evRead();
   if (!f.preset) return;
-  _evWrite(PFGoalForm.applyPreset(f, f.preset));
+  _evWrite({ ...PFGoalForm.applyPreset(f, f.preset), name: PFGoalForm.nameForPreset(f.name, f.preset) });
 }
 // Lopen: doeltijd en doeltempo rekenen live in elkaar om via de afstand.
 function onEvRunInput(changed) {
@@ -2015,8 +2010,8 @@ function _wkGymDone(w) {
 function _wkSession(s, date, si, forecast = false) {
   const mod = _wkModality(s);
   const c = PFCompliance.sessionCompliance(s);
-  if (c.tone === 'rest') return '<div class="wk-rest">' + _esc(s.title || s.titel || 'Rust') + '</div>';
-  const title = s.title || s.titel || (s.split ? 'Kracht · ' + s.split : (s.description || _sessionTypeLabel(s.type)));
+  if (c.tone === 'rest') return '<div class="wk-rest">' + _esc(sesName(s)) + '</div>';
+  const title = sesName(s), effort = PFSessionName.effort(s);
   const plan = _wkPlanTSS(s);
   const dur = s.duration || s.duur_min;
   const done = PFCompliance.isDone(s) || s.unplanned;
@@ -2027,14 +2022,15 @@ function _wkSession(s, date, si, forecast = false) {
     if (s.actualTSS && plan && !s.unplanned) parts.push(Math.round(s.actualTSS) + ' van ' + plan + ' TSS');
     else if (s.actualTSS) parts.push(Math.round(s.actualTSS) + ' TSS');
   } else if (mod === 'cycling') {
-    const blok = s.blokken || [];
-    const main = blok.find(b => _zoneIdx(b.zone) >= 3) || null;
-    if (main && main.herhalingen > 1) parts.push(main.herhalingen + '×' + (main.duration || main.duur) + ' min' + (s.ftpPct ? ' @ ' + s.ftpPct + '% FTP' : ''));
+    const main = (s.blokken || []).find(b => _zoneIdx(b.zone) >= 3) || null;
+    // De herhalingen staan al in de naam, behalve bij een eigen titel.
+    if (main && main.herhalingen > 1 && !title.includes('×')) parts.push(main.herhalingen + ' × ' + (main.duration || main.duur) + ' min');
     if (dur) parts.push(dur + ' min');
   } else {
     const ad = done ? (s.actualDuration || dur) : dur;
     if (ad) parts.push(ad + ' min');
   }
+  if (effort) parts.push(effort);
   if (s.source === 'fixed') parts.push('vast');
   let chip;
   if (c.tone === 'plan') chip = plan ? plan + ' TSS' : 'gepland';
@@ -2048,10 +2044,10 @@ function _wkSession(s, date, si, forecast = false) {
     (conflict && c.tone === 'plan' ? '<span class="pf-chip pf-chip--sm pf-chip--warn">boven Z' + conflict.cap + '-plafond</span>' : '');
   const label = WK_DAYS[(new Date(date + 'T12:00:00').getDay() + 6) % 7] + ': ' + title + ', ' + chip;
   if (forecast) return '<div class="wk-ses wk-ses--fc"><span class="wk-ses-top"><i class="wk-mod" style="background:var(' + WK_MOD_COL[mod] + ')"></i>' + chipHtml + '</span>' +
-    '<span class="wk-ses-t">' + _esc(title) + '</span>' + (parts.length ? '<span class="wk-ses-d">' + _esc(parts.join(' · ')) + '</span>' : '') + '</div>';
+    '<span class="wk-ses-t">' + sesNameHtml(s) + '</span>' + (parts.length ? '<span class="wk-ses-d">' + _esc(parts.join(' · ')) + '</span>' : '') + '</div>';
   return '<button type="button" class="wk-ses" onclick="openWeekSession(\'' + date + '\',' + si + ')" aria-label="' + _plEsc(label) + '">' +
     '<span class="wk-ses-top"><i class="wk-mod" style="background:var(' + WK_MOD_COL[mod] + ')"></i>' + chipHtml + '</span>' +
-    '<span class="wk-ses-t">' + _esc(title) + '</span>' + (parts.length ? '<span class="wk-ses-d">' + _esc(parts.join(' · ')) + '</span>' : '') + '</button>';
+    '<span class="wk-ses-t">' + sesNameHtml(s) + '</span>' + (parts.length ? '<span class="wk-ses-d">' + _esc(parts.join(' · ')) + '</span>' : '') + '</button>';
 }
 
 // Paneel met de oefeningen, een andere oefening, Hevy en het krachtschema (KR5, strength-plan.js).
@@ -2083,7 +2079,7 @@ async function openWeekSession(date, idx) {
   // Vaste sessies v2: een open vaste instantie verwijderen = alleen deze week overslaan.
   const fixedOpen = s.source === 'fixed' && s.fixedId && s.completionScore === undefined && !s.missed;
   actions.push(fixedOpen ? { label: 'Deze week overslaan', value: 'delete', danger: true } : { label: 'Verwijderen', value: 'delete', danger: true });
-  const desc = s.title || s.titel || (s.split ? 'Kracht · ' + s.split : s.description || _sessionTypeLabel(s.type));
+  const desc = sesName(s), effort = PFSessionName.effort(s);
   const dur = s.duration || s.duur_min;
   const dayLabel = new Date(date + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'short' });
   const why = (s.fixedAdjust ? ' · deze week ' + s.fixedAdjust.toZone + ' in plaats van ' + s.fixedAdjust.fromZone : '') +
@@ -2092,7 +2088,7 @@ async function openWeekSession(date, idx) {
   const EX_LABEL = { gehaald: 'gehaald', deels: 'deels gehaald', niet: 'niet gehaald' };
   const exText = ex ? '. Uitvoering: ' + (ex.totaal ? ex.gehaald + ' van ' + ex.totaal + ' herhalingen op doel, ' : '') + EX_LABEL[ex.uitkomst] +
     (ex.bron === 'score' ? ' (zonder vermogen of tempo per herhaling)' : '') : '';
-  const choice = await openConfirm({ title: desc, message: dayLabel + (dur ? ' · ' + dur + ' min' : '') + why + exText + (fixedOpen ? '. Overslaan geldt alleen voor deze dag; de vaste sessie blijft.' : ''), actions });
+  const choice = await openConfirm({ title: desc, message: dayLabel + (dur ? ' · ' + dur + ' min' : '') + (effort ? ' · ' + effort : '') + why + exText + (fixedOpen ? '. Overslaan geldt alleen voor deze dag; de vaste sessie blijft.' : ''), actions });
   if (choice === 'open') navigateToActivity(actId);
   else if (choice === 'workout') navigateToWorkout(s.matchedWorkoutId);
   else if (choice === 'kracht') openKracht(date, idx);
@@ -2409,7 +2405,7 @@ function renderAiModal() {
     const tss  = s.targetTSS || s.tss || null;
     const date = S.editingAiSession.date || '';
 
-    document.getElementById('aiSessTitle').textContent = s.title || s.titel || 'Fietssessie';
+    document.getElementById('aiSessTitle').textContent = sesName(s);
     document.getElementById('aiSessMeta').textContent  =
       `${date ? fmtD(date, true) : ''} · ${totalMin}min${typeof tss === 'number' ? ` · ${tss} TSS` : ''}`;
     document.getElementById('aiSessTotals').textContent = '';
@@ -2649,7 +2645,7 @@ async function removeSession(date, idx, confirmed = false) {
     catch (err) { console.error('removeSession mislukt:', err); }
     return;
   }
-  const desc = s.title || s.titel || (s.split ? s.type + ' – ' + s.split : s.description || s.type);
+  const desc = sesName(s);
   const dur  = s.duration || s.duur_min;
   const dayLabel = new Date(date + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'short' });
   const choice = await openConfirm({

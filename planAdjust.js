@@ -8,6 +8,7 @@
 const engine = require('./engine');
 const planner = require('./planner');
 const { addDaysISO } = require('./planOverview');
+const { name: sessionName } = require('./public/js/session-name.js');
 const {
   FIXED_HARD_MIN_IF, FIXED_HARD_MIN_IF_RUNNING, MIN_HOURS_BETWEEN_HIT,
   PLAN_FIXED_WEEKS, POOR_RECOVERY_DAYS, POOR_RECOVERY_WINDOW_DAYS, RUN_QUALITY_LONG_GAP_DAYS,
@@ -28,7 +29,7 @@ const dateName = iso => `${Number(iso.slice(8, 10))} ${MONTH[Number(iso.slice(5,
 const dayDiff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const isOpen = s => !!s && s.completionScore === undefined && s.matchedActivityId == null && !s.missed && !s.unplanned;
 const SPORT = { cycling: 'rit', running: 'loop' };
-const label = s => s.title || SPORT[sessionModality(s)] || 'training';
+const label = s => (s.title ? sessionName(s) : SPORT[sessionModality(s)] || 'training');
 
 // ── Vergelijken ──────────────────────────────────────────────────────────────
 // Velden die elke opslag opnieuw afleidt, zeggen niets over een wijziging. Sleutels

@@ -127,6 +127,7 @@ Regels voor wie dit bestand bijwerkt:
 - [x] PLA2 Planner volgt de ruggengraat over alle doelen en vult de dagen: PER-02, 04, 05, 22, 26, 28, LOP-09, LOP-20, PLA-01 tot en met PLA-03; engine_volgt weg zodra het klopt (Voorstel één plan tot het doel) (na: PLA1) (2026-12-26)
 - [x] PLA3 Bijsturen en bewaren: gemist, week weg, slecht herstel, nieuwe drempel, terugzetten en voorstellen (PLA-04 tot en met PLA-09); daarna de automatische run voor de eigenaar (Voorstel één plan tot het doel) (na: PLA2) (2026-12-26)
 - [x] PLA4 Schermen: hele plan bij Doelen, wijzigingskaart op Vandaag en Week, keuzes bij een krappe datum (Voorstel één plan tot het doel) (na: PLA3) (2026-12-26)
+- [x] PLA4a Eén naam per training op Doelen, Week, Vandaag en Maak je plan, en de doelnaam gaat mee bij een kortere afstand (Voorstel één plan tot het doel) (na: PLA4) (2026-12-26)
 
 ## Sync en uitkomsten: Strava, Hevy, matching, session_outcomes
 
@@ -401,6 +402,8 @@ afvinken zou suggereren dat er twee trajecten waren.
 Append-only. Nieuwste bovenaan. Eén regel per bevinding die de scope, de volgorde of
 een aanname raakt. Format: `YYYY-MM-DD | item | bevinding | gevolg`.
 
+- 2026-12-26 | PLA4a | Nieuw item bij eerste uitvoering. public/js/session-name.js levert de naam ("Rustige duurrit") en wat ernaast staat (duur, "zone 2") voor alle schermen en voor de redentekst van een wijziging; eigen namen uit Strava, Hevy of eigen invoer blijven letterlijk | alleen weergave: s.title in het weekplan is ongewijzigd, want engine (split en beensessie), coach, planAdjust (tempo in de titel) en de Hevy-koppeling lezen hem. Nog de plannertitel: activiteit- en workoutpagina, meldingen onder Waarom en AI-teksten. Ontgrendelt niets, Nu ongewijzigd
+- 2026-12-26 | PLA4a | goal-form.nameForPreset: een doelnaam die alleen de loopafstand noemt ("10 km", "Halve marathon") volgt de nieuwe afstand, op de server bij het voorstel, bij een krappe datum en in het doelformulier; een eigen naam ("10 km Rotterdam") blijft | vervangt de regel van PLA4 dat de naam met de hand moet
 - 2026-12-26 | PLA4 | Schermen gebouwd in public/js/plan-goal.js op de API van PLA3, die is niet gewijzigd. Doelen toont het hele plan per week en dag, Vandaag en Week een kaart met de wijziging of het voorstel; de tab Week toont verre weken als verwachting | een verwachte week komt nooit in weekPlan; de oude tegel "Deze week" en de fasetijdlijn op Doelen verschijnen alleen nog zonder plan
 - 2026-12-26 | PLA4 | Een krappe datum die bij het maken van het plan al bekend was, geeft geen voorstel maar alleen goalWarnings | de keuzes staan dan bij het doel zelf; het scherm wijzigt het doel en past meteen het voorstel toe dat daaruit volgt
 - 2026-12-26 | PLA4 | Na "korter" houdt het doel zijn oude naam ("10 km" met afstand 5 km), omdat de server alleen preset en datum wijzigt | het scherm zegt dat de naam bij Doelen te wijzigen is; meenemen van de naam is een kleine serverwijziging, nog niet ingepland

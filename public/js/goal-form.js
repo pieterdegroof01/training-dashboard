@@ -41,6 +41,14 @@
     return (PRESETS[sport === 'running' ? 'running' : 'cycling'] || []).find(p => p.key === key) || null;
   }
 
+  // De naam bij een andere loopafstand. Een naam die alleen de afstand noemt ("10 km",
+  // "Halve marathon") gaat mee, een eigen naam ("Singelloop", "10 km Rotterdam") blijft.
+  const DISTANCE_NAME = /^(?:\d+(?:[.,]\d+)?\s*(?:k|km|kilometer)|(?:halve |hele )?marathon)$/i;
+  function nameForPreset(name, key) {
+    const p = PRESETS.running.find(x => x.key === key && x.surface === 'road');
+    return p && DISTANCE_NAME.test(String(name || '').trim()) ? p.label : name;
+  }
+
   // Een loopafstand zonder eigen snelkeuze volgt de eerstvolgende langere uit de
   // canon (LOP-20 kent vier afstanden); dat is een keuze, geen canonregel.
   function runPresetForKm(km) {
@@ -214,7 +222,7 @@
   }
 
   const api = {
-    PROFILE_FIELDS, PRESETS, SURFACES, EFFORTS, presetFor, runPresetForKm, parseClock, formatClock, runDurationMin,
+    PROFILE_FIELDS, PRESETS, SURFACES, EFFORTS, presetFor, nameForPreset, runPresetForKm, parseClock, formatClock, runDurationMin,
     paceFromTime, timeFromPace, buildGoalBody, formFromGoal, applyPreset, profileSummary,
     submitGoal, deleteGoal, stillExists,
   };

@@ -7,6 +7,10 @@
 (function (root) {
   'use strict';
 
+  const inNode = typeof module !== 'undefined' && module.exports;
+  const { name, mainBlock, tidy, glue, lower } = inNode ? require('./session-name') : root.PFSessionName;
+  const { nameForPreset } = inNode ? require('./goal-form') : root.PFGoalForm;
+
   const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
   const DAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
   const PHASE = { base: ['Basis', '--chart-speed'], build: ['Opbouw', '--accent2'], peak: ['Piek', '--chart-hr'], taper: ['Taper', '--chart-cad'], race_week: ['Wedstrijdweek', '--chart-cad'] };
@@ -16,7 +20,6 @@
 
   const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const lower = s => (s.charAt(0).toLowerCase() + s.slice(1)).replace('sweet Spot', 'sweet spot');
   const nl = v => String(v).replace('.', ',');
   const ms = iso => Date.parse(iso + 'T00:00:00Z');
   const addDays = (iso, n) => new Date(ms(iso) + n * 864e5).toISOString().slice(0, 10);
@@ -29,18 +32,7 @@
   const pace = sec => Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0');
 
   // ── Trainingen in gewone woorden ──────────────────────────────────────────
-  // "3×10min" wordt "3 × 10 min"; de regel van het plan zelf blijft de bron.
-  const tidy = t => String(t || '').replace(/(\d)\s*×\s*(\d)/g, '$1 × $2').replace(/(\d)min\b/g, '$1 min');
-  // Een getal en zijn eenheid blijven op één regel (alleen op het scherm, na esc).
-  const glue = t => t.replace(/(\d) (×|min|u|W|km)(?![a-z])/g, '$1\u00a0$2').replace(/× (\d)/g, '×\u00a0$1');
-  function name(s) {
-    const run = s.type === 'running', type = s.session_type || s.sessionType;
-    if (type === 'endurance' && /^Duur Z2/.test(s.title)) return run ? 'Rustige duurloop' : 'Rustige duurrit';
-    if (type === 'recovery' && /^Herstel Z1/.test(s.title)) return run ? 'Herstelloop' : 'Herstelrit';
-    const t = tidy(s.title).replace(/ \d+:\d\d-\d+:\d\d\/km/, '').replace(/ Z\d(?= )/, '')
-      .replace(new RegExp('\\s' + s.duration + ' min(?! aaneen)'), '').replace(' op gevoel', '').replace(/ min Z2$/, ' min rustig').trim();
-    return t || (SPORT[s.type] || SPORT.other)[0];
-  }
+  // De naam zelf komt uit session-name.js, zodat Week en Vandaag hetzelfde zeggen.
   // Korter, voor een cel van het overzicht.
   const shortName = s => name(s).replace('Rustige duur', 'Duur').replace('Rustige loop', 'Rustig').replace('Lopen en wandelen ', 'Loop ').replace(/ × /g, '×').replace(/ min(?= klim|$)/, '').replace('Kracht ', '')
     .replace('full body', 'Kracht').replace('bovenlichaam', 'Kracht').replace(', lichte week', ' licht').replace(/^Kort: /, '').replace(/^./, c => c.toUpperCase());
@@ -49,8 +41,7 @@
     : b.paceMinSec ? (b.paceMaxSec ? pace(b.paceMinSec) + '-' + pace(b.paceMaxSec) : pace(b.paceMinSec) + ' of rustiger') + ' per km' : '');
   // Eén regel onder de naam: het doel van het belangrijkste blok.
   function detail(s) {
-    const work = (s.blokken || []).filter(b => b.type === 'work');
-    const main = work.find(b => b.herhalingen > 1) || work[work.length - 1];
+    const main = mainBlock(s);
     if (!main) return '';
     if (main.opGevoel) return main.structuur || 'Op gevoel';
     return ['Zone ' + String(main.zone || '').replace('Z', ''), target(main)].filter(Boolean).join(', ');
@@ -390,7 +381,7 @@
     if (option.id === 'korter') return shorterText(option.preset, goal);
     return { head: 'Je plan is aangepast.', text: 'Het staat klaar tot en met je laatste doel.' };
   }
-  const shorterText = (preset, goal) => ({ head: 'Je doel is nu de ' + (env.presets[preset] || preset) + '.', text: 'Het hele plan is daarop opnieuw opgebouwd.' + (goal ? ' De naam “' + goal + '” wijzig je bij Doelen.' : '') });
+  const shorterText = (preset, goal) => ({ head: 'Je doel is nu de ' + (env.presets[preset] || preset) + '.', text: 'Het hele plan is daarop opnieuw opgebouwd.' + (goal && nameForPreset(goal, preset) === goal ? ' De naam “' + goal + '” wijzig je bij Doelen.' : '') });
   // Een krappe datum alsnog aanpassen: het doel wijzigen en het voorstel dat daaruit volgt
   // meteen overnemen, want de keuze is al gemaakt. Lag er al een voorstel, dan blijft dat open.
   async function changeTight(w, id) {
@@ -398,7 +389,7 @@
     const goal = env.goals().find(g => g.date === w.date && (g.name || '') === (w.name || '') && g.sport === (w.kind.startsWith('run') ? 'running' : 'cycling'));
     if (!goal || !o) throw new Error('Dit doel bestaat niet meer.');
     const had = (view.proposals || []).length;
-    await post('/api/goal-events/' + goal.id, { ...goal, ...(id === 'later' ? { date: o.date } : { preset: o.preset, duration_min: null }) }, 'PUT');
+    await post('/api/goal-events/' + goal.id, { ...goal, ...(id === 'later' ? { date: o.date } : { preset: o.preset, duration_min: null, name: nameForPreset(goal.name, o.preset) }) }, 'PUT');
     let response = await env.api('/api/plan/goal');
     const p = (response.proposals || []).find(x => x.kind === 'doel');
     if (p && !had) response = await post('/api/plan/goal/proposals/' + p.id, { keuze: 'toepassen' });

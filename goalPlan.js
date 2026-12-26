@@ -13,6 +13,7 @@ const A = require('./planAdjust');
 const { addDaysISO } = require('./planOverview');
 const { getMondayOf, sessionModality } = require('./planner');
 const { mergeWeek, planToGoal, skeletonForWeek, storeSkeleton, trainingGap, weekSessions } = require('./planWeek');
+const { nameForPreset } = require('./public/js/goal-form.js');
 
 const isoDay = nowMs => new Date(nowMs).toISOString().slice(0, 10);
 const isDoc = d => !!d && typeof d === 'object' && !Array.isArray(d);
@@ -295,7 +296,7 @@ function createGoalPlan(deps) {
       if (option.date || option.preset) {
         const goal = (await deps.goalEvents(userId)).find(g => g.date === p.doel.date && g.sport === p.doel.sport && (g.name || null) === (p.doel.name || null));
         if (!goal) return { status: 409, error: 'Dit doel bestaat niet meer' };
-        await deps.updateGoal(userId, { ...goal, ...(option.date ? { date: option.date } : { preset: option.preset, duration_min: null }) });
+        await deps.updateGoal(userId, { ...goal, ...(option.date ? { date: option.date } : { preset: option.preset, duration_min: null, name: nameForPreset(goal.name, option.preset) }) });
       }
       // De vaste weken opnieuw plannen op de nieuwe doelen en week; gedaan werk, eigen
       // keuzes en weggehaalde trainingen blijven staan.
