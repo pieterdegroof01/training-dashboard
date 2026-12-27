@@ -26,7 +26,7 @@ const garmin = require('./garmin');
 const { createUserIntegrations } = require('./userIntegrations');
 const integrations = require('./integrations');
 const { STRAVA_API_BASE, STRAVA_OAUTH_TOKEN_URL } = require('./stravaApi');
-const { buildFeed, emptyFeed } = require('./calendarFeed');
+const { buildFeed, emptyFeed, feedState, feedLag } = require('./calendarFeed');
 const { toCsv } = require('./csv');
 const { suggestWeekPattern } = require('./weekSuggestion');
 const { weeklyEnduranceHours, mergeAvailabilityView, parseWeekPattern, hasWeekPattern, dayFollowsPattern, mirrorDay } = require('./availability');
@@ -35,7 +35,7 @@ const planStart = require('./planStart');
 const { skeletonForWeek, storeSkeleton, mergeWeek, planWeek, forecastWeeks } = require('./planWeek');
 const { createAutoPlan, runRulesReady, isOwnerStrict } = require('./autoPlan');
 const { createGoalPlan } = require('./goalPlan');
-const { deriveDayTimes, parseDayTimes, withStartTimes } = require('./startTimes');
+const { chooseTime, dayEffect, deriveDayTimes, forgetDate, parseDayTimes, withStartTimes } = require('./startTimes');
 const { withoutRemoved } = require('./planAdjust');
 const strengthPlan = require('./strengthPlan');
 const strengthStart = require('./strengthStart');
@@ -846,7 +846,7 @@ async function startTiming(user, until) {
   const [times, dbSlots] = await Promise.all([dayTimesOf(user), getAvailabilitySlots(user.id, from, to)]);
   const byDate = new Map();
   for (const s of mergeAvailabilityView(dbSlots, user.week_availability || {}, from, to, user.settings?.weekPattern)) byDate.set(s.slot_date, [...(byDate.get(s.slot_date) || []), s]);
-  return { times, slotsOn: date => byDate.get(date) || [] };
+  return { times, own: user.settings?.ownTimes, slotsOn: date => byDate.get(date) || [] };
 }
 
 // Elke opslag van het weekplan loopt hierlangs, zodat elke training een begintijd heeft,
@@ -4293,7 +4293,13 @@ function wipePlanInsights(insights) {
 // Eén dag beschikbaarheid opslaan (Week-tab en Coach). Een dag die gelijk is
 // aan het vaste weekpatroon wordt niet los bewaard en blijft het patroon volgen.
 async function saveAvailabilityDay(userId, date, slots) {
-  const pattern = (await getUserById(userId)).settings?.weekPattern;
+  const user = await getUserById(userId), pattern = user.settings?.weekPattern;
+  // Een ander dagdeel op deze dag gaat voor een eerder gekozen begintijd.
+  const parts = list => JSON.stringify(list.map(s => s.time_of_day || null).sort());
+  if (user.settings?.ownTimes && parts((await availabilityByDate(user, [date]))[date]) !== parts(slots)) {
+    const own = forgetDate(user.settings.ownTimes, date);
+    if (own !== user.settings.ownTimes) await saveUserSetting(userId, 'ownTimes', own);
+  }
   const follows = dayFollowsPattern(slots, pattern, date);
   const toStore = follows ? [] : slots.map(s => ({ ...s, source: 'concrete' }));
   await replaceAvailabilitySlotsForDate(userId, date, toStore);
@@ -4670,8 +4676,8 @@ app.post('/api/data', async (req, res) => {
     // Formulieren sturen hun hele kopie van settings mee; een oude kopie mag het niet terugzetten.
     // Voor het eigen krachtschema (PUT /api/strength-plan), de krachtkeuze (KR5), de routines die PeakForm
     // in Hevy zette (POST /api/strength-plan/hevy) en de start van het plan
-    // (POST /api/plan/start) en vervroegde herstelweken (canon:PLA-06) en de dagdeeltijden (PUT /api/day-times) geldt hetzelfde.
-    if (body.settings) { for (const k of ['weekPattern', 'strengthPlan', 'strengthChoice', 'strengthHevy', 'planStart', 'planRecoveryWeeks', 'dayTimes']) delete body.settings[k]; }
+    // (POST /api/plan/start) en vervroegde herstelweken (canon:PLA-06) en de dagdeeltijden (PUT /api/day-times) en eigen tijden (PUT /api/weekplan/:date/:index/tijd) geldt hetzelfde.
+    if (body.settings) { for (const k of ['weekPattern', 'strengthPlan', 'strengthChoice', 'strengthHevy', 'planStart', 'planRecoveryWeeks', 'dayTimes', 'ownTimes']) delete body.settings[k]; }
     if (body.settings  !== undefined) fields.settings  = { ...(user.settings  || {}), ...body.settings };
     if (body.patterns  !== undefined) fields.patterns  = normalizeFixedSessions(body.patterns);
     if (body.weekPlan  !== undefined) {
@@ -5264,12 +5270,46 @@ app.put('/api/day-times', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// AGN3: begintijd van één training, alleen deze keer of elke week op die dag. Body
+// { time: 'HH:MM' of null (terugzetten), every?, title? }; title is de training zoals de
+// pagina hem kent, want het plan kan intussen zijn bijgestuurd. Verandert geen training.
+app.put('/api/weekplan/:date/:index/tijd', async (req, res) => {
+  try {
+    const { date } = req.params, index = Number(req.params.index), { time = null, every = false, title } = req.body || {};
+    const today = getISOWeekBounds().today;
+    if (time !== null && typeof time !== 'string') return res.status(400).json({ error: 'Een tijd moet HH:MM zijn' });
+    const r = await goalPlans.locked(req.userId, async () => {
+      const user = await reqUser(req), day = (user.week_plan || {})[date] || [], session = Number.isInteger(index) ? day[index] : null;
+      if (!session) return { status: 404, error: 'Training niet gevonden' };
+      if (title !== undefined && title !== (session.title ?? null)) return { status: 409, error: 'Je plan is intussen veranderd. Kijk opnieuw en kies dan je tijd.' };
+      if (date < today) return { status: 409, error: 'Deze dag is voorbij' };
+      if (session.completionScore !== undefined || session.matchedActivityId || session.matchedWorkoutId || session.missed || session.unplanned) return { status: 409, error: 'Deze training is al gedaan of afgesloten' };
+      const { own, error } = chooseTime(user.settings?.ownTimes, { date, sessions: day, session, slots: (await startTiming(user, date)).slotsOn(date), time, every: every === true, today });
+      if (error) return { status: 400, error };
+      await saveUserSetting(user.id, 'ownTimes', own);
+      return { day };
+    });
+    if (r.error) return res.status(r.status).json({ error: r.error });
+    await goalPlans.refreshTimes(req.userId);
+    const weekPlan = (await getUserById(req.userId)).week_plan || {};
+    res.json({ weekPlan, ...dayEffect(r.day, weekPlan[date] || [], index) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // ── Agendalink (AGN2, calendarFeed.js) ───────────────────────────────────────
 // Een agenda logt niet in: wie de link kent, leest het plan. Daarom 192 willekeurige bits
 // en altijd in te trekken. Hij staat bewust niet onder /api/, dat een sessie vraagt.
 async function calendarFeedResponse(userId) {
   const feed = await getCalendarFeed(userId);
-  return { feed: feed ? { path: `/agenda/${feed.token}.ics`, createdAt: feed.created_at, fetchedAt: feed.fetched_at } : null };
+  if (!feed) return { feed: null };
+  const nowMs = Date.now();
+  // lag: wat de agenda bij de laatste ophaling nog anders kreeg.
+  const lag = feed.served ? feedLag(feed.served, feedState(await calendarFeedInput(userId, nowMs)), new Date(nowMs).toISOString().slice(0, 10)) : [];
+  return { feed: { path: `/agenda/${feed.token}.ics`, createdAt: feed.created_at, fetchedAt: feed.fetched_at, lag } };
+}
+async function calendarFeedInput(userId, nowMs) {
+  const [user, goalPlan, goalEvents] = await Promise.all([getUserById(userId), getGoalPlan(userId), getGoalEvents(userId)]);
+  return { weekPlan: user.week_plan, goalPlan, skeleton: user.plan_skeleton, goalEvents, nowMs };
 }
 app.get('/api/calendar-feed', async (req, res) => {
   try { res.json(await calendarFeedResponse(req.userId)); }
@@ -5298,9 +5338,9 @@ app.get('/agenda/:file', async (req, res) => {
     if (userId != null) {
       // Ook een plan van voor de begintijden krijgt ze zo; lukt dat niet, dan zonder.
       await goalPlans.refreshTimes(userId).catch(e => console.warn('Agenda, begintijden:', e.message));
-      const [user, goalPlan, goalEvents] = await Promise.all([getUserById(userId), getGoalPlan(userId), getGoalEvents(userId)]);
-      body = buildFeed({ weekPlan: user.week_plan, goalPlan, skeleton: user.plan_skeleton, goalEvents, base: publicBase(req), nowMs: Date.now() });
-      if (req.method === 'GET') await touchCalendarFeed(token);
+      const input = await calendarFeedInput(userId, Date.now());
+      body = buildFeed({ ...input, base: publicBase(req) });
+      if (req.method === 'GET') await touchCalendarFeed(token, feedState(input));
     }
     res.type('text/calendar').send(body);
   } catch (err) {

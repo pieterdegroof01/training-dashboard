@@ -49,8 +49,8 @@ const BOOT = `
     saveGoalPlan: async (id, plan) => { schrijf++; state.plans[id] = store(plan); },
     getCalendarFeed: async id => clone(state.feeds[id] || null),
     findCalendarFeedUser: async token => { if (state.feeds.kapot) throw new Error('database weg'); return Object.keys(state.feeds).find(id => state.feeds[id].token === token) ?? null; },
-    saveCalendarFeed: async (id, token, { replace } = {}) => { if (replace || !state.feeds[id]) state.feeds[id] = { token, created_at: new Date().toISOString(), fetched_at: null }; },
-    touchCalendarFeed: async token => { for (const f of Object.values(state.feeds)) if (f.token === token) f.fetched_at = new Date().toISOString(); },
+    saveCalendarFeed: async (id, token, { replace } = {}) => { if (replace || !state.feeds[id]) state.feeds[id] = { token, created_at: new Date().toISOString(), fetched_at: null, served: null }; },
+    touchCalendarFeed: async (token, served) => { for (const f of Object.values(state.feeds)) if (f.token === token) Object.assign(f, { fetched_at: new Date().toISOString(), served: store(served) }); },
     deleteCalendarFeed: async id => { delete state.feeds[id]; },
     replaceActivePrescriptions: async (id, p) => ({ inserted: p.length, superseded: 0 }),
   };

@@ -202,10 +202,10 @@ function planWeek({ meso: row, slots, weekPlan, fixedSessions, derivedRoles, sta
   }
   // Eerst de tijden en de zes uur tussen kracht en duur (canon:INT-05), dan pas plannen.
   const strengthFirst = isStrengthGoal(meso.dominant_type);
-  const timing = { slotsOn: date => (slots || []).filter(s => s.slot_date === date), times: dayTimes || solverState.settings.dayTimes,
+  const timing = { slotsOn: date => (slots || []).filter(s => s.slot_date === date), times: dayTimes || solverState.settings.dayTimes, own: solverState.settings.ownTimes,
                    from: asOf, until: addDaysISO(monday, 6), strengthFirst: () => strengthFirst };
   const timed = withStartTimes(existing, timing);
-  const plan = solveWeek(meso, slotsWithStart(slots, timed, timing.times, strengthFirst), solverState, timed, params, nowMs);
+  const plan = solveWeek(meso, slotsWithStart(slots, timed, timing.times, strengthFirst, timing.own), solverState, timed, params, nowMs);
   plan.diagnostics.constraints.push(...fixedSkipNotes(fixedSessions, monday, today, fixedCtx));
 
   // Alleen wat de planner deze week werkelijk neerzette; fase, blokweek,

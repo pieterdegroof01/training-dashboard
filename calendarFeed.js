@@ -6,6 +6,7 @@
 // Nooit herstel, gewicht, meldingen of vrije tekst van de atleet of de coach: een agenda
 // wordt gedeeld en staat op een vergrendeld scherm.
 
+const crypto = require('crypto');
 const { addDaysISO } = require('./planOverview');
 const { getMondayOf, sessionModality } = require('./planner');
 const { skeletonForWeek } = require('./planWeek');
@@ -15,7 +16,7 @@ const TZ = 'Europe/Amsterdam';
 const DONE_DAYS = 14;        // zo lang blijft een gedane training staan
 const DEFAULT_MINUTES = 60;  // training zonder duur, gelijk aan startTimes.js
 const REASON = {
-  vast: 'je vaste sessie', eigen: 'door jou gekozen', dagdeel: 'het dagdeel uit je vaste week', gewoon: 'je gewone tijd',
+  deze_keer: 'door jou gekozen', elke_week: 'door jou gekozen voor elke week', vast: 'je vaste sessie', eigen: 'door jou gekozen', dagdeel: 'het dagdeel uit je vaste week', gewoon: 'je gewone tijd',
   zes_uur: 'verschoven, zodat er zes uur tussen kracht en duur zit', ruimte: 'verschoven, omdat de training anders niet past',
 };
 
@@ -100,18 +101,53 @@ function calendar(events, nowMs) {
 
 const allDay = date => ['DTSTART;VALUE=DATE:' + day(date), 'DTEND;VALUE=DATE:' + day(addDaysISO(date, 1)), 'TRANSP:TRANSPARENT'];
 
+// Een tweede training van die sport op één dag krijgt nummer 2: zo blijft een afspraak
+// dezelfde als er iets wijzigt.
+function uids() {
+  const seen = new Map();
+  return key => { const n = (seen.get(key) || 0) + 1; seen.set(key, n); return n > 1 ? `${key}-${n}` : key; };
+}
+const sessionUid = ({ date, session }) => `${date}-${sessionModality(session) || 'training'}`;
+const minutesOf = s => Number(s.duration) || DEFAULT_MINUTES;
+
+// ── Loopt de agenda achter? ──────────────────────────────────────────────────
+// Wat er per afspraak vanaf vandaag in de agenda staat: { uid: { t: tijd, m: minuten, n: naam,
+// b: vingerafdruk van de blokken } }. Bij elke ophaling bewaard; het verschil met nu is wat
+// de agenda nog niet weet. Zelfde input als buildFeed.
+function feedState({ weekPlan, goalPlan, skeleton, nowMs }) {
+  const today = new Date(nowMs).toISOString().slice(0, 10), uid = uids(), out = {};
+  for (const item of feedSessions({ weekPlan, goalPlan, skeleton, today })) {
+    const { date, session: s, done } = item, id = uid(sessionUid(item));
+    if (date < today) continue;
+    const blocks = (s.blokken || []).map(b => blockLine(b, sessionModality(s))).join('\n');
+    out[id] = { t: s.startTime || null, m: minutesOf(s), n: sessionName.name(s), ...(blocks ? { b: crypto.createHash('sha1').update(blocks).digest('hex').slice(0, 8) } : {}), ...(done ? { done: 1 } : {}) };
+  }
+  return out;
+}
+// → [{ date, was, now }], was of now is null als de training nieuw of vervallen is. Een
+// gedane training telt niet: het vinkje komt vanzelf en hoeft niemand te missen.
+function feedLag(served, state, today) {
+  if (!served) return []; // nog nooit opgehaald, of van voor deze functie
+  const out = [], show = x => (x ? { time: x.t, name: x.n, minutes: x.m } : null);
+  for (const id of [...new Set([...Object.keys(served), ...Object.keys(state)])].sort()) {
+    const was = served[id], now = state[id], date = id.slice(0, 10);
+    if (date < today || (now || was).done) continue;
+    if (was && now && ['t', 'm', 'n', 'b'].every(k => was[k] === now[k])) continue;
+    out.push({ date, was: show(was), now: show(now) });
+  }
+  return out;
+}
+
 // input: { weekPlan, goalPlan (rij uit goal_plans of null), skeleton (users.plan_skeleton), goalEvents, base (https://…), nowMs }
 function buildFeed({ weekPlan, goalPlan, skeleton, goalEvents, base, nowMs }) {
   const today = new Date(nowMs).toISOString().slice(0, 10);
-  const seen = new Map(), events = [];
-  // De tweede loop op één dag krijgt nummer 2: zo blijft een afspraak dezelfde als er iets wijzigt.
-  const uid = key => { const n = (seen.get(key) || 0) + 1; seen.set(key, n); return n > 1 ? `${key}-${n}` : key; };
+  const events = [], uid = uids();
   for (const item of feedSessions({ weekPlan, goalPlan, skeleton, today })) {
     const { date, session: s, done } = item;
     // Een training van voor de begintijden heeft er geen en staat dan bij de hele dag.
-    const start = s.startTime || null, minutes = Number(s.duration) || DEFAULT_MINUTES;
+    const start = s.startTime || null, minutes = minutesOf(s);
     events.push({
-      uid: uid(`${date}-${sessionModality(s) || 'training'}`), summary: (done ? '✓ ' : '') + sessionName.name(s), description: describe(item), url: base + '/week',
+      uid: uid(sessionUid(item)), summary: (done ? '✓ ' : '') + sessionName.name(s), description: describe(item), url: base + '/week',
       when: start ? [`DTSTART;TZID=${TZ}:${wall(date, start)}`, `DTEND;TZID=${TZ}:${wall(date, start, minutes)}`] : allDay(date),
     });
   }
@@ -125,4 +161,4 @@ function buildFeed({ weekPlan, goalPlan, skeleton, goalEvents, base, nowMs }) {
 // Voor een ingetrokken link: de agenda bestaat nog, maar is leeg, zodat de trainingen verdwijnen.
 const emptyFeed = nowMs => calendar([], nowMs);
 
-module.exports = { buildFeed, emptyFeed, feedSessions };
+module.exports = { buildFeed, emptyFeed, feedSessions, feedState, feedLag };

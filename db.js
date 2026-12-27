@@ -258,14 +258,16 @@ const GOAL_PLANS_SQL = `
 
 // AGN2: de geheime agendalink, hooguit een per gebruiker. De link geeft alleen het
 // trainingsplan te lezen en moet opnieuw getoond kunnen worden, dus hij staat er leesbaar in.
-// fetched_at: wanneer een agenda hem voor het laatst ophaalde.
+// fetched_at: wanneer een agenda hem voor het laatst ophaalde; served: wat er toen in stond
+// (calendarFeed.feedState), om te zien of die agenda achterloopt.
 const CALENDAR_FEEDS_SQL = `
     CREATE TABLE IF NOT EXISTS calendar_feeds (
       user_id    BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       token      TEXT NOT NULL UNIQUE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       fetched_at TIMESTAMPTZ
-    );`;
+    );
+    ALTER TABLE calendar_feeds ADD COLUMN IF NOT EXISTS served JSONB;`;
 
 async function initSchema() {
   if (!pool) {
@@ -2324,7 +2326,7 @@ async function saveGoalPlan(userId, plan) {
 
 // AGN2: agendalink per gebruiker.
 async function getCalendarFeed(userId) {
-  const { rows } = await query('SELECT token, created_at, fetched_at FROM calendar_feeds WHERE user_id = $1', [userId]);
+  const { rows } = await query('SELECT token, created_at, fetched_at, served FROM calendar_feeds WHERE user_id = $1', [userId]);
   return rows[0] || null;
 }
 async function findCalendarFeedUser(token) {
@@ -2334,10 +2336,10 @@ async function findCalendarFeedUser(token) {
 // Met replace vervangt de nieuwe link een bestaande; anders blijft die staan.
 async function saveCalendarFeed(userId, token, { replace = false } = {}) {
   await query(`INSERT INTO calendar_feeds (user_id, token) VALUES ($1, $2) ON CONFLICT (user_id) DO ${replace
-    ? 'UPDATE SET token = EXCLUDED.token, created_at = now(), fetched_at = NULL' : 'NOTHING'}`, [userId, token]);
+    ? 'UPDATE SET token = EXCLUDED.token, created_at = now(), fetched_at = NULL, served = NULL' : 'NOTHING'}`, [userId, token]);
 }
-async function touchCalendarFeed(token) {
-  await query('UPDATE calendar_feeds SET fetched_at = now() WHERE token = $1', [token]);
+async function touchCalendarFeed(token, served) {
+  await query('UPDATE calendar_feeds SET fetched_at = now(), served = $2 WHERE token = $1', [token, JSON.stringify(served)]);
 }
 async function deleteCalendarFeed(userId) {
   await query('DELETE FROM calendar_feeds WHERE user_id = $1', [userId]);

@@ -356,13 +356,12 @@ function vdRenderHead(s) {
   const t = _todayISO();
   const d = new Date(t + 'T12:00:00');
   document.getElementById('vdDate').textContent = 'Vandaag · ' + vdDayLbl(t) + ' ' + d.getFullYear();
-  const sessions = (S.data?.weekPlan || {})[t] || [];
-  const ses = sessions[0];
+  const { s: ses, i: at } = PFTijd.inOrder((S.data?.weekPlan || {})[t])[0] || {};
   // Oordeelkop (G2): één zin, zwaar het oordeel, licht de toelichting. Alles
   // deterministisch uit readiness, overreaching en adaptivePlan van de engine.
   const r = s.readiness || {};
   const ovl = (s.overreaching || {}).level;
-  const adj = ((s.adaptivePlan || {})[t] || [])[0];
+  const adj = ((s.adaptivePlan || {})[t] || [])[at];
   const heavy = ovl === 'severe' || ovl === 'moderate' ? 'Je lichaam vraagt om herstel.'
     : ({ uitgerust: 'Je bent uitgerust.', goed: 'Herstel ligt op schema.', matig: 'Herstel loopt wat achter.',
          vermoeid: 'Je bent vermoeid.', overbelast: 'Je bent overbelast.' })[r.interpretation] || 'Vandaag.';
@@ -423,11 +422,19 @@ function vdStrengthHtml(ses) {
     (rest > 0 ? '<p class="pl-note">En nog ' + rest + (rest === 1 ? ' oefening.' : ' oefeningen.') + '</p>' : '');
 }
 
+// Knop die het paneel voor de begintijd opent (start-time.js); leeg als er niets te kiezen is.
+function _tijdKnop(ses, date, idx, tekst) {
+  if (!PFTijd.canChange(ses, date, _todayISO())) return '';
+  const sleutel = date + '-' + idx;
+  return '<button type="button" class="' + (tekst === PFTijd.time(ses) ? 'pf-btn-text td-t' : 'pf-btn-soft') + '" data-tijd="' + sleutel + '" aria-label="Begintijd ' + PFTijd.time(ses) + ' van ' + _plEsc(PFSessionName.lower(sesName(ses))) + ' wijzigen"' +
+    ' onclick="PFTijd.open(\'' + date + '\',' + idx + ',\'[data-tijd=&quot;' + sleutel + '&quot;]\')">' + tekst + '</button>';
+}
+
 function vdRenderSession(s) {
   const t = _todayISO();
   const plan = S.data?.weekPlan || {};
-  const sessions = plan[t] || [];
-  const ses = sessions[0];
+  const sessions = PFTijd.inOrder(plan[t]);
+  const { s: ses, i: at } = sessions[0] || {};
   const box = document.getElementById('vdSession');
   const nameEl = document.getElementById('vdSesName');
   const ftp = Number(S.data?.settings?.ftp) || null;
@@ -439,7 +446,7 @@ function vdRenderSession(s) {
     box.innerHTML = '<div class="pl-empty">' + (done.length ? _plEsc(done.join(' en ')) + (done.length === 1 ? ' is' : ' zijn') + ' gedaan. Er is vandaag niets meer gepland.'
       : 'Geen sessie gepland. Herstel telt ook als training.') + '</div>';
   } else {
-    const meta = [vdSesKind(ses), ses.time || null, vdSesDur(ses) ? vdSesDur(ses) + ' min' : null, PFSessionName.effort(ses)].filter(Boolean).join(' · ');
+    const meta = [PFTijd.time(ses), vdSesKind(ses), vdSesDur(ses) ? vdSesDur(ses) + ' min' : null, PFSessionName.effort(ses)].filter(Boolean).join(' · ');
     nameEl.innerHTML = sesNameHtml(ses) + ' <span>· ' + _plEsc(meta) + '</span>';
     const blocks = vdExpandBlocks(ses);
     const tiles = [];
@@ -450,22 +457,22 @@ function vdRenderSession(s) {
     if (workMin) tiles.push(['Werk', workMin, 'min']);
     box.innerHTML = (blocks.length ? '<svg class="pl-chart" id="vdProf" role="img" aria-label="Opbouw van de sessie per blok"></svg>' : '') +
       (tiles.length ? '<div class="vd-tiles">' + tiles.map(([l, v, u]) => '<div class="vd-tile pf-inset"><span>' + l + '</span><b>' + v + (u ? '<small>' + u + '</small>' : '') + '</b></div>').join('') + '</div>' : '') +
-      (ses.strengthSource ? '<p class="kr-los"><button type="button" class="pf-btn-soft" onclick="openKracht(\'' + t + '\',0)">Oefeningen bekijken</button></p>' : '') +
+      (ses.strengthSource || PFTijd.canChange(ses, t, t) ? '<p class="kr-los">' + (ses.strengthSource ? '<button type="button" class="pf-btn-soft" onclick="openKracht(\'' + t + '\',' + at + ')">Oefeningen bekijken</button> ' : '') + _tijdKnop(ses, t, at, 'Andere begintijd') + '</p>' : '') +
       (vdIsStrength(ses) ? vdStrengthHtml(ses) : '');
     _vd.prof = { blocks, ftp: ses.type === 'cycling' ? ftp : null, running: ses.type === 'running' };
   }
   // Hierna: overige sessies van vandaag en de eerstvolgende twee dagen met een sessie
-  const next = sessions.slice(1).map(x => ({ date: t, ses: x }));
+  const next = sessions.slice(1).map(x => ({ date: t, ses: x.s, i: x.i }));
   for (let i = 1; i <= 7 && next.length < 2; i++) {
     const date = _shiftISO(t, i);
-    (plan[date] || []).forEach(x => { if (next.length < 2) next.push({ date, ses: x }); });
+    PFTijd.inOrder(plan[date]).forEach(x => { if (next.length < 2) next.push({ date, ses: x.s, i: x.i }); });
   }
-  document.getElementById('vdNext').innerHTML = (next.length ? '<h3 class="vd-ses-sub">Hierna</h3>' : '') + next.map(({ date, ses: x }) => {
+  document.getElementById('vdNext').innerHTML = (next.length ? '<h3 class="vd-ses-sub">Hierna</h3>' : '') + next.map(({ date, ses: x, i }) => {
     const diff = Math.round((Date.parse(date + 'T12:00:00') - Date.parse(t + 'T12:00:00')) / 86400000);
     const when = diff === 0 ? 'vandaag' : diff === 1 ? 'morgen' : 'over ' + diff + ' d';
     const meta = [vdSesDur(x) ? vdSesDur(x) + ' min' : null, PFSessionName.effort(x), vdSesTSS(x) ? 'TSS ' + vdSesTSS(x) : null, vdIsStrength(x) ? 'Hevy' : null].filter(Boolean).join(' · ');
     const wd = VD_WD[new Date(date + 'T12:00:00').getDay()];
-    return '<div class="pl-fix"><span class="pl-fix-d">' + wd.charAt(0).toUpperCase() + wd.slice(1) + '</span><div><b>' + sesNameHtml(x) + '</b><small>' + meta + '</small></div><span class="pf-chip pf-chip--sm">' + when + '</span></div>';
+    return '<div class="pl-fix"><span class="pl-fix-d">' + wd.charAt(0).toUpperCase() + wd.slice(1) + '</span><div><b>' + sesNameHtml(x) + '</b><small>' + meta + '</small></div><div class="td-rij"><span class="pf-chip pf-chip--sm">' + when + '</span>' + _tijdKnop(x, date, i, PFTijd.time(x)) + '</div></div>';
   }).join('');
   vdDrawProf();
 }
@@ -1655,6 +1662,7 @@ PFPlanDoel.init({
   changed() { renderVandaag(); renderWeekGrid(); loadFullState(); if (currentTab === 'planning') renderPlanningTab(); },
   onView() {
     const view = PFPlanDoel.view(), id = ((view && view.changes) || [])[0]?.id || '';
+    PFTijd.loadLag(); // een bijgestuurd plan kan de agenda voorbij zijn
     const news = _planChangeId !== null && id !== _planChangeId;
     _planChangeId = id;
     if (news) loadUserData().then(renderVandaag);
@@ -1662,6 +1670,14 @@ PFPlanDoel.init({
     document.getElementById('plNoPlan').classList.toggle('hidden', !view || !!view.plan || !!S.data?.settings?.weekPattern);
   },
   openGoals() { showTab('planning'); window.scrollTo(0, 0); },
+});
+
+// AGN3: begintijd wijzigen en de melding als de agenda achterloopt (start-time.js).
+PFTijd.init({
+  api, today: _todayISO, weekDates: () => getWeekDates(S.currentWeekOffset),
+  session: (date, idx) => S.data?.weekPlan?.[date]?.[idx] || null,
+  saved(weekPlan) { applyLinkedPlan(weekPlan); PFPlanDoel.load(); },
+  reload: () => loadUserData().then(renderVandaag),
 });
 
 // G7: doelkop (A-doel of doorlopend blok) met de bloktijdlijn uit
@@ -1963,7 +1979,7 @@ function renderWeekGrid() {
   // De week
   document.getElementById('weekGrid').innerHTML = dates.map((date, i) => {
     const sessions = wp[date] || [];
-    const html = sessions.map((s, si) => _wkSession(s, date, si, !!fc)).join('') + _wkExtraGym(date).map(_wkGymDone).join('');
+    const html = PFTijd.inOrder(sessions).map(({ s, i: si }) => _wkSession(s, date, si, !!fc)).join('') + _wkExtraGym(date).map(_wkGymDone).join('');
     return '<div class="wk-day' + (date === t ? ' is-today' : '') + (date < t ? ' is-past' : '') + '"><div class="wk-day-h">' + WK_DAYS[i] +
       '<b>' + new Date(date + 'T12:00:00').getDate() + '</b></div><div class="wk-day-s">' + (html || '<div class="wk-rest">Rust</div>') + '</div></div>';
   }).join('');
@@ -1994,6 +2010,7 @@ function renderWeekGrid() {
   }).join('') : '<p class="pl-note" style="margin:0">Geen duurtraining in deze week.</p>';
 
   _wkRenderAvail(dates);
+  PFTijd.renderLag();
   const svg = document.getElementById('wkChart');
   _wkDrawChart(svg);
   if (!_wkChartObs) { _wkChartObs = new ResizeObserver(() => _wkDrawChart(svg)); _wkChartObs.observe(svg); }
@@ -2030,7 +2047,8 @@ function _wkSession(s, date, si, forecast = false) {
     const ad = done ? (s.actualDuration || dur) : dur;
     if (ad) parts.push(ad + ' min');
   }
-  if (effort) parts.push(effort);
+  if (PFTijd.time(s)) parts.unshift(PFTijd.time(s));
+  if (effort) parts.push(effort.replace(' ', '\u00a0'));
   if (s.source === 'fixed') parts.push('vast');
   let chip;
   if (c.tone === 'plan') chip = plan ? plan + ' TSS' : 'gepland';
@@ -2042,7 +2060,7 @@ function _wkSession(s, date, si, forecast = false) {
   const conflict = _wkConflict(s, date);
   const chipHtml = '<span class="pf-chip pf-chip--sm ' + WK_TONE_CHIP[c.tone] + '">' + chip + '</span>' +
     (conflict && c.tone === 'plan' ? '<span class="pf-chip pf-chip--sm pf-chip--warn">boven Z' + conflict.cap + '-plafond</span>' : '');
-  const label = WK_DAYS[(new Date(date + 'T12:00:00').getDay() + 6) % 7] + ': ' + title + ', ' + chip;
+  const label = WK_DAYS[(new Date(date + 'T12:00:00').getDay() + 6) % 7] + ': ' + (PFTijd.time(s) ? PFTijd.time(s) + ' ' : '') + title + ', ' + chip;
   if (forecast) return '<div class="wk-ses wk-ses--fc"><span class="wk-ses-top"><i class="wk-mod" style="background:var(' + WK_MOD_COL[mod] + ')"></i>' + chipHtml + '</span>' +
     '<span class="wk-ses-t">' + sesNameHtml(s) + '</span>' + (parts.length ? '<span class="wk-ses-d">' + _esc(parts.join(' · ')) + '</span>' : '') + '</div>';
   return '<button type="button" class="wk-ses" onclick="openWeekSession(\'' + date + '\',' + si + ')" aria-label="' + _plEsc(label) + '">' +
@@ -2068,6 +2086,7 @@ async function openWeekSession(date, idx) {
   else if (s.matchedWorkoutId) actions.push({ label: 'Workout openen', value: 'workout' });
   if (s.aiGenerated && s.blokken && s.blokken.length && !s.unplanned && !actId) actions.push({ label: 'Blokken bekijken', value: 'blocks' });
   if (s.type === 'strength') actions.push(s.strengthSource ? { label: 'Oefeningen bekijken', value: 'kracht' } : { label: 'Krachtschema kiezen', value: 'kracht' });
+  if (PFTijd.canChange(s, date, today())) actions.push({ label: 'Begintijd wijzigen', value: 'tijd' });
   // WB2a: optionele RPE-tik na een uitgevoerde fiets- of loopsessie.
   const mod = _wkModality(s);
   const canRpe = (mod === 'cycling' || mod === 'running') && !s.missed && (s.completionScore !== undefined || s.unplanned);
@@ -2088,12 +2107,13 @@ async function openWeekSession(date, idx) {
   const EX_LABEL = { gehaald: 'gehaald', deels: 'deels gehaald', niet: 'niet gehaald' };
   const exText = ex ? '. Uitvoering: ' + (ex.totaal ? ex.gehaald + ' van ' + ex.totaal + ' herhalingen op doel, ' : '') + EX_LABEL[ex.uitkomst] +
     (ex.bron === 'score' ? ' (zonder vermogen of tempo per herhaling)' : '') : '';
-  const choice = await openConfirm({ title: desc, message: dayLabel + (dur ? ' · ' + dur + ' min' : '') + (effort ? ' · ' + effort : '') + why + exText + (fixedOpen ? '. Overslaan geldt alleen voor deze dag; de vaste sessie blijft.' : ''), actions });
+  const choice = await openConfirm({ title: desc, message: dayLabel + (PFTijd.time(s) ? ' · ' + PFTijd.time(s) : '') + (dur ? ' · ' + dur + ' min' : '') + (effort ? ' · ' + effort : '') + why + exText + (fixedOpen ? '. Overslaan geldt alleen voor deze dag; de vaste sessie blijft.' : ''), actions });
   if (choice === 'open') navigateToActivity(actId);
   else if (choice === 'workout') navigateToWorkout(s.matchedWorkoutId);
   else if (choice === 'kracht') openKracht(date, idx);
   else if (choice === 'blocks') openAiSession(date, idx);
   else if (choice === 'rpe') setSessionRpe(date, idx);
+  else if (choice === 'tijd') PFTijd.open(date, idx, '#weekGrid [onclick*="' + date + '\',' + idx + ')"]');
   else if (choice === 'binnen' || choice === 'buiten') setSessionEnvironment(date, idx, choice);
   else if (choice === 'delete') removeSession(date, idx, true);
 }
@@ -8599,9 +8619,12 @@ function _agWhen(iso) {
 }
 function renderAgendaLink(feed, melding = '') {
   const el = document.getElementById('stAgLink'), apple = _agApple();
+  const achter = (feed?.lag || []).length;
   const chip = !feed ? '<span class="pf-chip pf-chip--sm">Niet ingesteld</span>'
+    : achter ? '<span class="pf-chip pf-chip--sm pf-chip--warn">Loopt achter</span>'
     : feed.fetchedAt ? '<span class="pf-chip pf-chip--sm pf-chip--ok">Opgehaald</span>' : '<span class="pf-chip pf-chip--sm">Nog niet opgehaald</span>';
   const tekst = !feed ? 'Je voegt de agenda één keer toe. Daarna haalt Apple Agenda wijzigingen zelf op. Reken op enkele uren; Apple bepaalt hoe vaak.'
+    : achter ? 'Laatst opgehaald ' + _agWhen(feed.fetchedAt) + '. Sindsdien ' + (achter === 1 ? 'is 1 training' : 'zijn ' + achter + ' trainingen') + ' gewijzigd. Open de Agenda-app om hem te verversen.'
     : feed.fetchedAt ? 'Laatst opgehaald ' + _agWhen(feed.fetchedAt) + '. Een wijziging staat er meestal binnen enkele uren in.'
     : 'De link is klaar, maar nog geen agenda heeft hem opgehaald.';
   // webcal:// doet niets zonder Agenda-app van Apple.
