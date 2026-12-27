@@ -8185,9 +8185,9 @@ function renderVdBron() {
     : `<a class="vd-bron" href="/instellingen#bronnen" onclick="return openBronnen()">${_plEsc(st.tekst)}</a>`;
 }
 
-function openBronnen() {
+function openBronnen(id = 'bronnen') {
   showTab('instellingen');
-  const el = document.getElementById('bronnen');
+  const el = document.getElementById(id);
   if (el) {
     el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     el.setAttribute('tabindex', '-1');
@@ -8434,6 +8434,7 @@ function renderInstellingenTab() {
   renderBronnen();
   loadAiUsage();
   loadAccount();
+  loadAgenda();
   const cfg = S.data?.settings || {};
   const fs = S.fullState || {};
   const th = fs.thresholds || {};
@@ -8575,6 +8576,114 @@ function dismissFtpSuggestion() {
 // MU4: AI-gebruik deze maand (GET /api/ai-usage). De eigenaar ziet iedereen
 // en zet per gebruiker een maandlimiet in dollars; leeg = standaardlimiet.
 const _aiUsd = v => '$' + Number(v || 0).toFixed(2).replace('.', ',');
+// ── Agenda en trainingstijden (AGN2) ────────────────────────────────────────
+// De link is een abonnement: Apple Agenda haalt hem zelf op. webcal:// opent de
+// Agenda-app met de vraag om je te abonneren.
+const _agApple = () => /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+const _agUrl = (path, scheme = 'https') => scheme + '://' + location.host + path;
+const _agErr = (el, tekst) => {
+  el.querySelector('.st-ag-err')?.remove();
+  if (tekst) el.insertAdjacentHTML('beforeend', '<div class="st-bron-err st-ag-err" role="alert">' + _stEsc(tekst) + '</div>');
+};
+async function loadAgenda() {
+  const link = document.getElementById('stAgLink'), times = document.getElementById('stAgTimes');
+  // Niet over een keuze heen tekenen die nog niet bewaard is.
+  await Promise.all([
+    api('/api/calendar-feed').then(r => renderAgendaLink(r.feed)).catch(e => { link.innerHTML = ''; _agErr(link, 'Agendalink niet geladen: ' + e.message); }),
+    times.dataset.dirty ? null : api('/api/day-times').then(r => renderDayTimes(r.dayTimes)).catch(e => { times.innerHTML = ''; _agErr(times, 'Trainingstijden niet geladen: ' + e.message); }),
+  ]);
+}
+function _agWhen(iso) {
+  const d = new Date(iso), tijd = d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  return (d.toDateString() === new Date().toDateString() ? 'vandaag' : d.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })) + ' om ' + tijd;
+}
+function renderAgendaLink(feed, melding = '') {
+  const el = document.getElementById('stAgLink'), apple = _agApple();
+  const chip = !feed ? '<span class="pf-chip pf-chip--sm">Niet ingesteld</span>'
+    : feed.fetchedAt ? '<span class="pf-chip pf-chip--sm pf-chip--ok">Opgehaald</span>' : '<span class="pf-chip pf-chip--sm">Nog niet opgehaald</span>';
+  const tekst = !feed ? 'Je voegt de agenda één keer toe. Daarna haalt Apple Agenda wijzigingen zelf op. Reken op enkele uren; Apple bepaalt hoe vaak.'
+    : feed.fetchedAt ? 'Laatst opgehaald ' + _agWhen(feed.fetchedAt) + '. Een wijziging staat er meestal binnen enkele uren in.'
+    : 'De link is klaar, maar nog geen agenda heeft hem opgehaald.';
+  // webcal:// doet niets zonder Agenda-app van Apple.
+  const open = feed && apple ? `<a class="pf-btn-soft${feed.fetchedAt ? "" : " pf-btn-soft--primary"}" href="${_agUrl(feed.path, 'webcal')}">${feed.fetchedAt ? 'Opnieuw toevoegen' : 'Zet in Apple Agenda'}</a>` : '';
+  el.innerHTML = `<div class="st-bron-card-h"><h3>Apple Agenda</h3>${chip}</div>
+    <p class="pl-note">${tekst}</p>
+    ${feed ? `<p class="pl-note">${apple ? 'Kies bij het toevoegen iCloud als account, dan staat de agenda op al je Apple-apparaten.' : 'Open deze pagina op je iPhone en tik daar op Zet in Apple Agenda.'} De link is geheim: wie hem heeft, ziet je trainingen.</p>` : ''}
+    ${melding ? `<p class="pl-note" role="status"><b>${_stEsc(melding)}</b></p>` : ''}
+    <div class="st-bron-act"><div class="st-kop-act">${feed
+      ? `${open}<button type="button" class="pf-btn-soft" data-ag="kopie">Kopieer link</button><button type="button" class="pf-btn-soft" data-ag="nieuw">Nieuwe link</button><button type="button" class="pf-btn-soft" data-ag="stop">Stoppen</button>`
+      : `<button type="button" class="pf-btn-soft pf-btn-soft--primary" data-ag="maak">${apple ? 'Zet in Apple Agenda' : 'Maak agendalink'}</button>`}</div></div>`;
+  el.querySelectorAll('[data-ag]').forEach(b => { b.onclick = () => agendaActie(b.dataset.ag, feed, b); });
+}
+async function agendaActie(actie, feed, btn) {
+  const el = document.getElementById('stAgLink');
+  const post = body => api('/api/calendar-feed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  // De oude link werkt hierna niet meer, dus eerst een tweede tik.
+  if ((actie === 'nieuw' || actie === 'stop') && !btn.dataset.zeker) {
+    btn.dataset.zeker = '1';
+    btn.textContent = actie === 'stop' ? 'Ja, agenda leegmaken' : 'Ja, oude link intrekken';
+    return;
+  }
+  btn.disabled = true;
+  _agErr(el);
+  try {
+    if (actie === 'kopie') {
+      await navigator.clipboard.writeText(_agUrl(feed.path));
+      renderAgendaLink(feed, 'Link gekopieerd.');
+    } else if (actie === 'stop') {
+      await api('/api/calendar-feed', { method: 'DELETE' });
+      renderAgendaLink(null, 'De link is ingetrokken. Je agenda loopt leeg bij de volgende keer ophalen; je kunt hem ook in Apple Agenda verwijderen.');
+    } else {
+      const { feed: nieuw } = await post({ replace: actie === 'nieuw' });
+      renderAgendaLink(nieuw, actie === 'nieuw' ? 'Nieuwe link gemaakt. De oude geeft een lege agenda; voeg deze opnieuw toe.' : '');
+      if (actie === 'maak' && _agApple()) location.href = _agUrl(nieuw.path, 'webcal');
+    }
+  } catch (e) {
+    btn.disabled = false;
+    _agErr(el, (actie === 'kopie' ? 'Kopiëren mislukt: ' : 'Mislukt: ') + e.message);
+  }
+}
+
+const DAGDELEN = ['Ochtend', 'Middag', 'Avond'];
+const DAGSOORT = [['week', 'Werkdag'], ['weekend', 'Weekend']];
+function renderDayTimes(t, melding = '') {
+  const el = document.getElementById('stAgTimes');
+  delete el.dataset.dirty;
+  const uren = v => {
+    const l = [];
+    for (let m = 300; m <= 1320; m += 15) l.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+    if (!l.includes(v)) l.push(v);
+    return l.sort().map(x => `<option${x === v ? ' selected' : ''}>${_stEsc(x)}</option>`).join('');
+  };
+  el.innerHTML = `<div class="st-bron-card-h"><h3>Hoe laat train je meestal?</h3></div>
+    <div class="st-ag-t"><span></span>${DAGDELEN.map(d => `<span aria-hidden="true">${d}</span>`).join('')}${DAGSOORT.map(([k, naam]) =>
+      `<b>${naam}</b>` + DAGDELEN.map((d, i) => `<select data-dag="${k}" data-deel="${i}" aria-label="${naam}, ${d.toLowerCase()}">${uren(t[k][i])}</select>`).join('')).join('')}</div>
+    <div class="st-ag-u">${DAGSOORT.map(([k, naam]) => `<label><span>${naam} zonder dagdeel</span><select data-usual="${k}">${DAGDELEN.map((d, i) =>
+      `<option value="${i}"${t.usual[k] === i ? ' selected' : ''}>${d}</option>`).join('')}</select></label>`).join('')}</div>
+    <p class="pl-note">${t.auto ? 'Vooraf ingevuld uit je trainingen van de laatste weken. ' : ''}Een dagdeel in je vaste week staat op deze tijd. Tussen kracht en duur op één dag houdt PeakForm zes uur; dan schuift er een op.</p>
+    ${melding ? `<p class="pl-note" role="status"><b>${_stEsc(melding)}</b></p>` : ''}
+    <div class="st-bron-act"><button type="submit" class="pf-btn-soft pf-btn-soft--primary">Tijden opslaan</button></div>`;
+  el.onchange = () => { el.dataset.dirty = '1'; };
+}
+async function saveDayTimes(ev) {
+  ev.preventDefault();
+  const el = ev.target, btn = el.querySelector('button[type="submit"]');
+  const body = { usual: {} };
+  for (const [k] of DAGSOORT) {
+    body[k] = [0, 1, 2].map(i => el.querySelector(`[data-dag="${k}"][data-deel="${i}"]`).value);
+    body.usual[k] = Number(el.querySelector(`[data-usual="${k}"]`).value);
+  }
+  btn.disabled = true;
+  _agErr(el);
+  try {
+    const r = await api('/api/day-times', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    renderDayTimes(r.dayTimes, 'Opgeslagen. Je trainingen staan op de nieuwe tijden.');
+    applyLinkedPlan(r.weekPlan);
+    PFPlanDoel.load();
+  } catch (e) { btn.disabled = false; _agErr(el, e.message); }
+  return false;
+}
+
 // ── Eigen account (MU5) ─────────────────────────────────────────────────────
 // Wachtwoord en gebruikersnaam wijzigen; beide vragen het huidige wachtwoord.
 // De eigenaar wijzigt zijn naam niet hier (AUTH_USERNAME op de server).
@@ -8805,5 +8914,5 @@ if (_activityPageMatch) {
   pfRunSplash(loadPage());
   loadKoppelingen();
   showTabFromUrl(tabFromPath(location.pathname) || 'overview');
-  if (location.hash === '#bronnen' && currentTab === 'instellingen') openBronnen();
+  if (currentTab === 'instellingen' && ['#bronnen', '#agenda'].includes(location.hash)) openBronnen(location.hash.slice(1));
 }

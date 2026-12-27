@@ -875,6 +875,20 @@
       </aside>
     </div>
 
+    <!-- AGN2: agendalink (calendarFeed.js) en de eigen dagdeeltijden (startTimes.js) -->
+    <section class="pf-tile st-bron" id="agenda" aria-labelledby="stAgTitle">
+      <div class="st-bron-h">
+        <div>
+          <h2 class="pf-tile__title" id="stAgTitle">Agenda en trainingstijden</h2>
+          <p class="st-bron-v">Je hele plan tot je doel in Apple Agenda, op tijden die bij je dag passen.</p>
+        </div>
+      </div>
+      <div class="st-ag">
+        <div class="st-bron-card" id="stAgLink" aria-live="polite"><span class="pl-note">Laden…</span></div>
+        <form class="st-bron-card" id="stAgTimes" onsubmit="return saveDayTimes(event)"><span class="pl-note">Laden…</span></form>
+      </div>
+    </section>
+
     <!-- Bronnen (B3): status per bron uit GET /api/bronnen; Vandaag linkt hierheen -->
     <section class="pf-tile st-bron" id="bronnen" aria-labelledby="stBronTitle">
       <div class="st-bron-h">

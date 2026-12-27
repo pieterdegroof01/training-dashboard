@@ -256,6 +256,17 @@ const GOAL_PLANS_SQL = `
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );`;
 
+// AGN2: de geheime agendalink, hooguit een per gebruiker. De link geeft alleen het
+// trainingsplan te lezen en moet opnieuw getoond kunnen worden, dus hij staat er leesbaar in.
+// fetched_at: wanneer een agenda hem voor het laatst ophaalde.
+const CALENDAR_FEEDS_SQL = `
+    CREATE TABLE IF NOT EXISTS calendar_feeds (
+      user_id    BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      token      TEXT NOT NULL UNIQUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      fetched_at TIMESTAMPTZ
+    );`;
+
 async function initSchema() {
   if (!pool) {
     console.warn('DB: geen DATABASE_URL geconfigureerd — schema-initialisatie overgeslagen');
@@ -590,6 +601,7 @@ ${SOURCE_EVENTS_MIGRATE_SQL}
 ${GARMIN_SQL}
 ${USER_INTEGRATIONS_SQL}
 ${GOAL_PLANS_SQL}
+${CALENDAR_FEEDS_SQL}
   `);
 }
 
@@ -2310,6 +2322,27 @@ async function saveGoalPlan(userId, plan) {
     ON CONFLICT (user_id) DO UPDATE SET plan = EXCLUDED.plan, updated_at = now()`, [userId, JSON.stringify(plan)]);
 }
 
+// AGN2: agendalink per gebruiker.
+async function getCalendarFeed(userId) {
+  const { rows } = await query('SELECT token, created_at, fetched_at FROM calendar_feeds WHERE user_id = $1', [userId]);
+  return rows[0] || null;
+}
+async function findCalendarFeedUser(token) {
+  const { rows } = await query('SELECT user_id FROM calendar_feeds WHERE token = $1', [token]);
+  return rows[0]?.user_id ?? null;
+}
+// Met replace vervangt de nieuwe link een bestaande; anders blijft die staan.
+async function saveCalendarFeed(userId, token, { replace = false } = {}) {
+  await query(`INSERT INTO calendar_feeds (user_id, token) VALUES ($1, $2) ON CONFLICT (user_id) DO ${replace
+    ? 'UPDATE SET token = EXCLUDED.token, created_at = now(), fetched_at = NULL' : 'NOTHING'}`, [userId, token]);
+}
+async function touchCalendarFeed(token) {
+  await query('UPDATE calendar_feeds SET fetched_at = now() WHERE token = $1', [token]);
+}
+async function deleteCalendarFeed(userId) {
+  await query('DELETE FROM calendar_feeds WHERE user_id = $1', [userId]);
+}
+
 // Gecachete leesfuncties (LT3). Alleen tabellen die in INPUT_FINGERPRINT_PARTS
 // staan, zodat ook een schrijfactie van buiten dit proces opvalt. Binnen db.js
 // roepen functies de ongecachete versie aan.
@@ -2356,6 +2389,7 @@ module.exports = {
   recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken,
   getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration,
   findUserIdByStravaAthlete, listUserIdsWithIntegration, listUserIdsWithWeekPattern, getGoalPlan, saveGoalPlan, USER_INTEGRATIONS_SQL,
+  CALENDAR_FEEDS_SQL, getCalendarFeed, findCalendarFeedUser, saveCalendarFeed, touchCalendarFeed, deleteCalendarFeed,
   SOURCE_EVENTS_SQL, SOURCE_EVENTS_MIGRATE_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS, GARMIN_SQL,
   applyGarminSync, getGarminDaily,
   ...cachedReaders, dataCache, INPUT_TABLES,

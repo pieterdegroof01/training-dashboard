@@ -23,7 +23,7 @@ const BOOT = `
   global.setInterval = (fn, ms, ...r) => { if (ms === 3600000) { intervals.push(fn); return { unref() {} }; } return realInterval(fn, ms, ...r); };
   global.setTimeout = (fn, ms, ...r) => (ms >= 15000 ? { unref() {} } : realTimeout(fn, ms, ...r));
   const real = require(process.env.TEST_ROOT + '/db');
-  const state = JSON.parse(process.env.TEST_STATE);
+  const state = { feeds: {}, ...JSON.parse(process.env.TEST_STATE) };
   const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   // jsonb bewaart geen sleutelvolgorde: draai hem om, zodat vergelijken daar niet op leunt.
   const jsonb = v => (Array.isArray(v) ? v.map(jsonb) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).reverse().map(k => [k, jsonb(v[k])])) : v);
@@ -47,6 +47,11 @@ const BOOT = `
     saveUserSetting: async (id, k, v) => { schrijf++; const s = { ...u(id).settings, [k]: store(v) }; if (v == null) delete s[k]; u(id).settings = s; },
     getGoalPlan: async id => clone(state.plans[id] || null),
     saveGoalPlan: async (id, plan) => { schrijf++; state.plans[id] = store(plan); },
+    getCalendarFeed: async id => clone(state.feeds[id] || null),
+    findCalendarFeedUser: async token => { if (state.feeds.kapot) throw new Error('database weg'); return Object.keys(state.feeds).find(id => state.feeds[id].token === token) ?? null; },
+    saveCalendarFeed: async (id, token, { replace } = {}) => { if (replace || !state.feeds[id]) state.feeds[id] = { token, created_at: new Date().toISOString(), fetched_at: null }; },
+    touchCalendarFeed: async token => { for (const f of Object.values(state.feeds)) if (f.token === token) f.fetched_at = new Date().toISOString(); },
+    deleteCalendarFeed: async id => { delete state.feeds[id]; },
     replaceActivePrescriptions: async (id, p) => ({ inserted: p.length, superseded: 0 }),
   };
   const objects = ['getWeightMap', 'getNutrition', 'getSleep', 'getExerciseTemplates'];
@@ -103,7 +108,7 @@ async function start({ users, activities = {}, goals = {}, plans = {}, now, env 
     const r = await fetch(base + url, { method, headers: { 'content-type': 'application/json', cookie: 'peakform_session=' + jwt.sign({ uid, username: users[uid].username }, SECRET) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     return { status: r.status, body: await r.json() };
   };
-  return { api, state: () => send({}), clock: nu => send({ nu }), set: zet => send({ zet }), hour: nu => send({ nu, uur: true }), log: () => log,
+  return { base, api, state: () => send({}), clock: nu => send({ nu }), set: zet => send({ zet }), hour: nu => send({ nu, uur: true }), log: () => log,
     stop: () => { child.kill(); fs.rmSync(boot, { force: true }); } };
 }
 

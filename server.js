@@ -20,12 +20,13 @@ const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zo
 const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, sessionModality, getMondayOf, computePlanWindow, stravaModality, linkSessionsToActual, sessionForPrescription, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, getUserById, saveUserFields: saveUserFieldsRaw, saveUserSetting, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration, findUserIdByStravaAthlete, listUserIdsWithIntegration, listUserIdsWithWeekPattern, getGoalPlan, saveGoalPlan, dataCache } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, getUserById, saveUserFields: saveUserFieldsRaw, saveUserSetting, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration, findUserIdByStravaAthlete, listUserIdsWithIntegration, listUserIdsWithWeekPattern, getGoalPlan, saveGoalPlan, getCalendarFeed, findCalendarFeedUser, saveCalendarFeed, touchCalendarFeed, deleteCalendarFeed, dataCache } = require('./db');
 const bronnen = require('./bronnen');
 const garmin = require('./garmin');
 const { createUserIntegrations } = require('./userIntegrations');
 const integrations = require('./integrations');
 const { STRAVA_API_BASE, STRAVA_OAUTH_TOKEN_URL } = require('./stravaApi');
+const { buildFeed, emptyFeed } = require('./calendarFeed');
 const { toCsv } = require('./csv');
 const { suggestWeekPattern } = require('./weekSuggestion');
 const { weeklyEnduranceHours, mergeAvailabilityView, parseWeekPattern, hasWeekPattern, dayFollowsPattern, mirrorDay } = require('./availability');
@@ -5261,6 +5262,52 @@ app.put('/api/day-times', async (req, res) => {
     await goalPlans.refreshTimes(req.userId);
     res.json({ dayTimes, weekPlan: (await getUserById(req.userId)).week_plan || {} });
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ── Agendalink (AGN2, calendarFeed.js) ───────────────────────────────────────
+// Een agenda logt niet in: wie de link kent, leest het plan. Daarom 192 willekeurige bits
+// en altijd in te trekken. Hij staat bewust niet onder /api/, dat een sessie vraagt.
+async function calendarFeedResponse(userId) {
+  const feed = await getCalendarFeed(userId);
+  return { feed: feed ? { path: `/agenda/${feed.token}.ics`, createdAt: feed.created_at, fetchedAt: feed.fetched_at } : null };
+}
+app.get('/api/calendar-feed', async (req, res) => {
+  try { res.json(await calendarFeedResponse(req.userId)); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+// Maakt de link; met { replace: true } een nieuwe, waarna de oude een lege agenda geeft.
+app.post('/api/calendar-feed', async (req, res) => {
+  try {
+    await saveCalendarFeed(req.userId, crypto.randomBytes(24).toString('base64url'), { replace: req.body?.replace === true });
+    res.json(await calendarFeedResponse(req.userId));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.delete('/api/calendar-feed', async (req, res) => {
+  try { await deleteCalendarFeed(req.userId); res.json({ feed: null }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/agenda/:file', async (req, res) => {
+  const token = /^([\w-]{32})\.ics$/.exec(req.params.file)?.[1];
+  res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+  try {
+    const userId = token ? await findCalendarFeedUser(token) : null;
+    // Ingetrokken of onbekend: een lege agenda. Bij een 404 laat Apple de oude trainingen
+    // staan en blijft hij proberen.
+    let body = emptyFeed(Date.now());
+    if (userId != null) {
+      // Ook een plan van voor de begintijden krijgt ze zo; lukt dat niet, dan zonder.
+      await goalPlans.refreshTimes(userId).catch(e => console.warn('Agenda, begintijden:', e.message));
+      const [user, goalPlan, goalEvents] = await Promise.all([getUserById(userId), getGoalPlan(userId), getGoalEvents(userId)]);
+      body = buildFeed({ weekPlan: user.week_plan, goalPlan, skeleton: user.plan_skeleton, goalEvents, base: publicBase(req), nowMs: Date.now() });
+      if (req.method === 'GET') await touchCalendarFeed(token);
+    }
+    res.type('text/calendar').send(body);
+  } catch (err) {
+    // Nooit een lege agenda bij een storing: dan zouden alle trainingen verdwijnen.
+    console.error('Agendalink:', err.message);
+    res.status(503).type('text').send('Agenda tijdelijk niet beschikbaar');
+  }
 });
 
 // ── AI Insights (cached per page) ────────────────────────────────────────────
