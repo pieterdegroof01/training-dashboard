@@ -20,7 +20,7 @@ const { scoreWorkoutExecution, computeProgressionLevels, mergeProgressionLog, zo
 const { normalizeFixedSessions, applyFixedSessions, fixedRoleDetail, fixedDerivedRoles, fixedSkipNotes, refreshFixedInstances, fixedSessionConflicts, describeFixedSessions, buildMacrocycle, goalsToGoalSet, sessionModality, getMondayOf, computePlanWindow, stravaModality, linkSessionsToActual, sessionForPrescription, recomputeSessionLoad } = require('./planner');
 const { getAthleteParams } = require('./athleteParams');
 const { classifySession, classifySessionFromHR, computeWorkoutMuscleVolume, computeWorkoutStrengthSummary } = require('./engine');
-const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, getUserById, saveUserFields, saveUserSetting, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration, findUserIdByStravaAthlete, listUserIdsWithIntegration, listUserIdsWithWeekPattern, getGoalPlan, saveGoalPlan, dataCache } = require('./db');
+const { initSchema, migrateFixedSessions, migrateGoalEvents, getGoalEvents, insertGoalEvent, updateGoalEvent, deleteGoalEvent, pool, query, getDefaultUser, getUserById, saveUserFields: saveUserFieldsRaw, saveUserSetting, getActivities, getActivitiesLite, getLatestActivityStartDate, upsertActivity, upsertActivityMMP, upsertActivityThresholdPeaks, getHevyWorkouts, upsertHevyWorkout, getWeightMap, getNutrition, getSleep, upsertNutrition, deleteNutrition, getFoodLogEntries, getFoodLogEntry, insertFoodLogEntry, updateFoodLogEntry, deleteFoodLogEntry, getRecentFoods, searchFoods, upsertSleep, upsertWeight, deleteWeight, getActivityStream, upsertActivityStream, insertPrescription, replaceActivePrescriptions, getActivePrescriptions, upsertSessionOutcome, setPrescriptionStatus, getOutcomeHistory, upsertExerciseTemplate, getExerciseTemplates, getCoachMessages, insertCoachMessage, getCoachMessage, getAskedProfileNodes, createCoachConversation, getCoachConversation, listCoachConversations, migrateCoachConversations, setCoachProposalStatus, updateCoachProposal, listCoachMemory, addCoachMemory, updateCoachMemory, deleteCoachMemory, applyCoachMemoryOps, setCoachMemoryLinks, setCoachMemoryExpiry, getAvailabilitySlots, replaceAvailabilitySlotsForDate, addToWaitlist, listWaitlist, waitlistStats, integrationStats, recordSourceEvent, listSourceEvents, getSourceLatest, applyGarminSync, getGarminDaily, getInputFingerprint, getIntegrationToken, saveIntegrationToken, getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration, findUserIdByStravaAthlete, listUserIdsWithIntegration, listUserIdsWithWeekPattern, getGoalPlan, saveGoalPlan, dataCache } = require('./db');
 const bronnen = require('./bronnen');
 const garmin = require('./garmin');
 const { createUserIntegrations } = require('./userIntegrations');
@@ -34,6 +34,7 @@ const planStart = require('./planStart');
 const { skeletonForWeek, storeSkeleton, mergeWeek, planWeek, forecastWeeks } = require('./planWeek');
 const { createAutoPlan, runRulesReady, isOwnerStrict } = require('./autoPlan');
 const { createGoalPlan } = require('./goalPlan');
+const { deriveDayTimes, parseDayTimes, withStartTimes } = require('./startTimes');
 const { withoutRemoved } = require('./planAdjust');
 const strengthPlan = require('./strengthPlan');
 const strengthStart = require('./strengthStart');
@@ -825,6 +826,39 @@ function calcZoneBreakdown(timeArr, wattsArr, ftp) {
 async function linkPlan(user, weekPlan) {
   const [activities, hevyWorkouts] = await Promise.all([getActivitiesLite(user.id), getHevyWorkouts(user.id)]);
   return linkSessionsToActual(weekPlan, { activities, hevyWorkouts, settings: user.settings || {}, nowMs: Date.now() });
+}
+
+// ── Begintijden (startTimes.js) ──────────────────────────────────────────────
+// Dagdeeltijden van dit account: ingesteld, anders uit de laatste acht weken. Met keep
+// bewaart hij die laatste zodra er genoeg historie is, zodat ze daarna vaststaan.
+async function dayTimesOf(user, { keep = false } = {}) {
+  if (user.settings?.dayTimes) return user.settings.dayTimes;
+  const [activities, hevyWorkouts] = await Promise.all([getActivitiesLite(user.id), getHevyWorkouts(user.id)]);
+  const derived = deriveDayTimes({ activities, hevyWorkouts, today: new Date().toISOString().slice(0, 10) });
+  if (keep && derived.keep) await saveUserSetting(user.id, 'dayTimes', derived.dayTimes);
+  return derived.dayTimes;
+}
+
+// Wat withStartTimes nodig heeft, van vandaag tot en met `until`.
+async function startTiming(user, until) {
+  const from = new Date().toISOString().slice(0, 10), to = until > from ? until : from;
+  const [times, dbSlots] = await Promise.all([dayTimesOf(user), getAvailabilitySlots(user.id, from, to)]);
+  const byDate = new Map();
+  for (const s of mergeAvailabilityView(dbSlots, user.week_availability || {}, from, to, user.settings?.weekPattern)) byDate.set(s.slot_date, [...(byDate.get(s.slot_date) || []), s]);
+  return { times, slotsOn: date => byDate.get(date) || [] };
+}
+
+// Elke opslag van het weekplan loopt hierlangs, zodat elke training een begintijd heeft,
+// ook na verplaatsen, toevoegen, bijsturen of een wijziging door de coach.
+async function saveUserFields(userId, fields) {
+  if (!fields.week_plan) return saveUserFieldsRaw(userId, fields);
+  let weekPlan = fields.week_plan;
+  try {
+    const user = { ...(await getUserById(userId)), ...fields };
+    const timing = await startTiming(user, Object.keys(weekPlan).sort().pop());
+    weekPlan = withStartTimes(weekPlan, { ...timing, from: new Date().toISOString().slice(0, 10), strengthFirst: goalPlans.strengthFirstOf(await getGoalPlan(userId)) });
+  } catch (e) { console.warn('begintijden bepalen mislukt:', e.message); }
+  return saveUserFieldsRaw(userId, { ...fields, week_plan: weekPlan });
 }
 
 // Zelfde, op het opgeslagen plan: na elke ophaling, ook als er niets nieuws was.
@@ -4267,6 +4301,7 @@ async function saveAvailabilityDay(userId, date, slots) {
   // spiegel opruimt (C5b-besluitlog: vervalt niet zoals C4a aannam).
   const fresh = await getUserById(userId);
   await saveUserFields(userId, { week_availability: mirrorDay(fresh.week_availability, date, slots, pattern) });
+  goalPlans.refreshSoon(userId);
   return follows ? slots.map(s => ({ ...s, source: 'pattern' })) : toStore;
 }
 
@@ -4634,8 +4669,8 @@ app.post('/api/data', async (req, res) => {
     // Formulieren sturen hun hele kopie van settings mee; een oude kopie mag het niet terugzetten.
     // Voor het eigen krachtschema (PUT /api/strength-plan), de krachtkeuze (KR5), de routines die PeakForm
     // in Hevy zette (POST /api/strength-plan/hevy) en de start van het plan
-    // (POST /api/plan/start) en vervroegde herstelweken (canon:PLA-06) geldt hetzelfde.
-    if (body.settings) { for (const k of ['weekPattern', 'strengthPlan', 'strengthChoice', 'strengthHevy', 'planStart', 'planRecoveryWeeks']) delete body.settings[k]; }
+    // (POST /api/plan/start) en vervroegde herstelweken (canon:PLA-06) en de dagdeeltijden (PUT /api/day-times) geldt hetzelfde.
+    if (body.settings) { for (const k of ['weekPattern', 'strengthPlan', 'strengthChoice', 'strengthHevy', 'planStart', 'planRecoveryWeeks', 'dayTimes']) delete body.settings[k]; }
     if (body.settings  !== undefined) fields.settings  = { ...(user.settings  || {}), ...body.settings };
     if (body.patterns  !== undefined) fields.patterns  = normalizeFixedSessions(body.patterns);
     if (body.weekPlan  !== undefined) {
@@ -5208,6 +5243,24 @@ app.get('/api/week-pattern/suggestion', async (req, res) => {
     const [activities, hevyWorkouts] = await Promise.all([getActivitiesLite(user.id), getHevyWorkouts(user.id)]);
     res.json(suggestWeekPattern({ activities, hevyWorkouts, fixedSessions: normalizeFixedSessions(user.patterns), monday: getISOWeekBounds().monday }));
   } catch(err) { res.status(500).json({ error: err.message }); }
+});
+
+// Hoe laat ochtend, middag en avond zijn voor dit account, op werkdagen en in het
+// weekend, en het gewone dagdeel. auto: vooraf ingevuld, nog niet zelf ingesteld.
+app.get('/api/day-times', async (req, res) => {
+  try { res.json({ dayTimes: await dayTimesOf(await reqUser(req)) }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Verandert alleen begintijden, geen trainingen; ook in de weken die nog komen.
+app.put('/api/day-times', async (req, res) => {
+  try {
+    const { dayTimes, error } = parseDayTimes(req.body);
+    if (error) return res.status(400).json({ error });
+    await saveUserSetting(req.userId, 'dayTimes', dayTimes);
+    await goalPlans.refreshTimes(req.userId);
+    res.json({ dayTimes, weekPlan: (await getUserById(req.userId)).week_plan || {} });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ── AI Insights (cached per page) ────────────────────────────────────────────
@@ -5976,6 +6029,7 @@ app.get('/api/plan/overview', async (req, res) => {
         workoutEnvironment: user.workout_environment || {},
       },
       params: inputs.athleteParams,
+      dayTimes: settings.dayTimes || deriveDayTimes({ activities: allActivities, hevyWorkouts, today: todayISO }).dayTimes,
       nowMs,
     };
     // De drempels waar de doelwaarden van dit plan uit volgen (canon:PLA-08).
@@ -6004,6 +6058,7 @@ app.get('/api/plan/overview', async (req, res) => {
     const monday   = week || thisMonday;
 
     const doc = await goalPlans.load(userId);
+    await dayTimesOf(await getUserById(userId), { keep: true });
     const computed = await computeWeekPlan(userId, { weekStart: monday, nowMs, ...(auto && doc ? { basis: doc.accepted || null, removed: doc.removed || null } : {}) });
     if (computed.message) return { sessions: [], message: computed.message };
     const { plan, skeleton, fixedCtx, state, input } = computed;
@@ -6300,6 +6355,11 @@ const goalPlans = createGoalPlan({
     const today = new Date(ctx.input.nowMs).toISOString().slice(0, 10);
     return [...runGoalWarnings(ctx.planEvents, ctx.input.state.activities, ctx.user, today), ...rideGoalWarnings(ctx.planEvents, ctx.input.state.activities, ctx.user, today)];
   },
+  timing: async (userId, until) => {
+    await dayTimesOf(await getUserById(userId), { keep: true });
+    const user = await getUserById(userId);
+    return startTiming(user, [until || '', ...Object.keys(user.week_plan || {})].sort().pop());
+  },
   goalEvents: getGoalEvents,
   updateGoal: (userId, goal) => updateGoalEvent(userId, goal.id, goal),
   wipeInsights: wipePlanInsights,
@@ -6377,6 +6437,7 @@ async function goalPlanTick(nowMs = Date.now()) {
         } catch (e) { console.warn(`Plan bijwerken gebruiker ${id}, ophalen:`, e.message); }
       }
       await goalPlans.adjust(id, nowMs);
+      await goalPlans.refreshTimes(id, nowMs); // begintijden, ook in een plan van voor deze functie
     } catch (e) { console.warn(`Plan bijsturen gebruiker ${id}:`, e.message); }
   }
 }

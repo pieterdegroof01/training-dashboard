@@ -334,8 +334,8 @@ function applyProposal(weekPlan, proposal, ctx) {
     if (date < ctx.todayISO || !Array.isArray(day)) continue;
     for (const s of [...day]) {
       if (planner.sessionModality(s) !== 'cycling' || isDone(s) || isFixed(s)) continue;
-      const ceil = engine.cyclingCeilingForDate(date, eventsAfter, s.timeOfDay || null);
-      const stricter = ceil.maxZone < engine.cyclingCeilingForDate(date, eventsBefore, s.timeOfDay || null).maxZone;
+      const ceil = engine.cyclingCeilingForDate(date, eventsAfter, engine.sessionTime(s));
+      const stricter = ceil.maxZone < engine.cyclingCeilingForDate(date, eventsBefore, engine.sessionTime(s)).maxZone;
       if (!touched.has(s) && !(stricter && isRebuildable(s))) continue;
       const z = sessionZoneNum(s);
       if (z === null || z <= ceil.maxZone) continue;

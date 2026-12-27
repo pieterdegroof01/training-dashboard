@@ -287,3 +287,57 @@ test('dezelfde gegevens geven hetzelfde plan', async () => {
   assert.deepEqual((await a.user()).week_plan, (await b.user()).week_plan);
   assert.deepEqual((await a.doc()).sessions, (await b.doc()).sessions);
 });
+
+describe('begintijden langs de server', () => {
+  const tijden = { week: ['06:30', '12:00', '17:15'], weekend: ['10:00', '13:00', '16:00'], usual: { week: 0, weekend: 1 } };
+  const zonder = wp => JSON.stringify(vorm(wp));
+  const kaal = wp => Object.fromEntries(Object.entries(wp).map(([d, l]) => [d, l.map(({ startTime, startReason, ...s }) => s)]));
+
+  test('elke training heeft een tijd; andere dagdeeltijden verschuiven alleen de tijd, in alle weken', async () => {
+    const h = await maak('fietser');
+    const plan = (await h.get()).plan;
+    assert.ok(plan.weeks.length > 20 && plan.weeks.every(w => w.sessions.every(s => /^\d\d:\d\d$/.test(s.start))));
+    const [u0, d0] = [await h.user(), await h.doc()];
+    // De historie van deze gebruiker (10:00 Nederlandse tijd) staat bewaard als zijn ochtend.
+    assert.deepEqual([u0.settings.dayTimes.week[0], u0.settings.dayTimes.auto], ['10:00', true]);
+    const ma = Object.keys(u0.week_plan).sort()[0];
+    const kapot = await h.api(2, 'PUT', '/api/day-times', { week: ['12:00'] });
+    assert.equal(kapot.status, 400);
+
+    // Een vaste week met dagdelen: de tijden volgen de instelling.
+    const slots = u0.settings.weekPattern.slots.map(s => ({ ...s, time_of_day: s.modalities[0] === 'strength' ? '08:00' : '20:00' }));
+    assert.equal((await h.api(2, 'PUT', '/api/week-pattern', { slots })).status, 200);
+    const r = await h.api(2, 'PUT', '/api/day-times', tijden);
+    assert.equal(r.status, 200);
+    const [u1, d1] = [await h.user(), await h.doc()];
+    assert.equal(zonder(u1.week_plan), zonder(u0.week_plan));
+    assert.equal(zonder(d1.sessions), zonder(d0.sessions));
+    for (const { s } of [...alle(u1.week_plan), ...alle(d1.sessions)]) if (s.type !== 'strength') assert.ok(['17:15', '16:00'].includes(s.startTime) || s.startReason !== 'dagdeel', s.startTime);
+    assert.ok(alle(d1.sessions).some(x => x.s.startTime === '17:15'));
+    assert.deepEqual((await h.get()).changes, []);
+    assert.deepEqual((await h.api(2, 'GET', '/api/day-times')).body.dayTimes, tijden);
+    assert.ok(ma);
+  });
+
+  test('een pagina zonder tijden zet niets vast, en een oude kopie van settings zet de tijden niet terug', async () => {
+    const h = await maak('fietser');
+    const voor = await h.user();
+    await h.api(2, 'PUT', '/api/day-times', tijden);
+    await h.api(2, 'POST', '/api/data', { weekPlan: kaal(voor.week_plan), settings: voor.settings });
+    await h.get();
+    const na = await h.user();
+    assert.deepEqual(na.settings.dayTimes, tijden);
+    assert.ok(alle(na.week_plan).every(x => x.s.startTime && !x.s.pinned));
+  });
+
+  test('een plan van voor de begintijden krijgt ze bij de eerstvolgende uurrun, ook in de latere weken', async () => {
+    const h = await maak('halveMarathon');
+    const [u, d] = [await h.user(), await h.doc()];
+    await h.set({ users: { 2: { week_plan: kaal(u.week_plan) } }, plans: { 2: { ...d, sessions: kaal(d.sessions) } } });
+    await h.hour(NOW + 36e5);
+    const [u1, d1] = [await h.user(), await h.doc()];
+    assert.ok([...alle(u1.week_plan), ...alle(d1.sessions)].every(x => x.s.startTime));
+    const { schrijf } = await h.state();
+    assert.equal((await h.hour(NOW + 2 * 36e5)).schrijf, schrijf);
+  });
+});

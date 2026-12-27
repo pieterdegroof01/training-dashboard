@@ -12,6 +12,8 @@
 const A = require('./planAdjust');
 const { addDaysISO } = require('./planOverview');
 const { getMondayOf, sessionModality } = require('./planner');
+const { withStartTimes } = require('./startTimes');
+const { isStrengthGoal } = require('./strengthWeek');
 const { mergeWeek, planToGoal, skeletonForWeek, storeSkeleton, trainingGap, weekSessions } = require('./planWeek');
 const { nameForPreset } = require('./public/js/goal-form.js');
 
@@ -24,6 +26,7 @@ const KEEP_RECOVERY_WEEKS_DAYS = 84;
 //   compute(id, opties) → uitkomst van server.computeWeekPlan of { message },
 //   slotsForWeeks(user, van, tot) → (maandag → tijdvakken of null),
 //   savePrescriptions(id, datums, weekPlan), warnings(ctx) → goalWarnings, updateGoal(id, doel),
+//   timing(id, tot) → { slotsOn, times } voor de begintijden (startTimes.js),
 //   goalEvents(id), wipeInsights(insights) → insights, log }
 function createGoalPlan(deps) {
   const log = deps.log || console;
@@ -59,7 +62,8 @@ function createGoalPlan(deps) {
     const sessions = Object.fromEntries(Object.entries(r.weekPlan).filter(([d, l]) => d >= from && l.length)
       .map(([d, l]) => [d, l.map(({ selectie, ...s }) => s)]));
     const weekRow = (meso, minutes) => ({ week_start: meso.week_start, phase: meso.phase, is_deload: !!meso.is_deload, weeks_to_event: meso.weeks_to_event ?? null,
-      events: (meso.events || []).map(e => ({ name: e.name || '', date: e.date, priority: e.priority, sport: e.sport })), accent: (meso.accent || {}).types || [], minutes });
+      events: (meso.events || []).map(e => ({ name: e.name || '', date: e.date, priority: e.priority, sport: e.sport })), accent: (meso.accent || {}).types || [], minutes,
+      ...(isStrengthGoal(meso.dominant_type) ? { strength_first: true } : {}) }); // voor de begintijden (canon:INT-05)
     const later = new Map(r.weeks.map(w => [w.meso.week_start, weekRow(w.meso, w.minutes)]));
     return { sessions, until: addDaysISO(end, 6), weeks: ctx.rows.map(row => later.get(row.week_start) || weekRow(row, null)) };
   }
@@ -241,7 +245,28 @@ function createGoalPlan(deps) {
     });
   }
   // Na een wijziging op de achtergrond; een fout hier mag die wijziging niet raken.
-  const soon = userId => { run(userId).catch(e => log.warn(`Plan bijsturen gebruiker ${userId}:`, e.message)); };
+  const refreshSoon = userId => { refreshTimes(userId).catch(e => log.warn(`Begintijden gebruiker ${userId}:`, e.message)); };
+  const soon = userId => { run(userId).catch(e => log.warn(`Plan bijsturen gebruiker ${userId}:`, e.message)); refreshSoon(userId); };
+
+  // Weken met kracht als hoofddoel, voor de begintijden.
+  const strengthFirstOf = doc => { const weeks = new Set(((doc || {}).weeks || []).filter(w => w.strength_first).map(w => w.week_start)); return m => weeks.has(m); };
+
+  // Begintijden gelijkzetten met de dagdeeltijden, de vaste week en de vaste sessies van
+  // nu, in de vaste weken en in de weken erna. Verandert geen enkele training.
+  function refreshTimes(userId, nowMs = Date.now()) {
+    return locked(userId, async () => {
+      const doc = await load(userId);
+      const last = Object.keys((doc || {}).sessions || {}).sort().pop();
+      const timing = await deps.timing(userId, last);
+      const user = await deps.getUser(userId), today = isoDay(nowMs);
+      const args = { ...timing, from: today, strengthFirst: strengthFirstOf(doc) };
+      const weekPlan = withStartTimes(user.week_plan || {}, args);
+      if (weekPlan !== user.week_plan && Object.keys(weekPlan).length) await deps.saveUserFields(userId, { week_plan: weekPlan });
+      if (!doc || !doc.sessions) return;
+      const sessions = withStartTimes(doc.sessions, args);
+      if (sessions !== doc.sessions) await deps.savePlan(userId, { ...doc, sessions });
+    });
+  }
 
   // Een wijziging van de atleet in het weekplan: vastzetten en onthouden wat weg is.
   async function ownEdit(user, weekPlan, nowMs = Date.now()) {
@@ -344,7 +369,7 @@ function createGoalPlan(deps) {
     };
   }
 
-  return { adjust: run, soon, idle, load, locked, store, ownEdit, undo, decide, view };
+  return { adjust: run, soon, refreshTimes, refreshSoon, strengthFirstOf, idle, load, locked, store, ownEdit, undo, decide, view };
 }
 
 module.exports = { createGoalPlan };

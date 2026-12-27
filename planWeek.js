@@ -7,6 +7,8 @@
 
 const engine = require('./engine');
 const { addDaysISO } = require('./planOverview');
+const { isStrengthGoal } = require('./strengthWeek');
+const { slotsWithStart, withStartTimes } = require('./startTimes');
 const {
   applyFixedSessions, fixedSkipNotes, isHardSession, isReplaceableSession, plannedRunDistanceM,
   sessionModality, solveWeek, stravaModality, summarizeWeek,
@@ -141,9 +143,10 @@ function gapInput(activities, weekPlan, monday, today) {
 //   state: { thresholdPace, settings (runStart, runInjuryDate, rideStart, ftp, ftpDate, rideComplaintSince), activities, runningDailyETL, historyStartISO,
 //            hevyWorkouts, templatesById, progression, lighterToday, workoutEnvironment,
 //            poorRecovery (canon:PLA-06) }
+//   dayTimes: settings.dayTimes of de tijden uit de historie (startTimes.js)
 //   assumeDone: prognose; het plan van eerdere weken geldt als uitgevoerd
 // → { plan, weekPlan, skeleton, fixedCtx, meso (de weekrij zoals gepland) }
-function planWeek({ meso: row, slots, weekPlan, fixedSessions, derivedRoles, state, params, nowMs, assumeDone = false }) {
+function planWeek({ meso: row, slots, weekPlan, fixedSessions, derivedRoles, state, params, nowMs, dayTimes = null, assumeDone = false }) {
   const monday = row.week_start;
   const today = isoDay(nowMs);
   const asOf = monday > today ? monday : today;
@@ -197,7 +200,12 @@ function planWeek({ meso: row, slots, weekPlan, fixedSessions, derivedRoles, sta
   for (const [date, list] of Object.entries(mergeWeek(weekPlan, fixedSessions, null, monday, today, fixedCtx))) {
     if (list.length) existing[date] = list;
   }
-  const plan = solveWeek(meso, slots, solverState, existing, params, nowMs);
+  // Eerst de tijden en de zes uur tussen kracht en duur (canon:INT-05), dan pas plannen.
+  const strengthFirst = isStrengthGoal(meso.dominant_type);
+  const timing = { slotsOn: date => (slots || []).filter(s => s.slot_date === date), times: dayTimes || solverState.settings.dayTimes,
+                   from: asOf, until: addDaysISO(monday, 6), strengthFirst: () => strengthFirst };
+  const timed = withStartTimes(existing, timing);
+  const plan = solveWeek(meso, slotsWithStart(slots, timed, timing.times, strengthFirst), solverState, timed, params, nowMs);
   plan.diagnostics.constraints.push(...fixedSkipNotes(fixedSessions, monday, today, fixedCtx));
 
   // Alleen wat de planner deze week werkelijk neerzette; fase, blokweek,
@@ -211,7 +219,7 @@ function planWeek({ meso: row, slots, weekPlan, fixedSessions, derivedRoles, sta
     diagnostics: plan.diagnostics,
     weekContext: { weeks: fixedCtx.weeks },
   };
-  return { plan, skeleton, fixedCtx, meso, weekPlan: mergeWeek(weekPlan, fixedSessions, plan.sessions, monday, today, fixedCtx) };
+  return { plan, skeleton, fixedCtx, meso, weekPlan: withStartTimes(mergeWeek(weekPlan, fixedSessions, plan.sessions, monday, today, fixedCtx), timing) };
 }
 
 function weekMinutes(weekPlan, monday) {
@@ -259,7 +267,7 @@ function weekSessions(weekPlan, monday) {
     for (const s of weekPlan[date] || []) {
       if (s.missed) continue;
       out.push({ date, type: sessionModality(s), title: s.title || '', duration: Number(s.duration) || 0, session_type: s.sessionType || s.split || null,
-        hard: isHardSession(s), ...(s.planStep ? { step: s.planStep } : {}), ...(s.recoveryHit ? { short: true } : {}) });
+        hard: isHardSession(s), ...(s.planStep ? { step: s.planStep } : {}), ...(s.recoveryHit ? { short: true } : {}), ...(s.startTime ? { start: s.startTime } : {}) });
     }
   }
   return out;

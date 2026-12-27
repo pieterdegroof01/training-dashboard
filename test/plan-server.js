@@ -44,6 +44,7 @@ const BOOT = `
     updateGoalEvent: async (id, gid, e) => { const g = (state.goals[id] || []).find(x => x.id === gid); if (!g) return false; Object.assign(g, e, { id: gid }); return true; },
     deleteGoalEvent: async (id, gid) => { const n = state.goals[id].length; state.goals[id] = state.goals[id].filter(x => x.id !== gid); return state.goals[id].length < n; },
     saveUserFields: async (id, f) => { schrijf++; Object.assign(u(id), store(f)); },
+    saveUserSetting: async (id, k, v) => { schrijf++; const s = { ...u(id).settings, [k]: store(v) }; if (v == null) delete s[k]; u(id).settings = s; },
     getGoalPlan: async id => clone(state.plans[id] || null),
     saveGoalPlan: async (id, plan) => { schrijf++; state.plans[id] = store(plan); },
     replaceActivePrescriptions: async (id, p) => ({ inserted: p.length, superseded: 0 }),

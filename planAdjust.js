@@ -34,7 +34,7 @@ const label = s => (s.title ? sessionName(s) : SPORT[sessionModality(s)] || 'tra
 // ── Vergelijken ──────────────────────────────────────────────────────────────
 // Velden die elke opslag opnieuw afleidt, zeggen niets over een wijziging. Sleutels
 // op volgorde: Postgres geeft jsonb in een andere volgorde terug.
-const DERIVED = new Set(['tss', 'duur_min']);
+const DERIVED = new Set(['tss', 'duur_min', 'startTime', 'startReason']);
 const canonical = v => (Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object'
   ? Object.fromEntries(Object.keys(v).filter(k => v[k] !== undefined && !DERIVED.has(k)).sort().map(k => [k, canonical(v[k])])) : v);
 const contentOf = day => JSON.stringify(canonical(day && day.length ? day : null));
@@ -223,7 +223,9 @@ function adjustEvents(input) {
     if (hardDaysOf(rest, extras.map(e => e.date)).some(d => Math.abs(dayDiff(d, date)) < restDays)) return false;
     const long = longestOf(sport, monday);
     if (sport === 'running' && long && Math.abs(dayDiff(long.date, date)) < RUN_QUALITY_LONG_GAP_DAYS) return false;
-    const c = ceilingsFor(rest)[date] || {};
+    // Op de tijd van de training die plaatsmaakt; het plafond kijkt alleen naar een rit met een tijd.
+    const time = ignore && (ignore.startTime || ignore.timeOfDay);
+    const c = ceilingsFor(time ? { ...rest, [date]: [{ type: 'cycling', startTime: time }, ...rest[date]] } : rest)[date] || {};
     const zone = planner.HIT_MIN_ZONE[s.sessionType] || 4;
     if (c.blocked || (c.maxZone != null && c.maxZone < zone)) return false;
     const minutes = Math.max(0, ...slotsFor(date).filter(x => (x.modalities || []).includes(sport)).map(x => Number(x.minutes) || 0), Number(ignore && ignore.duration) || 0);
@@ -239,7 +241,7 @@ function adjustEvents(input) {
   };
   const moved = (s, date, target) => {
     const out = { ...s, date };
-    for (const k of ['missed', 'timeOfDay', 'execution', 'rpe', 'stravaRpe', 'actualZoneBreakdown', 'actualZoneFetched', 'actualZoneEstimated']) delete out[k];
+    for (const k of ['missed', 'timeOfDay', 'startTime', 'startReason', 'execution', 'rpe', 'stravaRpe', 'actualZoneBreakdown', 'actualZoneFetched', 'actualZoneEstimated']) delete out[k];
     return target && target.timeOfDay ? { ...out, timeOfDay: target.timeOfDay } : out;
   };
 

@@ -13,7 +13,8 @@ const DAY_MS = 86400000;
 const TIMEZONE = 'Europe/Amsterdam';
 const SPORT_OF_TYPE = { Ride: 'cycling', VirtualRide: 'cycling', Run: 'running', TrailRun: 'running' };
 
-// Dagdelen als starttijd. Minstens zes uur uit elkaar, zodat de scheiding tussen
+// Dagdelen als starttijd; hoe laat dat voor dit account is, staat in
+// settings.dayTimes (startTimes.js). Minstens zes uur uit elkaar, zodat de scheiding tussen
 // lopen en beentraining (planner.separationLevel) klopt. Zelfde waarden als
 // public/js/week-editor.js.
 const PART_TIMES = ['08:00', '14:00', '20:00'];
@@ -27,11 +28,12 @@ const median = list => {
 
 function localParts(iso) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-    timeZone: TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+    timeZone: TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).formatToParts(new Date(iso)).map(x => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), at: Number(p.hour) * 60 + Number(p.minute) };
 }
 
+// → [{ date, hour, at (minuten na middernacht, kloktijd), sport, minutes }]
 function trainingsFrom(activities, hevyWorkouts) {
   const out = [];
   for (const a of activities || []) {
@@ -39,7 +41,8 @@ function trainingsFrom(activities, hevyWorkouts) {
     const local = a && a.start_date_local;
     if (!sport || !(local || a.start_date)) continue;
     // start_date_local is al kloktijd, ondanks de Z erachter.
-    const at = local ? { date: String(local).slice(0, 10), hour: Number(String(local).slice(11, 13)) || 0 } : localParts(a.start_date);
+    const clock = i => Number(String(local).slice(i, i + 2)) || 0;
+    const at = local ? { date: String(local).slice(0, 10), hour: clock(11), at: clock(11) * 60 + clock(14) } : localParts(a.start_date);
     out.push({ ...at, sport, minutes: (Number(a.moving_time) || 0) / 60 });
   }
   for (const w of hevyWorkouts || []) {
@@ -104,4 +107,4 @@ function suggestWeekPattern({ activities, hevyWorkouts, fixedSessions, monday })
   return { weeks, slots };
 }
 
-module.exports = { suggestWeekPattern };
+module.exports = { suggestWeekPattern, trainingsFrom, partOfHour, PART_TIMES };

@@ -1448,8 +1448,8 @@ function sessionFueling(s, ctx = {}) {
   const meals = FUEL_MEAL_KEYS
     .map(key => ({ key, min: _hmToMin(ctx.mealTimes?.[key]) }))
     .filter(m => m.min != null);
-  const startAssumed = _hmToMin(s.timeOfDay) == null;
-  const start = startAssumed ? _hmToMin(FUEL_DEFAULT_START) : _hmToMin(s.timeOfDay);
+  const startAssumed = _hmToMin(sessionTime(s)) == null;
+  const start = startAssumed ? _hmToMin(FUEL_DEFAULT_START) : _hmToMin(sessionTime(s));
   const dur = Number(s.duration);
   const end = start + dur;
   const endurance = _isEnduranceType(s);
@@ -1522,7 +1522,7 @@ function dayFueling(date, weekPlan, ctx = {}) {
   const w = _num(ctx.weightKg);
   const weekend = [0, 6].includes(new Date(date + 'T12:00:00Z').getUTCDay());
   const mealTimes = ctx.mealTimings?.[weekend ? 'weekend' : 'weekday'] || ctx.mealTimes || {};
-  const startOf = s => _hmToMin(s.timeOfDay) ?? _hmToMin(FUEL_DEFAULT_START);
+  const startOf = s => _hmToMin(sessionTime(s)) ?? _hmToMin(FUEL_DEFAULT_START);
   const own = (weekPlan?.[date] || []).filter(_isFuelSession)
     .map(s => ({ s, startMin: startOf(s) }))
     .sort((a, b) => a.startMin - b.startMin);
@@ -3021,6 +3021,9 @@ function _localWallMs(isoUtc, timeZone = LEGS_TIMEZONE) {
   return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
 }
 
+// Begintijd van een geplande sessie: de berekende tijd (startTimes.js), anders wat gekozen is.
+function sessionTime(s) { return (s && (s.startTime || s.timeOfDay)) || null; }
+
 function _wallMsForDate(dateISO, timeOfDay) {
   const [y, m, d] = String(dateISO).slice(0, 10).split('-').map(Number);
   let h = DEFAULT_RIDE_HOUR, min = 0;
@@ -3144,7 +3147,7 @@ function legLoadEvents({ weekPlan = {}, hevyWorkouts = [], templatesById = {}, n
     if (!Array.isArray(sessions) || hevyDates.has(date) || date < todayISO) continue;
     for (const s of sessions) {
       if (!_isStrengthLike(s) || s.missed) continue;
-      const startMs = _wallMsForDate(date, s.timeOfDay);
+      const startMs = _wallMsForDate(date, sessionTime(s));
       const est = estimatePlannedLegLoad(s, history, startMs);
       events.push({ startMs, date, title: s.title || s.split || '', ...est });
     }
@@ -3203,8 +3206,8 @@ function cyclingCeilingsForPlan(weekPlan, { hevyWorkouts = [], templatesById = {
   const evs = goalEvents ? normalizeGoalEvents(goalEvents) : [];
   const out = {};
   for (const date of dates || Object.keys(weekPlan || {})) {
-    const ride = (weekPlan?.[date] || []).find(s => s && s.type === 'cycling' && s.timeOfDay);
-    const ceiling = cyclingCeilingForDate(date, events, ride ? ride.timeOfDay : null);
+    const ride = (weekPlan?.[date] || []).find(s => s && s.type === 'cycling' && sessionTime(s));
+    const ceiling = cyclingCeilingForDate(date, events, sessionTime(ride));
     out[date] = evs.length ? mergeDayConstraint(ceiling, eventDayConstraintForDate(date, evs)) : ceiling;
   }
   return out;
@@ -4501,7 +4504,7 @@ function workoutCoachContext(workout, allWorkouts = [], templatesById = {}, { we
       if (!Array.isArray(sessions) || date <= day) continue;
       for (const s of sessions) {
         if (!_isStrengthLike(s) || s.missed) continue;
-        const atMs = _wallMsForDate(date, s.timeOfDay);
+        const atMs = _wallMsForDate(date, sessionTime(s));
         const hoursAfter = Math.round((atMs - wallStart) / HOUR_MS);
         if (hoursAfter > PLAN_LOOKAHEAD_DAYS * 24) continue;
         const title = s.title || s.split || 'Krachtsessie';
@@ -5388,7 +5391,7 @@ function activityPlacement(activity, weekPlan = {}, { enduranceDailyETL = {}, ac
       if (date > day && date <= end48) {
         next48.push({
           date, dayOffset: date === addDays(day, 1) ? 1 : 2,
-          type: s.type, title: s.title || s.split || null, timeOfDay: s.timeOfDay || null,
+          type: s.type, title: s.title || s.split || null, timeOfDay: sessionTime(s),
           targetTSS: isEndurance(s) ? (Number(s.targetTSS) || null) : null,
           durationMin: Number(s.duration) || null, legs: isPlannedLegsSession(s, legHistory),
         });
@@ -5524,15 +5527,15 @@ function todayPlacement(weekPlan, todayISO, { enduranceDailyETL = {}, legEvents 
     const date = _addDaysISO(todayISO, i);
     (weekPlan?.[date] || []).forEach(s => { if (s && !s.missed && s.completionScore === undefined) upcoming.push({ date, dayOffset: i, s }); });
   }
-  const ceilingOn = (date, s) => cyclingCeilingForDate(date, legEvents, s.timeOfDay || null);
+  const ceilingOn = (date, s) => cyclingCeilingForDate(date, legEvents, sessionTime(s));
 
   // Beendag die nog een plafond geeft of nog komt, en de eerste rit erna. Een
   // beendag van vóór vandaag telt alleen als hij die rit nog begrenst.
-  const rideAfter = ev => upcoming.find(u => u.s.type === 'cycling' && _wallMsForDate(u.date, u.s.timeOfDay || null) > ev.startMs);
+  const rideAfter = ev => upcoming.find(u => u.s.type === 'cycling' && _wallMsForDate(u.date, sessionTime(u.s)) > ev.startMs);
   const legsEv = (legEvents || []).find(e => {
     if (e.date >= todayISO) return true;
     const r = rideAfter(e);
-    return r && cyclingCeilingFromEvent(e, _wallMsForDate(r.date, r.s.timeOfDay || null)).maxZone < 5;
+    return r && cyclingCeilingFromEvent(e, _wallMsForDate(r.date, sessionTime(r.s))).maxZone < 5;
   });
   let legs = null;
   if (legsEv) {
@@ -6230,7 +6233,7 @@ module.exports = {
   buildPersonalResponseModel,
   adaptiveWeekAdjustments,
   LEG_LOAD_CLASSES, NO_CYCLING_CEILING, isLegsSession, isPlannedLegsSession, isChosenWorkout, hevyWorkoutOptions, computeLegLoad, legLoadClass,
-  legExerciseClass, legRpeFactor, legLoadHistory, estimatePlannedLegLoad, legLoadEvents,
+  legExerciseClass, legRpeFactor, legLoadHistory, estimatePlannedLegLoad, sessionTime, legLoadEvents,
   cyclingCeilingFromEvent, cyclingCeilingAt, cyclingCeilingForDate, cyclingCeilingsForPlan,
   computeTrainingPlan, computeMacrocycle, weekSchedule, accentForWeek, phaseForWeeksToEvent, weekDistribution, hoursTSSCap,
   EVENT_PRIORITIES, B_EVENT_WEEK_FACTOR, A_EVENT_MIN_SPACING_WEEKS, NO_EVENT_CONSTRAINT,

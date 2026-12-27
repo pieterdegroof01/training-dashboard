@@ -1781,20 +1781,18 @@ function hoursBetweenMs(aMs, bMs) {
   return Math.abs(aMs - bMs) / 3600000;
 }
 
-// Date.UTC op de datumcomponenten plus het uur uit time_of_day ('HH:MM',
-// zoals HOUR_OPTIONS in public/js/app.js het schrijft). Bij null of
+// Begintijd van een tijdvak en van een sessie: de berekende tijd (startTimes.js),
+// anders het gekozen dagdeel of de gekozen tijd.
+const slotTime = s => s.start_time || s.time_of_day;
+const sessionTime = s => s.startTime || s.timeOfDay;
+
+// Date.UTC op de datumcomponenten plus uur en minuten uit de tijd ('HH:MM'). Bij null of
 // onparsebaar: DEFAULT_SLOT_HOUR. Geen lokale-tijd-Date-objecten.
 function slotStartMs(slotDate, timeOfDay) {
   const [y, m, d] = slotDate.split('-').map(Number);
-  let hour = DEFAULT_SLOT_HOUR;
-  if (typeof timeOfDay === 'string') {
-    const match = timeOfDay.match(/^(\d{1,2}):\d{2}$/);
-    if (match) {
-      const h = Number(match[1]);
-      if (h >= 0 && h <= 23) hour = h;
-    }
-  }
-  return Date.UTC(y, m - 1, d, hour);
+  const match = typeof timeOfDay === 'string' && timeOfDay.match(/^(\d{1,2}):(\d{2})$/);
+  const valid = match && Number(match[1]) <= 23 && Number(match[2]) <= 59;
+  return Date.UTC(y, m - 1, d, valid ? Number(match[1]) : DEFAULT_SLOT_HOUR, valid ? Number(match[2]) : 0);
 }
 
 function sessionModality(session) {
@@ -2344,7 +2342,7 @@ const RUN_LIBRARY_MIN = 20;
 const RUN_ZONES_MAX = 6;
 
 // Puur. mesocycle is één rij uit buildMacrocycle. slots is
-// [{ slot_date, minutes, modalities, time_of_day }]. state is { ftp,
+// [{ slot_date, minutes, modalities, time_of_day, start_time? }]. state is { ftp,
 // thresholdPace, runProfile (engine.computeRunProfile), runBaseline, runAcwr,
 // rideProfile (engine.computeRideProfile), ftpStatus (engine.ftpStatus) }.
 // Zonder rideProfile gelden de opbouwregels van het fietsen (FIE) niet: de
@@ -2409,7 +2407,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
     .filter(s => inWindow(s.slot_date) && s.slot_date >= today && !(eventDays[s.slot_date] && eventDays[s.slot_date].blocked))
     .slice()
     .sort((a, b) => a.slot_date === b.slot_date
-      ? (a.time_of_day || '').localeCompare(b.time_of_day || '')
+      ? (slotTime(a) || '').localeCompare(slotTime(b) || '')
       : a.slot_date.localeCompare(b.slot_date));
 
   const diagnostics = { zoneCeilings: {}, placed: [], skipped: [], constraints: [], unplacedTSS: 0, budget: {} };
@@ -2437,7 +2435,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
 
   // Stap 2: bezetting. Bestaande sessies blijven ongewijzigd, tellen als
   // bezetting van hun datum plus modaliteit en als interferentiebron met hun
-  // eigen tijd (timeOfDay als aanwezig, anders DEFAULT_SLOT_HOUR).
+  // eigen tijd (sessionTime als aanwezig, anders DEFAULT_SLOT_HOUR).
   const occupiedByDate = {};
   // Beenbelasting (C5m): uitgevoerde Hevy-workouts plus bestaande geplande
   // krachtsessies, geschat uit de eigen Hevy-historie. Lichte sessies vallen weg.
@@ -2533,7 +2531,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const fixedAnchor = epSport === 'running' ? fixedLongRun : fixedLong;
   if (reserveLong && fixedAnchor) {
     longAnchor = { date: fixedAnchor.date, minutes: fixedAnchor.s.duration || 0,
-                   ms: slotStartMs(fixedAnchor.date, fixedAnchor.s.timeOfDay), fixed: true };
+                   ms: slotStartMs(fixedAnchor.date, sessionTime(fixedAnchor.s)), fixed: true };
   } else if (reserveLong) {
     const mod = epSport === 'running' ? 'running' : 'cycling';
     for (const s of windowSlots) {
@@ -2542,7 +2540,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       if (!longAnchor || s.minutes > longAnchor.minutes) longAnchor = s;
     }
     if (longAnchor) longAnchor = { date: longAnchor.slot_date, minutes: longAnchor.minutes,
-                                   ms: slotStartMs(longAnchor.slot_date, longAnchor.time_of_day), slot: longAnchor };
+                                   ms: slotStartMs(longAnchor.slot_date, slotTime(longAnchor)), slot: longAnchor };
   }
   // Back-to-back (meerdaagse koers): fietsslot op de dag na de lange rit, anders
   // de dag ervoor. Ligt net als de lange rit vast vóór kracht en harde dagen.
@@ -2561,7 +2559,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   // de canondomeinen INT en KRA; hier komen ze in de week.
   const strengthFirst = isStrengthGoal(mesocycle.dominant_type);
   const settings = state.settings || {};
-  const withMs = s => ({ ...s, ms: slotStartMs(s.slot_date, s.time_of_day), slot: s });
+  const withMs = s => ({ ...s, ms: slotStartMs(s.slot_date, slotTime(s)), slot: s });
   const occupied = (date, modality) => (occupiedByDate[date] || new Set()).has(modality);
   // Met een eigen gekozen aantal geldt dat; anders het lagere van de canon en
   // van het eventprofiel, dat het urenbudget meeweegt (EP4, spierbehoud).
@@ -2575,7 +2573,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   // tijdvak overhouden zonder zware benen in de 48 uur ervoor. canon:INT-09
   const longGroups = raceDates.map(d => [{ slot: null, ms: slotStartMs(d, RACE_START) }]);
   for (const f of [fixedLong, fixedLongRun]) {
-    if (f && f.date >= today) longGroups.push([{ slot: null, ms: slotStartMs(f.date, f.s.timeOfDay) }]);
+    if (f && f.date >= today) longGroups.push([{ slot: null, ms: slotStartMs(f.date, sessionTime(f.s)) }]);
   }
   if (longAnchor && !longAnchor.fixed) longGroups.push([longAnchor]);
   else if (!longAnchor && !(mesocycle.dominant_modality === 'running' ? fixedLongRun : fixedLong)) {
@@ -2594,7 +2592,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   // fietsverdeling krijgt alleen wat de loop overlaat.
   const runMinutesBySlot = new Map();
   // Starttijden van alle krachttrainingen: binnen 6 uur blijft duur rustig (canon:INT-05).
-  const strengthStarts = existingStrength.filter(e => e.s.timeOfDay).map(e => slotStartMs(e.date, e.s.timeOfDay));
+  const strengthStarts = existingStrength.filter(e => sessionTime(e.s)).map(e => slotStartMs(e.date, sessionTime(e.s)));
   const note = (kind, extra = {}) => diagnostics.constraints.push({ kind, date: null, ...extra });
 
   if (strengthTarget > 0) {
@@ -2676,7 +2674,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
       && !usedStrengthSlots.has(s)
       && !(occupiedByDate[s.slot_date] || new Set()).has('cycling'))
     .map(s => {
-      const legsZone = enduranceCeiling(slotStartMs(s.slot_date, s.time_of_day), legsEvents, strengthStarts);
+      const legsZone = enduranceCeiling(slotStartMs(s.slot_date, slotTime(s)), legsEvents, strengthStarts);
       const maxZone = eventDays[s.slot_date] ? Math.min(legsZone, eventDays[s.slot_date].maxZone) : legsZone;
       diagnostics.zoneCeilings[s.slot_date] = maxZone;
       return Object.assign({}, s, { maxZone, slot: s });
@@ -2740,7 +2738,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
 
   const runnableCandidates = [];
   for (const cand of runCandidatesRaw) {
-    const candMs = slotStartMs(cand.slot_date, cand.time_of_day);
+    const candMs = slotStartMs(cand.slot_date, slotTime(cand));
     let conflict = false;
     let suboptimal = false;
     for (const legs of legsEvents) {
@@ -3019,7 +3017,7 @@ function solveWeek(mesocycle, slots, state, existingSessions, params, nowMs) {
   const hitMinZone = (epBike || ttHits || accentHits) && hitType ? (HIT_MIN_ZONE[hitType] || 4) : (hitType === 'vo2max' ? 5 : 4);
 
   let cyclingDays = remainingCyclingSlots
-    .map(s => ({ date: s.slot_date, maxDuration: s.minutes - (runMinutesBySlot.get(s.slot) || 0), maxZone: s.maxZone, timeOfDay: s.time_of_day,
+    .map(s => ({ date: s.slot_date, maxDuration: s.minutes - (runMinutesBySlot.get(s.slot) || 0), maxZone: s.maxZone, timeOfDay: slotTime(s),
                  shared: runMinutesBySlot.has(s.slot) }))
     .filter(d => !d.shared || d.maxDuration >= MIN_SHARED_RIDE_MIN)
     .sort((a, b) => a.date.localeCompare(b.date));
