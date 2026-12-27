@@ -1,9 +1,10 @@
 'use strict';
-const { test, describe } = require('node:test');
+const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { validateProposal } = require('../coachChat');
 const { applyProposal, undoApplication, checkProposal, availabilitySlots, inferSessionType, COACH_SOURCE } = require('../coachApply');
 const { buildSession, buildRunSession, buildFixedSession, calcSessionTSS } = require('../planner');
+const { start, account } = require('./plan-server');
 
 const today = '2026-12-15'; // dinsdag
 const FTP = 280;
@@ -172,6 +173,66 @@ describe('undoApplication', () => {
     const changed = JSON.parse(JSON.stringify(r.weekPlan));
     changed['2026-12-18'][0].duration = 30;
     assert.ok(undoApplication(changed, rec, { todayISO: today }).conflicts.length);
+  });
+
+  test('een later berekende begintijd is geen wijziging, een andere duur of verwijderde sessie wel', () => {
+    const wp = plan();
+    const p = propose(wp, [{ actie: 'verplaatsen', datum: '2026-12-16', sessie: 0, naar_datum: '2026-12-18', reden: 'r' }]);
+    const r = applyProposal(wp, p, ctxBase);
+    const rec = { voor: r.before, na: r.after };
+    const saved = { ...r.weekPlan, '2026-12-18': r.weekPlan['2026-12-18'].map(s => ({ ...s, startTime: '18:00', startReason: 'eigen' })) };
+    assert.deepStrictEqual(undoApplication(saved, rec, { todayISO: today }).weekPlan, wp);
+    const later = { ...saved, '2026-12-18': saved['2026-12-18'].map(s => ({ ...s, duration: 30 })) };
+    assert.match(undoApplication(later, rec, { todayISO: today }).conflicts[0].reden, /vr 18 is na het toepassen/);
+    assert.ok(undoApplication({ ...saved, '2026-12-18': [] }, rec, { todayISO: today }).conflicts.length);
+  });
+});
+
+// Langs de echte route: de opslag van het weekplan zet na het toepassen begintijden.
+describe('Ongedaan via de server', () => {
+  const van = '2026-12-16', naar = '2026-12-18';
+  let s;
+  before(async () => { s = await start({ now: ctxBase.nowMs, env: { AUTO_WEEKPLAN: '' }, users: { 1: account(1, 'eigenaar'), 2: account(2, 'u2') } }); });
+  after(() => s && s.stop());
+  const besluit = b => s.api(2, 'POST', '/api/coach/proposal/7', { besluit: b });
+  const weekPlan = async () => (await s.state()).users[2].week_plan;
+  const toegepast = async () => {
+    const wp = plan();
+    const proposal = { ...propose(wp, [{ actie: 'verplaatsen', datum: van, sessie: 0, naar_datum: naar, reden: 'r' }]), status: 'open' };
+    await s.set({ users: { 2: { week_plan: wp, settings: { ...account(2, 'u2').settings } } }, coach: { 2: [{ id: 7, role: 'assistant', content: 'c', proposal }] } });
+    const r = await besluit('toepassen');
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const na = await weekPlan();
+    assert.ok(na[naar][0].startTime, 'de opslag zette een begintijd');
+    return na;
+  };
+
+  test('lukt direct na het toepassen', async () => {
+    await toegepast();
+    const r = await besluit('ongedaan');
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const terug = await weekPlan();
+    assert.equal(terug[naar], undefined);
+    assert.equal(terug[van][0].title, plan()[van][0].title);
+    assert.ok(terug[van][0].startTime);
+  });
+
+  test('lukt ook als de atleet daarna alleen de begintijd wijzigde', async () => {
+    const na = await toegepast();
+    const t = await s.api(2, 'PUT', `/api/weekplan/${naar}/0/tijd`, { time: '10:15', every: false, title: na[naar][0].title });
+    assert.equal(t.status, 200, JSON.stringify(t.body));
+    assert.equal((await weekPlan())[naar][0].startTime, '10:15');
+    assert.equal((await besluit('ongedaan')).status, 200);
+  });
+
+  test('weigert als de sessie daarna echt veranderde', async () => {
+    const na = await toegepast();
+    const anders = { ...na, [naar]: [{ ...na[naar][0], duration: 30 }] };
+    await s.set({ users: { 2: { week_plan: anders } } });
+    const r = await besluit('ongedaan');
+    assert.equal(r.status, 409);
+    assert.match(r.body.error, /vr 18 is na het toepassen nog veranderd/);
+    assert.equal((await weekPlan())[naar][0].duration, 30);
   });
 });
 

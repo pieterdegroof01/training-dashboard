@@ -15,6 +15,7 @@
 const engine = require('./engine');
 const planner = require('./planner');
 const { snapshot, sessionLabel } = require('./coachChat');
+const { sameDay } = require('./planAdjust');
 
 const COACH_SOURCE = 'coach';
 const REBUILD_SOURCES = new Set(['planner', COACH_SOURCE]);
@@ -362,14 +363,15 @@ function applyProposal(weekPlan, proposal, ctx) {
   return out;
 }
 
-// Ongedaan maken: alleen als de geraakte dagen nog precies zo zijn als na het
-// toepassen. Anders weigeren, want dan zou een latere wijziging verdwijnen.
+// Ongedaan maken: alleen als de geraakte dagen nog zo zijn als na het toepassen.
+// Anders weigeren, want dan zou een latere wijziging verdwijnen. Afgeleide velden
+// zoals de begintijd tellen niet mee: elke opslag bepaalt ze opnieuw (planAdjust.js).
 function undoApplication(weekPlan, record, { todayISO, patterns = null }) {
   const after = record?.na || {}, before = record?.voor || {};
   const dates = Object.keys(after);
   const conflicts = [];
   for (const d of dates) {
-    if (JSON.stringify((weekPlan || {})[d] ?? null) !== JSON.stringify(after[d] ?? null)) {
+    if (!sameDay((weekPlan || {})[d], after[d])) {
       conflicts.push({ datum: d, reden: dayLabel(d) + ' is na het toepassen nog veranderd.' });
     }
   }

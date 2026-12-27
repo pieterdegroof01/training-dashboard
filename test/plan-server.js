@@ -23,7 +23,7 @@ const BOOT = `
   global.setInterval = (fn, ms, ...r) => { if (ms === 3600000) { intervals.push(fn); return { unref() {} }; } return realInterval(fn, ms, ...r); };
   global.setTimeout = (fn, ms, ...r) => (ms >= 15000 ? { unref() {} } : realTimeout(fn, ms, ...r));
   const real = require(process.env.TEST_ROOT + '/db');
-  const state = { feeds: {}, ...JSON.parse(process.env.TEST_STATE) };
+  const state = { feeds: {}, coach: {}, ...JSON.parse(process.env.TEST_STATE) };
   const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   // jsonb bewaart geen sleutelvolgorde: draai hem om, zodat vergelijken daar niet op leunt.
   const jsonb = v => (Array.isArray(v) ? v.map(jsonb) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).reverse().map(k => [k, jsonb(v[k])])) : v);
@@ -52,6 +52,8 @@ const BOOT = `
     saveCalendarFeed: async (id, token, { replace } = {}) => { if (replace || !state.feeds[id]) state.feeds[id] = { token, created_at: new Date().toISOString(), fetched_at: null, served: null }; },
     touchCalendarFeed: async (token, served) => { for (const f of Object.values(state.feeds)) if (f.token === token) Object.assign(f, { fetched_at: new Date().toISOString(), served: store(served) }); },
     deleteCalendarFeed: async id => { delete state.feeds[id]; },
+    getCoachMessage: async (id, mid) => clone((state.coach[id] || []).find(m => m.id === mid) || null),
+    updateCoachProposal: async (id, mid, status, proposal) => { const m = (state.coach[id] || []).find(x => x.id === mid && x.proposal?.status === status); if (!m) return null; m.proposal = store(proposal); return clone(m); },
     replaceActivePrescriptions: async (id, p) => ({ inserted: p.length, superseded: 0 }),
   };
   const objects = ['getWeightMap', 'getNutrition', 'getSleep', 'getExerciseTemplates'];
