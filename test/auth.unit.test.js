@@ -40,12 +40,12 @@ function setup({ multiUser = false, users } = {}) {
 describe('auth.checkLogin', () => {
   test('eigenaar logt in met het wachtwoord uit de database en houdt zijn id', async () => {
     const { auth } = setup();
-    assert.deepEqual(await auth.checkLogin('pieter', nepWachtwoord('oud')), { ok: true, userId: 7, username: 'pieter' });
+    assert.deepEqual(await auth.checkLogin('pieter', nepWachtwoord('oud')), { ok: true, userId: 7, username: 'pieter', sessionVersion: 0 });
   });
 
   test('eigenaar logt ook in met AUTH_PASSWORD_HASH uit de omgeving, id uit de users-rij', async () => {
     const { auth } = setup();
-    assert.deepEqual(await auth.checkLogin('pieter', nepWachtwoord('nieuw')), { ok: true, userId: 7, username: 'pieter' });
+    assert.deepEqual(await auth.checkLogin('pieter', nepWachtwoord('nieuw')), { ok: true, userId: 7, username: 'pieter', sessionVersion: 0 });
   });
 
   test('het omgevingswachtwoord geldt niet voor een andere gebruikersnaam', async () => {
@@ -69,7 +69,7 @@ describe('auth.checkLogin', () => {
 
   test('andere gebruiker logt in met eigen id als MULTI_USER_LOGIN aan staat', async () => {
     const { auth } = setup({ multiUser: true });
-    assert.deepEqual(await auth.checkLogin('anna', nepWachtwoord('anna')), { ok: true, userId: 9, username: 'anna' });
+    assert.deepEqual(await auth.checkLogin('anna', nepWachtwoord('anna')), { ok: true, userId: 9, username: 'anna', sessionVersion: 0 });
   });
 
   test('zonder database logt alleen de eigenaar in, zonder id', async () => {
@@ -79,7 +79,7 @@ describe('auth.checkLogin', () => {
       getDefaultUserId: async () => null,
       envUsername: 'pieter', envPasswordHash: HASH_PIETER_ENV, jwtSecret: SECRET, bcrypt, jwt,
     });
-    assert.deepEqual(await auth.checkLogin('pieter', nepWachtwoord('nieuw')), { ok: true, userId: null, username: 'pieter' });
+    assert.deepEqual(await auth.checkLogin('pieter', nepWachtwoord('nieuw')), { ok: true, userId: null, username: 'pieter', sessionVersion: 0 });
     const token = auth.signSession({ userId: null, username: 'pieter' });
     assert.deepEqual(await auth.resolveToken(token), { userId: null, username: 'pieter' });
   });
@@ -132,7 +132,7 @@ describe('auth.resolveToken', () => {
 describe('scripts/maak-gebruiker', () => {
   function memDb() {
     const mem = newDb();
-    mem.public.none(`CREATE TABLE users (id BIGSERIAL PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT)`);
+    mem.public.none(`CREATE TABLE users (id BIGSERIAL PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT, session_version INTEGER NOT NULL DEFAULT 0)`);
     mem.public.none(`INSERT INTO users (username, password_hash) VALUES ('pieter', 'x')`);
     const { Pool } = mem.adapters.createPg();
     const pool = new Pool();

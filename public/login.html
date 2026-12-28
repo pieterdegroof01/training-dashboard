@@ -36,6 +36,7 @@
       <button type="submit" class="btn btn-primary signup-submit" id="loginBtn">Inloggen</button>
       <p class="signup-status is-error" id="loginError" role="alert"></p>
     </form>
+    <a class="signup-back" href="/inlog-vergeten">Inloggegevens vergeten?</a>
     <a class="signup-back" href="/aanmelden">Nog geen account? Zet me op de lijst</a>
   </div>
 </main>
@@ -60,7 +61,7 @@
       if (data.ok) {
         window.location.href = '/';
       } else {
-        err.textContent = 'Gebruikersnaam of wachtwoord onjuist.';
+        err.textContent = res.status === 429 && data.error ? data.error : 'Gebruikersnaam of wachtwoord onjuist.';
         btn.disabled = false;
       }
     } catch {

@@ -5,7 +5,7 @@
 // "Maak je plan" (/plan, plan-maken.js); die zet settings.onboardingDone, wat
 // GET /api/account als onboardingKlaar teruggeeft. De eigenaar ziet de stappen
 // nooit vanzelf. Alleen het wachtwoord is verplicht.
-// Gebruikt uit app.js: api, S, today, _plEsc, renderKoppelingen, showTab.
+// Gebruikt uit app.js: api, S, today, _plEsc, renderKoppelingen, showTab, mailMelding.
 
 const WL_STAPPEN = [
   { id: 'wachtwoord', label: 'Account', verplicht: true },
@@ -196,6 +196,7 @@ async function wlWachtwoord(ev) {
   const naam = _wlEl('wlNaam').value.trim();
   const huidig = _wlEl('wlPwHuidig').value;
   const nieuw = _wlEl('wlPwNieuw').value;
+  const email = _wlEl('wlMail').value.trim();
   if (nieuw !== _wlEl('wlPwHerhaal').value) { _wlMelding('error', 'De twee nieuwe wachtwoorden verschillen.'); return false; }
   const btn = ev.target.querySelector('button[type="submit"]');
   btn.disabled = true;
@@ -206,9 +207,15 @@ async function wlWachtwoord(ev) {
       const st = _wlEl('stAccNaam'); if (st) st.textContent = r.username;
     }
     await api('/api/account/wachtwoord', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ huidig, nieuw }) });
+    // Het adres is een extraatje: mislukt het, dan staan naam en wachtwoord toch al.
+    let mail = ['success', ''];
+    if (email) {
+      try { mail = mailMelding(await api('/api/account/email', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, wachtwoord: nieuw }) })); }
+      catch (e) { mail = ['error', 'Je e-mailadres is niet bewaard: ' + e.message + '. Voeg het later toe in Instellingen.']; }
+    }
     ev.target.reset();
     await _wlBewaar({ onboarding: { ..._wlOnb(), wachtwoord: new Date().toISOString(), naam: true, stap: 'over' } });
-    _wlMelding('success', 'Opgeslagen. Log voortaan in als ' + ((S.account && S.account.username) || naam) + ' met je nieuwe wachtwoord.');
+    _wlMelding(mail[0], 'Opgeslagen. Log voortaan in als ' + ((S.account && S.account.username) || naam) + ' met je nieuwe wachtwoord. ' + mail[1]);
     _wlStap = _wlIdx('over');
     renderWelkom();
   } catch (e) { _wlMelding('error', e.message); }

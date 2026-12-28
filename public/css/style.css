@@ -883,6 +883,7 @@ html.pf-splash-on .pf-splash.is-leaving { opacity: 0; transition: opacity .25s e
 .st-ag-u { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .st-ag-u label { display: grid; gap: 6px; font-size: 12px; color: var(--muted); }
 .st-ag select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--glass-inset); font: 500 16px var(--font-body); color: var(--text); font-variant-numeric: tabular-nums; }
+.st-acc-mail { min-width: 0; overflow-wrap: anywhere; text-align: right; }
 .st-acc-form { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 .st-acc-form .fg label { font: 600 13px/1.35 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--text); }
 .st-acc-form .fg input { min-height: 44px; padding: 10px 14px; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--glass-inset); font: 500 16px var(--font-body); color: var(--text); }

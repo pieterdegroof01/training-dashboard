@@ -25,11 +25,11 @@ async function maakGebruiker(query, { username, password, reset = false }) {
     throw new Error(`Wachtwoord moet minstens ${MIN_WACHTWOORD} tekens hebben`);
   }
   const hash = bcrypt.hashSync(password, 12);
-  const { rows: bestaand } = await query('SELECT id FROM users WHERE username = $1', [naam]);
+  const { rows: bestaand } = await query('SELECT id, username FROM users WHERE lower(username) = lower($1) ORDER BY (username = $1) DESC', [naam]);
   if (bestaand[0]) {
     if (!reset) throw new Error(`Gebruiker ${naam} bestaat al (id ${bestaand[0].id}); gebruik --reset-wachtwoord`);
-    await query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, bestaand[0].id]);
-    return { id: bestaand[0].id, username: naam, created: false };
+    await query('UPDATE users SET password_hash = $1, session_version = session_version + 1 WHERE id = $2', [hash, bestaand[0].id]);
+    return { id: bestaand[0].id, username: bestaand[0].username, created: false };
   }
   if (reset) throw new Error(`Gebruiker ${naam} bestaat niet`);
   const { rows } = await query(

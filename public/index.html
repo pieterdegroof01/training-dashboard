@@ -761,6 +761,7 @@
         <div class="fg"><label for="wlPwHuidig">Tijdelijk wachtwoord</label><input type="password" id="wlPwHuidig" autocomplete="current-password" required><small>Het wachtwoord waarmee je net inlogde.</small></div>
         <div class="fg"><label for="wlPwNieuw">Nieuw wachtwoord</label><input type="password" id="wlPwNieuw" autocomplete="new-password" minlength="10" required><small>Minstens 10 tekens.</small></div>
         <div class="fg"><label for="wlPwHerhaal">Nieuw wachtwoord nogmaals</label><input type="password" id="wlPwHerhaal" autocomplete="new-password" minlength="10" required></div>
+        <div class="fg"><label for="wlMail">E-mailadres (optioneel)</label><input type="email" id="wlMail" autocomplete="email" maxlength="254"><small>Vergeet je ooit je inlog, dan herstel je die met dit adres. Je krijgt een mail om het te bevestigen.</small></div>
         <div class="pl-acts"><button type="submit" class="pf-btn-soft pf-btn-soft--primary">Opslaan</button></div>
       </form>
     </section>
@@ -838,6 +839,8 @@
         <section class="pf-tile st-acc" id="account" aria-labelledby="stAccTitle">
           <div class="pl-tile-h"><h2 class="pf-tile__title" id="stAccTitle">Account</h2></div>
           <div class="pl-row"><span>Gebruikersnaam</span><b id="stAccNaam">–</b></div>
+          <div class="pl-row"><span>E-mail</span><b class="st-acc-mail" id="stAccMail">–</b></div>
+          <p class="pl-note" id="stAccMailUitleg"></p>
           <div id="stAccMsg" class="hidden" role="status"></div>
           <form class="st-acc-form hidden" id="stAccPwForm" onsubmit="return wijzigWachtwoord(event)">
             <input type="text" name="username" id="stAccPwUser" autocomplete="username" hidden>
@@ -851,9 +854,16 @@
             <div class="fg"><label for="stAccNaamPw">Huidig wachtwoord</label><input type="password" id="stAccNaamPw" autocomplete="current-password" required></div>
             <div class="pl-acts"><button type="submit" class="pf-btn-soft pf-btn-soft--primary">Naam opslaan</button><button type="button" class="pf-btn-text" onclick="toonAccForm(null)">Annuleren</button></div>
           </form>
+          <form class="st-acc-form hidden" id="stAccMailForm" onsubmit="return wijzigEmail(event)">
+            <div class="fg"><label for="stAccMailNieuw">E-mailadres</label><input type="email" id="stAccMailNieuw" autocomplete="email" maxlength="254"><small>Alleen om je inloggegevens te herstellen. Leeg laten haalt je adres weg.</small></div>
+            <div class="fg"><label for="stAccMailPw">Huidig wachtwoord</label><input type="password" id="stAccMailPw" autocomplete="current-password" required></div>
+            <div class="pl-acts"><button type="submit" class="pf-btn-soft pf-btn-soft--primary">E-mailadres opslaan</button><button type="button" class="pf-btn-text" onclick="toonAccForm(null)">Annuleren</button></div>
+          </form>
           <div class="pl-acts" id="stAccActs">
             <button type="button" class="pf-btn-soft" onclick="toonAccForm('pw')">Wachtwoord wijzigen</button>
             <button type="button" class="pf-btn-soft hidden" id="stAccNaamBtn" onclick="toonAccForm('naam')">Gebruikersnaam wijzigen</button>
+            <button type="button" class="pf-btn-soft" id="stAccMailBtn" onclick="toonAccForm('mail')">E-mailadres toevoegen</button>
+            <button type="button" class="pf-btn-text hidden" id="stAccMailOpnieuw" onclick="stuurBevestiging(this)">Bevestiging opnieuw sturen</button>
             <a class="pf-btn-text hidden" id="stAccWelkom" href="/start" onclick="event.preventDefault(); showTab('welkom')">Welkomstappen opnieuw</a>
           </div>
         </section>

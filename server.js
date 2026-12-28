@@ -59,6 +59,8 @@ const coachData = require('./coachData');
 const coachDataStore = require('./coachDataStore');
 const dbModule = require('./db');
 const account = require('./account');
+const mailer = require('./mailer');
+const { createLimiter } = require('./rateLimit');
 const { maakGebruiker } = require('./scripts/maak-gebruiker');
 
 // ── Cache-busted index HTML ───────────────────────────────────────────────────
@@ -82,6 +84,8 @@ const NOT_FOUND_HTML = _fss.readFileSync(path.join(__dirname, 'public', '404.htm
 const LANDING_HTML = bustLocalAssets(_fss.readFileSync(path.join(__dirname, 'views', 'landing.html'), 'utf8'));
 const LOGIN_HTML = bustLocalAssets(_fss.readFileSync(path.join(__dirname, 'public', 'login.html'), 'utf8'));
 const SIGNUP_HTML = bustLocalAssets(_fss.readFileSync(path.join(__dirname, 'views', 'aanmelden.html'), 'utf8'));
+
+const RECOVERY_HTML = bustLocalAssets(_fss.readFileSync(path.join(__dirname, 'views', 'herstel.html'), 'utf8'));
 
 const SCHEMA_VERSION = 1;
 
@@ -163,17 +167,18 @@ const JWT_SECRET        = process.env.JWT_SECRET;
 const AUTH_EXCLUDED = [
   '/auth/strava', '/auth/strava/callback', '/webhook/strava',
   '/api/login', '/login.html', '/welkom', '/aanmelden', '/api/waitlist',
+  '/api/inlog-vergeten', '/api/herstel', '/api/herstel/controle', '/api/email-bevestigen',
 ];
 
 const auth = createAuth({
   findUserByUsername: async (username) => {
     if (!pool) return null;
-    const { rows } = await query('SELECT id, username, password_hash FROM users WHERE username = $1', [username]);
+    const { rows } = await query('SELECT id, username, password_hash, session_version FROM users WHERE lower(username) = lower($1) ORDER BY (username = $1) DESC LIMIT 1', [username]);
     return rows[0] || null;
   },
   findUserById: async (id) => {
     if (!pool) return null;
-    const { rows } = await query('SELECT id, username FROM users WHERE id = $1', [id]);
+    const { rows } = await query('SELECT id, username, session_version FROM users WHERE id = $1', [id]);
     return rows[0] || null;
   },
   getDefaultUserId: async () => {
@@ -256,20 +261,33 @@ app.use(async (req, res, next) => {
 app.use('/api/admin', requireOwner);
 // MU3: Strava- en Garmin-routes werken per gebruiker op diens eigen koppeling.
 
+// INL1: limiet op mislukte pogingen. Per naam én adres is krap, per naam alleen ruim:
+// anders kan een vreemde iemand buitensluiten door diens naam te blijven proberen.
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const loginPerNameIp = createLimiter(10, LOGIN_WINDOW_MS);
+const loginPerIp = createLimiter(30, LOGIN_WINDOW_MS);
+const loginPerName = createLimiter(100, LOGIN_WINDOW_MS);
+// X-Real-IP zet Railway zelf; X-Forwarded-For kan de aanvrager meesturen.
+const limiterIp = req => String(req.headers['x-real-ip'] || req.ip || '').trim();
+
 app.post('/api/login', async (req, res) => {
   try {
     const { username, password } = req.body || {};
+    const ip = limiterIp(req);
+    const naam = typeof username === 'string' ? username.toLowerCase().slice(0, 60) : '';
+    const naamIp = `${ip} ${naam}`;
+    if (loginPerNameIp.isFull(naamIp) || loginPerIp.isFull(ip) || loginPerName.isFull(naam)) {
+      return res.status(429).json({ ok: false, error: 'Te veel mislukte pogingen. Probeer het over een kwartier opnieuw of herstel je inloggegevens.' });
+    }
+    // Vooraf tellen: gelijktijdige pogingen wachten op bcrypt en zouden anders allemaal door de controle glippen.
+    loginPerNameIp.add(naamIp); loginPerIp.add(ip); loginPerName.add(naam);
     const result = await auth.checkLogin(username, password);
+    if (result.ok) loginPerNameIp.reset(naamIp);
+    if (result.status !== 401) { loginPerIp.undo(ip); loginPerName.undo(naam); }
     if (!result.ok) {
       return res.status(result.status).json(result.error ? { ok: false, error: result.error } : { ok: false });
     }
-    const token = auth.signSession(result);
-    res.cookie('peakform_session', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: true,
-      maxAge: 30 * 24 * 60 * 60 * 1000,
-    });
+    setSessionCookie(res, result);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -283,7 +301,8 @@ app.post('/api/logout', (req, res) => {
 
 // MU5: eigen account. Wachtwoord en gebruikersnaam wijzigen vragen het huidige
 // wachtwoord (account.js). Na een naamwijziging krijgt de sessie een nieuw
-// cookie, want resolveToken toetst de naam in het cookie tegen de users-rij.
+// cookie, want resolveToken toetst de naam in het cookie tegen de users-rij. Na een
+// nieuw wachtwoord ook: de sessieversie gaat omhoog en alle oude cookies vervallen.
 function setSessionCookie(res, session) {
   res.cookie('peakform_session', auth.signSession(session), {
     httpOnly: true,
@@ -300,16 +319,18 @@ app.get('/api/account', async (req, res) => {
     // settings.onboardingDone gezet is (de laatste welkomstap schrijft hem).
     let onboardingKlaar = isOwner || req.userId == null;
     if (!onboardingKlaar) onboardingKlaar = !!(await reqUser(req))?.settings?.onboardingDone;
-    res.json({ username: req.username, isOwner, naamWijzigbaar: !isOwner && req.userId != null, onboardingKlaar });
+    const mail = req.userId == null ? { email: null, wacht: null } : await account.leesEmail({ query, userId: req.userId });
+    res.json({ username: req.username, isOwner, naamWijzigbaar: !isOwner && req.userId != null, onboardingKlaar, email: mail.email, emailWacht: mail.wacht, mailAan: mailer.configured() });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.put('/api/account/wachtwoord', async (req, res) => {
   try {
     const { huidig, nieuw } = req.body || {};
-    await account.wijzigWachtwoord({ query, auth, bcrypt, userId: req.userId, username: req.username, huidig, nieuw });
+    const r = await account.wijzigWachtwoord({ query, auth, bcrypt, userId: req.userId, username: req.username, huidig, nieuw });
     dbModule.resetUserCache();
     auth.clearCache();
+    setSessionCookie(res, { userId: req.userId, username: req.username, sessionVersion: r.sessionVersion });
     res.json({ ok: true });
   } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
 });
@@ -321,9 +342,91 @@ app.put('/api/account/gebruikersnaam', async (req, res) => {
     const r = await account.wijzigGebruikersnaam({ query, auth, userId: req.userId, username: req.username, isOwner, wachtwoord, nieuw });
     dbModule.resetUserCache();
     auth.clearCache();
-    setSessionCookie(res, { userId: req.userId, username: r.username });
+    setSessionCookie(res, { userId: req.userId, username: r.username, sessionVersion: r.sessionVersion });
     res.json({ ok: true, username: r.username });
   } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+
+// ── Inloggegevens herstellen per e-mail (INL1, account.js en mailer.js) ──────
+// De code staat achter # in de link: dat deel gaat niet naar de server en komt dus
+// niet in logs of in een Referer terecht. De pagina stuurt hem zelf in een POST.
+const HOUR_MS = 60 * 60 * 1000;
+const confirmPerUser = createLimiter(5, HOUR_MS);
+const recoverPerIp = createLimiter(10, HOUR_MS);
+const recoverPerEmail = createLimiter(3, HOUR_MS);
+const accountError = (res, err) => {
+  if (!err.status) console.error('Accountroute mislukt:', err.message);
+  res.status(err.status || 500).json({ error: err.status ? err.message : 'Er ging iets mis. Probeer het later opnieuw.' });
+};
+// Meldingen achteraf: een mislukte mail draait de wijziging niet terug.
+const notify = (to, mail) => mailer.send(to, mail).catch(err => console.error('Mail mislukt:', err.message));
+
+// → 'verstuurd' | 'uit' (geen sleutel) | 'mislukt'. Het adres staat dan al als wachtend klaar.
+async function sendConfirmation({ email, code }) {
+  try {
+    return await mailer.send(email, mailer.bevestigMail({ url: `${mailer.appUrl()}/email-bevestigen#${code}` })) ? 'verstuurd' : 'uit';
+  } catch (err) { console.error('Mail mislukt:', err.message); return 'mislukt'; }
+}
+const confirmLimit = (req, res, next) => (confirmPerUser.hit(String(req.userId))
+  ? res.status(429).json({ error: 'Te vaak geprobeerd. Probeer het over een uur opnieuw.' }) : next());
+
+app.put('/api/account/email', confirmLimit, async (req, res) => {
+  try {
+    const { email, wachtwoord } = req.body || {};
+    const r = await account.vraagEmail({ query, auth, userId: req.userId, username: req.username, wachtwoord, email });
+    dbModule.resetUserCache();
+    res.json({ ok: true, emailWacht: r.email || null, mail: r.code ? await sendConfirmation(r) : null });
+  } catch (err) { accountError(res, err); }
+});
+
+app.post('/api/account/email/opnieuw', confirmLimit, async (req, res) => {
+  try {
+    const r = await account.opnieuwEmail({ query, userId: req.userId });
+    res.json({ ok: true, emailWacht: r.email, mail: await sendConfirmation(r) });
+  } catch (err) { accountError(res, err); }
+});
+
+app.post('/api/email-bevestigen', async (req, res) => {
+  try {
+    const r = await account.bevestigEmail({ query, code: req.body?.code });
+    dbModule.resetUserCache();
+    if (r.oud) notify(r.oud, mailer.adresGewijzigdMail(r));
+    res.json({ ok: true });
+  } catch (err) { accountError(res, err); }
+});
+
+// Antwoordt altijd hetzelfde en vóór het opzoeken, zodat ook de duur niet verraadt
+// of het adres bekend is. Alleen of versturen aanstaat is zichtbaar; dat geldt voor iedereen.
+app.post('/api/inlog-vergeten', (req, res) => {
+  if (!mailer.configured()) return res.status(503).json({ error: 'Herstellen per e-mail staat nog niet aan. Vraag de beheerder om hulp.' });
+  res.json({ ok: true });
+  const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 254);
+  if (recoverPerIp.hit(limiterIp(req)) || recoverPerEmail.hit(email)) return;
+  account.vraagHerstel({ query, email })
+    .then(r => r && mailer.send(r.email, mailer.herstelMail({ username: r.username, url: `${mailer.appUrl()}/herstel#${r.code}` })))
+    .catch(err => console.error('Herstelmail mislukt:', err.message));
+});
+
+app.post('/api/herstel/controle', async (req, res) => {
+  try { res.json({ username: (await account.leesCode(query, { code: req.body?.code, kind: 'herstel' })).username }); }
+  catch (err) { accountError(res, err); }
+});
+
+app.post('/api/herstel', async (req, res) => {
+  try {
+    const { code, nieuw } = req.body || {};
+    const r = await account.herstelWachtwoord({ query, bcrypt, code, nieuw });
+    dbModule.resetUserCache();
+    auth.clearCache();
+    loginPerNameIp.reset(`${limiterIp(req)} ${r.username.toLowerCase()}`);
+    notify(r.email, mailer.wachtwoordGewijzigdMail(r));
+    res.json({ ok: true, username: r.username });
+  } catch (err) { accountError(res, err); }
+});
+
+app.get(['/inlog-vergeten', '/herstel', '/email-bevestigen'], (req, res) => {
+  res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  res.type('html').send(RECOVERY_HTML);
 });
 
 app.get('/', async (req, res) => {
@@ -338,23 +441,7 @@ app.get('/aanmelden', (req, res) => {
 });
 
 const WAITLIST_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const WAITLIST_RATE_LIMIT = 5;
-const WAITLIST_RATE_WINDOW_MS = 60 * 60 * 1000;
-const _waitlistRequests = new Map();
-
-function isWaitlistRateLimited(ip) {
-  const now = Date.now();
-  for (const [key, timestamps] of _waitlistRequests) {
-    const fresh = timestamps.filter(t => now - t < WAITLIST_RATE_WINDOW_MS);
-    if (fresh.length === 0) _waitlistRequests.delete(key);
-    else _waitlistRequests.set(key, fresh);
-  }
-  const timestamps = _waitlistRequests.get(ip) || [];
-  if (timestamps.length >= WAITLIST_RATE_LIMIT) return true;
-  timestamps.push(now);
-  _waitlistRequests.set(ip, timestamps);
-  return false;
-}
+const waitlistLimiter = createLimiter(5, 60 * 60 * 1000);
 
 app.post('/api/waitlist', async (req, res) => {
   try {
@@ -362,7 +449,7 @@ app.post('/api/waitlist', async (req, res) => {
     if (hp) return res.json({ ok: true }); // honeypot gevuld: doe alsof het gelukt is, verstuur niets
 
     const clientIp = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip;
-    if (isWaitlistRateLimited(clientIp)) return res.json({ ok: true });
+    if (waitlistLimiter.hit(clientIp)) return res.json({ ok: true });
 
     if (typeof email !== 'string' || email.length > 254 || !WAITLIST_EMAIL_RE.test(email)) {
       return res.json({ ok: true });

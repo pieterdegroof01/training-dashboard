@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<script>(function(){try{var t=localStorage.getItem('pf-theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
+<title>Inloggegevens herstellen | PeakForm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@700&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/landing.css">
+</head>
+<body class="pf-scene">
+
+<header class="site-header">
+  <a class="wordmark" href="/welkom" aria-label="PeakForm">
+    <img class="wordmark-mark" src="/assets/logo.svg" alt="" width="30" height="30">
+    <span class="wordmark-text">Peak<em>Form</em></span>
+  </a>
+</header>
+
+<!-- Eén pagina voor drie adressen (INL1): /inlog-vergeten, /herstel#code en /email-bevestigen#code -->
+<main class="signup-main">
+  <div class="signup-card signup-card--login pf-glass">
+    <h1 class="pf-verdict signup-title" id="titel" tabindex="-1">Inloggegevens herstellen</h1>
+    <p class="signup-copy" id="uitleg" role="status"></p>
+
+    <form id="vergeten" class="signup-form" novalidate hidden>
+      <div class="signup-field">
+        <label for="email">E-mailadres</label>
+        <input type="email" id="email" name="email" autocomplete="email" maxlength="254">
+      </div>
+      <button type="submit" class="btn btn-primary signup-submit">Stuur herstellink</button>
+    </form>
+
+    <form id="herstel" class="signup-form" novalidate hidden>
+      <div class="signup-field">
+        <label for="username">Je gebruikersnaam</label>
+        <input type="text" id="username" name="username" autocomplete="username" readonly>
+      </div>
+      <div class="signup-field">
+        <label for="nieuw">Nieuw wachtwoord, minstens 10 tekens</label>
+        <input type="password" id="nieuw" name="new-password" autocomplete="new-password">
+      </div>
+      <div class="signup-field">
+        <label for="herhaal">Nieuw wachtwoord nogmaals</label>
+        <input type="password" id="herhaal" autocomplete="new-password">
+      </div>
+      <button type="submit" class="btn btn-primary signup-submit">Wachtwoord opslaan</button>
+    </form>
+
+    <form id="bevestigen" class="signup-form" novalidate hidden>
+      <button type="submit" class="btn btn-primary signup-submit">E-mailadres bevestigen</button>
+    </form>
+
+    <p class="signup-status is-error" id="fout" role="alert"></p>
+    <a class="signup-back" id="terug" href="/login.html">Naar inloggen</a>
+  </div>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var code = location.hash.slice(1);
+
+  function toon(titel, uitleg, formulier) {
+    $('titel').textContent = titel;
+    $('uitleg').textContent = uitleg;
+    $('fout').textContent = '';
+    ['vergeten', 'herstel', 'bevestigen'].forEach(function (id) { $(id).hidden = id !== formulier; });
+  }
+  function klaar(titel, uitleg) { toon(titel, uitleg, null); $('titel').focus(); }
+
+  async function post(pad, body) {
+    var r;
+    try {
+      r = await fetch(pad, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    } catch (e) { throw new Error('Verbindingsfout. Probeer het opnieuw.'); }
+    var data = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(data.error || 'Er ging iets mis. Probeer het later opnieuw.');
+    return data;
+  }
+
+  // Koppelt een formulier: knop uit tijdens het versturen, fout eronder.
+  function bij(id, fn) {
+    $(id).addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      var btn = ev.target.querySelector('button');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      $('fout').textContent = '';
+      try { await fn(); } catch (e) { $('fout').textContent = e.message; }
+      btn.disabled = false;
+    });
+  }
+
+  function vraagNieuw() {
+    history.replaceState(null, '', '/inlog-vergeten');
+    toon('Inloggegevens vergeten?', 'Vul het e-mailadres in dat je in Instellingen hebt bevestigd. Je krijgt je gebruikersnaam en een link voor een nieuw wachtwoord.', 'vergeten');
+  }
+
+  bij('vergeten', async function () {
+    var email = $('email').value.trim();
+    if (!email || !$('email').checkValidity()) { $('email').focus(); throw new Error('Vul een geldig e-mailadres in.'); }
+    await post('/api/inlog-vergeten', { email: email });
+    klaar('Kijk in je mail.', 'Hoort ' + email + ' bij een account, dan krijg je zo een mail met je gebruikersnaam en een herstellink. Niets ontvangen? Kijk ook in je spam, of vraag de beheerder om hulp als je nooit een adres hebt bevestigd.');
+  });
+
+  bij('herstel', async function () {
+    if ($('nieuw').value.length < 10) { $('nieuw').focus(); throw new Error('Kies een wachtwoord van minstens 10 tekens.'); }
+    if ($('nieuw').value !== $('herhaal').value) { $('herhaal').focus(); throw new Error('De twee wachtwoorden verschillen.'); }
+    var r = await post('/api/herstel', { code: code, nieuw: $('nieuw').value });
+    history.replaceState(null, '', '/herstel');
+    klaar('Je wachtwoord is opgeslagen.', 'Log in als ' + r.username + ' met je nieuwe wachtwoord. Andere apparaten zijn uitgelogd.');
+  });
+
+  bij('bevestigen', async function () {
+    await post('/api/email-bevestigen', { code: code });
+    history.replaceState(null, '', '/email-bevestigen');
+    klaar('Je e-mailadres is bevestigd.', 'Vergeet je ooit je gebruikersnaam of wachtwoord, dan herstel je die met dit adres.');
+    $('terug').textContent = 'Naar PeakForm';
+    $('terug').href = '/';
+  });
+
+  async function start() {
+    if (location.pathname === '/email-bevestigen') {
+      if (code) toon('Bevestig je e-mailadres.', 'Daarna kun je er je inloggegevens mee herstellen.', 'bevestigen');
+      else toon('Deze link is niet compleet.', 'Open de link uit de mail opnieuw of laat in Instellingen een nieuwe sturen.', null);
+      return;
+    }
+    if (location.pathname !== '/herstel' || !code) return vraagNieuw();
+    toon('Kies een nieuw wachtwoord.', '', null);
+    try {
+      $('username').value = (await post('/api/herstel/controle', { code: code })).username;
+      toon('Kies een nieuw wachtwoord.', '', 'herstel');
+      $('nieuw').focus();
+    } catch (e) {
+      vraagNieuw();
+      $('fout').textContent = e.message + ' Vraag een nieuwe aan.';
+    }
+  }
+  // Een tweede link in hetzelfde tabblad wijzigt alleen het deel achter #.
+  window.addEventListener('hashchange', function () { location.reload(); });
+  start();
+})();
+</script>
+</body>
+</html>

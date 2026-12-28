@@ -9,12 +9,14 @@ const jwt = require('jsonwebtoken');
 const { newDb } = require('pg-mem');
 
 const { createAuth } = require('../auth');
+const { ACCOUNT_RECOVERY_SQL } = require('../db');
 const { wijzigWachtwoord, wijzigGebruikersnaam } = require('../account');
 const { nepWachtwoord } = require('./nepwachtwoord');
 
 async function setup() {
   const mem = newDb();
   mem.public.none(`CREATE TABLE users (id BIGSERIAL PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT)`);
+  mem.public.none(ACCOUNT_RECOVERY_SQL);
   const { Pool } = mem.adapters.createPg();
   const pool = new Pool();
   const query = (text, params) => pool.query(text, params);

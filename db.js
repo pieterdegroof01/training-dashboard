@@ -260,6 +260,23 @@ const GOAL_PLANS_SQL = `
 // trainingsplan te lezen en moet opnieuw getoond kunnen worden, dus hij staat er leesbaar in.
 // fetched_at: wanneer een agenda hem voor het laatst ophaalde; served: wat er toen in stond
 // (calendarFeed.feedState), om te zien of die agenda achterloopt.
+// INL1: inloggegevens herstellen per e-mail (account.js). users.email is altijd een
+// bevestigd adres; een nieuw adres wacht in account_tokens tot de link is gebruikt.
+// Per gebruiker en soort hooguit één code, dus een nieuwe link vervangt de vorige.
+// Alleen de sha256 van de code staat hier.
+const ACCOUNT_RECOVERY_SQL = `
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 0;
+    CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users (email);
+    CREATE TABLE IF NOT EXISTS account_tokens (
+      user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind       TEXT NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      email      TEXT NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      PRIMARY KEY (user_id, kind)
+    );`;
+
 const CALENDAR_FEEDS_SQL = `
     CREATE TABLE IF NOT EXISTS calendar_feeds (
       user_id    BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -617,6 +634,7 @@ ${GARMIN_SQL}
 ${USER_INTEGRATIONS_SQL}
 ${GOAL_PLANS_SQL}
 ${CALENDAR_FEEDS_SQL}
+${ACCOUNT_RECOVERY_SQL}
   `);
 }
 
@@ -2418,7 +2436,7 @@ module.exports = {
   getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration,
   findUserIdByStravaAthlete, listUserIdsWithIntegration, listUserIdsWithWeekPattern, getGoalPlan, saveGoalPlan, USER_INTEGRATIONS_SQL,
   CALDAV_PROEF_SQL, caldavProef,
-  CALENDAR_FEEDS_SQL, getCalendarFeed, findCalendarFeedUser, saveCalendarFeed, touchCalendarFeed, deleteCalendarFeed,
+  ACCOUNT_RECOVERY_SQL, CALENDAR_FEEDS_SQL, getCalendarFeed, findCalendarFeedUser, saveCalendarFeed, touchCalendarFeed, deleteCalendarFeed,
   SOURCE_EVENTS_SQL, SOURCE_EVENTS_MIGRATE_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS, GARMIN_SQL,
   applyGarminSync, getGarminDaily,
   ...cachedReaders, dataCache, INPUT_TABLES,

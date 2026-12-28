@@ -8716,8 +8716,53 @@ async function loadAccount() {
     document.getElementById('stAccNaam').textContent = S.account.username || '–';
     document.getElementById('stAccPwUser').value = S.account.username || '';
     document.getElementById('stAccNaamBtn').classList.toggle('hidden', !S.account.naamWijzigbaar);
+    renderAccMail();
     document.getElementById('stAccWelkom')?.classList.toggle('hidden', !!S.account.isOwner);
   } catch (e) { accMelding('error', 'Account niet geladen: ' + e.message); }
+}
+
+// E-mailadres voor herstel van de inlog (INL1). Telt pas mee na de link in de mail.
+function renderAccMail() {
+  const { email, emailWacht, mailAan } = S.account || {};
+  document.getElementById('stAccMail').textContent = emailWacht || email || 'Nog geen';
+  document.getElementById('stAccMailUitleg').textContent =
+    emailWacht ? (mailAan
+      ? 'Nog niet bevestigd. Open de link in de mail die je kreeg.' + (email ? ' Tot dan blijft ' + email + ' gelden.' : '')
+      : 'Nog niet bevestigd. E-mail versturen staat nog niet aan; daarna kun je hier een bevestiging laten sturen.')
+      : email ? 'Bevestigd. Hiermee herstel je je gebruikersnaam en wachtwoord.'
+        : 'Zonder e-mailadres kun je je inloggegevens niet zelf herstellen.';
+  document.getElementById('stAccMailBtn').textContent = email || emailWacht ? 'E-mailadres wijzigen' : 'E-mailadres toevoegen';
+  document.getElementById('stAccMailOpnieuw').classList.toggle('hidden', !(emailWacht && mailAan));
+}
+
+// Tekst bij het antwoord van PUT /api/account/email (mail: verstuurd, uit of mislukt).
+function mailMelding(r) {
+  if (!r.emailWacht) return ['success', 'Je e-mailadres is weggehaald.'];
+  if (r.mail === 'verstuurd') return ['success', 'We hebben een mail gestuurd naar ' + r.emailWacht + '. Open de link daarin om het adres te bevestigen.'];
+  if (r.mail === 'uit') return ['success', 'Je adres is bewaard. E-mail versturen staat nog niet aan, dus bevestigen kan later in Instellingen.'];
+  return ['error', 'Je adres is bewaard, maar de mail is niet verstuurd. Probeer het later opnieuw via Instellingen.'];
+}
+
+async function wijzigEmail(ev) {
+  ev.preventDefault();
+  const btn = ev.target.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/account/email', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: document.getElementById('stAccMailNieuw').value.trim(), wachtwoord: document.getElementById('stAccMailPw').value }) });
+    S.account = { ...S.account, emailWacht: r.emailWacht, ...(r.emailWacht ? {} : { email: null }) };
+    toonAccForm(null);
+    renderAccMail();
+    accMelding(...mailMelding(r));
+  } catch (e) { accMelding('error', e.message); }
+  btn.disabled = false;
+  return false;
+}
+
+async function stuurBevestiging(btn) {
+  btn.disabled = true;
+  try { accMelding(...mailMelding(await api('/api/account/email/opnieuw', { method: 'POST' }))); }
+  catch (e) { accMelding('error', e.message); }
+  btn.disabled = false;
 }
 
 function accMelding(soort, tekst) {
@@ -8730,12 +8775,15 @@ function accMelding(soort, tekst) {
 function toonAccForm(welke) {
   const pw = document.getElementById('stAccPwForm');
   const naam = document.getElementById('stAccNaamForm');
-  pw.reset(); naam.reset();
+  const mail = document.getElementById('stAccMailForm');
+  pw.reset(); naam.reset(); mail.reset();
+  document.getElementById('stAccMailNieuw').value = S.account?.emailWacht || S.account?.email || '';
   document.getElementById('stAccPwUser').value = S.account?.username || '';
   pw.classList.toggle('hidden', welke !== 'pw');
   naam.classList.toggle('hidden', welke !== 'naam');
+  mail.classList.toggle('hidden', welke !== 'mail');
   document.getElementById('stAccActs').classList.toggle('hidden', !!welke);
-  if (welke) { accMelding(null); (welke === 'pw' ? document.getElementById('stAccPwHuidig') : document.getElementById('stAccNaamNieuw')).focus(); }
+  if (welke) { accMelding(null); document.getElementById({ pw: 'stAccPwHuidig', naam: 'stAccNaamNieuw', mail: 'stAccMailNieuw' }[welke]).focus(); }
 }
 
 async function wijzigWachtwoord(ev) {
@@ -8748,7 +8796,8 @@ async function wijzigWachtwoord(ev) {
   try {
     await api('/api/account/wachtwoord', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ huidig, nieuw }) });
     toonAccForm(null);
-    accMelding('success', 'Wachtwoord gewijzigd. Log voortaan in met het nieuwe wachtwoord.');
+    accMelding('success', 'Wachtwoord gewijzigd. Andere apparaten zijn uitgelogd.');
+    if (S.account?.emailWacht) loadAccount(); // een onbevestigd adres vervalt mee
   } catch (e) { accMelding('error', e.message); }
   btn.disabled = false;
   return false;
