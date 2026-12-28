@@ -161,4 +161,5 @@ function buildFeed({ weekPlan, goalPlan, skeleton, goalEvents, base, nowMs }) {
 // Voor een ingetrokken link: de agenda bestaat nog, maar is leeg, zodat de trainingen verdwijnen.
 const emptyFeed = nowMs => calendar([], nowMs);
 
-module.exports = { buildFeed, emptyFeed, feedSessions, feedState, feedLag };
+// fold t/m TZ: ook voor agendaProef.js.
+module.exports = { buildFeed, emptyFeed, feedSessions, feedState, feedLag, fold, escapeText, stamp, wall, TIMEZONE, TZ };

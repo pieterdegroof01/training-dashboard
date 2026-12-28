@@ -27,6 +27,7 @@ const { createUserIntegrations } = require('./userIntegrations');
 const integrations = require('./integrations');
 const { STRAVA_API_BASE, STRAVA_OAUTH_TOKEN_URL } = require('./stravaApi');
 const { buildFeed, emptyFeed, feedState, feedLag } = require('./calendarFeed');
+const agendaProef = require('./agendaProef');
 const { toCsv } = require('./csv');
 const { suggestWeekPattern } = require('./weekSuggestion');
 const { weeklyEnduranceHours, mergeAvailabilityView, parseWeekPattern, hasWeekPattern, dayFollowsPattern, mirrorDay } = require('./availability');
@@ -388,6 +389,11 @@ const TAB_ROUTES = ['week', 'activiteiten', 'voeding', 'coach', 'coach/geheugen'
 TAB_ROUTES.forEach(slug => {
   app.get('/' + slug, (req, res) => res.type('html').send(INDEX_HTML));
 });
+// AGN4a: proef met slepen in Apple Agenda, alleen op staging (agendaProef.js).
+if (agendaProef.aan(process.env)) {
+  agendaProef.koppel(app, { db: dbModule.caldavProef, requireOwner, attachSession,
+    pagina: bustLocalAssets(_fss.readFileSync(path.join(__dirname, 'views', 'agendaproef.html'), 'utf8')) });
+}
 // Vóór express.static: anders gaat login.html zonder ?v=-hash op de css de deur uit (G13)
 app.get('/login.html', (req, res) => {
   res.set('Cache-Control', 'no-store');
@@ -7157,6 +7163,7 @@ app.listen(PORT, () => {
     .then(n => { if (n) console.info(`Doelen: legacy-event van ${n} gebruiker(s) omgezet naar een A-doel`); })
     .then(() => migrateCoachConversations(coachChat.groupLegacyByWeek))
     .then(n => { if (n) console.info(`Coachgesprek: ${n} weekgesprek(ken) aangemaakt voor bestaande berichten`); })
+    .then(() => (agendaProef.aan(process.env) && process.env.DATABASE_URL ? dbModule.caldavProef.init() : null))
     .catch(err => console.error('DB schema-initialisatie mislukt:', err.message));
   // B4: dagelijkse Garmin-ophaling ook zonder paginalading (de app draait
   // altijd aan). Elk uur kijken; syncGarminIfDue haalt hooguit elke 3 uur op.

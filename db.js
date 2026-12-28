@@ -269,6 +269,19 @@ const CALENDAR_FEEDS_SQL = `
     );
     ALTER TABLE calendar_feeds ADD COLUMN IF NOT EXISTS served JSONB;`;
 
+// AGN4a, proef met slepen in Apple Agenda (agendaProef.js). Een tabel voor alles, los van het
+// plan, zodat hij na de proef in een keer weg kan. kind: toestel, afspraak of log. Alleen
+// aangemaakt waar de proef aanstaat, dus nooit op productie.
+const CALDAV_PROEF_SQL = `
+    CREATE TABLE IF NOT EXISTS caldav_proef (
+      id      BIGSERIAL PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind    TEXT NOT NULL,
+      key     TEXT,
+      data    JSONB NOT NULL,
+      UNIQUE (user_id, kind, key)
+    );`;
+
 async function initSchema() {
   if (!pool) {
     console.warn('DB: geen DATABASE_URL geconfigureerd — schema-initialisatie overgeslagen');
@@ -2345,6 +2358,19 @@ async function deleteCalendarFeed(userId) {
   await query('DELETE FROM calendar_feeds WHERE user_id = $1', [userId]);
 }
 
+// ── Agendaproef (AGN4a) ──
+const caldavProef = {
+  init: () => query(CALDAV_PROEF_SQL),
+  // Nieuwste eerst.
+  lees: async (userId, kind, max = 100) => (await query('SELECT id, key, data FROM caldav_proef WHERE user_id = $1 AND kind = $2 ORDER BY id DESC LIMIT $3', [userId, kind, max])).rows,
+  vindToestel: async key => (await query("SELECT user_id, data FROM caldav_proef WHERE kind = 'toestel' AND key = $1", [key])).rows[0] || null,
+  // Zonder key (het logboek) komt er altijd een rij bij.
+  bewaar: (userId, kind, key, data) => query('INSERT INTO caldav_proef (user_id, kind, key, data) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id, kind, key) DO UPDATE SET data = EXCLUDED.data', [userId, kind, key, JSON.stringify(data)]),
+  wis: (userId, kind, key = null) => (key === null
+    ? query('DELETE FROM caldav_proef WHERE user_id = $1 AND kind = $2', [userId, kind])
+    : query('DELETE FROM caldav_proef WHERE user_id = $1 AND kind = $2 AND key = $3', [userId, kind, key])),
+};
+
 // Gecachete leesfuncties (LT3). Alleen tabellen die in INPUT_FINGERPRINT_PARTS
 // staan, zodat ook een schrijfactie van buiten dit proces opvalt. Binnen db.js
 // roepen functies de ongecachete versie aan.
@@ -2391,6 +2417,7 @@ module.exports = {
   recordSourceEvent, listSourceEvents, getSourceLatest, getInputFingerprint, getIntegrationToken, saveIntegrationToken,
   getUserIntegration, listUserIntegrations, saveUserIntegration, deleteUserIntegration,
   findUserIdByStravaAthlete, listUserIdsWithIntegration, listUserIdsWithWeekPattern, getGoalPlan, saveGoalPlan, USER_INTEGRATIONS_SQL,
+  CALDAV_PROEF_SQL, caldavProef,
   CALENDAR_FEEDS_SQL, getCalendarFeed, findCalendarFeedUser, saveCalendarFeed, touchCalendarFeed, deleteCalendarFeed,
   SOURCE_EVENTS_SQL, SOURCE_EVENTS_MIGRATE_SQL, SOURCE_EVENT_SOURCES, SOURCE_EVENT_KINDS, GARMIN_SQL,
   applyGarminSync, getGarminDaily,

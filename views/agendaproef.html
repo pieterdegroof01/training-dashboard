@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<script>(function(){try{var t=localStorage.getItem('pf-theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
+<title>Proef met Apple Agenda — PeakForm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@700&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/landing.css">
+<style>
+.pr-main { max-width: 720px; margin: 0 auto; padding: 8px 16px 72px; display: flex; flex-direction: column; gap: 16px; }
+.pr-kop { font-size: 30px; line-height: 1.15; }
+.pr-main p { font-size: 15px; line-height: 1.55; color: var(--text-soft); }
+.pr-main .pf-glass { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.pr-stap { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; width: 100%; }
+.pr-nr { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 600 14px var(--font-body); background: var(--surface2); color: var(--text); }
+.pr-klaar .pr-nr { background: var(--accent); color: var(--text-inv); }
+.pr-stap > div { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; }
+.pr-stap h2 { font: 600 17px/1.35 var(--font-tight); color: var(--text); padding-top: 4px; }
+.pr-stap a.pf-btn-soft { text-decoration: none; }
+.pr-main .pr-uit { font-size: 14px; color: var(--text); font-weight: 500; }
+.pr-keuze { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pr-keuze span { width: 100%; font-size: 14px; color: var(--text-soft); }
+.pr-keuze button[aria-pressed="true"] { background: var(--accent); color: var(--text-inv); }
+.pr-log { list-style: none; margin: 0; padding: 0; width: 100%; font-size: 14px; line-height: 1.45; }
+.pr-log li { padding: 8px 0; border-top: 1px solid var(--divider); overflow-wrap: anywhere; }
+.pr-log li:first-child { border-top: 0; }
+.pr-log time { color: var(--text-soft); font-variant-numeric: tabular-nums; margin-right: 8px; }
+.pr-log small { display: block; font-size: 13px; color: var(--text-soft); }
+.pr-log pre { white-space: pre-wrap; font: 12px/1.45 var(--font-mono); max-height: 260px; overflow: auto; }
+.pr-main label { font-size: 14px; display: flex; gap: 8px; align-items: center; min-height: 44px; }
+</style>
+</head>
+<body class="pf-scene">
+<header class="site-header">
+  <a class="wordmark" href="/" aria-label="PeakForm">
+    <img class="wordmark-mark" src="/assets/logo.svg" alt="" width="30" height="30">
+    <span class="wordmark-text">Peak<em>Form</em></span>
+  </a>
+</header>
+<main class="pr-main">
+  <h1 class="pf-verdict pr-kop">Proef: slepen in Apple Agenda</h1>
+  <p>Je krijgt een aparte agenda “PeakForm proef” met drie verzonnen trainingen. Je echte plan doet niet mee. Een stap krijgt vanzelf een vinkje zodra je iPhone de wijziging heeft gestuurd.</p>
+  <p id="fout" role="alert" hidden></p>
+  <div id="stappen" style="display:contents"></div>
+  <section class="pf-glass">
+    <h2 class="pf-title">Wat je iPhone stuurde</h2>
+    <label><input type="checkbox" id="alles"> Toon ook elk ophaalverzoek</label>
+    <ul class="pr-log" id="log"></ul>
+  </section>
+  <section class="pf-glass">
+    <h2 class="pf-title">Opnieuw of stoppen</h2>
+    <p>Opnieuw beginnen zet de drie trainingen terug. Toegang intrekken maakt het wachtwoord in je profiel ongeldig; het logboek blijft staan.</p>
+    <div class="pr-keuze">
+      <button class="pf-btn-soft" type="button" data-doe="opnieuw">Begin opnieuw</button>
+      <button class="pf-btn-soft" type="button" data-doe="stop">Trek toegang in</button>
+    </div>
+  </section>
+</main>
+<script>
+(function () {
+  var API = '/api/agendaproef';
+  // klaar: deze gebeurtenissen horen allemaal in het logboek te staan.
+  var STAPPEN = [
+    { id: 'installeren', titel: 'Installeer het profiel', klaar: ['verbonden'], alles: true,
+      uitleg: 'Open deze pagina in Safari op je iPhone. Download het profiel en tik op Sta toe. Open daarna binnen acht minuten Instellingen, tik op Profiel gedownload en op Installeer. iOS noemt het profiel “niet ondertekend”; dat klopt bij deze proef. Houdt de beveiliging van gestolen apparaten het tegen, doe het dan thuis of zet die even uit. Open dan Agenda en zoek “PeakForm proef”.',
+      knop: '<a class="pf-btn-soft pf-btn-soft--primary" href="' + API + '/peakform-proef.mobileconfig">Download profiel</a>' },
+    { id: 'verplaatsen', titel: 'Sleep Proef 1 naar een andere dag en tijd', klaar: ['verplaatst'],
+      uitleg: 'Houd de training vast in de dag- of weekweergave en versleep hem. Hij moet blijven staan.', vraag: ['Blijft staan', 'Springt terug', 'Foutmelding'] },
+    { id: 'langer', titel: 'Maak Proef 1 een half uur langer', klaar: ['langer'],
+      uitleg: 'PeakForm zet de duur terug naar 60 minuten. Kijk even of je dat ziet gebeuren zonder zelf iets te doen.', vraag: ['Vanzelf terug naar 60', 'Pas na verversen', 'Blijft langer', 'Foutmelding'] },
+    { id: 'weigeren', titel: 'Versleep Proef 2 twee keer', klaar: ['geweigerd', 'teruggezet'],
+      uitleg: 'De eerste keer weigert PeakForm. Wacht tien seconden en versleep hem daarna naar een andere tijd dan de eerste keer: nu neemt PeakForm hem aan en zet hem stil terug.', vraag: ['Geen melding', 'Melding bij de eerste', 'Melding bij de tweede', 'Melding bij allebei'] },
+    { id: 'tegelijk', titel: 'Versleep Proef 3 twee keer', klaar: ['conflict', 'samengevoegd'],
+      uitleg: 'PeakForm wijzigt deze training precies tegelijk met jou. De eerste keer gaat jouw wijziging niet door en krijgt de training de naam “rustiger”. De tweede keer blijft jouw tijd staan en wordt hij 45 minuten.', vraag: ['Geen melding', 'Melding bij de eerste', 'Melding bij de tweede', 'Melding bij allebei'] },
+    { id: 'terug', titel: 'Laat PeakForm Proef 1 verzetten', klaar: ['peakform'],
+      uitleg: 'Tik op de knop, open meteen Agenda en wacht. Hieronder komt te staan na hoeveel seconden je iPhone de nieuwe tijd ophaalde.',
+      knop: '<button class="pf-btn-soft" type="button" data-doe="wijzig">Verzet Proef 1</button>' },
+    { id: 'verwijderen', titel: 'Verwijder Proef 3 in Agenda', klaar: ['verwijderd'],
+      uitleg: 'Tik de training aan en verwijder hem.', vraag: ['Weg, geen melding', 'Komt terug', 'Foutmelding'] },
+    { id: 'account', titel: 'Haal het account weg', klaar: [],
+      uitleg: 'Tik eerst op de knop. Ga dan naar Instellingen, Algemeen, VPN en apparaatbeheer, tik op PeakForm proef en verwijder het profiel. Kom daarna hier terug.', vraag: ['Ik haal het nu weg'], label: '' }
+  ];
+  var el = function (id) { return document.getElementById(id); };
+  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+  var tijd = function (iso) { return new Date(iso).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); };
+  var stand = null, vorige = '', vorigLog = '';
+
+  function toonFout(t) { el('fout').hidden = !t; el('fout').textContent = t || ''; }
+  function uitkomst(s, log) {
+    if (s.id === 'account') {
+      var start = log.find(function (r) { return r.stap === 'gezien' && r.bij === 'account'; });
+      if (!start) return '';
+      var na = log.filter(function (r) { return r.nr > start.nr && (r.stap === 'verwijderd' || r.stap === 'agenda_wissen'); }).length;
+      return na ? 'Let op: je iPhone stuurde ' + na + ' verwijdering' + (na > 1 ? 'en' : '') + '.' : 'Tot nu toe geen enkele verwijdering ontvangen.';
+    }
+    if (s.id === 'installeren') return log.some(function (r) { return r.stap === 'verbonden'; }) ? 'Je iPhone heeft de proefagenda gevonden.' : '';
+    var delen = log.filter(function (r) { return s.klaar.indexOf(r.stap) >= 0; }).slice(0, 2).map(function (r) {
+      return tijd(r.at) + ' ' + r.wat + (r.onderweg != null && r.onderweg >= 0 ? ' (na ' + r.onderweg + ' s binnen)' : '');
+    });
+    var om = { langer: 'duur teruggezet', terug: 'gewijzigd in PeakForm' }[s.id];
+    var op = om && log.find(function (r) { return r.stap === 'opgehaald' && r.om === om; });
+    if (op) delen.unshift(tijd(op.at) + ' ' + op.wat);
+    return delen.map(esc).join('<br>');
+  }
+  function teken() {
+    var alles = stand.log, i = alles.findIndex(function (r) { return r.stap === 'opnieuw'; }), sinds = i < 0 ? alles : alles.slice(0, i);
+    var html = STAPPEN.map(function (s, n) {
+      var log = s.alles ? alles : sinds;
+      var antwoord = (sinds.find(function (r) { return r.stap === 'gezien' && r.bij === s.id; }) || {}).wat;
+      var klaar = s.klaar.length ? s.klaar.every(function (k) { return log.some(function (r) { return r.stap === k; }); }) : !!antwoord;
+      var uit = uitkomst(s, log);
+      return '<section class="pf-glass"><div class="pr-stap' + (klaar ? ' pr-klaar' : '') + '"><span class="pr-nr">' + (klaar ? '<span role="img" aria-label="Stap ' + (n + 1) + ', klaar">✓</span>' : n + 1) + '</span><div><h2>' + s.titel + '</h2><p>' + s.uitleg + '</p>' + (s.knop || '') +
+        (uit ? '<p class="pr-uit">' + uit + '</p>' : '') +
+        (s.vraag ? '<div class="pr-keuze">' + (s.label === '' ? '' : '<span>Wat zag je?</span>') + s.vraag.map(function (v) {
+          return '<button class="pf-btn-soft" type="button" data-stap="' + s.id + '" data-wat="' + esc(v) + '" aria-pressed="' + (v === antwoord) + '">' + esc(v) + '</button>';
+        }).join('') + '</div>' : '') + '</div></div></section>';
+    }).join('');
+    // Alleen tekenen bij verschil, anders springt de focus elke drie seconden weg.
+    if (html !== vorige) { el('stappen').innerHTML = html; vorige = html; }
+    var ook = el('alles').checked;
+    var regels = alles.filter(function (r) { return ook || (r.wat && r.stap !== 'verbonden'); }).slice(0, ook ? 200 : 60);
+    var lijst = regels.map(function (r) {
+      var kop = [r.method, r.status, r.ms != null ? r.ms + ' ms' : '', r.onderweg != null ? r.onderweg + ' s onderweg' : '', r.koud ? 'server startte net op' : ''].filter(Boolean).join(' · ');
+      return '<li><time>' + tijd(r.at) + '</time>' + esc(r.bij ? 'Jij zag bij “' + (STAPPEN.find(function (s) { return s.id === r.bij; }) || { titel: r.bij }).titel + '”: ' + r.wat : r.wat || r.pad) + (kop ? '<small>' + esc(kop) + '</small>' : '') +
+        (ook && r.body ? '<pre tabindex="0">' + esc(r.body) + '</pre>' : '') + '</li>';
+    }).join('') || '<li>Nog niets ontvangen.</li>';
+    if (lijst !== vorigLog) { el('log').innerHTML = lijst; vorigLog = lijst; }
+  }
+  function vraag(pad, body) {
+    return fetch(API + pad, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
+      if (r.status === 401) { location.href = '/login.html'; throw new Error('Log opnieuw in.'); }
+      return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Er ging iets mis.'); return j; });
+    });
+  }
+  function laad() { return vraag('/').then(function (j) { stand = j; teken(); toonFout(''); }).catch(function (e) { toonFout('Ophalen lukt niet: ' + e.message); }); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-doe], button[data-stap]');
+    if (!b) return;
+    if (b.dataset.doe === 'stop' && !b.dataset.zeker) { b.dataset.zeker = '1'; b.textContent = 'Zeker weten? Tik nog eens'; return; }
+    b.disabled = true;
+    var mis = '';
+    (b.dataset.stap ? vraag('/gezien', { stap: b.dataset.stap, wat: b.dataset.wat }) : vraag('/' + b.dataset.doe, {}))
+      .catch(function (x) { mis = x.message; }).then(laad)
+      .then(function () { if (mis) toonFout(mis); b.disabled = false; if (b.dataset.zeker) { delete b.dataset.zeker; b.textContent = 'Trek toegang in'; } });
+  });
+  el('alles').addEventListener('change', function () { if (stand) teken(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) laad(); });
+  setInterval(function () { if (!document.hidden) laad(); }, 3000);
+  laad();
+})();
+</script>
+</body>
+</html>
