@@ -6605,7 +6605,9 @@ app.post('/api/garmin/backfill', async (req, res) => {
       await logSourceEvent(user.id, { source: 'garmin', kind: 'import', ok: false, error: e.message });
       throw e;
     }
-    await logSourceEvent(user.id, { source: 'garmin', kind: 'import', ok: true, count: totaal.gewicht });
+    await logSourceEvent(user.id, totaal.gewichtFouten
+      ? { source: 'garmin', kind: 'import', ok: false, count: totaal.gewicht, error: `Terugvulling onvolledig: ${totaal.fouten[0]}` }
+      : { source: 'garmin', kind: 'import', ok: true, count: totaal.gewicht });
     res.json(totaal);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

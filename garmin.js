@@ -211,16 +211,20 @@ async function fetchGarminWindow(client, today, days = SYNC_DAYS) {
   };
 }
 
-// Eenmalige terugvulling van gewicht, HRV en rusthartslag (B4b), in vensters
-// van 365 dagen terug in de tijd (de limiet per call). Slaap zit er niet in:
-// 31 dagen per call en zonder horloge is er geen slaaphistorie. Een leeg
-// gewichtsvenster springt naar previousDateWeight (de laatste meting vóór het
-// venster); zonder eerdere meting stopt de lus. apply(win) schrijft weg.
+// Eenmalige terugvulling van gewicht, HRV en rusthartslag (B4b, B4c), in vaste
+// vensters van 365 dagen terug in de tijd (de limiet per call). Slaap zit er
+// niet in: 31 dagen per call en zonder horloge is er geen slaaphistorie. Een
+// leeg venster is geen einde: previousDateWeight ontbreekt ook als er vóór een
+// lang gat nog metingen staan, dus alle vensters worden afgelopen. Een mislukt
+// gewichtsvenster telt in gewichtFouten; na twee op rij stopt de lus (sleutel
+// geweigerd of afgeknepen). apply(win) schrijft weg.
 const BACKFILL_DAYS = 365;
 async function backfillGarmin(client, today, { apply, maxWindows = 15, pauseMs = 1000, sleepFn = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   let end = today;
-  const totaal = { vensters: 0, gewicht: 0, dagwaarden: 0, oudsteGewicht: null, fouten: [] };
+  let mislukt = 0;
+  const totaal = { vensters: 0, gewicht: 0, dagwaarden: 0, oudsteGewicht: null, gewichtFouten: 0, fouten: [] };
   for (let i = 0; i < maxWindows; i++) {
+    if (i > 0) await sleepFn(pauseMs);
     const start = shiftDate(end, -(BACKFILL_DAYS - 1));
     const parts = await Promise.allSettled([
       client.weightRange(start, end),
@@ -230,18 +234,17 @@ async function backfillGarmin(client, today, { apply, maxWindows = 15, pauseMs =
     totaal.vensters++;
     for (const p of parts) if (p.status === 'rejected') totaal.fouten.push(`${start}..${end}: ${p.reason?.message || p.reason}`);
     const val = j => (parts[j].status === 'fulfilled' ? parts[j].value : null);
-    const range = val(0);
-    const weights = parseWeights(range);
+    const weights = parseWeights(val(0));
     const daily = mergeDaily(parseHrv(val(1)), parseRestingHr(val(2)));
     const res = await apply({ start, end, sleep: [], weights, daily });
     totaal.gewicht += res.weights;
     totaal.dagwaarden += res.daily;
     if (weights.length) totaal.oudsteGewicht = weights.map(w => w.date).sort()[0];
-    if (parts[0].status === 'rejected') break;
-    const prev = range?.previousDateWeight?.calendarDate;
-    if (!isDate(prev)) break;
-    end = prev < start ? prev : shiftDate(start, -1);
-    await sleepFn(pauseMs);
+    if (parts[0].status === 'rejected') {
+      totaal.gewichtFouten++;
+      if (++mislukt >= 2) break;
+    } else mislukt = 0;
+    end = shiftDate(start, -1);
   }
   return totaal;
 }
