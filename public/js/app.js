@@ -5902,12 +5902,17 @@ function _vgMonths(f, xr) {
   const d = new Date(xr[0]); d.setUTCDate(1); d.setUTCHours(12); d.setUTCMonth(d.getUTCMonth() + 1);
   const months = [];
   while (d.getTime() <= xr[1]) { months.push(d.getTime()); d.setUTCMonth(d.getUTCMonth() + 1); }
-  const maxLbl = Math.max(2, Math.floor(f.cw / (f.narrow ? 52 : 64))), stepM = Math.ceil(months.length / maxLbl);
+  const maxLbl = Math.max(2, Math.floor(f.cw / (f.narrow ? 52 : 64)));
+  // Stappen die op januari uitkomen, zodat elk jaar zijn jaartal houdt; vanaf
+  // een stap van een jaar alleen jaartallen.
+  const need = months.length / maxLbl;
+  const stepM = [1, 2, 3, 4, 6, 12].find(n => n >= need) || Math.ceil(need / 12) * 12;
   let s = '';
-  months.forEach((t, i) => {
-    if (i % stepM) return;
-    const dt = new Date(t), m = dt.getUTCMonth();
-    s += '<text x="' + f.x(t).toFixed(1) + '" y="' + (f.H - 4) + '" text-anchor="middle">' + PL_MON[m] + (m === 0 && months.length > 12 ? ' ' + String(dt.getUTCFullYear()).slice(2) : '') + '</text>';
+  months.forEach(t => {
+    const dt = new Date(t), m = dt.getUTCMonth(), y = dt.getUTCFullYear();
+    if ((y * 12 + m) % stepM) return;
+    const lbl = stepM >= 12 ? y : PL_MON[m] + (m === 0 && months.length > 12 ? ' ' + String(y).slice(2) : '');
+    s += '<text x="' + f.x(t).toFixed(1) + '" y="' + (f.H - 4) + '" text-anchor="middle">' + lbl + '</text>';
   });
   return s;
 }

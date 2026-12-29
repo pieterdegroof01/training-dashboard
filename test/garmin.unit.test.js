@@ -230,26 +230,48 @@ test('computeSleepMetrics: nacht zonder kwaliteit telt alleen op uren', () => {
   assert.strictEqual(met.sleepScore, Math.round((1 * 0.6 + 0.6 * 0.4) * 100));
 });
 
-test('backfillGarmin: springt via previousDateWeight terug en stopt zonder eerdere meting', async () => {
+const backfillOpts = (applied = []) => ({
+  apply: async w => { applied.push(w); return { weights: w.weights.length, daily: w.daily.length }; },
+  sleepFn: async () => {},
+});
+const backfillClient = weightRange => ({ weightRange, hrvSummaries: async () => null, dailySummaries: async () => ({ data: [] }) });
+
+test('backfillGarmin: loopt door een leeg jaar heen, ook zonder previousDateWeight', async () => {
   const ranges = [];
-  const client = {
-    weightRange: async (s, e) => {
-      ranges.push([s, e]);
-      if (e === '2026-12-20') return { dailyWeightSummaries: [], previousDateWeight: { calendarDate: '2025-06-01' } };
-      if (e === '2025-06-01') return { dailyWeightSummaries: [{ summaryDate: '2025-06-01', latestWeight: { weight: 80 } }], previousDateWeight: { calendarDate: '2024-03-01' } };
-      return { dailyWeightSummaries: [{ summaryDate: '2024-03-01', latestWeight: { weight: 82 } }], previousDateWeight: null };
-    },
-    hrvSummaries: async () => null,
-    dailySummaries: async () => ({ data: [] }),
-  };
-  const applied = [];
-  const t = await g.backfillGarmin(client, '2026-12-20', {
-    apply: async w => { applied.push(w); return { weights: w.weights.length, daily: w.daily.length }; },
-    sleepFn: async () => {},
+  const metingen = ['2025-02-14', '2024-03-20', '2016-09-07'];
+  const client = backfillClient(async (s, e) => {
+    ranges.push([s, e]);
+    return {
+      dailyWeightSummaries: metingen.filter(d => d >= s && d <= e).map(d => ({ summaryDate: d, latestWeight: { weight: 80 } })),
+      previousDateWeight: null,
+    };
   });
-  assert.deepStrictEqual(ranges.map(r => r[1]), ['2026-12-20', '2025-06-01', '2024-03-01']);
+  const t = await g.backfillGarmin(client, '2026-12-20', backfillOpts());
+  assert.strictEqual(t.vensters, 15);
+  assert.strictEqual(t.gewicht, 3);
+  assert.strictEqual(t.oudsteGewicht, '2016-09-07');
+  assert.strictEqual(t.gewichtFouten, 0);
   assert.strictEqual(ranges[0][0], '2025-12-21');
-  assert.strictEqual(t.vensters, 3);
-  assert.strictEqual(t.gewicht, 2);
-  assert.strictEqual(t.oudsteGewicht, '2024-03-01');
+  // Vensters sluiten op elkaar aan: geen dag dubbel, geen dag gemist.
+  for (let i = 1; i < ranges.length; i++) assert.strictEqual(ranges[i][1], g.shiftDate(ranges[i - 1][0], -1));
+});
+
+test('backfillGarmin: een mislukt venster telt als fout en houdt oudere jaren niet tegen', async () => {
+  let n = 0;
+  const client = backfillClient(async (s, e) => {
+    if (++n === 2) throw new Error('HTTP 429');
+    return { dailyWeightSummaries: [{ summaryDate: e, latestWeight: { weight: 80 } }] };
+  });
+  const t = await g.backfillGarmin(client, '2026-12-20', { ...backfillOpts(), maxWindows: 4 });
+  assert.strictEqual(t.vensters, 4);
+  assert.strictEqual(t.gewicht, 3);
+  assert.strictEqual(t.gewichtFouten, 1);
+  assert.match(t.fouten[0], /HTTP 429/);
+});
+
+test('backfillGarmin: stopt na twee mislukte vensters op rij', async () => {
+  const client = backfillClient(async () => { throw new Error('HTTP 401'); });
+  const t = await g.backfillGarmin(client, '2026-12-20', backfillOpts());
+  assert.strictEqual(t.vensters, 2);
+  assert.strictEqual(t.gewichtFouten, 2);
 });
